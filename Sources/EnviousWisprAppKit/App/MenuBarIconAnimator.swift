@@ -1,11 +1,44 @@
 import AppKit
+import CoreGraphics
+
+/// Cancellation handle for a scheduled menu bar animation timer (#5031).
+@MainActor
+protocol MenuBarAnimationTimerHandle: AnyObject {
+  func invalidate()
+}
+
+@MainActor
+private final class RunLoopTimerHandle: MenuBarAnimationTimerHandle {
+  private var timer: Timer?
+
+  init(
+    interval: TimeInterval,
+    tolerance: TimeInterval,
+    repeats: Bool,
+    handler: @escaping @MainActor () -> Void
+  ) {
+    let created = Timer(timeInterval: interval, repeats: repeats) { _ in
+      MainActor.assumeIsolated {
+        handler()
+      }
+    }
+    created.tolerance = tolerance
+    RunLoop.main.add(created, forMode: .default)
+    self.timer = created
+  }
+
+  func invalidate() {
+    timer?.invalidate()
+    timer = nil
+  }
+}
 
 /// Manages animated menu bar icon states using Core Graphics rendering.
 ///
 /// Five states: idle (static grey lips), recording (static rainbow lips),
 /// processing (rotating rainbow spectrum wheel), error (static red lips),
-/// updatePending (grey lips with a gold wave travelling outward — the
-/// "update waiting" cue, #1019), meeting (#4116: grey lips with a rainbow wave moving
+/// updatePending (soft-gold lips with a periodic gold wave travelling outward — the
+/// "update waiting" cue, #1019/#5031), meeting (#4116: grey lips with a rainbow wave moving
 /// left to right; one still half-coloured frame under Reduce Motion). Recording is
 /// static, not audio-reactive — the on-screen recording overlay already shows a legible
 /// audio-reactive meter; at menu-bar-icon size that reactivity only read as the icon
@@ -28,55 +61,247 @@ final class MenuBarIconAnimator {
     case meeting
   }
 
+  typealias TimerScheduler = @MainActor (
+    _ interval: TimeInterval,
+    _ tolerance: TimeInterval,
+    _ repeats: Bool,
+    _ handler: @escaping @MainActor () -> Void
+  ) -> any MenuBarAnimationTimerHandle
+
+  // #5031: Option B update-pending cadence — 13 sweep frames at 10 fps (1.3s) over a soft-gold
+  // floor, then a 2.7s rest on the still frame (4.0s nominal cycle: 13 sweep callbacks + 1 rest-end
+  // callback).
+  static let updateSweepFrameCount = 13
+  static let updateSweepFrameInterval: TimeInterval = 0.1
+  static let updateSweepFrameTolerance: TimeInterval = 0.02
+  static let updateRestInterval: TimeInterval = 2.7
+  static let updateRestTolerance: TimeInterval = 0.3
+  static let updateRestFloorTint: CGFloat = 0.32
+  static let updateStaticReduceMotionTint: CGFloat = 0.6
+
+  static let screenLockedNotification = Notification.Name("com.apple.screenIsLocked")
+  static let screenUnlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
+
+  private let workspaceNotificationCenter: NotificationCenter
+  private let distributedNotificationCenter: NotificationCenter
+  private let shouldReduceMotion: @MainActor () -> Bool
+  private let isDisplayAsleepProvider: @MainActor () -> Bool?
+  private let isScreenLockedProvider: @MainActor () -> Bool?
+  private let timerScheduler: TimerScheduler
+
   private weak var button: NSStatusBarButton?
   private var idleImage: NSImage?
   private var recordingImage: NSImage?
   private var errorImage: NSImage?
   private var animationTimer: Timer?
+  private var updateTimer: (any MenuBarAnimationTimerHandle)?
+  private var updateTimerGeneration: UInt64 = 0
   private(set) var currentState: IconState = .idle
 
   // Processing rotation angle (degrees)
   private var rotationAngle: Double = 0
 
-  // #1019: update-pending gold-wave phase (0…1 per loop).
-  private var wavePhase: Double = 0
+  // #5031: update-pending cached sRGB raster frames and sweep state.
+  private var updateSweepFrameIndex = 0
+  private var updatePendingSweepFrames: [NSImage]?
+  private var updatePendingRestImage: NSImage?
+  private var updatePendingStaticImage: NSImage?
+
   // #4116: meeting wave phase (0…1 per sweep).
   private var meetingPhase: Double = 0
-  private var reduceMotionObserver: NSObjectProtocol?
+
+  // #5031: independent visibility flags and observer tokens, cleaned up in `isolated deinit`.
+  private var isSystemAsleep = false
+  private var isDisplayAsleep = false
+  private var isScreenLocked = false
+  /// The Reduce Motion value most recently applied to `.updatePending` (`nil` outside that state).
+  /// Deduplicating against the APPLIED value (not merely the last observer sample) prevents a
+  /// timer tick that observes a live Reduce Motion flip ahead of the notification from stranding
+  /// the icon if Reduce Motion flips back before the notification arrives.
+  private var appliedUpdateReduceMotion: Bool?
+  private var workspaceObservers: [NSObjectProtocol] = []
+  private var distributedObservers: [NSObjectProtocol] = []
+
+  private var isDisplayPaused: Bool {
+    isSystemAsleep || isDisplayAsleep || isScreenLocked
+  }
 
   /// #ffd700 — the "pending" semantic gold.
   private static let goldColor = (r: CGFloat(1.0), g: CGFloat(0.843), b: CGFloat(0.0))
   /// Mid-grey base the gold washes through.
   private static let greyColor = (r: CGFloat(0.5), g: CGFloat(0.5), b: CGFloat(0.5))
+  private static let sRGBColorSpace = CGColorSpace(name: CGColorSpace.sRGB)
+
+  init(
+    workspaceNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
+    distributedNotificationCenter: NotificationCenter = DistributedNotificationCenter.default(),
+    shouldReduceMotion: @escaping @MainActor () -> Bool = {
+      NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    },
+    isDisplayAsleepProvider: @escaping @MainActor () -> Bool? = {
+      MenuBarIconAnimator.readAllDisplaysAsleep()
+    },
+    isScreenLockedProvider: @escaping @MainActor () -> Bool? = {
+      MenuBarIconAnimator.readCurrentScreenLocked()
+    },
+    timerScheduler: @escaping TimerScheduler = { interval, tolerance, repeats, handler in
+      RunLoopTimerHandle(
+        interval: interval, tolerance: tolerance, repeats: repeats, handler: handler)
+    }
+  ) {
+    self.workspaceNotificationCenter = workspaceNotificationCenter
+    self.distributedNotificationCenter = distributedNotificationCenter
+    self.shouldReduceMotion = shouldReduceMotion
+    self.isDisplayAsleepProvider = isDisplayAsleepProvider
+    self.isScreenLockedProvider = isScreenLockedProvider
+    self.timerScheduler = timerScheduler
+  }
+
+  isolated deinit {
+    stopTimer()
+    removeObservers()
+  }
 
   // MARK: - Configuration
 
   /// Call once from setupStatusItem() after creating the button.
   func configure(button: NSStatusBarButton) {
+    removeObservers()
     self.button = button
     self.idleImage = Self.renderIdleLips()
     self.recordingImage = renderRecordingLips()
     self.errorImage = renderErrorLips()
-    button.image = self.idleImage
+    setButtonImage(self.idleImage)
 
-    // #1019: re-render the update-pending cue when the system reduce-motion
-    // setting changes live (AppKit-native — the SwiftUI `@Environment` key does
-    // not reach this AppKit class).
-    reduceMotionObserver = NSWorkspace.shared.notificationCenter.addObserver(
-      forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
-      object: nil, queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self else { return }
-        switch self.currentState {
-        case .updatePending: self.restartUpdatePendingForReduceMotionChange()
-        case .meeting:
-          self.stopTimer()
-          self.meetingPhase = 0
-          self.startMeetingWave()
-        case .idle, .recording, .processing, .error: return
+    self.appliedUpdateReduceMotion = nil
+    self.isSystemAsleep = false
+    self.isDisplayAsleep = isDisplayAsleepProvider() ?? false
+    self.isScreenLocked = isScreenLockedProvider() ?? false
+
+    installObservers()
+  }
+
+  private func installObservers() {
+    // #1019/#5031: re-render on live Reduce Motion changes; deduplicate against the Reduce Motion
+    // state currently applied to `.updatePending` so unrelated accessibility notifications do not
+    // interrupt active sweeps or rests.
+    workspaceObservers.append(
+      workspaceNotificationCenter.addObserver(
+        forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+        object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          let reduceMotionNow = self.shouldReduceMotion()
+          switch self.currentState {
+          case .updatePending:
+            guard self.appliedUpdateReduceMotion != reduceMotionNow else { return }
+            self.restartUpdatePendingForReduceMotionChange()
+          case .meeting:
+            self.stopTimer()
+            self.meetingPhase = 0
+            self.startMeetingWave()
+          case .idle, .recording, .processing, .error:
+            return
+          }
         }
-      }
+      })
+
+    // #5031: track system sleep, display sleep, and screen lock independently across all states;
+    // apply pause/resume side effects only while `.updatePending` is active.
+    workspaceObservers.append(
+      workspaceNotificationCenter.addObserver(
+        forName: NSWorkspace.willSleepNotification,
+        object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.updateVisibilityState { $0.isSystemAsleep = true }
+        }
+      })
+
+    workspaceObservers.append(
+      workspaceNotificationCenter.addObserver(
+        forName: NSWorkspace.didWakeNotification,
+        object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.updateVisibilityState { animator in
+            animator.isSystemAsleep = false
+            // Refresh actual display sleep without assuming the display woke; retain last known
+            // display state if the snapshot is unknown so the next display event updates it.
+            if let displaysAsleep = animator.isDisplayAsleepProvider() {
+              animator.isDisplayAsleep = displaysAsleep
+            }
+          }
+        }
+      })
+
+    workspaceObservers.append(
+      workspaceNotificationCenter.addObserver(
+        forName: NSWorkspace.screensDidSleepNotification,
+        object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.updateVisibilityState { $0.isDisplayAsleep = true }
+        }
+      })
+
+    workspaceObservers.append(
+      workspaceNotificationCenter.addObserver(
+        forName: NSWorkspace.screensDidWakeNotification,
+        object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.updateVisibilityState { $0.isDisplayAsleep = false }
+        }
+      })
+
+    distributedObservers.append(
+      distributedNotificationCenter.addObserver(
+        forName: Self.screenLockedNotification,
+        object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.updateVisibilityState { $0.isScreenLocked = true }
+        }
+      })
+
+    distributedObservers.append(
+      distributedNotificationCenter.addObserver(
+        forName: Self.screenUnlockedNotification,
+        object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.updateVisibilityState { $0.isScreenLocked = false }
+        }
+      })
+  }
+
+  private func removeObservers() {
+    for observer in workspaceObservers {
+      workspaceNotificationCenter.removeObserver(observer)
+    }
+    workspaceObservers.removeAll()
+    for observer in distributedObservers {
+      distributedNotificationCenter.removeObserver(observer)
+    }
+    distributedObservers.removeAll()
+  }
+
+  private func updateVisibilityState(_ mutate: (MenuBarIconAnimator) -> Void) {
+    let wasPaused = isDisplayPaused
+    mutate(self)
+    let isNowPaused = isDisplayPaused
+    guard isNowPaused != wasPaused, currentState == .updatePending else { return }
+    // If Reduce Motion 0.6 still is already applied and still enabled, nothing changes.
+    if appliedUpdateReduceMotion == true && shouldReduceMotion() { return }
+    startUpdatePendingAnimation()
+  }
+
+  private func setButtonImage(_ image: NSImage?) {
+    guard let button else { return }
+    if button.image !== image {
+      button.image = image
     }
   }
 
@@ -86,20 +311,23 @@ final class MenuBarIconAnimator {
   func transition(to newState: IconState) {
     guard newState != currentState else { return }
     stopTimer()
+    if currentState == .updatePending {
+      appliedUpdateReduceMotion = nil
+    }
     currentState = newState
 
     switch newState {
     case .idle:
-      button?.image = idleImage
+      setButtonImage(idleImage)
     case .recording:
-      button?.image = recordingImage
+      setButtonImage(recordingImage)
     case .processing:
       rotationAngle = 0
       startProcessingAnimation()
     case .error:
-      button?.image = errorImage
+      setButtonImage(errorImage)
     case .updatePending:
-      wavePhase = 0
+      updateSweepFrameIndex = 0
       startUpdatePendingAnimation()
     case .meeting:
       meetingPhase = 0
@@ -112,7 +340,7 @@ final class MenuBarIconAnimator {
   /// re-entry).
   private func restartUpdatePendingForReduceMotionChange() {
     stopTimer()
-    wavePhase = 0
+    updateSweepFrameIndex = 0
     startUpdatePendingAnimation()
   }
 
@@ -121,12 +349,15 @@ final class MenuBarIconAnimator {
   private func stopTimer() {
     animationTimer?.invalidate()
     animationTimer = nil
+    updateTimerGeneration &+= 1
+    updateTimer?.invalidate()
+    updateTimer = nil
   }
 
   // MARK: - Processing Animation (spectrum wheel, rotating, ~15fps)
 
   private func startProcessingAnimation() {
-    button?.image = renderProcessingWheel()
+    setButtonImage(renderProcessingWheel())
 
     animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 15.0, repeats: true) {
       [weak self] _ in
@@ -139,28 +370,121 @@ final class MenuBarIconAnimator {
     }
   }
 
-  // MARK: - Update-pending Animation (gold wave through grey lips, ~20fps)
+  // MARK: - Update-pending Animation (#1019/#5031, Option B: 10fps sweep + 2.7s rest)
 
-  /// #1019: grey lips with a fast, near-together gold wave sweeping outward from
-  /// the center column. Reduce-motion users get a static gold-tinted frame
-  /// instead of the loop.
+  /// #1019/#5031: soft-gold lips with a periodic gold wave sweeping outward from
+  /// the center column (1.3s sweep at 10fps, then 2.7s rest with zero ticks).
+  /// Reads `shouldReduceMotion()` once per transition (single snapshot) and records
+  /// `appliedUpdateReduceMotion` alongside the matching icon/timer state. Reduce Motion
+  /// takes precedence (0.6 static gold still, zero timers), followed by display/system
+  /// sleep or screen lock (0.32 soft-gold still, zero timers).
   private func startUpdatePendingAnimation() {
-    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-      button?.image = renderUpdatePendingStatic()
+    stopTimer()
+    guard button != nil, currentState == .updatePending else { return }
+
+    let reduceMotion = shouldReduceMotion()
+    if reduceMotion {
+      appliedUpdateReduceMotion = true
+      applyUpdatePendingImage(resolvedUpdatePendingStaticImage())
       return
     }
-    button?.image = renderUpdatePendingLips(phase: wavePhase)
 
-    animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20.0, repeats: true) {
-      [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self, let button = self.button else { return }
-        // ~1.3s loop at 20fps → 26 frames per loop.
-        self.wavePhase += 1.0 / 26.0
-        if self.wavePhase >= 1.0 { self.wavePhase -= 1.0 }
-        button.image = self.renderUpdatePendingLips(phase: self.wavePhase)
+    appliedUpdateReduceMotion = false
+    if isDisplayPaused {
+      applyUpdatePendingImage(resolvedUpdatePendingRestImage())
+      return
+    }
+
+    guard let frames = resolvedUpdatePendingSweepFrames(), !frames.isEmpty else {
+      applyUpdatePendingImage(resolvedUpdatePendingRestImage())
+      return
+    }
+
+    startUpdatePendingSweep(frames: frames)
+  }
+
+  private func startUpdatePendingSweep(frames: [NSImage]) {
+    stopTimer()
+    updateSweepFrameIndex = 0
+    setButtonImage(frames[0])
+
+    let expectedGeneration = updateTimerGeneration
+    updateTimer = timerScheduler(
+      Self.updateSweepFrameInterval, Self.updateSweepFrameTolerance, true
+    ) { [weak self] in
+      guard let self else { return }
+      guard self.updateTimerGeneration == expectedGeneration,
+        self.button != nil,
+        self.currentState == .updatePending
+      else {
+        if self.updateTimerGeneration == expectedGeneration {
+          self.stopTimer()
+        }
+        return
+      }
+      if self.isDisplayPaused || self.shouldReduceMotion() {
+        self.startUpdatePendingAnimation()
+        return
+      }
+
+      self.updateSweepFrameIndex += 1
+      if self.updateSweepFrameIndex < frames.count {
+        self.setButtonImage(frames[self.updateSweepFrameIndex])
+      } else {
+        self.enterUpdatePendingRest()
       }
     }
+  }
+
+  private func enterUpdatePendingRest() {
+    stopTimer()
+    guard button != nil, currentState == .updatePending else { return }
+    guard let restImage = resolvedUpdatePendingRestImage() else {
+      applyUpdatePendingImage(nil)
+      return
+    }
+    setButtonImage(restImage)
+
+    let expectedGeneration = updateTimerGeneration
+    updateTimer = timerScheduler(
+      Self.updateRestInterval, Self.updateRestTolerance, false
+    ) { [weak self] in
+      guard let self else { return }
+      guard self.updateTimerGeneration == expectedGeneration,
+        self.button != nil,
+        self.currentState == .updatePending
+      else {
+        if self.updateTimerGeneration == expectedGeneration {
+          self.stopTimer()
+        }
+        return
+      }
+      self.startUpdatePendingAnimation()
+    }
+  }
+
+  private func applyUpdatePendingImage(_ image: NSImage?) {
+    if let image {
+      setButtonImage(image)
+      return
+    }
+    // Required still failed to render: retain the last valid update cue if already displayed,
+    // otherwise fall back to the cached idle image and leave animation stopped.
+    if let current = button?.image, isCachedUpdatePendingImage(current) {
+      return
+    }
+    if let idleImage {
+      setButtonImage(idleImage)
+    }
+  }
+
+  private func isCachedUpdatePendingImage(_ image: NSImage) -> Bool {
+    if let rest = updatePendingRestImage, rest === image { return true }
+    if let still = updatePendingStaticImage, still === image { return true }
+    if let frames = updatePendingSweepFrames, frames.contains(where: { $0 === image }) {
+      return true
+    }
+    return false
   }
 
   // MARK: - Meeting wave (#4116, ~20fps, one sweep every 2 s)
@@ -197,8 +521,8 @@ final class MenuBarIconAnimator {
   }
 
   private func startMeetingWave() {
-    let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    button?.image = Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: reduceMotion)
+    let reduceMotion = shouldReduceMotion()
+    setButtonImage(Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: reduceMotion))
     guard !reduceMotion else { return }
 
     animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20.0, repeats: true) {
@@ -451,7 +775,7 @@ final class MenuBarIconAnimator {
   /// Gold intensity (0…1) for a bar at column index `i` of `count` columns,
   /// given the wave front position. Distance is normalized (0 center, 1 edge);
   /// a narrow band → "near-together" wave; the front overshoots to 1.25 so
-  /// there is a brief all-grey gap before the next sweep ("fast").
+  /// there is a brief rest at the baseline before the next sweep.
   private static func waveIntensity(columnIndex i: Int, of count: Int, phase: Double) -> CGFloat {
     let center = CGFloat(count - 1) / 2.0  // 4.0 for 9 columns
     let distance = abs(CGFloat(i) - center) / center
@@ -460,66 +784,162 @@ final class MenuBarIconAnimator {
     return max(0, 1 - abs(distance - front) / band)
   }
 
-  /// Render the gold-wave frame for `phase`. Grey lips with gold washing
-  /// outward from the center column.
-  private func renderUpdatePendingLips(phase: Double) -> NSImage {
-    let upper = Self.upperLipBars.indices.map {
-      Self.waveIntensity(columnIndex: $0, of: Self.upperLipBars.count, phase: phase)
+  /// Lazily rasterize and cache the 13 Option B sweep frames. Returns nil without
+  /// caching if any frame fails to render. Any frame whose clamped bar intensities
+  /// equal the uniform rest floor reuses `resolvedUpdatePendingRestImage()` so
+  /// entering rest skips a redundant `button.image` assignment (#5031).
+  private func resolvedUpdatePendingSweepFrames() -> [NSImage]? {
+    if let cached = updatePendingSweepFrames { return cached }
+    guard let restImage = resolvedUpdatePendingRestImage() else { return nil }
+    var rendered: [NSImage] = []
+    rendered.reserveCapacity(Self.updateSweepFrameCount)
+    for frameIndex in 0..<Self.updateSweepFrameCount {
+      let phase = Double(frameIndex) / Double(Self.updateSweepFrameCount)
+      let upper = Self.upperLipBars.indices.map {
+        max(
+          Self.updateRestFloorTint,
+          Self.waveIntensity(columnIndex: $0, of: Self.upperLipBars.count, phase: phase))
+      }
+      let lower = Self.lowerLipBars.indices.map {
+        max(
+          Self.updateRestFloorTint,
+          Self.waveIntensity(columnIndex: $0, of: Self.lowerLipBars.count, phase: phase))
+      }
+      if upper.allSatisfy({ $0 == Self.updateRestFloorTint })
+        && lower.allSatisfy({ $0 == Self.updateRestFloorTint })
+      {
+        rendered.append(restImage)
+        continue
+      }
+      guard let image = Self.renderRasterLips(upperIntensities: upper, lowerIntensities: lower)
+      else {
+        return nil
+      }
+      rendered.append(image)
     }
-    let lower = Self.lowerLipBars.indices.map {
-      Self.waveIntensity(columnIndex: $0, of: Self.lowerLipBars.count, phase: phase)
-    }
-    return renderLips(upperIntensities: upper, lowerIntensities: lower)
+    updatePendingSweepFrames = rendered
+    return rendered
   }
 
-  /// Reduce-motion fallback: a static, clearly-gold lips (uniform mid blend) so
+  /// Lazily rasterize and cache the soft-gold resting still (0.32 uniform blend).
+  private func resolvedUpdatePendingRestImage() -> NSImage? {
+    if let cached = updatePendingRestImage { return cached }
+    let upper = Self.upperLipBars.map { _ in Self.updateRestFloorTint }
+    let lower = Self.lowerLipBars.map { _ in Self.updateRestFloorTint }
+    guard let image = Self.renderRasterLips(upperIntensities: upper, lowerIntensities: lower) else {
+      return nil
+    }
+    updatePendingRestImage = image
+    return image
+  }
+
+  /// Reduce-motion fallback: static, clearly-gold lips (0.6 uniform blend) so
   /// the "update waiting" meaning still reads without any animation.
-  private func renderUpdatePendingStatic() -> NSImage {
-    let upper = Self.upperLipBars.map { _ in CGFloat(0.6) }
-    let lower = Self.lowerLipBars.map { _ in CGFloat(0.6) }
-    return renderLips(upperIntensities: upper, lowerIntensities: lower)
+  private func resolvedUpdatePendingStaticImage() -> NSImage? {
+    if let cached = updatePendingStaticImage { return cached }
+    let upper = Self.upperLipBars.map { _ in Self.updateStaticReduceMotionTint }
+    let lower = Self.lowerLipBars.map { _ in Self.updateStaticReduceMotionTint }
+    guard let image = Self.renderRasterLips(upperIntensities: upper, lowerIntensities: lower) else {
+      return nil
+    }
+    updatePendingStaticImage = image
+    return image
   }
 
-  private static func blendGoldOverGrey(_ t: CGFloat) -> CGColor {
+  private static func sRGBGoldOverGrey(_ t: CGFloat, colorSpace: CGColorSpace) -> CGColor? {
     let r = greyColor.r + (goldColor.r - greyColor.r) * t
     let g = greyColor.g + (goldColor.g - greyColor.g) * t
     let b = greyColor.b + (goldColor.b - greyColor.b) * t
-    return CGColor(red: r, green: g, blue: b, alpha: 0.95)
+    return CGColor(colorSpace: colorSpace, components: [r, g, b, 0.95])
   }
 
-  /// Shared lips renderer: fills the 9+9 bar geometry, coloring each bar by its
-  /// precomputed gold intensity. Only `[CGFloat]` (Sendable) crosses into the
-  /// drawing block — colors are built inside it.
-  private func renderLips(upperIntensities: [CGFloat], lowerIntensities: [CGFloat]) -> NSImage {
-    let size = NSSize(width: 22, height: 22)
-    return NSImage(size: size, flipped: true) { rect in
-      guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-      let scale = rect.width / 64.0
+  /// Pre-render the 9+9 update-pending lips into a transparent, premultiplied sRGB
+  /// `NSImage` carrying 1x (22×22 px) and 2x (44×44 px) `NSBitmapImageRep`s (#5031/#5032).
+  /// Removes lazy `NSCustomImageRep` drawing closures from menu bar repaints.
+  private static func renderRasterLips(
+    upperIntensities: [CGFloat],
+    lowerIntensities: [CGFloat]
+  ) -> NSImage? {
+    guard let colorSpace = sRGBColorSpace else { return nil }
+    let pointSize = NSSize(width: 22, height: 22)
+    let image = NSImage(size: pointSize)
+    image.isTemplate = false
+
+    for pixelSize in [22, 44] {
+      guard
+        let ctx = CGContext(
+          data: nil,
+          width: pixelSize,
+          height: pixelSize,
+          bitsPerComponent: 8,
+          bytesPerRow: 0,
+          space: colorSpace,
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+      else {
+        return nil
+      }
+
+      // Match `NSImage(size:flipped:true)` top-down geometry.
+      ctx.translateBy(x: 0, y: CGFloat(pixelSize))
+      ctx.scaleBy(x: 1, y: -1)
+
+      let scale = CGFloat(pixelSize) / 64.0
       let barWidth: CGFloat = 4.5 * scale
       let cornerRadius: CGFloat = 1.5 * scale
-      ctx.translateBy(x: 0, y: Self.lipsVerticalCenteringOffset * scale)
+      ctx.translateBy(x: 0, y: lipsVerticalCenteringOffset * scale)
 
-      for (i, bar) in Self.upperLipBars.enumerated() {
-        ctx.setFillColor(Self.blendGoldOverGrey(upperIntensities[i]))
-        let barRect = CGRect(
-          x: bar.x * scale, y: bar.y * scale, width: barWidth, height: bar.h * scale)
-        ctx.addPath(
-          CGPath(
-            roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
-            transform: nil))
-        ctx.fillPath()
+      for (bars, intensities) in [
+        (upperLipBars, upperIntensities), (lowerLipBars, lowerIntensities),
+      ] {
+        for (i, bar) in bars.enumerated() {
+          guard let fill = sRGBGoldOverGrey(intensities[i], colorSpace: colorSpace) else {
+            return nil
+          }
+          ctx.setFillColor(fill)
+          let barRect = CGRect(
+            x: bar.x * scale, y: bar.y * scale, width: barWidth, height: bar.h * scale)
+          ctx.addPath(
+            CGPath(
+              roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
+              transform: nil))
+          ctx.fillPath()
+        }
       }
-      for (i, bar) in Self.lowerLipBars.enumerated() {
-        ctx.setFillColor(Self.blendGoldOverGrey(lowerIntensities[i]))
-        let barRect = CGRect(
-          x: bar.x * scale, y: bar.y * scale, width: barWidth, height: bar.h * scale)
-        ctx.addPath(
-          CGPath(
-            roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
-            transform: nil))
-        ctx.fillPath()
-      }
-      return true
+
+      guard let cgImage = ctx.makeImage() else { return nil }
+      let rep = NSBitmapImageRep(cgImage: cgImage)
+      rep.size = pointSize
+      image.addRepresentation(rep)
     }
+
+    return image
+  }
+
+  // MARK: - Display & Session Visibility Snapshots (#5031)
+
+  /// Queries online displays (including sleeping ones). Returns `true` only when
+  /// at least one display is reported and every online display is asleep; returns
+  /// `nil` on error or empty list so callers can distinguish unknown from awake.
+  private static func readAllDisplaysAsleep() -> Bool? {
+    var count: UInt32 = 0
+    guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else {
+      return nil
+    }
+    var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
+    guard CGGetOnlineDisplayList(count, &displays, &count) == .success, count > 0 else {
+      return nil
+    }
+    return displays.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 }
+  }
+
+  /// Bridges the Core Graphics session dictionary before reading the undocumented
+  /// lock key. Returns `nil` if the session snapshot is unavailable; absent key
+  /// on a valid dictionary indicates unlocked (`false`).
+  private static func readCurrentScreenLocked() -> Bool? {
+    guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+      return nil
+    }
+    return (session["CGSSessionScreenIsLocked"] as? Bool) ?? false
   }
 }
