@@ -290,6 +290,12 @@ internal enum PasteFocusClassification: Equatable {
 /// - Other third-party remote clients classify as `.remoteSession` only when
 ///   `remoteDesktopPasteMode != .off`, `focusRole == "AXWindow"`, AND
 ///   `focusSubrole == "AXStandardWindow"`.
+///   Known accepted opt-in limit (#1070 Gate 2): those clients expose their remote desktop canvas
+///   as `AXWindow`/`AXStandardWindow`, and native text fields (`roleIsTextField`), dialogs/sheets
+///   (`subrole != "AXStandardWindow"`), and native controls are already excluded. An empty
+///   standard connection-manager window with no focused control can still match while the user has
+///   explicitly opted in; text remains kept on the clipboard either way. Tighten per-client (as
+///   done for UTM above) as additional clients are measured live.
 internal func classifyPasteFocus(
   elementPresent: Bool,
   roleIsTextField: Bool,

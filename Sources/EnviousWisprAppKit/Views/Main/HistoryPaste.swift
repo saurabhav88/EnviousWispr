@@ -235,13 +235,13 @@ final class HistoryPaste {
         resolvedText, focusSnapshot, destination
       ) { [self] in
         guard self.isCurrent(id), allowed(), self.effects.accessibilityGrantedLive(),
+          !self.effects.confirmation.isTerminated(destination),
           let currentText = text(), currentText == resolvedText
         else {
           callerInvalidated = true
           return .abortAndRestore
         }
-        guard !self.effects.confirmation.isTerminated(destination),
-          confirmation.isFrontmost(destination),
+        guard confirmation.isFrontmost(destination),
           !self.effects.modifiersHeld()
         else { return .keepCopied }
         return .proceed
@@ -255,8 +255,14 @@ final class HistoryPaste {
 
     guard isCurrent(id) else { return }
     if callerInvalidated {
-      // Do not reopen History if dictation started (`!allowed()`), and never claim text was copied.
-      if allowed() { showHistory() }
+      // If the destination app quit mid-bounce, tell the user nothing was pasted (matching the
+      // pre-bounce targetGone refusal); otherwise stand down quietly without reopening History
+      // if dictation started (`!allowed()`).
+      if effects.confirmation.isTerminated(destination) {
+        if allowed() { refuse(Self.couldNotPaste) }
+      } else if allowed() {
+        showHistory()
+      }
       return
     }
     switch result {

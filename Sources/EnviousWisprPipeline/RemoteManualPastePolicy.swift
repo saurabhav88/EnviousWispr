@@ -111,11 +111,22 @@ public enum ManualPasteDeliveryPlan: Equatable, Sendable {
       return (.nativePaste(restoreClipboard: restoreClipboard, markTransient: markTransient), nil)
     }
 
-    let sampled = PasteService.focusedElementAndWindow(pid: target.processIdentifier)
-    let element = overrideElement ?? sampled?.element
-    let window = element.flatMap { PasteService.windowOfElement($0) } ?? sampled?.window
-    let diagnostics = PasteService.capturedElementDiagnostics(element)
-    let isTextField = element.map { PasteService.isTextFieldRole($0) } ?? false
+    // #1070: sample focused element, window, role, subrole, and text-field status under ONE
+    // monotonic cumulative deadline so an unresponsive remote client fails closed to copy-only
+    // without stalling the main thread.
+    guard
+      let sampled = PasteService.sampleManualFocus(
+        pid: target.processIdentifier, overrideElement: overrideElement)
+    else {
+      let reason: ClipboardFallbackReason =
+        SelectionAcquisition.isScreenSharing(bundleID)
+        ? .screenSharingClipboardUnreadable : .remoteCopied
+      return (.copyOnly(reason: reason), nil)
+    }
+    let element = sampled.element
+    let window = sampled.window
+    let diagnostics = sampled.diagnostics
+    let isTextField = sampled.roleIsTextField
     let windowID: PasteFocusWindowIdentifier =
       if bundleID == SelectionAcquisition.utmBundleIdentifier {
         window != nil

@@ -202,18 +202,23 @@ public enum PasteService {
   /// The only place a `WriteKind` becomes bytes on the board (#3528).
   /// Marked writes publish text and marker as ONE item in ONE `writeObjects`, so no
   /// manager can see the text without its marker.
-  private static func publish(_ text: String, to pasteboard: NSPasteboard, kind: WriteKind) {
+  @discardableResult
+  private static func publish(_ text: String, to pasteboard: NSPasteboard, kind: WriteKind) -> (
+    wrote: Bool, changeCount: Int
+  ) {
     switch kind {
     case .kept:
-      pasteboard.clearContents()
-      pasteboard.setString(text, forType: .string)
+      let count = pasteboard.clearContents()
+      let wrote = pasteboard.setString(text, forType: .string)
+      return (wrote, count)
     case .temporary, .keptHidden:
       let item = NSPasteboardItem()
       item.setString(text, forType: .string)
       // A refused marker leaves the text unmarked, which is today's behaviour (#3528 plan Q7).
       _ = item.setData(Data(), forType: transientMarkerType)
-      pasteboard.clearContents()
-      _ = pasteboard.writeObjects([item])
+      let count = pasteboard.clearContents()
+      let wrote = pasteboard.writeObjects([item])
+      return (wrote, count)
     }
   }
 
@@ -223,7 +228,7 @@ public enum PasteService {
     to pasteboard: NSPasteboard = .general,
     kind: WriteKind
   ) {
-    publish(text, to: pasteboard, kind: kind)
+    _ = publish(text, to: pasteboard, kind: kind)
   }
 
   /// Copy text to the supplied pasteboard and return its resulting change count.
@@ -232,8 +237,7 @@ public enum PasteService {
     to pasteboard: NSPasteboard = .general,
     kind: WriteKind
   ) -> Int {
-    copyToClipboard(text, to: pasteboard, kind: kind)
-    return pasteboard.changeCount
+    publish(text, to: pasteboard, kind: kind).changeCount
   }
 
   /// Whether `pasteboard`'s string equals `text` in UTF-16 code units.
@@ -2569,9 +2573,9 @@ public enum PasteService {
     let accessibilityTrusted = AXIsProcessTrusted()
 
     let previousChangeCount = pasteboard.changeCount
-    publish(text, to: pasteboard, kind: kind)
-    let changeCountAfterWrite = pasteboard.changeCount
-    let clipboardWriteSuccess = pasteboard.changeCount != previousChangeCount
+    let write = publish(text, to: pasteboard, kind: kind)
+    let changeCountAfterWrite = write.changeCount
+    let clipboardWriteSuccess = write.wrote && changeCountAfterWrite != previousChangeCount
 
     // A BOARD OTHER THAN THE ONE Cmd+V READS MEANS THIS TIER CANNOT PASTE, so it
     // must not TRY. macOS satisfies Cmd+V from `NSPasteboard.general`; firing it
@@ -2638,11 +2642,11 @@ public enum PasteService {
     let accessibilityTrusted = AXIsProcessTrusted()
 
     let previousChangeCount = pasteboard.changeCount
-    publish(text, to: pasteboard, kind: kind)
-    let changeCountAfterWrite = pasteboard.changeCount
+    let write = publish(text, to: pasteboard, kind: kind)
+    let changeCountAfterWrite = write.changeCount
     let boardChanged = changeCountAfterWrite != previousChangeCount
     let readBackMatches = boardHolds(text, pasteboard)
-    let clipboardWriteSuccess = boardChanged && readBackMatches
+    let clipboardWriteSuccess = write.wrote && boardChanged && readBackMatches
 
     guard pasteboard === NSPasteboard.general else {
       Task {
@@ -2659,9 +2663,9 @@ public enum PasteService {
     }
 
     if !clipboardWriteSuccess {
-      // Distinguish a concurrent newer write arriving between `publish` and `boardHolds` from a
-      // genuine clipboard write failure: never let Tier 3 overwrite a newer copy.
-      if boardChanged && pasteboard.changeCount != changeCountAfterWrite {
+      // Distinguish a concurrent newer write arriving after `publish` returned our transaction's
+      // changeCount from a genuine clipboard write failure: never let Tier 3 overwrite a newer copy.
+      if write.wrote && boardChanged && pasteboard.changeCount != changeCountAfterWrite {
         return .beforeKeystrokeAborted(
           changeCount: changeCountAfterWrite, clipboardStillOurs: false)
       }

@@ -326,6 +326,107 @@ extension PasteService {
     return (element, window)
   }
 
+  /// Sample an application's focused element, window, diagnostics, and text-field role under ONE
+  /// shared monotonic cumulative deadline, resetting every caller/element messaging timeout on exit
+  /// (#1070). Returns nil if the client does not answer within `budgetMs`.
+  @MainActor
+  public static func sampleManualFocus(
+    pid: pid_t,
+    overrideElement: AXUIElement? = nil,
+    budgetMs: Int = 150
+  ) -> (
+    element: AXUIElement?, window: AXUIElement?, diagnostics: PasteElementDiagnostics,
+    roleIsTextField: Bool
+  )? {
+    guard AXIsProcessTrusted(), budgetMs > 0 else { return nil }
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(budgetMs))
+    let app = AXUIElementCreateApplication(pid)
+
+    var sampledElement: AXUIElement?
+    var sampledWindow: AXUIElement?
+
+    if overrideElement == nil {
+      guard admitFreshHandle(app, deadline: deadline) else { return nil }
+      var elemRef: CFTypeRef?
+      let elemErr = AXUIElementCopyAttributeValue(
+        app, kAXFocusedUIElementAttribute as CFString, &elemRef)
+      guard ContinuousClock.now <= deadline else { return nil }
+      if elemErr == .success {
+        guard let e = asAXUIElement(elemRef) else { return nil }
+        sampledElement = e
+      } else if elemErr != .noValue && elemErr != .attributeUnsupported {
+        return nil
+      }
+    }
+
+    let element = overrideElement ?? sampledElement
+    guard let element else {
+      return (nil, nil, .missing, false)
+    }
+
+    defer { _ = AXUIElementSetMessagingTimeout(element, 0) }
+
+    // 1. Read owning window of `element` first, falling back to `app`'s focused window under the
+    //    same monotonic deadline.
+    guard admitFreshHandle(element, deadline: deadline) else { return nil }
+    var winRef: CFTypeRef?
+    let winErr = AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &winRef)
+    guard ContinuousClock.now <= deadline else { return nil }
+    if winErr == .success, let w = asAXUIElement(winRef) {
+      sampledWindow = w
+    } else if winErr == .noValue || winErr == .attributeUnsupported {
+      guard admitFreshHandle(app, deadline: deadline) else { return nil }
+      var appWinRef: CFTypeRef?
+      let appWinErr = AXUIElementCopyAttributeValue(
+        app, kAXFocusedWindowAttribute as CFString, &appWinRef)
+      guard ContinuousClock.now <= deadline else { return nil }
+      if appWinErr == .success {
+        sampledWindow = asAXUIElement(appWinRef)
+      } else if appWinErr != .noValue && appWinErr != .attributeUnsupported {
+        return nil
+      }
+    } else {
+      return nil
+    }
+
+    // 2. Read role ONCE (used for both `diagnostics.role` and `roleIsTextField`).
+    guard admitFreshHandle(element, deadline: deadline) else { return nil }
+    var roleRef: CFTypeRef?
+    let roleErr = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleRef)
+    guard ContinuousClock.now <= deadline else { return nil }
+    guard roleErr == .success,
+      let rawRole = roleRef as? String,
+      let sanitizedRole = PasteElementDiagnostics.sanitizedAXAttribute(rawRole)
+    else {
+      return (element, sampledWindow, .unavailable, false)
+    }
+    let isTextField = textRoles.contains(rawRole)
+
+    // 3. Read subrole under the same deadline.
+    guard admitFreshHandle(element, deadline: deadline) else { return nil }
+    var subroleRef: CFTypeRef?
+    let subroleErr = AXUIElementCopyAttributeValue(
+      element, kAXSubroleAttribute as CFString, &subroleRef)
+    guard ContinuousClock.now <= deadline else { return nil }
+    let subroleRead = PasteElementDiagnostics.classifySubroleRead(
+      error: subroleErr, value: subroleRef)
+    let subrole =
+      subroleErr == .success
+      ? PasteElementDiagnostics.sanitizedAXAttribute(subroleRef as? String) : nil
+
+    let subroleStatus: String =
+      subroleErr == .success
+      ? (subrole == nil ? "missing" : "present")
+      : "unavailable"
+    let diagnostics = PasteElementDiagnostics(
+      role: sanitizedRole,
+      subrole: subrole,
+      roleSource: "captured_target",
+      subroleStatus: subroleStatus,
+      subroleRead: subroleRead)
+    return (element, sampledWindow, diagnostics, isTextField)
+  }
+
   /// Safe type-checked cast from `CFTypeRef` to `AXUIElement` so malformed cross-process AX
   /// responses never trap (#1070).
   private static func asAXUIElement(_ ref: CFTypeRef?) -> AXUIElement? {
