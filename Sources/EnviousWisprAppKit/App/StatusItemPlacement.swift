@@ -59,7 +59,9 @@ package enum MenuBarStatusItem {
   }
 
   private static func makeItem() -> NSStatusItem {
-    NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    // #5031: fixed square slot removes content-dependent `_adjustLength` sizing churn while
+    // keeping the same 38x33 status bar window and centered 22x22 icon alignment on macOS 27.
+    NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   }
 }
 
