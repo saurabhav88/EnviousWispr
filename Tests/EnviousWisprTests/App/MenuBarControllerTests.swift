@@ -1384,6 +1384,174 @@ struct MenuBarControllerTests {
     #expect(MenuBarController.iconAccessibilityValue(.idle) == nil)
   }
 
+  // MARK: - Update-pending bitmap & pacing (#5031)
+
+  @Test(
+    "updatePending renders pre-rendered 1x and 2x bitmap reps with zero custom drawing handlers",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5031",
+      "Update-pending menu bar icon avoids NSCustomImageRep drawing closures")
+  )
+  func updatePendingUsesPrerenderedBitmaps() throws {
+    let animator = MenuBarIconAnimator()
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    animator.configure(button: button)
+    animator.transition(to: .updatePending)
+    defer { animator.transition(to: .idle) }
+
+    let image = try #require(button.image)
+    #expect(image.size == NSSize(width: 22, height: 22))
+    #expect(image.isTemplate == false)
+    let customReps = image.representations.filter { $0 is NSCustomImageRep }
+    #expect(customReps.isEmpty, "updatePending must not use lazy NSCustomImageRep drawing blocks")
+    let bitmapSizes = Set(
+      image.representations.compactMap { $0 as? NSBitmapImageRep }.map {
+        "\($0.pixelsWide)x\($0.pixelsHigh)"
+      })
+    #expect(bitmapSizes == ["22x22", "44x44"])
+  }
+
+  @Test(
+    "updatePending runs Option B sweep (13 callbacks) + rest (1 callback), reuses cached frames, and cancels on teardown",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5031",
+      "Option B sweep/rest pacing, frame reuse, and timer teardown")
+  )
+  func updatePendingOptionBCadenceAndTeardown() throws {
+    let scheduler = FakeAnimationScheduler()
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    do {
+      let animator = MenuBarIconAnimator(
+        workspaceNotificationCenter: NotificationCenter(),
+        distributedNotificationCenter: NotificationCenter(),
+        shouldReduceMotion: { false },
+        isDisplayAsleepProvider: { false },
+        isScreenLockedProvider: { false },
+        timerScheduler: scheduler.schedule
+      )
+      animator.configure(button: button)
+      animator.transition(to: .updatePending)
+
+      let firstFrame = try #require(button.image)
+      let sweepTimer = try #require(scheduler.activeHandle)
+      #expect(sweepTimer.interval == 0.1)
+      #expect(sweepTimer.tolerance == 0.02)
+      #expect(sweepTimer.repeats == true)
+
+      // 12 callbacks show frames 1…12; 13th enters rest and arms one 2.7s one-shot timer.
+      for _ in 0..<12 { sweepTimer.fire() }
+      let lastSweepFrame = try #require(button.image)
+      #expect(sweepTimer.invalidated == false)
+      sweepTimer.fire()
+      #expect(sweepTimer.invalidated == true)
+      let restImage = try #require(button.image)
+      #expect(restImage !== firstFrame)
+      #expect(
+        restImage === lastSweepFrame,
+        "baseline-identical final sweep frame reuses restImage so entering rest skips redundant setImage:")
+
+      let restTimer = try #require(scheduler.activeHandle)
+      #expect(restTimer.interval == 2.7)
+      #expect(restTimer.tolerance == 0.3)
+      #expect(restTimer.repeats == false)
+
+      // Rest-end callback restarts sweep and reuses the exact cached frame-0 NSImage instance.
+      restTimer.fire()
+      #expect(button.image === firstFrame)
+      let secondSweep = try #require(scheduler.activeHandle)
+      // Enter rest again, then verify leaving scope (isolated deinit) cancels the rest timer.
+      for _ in 0..<13 { secondSweep.fire() }
+      #expect(scheduler.activeHandle?.repeats == false)
+    }
+    #expect(scheduler.activeHandle == nil, "isolated deinit must invalidate active rest timer")
+  }
+
+  @Test(
+    "updatePending pauses across lock/sleep/wake/unlock and Reduce Motion wins even while locked",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5031",
+      "Independent system sleep, display sleep, screen lock, and Reduce Motion precedence")
+  )
+  func updatePendingVisibilityAndReduceMotionStateMachine() throws {
+    let workspace = NotificationCenter()
+    let distributed = NotificationCenter()
+    let scheduler = FakeAnimationScheduler()
+    var reduceMotion = false
+    var displayAsleepSnapshot: Bool? = false
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    let animator = MenuBarIconAnimator(
+      workspaceNotificationCenter: workspace,
+      distributedNotificationCenter: distributed,
+      shouldReduceMotion: { reduceMotion },
+      isDisplayAsleepProvider: { displayAsleepSnapshot },
+      isScreenLockedProvider: { false },
+      timerScheduler: scheduler.schedule
+    )
+    animator.configure(button: button)
+
+    // Visibility changes before entering `.updatePending` are recorded and hold it paused on entry.
+    distributed.post(name: MenuBarIconAnimator.screenLockedNotification, object: nil)
+    animator.transition(to: .updatePending)
+    #expect(scheduler.activeHandle == nil)
+    let restStill = try #require(button.image)
+
+    // Reduce Motion takes precedence over lock (0.6 still vs 0.32 still), zero timers both ways.
+    reduceMotion = true
+    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    let reduceMotionStill = try #require(button.image)
+    #expect(reduceMotionStill !== restStill)
+    #expect(scheduler.activeHandle == nil)
+    reduceMotion = false
+    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    #expect(button.image === restStill)
+    #expect(scheduler.activeHandle == nil)
+
+    // Lock -> display sleep -> system sleep -> system wake (display still asleep) -> display wake
+    // (still locked) -> unlock: stays paused until final unlock.
+    workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
+    displayAsleepSnapshot = true
+    workspace.post(name: NSWorkspace.didWakeNotification, object: nil)
+    #expect(scheduler.activeHandle == nil)
+    displayAsleepSnapshot = false
+    workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+    #expect(scheduler.activeHandle == nil, "display wake must not clear screen lock")
+    distributed.post(name: MenuBarIconAnimator.screenUnlockedNotification, object: nil)
+    let resumedTimer = try #require(scheduler.activeHandle)
+
+    // Unrelated accessibility notification while Reduce Motion is unchanged must not restart sweep.
+    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    #expect(scheduler.activeHandle === resumedTimer)
+
+    // Timer sees Reduce Motion turn on before notification, then Reduce Motion flips back off
+    // before the delayed notification arrives: timer parks on 0.6 still, notification resumes sweep.
+    reduceMotion = true
+    resumedTimer.fire()
+    #expect(scheduler.activeHandle == nil)
+    #expect(button.image === reduceMotionStill)
+    reduceMotion = false
+    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    #expect(scheduler.activeHandle != nil)
+
+    // Unlocked: display sleep -> system sleep -> system wake with unknown (nil) display snapshot
+    // retains display-asleep and stays paused until screensDidWake.
+    workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
+    #expect(scheduler.activeHandle == nil)
+    displayAsleepSnapshot = nil
+    workspace.post(name: NSWorkspace.didWakeNotification, object: nil)
+    #expect(scheduler.activeHandle == nil, "unknown snapshot on didWake retains sleeping display")
+    workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+    #expect(scheduler.activeHandle != nil)
+
+    // Leaving `.updatePending` while paused must not restart `.updatePending` on wake.
+    workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    animator.transition(to: .idle)
+    workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+    #expect(scheduler.activeHandle == nil)
+    #expect(animator.currentState == .idle)
+  }
+
   @Test("accessibility-warning item dispatches openPermissions")
   func warningItemDispatchesPermissions() {
     let spy = ActionSpy()
@@ -1796,4 +1964,55 @@ final class ActionSpy {
   var lastDictationReads = 0
   var microphoneChoiceReads = 0
   var meetingFactReads = 0
+}
+
+/// Deterministic manual timer scheduler for `MenuBarIconAnimator` tests (#5031).
+@MainActor
+private final class FakeAnimationScheduler {
+  @MainActor
+  final class Handle: MenuBarAnimationTimerHandle {
+    let interval: TimeInterval
+    let tolerance: TimeInterval
+    let repeats: Bool
+    private let handler: @MainActor () -> Void
+    private(set) var invalidated = false
+    private weak var owner: FakeAnimationScheduler?
+
+    init(
+      interval: TimeInterval, tolerance: TimeInterval, repeats: Bool,
+      owner: FakeAnimationScheduler, handler: @escaping @MainActor () -> Void
+    ) {
+      self.interval = interval
+      self.tolerance = tolerance
+      self.repeats = repeats
+      self.owner = owner
+      self.handler = handler
+    }
+
+    func fire() {
+      guard !invalidated else { return }
+      if !repeats {
+        invalidated = true
+        if owner?.activeHandle === self { owner?.activeHandle = nil }
+      }
+      handler()
+    }
+
+    func invalidate() {
+      invalidated = true
+      if owner?.activeHandle === self { owner?.activeHandle = nil }
+    }
+  }
+
+  private(set) var activeHandle: Handle?
+
+  func schedule(
+    interval: TimeInterval, tolerance: TimeInterval, repeats: Bool,
+    handler: @escaping @MainActor () -> Void
+  ) -> any MenuBarAnimationTimerHandle {
+    let handle = Handle(
+      interval: interval, tolerance: tolerance, repeats: repeats, owner: self, handler: handler)
+    activeHandle = handle
+    return handle
+  }
 }
