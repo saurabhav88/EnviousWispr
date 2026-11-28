@@ -10,12 +10,11 @@ import Foundation
 /// (`applyStartWordPunctuation`). Moved from PostProcessing in the same change that introduced it
 /// (founder-approved placement correction, 2026-10-04).
 ///
-/// **Sole owner of "which spoken phrase becomes which mark" for every language in
-/// `supportedLanguages`, and of each language's default start word.** English keeps its bare-word
-/// table, `InverseTextNormalizer.punct`, byte for byte, as its DEFAULT (no start word). Since the
-/// founder's 2026-10-05 request English can also be given a start word; the `english` table below
-/// exists ONLY for that option and is guarded against drifting from `punct` by a parity test
-/// (`MultilingualSpokenPunctuationTests`).
+/// **Sole owner of "which spoken phrase becomes which mark" for each `supportedLanguages` code, and of each
+/// language's default start word.** English keeps its bare-word table, `InverseTextNormalizer.punct`,
+/// byte for byte, as its DEFAULT (no start word). Since the founder's 2026-10-05 request English can
+/// also be given a start word; the `english` table below exists ONLY for that option and is guarded
+/// against drifting from `punct` by a parity test (`MultilingualSpokenPunctuationTests`).
 ///
 /// ## Why a start word
 ///
@@ -303,10 +302,8 @@ package enum SpokenPunctuationRules {
     .init(command: .period, spokenForms: ["Punkt"], replacement: "."),
     // #3738: Apple's German forms (macOS 27 dictation commands page), not measured on speech.
     // "Klammer auf/zu", "Anführungszeichen auf/zu" and "Auslassungspunkte" are our own aliases, not Apple's.
-    .init(
-      command: .openParenthesis, spokenForms: ["linke Klammer", "Klammer auf"], replacement: "("),
-    .init(
-      command: .closeParenthesis, spokenForms: ["rechte Klammer", "Klammer zu"], replacement: ")"),
+    .init(command: .openParenthesis, spokenForms: ["linke Klammer", "Klammer auf"], replacement: "("),
+    .init(command: .closeParenthesis, spokenForms: ["rechte Klammer", "Klammer zu"], replacement: ")"),
     .init(
       command: .openQuote, spokenForms: ["Anführungszeichen unten", "Anführungszeichen auf"],
       replacement: "\u{201E}"),
@@ -314,8 +311,7 @@ package enum SpokenPunctuationRules {
       command: .closeQuote, spokenForms: ["Anführungszeichen oben", "Anführungszeichen zu"],
       replacement: "\u{201C}"),
     .init(command: .hyphen, spokenForms: ["Bindestrich"], replacement: "-"),
-    .init(
-      command: .ellipsis, spokenForms: ["Ellipse", "Auslassungspunkte"], replacement: "\u{2026}"),
+    .init(command: .ellipsis, spokenForms: ["Ellipse", "Auslassungspunkte"], replacement: "\u{2026}"),
   ]
 
   /// French. **`nouveau paragraphe` is AUTHORED, not measured**: Apple converted both French line-break
@@ -334,8 +330,7 @@ package enum SpokenPunctuationRules {
     .init(command: .openParenthesis, spokenForms: ["parenthèse ouvrante"], replacement: "("),
     .init(command: .closeParenthesis, spokenForms: ["parenthèse fermante"], replacement: ")"),
     .init(command: .openQuote, spokenForms: ["guillemet ouvrant"], replacement: "\u{00AB}\u{00A0}"),
-    .init(
-      command: .closeQuote, spokenForms: ["guillemet fermant"], replacement: "\u{00A0}\u{00BB}"),
+    .init(command: .closeQuote, spokenForms: ["guillemet fermant"], replacement: "\u{00A0}\u{00BB}"),
     .init(command: .hyphen, spokenForms: ["trait d'union"], replacement: "-"),
     .init(command: .ellipsis, spokenForms: ["points de suspension"], replacement: "\u{2026}"),
   ]
@@ -353,17 +348,10 @@ package enum SpokenPunctuationRules {
     .init(command: .period, spokenForms: ["punto"], replacement: "."),
     // #3738: Apple's Spanish forms, not measured on speech; "abrir/cerrar paréntesis" and "abrir/cerrar
     // comillas" are our own aliases.
-    .init(
-      command: .openParenthesis, spokenForms: ["paréntesis de apertura", "abrir paréntesis"],
-      replacement: "("),
-    .init(
-      command: .closeParenthesis, spokenForms: ["paréntesis de cierre", "cerrar paréntesis"],
-      replacement: ")"),
-    .init(
-      command: .openQuote, spokenForms: ["abrir comillas", "comillas"], replacement: "\u{201C}"),
-    .init(
-      command: .closeQuote, spokenForms: ["comillas de cierre", "cerrar comillas"],
-      replacement: "\u{201D}"),
+    .init(command: .openParenthesis, spokenForms: ["paréntesis de apertura", "abrir paréntesis"], replacement: "("),
+    .init(command: .closeParenthesis, spokenForms: ["paréntesis de cierre", "cerrar paréntesis"], replacement: ")"),
+    .init(command: .openQuote, spokenForms: ["abrir comillas", "comillas"], replacement: "\u{201C}"),
+    .init(command: .closeQuote, spokenForms: ["comillas de cierre", "cerrar comillas"], replacement: "\u{201D}"),
     .init(command: .hyphen, spokenForms: ["guion"], replacement: "-"),
     .init(command: .ellipsis, spokenForms: ["puntos suspensivos"], replacement: "\u{2026}"),
   ]
@@ -380,12 +368,8 @@ package enum SpokenPunctuationRules {
     .init(command: .period, spokenForms: ["punto"], replacement: "."),
     // #3738: Apple's Italian forms, not measured on speech (Apple's page mixes "parentesi chiusa" and
     // "parentesi tonda chiusa"); "parentesi tonda aperta" is our own alias.
-    .init(
-      command: .openParenthesis, spokenForms: ["parentesi aperta", "parentesi tonda aperta"],
-      replacement: "("),
-    .init(
-      command: .closeParenthesis, spokenForms: ["parentesi chiusa", "parentesi tonda chiusa"],
-      replacement: ")"),
+    .init(command: .openParenthesis, spokenForms: ["parentesi aperta", "parentesi tonda aperta"], replacement: "("),
+    .init(command: .closeParenthesis, spokenForms: ["parentesi chiusa", "parentesi tonda chiusa"], replacement: ")"),
     .init(command: .openQuote, spokenForms: ["apri virgolette"], replacement: "\u{201C}"),
     .init(command: .closeQuote, spokenForms: ["chiudi virgolette"], replacement: "\u{201D}"),
     .init(command: .hyphen, spokenForms: ["trattino"], replacement: "-"),
@@ -467,8 +451,8 @@ package enum SpokenPunctuationRules {
 
   /// #1677: Portuguese, ONE table for pt-BR and pt-PT (`rules(for:)` keys on the base code), so it
   /// carries both variants' forms from Apple's pt-BR and pt-PT pages (`mh40695`, `iph3bf19d7b9`).
-  /// "abre parênteses" and "fecha parênteses" are AUTHORED: Parakeet v3 writes "parêntese" as
-  /// "parênteses". pt-PT's "Período" for `.` is left out (an ordinary word). Quotes are the curly “…”
+  /// "abre parênteses" and "fecha parênteses" are AUTHORED: Parakeet v3 wrote them for a spoken "abre
+  /// parêntese" and "fecha parêntese" (#1677 measurement). pt-PT's "Período" for `.` is left out (an ordinary word). Quotes are the curly “…”
   /// all four Apple pages show; pt-PT print also uses « », which one table cannot carry as well.
   private static let portuguese: [SpokenPunctuationRule] = [
     .init(command: .paragraphBreak, spokenForms: ["novo parágrafo"], replacement: "\n\n"),

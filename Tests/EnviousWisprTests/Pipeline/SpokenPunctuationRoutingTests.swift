@@ -224,8 +224,7 @@ struct SpokenPunctuationRoutingTests {
       ("es", "hola Añade coma adiós", "hola, adiós"),
       ("it", "ciao Metti punto interrogativo", "ciao?"),
       ("de-DE", "alpha Diktiere Fragezeichen", "alpha?"),
-      // #1677: pl and pt on their language route, ru on the neutral route. Each command word below is
-      // also an address word the earlier neutral pass reads; `commandWordBesideAnAddress` pairs it.
+      // #1677: ru takes the neutral route; `commandWordBesideAnAddress` pairs each address word below.
       ("pl", "to koniec Dyktuj kropka", "to koniec."),
       ("pl", "lista Dyktuj dwukropek jabłka", "lista: jabłka"),
       ("ru", "это конец Вставить точка", "это конец."),
@@ -242,8 +241,7 @@ struct SpokenPunctuationRoutingTests {
     #expect(step.lastRun?.punctuationStatus == .rewrote)
   }
 
-  /// #1677: an address that uses the same word as a command stays an address on the same route; a
-  /// link that goes on in a spoken question mark is left whole, as the address pass leaves it.
+  /// #1677: an address using a command word stays an address on the same route (a link stays whole).
   @Test(
     "A command word said inside an address stays an address",
     arguments: [
@@ -256,9 +254,7 @@ struct SpokenPunctuationRoutingTests {
       ("pt", "ele corre em localhost dois pontos 3000 e podes", "ele corre em localhost:3000 e podes", nil),
       ("pt", "abre exemplo ponto pt barra ajuda ponto de interrogação q", "abre exemplo ponto pt barra ajuda ponto de interrogação q", nil),
     ])
-  func commandWordBesideAnAddress(
-    language: String, input: String, expected: String, skip: String?
-  ) async throws {
+  func commandWordBesideAnAddress(language: String, input: String, expected: String, skip: String?) async throws {
     let step = step(Self.on)
     let out = try await step.process(ctx(input, language: language))
     #expect(out.text == expected)

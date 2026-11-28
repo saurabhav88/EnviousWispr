@@ -42,6 +42,7 @@ struct AutoLanguageSpokenPunctuationTests {
     ("en", nil, "de", "Diktiere Punkt", true, [:], "en"),
     ("en", .engine, nil, "Diktiere Punkt", true, [:], "en"),
     ("en", .engine, "ja", "Diktiere Punkt", true, [:], "en"),
+    ("en", .engine, "nl", "Dicteer punt", true, [:], "en"),
     ("en", .engine, "pl", "Dyktuj kropka", true, [:], "pl"),
     ("en", .engine, "ru", "Вставить точку", true, [:], "ru"),
     ("de", .engine, "pt", "Escreva vírgula", true, [:], "pt"),
