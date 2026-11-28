@@ -1,0 +1,8 @@
+{
+  "language": "tr",
+  "title": "Rusça",
+  "words": [],
+  "phrases": [
+    "noktalama işaretinden önce Rusça hangi kelimeyi söylemeliyim"
+  ]
+}

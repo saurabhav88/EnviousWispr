@@ -1,0 +1,6 @@
+{
+  "language": "hr",
+  "title": "portugalski",
+  "words": ["portugalska početna riječ", "escreva"],
+  "phrases": ["koja je početna riječ za interpunkciju na portugalskom"]
+}

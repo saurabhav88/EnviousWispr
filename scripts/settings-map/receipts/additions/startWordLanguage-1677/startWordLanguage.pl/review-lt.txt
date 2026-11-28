@@ -1,0 +1,9 @@
+{
+  "language": "lt",
+  "title": "lenkų",
+  "words": ["dyktuj"],
+  "phrases": [
+    "koks žodis sakomas prieš lenkišką skyrybos komandą",
+    "pakeisti žodį prieš lenkišką skyrybos komandą"
+  ]
+}

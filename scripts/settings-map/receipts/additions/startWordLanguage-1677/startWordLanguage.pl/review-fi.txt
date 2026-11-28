@@ -1,0 +1,6 @@
+{
+  "language": "fi",
+  "title": "puola",
+  "words": ["puolan aloitussana", "dyktuj"],
+  "phrases": ["näytä puolan välimerkkien aloitussana"]
+}

@@ -1,0 +1,6 @@
+{
+  "language": "it",
+  "title": "portoghese",
+  "words": ["escreva", "prefisso portoghese"],
+  "phrases": ["qual è la parola di attivazione per la punteggiatura in portoghese"]
+}

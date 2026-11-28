@@ -1,0 +1,8 @@
+{
+  "language": "de",
+  "words": ["Escreva"],
+  "phrases": [
+    "zeig mir das portugiesische Startwort für Satzzeichen",
+    "ändere das portugiesische Startwort für Satzzeichen"
+  ]
+}

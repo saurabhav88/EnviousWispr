@@ -1,0 +1,6 @@
+{
+  "language": "lv",
+  "title": "poļu",
+  "words": ["poļu ievadvārds", "dyktuj"],
+  "phrases": ["kur atrast poļu pieturzīmju ievadvārdu"]
+}

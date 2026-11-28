@@ -1,0 +1,8 @@
+{
+  "language": "cs",
+  "title": "Portugalština",
+  "words": ["escreva"],
+  "phrases": [
+    "kde najdu úvodní slovo pro interpunkci v portugalštině"
+  ]
+}

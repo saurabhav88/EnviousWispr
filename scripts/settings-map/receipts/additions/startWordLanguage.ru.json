@@ -1,0 +1,248 @@
+{
+ "id": "startWordLanguage.ru",
+ "blocks": {
+  "ar": {
+   "title": "الروسية",
+   "words": [
+    "Вставить"
+   ],
+   "phrases": [
+    "كلمة تفعيل الترقيم بالروسية"
+   ]
+  },
+  "bg": {
+   "title": "Руски",
+   "words": [],
+   "phrases": [
+    "каква дума да казвам преди команда за пунктуация на руски"
+   ]
+  },
+  "cs": {
+   "title": "Ruština",
+   "words": [],
+   "phrases": [
+    "jaké je úvodní slovo pro interpunkci v ruštině"
+   ]
+  },
+  "da": {
+   "title": "Russisk",
+   "words": [
+    "russisk startord"
+   ],
+   "phrases": [
+    "vis startordet til russiske tegnkommandoer"
+   ]
+  },
+  "de": {
+   "words": [
+    "Вставить"
+   ],
+   "phrases": [
+    "zeig mir das russische Startwort für Satzzeichen",
+    "Startwort auf Russisch"
+   ]
+  },
+  "el": {
+   "title": "Ρωσικά",
+   "words": [],
+   "phrases": [
+    "ποια λέξη λέω πριν από τις εντολές στίξης στα ρωσικά"
+   ]
+  },
+  "en": {
+   "words": [],
+   "phrases": [
+    "Russian start word for punctuation",
+    "what word do I say in Russian before a punctuation command"
+   ]
+  },
+  "es": {
+   "words": [],
+   "phrases": [
+    "palabra de inicio para la puntuación en ruso",
+    "qué palabra decir antes de un comando de puntuación en ruso"
+   ]
+  },
+  "et": {
+   "title": "Vene keel",
+   "words": [
+    "venekeelne algussõna"
+   ],
+   "phrases": [
+    "mis sõna öelda enne venekeelset kirjavahemärgikäsku"
+   ]
+  },
+  "fi": {
+   "title": "Venäjä",
+   "words": [
+    "venäjän aloitussana"
+   ],
+   "phrases": [
+    "mikä on venäjän välimerkkien aloitussana"
+   ]
+  },
+  "fr": {
+   "words": [
+    "déclencheur russe"
+   ],
+   "phrases": [
+    "quel mot dire avant une commande de ponctuation en russe",
+    "afficher le mot déclencheur de la ponctuation en russe"
+   ]
+  },
+  "hi": {
+   "title": "रूसी",
+   "words": [],
+   "phrases": [
+    "विराम चिह्न से पहले रूसी में कौन सा शब्द बोलें"
+   ]
+  },
+  "hr": {
+   "title": "Ruski",
+   "words": [],
+   "phrases": [
+    "koja je početna riječ za interpunkciju na ruskom"
+   ]
+  },
+  "hu": {
+   "title": "Orosz",
+   "words": [],
+   "phrases": [
+    "milyen szót mondjak oroszul az írásjel előtt"
+   ]
+  },
+  "it": {
+   "title": "Russo",
+   "words": [],
+   "phrases": [
+    "che parola dire in russo prima di un segno di punteggiatura"
+   ]
+  },
+  "ja": {
+   "title": "ロシア語",
+   "words": [],
+   "phrases": [
+    "句読点の合図の設定でロシア語を選ぶ"
+   ]
+  },
+  "ko": {
+   "title": "러시아어",
+   "words": [],
+   "phrases": [
+    "러시아어 문장 부호 시작 단어 확인하기"
+   ]
+  },
+  "lt": {
+   "title": "Rusų",
+   "words": [],
+   "phrases": [
+    "kokį žodį sakyti prieš rusišką skyrybos komandą"
+   ]
+  },
+  "lv": {
+   "title": "Krievu",
+   "words": [
+    "krievu ievadvārds"
+   ],
+   "phrases": [
+    "kāds vārds krieviski jāsaka pirms pieturzīmes"
+   ]
+  },
+  "mt": {
+   "title": "Russu",
+   "words": [],
+   "phrases": [
+    "liema kelma ngħid bir-Russu qabel sinjal tal-punteġġjatura"
+   ]
+  },
+  "nl": {
+   "title": "Russisch",
+   "words": [],
+   "phrases": [
+    "welk woord zeg ik in het Russisch vóór een leesteken"
+   ]
+  },
+  "pl": {
+   "title": "Rosyjski",
+   "words": [],
+   "phrases": [
+    "jakie słowo powiedzieć po rosyjsku przed znakiem interpunkcyjnym"
+   ]
+  },
+  "pt": {
+   "title": "Russo",
+   "words": [
+    "gatilho em russo",
+    "prefixo em russo"
+   ],
+   "phrases": [
+    "selecionar russo para ver a palavra de ativação da pontuação"
+   ]
+  },
+  "ro": {
+   "title": "Rusă",
+   "words": [],
+   "phrases": [
+    "ce cuvânt spun în rusă înainte de un semn de punctuație"
+   ]
+  },
+  "ru": {
+   "title": "Русский",
+   "words": [],
+   "phrases": [
+    "выбрать русский, чтобы посмотреть слово перед знаком препинания",
+    "стартовое слово на русском"
+   ]
+  },
+  "sk": {
+   "title": "Ruština",
+   "words": [],
+   "phrases": [
+    "aké je úvodné slovo pre interpunkciu v ruštine"
+   ]
+  },
+  "sl": {
+   "title": "Ruščina",
+   "words": [],
+   "phrases": [
+    "katero besedo rečem po rusko pred ločilom"
+   ]
+  },
+  "sv": {
+   "title": "Ryska",
+   "words": [],
+   "phrases": [
+    "vilket ord säger jag på ryska före ett skiljetecken"
+   ]
+  },
+  "tr": {
+   "title": "Rusça",
+   "words": [],
+   "phrases": [
+    "noktalama işaretinden önce Rusça hangi kelimeyi söylemeliyim"
+   ]
+  },
+  "uk": {
+   "title": "Російська",
+   "words": [],
+   "phrases": [
+    "яке слово казати російською перед розділовим знаком"
+   ]
+  },
+  "vi": {
+   "title": "Tiếng Nga",
+   "words": [],
+   "phrases": [
+    "chọn tiếng Nga để chỉnh từ mở đầu lệnh dấu câu"
+   ]
+  },
+  "zh": {
+   "title": "俄语",
+   "words": [],
+   "phrases": [
+    "俄语标点触发词是什么",
+    "怎么改俄语的标点触发词"
+   ]
+  }
+ }
+}

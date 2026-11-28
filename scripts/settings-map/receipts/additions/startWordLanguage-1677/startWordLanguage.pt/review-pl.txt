@@ -1,0 +1,11 @@
+{
+  "language": "pl",
+  "title": "portugalski",
+  "words": [
+    "escreva",
+    "portugalskie słowo startowe"
+  ],
+  "phrases": [
+    "jak zmienić słowo, które mówię przed portugalską komendą interpunkcyjną"
+  ]
+}

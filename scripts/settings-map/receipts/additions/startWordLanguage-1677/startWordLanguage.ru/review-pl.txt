@@ -1,0 +1,8 @@
+{
+  "language": "pl",
+  "title": "rosyjski",
+  "words": [],
+  "phrases": [
+    "jakie słowo powiedzieć po rosyjsku przed znakiem interpunkcyjnym"
+  ]
+}

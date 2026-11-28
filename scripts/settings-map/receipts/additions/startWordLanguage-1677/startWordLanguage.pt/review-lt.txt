@@ -1,0 +1,6 @@
+{
+  "language": "lt",
+  "title": "portugalų",
+  "words": ["portugališkas pradžios žodis"],
+  "phrases": ["kur rasti portugališkų skyrybos komandų pradžios žodį"]
+}

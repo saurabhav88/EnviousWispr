@@ -1,0 +1,6 @@
+{
+  "language": "it",
+  "title": "polacco",
+  "words": ["dyktuj"],
+  "phrases": ["qual è la parola di attivazione della punteggiatura in polacco?"]
+}
