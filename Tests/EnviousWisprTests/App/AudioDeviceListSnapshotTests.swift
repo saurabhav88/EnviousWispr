@@ -258,18 +258,28 @@ struct AudioDeviceListSnapshotTests {
   func burstCoalesces() async {
     let rig = Rig([
       .init(snapshot: Self.snapshot([Self.device(1, "usb-1")]), gated: true),
-      .init(snapshot: Self.snapshot([Self.device(2, "usb-2")]), gated: false),
+      .init(snapshot: Self.snapshot([Self.device(2, "usb-2")]), gated: true),
     ])
     defer { rig.finish() }
     rig.list.requestRefresh()
     #expect(await rig.events.next("read-1"))
+    #expect(rig.list.snapshotState.freshness == .missing)
     rig.list.requestRefresh()
     rig.list.requestRefresh()
     rig.reader.open(1)
     #expect(await rig.events.next("read-2"))
+    // While the coalesced follow-up is pending, read-1 updated display facts only (`.stale`)
+    // and did NOT publish `.current` routing facts or fire absence reconciliation yet.
+    #expect(rig.list.snapshotState.freshness == .stale)
+    #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-1"])
+    #expect(rig.reconciled.withLock { $0 }.isEmpty)
+
+    rig.reader.open(2)
     #expect(await rig.events.next("finished-applied", occurrence: 2))
     #expect(rig.reader.reads == 2)
+    #expect(rig.list.snapshotState.freshness == .current)
     #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-2"])
+    #expect(rig.reconciled.withLock { $0 } == [["usb-2"]])
   }
 
   @Test("A refresh refused while another lane user holds the lane runs when that user finishes")
@@ -347,5 +357,88 @@ struct AudioDeviceListSnapshotTests {
     #expect(facts.devices.map(\.uid) == ["usb-1", "usb-2"])
     #expect(facts.resolvedAutoDeviceID == 1)
     #expect(facts.transportTokens == [1: "usb", 2: "usb"])
+  }
+
+  @Test(
+    "Device-change refresh from idle marks cached facts stale immediately while retaining display data until replacement"
+  )
+  func idleRefreshMarksStaleImmediately() async {
+    let rig = Rig([
+      .init(snapshot: Self.snapshot([Self.device(1, "usb-1")]), gated: false),
+      .init(snapshot: Self.snapshot([Self.device(2, "usb-2")]), gated: true),
+    ])
+    defer { rig.finish() }
+    rig.list.requestRefresh()
+    #expect(await rig.events.next("finished-applied"))
+    #expect(rig.list.snapshotState.freshness == .current)
+
+    // Starting a device-change refresh from idle marks cached facts `.stale` immediately while
+    // retaining display devices until the replacement read finishes.
+    rig.list.requestRefresh()
+    #expect(rig.list.snapshotState.freshness == .stale)
+    #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-1"])
+    #expect(await rig.events.next("read-2"))
+
+    rig.reader.open(2)
+    #expect(await rig.events.next("finished-applied", occurrence: 2))
+    #expect(rig.list.snapshotState.freshness == .current)
+    #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-2"])
+  }
+
+  @Test(
+    "ServiceRestarted clears snapshot and availableInputDevices immediately, supersedes parked read, and drains pendingRefresh"
+  )
+  func serviceRestartedSupersedesParkedReadAndDrainsPending() async {
+    let rig = Rig([
+      .init(snapshot: Self.snapshot([Self.device(1, "usb-1")]), gated: false),
+      .init(snapshot: Self.snapshot([Self.device(99, "stale-pre-restart")]), gated: true),
+      .init(snapshot: Self.snapshot([Self.device(2, "post-restart")]), gated: false),
+    ])
+    defer { rig.finish() }
+    rig.list.requestRefresh()
+    #expect(await rig.events.next("finished-applied"))
+    #expect(rig.list.snapshotState.freshness == .current)
+
+    // Park read-2 in flight, then simulate coreaudiod restart.
+    rig.list.requestRefresh()
+    #expect(await rig.events.next("read-2"))
+    rig.list.handleAudioServiceRestarted()
+    #expect(rig.list.snapshot == nil)
+    #expect(rig.list.availableInputDevices.isEmpty)
+    #expect(rig.list.snapshotState.freshness == .missing)
+
+    // Releasing the parked pre-restart read emits `.superseded`, does NOT overwrite the cleared
+    // state, clears `inFlight`, and immediately runs read-3.
+    rig.reader.open(2)
+    #expect(await rig.events.next("finished-superseded"))
+    #expect(await rig.events.next("read-3"))
+    #expect(await rig.events.next("finished-applied", occurrence: 2))
+    #expect(rig.list.snapshotState.freshness == .current)
+    #expect(rig.list.availableInputDevices.map(\.uid) == ["post-restart"])
+  }
+
+  @Test("System wake marks snapshot stale without clearing display list and supersedes parked read")
+  func systemWakeMarksStaleAndSupersedesParkedRead() async {
+    let rig = Rig([
+      .init(snapshot: Self.snapshot([Self.device(1, "usb-1")]), gated: false),
+      .init(snapshot: Self.snapshot([Self.device(99, "pre-wake")]), gated: true),
+      .init(snapshot: Self.snapshot([Self.device(2, "post-wake")]), gated: false),
+    ])
+    defer { rig.finish() }
+    rig.list.requestRefresh()
+    #expect(await rig.events.next("finished-applied"))
+
+    rig.list.requestRefresh()
+    #expect(await rig.events.next("read-2"))
+    rig.list.reconcileAfterSystemWake()
+    #expect(rig.list.snapshotState.freshness == .stale)
+    #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-1"], "display list stays visible")
+
+    rig.reader.open(2)
+    #expect(await rig.events.next("finished-superseded"))
+    #expect(await rig.events.next("read-3"))
+    #expect(await rig.events.next("finished-applied", occurrence: 2))
+    #expect(rig.list.snapshotState.freshness == .current)
+    #expect(rig.list.availableInputDevices.map(\.uid) == ["post-wake"])
   }
 }

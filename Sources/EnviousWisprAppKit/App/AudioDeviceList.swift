@@ -14,7 +14,13 @@ final class AudioDeviceList {
   var availableInputDevices: [AudioInputDevice] = []
   /// The last accepted snapshot: a successful list read, possibly partial. Nil until the first.
   private(set) var snapshot: AudioDeviceSnapshot?
+  /// Explicit freshness of `snapshot`: routing and diagnostic UID consumers require `.current`;
+  /// `.stale` retains `snapshot` + `availableInputDevices` for UI display continuity only (#4934).
+  private(set) var snapshotFreshness: SnapshotFreshness = .missing
   var hasSnapshot: Bool { snapshot != nil }
+  var snapshotState: DeviceSnapshotState {
+    DeviceSnapshotState(snapshot: snapshot, freshness: snapshotFreshness)
+  }
 
   /// The list plus the snapshot's Auto device and transport tokens, for the picker and menu.
   /// The device list itself comes from `availableInputDevices` (fixtures assign it directly);
@@ -41,6 +47,7 @@ final class AudioDeviceList {
   /// How one read ended, for `onReadFinished`.
   enum ReadResult: Equatable {
     case applied
+    case superseded
     case listReadFailed
     case timedOut
     case busy
@@ -58,6 +65,9 @@ final class AudioDeviceList {
   /// One read in flight at a time; requests during it coalesce into one pending refresh.
   @ObservationIgnored private var inFlight = false
   @ObservationIgnored private var pendingRefresh = false
+  /// Monotonic generation bumped on explicit invalidations (service restart / system wake) and
+  /// each newly launched read — NEVER bumped while coalescing into an in-flight read (#4934).
+  @ObservationIgnored private var refreshGeneration: UInt64 = 0
   /// At most one outstanding availability wake-up, so events during a stuck read never pile up
   /// callbacks. The wake-up is a chance to retry, not a reservation of the lane.
   @ObservationIgnored private var awaitingLane = false
@@ -80,44 +90,78 @@ final class AudioDeviceList {
     requestRefresh()
   }
 
-  /// Ask for a fresh snapshot. Coalesces with a read already in flight.
+  /// Ask for a fresh snapshot. Immediately marks cached routing facts `.stale` (even when starting
+  /// from idle) while retaining display data until replacement; coalesces with a read in flight.
   func requestRefresh() {
+    snapshotFreshness = snapshot == nil ? .missing : .stale
     if inFlight {
       pendingRefresh = true
       return
     }
     inFlight = true
     pendingRefresh = false
+    refreshGeneration &+= 1
+    let generation = refreshGeneration
     let lane = lane
     let read = read
     Task { [weak self] in
       let outcome = await lane.bounded("device_snapshot", read)
-      self?.finish(outcome)
+      self?.finish(outcome, generation: generation)
     }
   }
 
-  private func finish(_ outcome: CoreAudioQueryLane.Outcome<AudioDeviceSnapshot>) {
+  /// Invalidates all cached device facts after `coreaudiod` restarts, re-registers CoreAudio
+  /// listeners off-main, and schedules a fresh snapshot read (#4934).
+  func handleAudioServiceRestarted() {
+    refreshGeneration &+= 1
+    snapshot = nil
+    availableInputDevices = []
+    snapshotFreshness = .missing
+    deviceMonitor?.reRegisterListeners()
+    requestRefresh()
+  }
+
+  /// Marks cached routing facts `.stale` after system wake (retaining UI display continuity) and
+  /// schedules a fresh snapshot read (#4934).
+  func reconcileAfterSystemWake() {
+    refreshGeneration &+= 1
+    snapshotFreshness = snapshot == nil ? .missing : .stale
+    requestRefresh()
+  }
+
+  private func finish(
+    _ outcome: CoreAudioQueryLane.Outcome<AudioDeviceSnapshot>, generation: UInt64
+  ) {
     inFlight = false
     let result: ReadResult
-    switch outcome {
-    case .value(let snapshot):
-      // A list-read failure proves nothing: keep the previous facts and notify no one.
-      if snapshot.listReadSucceeded {
-        apply(snapshot)
-        result = .applied
-      } else {
-        result = .listReadFailed
+    if generation != refreshGeneration {
+      // Superseded by an explicit invalidation (service restart or wake): suppress stale
+      // publication, but always clear `inFlight` and drain `pendingRefresh`.
+      result = .superseded
+    } else {
+      switch outcome {
+      case .value(let snapshot):
+        // A list-read failure proves nothing: keep the previous display facts and mark stale.
+        if snapshot.listReadSucceeded {
+          apply(snapshot, coalescedFollowUpPending: pendingRefresh)
+          result = .applied
+        } else {
+          snapshotFreshness = self.snapshot == nil ? .missing : .stale
+          result = .listReadFailed
+        }
+      case .timedOut:
+        // No answer. The abandoned read still holds the lane; its value is never published (the
+        // lane resumed this caller with `.timedOut` exactly once). Retry once the lane is free,
+        // with no further device event needed.
+        snapshotFreshness = snapshot == nil ? .missing : .stale
+        pendingRefresh = true
+        result = .timedOut
+      case .busy:
+        // Another lane user (a stuck read or a choice validation) holds the lane. Same retry.
+        snapshotFreshness = snapshot == nil ? .missing : .stale
+        pendingRefresh = true
+        result = .busy
       }
-    case .timedOut:
-      // No answer. The abandoned read still holds the lane; its value is never published (the
-      // lane resumed this caller with `.timedOut` exactly once). Retry once the lane is free,
-      // with no further device event needed.
-      pendingRefresh = true
-      result = .timedOut
-    case .busy:
-      // Another lane user (a stuck read or a choice validation) holds the lane. Same retry.
-      pendingRefresh = true
-      result = .busy
     }
     onReadFinished?(result)
     guard pendingRefresh, !awaitingLane else { return }
@@ -134,9 +178,17 @@ final class AudioDeviceList {
     requestRefresh()
   }
 
-  private func apply(_ snapshot: AudioDeviceSnapshot) {
+  private func apply(_ snapshot: AudioDeviceSnapshot, coalescedFollowUpPending: Bool) {
     self.snapshot = snapshot
     availableInputDevices = snapshot.displayDevices
+    if coalescedFollowUpPending {
+      // A newer device change arrived while this read was in flight: keep prior/intermediate facts
+      // display-only (`.stale`) and defer absence reconciliation until the follow-up completes.
+      snapshotFreshness = .stale
+      onSnapshotApplied?()
+      return
+    }
+    snapshotFreshness = .current
     onSnapshotApplied?()
     if snapshot.provesAbsence {
       onDevicesChanged?(availableInputDevices)

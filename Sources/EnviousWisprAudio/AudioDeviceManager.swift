@@ -1,5 +1,6 @@
 import CoreAudio
 import Foundation
+import os
 
 /// Represents an audio input device discovered via CoreAudio.
 public struct AudioInputDevice: Sendable, Identifiable, Hashable {
@@ -533,84 +534,208 @@ public enum AudioDeviceEnumerator {
   }
 }
 
-/// Monitors audio device connect/disconnect events via CoreAudio property listener.
+/// Monitors audio device connect/disconnect and default-device events via CoreAudio property
+/// listeners serialized off the main actor on a dedicated listener queue (#4934).
 public final class AudioDeviceMonitor: Sendable {
-  private let onDevicesChanged: @Sendable () -> Void
-  /// Stored listener block — CoreAudio requires the same reference for removal.
-  nonisolated(unsafe) private var listenerBlock: AudioObjectPropertyListenerBlock?
+  /// Injectable CoreAudio listener registration/removal seam so unit tests can exercise stop-vs-add
+  /// reconciliation and post-stop callback suppression without touching hardware.
+  package struct NativeListeners: Sendable {
+    package var add:
+      @Sendable (
+        AudioObjectPropertySelector, DispatchQueue, @escaping AudioObjectPropertyListenerBlock
+      ) -> OSStatus
+    package var remove:
+      @Sendable (
+        AudioObjectPropertySelector, DispatchQueue, @escaping AudioObjectPropertyListenerBlock
+      ) -> OSStatus
 
-  public init(onDevicesChanged: @escaping @Sendable () -> Void) {
+    package static let live = NativeListeners(
+      add: { selector, queue, block in
+        var address = AudioObjectPropertyAddress(
+          mSelector: selector,
+          mScope: kAudioObjectPropertyScopeGlobal,
+          mElement: kAudioObjectPropertyElementMain
+        )
+        return AudioObjectAddPropertyListenerBlock(
+          AudioObjectID(kAudioObjectSystemObject), &address, queue, block)
+      },
+      remove: { selector, queue, block in
+        var address = AudioObjectPropertyAddress(
+          mSelector: selector,
+          mScope: kAudioObjectPropertyScopeGlobal,
+          mElement: kAudioObjectPropertyElementMain
+        )
+        return AudioObjectRemovePropertyListenerBlock(
+          AudioObjectID(kAudioObjectSystemObject), &address, queue, block)
+      }
+    )
+  }
+
+  /// Immutable CoreAudio listener handle; only read/mutated while holding `state`.
+  private struct Registration: @unchecked Sendable {
+    let selector: AudioObjectPropertySelector
+    let block: AudioObjectPropertyListenerBlock
+  }
+
+  /// Guarded exclusively by `state` (`OSAllocatedUnfairLock`); `@unchecked Sendable` is justified
+  /// because all access to `registrations` is serialized by that lock.
+  private struct ListenerState: @unchecked Sendable {
+    var stopped = false
+    var registrations: [Registration] = []
+  }
+
+  private static let logger = Logger(subsystem: "com.enviouswispr.audio", category: "AudioDeviceMonitor")
+  private static let observedSelectors: [AudioObjectPropertySelector] = [
+    kAudioHardwarePropertyDevices,
+    kAudioHardwarePropertyDefaultInputDevice,
+    kAudioHardwarePropertyDefaultOutputDevice,
+  ]
+
+  private let onDevicesChanged: @Sendable () -> Void
+  private let listenerQueue: DispatchQueue
+  private let native: NativeListeners
+  private let state = OSAllocatedUnfairLock(initialState: ListenerState())
+
+  public convenience init(onDevicesChanged: @escaping @Sendable () -> Void) {
+    self.init(
+      listenerQueue: DispatchQueue(label: "com.enviouswispr.audio.device-monitor", qos: .utility),
+      native: .live,
+      onDevicesChanged: onDevicesChanged
+    )
+  }
+
+  package init(
+    listenerQueue: DispatchQueue,
+    native: NativeListeners = .live,
+    onDevicesChanged: @escaping @Sendable () -> Void
+  ) {
+    self.listenerQueue = listenerQueue
+    self.native = native
     self.onDevicesChanged = onDevicesChanged
-    startListening()
+    reRegisterListeners()
   }
 
   deinit {
-    stopListening()
+    stop()
   }
 
-  private func startListening() {
-    var devicesAddress = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDevices,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain
-    )
-    var defaultInputAddress = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDefaultInputDevice,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain
-    )
-
+  /// Re-registers CoreAudio system-object property listeners off-main on `listenerQueue` (required
+  /// after `kAudioHardwarePropertyServiceRestarted` because Apple invalidates prior listeners).
+  public func reRegisterListeners() {
+    let state = self.state
+    let native = self.native
+    let queue = self.listenerQueue
     let callback = self.onDevicesChanged
-    let block: AudioObjectPropertyListenerBlock = { _, _ in
-      callback()
+    queue.async {
+      Self.reRegisterOnQueue(state: state, native: native, queue: queue, callback: callback)
     }
-    self.listenerBlock = block
-
-    AudioObjectAddPropertyListenerBlock(
-      AudioObjectID(kAudioObjectSystemObject),
-      &devicesAddress,
-      nil,
-      block
-    )
-    AudioObjectAddPropertyListenerBlock(
-      AudioObjectID(kAudioObjectSystemObject),
-      &defaultInputAddress,
-      nil,
-      block
-    )
   }
 
-  private func stopListening() {
-    guard let block = listenerBlock else { return }
+  /// Marks this monitor stopped, suppresses any further callbacks immediately, and removes all
+  /// registered listeners asynchronously on `listenerQueue`.
+  public func stop() {
+    let toRemove = state.withLock { state -> [Registration] in
+      state.stopped = true
+      let existing = state.registrations
+      state.registrations = []
+      return existing
+    }
+    guard !toRemove.isEmpty else { return }
+    let native = self.native
+    let queue = self.listenerQueue
+    queue.async {
+      for registration in toRemove {
+        let status = native.remove(registration.selector, queue, registration.block)
+        if status != noErr {
+          Self.logger.warning(
+            "AudioDeviceMonitor remove listener selector=\(registration.selector) status=\(status)"
+          )
+        }
+      }
+    }
+  }
 
-    var devicesAddress = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDevices,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain
-    )
-    var defaultInputAddress = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDefaultInputDevice,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain
-    )
+  private static func reRegisterOnQueue(
+    state: OSAllocatedUnfairLock<ListenerState>,
+    native: NativeListeners,
+    queue: DispatchQueue,
+    callback: @escaping @Sendable () -> Void
+  ) {
+    let existing = state.withLock { state -> [Registration]? in
+      guard !state.stopped else { return nil }
+      let previous = state.registrations
+      state.registrations = []
+      return previous
+    }
+    guard let existing else { return }
 
-    AudioObjectRemovePropertyListenerBlock(
-      AudioObjectID(kAudioObjectSystemObject),
-      &devicesAddress,
-      nil,
-      block
-    )
-    AudioObjectRemovePropertyListenerBlock(
-      AudioObjectID(kAudioObjectSystemObject),
-      &defaultInputAddress,
-      nil,
-      block
-    )
-    listenerBlock = nil
+    for registration in existing {
+      let status = native.remove(registration.selector, queue, registration.block)
+      if status != noErr {
+        logger.warning(
+          "AudioDeviceMonitor re-register remove selector=\(registration.selector) status=\(status)"
+        )
+      }
+    }
+
+    for selector in observedSelectors {
+      guard !state.withLock({ $0.stopped }) else { return }
+      let block: AudioObjectPropertyListenerBlock = { _, _ in
+        guard !state.withLock({ $0.stopped }) else { return }
+        callback()
+      }
+      let status = native.add(selector, queue, block)
+      if status != noErr {
+        logger.warning("AudioDeviceMonitor add listener selector=\(selector) status=\(status)")
+        continue
+      }
+      let registration = Registration(selector: selector, block: block)
+      let racedWithStop = state.withLock { state -> Bool in
+        if state.stopped { return true }
+        state.registrations.append(registration)
+        return false
+      }
+      if racedWithStop {
+        let removeStatus = native.remove(selector, queue, block)
+        if removeStatus != noErr {
+          logger.warning(
+            "AudioDeviceMonitor post-add stop remove selector=\(selector) status=\(removeStatus)"
+          )
+        }
+        return
+      }
+    }
   }
 }
 
-// MARK: - Frozen device facts for idle-time consumers (#4021)
+// MARK: - Frozen device facts for idle-time consumers (#4021, #4934)
+
+/// Tri-state Bluetooth classification for the default output device so missing/stale/unreadable
+/// snapshots are never mistaken for known non-Bluetooth hardware (#4934).
+package enum OutputBluetoothState: Sendable, Equatable {
+  case bluetooth
+  case nonBluetooth
+  case unknown
+}
+
+/// Freshness state of the cached `AudioDeviceSnapshot` published by `AudioDeviceList` (#4934).
+package enum SnapshotFreshness: Sendable, Equatable {
+  case missing
+  case current
+  case stale
+}
+
+/// Snapshot paired with its explicit freshness state. Routing and diagnostic UID consumers require
+/// `freshness == .current`; `.stale` snapshots remain available for UI display continuity only.
+package struct DeviceSnapshotState: Sendable, Equatable {
+  package let snapshot: AudioDeviceSnapshot?
+  package let freshness: SnapshotFreshness
+
+  package init(snapshot: AudioDeviceSnapshot?, freshness: SnapshotFreshness) {
+    self.snapshot = snapshot
+    self.freshness = freshness
+  }
+}
 
 /// One frozen read of every device fact the idle-time consumers need (#4021): the
 /// microphone list, transport labels, the device Auto would open and the Bluetooth answers.
@@ -648,6 +773,41 @@ package struct AudioDeviceSnapshot: Sendable, Equatable {
   package let identitiesComplete: Bool
   /// The device Auto would open now, from one `InputDeviceResolver` pass over these frozen facts.
   package let resolvedAutoDeviceID: AudioDeviceID?
+  /// The persistent UID of the system default input device as read in this pass, or nil when
+  /// unavailable/unreadable (#4934).
+  package let defaultInputDeviceUID: String?
+  /// The system default output device ID as read in this pass, or nil when unavailable (#4934).
+  package let defaultOutputDeviceID: AudioDeviceID?
+  /// Raw CoreAudio transport type for `defaultOutputDeviceID`, or nil when unreadable (#4934).
+  package let defaultOutputDeviceTransport: UInt32?
+
+  /// The system default input and its transport as read in this pass (frozen for the resolver).
+  let defaultDeviceID: AudioDeviceID?
+  let defaultDeviceTransport: UInt32?
+
+  package init(
+    listReadSucceeded: Bool,
+    devices: [Device],
+    channelsComplete: Bool,
+    identitiesComplete: Bool,
+    resolvedAutoDeviceID: AudioDeviceID?,
+    defaultDeviceID: AudioDeviceID?,
+    defaultDeviceTransport: UInt32?,
+    defaultInputDeviceUID: String? = nil,
+    defaultOutputDeviceID: AudioDeviceID? = nil,
+    defaultOutputDeviceTransport: UInt32? = nil
+  ) {
+    self.listReadSucceeded = listReadSucceeded
+    self.devices = devices
+    self.channelsComplete = channelsComplete
+    self.identitiesComplete = identitiesComplete
+    self.resolvedAutoDeviceID = resolvedAutoDeviceID
+    self.defaultDeviceID = defaultDeviceID
+    self.defaultDeviceTransport = defaultDeviceTransport
+    self.defaultInputDeviceUID = defaultInputDeviceUID
+    self.defaultOutputDeviceID = defaultOutputDeviceID
+    self.defaultOutputDeviceTransport = defaultOutputDeviceTransport
+  }
 
   /// Whether this inventory may prove a device is ABSENT: the list read succeeded and every
   /// device's channels and UID were read. Only then may a pinned microphone be treated as
@@ -666,6 +826,19 @@ package struct AudioDeviceSnapshot: Sendable, Equatable {
   /// transport is unreadable (same as `AudioDeviceEnumerator.transportLabel(forUID:)`).
   package func transportLabel(forUID uid: String) -> String? {
     devices.first { $0.uid == uid }?.transportLabel
+  }
+
+  /// Transport label for the default output device, or nil when unavailable/unreadable (#4934).
+  package var defaultOutputTransportLabel: String? {
+    AudioDeviceEnumerator.transportLabel(forTransportType: defaultOutputDeviceTransport)
+  }
+
+  /// Tri-state Bluetooth classification for the default output device (#4934).
+  package var defaultOutputBluetoothState: OutputBluetoothState {
+    guard defaultOutputDeviceID != nil, let raw = defaultOutputDeviceTransport else {
+      return .unknown
+    }
+    return Self.isBluetooth(raw) ? .bluetooth : .nonBluetooth
   }
 
   /// Whether Auto would open a Bluetooth device. Nil only when Auto resolves to no device.
@@ -694,10 +867,6 @@ package struct AudioDeviceSnapshot: Sendable, Equatable {
   private static func isBluetooth(_ raw: UInt32?) -> Bool {
     raw == kAudioDeviceTransportTypeBluetooth || raw == kAudioDeviceTransportTypeBluetoothLE
   }
-
-  /// The system default input and its transport as read in this pass (frozen for the resolver).
-  let defaultDeviceID: AudioDeviceID?
-  let defaultDeviceTransport: UInt32?
 }
 
 /// Builds an `AudioDeviceSnapshot` from ONE pass of Core Audio reads (#4021).
@@ -715,6 +884,7 @@ package enum AudioDeviceSnapshotReader {
     package var uid: @Sendable (AudioDeviceID) -> String?
     package var transport: @Sendable (AudioDeviceID) -> UInt32?
     package var defaultInputDeviceID: @Sendable () -> AudioDeviceID?
+    package var defaultOutputDeviceID: @Sendable () -> AudioDeviceID?
 
     package init(
       systemDeviceIDs: @escaping @Sendable () -> [AudioDeviceID]?,
@@ -722,7 +892,8 @@ package enum AudioDeviceSnapshotReader {
       name: @escaping @Sendable (AudioDeviceID) -> String?,
       uid: @escaping @Sendable (AudioDeviceID) -> String?,
       transport: @escaping @Sendable (AudioDeviceID) -> UInt32?,
-      defaultInputDeviceID: @escaping @Sendable () -> AudioDeviceID?
+      defaultInputDeviceID: @escaping @Sendable () -> AudioDeviceID?,
+      defaultOutputDeviceID: @escaping @Sendable () -> AudioDeviceID? = { nil }
     ) {
       self.systemDeviceIDs = systemDeviceIDs
       self.inputChannelCount = inputChannelCount
@@ -730,6 +901,7 @@ package enum AudioDeviceSnapshotReader {
       self.uid = uid
       self.transport = transport
       self.defaultInputDeviceID = defaultInputDeviceID
+      self.defaultOutputDeviceID = defaultOutputDeviceID
     }
 
     package static let live = AudioDeviceEnumerator.liveSnapshotReads
@@ -738,14 +910,37 @@ package enum AudioDeviceSnapshotReader {
   /// Blocking Core Audio reads: call only on `CoreAudioQueryLane`, never on the main actor.
   package static func read(_ reads: PropertyReads = .live) -> AudioDeviceSnapshot {
     let defaultID = reads.defaultInputDeviceID()
+    let defaultOutputID = reads.defaultOutputDeviceID()
+
+    // Memoize every transport and UID read with present keys even when nil (`updateValue`),
+    // so a shared input/output ID or unreadable default is never re-read in one pass (#4934).
+    var transportMemo: [AudioDeviceID: UInt32?] = [:]
+    var uidMemo: [AudioDeviceID: String?] = [:]
+    func readTransportOnce(_ id: AudioDeviceID) -> UInt32? {
+      if let cached = transportMemo[id] { return cached }
+      let value = reads.transport(id)
+      transportMemo.updateValue(value, forKey: id)
+      return value
+    }
+    func readUIDOnce(_ id: AudioDeviceID) -> String? {
+      if let cached = uidMemo[id] { return cached }
+      let value = reads.uid(id)
+      uidMemo.updateValue(value, forKey: id)
+      return value
+    }
+
     guard let ids = reads.systemDeviceIDs() else {
-      let defaultTransport = defaultID.flatMap(reads.transport)
+      let defaultTransport = defaultID.flatMap { readTransportOnce($0) }
+      let defaultInputUID = defaultID.flatMap { readUIDOnce($0) }
+      let defaultOutputTransport = defaultOutputID.flatMap { readTransportOnce($0) }
       return AudioDeviceSnapshot(
         listReadSucceeded: false, devices: [], channelsComplete: false, identitiesComplete: false,
         resolvedAutoDeviceID: resolveAuto(
           defaultID: defaultID, defaultTransport: defaultTransport, inventory: .readFailed,
-          transports: [:]),
-        defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport)
+          transports: transportMemo.compactMapValues { $0 }),
+        defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport,
+        defaultInputDeviceUID: defaultInputUID, defaultOutputDeviceID: defaultOutputID,
+        defaultOutputDeviceTransport: defaultOutputTransport)
     }
 
     var devices: [AudioDeviceSnapshot.Device] = []
@@ -759,22 +954,20 @@ package enum AudioDeviceSnapshotReader {
         continue
       }
       guard channels > 0 else { continue }
-      let uid = reads.uid(id)
+      let uid = readUIDOnce(id)
       if uid == nil { identitiesComplete = false }
+      let rawTransport = readTransportOnce(id)
       devices.append(
         .init(
           id: id, name: reads.name(id) ?? "Unknown", uid: uid, inputChannelCount: channels,
-          rawTransport: reads.transport(id)))
+          rawTransport: rawTransport))
     }
 
-    var transports: [AudioDeviceID: UInt32] = [:]
-    for device in devices { if let raw = device.rawTransport { transports[device.id] = raw } }
-    // The default may not be a listed input (or its read may have been skipped): read its
-    // transport once here so the resolver's #2022 check uses a frozen value too.
-    let defaultTransport: UInt32? = defaultID.flatMap { id in
-      devices.contains { $0.id == id } ? transports[id] : reads.transport(id)
-    }
-    if let defaultID, let defaultTransport { transports[defaultID] = defaultTransport }
+    // The default input or output may not be a listed input (or its read may have been skipped):
+    // reuse memoized reads or read once here so no hidden re-reads occur.
+    let defaultTransport = defaultID.flatMap { readTransportOnce($0) }
+    let defaultInputUID = defaultID.flatMap { readUIDOnce($0) }
+    let defaultOutputTransport = defaultOutputID.flatMap { readTransportOnce($0) }
 
     // Capture resolution keys candidates by UID with the same `?? ""` as `inputDeviceSnapshot()`.
     let candidates = devices.map {
@@ -786,8 +979,10 @@ package enum AudioDeviceSnapshotReader {
       resolvedAutoDeviceID: resolveAuto(
         defaultID: defaultID, defaultTransport: defaultTransport,
         inventory: .success(candidates: candidates, complete: channelsComplete),
-        transports: transports),
-      defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport)
+        transports: transportMemo.compactMapValues { $0 }),
+      defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport,
+      defaultInputDeviceUID: defaultInputUID, defaultOutputDeviceID: defaultOutputID,
+      defaultOutputDeviceTransport: defaultOutputTransport)
   }
 
   /// One `InputDeviceResolver` pass for Auto over frozen inputs only: the resolver stays the
@@ -814,6 +1009,7 @@ extension AudioDeviceEnumerator {
     name: { stringProperty(for: $0, selector: kAudioDevicePropertyDeviceNameCFString) },
     uid: { stringProperty(for: $0, selector: kAudioDevicePropertyDeviceUID) },
     transport: { transportTypeRaw(for: $0) },
-    defaultInputDeviceID: { defaultInputDeviceID() }
+    defaultInputDeviceID: { defaultInputDeviceID() },
+    defaultOutputDeviceID: { defaultOutputDeviceID() }
   )
 }

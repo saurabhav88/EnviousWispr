@@ -1,6 +1,6 @@
 # Issue #4934 — Decouple stuck microphone release, eliminate built-in false notices, and harden stale AUHAL hygiene — 2026-11-28
 
-GitHub issue: `#4934` (folds `#4631` built-in false `mic_not_responding`). Parent / epic: `#317` (user-visible reliability bug; ownership & module placement also cross-checked against `docs/feature-requests/issue-319-2026-04-18-q2-hardening-epic.md`). Tier: `LARGE` (touches `EnviousWisprAudio`, `EnviousWisprPipeline`, `EnviousWisprServices`, `EnviousWisprAppKit`, telemetry registry, and unit-test suites; includes Architecture DoD). Status: `DRAFT` (Gate 1 APPROVED by founder 2026-11-28; Gate 2 approved contingent on folding R4–R6 fixes and confirming Codex check; production + local baselines locked; revised after Codex Step 4 Coverage, Step 5 Grounded Review R1–R6, and independent Refuter class enumeration — ready for confirming Round 7).
+GitHub issue: `#4934` (folds `#4631` built-in false `mic_not_responding`). Parent / epic: `#317` (user-visible reliability bug; ownership & module placement also cross-checked against `docs/feature-requests/issue-319-2026-04-18-q2-hardening-epic.md`). Tier: `LARGE` (touches `EnviousWisprAudio`, `EnviousWisprPipeline`, `EnviousWisprServices`, `EnviousWisprAppKit`, telemetry registry, and unit-test suites; includes Architecture DoD). Status: `APPROVED (Gate 2, Option A, R7 PROCEED-AS-PLANNED 2026-11-28)`.
 
 ## Preface — Lane + Live UAT declaration
 
