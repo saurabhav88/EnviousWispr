@@ -99,7 +99,8 @@ struct SpokenPunctuationStartWordEditorTests {
   @Test("It shows the default word and a command built from the rules for every language")
   func defaultsAndExamples() throws {
     let expected = [
-      "en": "", "de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti",
+      "en": "", "de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti", "pl": "Dyktuj",
+      "ru": "Вставить", "pt": "Escreva",
     ]
     for code in SpokenPunctuationStartWordEditor.languages {
       let editor = SpokenPunctuationStartWordEditor(settings: Self.freshSettings())
