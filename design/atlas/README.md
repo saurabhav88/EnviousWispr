@@ -33,8 +33,8 @@ Light and dark: the parts follow the system appearance, or `data-theme="light"` 
 
 It shows all three pill designs with their recording, locked, words and notice states, and one picture per distinct notice look (the other notice reasons reuse a look with other words). It does not show:
 
-- Onboarding: it is being rebuilt; its pictures come after that change.
-- History with a dictation or a meeting selected, the meeting detail view and playback: the photo test cannot set them up yet.
+- Onboarding (Setup): the new first-run Setup window (`SetupWindowRoot.swift`) has no photo-test pictures yet.
+- History: the rebuilt three-tab chronological diary (`HistoryContentView` / `HistoryDiaryView`: Dictations, Transcripts, Meetings), full-width transcript detail (`HistoryTranscriptView`), split-pane meeting detail (`HistoryMeetingAfterView`), and audio playback have no atlas pictures yet (the older pre-diary split-column `hand-history` photos were retired so mockups read the live Swift views instead).
 - Sheets and pop-ups opened from a page (editors, the language installer, help bubbles open).
 - The menu bar menu in light mode.
 
