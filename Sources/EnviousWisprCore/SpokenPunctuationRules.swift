@@ -435,14 +435,15 @@ package enum SpokenPunctuationRules {
       replacement: ";"),
     .init(command: .comma, spokenForms: ["запятая", "запятую"], replacement: ","),
     .init(command: .period, spokenForms: ["точка", "точку"], replacement: "."),
-    // "скобка открывается/закрывается" APPLE; the rest AUTHORED ("открывающая скобка" heard as said).
+    // "скобка открывается/закрывается" APPLE; the rest AUTHORED ("открывающая скобка" heard as said;
+    // its closing pair came out as "закрывающее скобко", so it is not a form).
     .init(
       command: .openParenthesis,
       spokenForms: ["скобка открывается", "открыть скобку", "открывающая скобка"],
       replacement: "("),
     .init(
       command: .closeParenthesis,
-      spokenForms: ["скобка закрывается", "закрыть скобку", "закрывающая скобка"],
+      spokenForms: ["скобка закрывается", "закрыть скобку"],
       replacement: ")"),
     // "кавычки открываются/закрываются" APPLE; "открыть/закрыть кавычки" AUTHORED.
     .init(
