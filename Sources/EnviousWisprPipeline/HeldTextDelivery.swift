@@ -115,7 +115,12 @@ package enum HeldTextDelivery {
       guard ClipboardCleanup.boardHolds(text, pasteboard) else {
         return HeldTextDeliveryResult(outcome: .copyFailed, fallbackClipboardChangeCount: nil)
       }
-      return HeldTextDeliveryResult(outcome: .clipboardOnly, fallbackClipboardChangeCount: receipt)
+      let fallbackReason: ClipboardFallbackReason =
+        SelectionAcquisition.isKeystrokeForwarding(targetApp?.bundleIdentifier)
+        ? .remoteCopied : .standard
+      return HeldTextDeliveryResult(
+        outcome: .clipboardOnly, fallbackClipboardChangeCount: receipt,
+        clipboardFallbackReason: fallbackReason)
     }
 
     let computation = await KernelFinalizationWiring.computeInsertion(

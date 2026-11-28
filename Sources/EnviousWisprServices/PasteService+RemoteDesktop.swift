@@ -105,9 +105,8 @@ extension PasteService {
     guard
       AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &menuBarRef) == .success,
       ContinuousClock.now <= deadline,
-      let menuBar = menuBarRef
+      let menuBarElement = asAXUIElement(menuBarRef)
     else { return .unreadable }
-    let menuBarElement = menuBar as! AXUIElement
 
     guard admitFreshHandle(menuBarElement, deadline: deadline) else { return .unreadable }
     var topItemsRef: CFTypeRef?
@@ -206,20 +205,17 @@ extension PasteService {
   ) -> PasteFocusWindowIdentifier {
     guard AXIsProcessTrusted(), let element, timeout > 0 else { return .unreadable }
     let deadline = ContinuousClock.now.advanced(by: .milliseconds(Int(timeout * 1000)))
-    // Read `AXWindow` from `element` with a bounded timeout, then restore system default timeout
-    // (0) afterwards only if we don't want to leave a tighter bound; actually AXUIElement holds
-    // a per-handle timeout, and callers using captured elements bound them per call. Use a bounded
-    // call on the returned window handle directly.
-    var pid: pid_t = 0
-    _ = AXUIElementGetPid(element, &pid)
+    // Reset the caller-owned handle's messaging timeout back to 0 (system default) on exit so a
+    // late read leaving a few milliseconds on `deadline` never leaves a tiny bound behind.
+    defer { _ = AXUIElementSetMessagingTimeout(element, 0) }
     guard admitFreshHandle(element, deadline: deadline) else { return .unreadable }
     var windowRef: CFTypeRef?
     let winErr = AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &windowRef)
     guard ContinuousClock.now <= deadline else { return .unreadable }
 
     let windowElement: AXUIElement
-    if winErr == .success, let w = windowRef {
-      windowElement = w as! AXUIElement
+    if winErr == .success, let w = asAXUIElement(windowRef) {
+      windowElement = w
     } else if winErr == .noValue || winErr == .attributeUnsupported {
       // `element` might itself be the window (e.g. `AXStandardWindow`).
       var roleRef: CFTypeRef?
@@ -252,6 +248,7 @@ extension PasteService {
     ofWindow window: AXUIElement,
     deadline: ContinuousClock.Instant
   ) -> PasteFocusWindowIdentifier {
+    defer { _ = AXUIElementSetMessagingTimeout(window, 0) }
     guard admitFreshHandle(window, deadline: deadline) else { return .unreadable }
     var idRef: CFTypeRef?
     let err = AXUIElementCopyAttributeValue(window, kAXIdentifierAttribute as CFString, &idRef)
@@ -276,14 +273,15 @@ extension PasteService {
   ) -> AXUIElement? {
     guard AXIsProcessTrusted(), let element, timeout > 0 else { return nil }
     let deadline = ContinuousClock.now.advanced(by: .milliseconds(Int(timeout * 1000)))
+    defer { _ = AXUIElementSetMessagingTimeout(element, 0) }
     guard admitFreshHandle(element, deadline: deadline) else { return nil }
     var winRef: CFTypeRef?
     guard
       AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &winRef) == .success,
       ContinuousClock.now <= deadline,
-      let win = winRef
+      let win = asAXUIElement(winRef)
     else { return nil }
-    return (win as! AXUIElement)
+    return win
   }
 
   /// Read an application's current `AXFocusedUIElement` and `AXFocusedWindow` under one monotonic
@@ -302,8 +300,9 @@ extension PasteService {
       app, kAXFocusedUIElementAttribute as CFString, &elemRef)
     guard ContinuousClock.now <= deadline else { return nil }
     let element: AXUIElement?
-    if elemErr == .success, let e = elemRef {
-      element = (e as! AXUIElement)
+    if elemErr == .success {
+      guard let e = asAXUIElement(elemRef) else { return nil }
+      element = e
     } else if elemErr == .noValue || elemErr == .attributeUnsupported {
       element = nil
     } else {
@@ -316,14 +315,22 @@ extension PasteService {
       app, kAXFocusedWindowAttribute as CFString, &winRef)
     guard ContinuousClock.now <= deadline else { return nil }
     let window: AXUIElement?
-    if winErr == .success, let w = winRef {
-      window = (w as! AXUIElement)
+    if winErr == .success {
+      guard let w = asAXUIElement(winRef) else { return nil }
+      window = w
     } else if winErr == .noValue || winErr == .attributeUnsupported {
       window = nil
     } else {
       return nil
     }
     return (element, window)
+  }
+
+  /// Safe type-checked cast from `CFTypeRef` to `AXUIElement` so malformed cross-process AX
+  /// responses never trap (#1070).
+  private static func asAXUIElement(_ ref: CFTypeRef?) -> AXUIElement? {
+    guard let ref, CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
+    return (ref as! AXUIElement)
   }
 
   /// Explicitly verify BOTH the focused element AND the focused window of `pid` still match the
@@ -373,18 +380,36 @@ extension PasteService {
 
     let deadline = ContinuousClock.now.advanced(by: .milliseconds(totalBudgetMs))
 
-    // Step 1: Briefly activate EnviousWispr and confirm we actually became frontmost.
-    _ = NSRunningApplication.current.activate(options: .activateIgnoringOtherApps)
+    // Step 1: Briefly activate EnviousWispr using the macOS 14+ AX frontmost path first (since
+    // `.activateIgnoringOtherApps` is ignored on macOS 14+ when Screen Sharing has not yielded
+    // activation), falling back to `NSRunningApplication.current.activate()`.
+    if let remaining = remainingSeconds(until: deadline) {
+      _ = forceActivateApp(pid: ownPID, messagingTimeout: Double(remaining))
+    }
+    _ = NSRunningApplication.current.activate()
     var becameActive = false
     while ContinuousClock.now < deadline {
-      if Task.isCancelled || targetApp.isTerminated { return false }
+      if targetApp.isTerminated { return false }
       if NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID {
         becameActive = true
         break
       }
+      if Task.isCancelled { return false }
       try? await Task.sleep(for: .milliseconds(5))
     }
-    guard becameActive, !Task.isCancelled, !targetApp.isTerminated else { return false }
+    // If we became frontmost and were cancelled before yielding back, hand focus back to Screen
+    // Sharing so EnviousWispr is never stranded over the user's remote window.
+    if becameActive && (Task.isCancelled || targetApp.isTerminated) {
+      if !targetApp.isTerminated,
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID
+      {
+        NSApp.yieldActivation(to: targetApp)
+        _ = forceActivateApp(pid: targetPID, messagingTimeout: 0.1)
+        _ = targetApp.activate()
+      }
+      return false
+    }
+    guard becameActive else { return false }
 
     // Step 2: Yield activation back to Screen Sharing ONLY while we still own activation.
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID else {

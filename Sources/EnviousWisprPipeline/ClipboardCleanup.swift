@@ -189,6 +189,7 @@ public enum ClipboardCleanup {
     pending?.task.cancel()
     pending = nil
     activeTakeover = nil
+    activeAsyncHold = nil
     supersededTakeovers.removeAll()
   }
 
@@ -219,7 +220,24 @@ public enum ClipboardCleanup {
   /// **Includes an active takeover since #2465.** A Sparkle relaunch during one takes the process
   /// down while the user's clipboard is held in memory by a caller that has already written to the
   /// board, which loses it exactly the way the 200 ms window this property was created for does.
-  public static var hasPending: Bool { pending != nil || activeTakeover != nil }
+  public static var hasPending: Bool {
+    pending != nil || activeTakeover != nil || activeAsyncHold != nil
+  }
+
+  /// Active async board transaction (e.g. Apple Screen Sharing's cooperative focus bounce across
+  /// an `await`) so `isBoardHeldForManualWrite`, `beginTakeover`, and `hasPending` see the in-flight
+  /// clipboard ownership (#1070).
+  private static var activeAsyncHold: UUID?
+
+  static func beginAsyncBoardHold() -> UUID {
+    let id = UUID()
+    activeAsyncHold = id
+    return id
+  }
+
+  static func endAsyncBoardHold(_ id: UUID) {
+    if activeAsyncHold == id { activeAsyncHold = nil }
+  }
 
   // MARK: - The takeover, and why it has to be visible to delivery (#2465)
 
@@ -499,6 +517,7 @@ public enum ClipboardCleanup {
     // A guard one layer up in another module is a convention; this is the contract. Refusing rather
     // than choosing is what `tools-and-apps.md` asks of anything that ACTS on a shared resource.
     guard activeTakeover == nil else { return .alreadyInFlight }
+    if activeAsyncHold != nil { return .deliveryInFlight }
 
     // **The payload and the baseline must describe the SAME MOMENT, and an earlier version sampled
     // them at two.** It read the payload, then took `board.changeCount` afterwards as the baseline.
@@ -790,9 +809,9 @@ public enum ClipboardCleanup {
           text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
           marked: marked, on: board, write: write, resultWhenKept: .copied)
       }
-      // Check clipboard receipt AFTER `beforeDispatch` and BEFORE posting (#1070).
-      guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
     }
+    // Check clipboard receipt unconditionally immediately before posting (#1070).
+    guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
     switch dispatch() {
     case .posted:
       if restore {
@@ -812,16 +831,31 @@ public enum ClipboardCleanup {
     }
   }
 
+  /// Outcome of an async pre-dispatch gate (e.g. Apple Screen Sharing focus bounce) (#1070).
+  public enum AsyncManualDispatchGate: Equatable, Sendable {
+    /// Proceed to post the keystroke if clipboard ownership still holds.
+    case proceed
+    /// Target / bounce / Shared Clipboard refused: keep the text copied on the board.
+    case keepCopied
+    /// Caller invalidated mid-await (dictation started, task cancelled, row deleted/edited, newer
+    /// Copy Last, target quit, AX revoked): restore the prior clipboard under the change-count
+    /// guard and do not report `.copied`.
+    case abortAndRestore
+  }
+
   /// Async sibling of `manualPasteWithResult` for Apple Screen Sharing's cooperative focus bounce
-  /// (#1070). Keeps the exact same ownership claim, readback verification, post-`beforeDispatch`
-  /// change-count check, and guarded `.temporary` -> `.kept` rewrite on refusal.
+  /// (#1070). Registers board ownership across the `await`, distinguishes fallback `.keepCopied`
+  /// from caller invalidation `.abortAndRestore`, and verifies clipboard ownership unconditionally
+  /// before posting.
   public static func manualPasteAsync(
     text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
     write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int = defaultManualWrite,
-    beforeDispatch: @MainActor (_ writtenChangeCount: Int) async -> Bool,
+    beforeDispatch: @MainActor (_ writtenChangeCount: Int) async -> AsyncManualDispatchGate,
     dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
   ) async -> ManualClipboardResult {
     guard claimBoardForManualWrite(board) else { return .clipboardBusy }
+    let holdID = beginAsyncBoardHold()
+    defer { endAsyncBoardHold(holdID) }
     let snapshot = snapshotForDelivery(from: board)
     let marked = restore && markTransient
     let changeCountAfterWrite = write(text, board, marked ? .temporary : .kept)
@@ -830,11 +864,19 @@ public enum ClipboardCleanup {
         snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked, on: board)
       return .writeFailed
     }
-    let ready = await beforeDispatch(changeCountAfterWrite)
-    guard ready else {
+    switch await beforeDispatch(changeCountAfterWrite) {
+    case .proceed:
+      break
+    case .keepCopied:
       return finalizeRefusedManualWrite(
         text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
         marked: marked, on: board, write: write, resultWhenKept: .copied)
+    case .abortAndRestore:
+      if board.changeCount == changeCountAfterWrite {
+        PasteService.restoreClipboard(
+          snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked, on: board)
+      }
+      return .clipboardBusy
     }
     guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
     switch dispatch() {
@@ -944,7 +986,7 @@ public enum ClipboardCleanup {
   /// predicate `claimBoardForManualWrite` refuses on, so a caller waiting on it waits for exactly
   /// that. A stale pending (the board has moved on) is not a hold; the claim cancels it.
   public static func isBoardHeldForManualWrite(_ board: NSPasteboard) -> Bool {
-    if activeTakeover != nil { return true }
+    if activeTakeover != nil || activeAsyncHold != nil { return true }
     if let current = pending, board.changeCount == current.changeCountAfterPaste { return true }
     return false
   }

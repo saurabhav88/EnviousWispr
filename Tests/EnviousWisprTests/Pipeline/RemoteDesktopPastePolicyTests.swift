@@ -159,23 +159,37 @@ struct RemoteDesktopPastePolicyTests {
     #expect(board.string(forType: .string) == "held text")
   }
 
-  @Test("Async manual paste aborts cleanly as .clipboardBusy when a newer copy arrives during bounce (#1070)")
+  @Test("Async manual paste registers board hold, aborts on newer copy, and restores on caller invalidation (#1070)")
   func manualPasteAsyncRespectsNewerClipboardWrite() async {
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
     board.clearContents()
     board.setString("prior", forType: .string)
 
+    var heldDuringAwait = false
     let result = await ClipboardCleanup.manualPasteAsync(
       text: "remote dictation", restore: false, markTransient: false, on: board,
       beforeDispatch: { _ in
+        heldDuringAwait = ClipboardCleanup.isBoardHeldForManualWrite(board)
         board.clearContents()
         board.setString("user copied newer text", forType: .string)
-        return true
+        return .proceed
       },
       dispatch: { Issue.record("dispatch must not run when clipboard changed"); return .posted })
+    #expect(heldDuringAwait)
+    #expect(!ClipboardCleanup.isBoardHeldForManualWrite(board))
     #expect(result == .clipboardBusy)
     #expect(board.string(forType: .string) == "user copied newer text")
+
+    // Caller invalidation during await restores prior clipboard cleanly under change-count guard.
+    board.clearContents()
+    board.setString("prior before bounce", forType: .string)
+    let invalidated = await ClipboardCleanup.manualPasteAsync(
+      text: "deleted row", restore: false, markTransient: false, on: board,
+      beforeDispatch: { _ in .abortAndRestore },
+      dispatch: { Issue.record("dispatch must not run on invalidation"); return .posted })
+    #expect(invalidated == .clipboardBusy)
+    #expect(board.string(forType: .string) == "prior before bounce")
   }
 
   @Test("Remote copy-only refusal is suppressed in Sentry paste-failure telemetry (#1070)")

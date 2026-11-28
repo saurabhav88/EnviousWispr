@@ -952,6 +952,7 @@ internal final class PasteCascadeExecutor {
     let targetDiagnostics: PasteElementDiagnostics
     var clipboardFallbackReason: ClipboardFallbackReason = .standard
     var clipboardSuppressedByNewerWrite = false
+    var clipboardAlreadyKeptByTier2 = false
     var expectedPrePostAbort = false
     let targetBundleID = request.targetApp?.bundleIdentifier
     let isRemoteDesktopTarget = SelectionAcquisition.isKeystrokeForwarding(targetBundleID)
@@ -1398,6 +1399,11 @@ internal final class PasteCascadeExecutor {
             } else {
               nil
             }
+          let screenSharingHoldID: UUID? =
+            isScreenSharingRemoteSession ? ClipboardCleanup.beginAsyncBoardHold() : nil
+          defer {
+            if let screenSharingHoldID { ClipboardCleanup.endAsyncBoardHold(screenSharingHoldID) }
+          }
           let dispatchResult = await PasteService.pasteToActiveApp(
             payload.text, to: self.pasteboard,
             kind: keyClipboard.kind,
@@ -1424,6 +1430,10 @@ internal final class PasteCascadeExecutor {
             if !clipboardStillOurs {
               clipboardSuppressedByNewerWrite = true
               clipboardFallbackReason = .suppressedByNewerWrite
+            } else if !keyClipboard.restore, keyClipboard.kind == .kept,
+              payload.text == request.legacyText
+            {
+              clipboardAlreadyKeptByTier2 = true
             }
           case .cgEventCreationFailed(let accessibilityTrusted, _):
             cgEventFailureAccessibilityTrusted = accessibilityTrusted
@@ -1434,13 +1444,13 @@ internal final class PasteCascadeExecutor {
               bundleId: bundleId
             )
           }
-          if let snapshot {
-            // Scheduled, not awaited (#2197). The delay and the guard are
-            // unchanged; the dictation just stops queueing behind them.
+          if let snapshot, tier == .cgEvent {
+            // Scheduled, not awaited (#2197). Only when Tier 2 actually dispatched; a pre-post
+            // abort or creation failure falls through to Tier 3 and must not leave a stale restore.
             ClipboardCleanup.scheduleRestore(
               snapshot, changeCountAfterPaste: dispatchResult.changeCount,
               markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
-              landing: tier == .cgEvent ? landingCheck(for: arrivalCapture, request: request) : nil)
+              landing: landingCheck(for: arrivalCapture, request: request))
           }
         }
       } else if !isRemoteDesktopTarget {
@@ -1737,18 +1747,23 @@ internal final class PasteCascadeExecutor {
     // path). Nil-element paths reach Tier 2 and log their own tier=cgevent.
     if tier == .clipboardOnly {
       if !clipboardSuppressedByNewerWrite {
-        // #2465: Tier 3 WRITES the board and takes neither of the two routes that used to be the only
-        // ways to say so — it never snapshots and never restores. A Quick Add takeover in flight would
-        // have read this payload as the target app's Copy response and then restored over it.
-        ClipboardCleanup.deliveryClaimsBoard()
-        fallbackClipboardChangeCount = PasteService.copyToClipboardReturningChangeCount(
-          request.legacyText, to: self.pasteboard, kind: .kept)
-        // An earlier route may have SUBMITTED the contextual payload and failed.
-        // What the user can now paste by hand is this legacy text, so that is what
-        // the record has to say (Codex review r4) — otherwise the field reports a
-        // contextual paste for a dictation the user pasted manually from today's
-        // payload.
-        submittedKind = .legacy
+        if clipboardAlreadyKeptByTier2 {
+          fallbackClipboardChangeCount = submittedClipboardChangeCount
+          submittedKind = .legacy
+        } else {
+          // #2465: Tier 3 WRITES the board and takes neither of the two routes that used to be the only
+          // ways to say so — it never snapshots and never restores. A Quick Add takeover in flight would
+          // have read this payload as the target app's Copy response and then restored over it.
+          ClipboardCleanup.deliveryClaimsBoard()
+          fallbackClipboardChangeCount = PasteService.copyToClipboardReturningChangeCount(
+            request.legacyText, to: self.pasteboard, kind: .kept)
+          // An earlier route may have SUBMITTED the contextual payload and failed.
+          // What the user can now paste by hand is this legacy text, so that is what
+          // the record has to say (Codex review r4) — otherwise the field reports a
+          // contextual paste for a dictation the user pasted manually from today's
+          // payload.
+          submittedKind = .legacy
+        }
       }
       if !canAttemptKeyPaste {
         Task {

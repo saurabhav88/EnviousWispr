@@ -2640,8 +2640,9 @@ public enum PasteService {
     let previousChangeCount = pasteboard.changeCount
     publish(text, to: pasteboard, kind: kind)
     let changeCountAfterWrite = pasteboard.changeCount
-    let clipboardWriteSuccess =
-      pasteboard.changeCount != previousChangeCount && boardHolds(text, pasteboard)
+    let boardChanged = changeCountAfterWrite != previousChangeCount
+    let readBackMatches = boardHolds(text, pasteboard)
+    let clipboardWriteSuccess = boardChanged && readBackMatches
 
     guard pasteboard === NSPasteboard.general else {
       Task {
@@ -2657,7 +2658,13 @@ public enum PasteService {
       )
     }
 
-    guard clipboardWriteSuccess else {
+    if !clipboardWriteSuccess {
+      // Distinguish a concurrent newer write arriving between `publish` and `boardHolds` from a
+      // genuine clipboard write failure: never let Tier 3 overwrite a newer copy.
+      if boardChanged && pasteboard.changeCount != changeCountAfterWrite {
+        return .beforeKeystrokeAborted(
+          changeCount: changeCountAfterWrite, clipboardStillOurs: false)
+      }
       Task {
         await AppLogger.shared.log(
           "Paste attempt: accessibility=\(accessibilityTrusted), cgEventAttempted=false, "
@@ -2678,10 +2685,13 @@ public enum PasteService {
         return .beforeKeystrokeAborted(
           changeCount: changeCountAfterWrite, clipboardStillOurs: stillOurs)
       }
-      guard pasteboard.changeCount == changeCountAfterWrite else {
-        return .beforeKeystrokeAborted(
-          changeCount: changeCountAfterWrite, clipboardStillOurs: false)
-      }
+    }
+
+    // Unconditional clipboard ownership receipt immediately before posting, across every route
+    // (native, third-party remote, and Apple Screen Sharing) (#1070).
+    guard pasteboard.changeCount == changeCountAfterWrite else {
+      return .beforeKeystrokeAborted(
+        changeCount: changeCountAfterWrite, clipboardStillOurs: false)
     }
 
     switch postKeystroke() {
