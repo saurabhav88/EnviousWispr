@@ -302,8 +302,10 @@ package enum SpokenPunctuationRules {
     .init(command: .period, spokenForms: ["Punkt"], replacement: "."),
     // #3738: Apple's German forms (macOS 27 dictation commands page), not measured on speech.
     // "Klammer auf/zu", "Anführungszeichen auf/zu" and "Auslassungspunkte" are our own aliases, not Apple's.
-    .init(command: .openParenthesis, spokenForms: ["linke Klammer", "Klammer auf"], replacement: "("),
-    .init(command: .closeParenthesis, spokenForms: ["rechte Klammer", "Klammer zu"], replacement: ")"),
+    .init(
+      command: .openParenthesis, spokenForms: ["linke Klammer", "Klammer auf"], replacement: "("),
+    .init(
+      command: .closeParenthesis, spokenForms: ["rechte Klammer", "Klammer zu"], replacement: ")"),
     .init(
       command: .openQuote, spokenForms: ["Anführungszeichen unten", "Anführungszeichen auf"],
       replacement: "\u{201E}"),
@@ -311,7 +313,8 @@ package enum SpokenPunctuationRules {
       command: .closeQuote, spokenForms: ["Anführungszeichen oben", "Anführungszeichen zu"],
       replacement: "\u{201C}"),
     .init(command: .hyphen, spokenForms: ["Bindestrich"], replacement: "-"),
-    .init(command: .ellipsis, spokenForms: ["Ellipse", "Auslassungspunkte"], replacement: "\u{2026}"),
+    .init(
+      command: .ellipsis, spokenForms: ["Ellipse", "Auslassungspunkte"], replacement: "\u{2026}"),
   ]
 
   /// French. **`nouveau paragraphe` is AUTHORED, not measured**: Apple converted both French line-break
@@ -330,7 +333,8 @@ package enum SpokenPunctuationRules {
     .init(command: .openParenthesis, spokenForms: ["parenthèse ouvrante"], replacement: "("),
     .init(command: .closeParenthesis, spokenForms: ["parenthèse fermante"], replacement: ")"),
     .init(command: .openQuote, spokenForms: ["guillemet ouvrant"], replacement: "\u{00AB}\u{00A0}"),
-    .init(command: .closeQuote, spokenForms: ["guillemet fermant"], replacement: "\u{00A0}\u{00BB}"),
+    .init(
+      command: .closeQuote, spokenForms: ["guillemet fermant"], replacement: "\u{00A0}\u{00BB}"),
     .init(command: .hyphen, spokenForms: ["trait d'union"], replacement: "-"),
     .init(command: .ellipsis, spokenForms: ["points de suspension"], replacement: "\u{2026}"),
   ]
@@ -348,10 +352,17 @@ package enum SpokenPunctuationRules {
     .init(command: .period, spokenForms: ["punto"], replacement: "."),
     // #3738: Apple's Spanish forms, not measured on speech; "abrir/cerrar paréntesis" and "abrir/cerrar
     // comillas" are our own aliases.
-    .init(command: .openParenthesis, spokenForms: ["paréntesis de apertura", "abrir paréntesis"], replacement: "("),
-    .init(command: .closeParenthesis, spokenForms: ["paréntesis de cierre", "cerrar paréntesis"], replacement: ")"),
-    .init(command: .openQuote, spokenForms: ["abrir comillas", "comillas"], replacement: "\u{201C}"),
-    .init(command: .closeQuote, spokenForms: ["comillas de cierre", "cerrar comillas"], replacement: "\u{201D}"),
+    .init(
+      command: .openParenthesis, spokenForms: ["paréntesis de apertura", "abrir paréntesis"],
+      replacement: "("),
+    .init(
+      command: .closeParenthesis, spokenForms: ["paréntesis de cierre", "cerrar paréntesis"],
+      replacement: ")"),
+    .init(
+      command: .openQuote, spokenForms: ["abrir comillas", "comillas"], replacement: "\u{201C}"),
+    .init(
+      command: .closeQuote, spokenForms: ["comillas de cierre", "cerrar comillas"],
+      replacement: "\u{201D}"),
     .init(command: .hyphen, spokenForms: ["guion"], replacement: "-"),
     .init(command: .ellipsis, spokenForms: ["puntos suspensivos"], replacement: "\u{2026}"),
   ]
@@ -368,8 +379,12 @@ package enum SpokenPunctuationRules {
     .init(command: .period, spokenForms: ["punto"], replacement: "."),
     // #3738: Apple's Italian forms, not measured on speech (Apple's page mixes "parentesi chiusa" and
     // "parentesi tonda chiusa"); "parentesi tonda aperta" is our own alias.
-    .init(command: .openParenthesis, spokenForms: ["parentesi aperta", "parentesi tonda aperta"], replacement: "("),
-    .init(command: .closeParenthesis, spokenForms: ["parentesi chiusa", "parentesi tonda chiusa"], replacement: ")"),
+    .init(
+      command: .openParenthesis, spokenForms: ["parentesi aperta", "parentesi tonda aperta"],
+      replacement: "("),
+    .init(
+      command: .closeParenthesis, spokenForms: ["parentesi chiusa", "parentesi tonda chiusa"],
+      replacement: ")"),
     .init(command: .openQuote, spokenForms: ["apri virgolette"], replacement: "\u{201C}"),
     .init(command: .closeQuote, spokenForms: ["chiudi virgolette"], replacement: "\u{201D}"),
     .init(command: .hyphen, spokenForms: ["trattino"], replacement: "-"),
@@ -389,7 +404,8 @@ package enum SpokenPunctuationRules {
       replacement: "\n"),
     .init(command: .questionMark, spokenForms: ["znak zapytania"], replacement: "?"),
     // "znak wykrzyknika" AUTHORED; Parakeet wrote it as said (#1677 measurement).
-    .init(command: .exclamationMark, spokenForms: ["wykrzyknik", "znak wykrzyknika"], replacement: "!"),
+    .init(
+      command: .exclamationMark, spokenForms: ["wykrzyknik", "znak wykrzyknika"], replacement: "!"),
     .init(command: .colon, spokenForms: ["dwukropek"], replacement: ":"),
     .init(command: .semicolon, spokenForms: ["średnik"], replacement: ";"),
     .init(command: .comma, spokenForms: ["przecinek"], replacement: ","),
@@ -423,7 +439,9 @@ package enum SpokenPunctuationRules {
       spokenForms: ["новая линия", "новую линию", "новая строка", "новую строку"],
       replacement: "\n"),
     // "знак вопроса" and "знак восклицания" AUTHORED; Parakeet wrote both as said (#1677 measurement).
-    .init(command: .questionMark, spokenForms: ["вопросительный знак", "знак вопроса"], replacement: "?"),
+    .init(
+      command: .questionMark, spokenForms: ["вопросительный знак", "знак вопроса"], replacement: "?"
+    ),
     .init(
       command: .exclamationMark, spokenForms: ["восклицательный знак", "знак восклицания"],
       replacement: "!"),
@@ -434,7 +452,9 @@ package enum SpokenPunctuationRules {
       spokenForms: ["точка с запятой", "точку с запятой", "точка запятой", "точку запятой"],
       replacement: ";"),
     .init(command: .comma, spokenForms: ["запятая", "запятую"], replacement: ","),
-    .init(command: .period, spokenForms: ["точка", "точку"], replacement: "."),
+    // Accusative first: Settings shows the first form as its example ("Вставить точку"), and the
+    // matcher tries forms longest first, so the order changes nothing else.
+    .init(command: .period, spokenForms: ["точку", "точка"], replacement: "."),
     // "скобка открывается/закрывается" APPLE; the rest AUTHORED ("открывающая скобка" heard as said;
     // its closing pair came out as "закрывающее скобко", so it is not a form).
     .init(
