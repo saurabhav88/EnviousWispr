@@ -178,7 +178,8 @@ final class HistoryPaste {
       break
     }
     // No await from here to the write: these are the state the paste meets.
-    guard allowed(), effects.accessibilityGrantedLive(), let resolvedText = text() else {
+    let readText = text
+    guard allowed(), effects.accessibilityGrantedLive(), let text = text() else {
       // Nothing was written or pasted; bring History back rather than leave the app hidden
       // (cloud review of PR #3945). The row's own state now explains why Paste stood down.
       showHistory()
@@ -211,8 +212,8 @@ final class HistoryPaste {
           return
         }
         guard isCurrent(id) else { return }
-        guard allowed(), effects.accessibilityGrantedLive(), let currentText = text(),
-          currentText == resolvedText
+        guard allowed(), effects.accessibilityGrantedLive(), let currentText = readText(),
+          currentText == text
         else {
           if allowed() { showHistory() }
           return
@@ -226,17 +227,17 @@ final class HistoryPaste {
         }
       }
       result = effects.manualPaste(
-        resolvedText, effects.restoreClipboard(), effects.markTransient())
+        text, effects.restoreClipboard(), effects.markTransient())
     case .remotePaste(let modifier):
       copiedReason = .remoteCopied
-      result = effects.manualPasteRemote(resolvedText, modifier, focusSnapshot, destination)
+      result = effects.manualPasteRemote(text, modifier, focusSnapshot, destination)
     case .screenSharingPaste:
       let (ssResult, ssReason) = await effects.manualPasteScreenSharing(
-        resolvedText, focusSnapshot, destination
+        text, focusSnapshot, destination
       ) { [self] in
         guard self.isCurrent(id), allowed(), self.effects.accessibilityGrantedLive(),
           !self.effects.confirmation.isTerminated(destination),
-          let currentText = text(), currentText == resolvedText
+          let currentText = readText(), currentText == text
         else {
           callerInvalidated = true
           return .abortAndRestore
@@ -250,7 +251,7 @@ final class HistoryPaste {
       copiedReason = ssReason
     case .copyOnly(let reason):
       copiedReason = reason
-      result = effects.manualCopy(resolvedText)
+      result = effects.manualCopy(text)
     }
 
     guard isCurrent(id) else { return }
