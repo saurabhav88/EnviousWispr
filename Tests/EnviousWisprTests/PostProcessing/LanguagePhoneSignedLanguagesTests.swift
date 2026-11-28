@@ -95,6 +95,37 @@ struct LanguagePhoneSignedLanguagesTests {
     }
   }
 
+  // #3503: a standalone spoken plus before a thousands-grouped run whose valid reading is not the
+  // run's own first group (79 -> +7, 16 -> +1) is a count, not a calling code.
+  @Test("a spoken plus before a thousands-grouped count is not a number; real calling codes convert")
+  func groupedCountsAfterSpokenPlus() throws {
+    let counts: [(String, String)] = [
+      ("pl", "Razem plus 79 161 234 567 głosów."), ("pt", "São mais 16 047 291 846 pessoas."),
+      ("fr", "Il y a plus 16 047 291 846 d'habitants."),
+      ("nl", "Dat zijn plus 79 161 234 567 stemmen."),
+    ]
+    for (language, text) in counts {
+      #expect(bytes(try converted(text, language: language)) == bytes(text), "\(language): \(text)")
+    }
+    // The same digits keep their prior output with a written sign, a glued trigger, or slash and
+    // hyphen grouping.
+    let kept: [(String, String, String)] = [
+      ("pl", "Razem +79.161.234.567 głosów.", "Razem +7 916 123 45 67 głosów."),
+      ("pl", "Razem plus79161234567 głosów.", "Razem +7 916 123 45 67 głosów."),
+      ("pl", "Razem plus 79/161/234/567 głosów.", "Razem +7 916 123 45 67 głosów."),
+      ("pl", "Razem plus 79-161-234-567 głosów.", "Razem +7 916 123 45 67 głosów."),
+    ]
+    for (language, input, expected) in kept {
+      #expect(bytes(try converted(input, language: language)) == bytes(expected), "\(input)")
+    }
+    #expect(
+      bytes(try converted("Zadzwoń na plus 48 501 234 567.", language: "pl"))
+        == bytes("Zadzwoń na +48 501 234 567."))
+    #expect(
+      bytes(try converted("Ligue para mais 351 912 345 678.", language: "pt"))
+        == bytes("Ligue para +351 912 345 678."))
+  }
+
   @Test("only the eight declared languages have signed-only phone rules")
   func declaredLanguages() throws {
     for code in ["fr", "es", "it", "pt", "nl", "pl", "sv", "uk"] {
