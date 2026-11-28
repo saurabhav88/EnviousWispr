@@ -95,8 +95,8 @@ struct LanguagePhoneSignedLanguagesTests {
     }
   }
 
-  // #3503: a standalone spoken plus before a thousands-grouped run whose valid reading is not the
-  // run's own first group (79 -> +7, 16 -> +1) is a count, not a calling code.
+  // #3503: a spoken plus before a thousands-grouped run whose valid reading is not the run's own
+  // first group (79 -> +7) is a count. Real calling codes still convert: the pl and pt rows above.
   @Test("a spoken plus before a thousands-grouped count is not a number; real calling codes convert")
   func groupedCountsAfterSpokenPlus() throws {
     let counts: [(String, String)] = [
@@ -118,12 +118,6 @@ struct LanguagePhoneSignedLanguagesTests {
     for (language, input, expected) in kept {
       #expect(bytes(try converted(input, language: language)) == bytes(expected), "\(input)")
     }
-    #expect(
-      bytes(try converted("Zadzwoń na plus 48 501 234 567.", language: "pl"))
-        == bytes("Zadzwoń na +48 501 234 567."))
-    #expect(
-      bytes(try converted("Ligue para mais 351 912 345 678.", language: "pt"))
-        == bytes("Ligue para +351 912 345 678."))
   }
 
   @Test("only the eight declared languages have signed-only phone rules")

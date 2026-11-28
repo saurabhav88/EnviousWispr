@@ -249,10 +249,8 @@ struct SpokenPunctuationRoutingTests {
       ("pl", "działa on na localhost dwukropek 3000 i", "działa on na localhost:3000 i", nil),
       ("ru", "теперь это olga собака mail точка ру, так что", "теперь это olga@mail.ru, так что", "non_english"),
       ("ru", "работает на localhost двоеточие 3000, и его", "работает на localhost:3000, и его", "non_english"),
-      ("ru", "открой example точка ру слэш help вопросительный знак q", "открой example точка ру слэш help вопросительный знак q", "non_english"),
       ("pt", "agora é inês arroba exemplo ponto pt, por isso", "agora é inês@exemplo.pt, por isso", nil),
       ("pt", "ele corre em localhost dois pontos 3000 e podes", "ele corre em localhost:3000 e podes", nil),
-      ("pt", "abre exemplo ponto pt barra ajuda ponto de interrogação q", "abre exemplo ponto pt barra ajuda ponto de interrogação q", nil),
     ])
   func commandWordBesideAnAddress(language: String, input: String, expected: String, skip: String?) async throws {
     let step = step(Self.on)

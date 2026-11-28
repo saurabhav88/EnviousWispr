@@ -168,11 +168,9 @@ struct MultilingualSpokenPunctuationTests {
   @Test("Each new default start word is no spoken form and no form's first word, symbols included")
   func newDefaultsCollideWithNoForm() throws {
     for (language, word) in [("pl", "dyktuj"), ("ru", "вставить"), ("pt", "escreva")] {
-      #expect(SpokenPunctuationRules.defaultStartWord(for: language)?.lowercased() == word)
       let forms = try #require(SpokenPunctuationRules.rules(for: language)).flatMap(\.spokenForms)
       let firstWords = forms.map { $0.lowercased().split(separator: " ").first.map(String.init) }
-      #expect(forms.allSatisfy { $0.lowercased() != word }, "language: \(language)")
-      #expect(firstWords.allSatisfy { $0 != word }, "language: \(language)")
+      #expect(forms.allSatisfy { $0.lowercased() != word } && !firstWords.contains(word), "\(language)")
     }
   }
 

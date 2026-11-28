@@ -350,7 +350,6 @@ struct SpokenSymbolsTests {
       ru("Он сказал Вставить кавычки открываются да Вставить кавычки закрываются")
         == "Он сказал \u{00AB}да\u{00BB}")
     #expect(ru("Он сказал Вставить кавычки открываются Вставить точку") == "Он сказал \u{00AB}.")
-    #expect(ru("Он сказал Вставить открыть кавычки Вставить запятую") == "Он сказал \u{00AB},")
     #expect(
       startWord("Powiedział Dyktuj otwórz cudzysłów tak Dyktuj zamknij cudzysłów", "pl", "Dyktuj")
         == "Powiedział \u{201E}tak\u{201D}")

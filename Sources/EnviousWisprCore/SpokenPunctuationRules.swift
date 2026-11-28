@@ -388,7 +388,8 @@ package enum SpokenPunctuationRules {
       spokenForms: ["nowy wiersz", "od nowej linii", "nowa linia", "nową linię"],
       replacement: "\n"),
     .init(command: .questionMark, spokenForms: ["znak zapytania"], replacement: "?"),
-    .init(command: .exclamationMark, spokenForms: ["wykrzyknik"], replacement: "!"),
+    // "znak wykrzyknika" AUTHORED; Parakeet wrote it as said (#1677 measurement).
+    .init(command: .exclamationMark, spokenForms: ["wykrzyknik", "znak wykrzyknika"], replacement: "!"),
     .init(command: .colon, spokenForms: ["dwukropek"], replacement: ":"),
     .init(command: .semicolon, spokenForms: ["średnik"], replacement: ";"),
     .init(command: .comma, spokenForms: ["przecinek"], replacement: ","),
@@ -416,12 +417,16 @@ package enum SpokenPunctuationRules {
   /// "закрыть скобку" were heard 4 of 4. Guillemets sit tight, with no space inside, unlike French.
   private static let russian: [SpokenPunctuationRule] = [
     .init(command: .paragraphBreak, spokenForms: ["новый абзац"], replacement: "\n\n"),
-    // "новая линия" APPLE; "новая строка" and "новую строку" AUTHORED.
+    // "новая линия" APPLE; the accusatives and "новая строка" AUTHORED.
     .init(
-      command: .lineBreak, spokenForms: ["новая линия", "новая строка", "новую строку"],
+      command: .lineBreak,
+      spokenForms: ["новая линия", "новую линию", "новая строка", "новую строку"],
       replacement: "\n"),
-    .init(command: .questionMark, spokenForms: ["вопросительный знак"], replacement: "?"),
-    .init(command: .exclamationMark, spokenForms: ["восклицательный знак"], replacement: "!"),
+    // "знак вопроса" and "знак восклицания" AUTHORED; Parakeet wrote both as said (#1677 measurement).
+    .init(command: .questionMark, spokenForms: ["вопросительный знак", "знак вопроса"], replacement: "?"),
+    .init(
+      command: .exclamationMark, spokenForms: ["восклицательный знак", "знак восклицания"],
+      replacement: "!"),
     .init(command: .colon, spokenForms: ["двоеточие"], replacement: ":"),
     // "точка с запятой" APPLE; the rest AUTHORED (accusative, and the measured forms without "с").
     .init(
@@ -430,12 +435,14 @@ package enum SpokenPunctuationRules {
       replacement: ";"),
     .init(command: .comma, spokenForms: ["запятая", "запятую"], replacement: ","),
     .init(command: .period, spokenForms: ["точка", "точку"], replacement: "."),
-    // "скобка открывается/закрывается" APPLE; "открыть/закрыть скобку" AUTHORED.
+    // "скобка открывается/закрывается" APPLE; the rest AUTHORED ("открывающая скобка" heard as said).
     .init(
-      command: .openParenthesis, spokenForms: ["скобка открывается", "открыть скобку"],
+      command: .openParenthesis,
+      spokenForms: ["скобка открывается", "открыть скобку", "открывающая скобка"],
       replacement: "("),
     .init(
-      command: .closeParenthesis, spokenForms: ["скобка закрывается", "закрыть скобку"],
+      command: .closeParenthesis,
+      spokenForms: ["скобка закрывается", "закрыть скобку", "закрывающая скобка"],
       replacement: ")"),
     // "кавычки открываются/закрываются" APPLE; "открыть/закрыть кавычки" AUTHORED.
     .init(
@@ -451,8 +458,8 @@ package enum SpokenPunctuationRules {
 
   /// #1677: Portuguese, ONE table for pt-BR and pt-PT (`rules(for:)` keys on the base code), so it
   /// carries both variants' forms from Apple's pt-BR and pt-PT pages (`mh40695`, `iph3bf19d7b9`).
-  /// The "parênteses" plurals are AUTHORED: Parakeet v3 wrote "abrir/abre parênteses" and "fechar/fecha
-  /// parênteses" for every spoken parenthesis form (#1677 measurement). pt-PT's "Período" for `.` is
+  /// The "parênteses" plurals are AUTHORED: Parakeet v3 wrote the plural in 28 of 32 parenthesis
+  /// clips, whichever singular form was spoken (#1677 measurement). pt-PT's "Período" for `.` is
   /// left out (an ordinary word). Quotes are the curly “…” all four Apple pages show; pt-PT print also
   /// uses « », which one table cannot carry as well.
   private static let portuguese: [SpokenPunctuationRule] = [
