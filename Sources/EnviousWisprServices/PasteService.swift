@@ -2663,9 +2663,10 @@ public enum PasteService {
     }
 
     if !clipboardWriteSuccess {
-      // Distinguish a concurrent newer write arriving after `publish` returned our transaction's
-      // changeCount from a genuine clipboard write failure: never let Tier 3 overwrite a newer copy.
-      if write.wrote && boardChanged && pasteboard.changeCount != changeCountAfterWrite {
+      // Distinguish a concurrent newer write arriving after `clearContents()` (even if `setString`
+      // or `writeObjects` returned false because ownership changed) from a genuine write failure:
+      // never let Tier 3 overwrite a newer copy.
+      if boardChanged && pasteboard.changeCount != changeCountAfterWrite {
         return .beforeKeystrokeAborted(
           changeCount: changeCountAfterWrite, clipboardStillOurs: false)
       }

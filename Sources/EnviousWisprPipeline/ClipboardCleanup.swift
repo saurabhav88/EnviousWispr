@@ -912,9 +912,9 @@ public enum ClipboardCleanup {
   ) -> ManualClipboardResult {
     guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
     if marked {
-      _ = write(text, board, .kept)
-      let changeCountAfterRewrite = board.changeCount
+      let changeCountAfterRewrite = write(text, board, .kept)
       guard boardHolds(text, board), !boardCarriesTransientMarker(board) else {
+        guard board.changeCount == changeCountAfterRewrite else { return .clipboardBusy }
         PasteService.restoreClipboard(
           snapshot, changeCountAfterPaste: changeCountAfterRewrite, markTransient: marked,
           on: board)
