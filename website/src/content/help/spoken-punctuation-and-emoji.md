@@ -141,6 +141,8 @@ Casual mode works with every speech engine, with AI polish on or off. The **Casu
 
 ### Dictate punctuation in German, French, Spanish, Italian, Polish, Russian and Portuguese
 
+Polish, Russian and Portuguese arrive in the next app update after version 2.6.2. Until you have that update, their commands stay as words.
+
 In these seven languages the command words are also everyday words. "Punkt" is a noun as well as a full stop. So you say a start word first, and then the command. "Diktiere Punkt" gives a full stop. "Punkt" on its own stays the word.
 
 The default start words are:

@@ -5,7 +5,7 @@ category: "features"
 section: "Text Processing"
 order: 2
 keywords: ["um", "uh", "filler", "filler words", "remove um", "you know", "like", "stop words", "cleaner speech", "keep ums", "turn off filler removal", "er", "hmm", "false starts", "repeated words"]
-updated: 2026-11-28
+updated: 2026-11-05
 deflection: "can_resolve"
 ---
 EnviousWispr removes spoken noises like "um", "uh", "hmm" and "er" from your dictated text before it reaches your app. This is on by default.
@@ -32,8 +32,8 @@ EnviousWispr removes these noises only when they stand on their own as separate 
 
 Some of these sounds are real words in other languages, so EnviousWispr keeps them there. Every other noise on the list is still removed.
 
-- **"er" stays** in German (it means "he"), Dutch ("there"), Danish, Norwegian and Icelandic ("is"), and Swedish.
-- **"um" stays** in German, Portuguese, Slovenian, Croatian and Icelandic ("about"), where it is an ordinary word.
+- **"er" stays** in German (it means "he"), Dutch ("there"), Danish and Norwegian ("is"), and Swedish.
+- **"um" stays** in German, Portuguese, Slovenian and Croatian, where it is an ordinary word.
 
 EnviousWispr works out the language of the dictation in one of these ways:
 
