@@ -26622,25 +26622,25 @@
         }
       }
     },
-    "German, French, Spanish and Italian use a start word by default. You can change it or leave it blank. Say the start word first, then the mark. With a start word, a command word on its own stays an ordinary word." : {
+    "German, French, Spanish, Italian, Polish, Russian and Portuguese use a start word by default. You can change it or leave it blank. Say the start word first, then the mark. With a start word, a command word on its own stays an ordinary word." : {
       "comment" : "Speech engine settings, spoken punctuation help: how the start word works.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deutsch, Französisch, Spanisch und Italienisch nutzen standardmäßig ein Startwort. Du kannst es ändern oder leer lassen. Sag zuerst das Startwort und dann das Zeichen. Mit Startwort bleibt ein Befehlswort allein ein gewöhnliches Wort."
+            "value" : "Deutsch, Französisch, Spanisch, Italienisch, Polnisch, Russisch und Portugiesisch nutzen standardmäßig ein Startwort. Du kannst es ändern oder leer lassen. Sag zuerst das Startwort und dann das Zeichen. Mit Startwort bleibt ein Befehlswort allein ein gewöhnliches Wort."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’allemand, le français, l’espagnol et l’italien utilisent un mot de début par défaut. Vous pouvez le modifier ou le laisser vide. Dites d’abord le mot de début, puis le signe. Avec un mot de début, un mot de commande utilisé seul reste un mot ordinaire."
+            "value" : "L’allemand, le français, l’espagnol, l’italien, le polonais, le russe et le portugais utilisent un mot de début par défaut. Vous pouvez le modifier ou le laisser vide. Dites d’abord le mot de début, puis le signe. Avec un mot de début, un mot de commande utilisé seul reste un mot ordinaire."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El alemán, el francés, el español y el italiano usan una palabra de inicio de forma predeterminada. Puedes cambiarla o dejarla en blanco. Di primero la palabra de inicio y luego el nombre del signo. Si has configurado una palabra de inicio, los comandos que digas sin ella se transcriben como palabras normales."
+            "value" : "El alemán, el francés, el español, el italiano, el polaco, el ruso y el portugués usan una palabra de inicio de forma predeterminada. Puedes cambiarla o dejarla en blanco. Di primero la palabra de inicio y luego el nombre del signo. Si has configurado una palabra de inicio, los comandos que digas sin ella se transcriben como palabras normales."
           }
         }
       }

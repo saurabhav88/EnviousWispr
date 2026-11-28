@@ -134,6 +134,9 @@ enum SettingsMapChoiceIDs {
     case "fr": return .startWordLanguageFr
     case "es": return .startWordLanguageEs
     case "it": return .startWordLanguageIt
+    case "pl": return .startWordLanguagePl
+    case "ru": return .startWordLanguageRu
+    case "pt": return .startWordLanguagePt
     default:
       SettingsMap.wiringFault("start-word language \(code) has no Settings Map identity")
       return nil
