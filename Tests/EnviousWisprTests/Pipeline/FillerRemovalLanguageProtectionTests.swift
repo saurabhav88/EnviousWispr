@@ -142,3 +142,35 @@ extension FillerRemovalLanguageProtectionTests {
     #expect(result.text == "er ist um drei da")
   }
 }
+
+// MARK: - #2264 Icelandic
+
+/// Icelandic "er" (is) and "um" (about) are ordinary words. Without a table row the
+/// filler regex strips both from a plain Icelandic sentence.
+@MainActor
+extension FillerRemovalLanguageProtectionTests {
+
+  @Test("Icelandic: \"er\" (is) and \"um\" (about) survive")
+  func icelandicErAndUmSurvive() async throws {
+    let out = try await process("Hann er góður og talar um veðrið", language: "is")
+    #expect(out == "Hann er góður og talar um veðrið")
+  }
+
+  @Test("Icelandic: a sentence-initial \"Er\" (question) survives")
+  func icelandicQuestionErSurvives() async throws {
+    let out = try await process("Er hann heima?", language: "is")
+    #expect(out == "Er hann heima?")
+  }
+
+  @Test("Icelandic: a genuine filler is still stripped while the real words stay")
+  func icelandicGenuineFillerStillStripped() async throws {
+    let out = try await process("Uh, hann er hér um helgina", language: "is")
+    #expect(out == "hann er hér um helgina")
+  }
+
+  @Test("Icelandic: the regional code is-IS behaves like is")
+  func icelandicRegionalCode() async throws {
+    let out = try await process("Hann er góður og talar um veðrið", language: "is-IS")
+    #expect(out == "Hann er góður og talar um veðrið")
+  }
+}
