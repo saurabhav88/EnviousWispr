@@ -1,13 +1,13 @@
 ---
 title: "Spoken Punctuation, Emoji and Start Words"
-description: "How to dictate slash commands, punctuation marks, brackets, quotes, other symbols and emoji, including punctuation in German, French, Spanish and Italian, and which settings control them."
+description: "How to dictate slash commands, punctuation marks, brackets, quotes, other symbols and emoji, including punctuation in German, French, Spanish, Italian, Polish, Russian and Portuguese, and which settings control them."
 category: "features"
 section: "Text Processing"
 order: 3
-keywords: ["punctuation", "say comma", "period", "full stop", "slash", "backslash", "new line", "new paragraph", "emoji", "thumbs up", "smiley", "spoken commands", "emoji not working", "comma written as a word", "period in the middle of my sentence", "keep period as a word", "period written as a full stop", "say full stop instead of period", "start word", "German punctuation", "Satzzeichen diktieren", "Diktiere Punkt", "neuer Absatz", "French punctuation", "Place point", "Spanish punctuation", "Añade punto", "Italian punctuation", "Metti punto", "Punkt written as a word", "spoken punctuation other languages", "double period", "two commas in a row", "extra comma next to my comma", "doubled punctuation", "casual mode", "full stop at the end", "period at the end of every dictation", "remove the final period", "no period at the end", "turn off the final full stop", "parenthesis", "left parenthesis", "brackets", "quotes", "open quote", "underscore", "hyphen", "symbols", "say a symbol"]
+keywords: ["punctuation", "say comma", "period", "full stop", "slash", "backslash", "new line", "new paragraph", "emoji", "thumbs up", "smiley", "spoken commands", "emoji not working", "comma written as a word", "period in the middle of my sentence", "keep period as a word", "period written as a full stop", "say full stop instead of period", "start word", "German punctuation", "Satzzeichen diktieren", "Diktiere Punkt", "neuer Absatz", "French punctuation", "Place point", "Spanish punctuation", "Añade punto", "Italian punctuation", "Metti punto", "Polish punctuation", "Dyktuj kropka", "Russian punctuation", "Вставить точку", "Portuguese punctuation", "Escreva ponto final", "Punkt written as a word", "spoken punctuation other languages", "double period", "two commas in a row", "extra comma next to my comma", "doubled punctuation", "casual mode", "full stop at the end", "period at the end of every dictation", "remove the final period", "no period at the end", "turn off the final full stop", "parenthesis", "left parenthesis", "brackets", "quotes", "open quote", "underscore", "hyphen", "symbols", "say a symbol"]
 related: ["numbers-dates-and-times"]
 seeAlso: "speak-emoji-dictation"
-updated: 2026-11-05
+updated: 2026-11-28
 deflection: "can_resolve"
 ---
 Emoji and slash commands work by default. Spoken punctuation is off until you turn it on under **Dictation Settings** > **Engine**.
@@ -139,9 +139,9 @@ Casual mode only changes the ending. It does not change **Transcribe a File** or
 
 Casual mode works with every speech engine, with AI polish on or off. The **Casual** tone of [S1-mini](/help/s1-mini-by-superwhisper-and-writing-style/) is a different option: it is part of AI polish and changes more than the ending.
 
-### Dictate punctuation in German, French, Spanish and Italian
+### Dictate punctuation in German, French, Spanish, Italian, Polish, Russian and Portuguese
 
-In these four languages the command words are also everyday words. "Punkt" is a noun as well as a full stop. So you say a start word first, and then the command. "Diktiere Punkt" gives a full stop. "Punkt" on its own stays the word.
+In these seven languages the command words are also everyday words. "Punkt" is a noun as well as a full stop. So you say a start word first, and then the command. "Diktiere Punkt" gives a full stop. "Punkt" on its own stays the word.
 
 The default start words are:
 
@@ -149,10 +149,15 @@ The default start words are:
 - French: **Place**
 - Spanish: **Añade**
 - Italian: **Metti**
+- Polish: **Dyktuj**
+- Russian: **Вставить**
+- Portuguese: **Escreva**
 
-Spoken punctuation must be on. It works when your dictation language is German, French, Spanish or Italian, whether you chose the language or EnviousWispr detected it. English works as it does today: say the word on its own. You can also give English a start word, see Choose your own start word below.
+Spoken punctuation must be on. It works when your dictation language is German, French, Spanish, Italian, Polish, Russian or Portuguese, whether you chose the language or EnviousWispr detected it. English works as it does today: say the word on its own. You can also give English a start word, see Choose your own start word below.
 
-In French, a mark is written straight after the word before it, with no space. In Spanish, EnviousWispr writes only the closing question mark or exclamation mark, not the opening one. Brackets, quotes, the hyphen and the ellipsis work in these four languages too, with the quotation marks each language uses; French guillemets keep a no-break space inside them. The other symbols are English only.
+In French, a mark is written straight after the word before it, with no space. In Spanish, EnviousWispr writes only the closing question mark or exclamation mark, not the opening one. Brackets, quotes, the hyphen and the ellipsis work in these seven languages too, with the quotation marks each language uses; French guillemets keep a no-break space inside them. Polish uses low-high quotes („ and ”) and Russian uses guillemets (« and ») with no space inside. Portuguese writes curly quotes (“ and ”) for both Brazil and Portugal; the « » that some Portuguese text uses are not written. The other symbols are English only.
+
+Dutch is not supported yet, because the speech engine joins the start word to the command into one word.
 
 Say the start word, then the command, in the language you dictate in. These tables list every command.
 
@@ -247,6 +252,101 @@ Say the start word, then the command, in the language you dictate in. These tabl
 | Metti trattino | - |
 | Metti puntini di sospensione | … |
 
+#### Polish
+
+| Say this | You get |
+|---|---|
+| Dyktuj kropka | . |
+| Dyktuj kropkę | . |
+| Dyktuj przecinek | , |
+| Dyktuj znak zapytania | ? |
+| Dyktuj wykrzyknik | ! |
+| Dyktuj znak wykrzyknika | ! |
+| Dyktuj dwukropek | : |
+| Dyktuj średnik | ; |
+| Dyktuj nowy wiersz | a line break |
+| Dyktuj od nowej linii | a line break |
+| Dyktuj nowa linia | a line break |
+| Dyktuj nową linię | a line break |
+| Dyktuj nowy akapit | a blank line |
+| Dyktuj otwórz nawias | ( |
+| Dyktuj zamknij nawias | ) |
+| Dyktuj otwórz cudzysłów | „ |
+| Dyktuj otwórz podwójny cudzysłów | „ |
+| Dyktuj zamknij cudzysłów | ” |
+| Dyktuj zamknij podwójny cudzysłów | ” |
+| Dyktuj łącznik | - |
+| Dyktuj kreska | - |
+| Dyktuj kreskę | - |
+| Dyktuj wielokropek | … |
+
+#### Russian
+
+| Say this | You get |
+|---|---|
+| Вставить точку | . |
+| Вставить точка | . |
+| Вставить запятую | , |
+| Вставить запятая | , |
+| Вставить вопросительный знак | ? |
+| Вставить знак вопроса | ? |
+| Вставить восклицательный знак | ! |
+| Вставить знак восклицания | ! |
+| Вставить двоеточие | : |
+| Вставить точку с запятой | ; |
+| Вставить точка с запятой | ; |
+| Вставить точку запятой | ; |
+| Вставить точка запятой | ; |
+| Вставить новую строку | a line break |
+| Вставить новая строка | a line break |
+| Вставить новую линию | a line break |
+| Вставить новая линия | a line break |
+| Вставить новый абзац | a blank line |
+| Вставить открыть скобку | ( |
+| Вставить скобка открывается | ( |
+| Вставить открывающая скобка | ( |
+| Вставить закрыть скобку | ) |
+| Вставить скобка закрывается | ) |
+| Вставить открыть кавычки | « |
+| Вставить кавычки открываются | « |
+| Вставить закрыть кавычки | » |
+| Вставить кавычки закрываются | » |
+| Вставить дефис | - |
+| Вставить многоточие | … |
+
+#### Portuguese
+
+| Say this | You get |
+|---|---|
+| Escreva ponto final | . |
+| Escreva ponto | . |
+| Escreva vírgula | , |
+| Escreva ponto de interrogação | ? |
+| Escreva ponto de exclamação | ! |
+| Escreva dois pontos | : |
+| Escreva ponto e vírgula | ; |
+| Escreva ponto-e-vírgula | ; |
+| Escreva nova linha | a line break |
+| Escreva novo parágrafo | a blank line |
+| Escreva abrir parêntese | ( |
+| Escreva abre parêntese | ( |
+| Escreva abrir parênteses | ( |
+| Escreva abre parênteses | ( |
+| Escreva abrir parêntesis | ( |
+| Escreva fechar parêntese | ) |
+| Escreva fecha parêntese | ) |
+| Escreva fechar parênteses | ) |
+| Escreva fecha parênteses | ) |
+| Escreva fechar parêntesis | ) |
+| Escreva abrir aspas | “ |
+| Escreva abre aspas | “ |
+| Escreva citação | “ |
+| Escreva fechar aspas | ” |
+| Escreva fecha aspas | ” |
+| Escreva terminar citação | ” |
+| Escreva hífen | - |
+| Escreva reticências | … |
+
 ### Choose your own start word
 
 Turn on **Spoken punctuation**. A **Configure…** button appears beside it.
@@ -298,7 +398,7 @@ In English with no start word, and **Spoken punctuation** on, EnviousWispr canno
 
 If "period" is the word that gets in the way, turn off **English: say "period" for a dot** (see Keep "period" as a normal word above) and say "full stop" for a dot. If other command words get in the way too, give English a start word.
 
-In German, French, Spanish and Italian a command word stays a word unless the start word comes right before it. A start word of your own can still come up in a normal sentence, so choose one you would not say. If you chose no start word, a command word is a mark every time you say it.
+In German, French, Spanish, Italian, Polish, Russian and Portuguese a command word stays a word unless the start word comes right before it. A start word of your own can still come up in a normal sentence, so choose one you would not say. If you chose no start word, a command word is a mark every time you say it.
 
 ### Why a mark you did not say appears next to one you did
 
@@ -310,7 +410,7 @@ EnviousWispr cleans up the clear cases:
 - **A command the engine wrote twice.** "Period. period." becomes one full stop. With the period switch off, "period" is not a command, so this applies to "full stop" instead.
 - **A pause in the middle of a command.** If a pause makes the engine put a full stop or comma between the start word and the command, as in "Diktiere. Punkt", it still counts as one command.
 
-This cleanup works in English, German, French, Spanish and Italian. Other languages, and dictation with **Spoken punctuation** off, behave as before.
+This cleanup works in English, German, French, Spanish, Italian, Polish, Russian and Portuguese. Other languages, and dictation with **Spoken punctuation** off, behave as before.
 
 Some things stay as they are:
 
