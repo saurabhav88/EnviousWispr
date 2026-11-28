@@ -454,6 +454,7 @@
    "dictation.tab.pill",
    "keepOutOfClipboardHistory",
    "quickAddClipboardFallback",
+   "remoteDesktopPaste",
    "restoreClipboard",
    "section.clipboard",
    "section.quickAddClipboard",

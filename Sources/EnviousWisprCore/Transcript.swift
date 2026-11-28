@@ -226,6 +226,9 @@ public struct ExecutionMetrics: Codable, Sendable {
   /// #3038. Names and counts only, never text.
   public var polishValidatorGuard: String?
   public var symbolTokens: Int?
+  /// #1070: why a paste fell back to clipboard-only (`ClipboardFallbackReason.rawValue`), nil for
+  /// standard fallback or delivered pastes (additive optional Codable, back-compatible).
+  public var clipboardFallbackReason: String?
 
   public init(
     asrLatencySeconds: Double? = nil,
@@ -301,7 +304,8 @@ public struct ExecutionMetrics: Codable, Sendable {
     polishModelSize: String? = nil,
     polishLocalDecode: LocalDecodeStats? = nil,
     polishValidatorGuard: String? = nil,
-    symbolTokens: Int? = nil
+    symbolTokens: Int? = nil,
+    clipboardFallbackReason: String? = nil
   ) {
     self.asrLatencySeconds = asrLatencySeconds
     self.llmLatencySeconds = llmLatencySeconds
@@ -377,6 +381,7 @@ public struct ExecutionMetrics: Codable, Sendable {
     self.polishLocalDecode = polishLocalDecode
     self.polishValidatorGuard = polishValidatorGuard
     self.symbolTokens = symbolTokens
+    self.clipboardFallbackReason = clipboardFallbackReason
   }
 }
 

@@ -150,6 +150,7 @@ enum PipelineStateChangePlanner {
     to newState: any PipelineStateProtocol,
     pipelineOverlayIntent: OverlayIntent,
     isClipboardFallback: Bool,
+    clipboardFallbackReason: ClipboardFallbackReason = .standard,
     isAccessibilityToast: Bool,
     lastPolishNotice: PolishNotice?,
     hasCurrentTranscript: Bool,
@@ -192,7 +193,16 @@ enum PipelineStateChangePlanner {
           resolvedOverlayIntent = copied ? .clipboardFallback : pipelineOverlayIntent
         }
       } else if isClipboardFallback {
-        resolvedOverlayIntent = .clipboardFallback
+        switch clipboardFallbackReason {
+        case .standard:
+          resolvedOverlayIntent = .clipboardFallback
+        case .screenSharingClipboardOff:
+          resolvedOverlayIntent = .screenSharingClipboardNotice(verifiedOff: true)
+        case .screenSharingClipboardUnreadable:
+          resolvedOverlayIntent = .screenSharingClipboardNotice(verifiedOff: false)
+        case .suppressedByNewerWrite:
+          resolvedOverlayIntent = .hidden
+        }
       } else if let polishNotice = lastPolishNotice {
         resolvedOverlayIntent = pipelineOverlayIntent
         // #945: skipped notices did not schedule the former hard-failure pill,

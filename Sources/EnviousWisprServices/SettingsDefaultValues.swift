@@ -109,6 +109,9 @@ enum SettingsDefaultValues {
   static let restoreClipboardAfterPaste = true
   /// #3672: OFF, the released behavior; ON adds the nspasteboard.org transient marker.
   static let keepDictationsOutOfClipboardHistory = false
+  /// #1070: OFF by default so third-party remote desktop / VM clients stay safe clipboard-only
+  /// until the user opts in to Ctrl+V or Cmd+V.
+  static let remoteDesktopPasteMode: RemoteDesktopPasteMode = .off
   /// Quick Add's clipboard fallback (#2465). Default ON, because the whole point is that the
   /// feature stops silently failing in the apps people actually chat in, and a fallback nobody
   /// turns on is a fallback that does not exist.

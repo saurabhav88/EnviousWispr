@@ -64,50 +64,12 @@ package enum SyntheticCopyChord {
     // `.hidSystemState` rather than `.combinedSessionState`: the flags we are about to set and clear
     // are read back from the HID state by the caller's modifier check, and setting one state while
     // reading the other is how a clear looks like it never happened.
-    guard let source = CGEventSource(stateID: .hidSystemState) else { return .notPosted }
-
-    // **EVERY event is built before ANY of them is posted, including the RELEASE.**
-    //
-    // An earlier version built the two key events up front and then called a helper that CREATED
-    // the release event after Command was already down. If that creation failed — memory pressure,
-    // resource exhaustion — Command stayed latched system-wide and the function returned
-    // `clearFailed` having posted no release at all. The comment above it claimed "everything that
-    // can fail happens BEFORE Command goes down", which was the whole point and was not true of
-    // the line it was written above.
-    //
-    // The knowledge file this session wrote about the latch says exactly this: build everything
-    // that can fail BEFORE pressing the modifier. Writing that sentence did not stop the defect one
-    // file away. Found by the confirming review round; owner
-    // `~/.claude/knowledge/dev/gotchas.md`, "Posting a synthetic modifier chord LATCHES".
-    //
-    // So after this guard there is no construction left and no early return: four posts, none of
-    // which can fail, and the release is unconditional by CONSTRUCTION rather than by a `defer` a
-    // later edit could step around.
-    guard
-      let commandDown = flagsEvent(.maskCommand, source: source),
-      let commandUp = flagsEvent([], source: source),
-      let keyDown = CGEvent(keyboardEventSource: source, virtualKey: copyKeyCode, keyDown: true),
-      let keyUp = CGEvent(keyboardEventSource: source, virtualKey: copyKeyCode, keyDown: false)
+    guard let source = CGEventSource(stateID: .hidSystemState),
+      let events = PasteService.pasteEvents(
+        keyCode: copyKeyCode, modifier: .command, source: source)
     else { return .notPosted }
-    // Marked as ours (#3544 P3), so the keyboard listener never reads this chord as the user's.
-    for event in [commandDown, commandUp, keyDown, keyUp] {
-      event.setIntegerValueField(.eventSourceUserData, value: SyntheticKeyboardEventMarker.userData)
-    }
 
-    commandDown.postToPid(pid)
-    keyDown.flags = .maskCommand
-    keyDown.postToPid(pid)
-    // Command is released BEFORE the key hold (#3978 cloud review): until `commandUp`, the target
-    // app has seen Command go down and not come up, so a key the user types into it during the
-    // wait could arrive as a Command shortcut (Cmd+W, Cmd+Q). Measured on #3978: this postToPid
-    // pair leaves the global HID and session modifier tables unchanged (a HID-tap post of the same
-    // pair flips both), so the exposure is that one app, not the whole machine. The chord fires on
-    // the key-down, and a key-up after Command's release is an order people also type; in the
-    // #3978 TinyMCE rig this order with the hold pasted once in 10 of 10.
-    commandUp.postToPid(pid)
-    SyntheticKeyHold.beforeRelease()
-    keyUp.flags = []
-    keyUp.postToPid(pid)
+    postBracketed(events, to: pid)
 
     // **`clearFailed` is now unreachable from this function and the case stays**, because the state
     // it names is still real: a release we posted can be lost by the window server, and a future
@@ -116,31 +78,44 @@ package enum SyntheticCopyChord {
     return .posted
   }
 
-  /// One `flagsChanged` event carrying exactly `flags`.
-  ///
-  /// **A `flagsChanged` event, not a key event with flags set.** The modifier state the window
-  /// server tracks is changed by this event type and by nothing else, so a key event that merely
-  /// CARRIES `.maskCommand` tells the target app about the chord while leaving the machine's idea of
-  /// the Command key untouched on the way in and stuck on the way out.
-  ///
-  /// The virtual key is the physical Command key, because a `flagsChanged` event names the key whose
-  /// state changed. It is a layout-independent modifier position and not affected by the resolver
-  /// below, which is about the character key.
-  ///
-  /// **BUILDS, never posts.** The split is the fix for the latch described in `post`: a helper that
-  /// created and posted in one step made it impossible to construct the release before pressing.
+  /// Post a modifier-framed paste chord (Cmd+V or Ctrl+V) at one process, returning a typed result
+  /// that checks user modifiers AFTER event construction and immediately before the first post
+  /// (#1070).
   @MainActor
-  private static func flagsEvent(
-    _ flags: CGEventFlags,
-    source: CGEventSource
-  ) -> CGEvent? {
-    guard
-      let event = CGEvent(
-        keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: !flags.isEmpty)
-    else { return nil }
-    event.type = .flagsChanged
-    event.flags = flags
-    return event
+  package static func postPasteResult(
+    at pid: pid_t,
+    modifier: PasteService.PasteKeyModifier = .command,
+    modifiersHeld: () -> Bool = PasteService.userModifiersHeld
+  ) -> PasteService.PasteKeystrokeResult {
+    let key: CGKeyCode? =
+      switch modifier {
+      case .command: keyCode(for: "v")
+      case .control: unmodifiedKeyCode(for: "v") ?? keyCode(for: "v")
+      }
+    guard let key,
+      let source = CGEventSource(stateID: .hidSystemState),
+      let events = PasteService.pasteEvents(keyCode: key, modifier: modifier, source: source)
+    else { return .eventCreationFailed }
+    guard !modifiersHeld() else { return .modifiersHeld }
+    postBracketed(events, to: pid)
+    return .posted
+  }
+
+  /// Single pid-targeted bracketed posting site shared by synthetic Copy and Paste chords (#1070).
+  /// Modifier is released BEFORE the key hold (#3978 cloud review): until `modifierUp`, the target
+  /// app has seen the modifier go down and not come up, so a key the user types into it during the
+  /// wait could arrive as a shortcut.
+  @MainActor
+  private static func postBracketed(_ events: PasteService.PasteChordEvents, to pid: pid_t) {
+    let modifierDown = events.modifierDown
+    let keyDown = events.keyDown
+    let modifierUp = events.modifierUp
+    let keyUp = events.keyUp
+    modifierDown.postToPid(pid)
+    keyDown.postToPid(pid)
+    modifierUp.postToPid(pid)
+    SyntheticKeyHold.beforeRelease()
+    keyUp.postToPid(pid)
   }
 
   /// Which virtual key means "c" on the keyboard layout that is active RIGHT NOW.
@@ -172,8 +147,15 @@ package enum SyntheticCopyChord {
   /// (#3423) and Paste Last's chord when a launcher panel holds the keyboard (#3437).
   @MainActor
   package static func postCommandV(at pid: pid_t) -> Bool {
-    guard let key = keyCode(for: "v") else { return false }
-    return post(at: pid, copyKeyCode: key) != .notPosted
+    postPasteResult(at: pid, modifier: .command) == .posted
+  }
+
+  /// #1070: post Cmd+V or Ctrl+V at one process.
+  @MainActor
+  package static func postPaste(
+    at pid: pid_t, modifier: PasteService.PasteKeyModifier = .command
+  ) -> Bool {
+    postPasteResult(at: pid, modifier: modifier) == .posted
   }
 
   /// The key every front-path Command+V presses (#3437): the one that means "v" under Command
@@ -185,6 +167,18 @@ package enum SyntheticCopyChord {
   @MainActor
   package static func commandVKeyCode() -> CGKeyCode {
     commandVKeyCode(resolving: { keyCode(for: "v") })
+  }
+
+  /// #1070: keycode for Cmd+V (Command layer first) or Ctrl+V (unmodified ASCII "v" layer first,
+  /// falling back to Command layer and then physical V).
+  @MainActor
+  package static func pasteKeyCode(for modifier: PasteService.PasteKeyModifier) -> CGKeyCode {
+    switch modifier {
+    case .command:
+      return commandVKeyCode()
+    case .control:
+      return commandVKeyCode(resolving: { unmodifiedKeyCode(for: "v") ?? keyCode(for: "v") })
+    }
   }
 
   /// `commandVKeyCode()` with the layout read injected, so a test reaches the fallback without
@@ -216,6 +210,33 @@ package enum SyntheticCopyChord {
 
     let layoutData = Unmanaged<CFData>.fromOpaque(rawLayout).takeUnretainedValue() as Data
     return keyCode(for: desired, layoutData: layoutData, keyboardType: UInt32(LMGetKbdType()))
+  }
+
+  /// Unmodified ASCII-layer lookup for Ctrl+V (#1070): avoids following Command-only remappings
+  /// such as Dvorak - QWERTY ⌘ when pressing Control.
+  @MainActor
+  static func unmodifiedKeyCode(for desired: Character) -> CGKeyCode? {
+    guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+      let rawLayout = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+    else { return nil }
+
+    let layoutData = Unmanaged<CFData>.fromOpaque(rawLayout).takeUnretainedValue() as Data
+    return unmodifiedKeyCode(
+      for: desired, layoutData: layoutData, keyboardType: UInt32(LMGetKbdType()))
+  }
+
+  static func unmodifiedKeyCode(
+    for desired: Character, layoutData: Data, keyboardType: UInt32
+  ) -> CGKeyCode? {
+    for candidate in 0..<CGKeyCode(128) {
+      guard
+        let produced = character(
+          forKeyCode: candidate, layoutData: layoutData, keyboardType: keyboardType,
+          modifierState: 0)
+      else { continue }
+      if produced == desired { return candidate }
+    }
+    return nil
   }
 
   /// The pure half of `keyCode(for:)`: which key types `desired` under Command (else unmodified)

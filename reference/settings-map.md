@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-336 nodes, 307 searchable, 9824 vocabulary blocks.
+337 nodes, 308 searchable, 9856 vocabulary blocks.
 
-Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21ba40d3e504`, uiCatalogSHA256 `67fdcb527189472d23451ab47d14935643706e92ea1d841c64cdecd40bce971f`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `be8c74f8bb8765c6c8625fa7f9c2ff2e84ebe08aae4fd1ca66ee38af808ee608`
+Fingerprints: mapSHA256 `350bf103f585c540e1446acfe9ef07aa92e2e2bfbfa8aa5d3cfe725cd4fd952d`, uiCatalogSHA256 `b0ea5888956fb73aea294e926262fef0abcd910d5684747600cfd2b673f6060d`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `6745af064e6cbb7d7b2f885e058f38644b5c992c3a7a56e3cc531ef082c9eeb2`
 
 ## Structure
 
@@ -256,6 +256,7 @@ Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21b
         - [Auto-copy to clipboard / Automatisch in die Zwischenablage kopieren / Copiar automáticamente al portapapeles / Copier automatiquement dans le presse-papiers](#node-autoCopyToClipboard) `autoCopyToClipboard` (setting)
         - [Restore clipboard after paste / Zwischenablage nach dem Einfügen wiederherstellen / Restaurar el portapapeles después de pegar / Restaurer le presse-papiers après le collage](#node-restoreClipboard) `restoreClipboard` (setting)
         - [Hide dictations from clipboard manager apps / Diktate vor Zwischenablage-Managern verbergen / Ocultar los dictados a las apps de gestión del portapapeles / Masquer les dictées aux gestionnaires de presse-papiers](#node-keepOutOfClipboardHistory) `keepOutOfClipboardHistory` (setting)
+        - [Remote desktop paste / Einfügen im Remote-Desktop / Pegado en escritorio remoto / Collage sur bureau à distance](#node-remoteDesktopPaste) `remoteDesktopPaste` (setting)
         - [Smart insertion / Intelligentes Einfügen / Inserción inteligente / Insertion intelligente](#node-smartInsertion) `smartInsertion` (setting)
       - [Quick Add / Schnell hinzufügen / Añadir rápidamente / Ajout rapide](#node-section-quickAddClipboard) `section.quickAddClipboard` (section)
         - [Read selections through the clipboard / Auswahl über die Zwischenablage lesen / Leer las selecciones mediante el portapapeles / Lire les sélections via le presse-papiers](#node-quickAddClipboardFallback) `quickAddClipboardFallback` (setting)
@@ -2515,6 +2516,30 @@ Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21b
 | Search (de) | words: Raycast, Maccy, Zwischenablageverlauf, Clipboard-Manager, Clipboard-Historie<br>phrases: Diktate nicht im Zwischenablageverlauf speichern; Maccy soll Diktate nicht speichern |
 | Search (es) | words: Raycast, Maccy, historial del portapapeles, ocultar los dictados a los gestores del portapapeles<br>phrases: no guardar dictados en el historial del portapapeles; ocultar mis dictados a Maccy |
 | Search (fr) | words: Raycast, Maccy, historique du presse-papiers<br>phrases: ne pas enregistrer mes dictées dans l’historique de Raycast; masquer mes dictées à Maccy |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-remoteDesktopPaste"></a>
+
+### Remote desktop paste / Einfügen im Remote-Desktop / Pegado en escritorio remoto / Collage sur bureau à distance (`remoteDesktopPaste`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.clipboard`](#node-section-clipboard) |
+| Title source | catalog key `Remote desktop paste` |
+| Description | Paste into virtual machines and remote desktops. / In virtuelle Maschinen und Remote-Desktops einfügen. / Pega en máquinas virtuales y escritorios remotos. / Coller dans des machines virtuelles et bureaux à distance. |
+| Description source | catalog key `Paste into virtual machines and remote desktops.` |
+| Destination | `dictation` › `clipboard` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`remoteDesktopPaste`](#node-remoteDesktopPaste) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: virtual machine, VM, remote session, RDP, UTM, Citrix<br>phrases: paste what I dictate into a remote session; how do I paste dictated text into a virtual machine; use Ctrl+V to paste my dictation in a Windows remote session |
+| Search (de) | words: virtuelle Maschine, VM, Remotedesktop<br>phrases: wie kannst du dein Diktat auf einem entfernten Rechner einfügen; wie kannst du dein Diktat in einer virtuellen Maschine einfügen |
+| Search (es) | words: máquina virtual, sesión remota<br>phrases: cómo pegar lo que dictas en una sesión de escritorio remoto; pegar mi dictado en una máquina virtual |
+| Search (fr) | words: machine virtuelle, session distante<br>phrases: coller votre dictée dans une session de bureau à distance; comment coller du texte dicté dans une machine virtuelle |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-smartInsertion"></a>

@@ -22,6 +22,7 @@ struct PasteKeyWiringFreezeTests {
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
       if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
         member.declName.baseName.text == "postPasteKeystroke"
+          || member.declName.baseName.text == "postPasteKeystrokeResult"
       {
         let key = node.arguments.first { $0.label?.text == "keyCode" }
         keyArguments.append(key?.expression.trimmedDescription ?? "<no keyCode argument>")
@@ -43,7 +44,10 @@ struct PasteKeyWiringFreezeTests {
       visitor.walk(CachedSwiftParser.parse(source: source))
       #expect(visitor.keyArguments.isEmpty == false, "\(path) no longer posts a paste")
       for argument in visitor.keyArguments {
-        #expect(argument == "SyntheticCopyChord.commandVKeyCode()", "\(path): \(argument)")
+        let valid =
+          argument == "SyntheticCopyChord.commandVKeyCode()"
+          || argument.hasPrefix("SyntheticCopyChord.pasteKeyCode(for:")
+        #expect(valid, "\(path): \(argument)")
       }
       #expect(visitor.fixedKeys == 0, "\(path) names kVK_ANSI_V")
     }

@@ -1051,6 +1051,7 @@ struct KernelFinalizationWiring {
             restoreClipboardAfterPaste: config?.restoreClipboardAfterPaste ?? false,
             keepDictationsOutOfClipboardHistory: config?.keepDictationsOutOfClipboardHistory
               ?? false,
+            remoteDesktopPasteMode: config?.remoteDesktopPasteMode ?? .off,
             origin: .dictation))
         pasteResult = result
 
@@ -1348,6 +1349,7 @@ struct KernelFinalizationWiring {
     computation: InsertionComputation, targetApp: NSRunningApplication?,
     recordedWindow: AXUIElement?, capturedFieldWindow: AXUIElement?, takeID: String?,
     restoreClipboardAfterPaste: Bool, keepDictationsOutOfClipboardHistory: Bool,
+    remoteDesktopPasteMode: RemoteDesktopPasteMode,
     origin: PasteDeliveryOrigin
   ) -> PasteDeliveryRequest {
     let payloads = computation.repair.payloads
@@ -1375,6 +1377,7 @@ struct KernelFinalizationWiring {
       recordedWindow: recordedWindow,
       capturedFieldWindow: capturedFieldWindow)
     request.origin = origin
+    request.remoteDesktopPasteMode = remoteDesktopPasteMode
     return request
   }
 
@@ -1909,6 +1912,9 @@ struct KernelFinalizationWiring {
     transcript.metrics?.casingOracleInflightMs = outcome.casingOracleInflightMs
     transcript.metrics?.casingOracleClosuresCompleted = outcome.casingOracleClosuresCompleted
     transcript.metrics?.casingOracleClosureMaxMs = outcome.casingOracleClosureMaxMs
+    if let reason = outcome.pasteResult?.clipboardFallbackReason, reason != .standard {
+      transcript.metrics?.clipboardFallbackReason = reason.rawValue
+    }
     outcome.transcript = transcript
   }
 

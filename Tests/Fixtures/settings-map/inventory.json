@@ -2105,6 +2105,24 @@
    }
   },
   {
+   "id": "remoteDesktopPaste",
+   "kind": "setting",
+   "destination": {
+    "page": "dictation",
+    "tab": "clipboard"
+   },
+   "disposition": "mapped",
+   "parent": "section.clipboard",
+   "target": "remoteDesktopPaste",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Paste into virtual machines and remote desktops."
+   }
+  },
+  {
    "id": "smartInsertion",
    "kind": "setting",
    "destination": {

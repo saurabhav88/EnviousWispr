@@ -64,6 +64,9 @@ public struct DictationSessionConfig: Sendable {
   /// paste write and the clipboard we give back as transient, so clipboard-history apps that follow
   /// the nspasteboard.org convention skip them. Has an effect only while the restore is on.
   public let keepDictationsOutOfClipboardHistory: Bool
+  /// FROZEN at recording start (#1070): opt-in paste shortcut for third-party remote desktop and
+  /// virtual-machine clients. Defaults to `.off` (clipboard-only).
+  public let remoteDesktopPasteMode: RemoteDesktopPasteMode
   /// Adjust spacing and capitalisation to the text around the caret.
   ///
   /// FROZEN at recording start, like `restoreClipboardAfterPaste` above. A
@@ -178,6 +181,7 @@ public struct DictationSessionConfig: Sendable {
     copyOnlyByPreference: Bool = false,
     restoreClipboardAfterPaste: Bool,
     keepDictationsOutOfClipboardHistory: Bool,
+    remoteDesktopPasteMode: RemoteDesktopPasteMode = .off,
     smartInsertion: Bool,
     vadAutoStop: Bool,
     vadSilenceTimeout: Double,
@@ -208,6 +212,7 @@ public struct DictationSessionConfig: Sendable {
     self.copyOnlyByPreference = copyOnlyByPreference
     self.restoreClipboardAfterPaste = restoreClipboardAfterPaste
     self.keepDictationsOutOfClipboardHistory = keepDictationsOutOfClipboardHistory
+    self.remoteDesktopPasteMode = remoteDesktopPasteMode
     self.smartInsertion = smartInsertion
     self.vadAutoStop = vadAutoStop
     self.vadSilenceTimeout = vadSilenceTimeout

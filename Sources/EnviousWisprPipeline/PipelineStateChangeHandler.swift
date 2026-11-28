@@ -135,6 +135,8 @@ public final class PipelineStateChangeHandler {
       isClipboardFallback: currentTranscript?.metrics?.pasteTier == "clipboard_only"
         || currentTranscript?.metrics?.pasteTier == "clipboard_only_ax_denied"
         || currentTranscript?.metrics?.deliveryOutcome == ExecutionMetrics.automaticPasteDisabledDelivery,
+      clipboardFallbackReason: currentTranscript?.metrics?.clipboardFallbackReason
+        .flatMap(ClipboardFallbackReason.init(rawValue:)) ?? .standard,
       isAccessibilityToast: currentTranscript?.metrics?.pasteTier == "clipboard_only_ax_denied",
       lastPolishNotice: lastPolishNotice,
       hasCurrentTranscript: currentTranscript != nil,

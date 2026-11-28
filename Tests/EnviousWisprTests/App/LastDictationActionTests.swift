@@ -1,4 +1,5 @@
 import AppKit
+import EnviousWisprCore
 import EnviousWisprPipeline
 import EnviousWisprServices
 import Foundation
@@ -838,5 +839,65 @@ struct LastDictationActionTests {
     await second.value
     #expect(Set(fake.routes.compactMap { $0 }) == [.owner, .front])
     #expect(fake.processPastes.count == 1 && fake.pastes.count == 1)
+  }
+
+  @Test("remote delivery routes copy-only to copied notice and opted-in remote to remote paste (#4792)")
+  func remoteDeliveryCopyOnlyAndRemotePaste() async throws {
+    let (remoteApp, _) = try Self.twoOtherApps()
+    let fake = Fake()
+    fake.frontmost = remoteApp
+    var notices: [ClipboardFallbackReason] = []
+    var remotePastes: [(String, PasteService.PasteKeyModifier)] = []
+    var plan: ManualPasteDeliveryPlan = .copyOnly(reason: .screenSharingClipboardOff)
+    let action = LastDictationAction(
+      environment: .init(
+        lastPasteable: { fake.row },
+        textForReuse: { fake.history[$0] },
+        isDictationActive: { false },
+        isAccessibilityTrusted: { true },
+        frontmost: { fake.frontmost },
+        keyboardOwner: { nil },
+        isTerminated: { _ in false },
+        isOwnApplication: { _ in false },
+        activate: { _ in true },
+        modifiersHeld: { false },
+        restoreClipboard: { true },
+        markTransient: { true },
+        clipboardHeld: { false },
+        clipboardWaited: { _ in },
+        manualPaste: { text, restore, _ in
+          fake.pastes.append((text, restore))
+          return .dispatched
+        },
+        manualPasteAtProcess: { _, _, _, _ in .dispatched },
+        resolveManualDelivery: { _, _ in (plan, nil) },
+        manualPasteRemote: { text, modifier, _, _ in
+          remotePastes.append((text, modifier))
+          return .dispatched
+        },
+        presentCopiedNotice: { notices.append($0) },
+        manualCopy: { text in
+          fake.copies.append(text)
+          return .copied
+        },
+        openPermissions: {},
+        report: { a, s, o, r in
+          fake.reports.append((a, s, o.rawValue))
+          fake.routes.append(r)
+        },
+        sleep: { _ in },
+        now: { fake.clock }))
+
+    await action.pasteFromMenu(rowID: fake.row?.id, target: remoteApp).value
+    #expect(outcomes(fake) == ["copied"])
+    #expect(fake.copies == ["Send the draft to Maya."])
+    #expect(notices == [.screenSharingClipboardOff])
+    #expect(fake.pastes.isEmpty)
+
+    plan = .remotePaste(modifier: .control)
+    await action.pasteFromMenu(rowID: fake.row?.id, target: remoteApp).value
+    #expect(outcomes(fake) == ["copied", "dispatched"])
+    #expect(remotePastes.count == 1 && remotePastes[0].1 == .control)
+    #expect(fake.pastes.isEmpty)
   }
 }

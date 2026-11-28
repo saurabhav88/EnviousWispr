@@ -2194,6 +2194,7 @@ package final class WisprBootstrapper {
       liveRecordingState: liveRecordingState,
       settings: settings,
       application: presentationEffects.application,
+      overlay: recordingOverlay,
       openPermissions: openPermissionsWindow)
     let historyPaste = HistoryPaste.live(
       settings: settings, permissions: permissions, application: presentationEffects.application)

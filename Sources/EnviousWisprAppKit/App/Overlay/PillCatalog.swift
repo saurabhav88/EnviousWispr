@@ -32,6 +32,7 @@ enum PillCatalogRequest: Equatable, Sendable {
   case hidden
   case processing(phase: ProcessingPhase)
   case clipboardFallback
+  case screenSharingClipboardNotice(verifiedOff: Bool)
   case accessibilityToast
   case warning(reason: RecordingWarningReason)
   case error(reason: TerminalNoticeReason)
@@ -196,8 +197,8 @@ enum PillCatalog {
   static func announcement(for intent: OverlayIntent) -> OverlayAnnouncement {
     let text = DictationNarrator.announcement(for: intent)
     switch intent {
-    case .recording, .clipboardFallback, .accessibilityToast, .error, .advisory,
-      .interruption, .engineReady, .recoverySucceeded, .recoveringLastRecording:
+    case .recording, .clipboardFallback, .screenSharingClipboardNotice, .accessibilityToast, .error,
+      .advisory, .interruption, .engineReady, .recoverySucceeded, .recoveringLastRecording:
       return .high(text)
     case .hidden, .processing, .warning, .passiveChip, .cachingModel,
       .bluetoothAwareness, .escapeRecovery:
@@ -238,6 +239,15 @@ enum PillCatalog {
         // Routes through the same `PolishingOverlayView` path, so also measured.
         id: id, kind: .processing, text: DictationNarrator.clipboardFallbackText, width: .measured,
         expiry: .after(seconds: 2.5))
+
+    case .screenSharingClipboardNotice(let verifiedOff):
+      // #1070: multiline advisory notification so the actionable Screen Sharing instruction wraps
+      // cleanly inside NotificationOverlayView.
+      return notice(
+        id: id, kind: .notification,
+        text: DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: verifiedOff),
+        width: .fixed(messageWidth), expiry: .after(seconds: 4.0),
+        severity: .advisory, isMultiline: true)
 
     case .accessibilityToast:
       return notice(
@@ -567,6 +577,8 @@ extension PillCatalogRequest {
     case .hidden: return .hidden
     case .processing(let phase): return .processing(phase: phase)
     case .clipboardFallback: return .clipboardFallback
+    case .screenSharingClipboardNotice(let verifiedOff):
+      return .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: return .accessibilityToast
     case .warning(let reason): return .warning(reason: reason)
     case .error(let reason): return .error(reason: reason)
@@ -603,6 +615,8 @@ extension PillCatalogRequest {
     case .hidden: self = .hidden
     case .processing(let phase): self = .processing(phase: phase)
     case .clipboardFallback: self = .clipboardFallback
+    case .screenSharingClipboardNotice(let verifiedOff):
+      self = .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: self = .accessibilityToast
     case .warning(let reason): self = .warning(reason: reason)
     case .error(let reason): self = .error(reason: reason)

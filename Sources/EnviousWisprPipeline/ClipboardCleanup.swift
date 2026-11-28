@@ -757,48 +757,129 @@ public enum ClipboardCleanup {
   public static func manualPaste(
     text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
     write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int = defaultManualWrite,
+    beforeDispatch: (() -> Bool)? = nil,
     dispatch: () -> Bool
   ) -> ManualClipboardResult {
+    manualPasteWithResult(
+      text: text, restore: restore, markTransient: markTransient, on: board, write: write,
+      beforeDispatch: beforeDispatch,
+      dispatch: { dispatch() ? .posted : .eventCreationFailed })
+  }
+
+  /// Typed-result sibling of `manualPaste` (#1070): separates pre-post / held-modifier refusals
+  /// (returning `.copied` after rewriting any `.temporary` write to `.kept`, or `.clipboardBusy` if
+  /// a newer copy took the board) from genuine CGEvent creation failure (`.dispatchFailed`).
+  public static func manualPasteWithResult(
+    text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int = defaultManualWrite,
+    beforeDispatch: (() -> Bool)? = nil,
+    dispatch: () -> PasteService.PasteKeystrokeResult
+  ) -> ManualClipboardResult {
     guard claimBoardForManualWrite(board) else { return .clipboardBusy }
-    // Photographed only now, after any stale pending work was dropped, so this reads the board as it
-    // really stands. `snapshotForDelivery` would also inherit a pending payload, but none survives
-    // `claimBoardForManualWrite`. Taken even with restore off: a write that does not take has
-    // already cleared the board, and the user's clipboard must come back either way.
     let snapshot = snapshotForDelivery(from: board)
-    // Marked only when the restore will run and the user asked for it: with restore off the text
-    // stays, so it is a kept write (#3528, #3672).
     let marked = restore && markTransient
     let changeCountAfterWrite = write(text, board, marked ? .temporary : .kept)
-    // Proven, not assumed: `setString` can refuse, and a Cmd+V then would paste whatever the board
-    // holds instead of the dictation.
     guard boardHolds(text, board) else {
       PasteService.restoreClipboard(
         snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked, on: board)
       return .writeFailed
     }
-    guard dispatch() else {
-      // Nothing was pasted, so there is nothing to wait for and nothing to hand back yet: the
-      // text on the board is now the user's only way to paste it. A marked write is therefore
-      // rewritten unmarked, or the one copy the user can still paste would be hidden from their
-      // clipboard manager (#3528). If that rewrite does not take, the user's clipboard comes back.
-      if marked {
-        _ = write(text, board, .kept)
-        let changeCountAfterRewrite = board.changeCount
-        guard boardHolds(text, board), !boardCarriesTransientMarker(board) else {
-          PasteService.restoreClipboard(
-            snapshot, changeCountAfterPaste: changeCountAfterRewrite, markTransient: marked,
-            on: board)
-          return .writeFailed
-        }
+    if let beforeDispatch {
+      guard beforeDispatch() else {
+        return finalizeRefusedManualWrite(
+          text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
+          marked: marked, on: board, write: write, resultWhenKept: .copied)
       }
-      return .dispatchFailed
+      // Check clipboard receipt AFTER `beforeDispatch` and BEFORE posting (#1070).
+      guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
     }
-    if restore {
-      scheduleRestore(
-        snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked,
-        tier: .cgEvent, on: board)
+    switch dispatch() {
+    case .posted:
+      if restore {
+        scheduleRestore(
+          snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked,
+          tier: .cgEvent, on: board)
+      }
+      return .dispatched
+    case .modifiersHeld:
+      return finalizeRefusedManualWrite(
+        text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
+        marked: marked, on: board, write: write, resultWhenKept: .copied)
+    case .eventCreationFailed:
+      return finalizeRefusedManualWrite(
+        text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
+        marked: marked, on: board, write: write, resultWhenKept: .dispatchFailed)
     }
-    return .dispatched
+  }
+
+  /// Async sibling of `manualPasteWithResult` for Apple Screen Sharing's cooperative focus bounce
+  /// (#1070). Keeps the exact same ownership claim, readback verification, post-`beforeDispatch`
+  /// change-count check, and guarded `.temporary` -> `.kept` rewrite on refusal.
+  public static func manualPasteAsync(
+    text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int = defaultManualWrite,
+    beforeDispatch: @MainActor (_ writtenChangeCount: Int) async -> Bool,
+    dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
+  ) async -> ManualClipboardResult {
+    guard claimBoardForManualWrite(board) else { return .clipboardBusy }
+    let snapshot = snapshotForDelivery(from: board)
+    let marked = restore && markTransient
+    let changeCountAfterWrite = write(text, board, marked ? .temporary : .kept)
+    guard boardHolds(text, board) else {
+      PasteService.restoreClipboard(
+        snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked, on: board)
+      return .writeFailed
+    }
+    let ready = await beforeDispatch(changeCountAfterWrite)
+    guard ready else {
+      return finalizeRefusedManualWrite(
+        text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
+        marked: marked, on: board, write: write, resultWhenKept: .copied)
+    }
+    guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
+    switch dispatch() {
+    case .posted:
+      if restore {
+        scheduleRestore(
+          snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked,
+          tier: .cgEvent, on: board)
+      }
+      return .dispatched
+    case .modifiersHeld:
+      return finalizeRefusedManualWrite(
+        text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
+        marked: marked, on: board, write: write, resultWhenKept: .copied)
+    case .eventCreationFailed:
+      return finalizeRefusedManualWrite(
+        text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
+        marked: marked, on: board, write: write, resultWhenKept: .dispatchFailed)
+    }
+  }
+
+  /// Shared cleanup when a manual paste wrote `text` but did not post a keystroke (#1070).
+  /// Preserves any newer clipboard write (returning `.clipboardBusy`), rewrites any `.temporary`
+  /// write to `.kept` under the change-count guard, and returns `resultWhenKept`.
+  private static func finalizeRefusedManualWrite(
+    text: String,
+    snapshot: ClipboardSnapshot,
+    changeCountAfterWrite: Int,
+    marked: Bool,
+    on board: NSPasteboard,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int,
+    resultWhenKept: ManualClipboardResult
+  ) -> ManualClipboardResult {
+    guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
+    if marked {
+      _ = write(text, board, .kept)
+      let changeCountAfterRewrite = board.changeCount
+      guard boardHolds(text, board), !boardCarriesTransientMarker(board) else {
+        PasteService.restoreClipboard(
+          snapshot, changeCountAfterPaste: changeCountAfterRewrite, markTransient: marked,
+          on: board)
+        return .writeFailed
+      }
+    }
+    return resultWhenKept
   }
 
   /// Put `text` on the clipboard for the user to paste themselves (#3106). No restore: the text on
@@ -834,7 +915,7 @@ public enum ClipboardCleanup {
 
   /// Whether the board's string is exactly `text`, compared in UTF-16 code units.
   static func boardHolds(_ text: String, _ board: NSPasteboard) -> Bool {
-    board.string(forType: .string).map { $0.utf16.elementsEqual(text.utf16) } ?? false
+    PasteService.boardHolds(text, board)
   }
 
   /// Take the board for a manual write, or refuse without touching anything.

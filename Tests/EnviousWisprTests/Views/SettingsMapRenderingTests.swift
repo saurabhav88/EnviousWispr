@@ -367,7 +367,7 @@ struct SettingsMapRenderingTests {
     .chimes: [.sectionChimes, .recordingChimes, .recordingChime],
     .clipboard: [
       .sectionClipboard, .automaticDictationPaste, .autoCopyToClipboard, .restoreClipboard,
-      .keepOutOfClipboardHistory,
+      .keepOutOfClipboardHistory, .remoteDesktopPaste,
       .smartInsertion,
       .sectionQuickAddClipboard, .quickAddClipboardFallback,
     ],

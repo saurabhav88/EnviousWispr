@@ -74,16 +74,18 @@ struct DesktopEffectIsolationFreezeTests {
   }
 
   /// The existing posting sites, each permitted as its exact statement in its own file, as in
-  /// `check-dependency-direction.sh`: paste's Cmd+V pair and the synthetic Copy chord.
+  /// `check-dependency-direction.sh`: paste's modifier-framed chord and the synthetic Copy/Paste
+  /// pid-targeted chord (#1070).
   private static let permittedTapPost: Set<String> = {
     let paste = "Sources/EnviousWisprServices/PasteService.swift|"
     let copy = "Sources/EnviousWisprPipeline/SyntheticCopyChord.swift|"
     let sessionPost = ".post" + "(tap: .cgAnnotatedSessionEventTap)"
     let pidPost = ".post" + "ToPid(pid)"
     return [
-      paste + "keyDown" + sessionPost, paste + "keyUp" + sessionPost,
-      copy + "commandDown" + pidPost, copy + "keyDown" + pidPost,
-      copy + "keyUp" + pidPost, copy + "commandUp" + pidPost,
+      paste + "modifierDown" + sessionPost, paste + "keyDown" + sessionPost,
+      paste + "modifierUp" + sessionPost, paste + "keyUp" + sessionPost,
+      copy + "modifierDown" + pidPost, copy + "keyDown" + pidPost,
+      copy + "modifierUp" + pidPost, copy + "keyUp" + pidPost,
     ]
   }()
 

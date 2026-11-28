@@ -1,0 +1,425 @@
+import AppKit
+import ApplicationServices
+import EnviousWisprCore
+import Foundation
+
+extension PasteService {
+
+  /// State of Apple Screen Sharing's `Edit > Use Shared Clipboard` menu item (#1070).
+  public enum ScreenSharingClipboardState: Equatable, Sendable {
+    case on
+    case off
+    case unreadable
+  }
+
+  /// Resource key for `Edit > Use Shared Clipboard` in Screen Sharing's `MainMenu.loctable`.
+  private static let screenSharingSharedClipboardLoctableKey = "100521.title"
+  private static let screenSharingSharedClipboardFallbackTitle = "Use Shared Clipboard"
+
+  /// Pure helper: interpret `AXMenuItemMarkChar` read outcome for the Shared Clipboard menu item.
+  public static func screenSharingClipboardState(
+    markCharRead: AXError,
+    markChar: String?,
+    itemFound: Bool
+  ) -> ScreenSharingClipboardState {
+    guard itemFound else { return .unreadable }
+    switch markCharRead {
+    case .success:
+      guard let markChar else { return .unreadable }
+      let trimmed = markChar.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? .off : .on
+    case .noValue:
+      return .off
+    default:
+      return .unreadable
+    }
+  }
+
+  /// Pure helper: collect every localized title for `Edit > Use Shared Clipboard` from Screen
+  /// Sharing's `MainMenu.loctable` plist data so per-app language overrides still match cleanly.
+  public static func sharedClipboardTitles(fromLoctableData data: Data?) -> Set<String> {
+    var titles: Set<String> = [screenSharingSharedClipboardFallbackTitle]
+    guard
+      let data,
+      let plist = try? PropertyListSerialization.propertyList(
+        from: data, options: [], format: nil) as? [String: Any]
+    else { return titles }
+    for (_, localeValue) in plist {
+      guard let entries = localeValue as? [String: Any],
+        let raw = entries[screenSharingSharedClipboardLoctableKey] as? String
+      else { continue }
+      let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !trimmed.isEmpty, trimmed != screenSharingSharedClipboardLoctableKey else { continue }
+      titles.insert(trimmed)
+    }
+    return titles
+  }
+
+  /// Resolve localized `Edit > Use Shared Clipboard` titles from Screen Sharing's bundle.
+  private static func sharedClipboardTitles(for bundleURL: URL?) -> Set<String> {
+    let loctableURL =
+      bundleURL?
+      .appendingPathComponent("Contents/Resources/MainMenu.loctable")
+    let data = loctableURL.flatMap { try? Data(contentsOf: $0) }
+    return sharedClipboardTitles(fromLoctableData: data)
+  }
+
+  /// Remaining seconds on a monotonic deadline, or nil once expired.
+  private static func remainingSeconds(until deadline: ContinuousClock.Instant) -> Float? {
+    let remaining = ContinuousClock.now.duration(to: deadline)
+    guard remaining > .zero else { return nil }
+    let seconds =
+      Double(remaining.components.seconds)
+      + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
+    guard seconds > 0 else { return nil }
+    return Float(seconds)
+  }
+
+  /// Install the remaining cumulative timeout on a fresh handle before an AX call.
+  private static func admitFreshHandle(
+    _ element: AXUIElement, deadline: ContinuousClock.Instant
+  ) -> Bool {
+    guard let timeout = remainingSeconds(until: deadline) else { return false }
+    return AXUIElementSetMessagingTimeout(element, timeout) == .success
+  }
+
+  /// Bounded Accessibility probe of Apple Screen Sharing's `Edit > Use Shared Clipboard` state.
+  ///
+  /// Uses a single monotonic cumulative deadline (`budgetMs`) across every AX call on fresh
+  /// handles, locates the Edit menu by its language-independent `⌘V` shortcut first, and matches
+  /// `Use Shared Clipboard` against all localizations in `MainMenu.loctable`. Fails closed
+  /// (`.unreadable`) on budget exhaustion, late responses past deadline, or any AX failure.
+  @MainActor
+  public static func screenSharingSharedClipboardState(
+    pid: pid_t,
+    bundleURL: URL?,
+    budgetMs: Int = 250
+  ) -> ScreenSharingClipboardState {
+    guard AXIsProcessTrusted(), budgetMs > 0 else { return .unreadable }
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(budgetMs))
+    let titles = sharedClipboardTitles(for: bundleURL)
+
+    let app = AXUIElementCreateApplication(pid)
+    guard admitFreshHandle(app, deadline: deadline) else { return .unreadable }
+    var menuBarRef: CFTypeRef?
+    guard
+      AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &menuBarRef) == .success,
+      ContinuousClock.now <= deadline,
+      let menuBar = menuBarRef
+    else { return .unreadable }
+    let menuBarElement = menuBar as! AXUIElement
+
+    guard admitFreshHandle(menuBarElement, deadline: deadline) else { return .unreadable }
+    var topItemsRef: CFTypeRef?
+    guard
+      AXUIElementCopyAttributeValue(
+        menuBarElement, kAXChildrenAttribute as CFString, &topItemsRef) == .success,
+      ContinuousClock.now <= deadline,
+      let topItems = topItemsRef as? [AXUIElement]
+    else { return .unreadable }
+
+    // Locate the Edit menu by its language-independent ⌘V Paste item first, falling back to any
+    // top-level menu that directly contains a matching Use Shared Clipboard title.
+    var fallbackMatchedItem: AXUIElement?
+    var editMenuMatchedItem: AXUIElement?
+
+    for topItem in topItems {
+      guard admitFreshHandle(topItem, deadline: deadline) else { return .unreadable }
+      var topChildrenRef: CFTypeRef?
+      let subErr = AXUIElementCopyAttributeValue(
+        topItem, kAXChildrenAttribute as CFString, &topChildrenRef)
+      guard ContinuousClock.now <= deadline else { return .unreadable }
+      guard subErr == .success, let menus = topChildrenRef as? [AXUIElement] else { continue }
+
+      for menu in menus {
+        guard admitFreshHandle(menu, deadline: deadline) else { return .unreadable }
+        var itemsRef: CFTypeRef?
+        let itemsErr = AXUIElementCopyAttributeValue(
+          menu, kAXChildrenAttribute as CFString, &itemsRef)
+        guard ContinuousClock.now <= deadline else { return .unreadable }
+        guard itemsErr == .success, let menuItems = itemsRef as? [AXUIElement] else { continue }
+
+        var menuHasPasteShortcut = false
+        var matchedInThisMenu: AXUIElement?
+
+        for item in menuItems {
+          guard admitFreshHandle(item, deadline: deadline) else { return .unreadable }
+          var titleRef: CFTypeRef?
+          if AXUIElementCopyAttributeValue(item, kAXTitleAttribute as CFString, &titleRef)
+            == .success,
+            let title = titleRef as? String,
+            titles.contains(title.trimmingCharacters(in: .whitespacesAndNewlines))
+          {
+            matchedInThisMenu = item
+          }
+          guard ContinuousClock.now <= deadline else { return .unreadable }
+
+          if !menuHasPasteShortcut {
+            guard admitFreshHandle(item, deadline: deadline) else { return .unreadable }
+            var cmdRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(item, "AXMenuItemCmdChar" as CFString, &cmdRef)
+              == .success,
+              let cmd = cmdRef as? String, cmd.lowercased() == "v"
+            {
+              guard ContinuousClock.now <= deadline, admitFreshHandle(item, deadline: deadline)
+              else { return .unreadable }
+              var modRef: CFTypeRef?
+              if AXUIElementCopyAttributeValue(
+                item, "AXMenuItemCmdModifiers" as CFString, &modRef) == .success,
+                let mod = modRef as? Int, isPasteShortcut(cmdChar: cmd, modifiers: mod)
+              {
+                menuHasPasteShortcut = true
+              }
+            }
+            guard ContinuousClock.now <= deadline else { return .unreadable }
+          }
+        }
+
+        if let matchedInThisMenu {
+          if menuHasPasteShortcut {
+            editMenuMatchedItem = matchedInThisMenu
+            break
+          } else if fallbackMatchedItem == nil {
+            fallbackMatchedItem = matchedInThisMenu
+          }
+        }
+      }
+      if editMenuMatchedItem != nil { break }
+    }
+
+    guard let targetItem = editMenuMatchedItem ?? fallbackMatchedItem else { return .unreadable }
+    guard admitFreshHandle(targetItem, deadline: deadline) else { return .unreadable }
+    var markRef: CFTypeRef?
+    let markErr = AXUIElementCopyAttributeValue(
+      targetItem, "AXMenuItemMarkChar" as CFString, &markRef)
+    guard ContinuousClock.now <= deadline else { return .unreadable }
+    return screenSharingClipboardState(
+      markCharRead: markErr, markChar: markRef as? String, itemFound: true)
+  }
+
+  /// Read the `AXIdentifier` of `element`'s owning window (`AXWindow`), or of `element` itself
+  /// when `element` is already a window, without permanently mutating `element`'s timeout.
+  @MainActor
+  public static func windowIdentifier(
+    of element: AXUIElement?,
+    timeout: Double = 0.25
+  ) -> PasteFocusWindowIdentifier {
+    guard AXIsProcessTrusted(), let element, timeout > 0 else { return .unreadable }
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(Int(timeout * 1000)))
+    // Read `AXWindow` from `element` with a bounded timeout, then restore system default timeout
+    // (0) afterwards only if we don't want to leave a tighter bound; actually AXUIElement holds
+    // a per-handle timeout, and callers using captured elements bound them per call. Use a bounded
+    // call on the returned window handle directly.
+    var pid: pid_t = 0
+    _ = AXUIElementGetPid(element, &pid)
+    guard admitFreshHandle(element, deadline: deadline) else { return .unreadable }
+    var windowRef: CFTypeRef?
+    let winErr = AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &windowRef)
+    guard ContinuousClock.now <= deadline else { return .unreadable }
+
+    let windowElement: AXUIElement
+    if winErr == .success, let w = windowRef {
+      windowElement = w as! AXUIElement
+    } else if winErr == .noValue || winErr == .attributeUnsupported {
+      // `element` might itself be the window (e.g. `AXStandardWindow`).
+      var roleRef: CFTypeRef?
+      guard admitFreshHandle(element, deadline: deadline),
+        AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleRef) == .success,
+        ContinuousClock.now <= deadline,
+        (roleRef as? String) == (kAXWindowRole as String)
+      else { return .unreadable }
+      windowElement = element
+    } else {
+      return .unreadable
+    }
+
+    return windowIdentifier(ofWindow: windowElement, deadline: deadline)
+  }
+
+  /// Read `AXIdentifier` of a known window element under a monotonic deadline.
+  @MainActor
+  public static func windowIdentifier(
+    ofWindow window: AXUIElement?,
+    timeout: Double = 0.25
+  ) -> PasteFocusWindowIdentifier {
+    guard AXIsProcessTrusted(), let window, timeout > 0 else { return .unreadable }
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(Int(timeout * 1000)))
+    return windowIdentifier(ofWindow: window, deadline: deadline)
+  }
+
+  @MainActor
+  private static func windowIdentifier(
+    ofWindow window: AXUIElement,
+    deadline: ContinuousClock.Instant
+  ) -> PasteFocusWindowIdentifier {
+    guard admitFreshHandle(window, deadline: deadline) else { return .unreadable }
+    var idRef: CFTypeRef?
+    let err = AXUIElementCopyAttributeValue(window, kAXIdentifierAttribute as CFString, &idRef)
+    guard ContinuousClock.now <= deadline else { return .unreadable }
+    switch err {
+    case .success:
+      guard let raw = idRef as? String else { return .unreadable }
+      let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? .absent : .value(trimmed)
+    case .noValue, .attributeUnsupported:
+      return .absent
+    default:
+      return .unreadable
+    }
+  }
+
+  /// Read `AXWindow` of a focused element (used by manual paste to pin both field and window).
+  @MainActor
+  public static func windowOfElement(
+    _ element: AXUIElement?,
+    timeout: Double = 0.25
+  ) -> AXUIElement? {
+    guard AXIsProcessTrusted(), let element, timeout > 0 else { return nil }
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(Int(timeout * 1000)))
+    guard admitFreshHandle(element, deadline: deadline) else { return nil }
+    var winRef: CFTypeRef?
+    guard
+      AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &winRef) == .success,
+      ContinuousClock.now <= deadline,
+      let win = winRef
+    else { return nil }
+    return (win as! AXUIElement)
+  }
+
+  /// Read an application's current `AXFocusedUIElement` and `AXFocusedWindow` under one monotonic
+  /// deadline, returning nil if unreadable or expired.
+  @MainActor
+  public static func focusedElementAndWindow(
+    pid: pid_t,
+    budgetMs: Int = 150
+  ) -> (element: AXUIElement?, window: AXUIElement?)? {
+    guard AXIsProcessTrusted(), budgetMs > 0 else { return nil }
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(budgetMs))
+    let app = AXUIElementCreateApplication(pid)
+    guard admitFreshHandle(app, deadline: deadline) else { return nil }
+    var elemRef: CFTypeRef?
+    let elemErr = AXUIElementCopyAttributeValue(
+      app, kAXFocusedUIElementAttribute as CFString, &elemRef)
+    guard ContinuousClock.now <= deadline else { return nil }
+    let element: AXUIElement?
+    if elemErr == .success, let e = elemRef {
+      element = (e as! AXUIElement)
+    } else if elemErr == .noValue || elemErr == .attributeUnsupported {
+      element = nil
+    } else {
+      return nil
+    }
+
+    guard admitFreshHandle(app, deadline: deadline) else { return nil }
+    var winRef: CFTypeRef?
+    let winErr = AXUIElementCopyAttributeValue(
+      app, kAXFocusedWindowAttribute as CFString, &winRef)
+    guard ContinuousClock.now <= deadline else { return nil }
+    let window: AXUIElement?
+    if winErr == .success, let w = winRef {
+      window = (w as! AXUIElement)
+    } else if winErr == .noValue || winErr == .attributeUnsupported {
+      window = nil
+    } else {
+      return nil
+    }
+    return (element, window)
+  }
+
+  /// Explicitly verify BOTH the focused element AND the focused window of `pid` still match the
+  /// sampled handles under one monotonic deadline (#1070). Used after Screen Sharing's focus bounce
+  /// and before manual remote paste so switching to a second remote window is always caught.
+  @MainActor
+  public static func focusedElementAndWindowMatch(
+    pid: pid_t,
+    expectedElement: AXUIElement?,
+    expectedWindow: AXUIElement?,
+    budgetMs: Int = 150
+  ) -> Bool {
+    guard let expectedElement else { return false }
+    guard let current = focusedElementAndWindow(pid: pid, budgetMs: budgetMs) else { return false }
+    guard let currentElement = current.element, CFEqual(currentElement, expectedElement) else {
+      return false
+    }
+    if let expectedWindow {
+      guard let currentWindow = current.window, CFEqual(currentWindow, expectedWindow) else {
+        return false
+      }
+    }
+    return true
+  }
+
+  /// Cooperatively bounce activation away from Apple Screen Sharing and immediately back so
+  /// Screen Sharing runs `applicationDidBecomeActive:` and pushes the newly written local clipboard
+  /// to the remote Mac (#1070, measured 19-34 ms).
+  ///
+  /// Uses one monotonic cancellable deadline:
+  /// 1. Confirms EnviousWispr actually becomes active before yielding back.
+  /// 2. Yields back only while EnviousWispr still owns activation.
+  /// 3. Requires the remaining budget to accommodate the full `settleMs` BEFORE sleeping, and
+  ///    re-checks the deadline AFTER waking.
+  /// 4. Returns `true` only if Screen Sharing is alive and frontmost when the settle finishes.
+  @MainActor
+  public static func bounceFocusForScreenSharing(
+    targetApp: NSRunningApplication,
+    totalBudgetMs: Int = TimingConstants.screenSharingClipboardSyncBudgetMs,
+    settleMs: Int = TimingConstants.screenSharingClipboardSyncSettleMs
+  ) async -> Bool {
+    guard !Task.isCancelled, !targetApp.isTerminated else { return false }
+    let targetPID = targetApp.processIdentifier
+    let ownPID = ProcessInfo.processInfo.processIdentifier
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID else {
+      return false
+    }
+
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(totalBudgetMs))
+
+    // Step 1: Briefly activate EnviousWispr and confirm we actually became frontmost.
+    _ = NSRunningApplication.current.activate(options: .activateIgnoringOtherApps)
+    var becameActive = false
+    while ContinuousClock.now < deadline {
+      if Task.isCancelled || targetApp.isTerminated { return false }
+      if NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID {
+        becameActive = true
+        break
+      }
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    guard becameActive, !Task.isCancelled, !targetApp.isTerminated else { return false }
+
+    // Step 2: Yield activation back to Screen Sharing ONLY while we still own activation.
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID else {
+      return false
+    }
+    NSApp.yieldActivation(to: targetApp)
+    if let remaining = remainingSeconds(until: deadline) {
+      _ = forceActivateApp(pid: targetPID, messagingTimeout: Double(remaining))
+    }
+    _ = targetApp.activate()
+
+    // Step 3: Wait for Screen Sharing to return frontmost.
+    var targetReturned = false
+    while ContinuousClock.now < deadline {
+      if Task.isCancelled || targetApp.isTerminated { return false }
+      if NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID {
+        targetReturned = true
+        break
+      }
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    guard targetReturned, !Task.isCancelled, !targetApp.isTerminated else { return false }
+
+    // Step 4: Require full settle budget BEFORE sleeping, then verify deadline AFTER waking.
+    let settleDuration: Duration = .milliseconds(settleMs)
+    guard ContinuousClock.now.duration(to: deadline) >= settleDuration else { return false }
+    do {
+      try await Task.sleep(for: settleDuration)
+    } catch {
+      return false
+    }
+    guard ContinuousClock.now <= deadline, !Task.isCancelled, !targetApp.isTerminated else {
+      return false
+    }
+    return NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID
+  }
+}

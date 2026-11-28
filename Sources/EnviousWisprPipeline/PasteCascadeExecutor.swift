@@ -99,6 +99,8 @@ internal struct PasteDeliveryRequest {
   var capturedFieldWindow: AXUIElement? = nil
   /// #3437: who asked for this delivery. Defaulted so dictation constructions are unchanged.
   var origin: PasteDeliveryOrigin = .dictation
+  /// #1070: opt-in shortcut for third-party remote desktop / VM clients. Defaults to `.off`.
+  var remoteDesktopPasteMode: RemoteDesktopPasteMode = .off
 }
 
 /// Typed outcome of a paste delivery operation. Authoritative input for both
@@ -111,7 +113,9 @@ internal enum PasteDeliveryOutcome: Equatable, Sendable {
     focus: PasteFocusClassification,
     targetBundleID: String?,
     accessibilityTrusted: Bool,
-    targetDiagnostics: PasteElementDiagnostics
+    targetDiagnostics: PasteElementDiagnostics,
+    fallbackReason: ClipboardFallbackReason = .standard,
+    expectedPrePostAbort: Bool = false
   )
   case clipboardOnlyAccessibilityDenied(targetBundleID: String?)
   case cgEventCreationFailed(accessibilityTrusted: Bool)
@@ -178,6 +182,9 @@ internal struct PasteDeliveryResult {
   /// #2652. Non-nil only where Tier 1 reached its setter, so the before-image exists without any
   /// read having been added for it. Nil is reported as `no_before_image`, never as one copy.
   var copiesEvidence: PasteCopiesEvidence?
+  /// #1070: specific reason a clipboard-only fallback occurred (Screen Sharing Shared Clipboard
+  /// off/unreadable, or suppressed because a newer clipboard write took ownership).
+  var clipboardFallbackReason: ClipboardFallbackReason = .standard
   /// #2652. Whether the Tier 1 accessibility SETTER ran. Narrower than "evidence exists".
   var copiesSetterReached = false
   /// #3106. The arrival session of the paste that delivered: a key tier's committed session, or
@@ -267,29 +274,59 @@ internal enum PasteFocusClassification: Equatable {
 ///
 /// #729: when the focused element is non-text AND the target app is a known
 /// web-wrapper packager (Pake / Tauri), classify as `.missing` instead of
-/// `.nonText` so Tier 2 Cmd+V is still attempted. The wrapper's outer AX
-/// tree exposes an `AXGroup` container, but the inner web view's
-/// contenteditable accepts CGEvent paste — same shape as the Chromium /
-/// Electron lazy-AX case. Native Mac apps with a focused non-text element
-/// (button, image, page body) continue to fall through to clipboard-only.
+/// `.nonText` so Tier 2 Cmd+V is still attempted.
 ///
-/// #1070 / #4796: HELD BACK (founder 2026-11-25). Nothing classifies `.remoteSession`: a
-/// remote-desktop client's own window stays `.nonText`, the v2.6.1 route (no key paste; the
-/// later tiers and the clipboard-only fallback are unchanged). The key paste into the session was
-/// never tested in a real remote client, and it can paste the guest's OLD clipboard with no Copied
-/// notice. `focusRole` / `focusSubrole` stay (no production caller passes them) so the route can
-/// return. To bring it back, a non-text focus that is the standard window
-/// (`AXWindow` / `AXStandardWindow`) of a known remote client
-/// (`SelectionAcquisition.isKeystrokeForwarding`, minus Apple Screen Sharing per #3279) would
-/// classify `.remoteSession`; both halves are required, because local apps and the macOS password
-/// dialog also report a standard window.
+/// #1070: known remote desktop / VM clients (`SelectionAcquisition.isKeystrokeForwarding`) are
+/// checked BEFORE the generic `.missing` fallback so an unconfirmed focus fails closed to
+/// `.nonText`:
+/// - Confirmed native text fields inside a remote client (`elementPresent && roleIsTextField`)
+///   still classify as `.textField`.
+/// - Apple Screen Sharing (`com.apple.ScreenSharing`) classifies as `.remoteSession` only when
+///   `focusRole == "AXSharedScreen"` AND `screenSharingSharedClipboard == .on`.
+/// - UTM (`com.utmapp.UTM`, checked BEFORE generic `AXWindow`/`AXStandardWindow`) classifies as
+///   `.remoteSession` only when `remoteDesktopPasteMode != .off`, `focusRole == "AXGroup"`,
+///   `focusSubroleRead == .confirmedAbsent`, AND `capturedWindowIdentifier` is `.value(id)` with
+///   `id != "home"`.
+/// - Other third-party remote clients classify as `.remoteSession` only when
+///   `remoteDesktopPasteMode != .off`, `focusRole == "AXWindow"`, AND
+///   `focusSubrole == "AXStandardWindow"`.
 internal func classifyPasteFocus(
   elementPresent: Bool,
   roleIsTextField: Bool,
   targetBundleID: String? = nil,
   focusRole: String? = nil,
-  focusSubrole: String? = nil
+  focusSubrole: String? = nil,
+  focusSubroleRead: PasteSubroleRead = .unreadable,
+  remoteDesktopPasteMode: RemoteDesktopPasteMode = .off,
+  screenSharingSharedClipboard: PasteService.ScreenSharingClipboardState = .unreadable,
+  capturedWindowIdentifier: PasteFocusWindowIdentifier = .unreadable
 ) -> PasteFocusClassification {
+  if SelectionAcquisition.isKeystrokeForwarding(targetBundleID) {
+    guard elementPresent else { return .nonText }
+    if roleIsTextField { return .textField }
+    if SelectionAcquisition.isScreenSharing(targetBundleID) {
+      if focusRole == "AXSharedScreen", screenSharingSharedClipboard == .on {
+        return .remoteSession
+      }
+      return .nonText
+    }
+    guard remoteDesktopPasteMode != .off else { return .nonText }
+    if targetBundleID == SelectionAcquisition.utmBundleIdentifier {
+      if focusRole == "AXGroup",
+        focusSubroleRead == .confirmedAbsent,
+        case .value(let windowID) = capturedWindowIdentifier,
+        windowID != "home"
+      {
+        return .remoteSession
+      }
+      return .nonText
+    }
+    if focusRole == "AXWindow", focusSubrole == "AXStandardWindow" {
+      return .remoteSession
+    }
+    return .nonText
+  }
+
   guard elementPresent else { return .missing }
   if roleIsTextField { return .textField }
   if isKnownWebWrapperBundle(targetBundleID) { return .missing }  // #729
@@ -913,30 +950,63 @@ internal final class PasteCascadeExecutor {
     let axTrusted = AXIsProcessTrusted()
     let classification: PasteFocusClassification
     let targetDiagnostics: PasteElementDiagnostics
-    // #729: thread the target app's bundle id through the classifier so known
-    // web-wrapper packagers (Pake, Tauri) don't fall to clipboard-only on
-    // their outer AXGroup container. ONLY applied when AX is trusted —
-    // promoting to `.missing` in the AX-denied branch would attempt Cmd+V
-    // anyway (it can't paste without AX) and would bypass the educational
-    // accessibility-denied toast that the former root state surfaces via the existing
-    // `.clipboardOnlyAccessibilityDenied` outcome.
+    var clipboardFallbackReason: ClipboardFallbackReason = .standard
+    var clipboardSuppressedByNewerWrite = false
+    var expectedPrePostAbort = false
     let targetBundleID = request.targetApp?.bundleIdentifier
+    let isRemoteDesktopTarget = SelectionAcquisition.isKeystrokeForwarding(targetBundleID)
     if !axTrusted {
       classification = classifyPasteFocus(
         elementPresent: true, roleIsTextField: false, targetBundleID: nil)
       targetDiagnostics = .unavailable
     } else if let element = request.targetElement {
+      let roleIsTextField = PasteService.isTextFieldRole(element)
+      targetDiagnostics = PasteService.capturedElementDiagnostics(element)
+      let screenSharingState: PasteService.ScreenSharingClipboardState
+      if SelectionAcquisition.isScreenSharing(targetBundleID),
+        !roleIsTextField,
+        targetDiagnostics.role == "AXSharedScreen",
+        let app = request.targetApp
+      {
+        screenSharingState = PasteService.screenSharingSharedClipboardState(
+          pid: app.processIdentifier, bundleURL: app.bundleURL)
+      } else {
+        screenSharingState = .unreadable
+      }
+      let capturedWindowIdentifier: PasteFocusWindowIdentifier
+      if targetBundleID == SelectionAcquisition.utmBundleIdentifier, !roleIsTextField {
+        if let fieldWindow = request.capturedFieldWindow {
+          capturedWindowIdentifier = PasteService.windowIdentifier(ofWindow: fieldWindow)
+        } else {
+          capturedWindowIdentifier = PasteService.windowIdentifier(of: element)
+        }
+      } else {
+        capturedWindowIdentifier = .unreadable
+      }
       classification = classifyPasteFocus(
         elementPresent: true,
-        roleIsTextField: PasteService.isTextFieldRole(element),
-        targetBundleID: targetBundleID
+        roleIsTextField: roleIsTextField,
+        targetBundleID: targetBundleID,
+        focusRole: targetDiagnostics.role,
+        focusSubrole: targetDiagnostics.subrole,
+        focusSubroleRead: targetDiagnostics.subroleRead,
+        remoteDesktopPasteMode: request.remoteDesktopPasteMode,
+        screenSharingSharedClipboard: screenSharingState,
+        capturedWindowIdentifier: capturedWindowIdentifier
       )
-      // Role/subrole are read at paste time from the captured AXUIElement handle.
-      // #4796: the remote-session rule that read them first is held back.
-      targetDiagnostics = PasteService.capturedElementDiagnostics(element)
+      if SelectionAcquisition.isScreenSharing(targetBundleID),
+        !roleIsTextField,
+        targetDiagnostics.role == "AXSharedScreen",
+        classification != .remoteSession
+      {
+        clipboardFallbackReason =
+          screenSharingState == .off
+          ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
+      }
     } else {
       classification = classifyPasteFocus(
-        elementPresent: false, roleIsTextField: false, targetBundleID: targetBundleID)
+        elementPresent: false, roleIsTextField: false, targetBundleID: targetBundleID,
+        remoteDesktopPasteMode: request.remoteDesktopPasteMode)
       targetDiagnostics = .missing
     }
     let canAttemptKeyPaste = classification.canAttemptKeyPaste
@@ -1201,7 +1271,9 @@ internal final class PasteCascadeExecutor {
             true  // not consulted: the window refusal below already stops the dispatch
           } else if gate.ownerPath {
             true  // #3423: the final owner read below confirms the captured field itself, last
-          } else if isChromiumOmnibox, let element = request.targetElement {
+          } else if isChromiumOmnibox || (isRemoteDesktopTarget && classification == .textField),
+            let element = request.targetElement
+          {
             remainingGateSeconds(gate.budget) > 0
               && PasteService.freshFocusedElement(
                 matching: element, messagingTimeout: remainingGateSeconds(gate.budget)) != nil
@@ -1256,26 +1328,98 @@ internal final class PasteCascadeExecutor {
           #if DEBUG
             submissionLedger.append(submissionToken(tier: .cgEvent, text: payload.text))
           #endif
+          let pasteModifier: PasteService.PasteKeyModifier =
+            if classification == .remoteSession,
+              SelectionAcquisition.isThirdPartyRemoteDesktop(targetBundleID),
+              request.remoteDesktopPasteMode == .controlV
+            {
+              .control
+            } else {
+              .command
+            }
           // The owner route posts at the destination's process; the front route posts at the
-          // session tap with the layout's "v" key (#3437).
-          let poster: @MainActor () -> Bool
+          // session tap with the layout's "v" key (#3437, #1070).
+          let poster: @MainActor () -> PasteService.PasteKeystrokeResult
           if let pid = Self.keystrokeProcess(ownerPath: gate.ownerPath, app: app) {
-            poster = { SyntheticCopyChord.postCommandV(at: pid) }
+            poster = { SyntheticCopyChord.postPasteResult(at: pid, modifier: pasteModifier) }
           } else {
             poster = {
-              PasteService.postPasteKeystroke(keyCode: SyntheticCopyChord.commandVKeyCode())
+              PasteService.postPasteKeystrokeResult(
+                keyCode: SyntheticCopyChord.pasteKeyCode(for: pasteModifier),
+                modifier: pasteModifier)
             }
           }
-          let dispatchResult = PasteService.pasteToActiveApp(
+          // #1070: Apple Screen Sharing needs a cooperative focus bounce after writing to the
+          // local clipboard so `applicationDidBecomeActive:` syncs it to the remote Mac, followed
+          // by an ordered re-verification (slow AX Shared Clipboard -> captured element + window
+          // -> fast frontmost PID + clipboard receipt + user modifiers).
+          let expectedWindowForBounce: AXUIElement? =
+            switch activation.target {
+            case .window(let w), .recordedWindow(let w), .startFieldWindow(let w): w
+            case .none, .unreadable: request.capturedFieldWindow ?? request.recordedWindow
+            }
+          let isScreenSharingRemoteSession =
+            classification == .remoteSession && SelectionAcquisition.isScreenSharing(targetBundleID)
+          final class BounceReasonBox { var value: ClipboardFallbackReason? }
+          let bounceReason = BounceReasonBox()
+          let prePostGate: (@MainActor (_ writtenChangeCount: Int) async -> Bool)? =
+            if isScreenSharingRemoteSession {
+              { [pasteboard = self.pasteboard] writtenChangeCount in
+                guard await PasteService.bounceFocusForScreenSharing(targetApp: app) else {
+                  return false
+                }
+                let finalState = PasteService.screenSharingSharedClipboardState(
+                  pid: app.processIdentifier, bundleURL: app.bundleURL)
+                guard finalState == .on else {
+                  bounceReason.value =
+                    finalState == .off
+                    ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
+                  return false
+                }
+                guard
+                  PasteService.focusedElementAndWindowMatch(
+                    pid: app.processIdentifier,
+                    expectedElement: request.targetElement,
+                    expectedWindow: expectedWindowForBounce)
+                else { return false }
+                guard !app.isTerminated,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier
+                    == app.processIdentifier
+                else { return false }
+                guard pasteboard.changeCount == writtenChangeCount else { return false }
+                guard !PasteService.userModifiersHeld() else { return false }
+                return true
+              }
+            } else {
+              nil
+            }
+          let dispatchResult = await PasteService.pasteToActiveApp(
             payload.text, to: self.pasteboard,
             kind: keyClipboard.kind,
+            beforeKeystroke: prePostGate,
             postKeystroke: poster)
+          if let updatedReason = bounceReason.value {
+            clipboardFallbackReason = updatedReason
+          }
           submittedClipboardChangeCount = dispatchResult.changeCount
           switch dispatchResult {
           case .dispatched:
             tier = .cgEvent
             arrivalCapture?.commit()
             committedArrivalCapture = arrivalCapture
+          case .beforeKeystrokeAborted(_, let clipboardStillOurs):
+            expectedPrePostAbort = true
+            tierFailures["cgevent"] =
+              clipboardStillOurs ? "pre_post_aborted" : "pre_post_aborted_newer_clipboard"
+            emitTierFailureBreadcrumb(
+              stage: "cgevent",
+              reason: tierFailures["cgevent"] ?? "pre_post_aborted",
+              bundleId: bundleId
+            )
+            if !clipboardStillOurs {
+              clipboardSuppressedByNewerWrite = true
+              clipboardFallbackReason = .suppressedByNewerWrite
+            }
           case .cgEventCreationFailed(let accessibilityTrusted, _):
             cgEventFailureAccessibilityTrusted = accessibilityTrusted
             tierFailures["cgevent"] = "creation_failed (ax_trusted=\(accessibilityTrusted))"
@@ -1294,7 +1438,7 @@ internal final class PasteCascadeExecutor {
               landing: tier == .cgEvent ? landingCheck(for: arrivalCapture, request: request) : nil)
           }
         }
-      } else {
+      } else if !isRemoteDesktopTarget {
         // Activation timed out. Record it as a distinct failure stage so
         // Sentry can separate "target app never came frontmost" from
         // "cgevent failed on the frontmost app".
@@ -1434,6 +1578,7 @@ internal final class PasteCascadeExecutor {
     // `.nonText` and Tier 1 only runs on `.textField`, so an unprovable Tier 1
     // write cannot reach here. Adding a guard would service an impossible state.
     if tier == .clipboardOnly, classification == .nonText, axTrusted,
+      !isRemoteDesktopTarget,
       systemPasteCanReachOurText,
       let app = request.targetApp, !app.isTerminated
     {
@@ -1586,18 +1731,20 @@ internal final class PasteCascadeExecutor {
     // Tier 2 because a non-text element was focused (PR #220's void-protection
     // path). Nil-element paths reach Tier 2 and log their own tier=cgevent.
     if tier == .clipboardOnly {
-      // #2465: Tier 3 WRITES the board and takes neither of the two routes that used to be the only
-      // ways to say so — it never snapshots and never restores. A Quick Add takeover in flight would
-      // have read this payload as the target app's Copy response and then restored over it.
-      ClipboardCleanup.deliveryClaimsBoard()
-      fallbackClipboardChangeCount = PasteService.copyToClipboardReturningChangeCount(
-        request.legacyText, to: self.pasteboard, kind: .kept)
-      // An earlier route may have SUBMITTED the contextual payload and failed.
-      // What the user can now paste by hand is this legacy text, so that is what
-      // the record has to say (Codex review r4) — otherwise the field reports a
-      // contextual paste for a dictation the user pasted manually from today's
-      // payload.
-      submittedKind = .legacy
+      if !clipboardSuppressedByNewerWrite {
+        // #2465: Tier 3 WRITES the board and takes neither of the two routes that used to be the only
+        // ways to say so — it never snapshots and never restores. A Quick Add takeover in flight would
+        // have read this payload as the target app's Copy response and then restored over it.
+        ClipboardCleanup.deliveryClaimsBoard()
+        fallbackClipboardChangeCount = PasteService.copyToClipboardReturningChangeCount(
+          request.legacyText, to: self.pasteboard, kind: .kept)
+        // An earlier route may have SUBMITTED the contextual payload and failed.
+        // What the user can now paste by hand is this legacy text, so that is what
+        // the record has to say (Codex review r4) — otherwise the field reports a
+        // contextual paste for a dictation the user pasted manually from today's
+        // payload.
+        submittedKind = .legacy
+      }
       if !canAttemptKeyPaste {
         Task {
           await AppLogger.shared.log(
@@ -1707,7 +1854,9 @@ internal final class PasteCascadeExecutor {
         focus: classification,
         targetBundleID: request.targetApp?.bundleIdentifier,
         accessibilityTrusted: axTrusted,
-        targetDiagnostics: targetDiagnostics
+        targetDiagnostics: targetDiagnostics,
+        fallbackReason: clipboardFallbackReason,
+        expectedPrePostAbort: expectedPrePostAbort
       )
     }
 
@@ -1745,6 +1894,7 @@ internal final class PasteCascadeExecutor {
     result.verifiedPracticeEditor = verifiedPracticeEditor
     result.arrivalCapture = committedArrivalCapture
     result.fallbackClipboardChangeCount = fallbackClipboardChangeCount
+    result.clipboardFallbackReason = clipboardFallbackReason
     return result
   }
 
@@ -2012,7 +2162,9 @@ internal final class PasteCascadeExecutor {
     switch outcome {
     case .delivered:
       return
-    case .clipboardOnly(let tiers, let focus, let bundle, let accessibilityTrusted, let diagnostics):
+    case .clipboardOnly(
+      let tiers, let focus, let bundle, let accessibilityTrusted, let diagnostics, _,
+      let expectedPrePostAbort):
       let tierStrings = tiers.map(\.rawValue)
       let extra = Self.clipboardOnlyTelemetryExtra(
         axDeclineReason: axDeclineReason,
@@ -2026,7 +2178,14 @@ internal final class PasteCascadeExecutor {
         focusClass: focusClass,
         origin: origin
       )
-      if Self.isExpectedNonTextRefusal(
+      if expectedPrePostAbort {
+        SentryBreadcrumb.add(
+          stage: "paste",
+          message: "paste.outcome=clipboard_only_pre_post_abort",
+          level: .info,
+          data: extra
+        )
+      } else if Self.isExpectedNonTextRefusal(
         tiersAttempted: tierStrings,
         focus: focus,
         focusClass: focusClass,
@@ -2148,6 +2307,10 @@ internal final class PasteCascadeExecutor {
     // The Mac is locked. There is no session to paste into, and no reading of
     // the focused element can make one appear.
     if targetBundleID == "com.apple.loginwindow" { return true }
+    // #1070: remote desktop / VM clients intentionally stay clipboard-only when the user has
+    // Remote desktop paste off, when Screen Sharing's Shared Clipboard is off/unreadable, or when
+    // focus is outside a confirmed remote view; Tier 2c is intentionally skipped for them.
+    if SelectionAcquisition.isKeystrokeForwarding(targetBundleID), focus == .nonText { return true }
     return focus == .nonText && focusClass == "no_paste_target"
   }
 

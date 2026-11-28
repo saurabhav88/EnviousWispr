@@ -261,6 +261,7 @@ struct HistoryPasteTests {
     let (a, _) = try Self.twoOtherApps()
     let expected: [(ClipboardCleanup.ManualClipboardResult, String?, Int)] = [
       (.dispatched, nil, 1),
+      (.copied, "Copied. Paste it yourself.", 0),
       (.dispatchFailed, "Copied. Paste it yourself.", 0),
       (.clipboardBusy, HistoryPaste.couldNotPaste, 0),
       (.writeFailed, HistoryPaste.couldNotPaste, 0),

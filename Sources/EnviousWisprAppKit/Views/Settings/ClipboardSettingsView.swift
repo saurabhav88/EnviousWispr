@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
 
@@ -81,6 +82,25 @@ struct ClipboardSettingsView: View {
               .fixedSize()
               .disabled(!settings.restoreClipboardAfterPaste)
               .accessibilityLabel(Text(Copy.keepOutOfHistoryTitle))
+          }
+        }
+        BrandedRow {
+          SettingsRow(
+            map: .id(.remoteDesktopPaste),
+            icon: "display",
+            help: Copy.remoteDesktopPasteHelp
+          ) {
+            SettingsMenuPicker(
+              title: String(localized: Copy.remoteDesktopPasteTitle),
+              selection: $settings.remoteDesktopPasteMode,
+              valueLabel: Copy.remoteDesktopPasteLabel(settings.remoteDesktopPasteMode)
+            ) {
+              ForEach(RemoteDesktopPasteMode.allCases, id: \.self) { mode in
+                Text(Copy.remoteDesktopPasteLabel(mode)).tag(mode)
+              }
+            }
+            .settingsArrivalFocusControl()
+            .accessibilityLabel(Text(Copy.remoteDesktopPasteTitle))
           }
         }
         BrandedRow(showDivider: false) {

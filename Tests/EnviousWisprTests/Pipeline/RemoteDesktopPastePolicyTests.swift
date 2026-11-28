@@ -1,0 +1,232 @@
+import AppKit
+import ApplicationServices
+import EnviousWisprCore
+import Foundation
+import Testing
+
+@testable import EnviousWisprAppKit
+@testable import EnviousWisprPipeline
+@testable import EnviousWisprServices
+
+/// Product outcomes for #1070 (folded #3279, #4792): Screen Sharing clipboard probe parsing,
+/// raw AX subrole classification, shared manual delivery decisions, synchronous/async manual
+/// clipboard refusal cleanup, telemetry suppression, and Screen Sharing fallback notices.
+@MainActor
+@Suite("Remote desktop paste policies and guards (#1070)", .tags(.productOutcome))
+struct RemoteDesktopPastePolicyTests {
+
+  @Test("Raw AX subrole read separates confirmed absence from malformed or failed reads")
+  func subroleReadDistinguishesAbsenceFromErrors() {
+    #expect(
+      PasteElementDiagnostics.classifySubroleRead(error: .noValue, value: nil) == .confirmedAbsent)
+    #expect(
+      PasteElementDiagnostics.classifySubroleRead(error: .attributeUnsupported, value: nil)
+        == .confirmedAbsent)
+    #expect(
+      PasteElementDiagnostics.classifySubroleRead(
+        error: .success, value: "AXStandardWindow" as CFString) == .present("AXStandardWindow"))
+    #expect(
+      PasteElementDiagnostics.classifySubroleRead(error: .success, value: "   " as CFString)
+        == .unreadable)
+    #expect(
+      PasteElementDiagnostics.classifySubroleRead(error: .success, value: NSNumber(value: 1))
+        == .unreadable)
+    #expect(
+      PasteElementDiagnostics.classifySubroleRead(error: .cannotComplete, value: nil)
+        == .unreadable)
+  }
+
+  @Test("Screen Sharing Shared Clipboard mark parser distinguishes ON, OFF, and unreadable")
+  func screenSharingMarkParsing() {
+    #expect(
+      PasteService.screenSharingClipboardState(markCharRead: .success, markChar: "✓", itemFound: true)
+        == .on)
+    #expect(
+      PasteService.screenSharingClipboardState(markCharRead: .noValue, markChar: nil, itemFound: true)
+        == .off)
+    #expect(
+      PasteService.screenSharingClipboardState(markCharRead: .success, markChar: "", itemFound: true)
+        == .off)
+    #expect(
+      PasteService.screenSharingClipboardState(
+        markCharRead: .cannotComplete, markChar: nil, itemFound: true) == .unreadable)
+    #expect(
+      PasteService.screenSharingClipboardState(
+        markCharRead: .success, markChar: "✓", itemFound: false) == .unreadable)
+  }
+
+  @Test("MainMenu.loctable title loader collects every locale and drops literal key misses")
+  func screenSharingLoctableParsing() throws {
+    let plist: [String: Any] = [
+      "en": ["100521.title": "Use Shared Clipboard"],
+      "de": ["100521.title": "Geteilte Zwischenablage verwenden"],
+      "fr": ["100521.title": "Utiliser le presse-papiers partagé"],
+      "bad": ["100521.title": "100521.title"],
+      "empty": ["100521.title": "   "],
+    ]
+    let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+    let titles = PasteService.sharedClipboardTitles(fromLoctableData: data)
+    #expect(titles.contains("Use Shared Clipboard"))
+    #expect(titles.contains("Geteilte Zwischenablage verwenden"))
+    #expect(titles.contains("Utiliser le presse-papiers partagé"))
+    #expect(!titles.contains("100521.title"))
+    #expect(!titles.contains(""))
+  }
+
+  @Test("Shared manual delivery plan covers native, native-in-remote, confirmed remote, Screen Sharing, and off (#4792)")
+  func manualDeliveryPlanMatrix() {
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.apple.TextEdit", elementPresent: true, roleIsTextField: true,
+        focusRole: "AXTextArea", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        capturedWindowIdentifier: .unreadable, restoreClipboard: true, markTransient: true,
+        remoteDesktopPasteMode: .off, screenSharingSharedClipboard: .unreadable)
+        == .nativePaste(restoreClipboard: true, markTransient: true))
+
+    // Native text field inside UTM keeps native Cmd+V + user's restore setting
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.utmapp.UTM", elementPresent: true, roleIsTextField: true,
+        focusRole: "AXTextField", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        capturedWindowIdentifier: .value("home"), restoreClipboard: true, markTransient: false,
+        remoteDesktopPasteMode: .controlV, screenSharingSharedClipboard: .unreadable)
+        == .nativePaste(restoreClipboard: true, markTransient: false))
+
+    // Third-party remote client stays copy-only when mode is .off
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.microsoft.rdc.macos", elementPresent: true, roleIsTextField: false,
+        focusRole: "AXWindow", focusSubrole: "AXStandardWindow",
+        focusSubroleRead: .present("AXStandardWindow"), capturedWindowIdentifier: .unreadable,
+        restoreClipboard: true, markTransient: true, remoteDesktopPasteMode: .off,
+        screenSharingSharedClipboard: .unreadable) == .copyOnly(reason: .standard))
+
+    // Confirmed UTM VM canvas uses Ctrl+V when opted in
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.utmapp.UTM", elementPresent: true, roleIsTextField: false,
+        focusRole: "AXGroup", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        capturedWindowIdentifier: .value("_NS:11"), restoreClipboard: true, markTransient: true,
+        remoteDesktopPasteMode: .controlV, screenSharingSharedClipboard: .unreadable)
+        == .remotePaste(modifier: .control))
+
+    // Screen Sharing ON -> screenSharingPaste; OFF/unreadable -> copyOnly with specific reason
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.apple.ScreenSharing", elementPresent: true, roleIsTextField: false,
+        focusRole: "AXSharedScreen", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        capturedWindowIdentifier: .unreadable, restoreClipboard: true, markTransient: true,
+        remoteDesktopPasteMode: .off, screenSharingSharedClipboard: .on) == .screenSharingPaste)
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.apple.ScreenSharing", elementPresent: true, roleIsTextField: false,
+        focusRole: "AXSharedScreen", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        capturedWindowIdentifier: .unreadable, restoreClipboard: true, markTransient: true,
+        remoteDesktopPasteMode: .off, screenSharingSharedClipboard: .off)
+        == .copyOnly(reason: .screenSharingClipboardOff))
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.apple.ScreenSharing", elementPresent: true, roleIsTextField: false,
+        focusRole: "AXSharedScreen", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        capturedWindowIdentifier: .unreadable, restoreClipboard: true, markTransient: true,
+        remoteDesktopPasteMode: .off, screenSharingSharedClipboard: .unreadable)
+        == .copyOnly(reason: .screenSharingClipboardUnreadable))
+  }
+
+  @Test("Manual paste pre-post refusal rewrites temporary write to kept and returns .copied (#1070)")
+  func manualPasteRefusalReturnsCopiedAndUnmarksTransient() {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("prior", forType: .string)
+
+    let result = ClipboardCleanup.manualPasteWithResult(
+      text: "dictated text", restore: true, markTransient: true, on: board,
+      beforeDispatch: { false },
+      dispatch: { Issue.record("dispatch must not run after beforeDispatch refused"); return .posted })
+    #expect(result == .copied)
+    #expect(board.string(forType: .string) == "dictated text")
+    let hasTransient =
+      board.pasteboardItems?.contains { $0.types.contains(PasteService.transientMarkerType) }
+      ?? false
+    #expect(!hasTransient)
+
+    // Held modifiers also return .copied (not .dispatchFailed)
+    let heldResult = ClipboardCleanup.manualPasteWithResult(
+      text: "held text", restore: false, markTransient: false, on: board,
+      dispatch: { .modifiersHeld })
+    #expect(heldResult == .copied)
+    #expect(board.string(forType: .string) == "held text")
+  }
+
+  @Test("Async manual paste aborts cleanly as .clipboardBusy when a newer copy arrives during bounce (#1070)")
+  func manualPasteAsyncRespectsNewerClipboardWrite() async {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("prior", forType: .string)
+
+    let result = await ClipboardCleanup.manualPasteAsync(
+      text: "remote dictation", restore: false, markTransient: false, on: board,
+      beforeDispatch: { _ in
+        board.clearContents()
+        board.setString("user copied newer text", forType: .string)
+        return true
+      },
+      dispatch: { Issue.record("dispatch must not run when clipboard changed"); return .posted })
+    #expect(result == .clipboardBusy)
+    #expect(board.string(forType: .string) == "user copied newer text")
+  }
+
+  @Test("Remote copy-only refusal is suppressed in Sentry paste-failure telemetry (#1070)")
+  func remoteCopyOnlySuppressedFromSentryErrors() {
+    #expect(
+      PasteCascadeExecutor.isExpectedNonTextRefusal(
+        tiersAttempted: [], focus: .nonText, focusClass: nil,
+        targetBundleID: "com.apple.ScreenSharing"))
+    #expect(
+      PasteCascadeExecutor.isExpectedNonTextRefusal(
+        tiersAttempted: [], focus: .nonText, focusClass: nil, targetBundleID: "com.utmapp.UTM"))
+    #expect(
+      !PasteCascadeExecutor.isExpectedNonTextRefusal(
+        tiersAttempted: ["cgevent"], focus: .remoteSession, focusClass: nil,
+        targetBundleID: "com.utmapp.UTM"))
+  }
+
+  @Test("Completion planner routes Screen Sharing notices and suppresses Copied when a newer copy won (#1070)")
+  func completionPlannerRoutesFallbackReasons() {
+    func intent(for reason: ClipboardFallbackReason) -> OverlayIntent? {
+      let plan = PipelineStateChangePlanner.plan(
+        to: PipelineState.complete, pipelineOverlayIntent: .hidden,
+        isClipboardFallback: true, clipboardFallbackReason: reason,
+        isAccessibilityToast: false, lastPolishNotice: nil,
+        hasCurrentTranscript: true, historySaved: true, historySaveReason: nil)
+      for effect in plan.effects {
+        if case .showOverlay(let overlay) = effect { return overlay }
+      }
+      return nil
+    }
+    #expect(intent(for: .standard) == .clipboardFallback)
+    #expect(
+      intent(for: .screenSharingClipboardOff) == .screenSharingClipboardNotice(verifiedOff: true))
+    #expect(
+      intent(for: .screenSharingClipboardUnreadable)
+        == .screenSharingClipboardNotice(verifiedOff: false))
+    #expect(intent(for: .suppressedByNewerWrite) == .hidden)
+  }
+
+  @Test("Screen Sharing pill catalog entry uses multiline notification rendering (#1070)")
+  func screenSharingNoticeIsMultilineNotification() throws {
+    let entry = PillCatalog.entry(
+      for: .screenSharingClipboardNotice(verifiedOff: true), id: PresentationID())
+    let def = try #require(entry.definition)
+    guard case .notice(let notice) = def.content else {
+      Issue.record("expected notice content")
+      return
+    }
+    #expect(notice.kind == .notification)
+    #expect(notice.isMultiline)
+    #expect(notice.severity == .advisory)
+    #expect(notice.text == DictationNarrator.screenSharingClipboardOffText)
+  }
+}
