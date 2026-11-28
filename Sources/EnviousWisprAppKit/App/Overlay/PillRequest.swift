@@ -166,6 +166,7 @@ enum PillRequest {
   case recording(RecordingPillInput)
   case processing(phase: ProcessingPhase)
   case clipboardFallback
+  case remoteClipboardFallback
   case screenSharingClipboardNotice(verifiedOff: Bool)
   case warning(reason: RecordingWarningReason)
   case error(reason: TerminalNoticeReason)

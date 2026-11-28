@@ -196,6 +196,8 @@ enum PipelineStateChangePlanner {
         switch clipboardFallbackReason {
         case .standard:
           resolvedOverlayIntent = .clipboardFallback
+        case .remoteCopied:
+          resolvedOverlayIntent = .remoteClipboardFallback
         case .screenSharingClipboardOff:
           resolvedOverlayIntent = .screenSharingClipboardNotice(verifiedOff: true)
         case .screenSharingClipboardUnreadable:

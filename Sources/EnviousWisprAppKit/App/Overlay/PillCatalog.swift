@@ -32,6 +32,7 @@ enum PillCatalogRequest: Equatable, Sendable {
   case hidden
   case processing(phase: ProcessingPhase)
   case clipboardFallback
+  case remoteClipboardFallback
   case screenSharingClipboardNotice(verifiedOff: Bool)
   case accessibilityToast
   case warning(reason: RecordingWarningReason)
@@ -197,7 +198,8 @@ enum PillCatalog {
   static func announcement(for intent: OverlayIntent) -> OverlayAnnouncement {
     let text = DictationNarrator.announcement(for: intent)
     switch intent {
-    case .recording, .clipboardFallback, .screenSharingClipboardNotice, .accessibilityToast, .error,
+    case .recording, .clipboardFallback, .remoteClipboardFallback, .screenSharingClipboardNotice,
+      .accessibilityToast, .error,
       .advisory, .interruption, .engineReady, .recoverySucceeded, .recoveringLastRecording:
       return .high(text)
     case .hidden, .processing, .warning, .passiveChip, .cachingModel,
@@ -238,6 +240,11 @@ enum PillCatalog {
       return notice(
         // Routes through the same `PolishingOverlayView` path, so also measured.
         id: id, kind: .processing, text: DictationNarrator.clipboardFallbackText, width: .measured,
+        expiry: .after(seconds: 2.5))
+
+    case .remoteClipboardFallback:
+      return notice(
+        id: id, kind: .processing, text: DictationNarrator.remoteCopiedText, width: .measured,
         expiry: .after(seconds: 2.5))
 
     case .screenSharingClipboardNotice(let verifiedOff):
@@ -577,6 +584,7 @@ extension PillCatalogRequest {
     case .hidden: return .hidden
     case .processing(let phase): return .processing(phase: phase)
     case .clipboardFallback: return .clipboardFallback
+    case .remoteClipboardFallback: return .remoteClipboardFallback
     case .screenSharingClipboardNotice(let verifiedOff):
       return .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: return .accessibilityToast
@@ -615,6 +623,7 @@ extension PillCatalogRequest {
     case .hidden: self = .hidden
     case .processing(let phase): self = .processing(phase: phase)
     case .clipboardFallback: self = .clipboardFallback
+    case .remoteClipboardFallback: self = .remoteClipboardFallback
     case .screenSharingClipboardNotice(let verifiedOff):
       self = .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: self = .accessibilityToast

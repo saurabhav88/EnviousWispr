@@ -1621,6 +1621,8 @@ extension OverlayDirector: OverlayPresenting {
       handle(.pipeline(.processing(phase: phase)), binding: .none, relay: relay)
     case .clipboardFallback:
       handle(.pipeline(.clipboardFallback), binding: .none, relay: relay)
+    case .remoteClipboardFallback:
+      handle(.pipeline(.remoteClipboardFallback), binding: .none, relay: relay)
     case .screenSharingClipboardNotice(let verifiedOff):
       handle(.pipeline(.screenSharingClipboardNotice(verifiedOff: verifiedOff)), binding: .none, relay: relay)
     case .warning(let reason):

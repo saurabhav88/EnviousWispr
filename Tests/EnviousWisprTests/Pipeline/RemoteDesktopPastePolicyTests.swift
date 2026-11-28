@@ -92,14 +92,14 @@ struct RemoteDesktopPastePolicyTests {
         remoteDesktopPasteMode: .controlV, screenSharingSharedClipboard: .unreadable)
         == .nativePaste(restoreClipboard: true, markTransient: false))
 
-    // Third-party remote client stays copy-only when mode is .off
+    // Third-party remote client stays copy-only with shortcut-neutral reason when mode is .off
     #expect(
       ManualPasteDeliveryPlan.resolve(
         targetBundleID: "com.microsoft.rdc.macos", elementPresent: true, roleIsTextField: false,
         focusRole: "AXWindow", focusSubrole: "AXStandardWindow",
         focusSubroleRead: .present("AXStandardWindow"), capturedWindowIdentifier: .unreadable,
         restoreClipboard: true, markTransient: true, remoteDesktopPasteMode: .off,
-        screenSharingSharedClipboard: .unreadable) == .copyOnly(reason: .standard))
+        screenSharingSharedClipboard: .unreadable) == .copyOnly(reason: .remoteCopied))
 
     // Confirmed UTM VM canvas uses Ctrl+V when opted in
     #expect(
@@ -207,6 +207,7 @@ struct RemoteDesktopPastePolicyTests {
       return nil
     }
     #expect(intent(for: .standard) == .clipboardFallback)
+    #expect(intent(for: .remoteCopied) == .remoteClipboardFallback)
     #expect(
       intent(for: .screenSharingClipboardOff) == .screenSharingClipboardNotice(verifiedOff: true))
     #expect(
@@ -215,7 +216,16 @@ struct RemoteDesktopPastePolicyTests {
     #expect(intent(for: .suppressedByNewerWrite) == .hidden)
   }
 
-  @Test("Screen Sharing pill catalog entry uses multiline notification rendering (#1070)")
+  @Test("Remote destination match requires both a captured element and a captured window (#1070)")
+  func remoteMatchRequiresCapturedWindow() {
+    #expect(
+      !PasteService.focusedElementAndWindowMatch(
+        pid: ProcessInfo.processInfo.processIdentifier,
+        expectedElement: AXUIElementCreateSystemWide(),
+        expectedWindow: nil))
+  }
+
+  @Test("Screen Sharing and remote copied pills render expected copy (#1070)")
   func screenSharingNoticeIsMultilineNotification() throws {
     let entry = PillCatalog.entry(
       for: .screenSharingClipboardNotice(verifiedOff: true), id: PresentationID())
@@ -228,5 +238,13 @@ struct RemoteDesktopPastePolicyTests {
     #expect(notice.isMultiline)
     #expect(notice.severity == .advisory)
     #expect(notice.text == DictationNarrator.screenSharingClipboardOffText)
+
+    let remoteEntry = PillCatalog.entry(for: .remoteClipboardFallback, id: PresentationID())
+    let remoteDef = try #require(remoteEntry.definition)
+    guard case .notice(let remoteNotice) = remoteDef.content else {
+      Issue.record("expected notice content")
+      return
+    }
+    #expect(remoteNotice.text == DictationNarrator.remoteCopiedText)
   }
 }

@@ -354,6 +354,21 @@ final class LastDictationAction {
 
     switch deliveryPlan {
     case .nativePaste:
+      // #1070: if `resolveManualDelivery` queried a remote client's AX tree (slow cross-process
+      // read), re-confirm destination focus and modifiers immediately before writing/posting.
+      if focusSnapshot != nil {
+        if let refusal = recheck(rowID: rowID, target: target, source: source) { return refusal }
+        guard !environment.modifiersHeld() else { return .keysHeld }
+        switch chordTarget {
+        case .front:
+          guard frontConfirmation.isFrontmost(target) else { return .focusLost }
+        case .focusOwner(let snapshot):
+          guard let confirmation = environment.keyboardOwner(),
+            confirmation.application.processIdentifier == snapshot.application.processIdentifier,
+            CFEqual(confirmation.element, snapshot.element)
+          else { return .focusLost }
+        }
+      }
       switch chordTarget {
       case .front:
         result = environment.manualPaste(
@@ -364,6 +379,7 @@ final class LastDictationAction {
           target.processIdentifier)
       }
     case .remotePaste(let modifier):
+      copiedNoticeReason = .remoteCopied
       result = environment.manualPasteRemote(text, modifier, focusSnapshot, target)
     case .screenSharingPaste:
       let (ssResult, ssReason) = await environment.manualPasteScreenSharing(
@@ -547,15 +563,18 @@ extension LastDictationAction {
           ClipboardCleanup.manualPasteWithResult(
             text: text, restore: false, markTransient: false, on: .general,
             beforeDispatch: {
-              guard !target.isTerminated,
-                NSWorkspace.shared.frontmostApplication?.processIdentifier
-                  == target.processIdentifier
-              else { return false }
+              // #1070: run the slow cross-process AX check FIRST, then confirm frontmost PID and
+              // held modifiers immediately before posting so an app switch during AX never gets
+              // the shortcut.
               guard
                 PasteService.focusedElementAndWindowMatch(
                   pid: target.processIdentifier,
                   expectedElement: snapshot?.element,
                   expectedWindow: snapshot?.window)
+              else { return false }
+              guard !target.isTerminated,
+                NSWorkspace.shared.frontmostApplication?.processIdentifier
+                  == target.processIdentifier
               else { return false }
               return !PasteService.userModifiersHeld()
             },

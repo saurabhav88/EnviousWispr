@@ -2658,7 +2658,17 @@ public enum PasteService {
     }
 
     guard clipboardWriteSuccess else {
-      return .beforeKeystrokeAborted(changeCount: changeCountAfterWrite, clipboardStillOurs: false)
+      Task {
+        await AppLogger.shared.log(
+          "Paste attempt: accessibility=\(accessibilityTrusted), cgEventAttempted=false, "
+            + "clipboardWrite=false — Clipboard write verification failed",
+          level: .info, category: "PasteService"
+        )
+      }
+      return .cgEventCreationFailed(
+        accessibilityTrusted: accessibilityTrusted,
+        changeCount: changeCountAfterWrite
+      )
     }
 
     if let beforeKeystroke {

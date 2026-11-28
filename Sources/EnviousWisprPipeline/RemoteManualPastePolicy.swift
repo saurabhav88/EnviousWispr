@@ -90,7 +90,7 @@ public enum ManualPasteDeliveryPlan: Equatable, Sendable {
           screenSharingSharedClipboard == .off
           ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
       } else {
-        reason = .standard
+        reason = .remoteCopied
       }
       return .copyOnly(reason: reason)
     }

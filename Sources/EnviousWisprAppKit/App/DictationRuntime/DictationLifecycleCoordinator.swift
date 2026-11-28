@@ -351,6 +351,8 @@ final class DictationLifecycleCoordinator {
       recordingOverlay.present(.processing(phase: phase))
     case .clipboardFallback:
       recordingOverlay.present(.clipboardFallback)
+    case .remoteClipboardFallback:
+      recordingOverlay.present(.remoteClipboardFallback)
     case .screenSharingClipboardNotice(let verifiedOff):
       recordingOverlay.present(.screenSharingClipboardNotice(verifiedOff: verifiedOff))
     case .accessibilityToast:

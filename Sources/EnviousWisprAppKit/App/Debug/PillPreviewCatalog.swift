@@ -19,6 +19,7 @@
     case recording
     case processing
     case clipboardFallback
+    case remoteClipboardFallback
     case screenSharingClipboardNotice
     case warning
     case error
@@ -79,6 +80,7 @@
       case .recording: return .recording
       case .processing: return .processing
       case .clipboardFallback: return .clipboardFallback
+      case .remoteClipboardFallback: return .remoteClipboardFallback
       case .screenSharingClipboardNotice: return .screenSharingClipboardNotice
       case .warning: return .warning
       case .error: return .error
@@ -120,7 +122,8 @@
             reason:
               "Showing it uses up the once-per-session Accessibility prompt, and its Grant button asks macOS for permission."
           ))
-      case .processing, .clipboardFallback, .screenSharingClipboardNotice, .warning, .error,
+      case .processing, .clipboardFallback, .remoteClipboardFallback,
+        .screenSharingClipboardNotice, .warning, .error,
         .meetingSummaryLimit, .advisory,
         .interruption,
         .cachingModel, .engineReady, .recoverySucceeded, .importStatus, .recoveryNotice,
@@ -455,6 +458,11 @@
         row("clipboardFallback", .clipboardFallback, "Notices", "Copied to clipboard") { _ in
           .clipboardFallback
         })
+      rows.append(
+        row(
+          "remoteClipboardFallback", .remoteClipboardFallback, "Notices",
+          "Copied to clipboard (remote desktop)"
+        ) { _ in .remoteClipboardFallback })
       rows.append(
         row(
           "screenSharingClipboardOff", .screenSharingClipboardNotice, "Notices",

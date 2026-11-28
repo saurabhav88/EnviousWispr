@@ -841,14 +841,17 @@ struct LastDictationActionTests {
     #expect(fake.processPastes.count == 1 && fake.pastes.count == 1)
   }
 
-  @Test("remote delivery routes copy-only to copied notice and opted-in remote to remote paste (#4792)")
+  @Test("remote delivery routes copy-only, neutral remote fallback, and native-in-remote recheck (#4792)")
   func remoteDeliveryCopyOnlyAndRemotePaste() async throws {
-    let (remoteApp, _) = try Self.twoOtherApps()
+    let (remoteApp, otherApp) = try Self.twoOtherApps()
     let fake = Fake()
     fake.frontmost = remoteApp
     var notices: [ClipboardFallbackReason] = []
     var remotePastes: [(String, PasteService.PasteKeyModifier)] = []
+    var remoteResult: ClipboardCleanup.ManualClipboardResult = .dispatched
     var plan: ManualPasteDeliveryPlan = .copyOnly(reason: .screenSharingClipboardOff)
+    var snapshot: ManualPasteFocusSnapshot? = nil
+    var switchFrontDuringResolve = false
     let action = LastDictationAction(
       environment: .init(
         lastPasteable: { fake.row },
@@ -870,10 +873,13 @@ struct LastDictationActionTests {
           return .dispatched
         },
         manualPasteAtProcess: { _, _, _, _ in .dispatched },
-        resolveManualDelivery: { _, _ in (plan, nil) },
+        resolveManualDelivery: { _, _ in
+          if switchFrontDuringResolve { fake.frontmost = otherApp }
+          return (plan, snapshot)
+        },
         manualPasteRemote: { text, modifier, _, _ in
           remotePastes.append((text, modifier))
-          return .dispatched
+          return remoteResult
         },
         presentCopiedNotice: { notices.append($0) },
         manualCopy: { text in
@@ -895,9 +901,21 @@ struct LastDictationActionTests {
     #expect(fake.pastes.isEmpty)
 
     plan = .remotePaste(modifier: .control)
+    remoteResult = .copied
     await action.pasteFromMenu(rowID: fake.row?.id, target: remoteApp).value
-    #expect(outcomes(fake) == ["copied", "dispatched"])
+    #expect(outcomes(fake) == ["copied", "copied"])
     #expect(remotePastes.count == 1 && remotePastes[0].1 == .control)
+    #expect(notices == [.screenSharingClipboardOff, .remoteCopied])
+    #expect(fake.pastes.isEmpty)
+
+    // Native text field inside remote client must recheck frontmost after the remote AX probe.
+    plan = .nativePaste(restoreClipboard: true, markTransient: false)
+    snapshot = ManualPasteFocusSnapshot(
+      element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
+      windowIdentifier: .unreadable)
+    switchFrontDuringResolve = true
+    await action.pasteFromMenu(rowID: fake.row?.id, target: remoteApp).value
+    #expect(outcomes(fake) == ["copied", "copied", "focus_lost"])
     #expect(fake.pastes.isEmpty)
   }
 }

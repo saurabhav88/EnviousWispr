@@ -905,6 +905,8 @@ struct OverlayReducer {
     switch reason {
     case .standard:
       catalogRequest = .clipboardFallback
+    case .remoteCopied:
+      catalogRequest = .remoteClipboardFallback
     case .screenSharingClipboardOff:
       catalogRequest = .screenSharingClipboardNotice(verifiedOff: true)
     case .screenSharingClipboardUnreadable:
@@ -1208,7 +1210,8 @@ struct OverlayReducer {
     -> PillDefinition?
   {
     switch intent {
-    case .hidden, .processing, .clipboardFallback, .screenSharingClipboardNotice,
+    case .hidden, .processing, .clipboardFallback, .remoteClipboardFallback,
+      .screenSharingClipboardNotice,
       .accessibilityToast, .warning, .error, .advisory, .interruption, .passiveChip, .cachingModel,
       .engineReady, .recoveringLastRecording, .recoverySucceeded, .bluetoothAwareness,
       .escapeRecovery:

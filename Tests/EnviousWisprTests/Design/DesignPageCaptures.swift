@@ -347,7 +347,7 @@ enum DesignPageCaptures {
       case .transcribing, .transcribingMaxDurationReached: "processing-transcribing"
       case .polishing: "processing-polishing"
       }
-    case .clipboardFallback: "clipboard-fallback"
+    case .clipboardFallback, .remoteClipboardFallback: "clipboard-fallback"
     // #1070: uses the shared multiline advisory NotificationOverlayView chrome; Live UAT captures Screen Sharing copy.
     case .screenSharingClipboardNotice: "advisory-zero-signal"
     case .accessibilityToast: "accessibility-toast"

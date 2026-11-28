@@ -336,15 +336,14 @@ extension PasteService {
     expectedWindow: AXUIElement?,
     budgetMs: Int = 150
   ) -> Bool {
-    guard let expectedElement else { return false }
+    guard let expectedElement, let expectedWindow else { return false }
     guard let current = focusedElementAndWindow(pid: pid, budgetMs: budgetMs) else { return false }
-    guard let currentElement = current.element, CFEqual(currentElement, expectedElement) else {
+    guard let currentElement = current.element,
+      let currentWindow = current.window,
+      CFEqual(currentElement, expectedElement),
+      CFEqual(currentWindow, expectedWindow)
+    else {
       return false
-    }
-    if let expectedWindow {
-      guard let currentWindow = current.window, CFEqual(currentWindow, expectedWindow) else {
-        return false
-      }
     }
     return true
   }

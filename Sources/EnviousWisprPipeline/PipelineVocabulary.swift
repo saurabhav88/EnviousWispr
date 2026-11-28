@@ -143,6 +143,9 @@ public enum OverlayIntent: Equatable, Sendable {
   /// Transient notice shown when paste fell back to clipboard-only (Tier 3).
   /// Auto-dismissed by the overlay panel after a short delay.
   case clipboardFallback
+  /// #1070: shortcut-neutral clipboard fallback notice for remote desktop targets so Windows and
+  /// Linux guests are never told to press Command-V.
+  case remoteClipboardFallback
   /// #1070: multiline notice when Apple Screen Sharing fell back to clipboard-only because
   /// `Edit > Use Shared Clipboard` was confirmed off (`verifiedOff == true`) or could not be
   /// verified (`verifiedOff == false`).

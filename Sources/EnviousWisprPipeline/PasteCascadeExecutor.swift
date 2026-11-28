@@ -1002,12 +1002,17 @@ internal final class PasteCascadeExecutor {
         clipboardFallbackReason =
           screenSharingState == .off
           ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
+      } else if isRemoteDesktopTarget && classification != .textField {
+        clipboardFallbackReason = .remoteCopied
       }
     } else {
       classification = classifyPasteFocus(
         elementPresent: false, roleIsTextField: false, targetBundleID: targetBundleID,
         remoteDesktopPasteMode: request.remoteDesktopPasteMode)
       targetDiagnostics = .missing
+      if isRemoteDesktopTarget {
+        clipboardFallbackReason = .remoteCopied
+      }
     }
     let canAttemptKeyPaste = classification.canAttemptKeyPaste
     // #1070: one clipboard decision for both key tiers and the cleanup below.

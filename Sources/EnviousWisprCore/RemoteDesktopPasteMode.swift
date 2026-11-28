@@ -15,6 +15,9 @@ public enum RemoteDesktopPasteMode: String, CaseIterable, Equatable, Sendable, C
 public enum ClipboardFallbackReason: String, Equatable, Sendable, Codable {
   /// Standard "Copied. Press ⌘V to paste" notice.
   case standard
+  /// Shortcut-neutral "Copied. Paste it yourself." notice for remote desktop targets so Windows
+  /// and Linux guests are never told to press Command-V (#1070).
+  case remoteCopied = "remote_copied"
   /// Apple Screen Sharing's `Edit > Use Shared Clipboard` was confirmed off.
   case screenSharingClipboardOff = "screen_sharing_clipboard_off"
   /// Apple Screen Sharing's `Edit > Use Shared Clipboard` could not be verified (failed closed).
