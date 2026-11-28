@@ -451,9 +451,10 @@ package enum SpokenPunctuationRules {
 
   /// #1677: Portuguese, ONE table for pt-BR and pt-PT (`rules(for:)` keys on the base code), so it
   /// carries both variants' forms from Apple's pt-BR and pt-PT pages (`mh40695`, `iph3bf19d7b9`).
-  /// "abre parênteses" and "fecha parênteses" are AUTHORED: Parakeet v3 wrote them for a spoken "abre
-  /// parêntese" and "fecha parêntese" (#1677 measurement). pt-PT's "Período" for `.` is left out (an ordinary word). Quotes are the curly “…”
-  /// all four Apple pages show; pt-PT print also uses « », which one table cannot carry as well.
+  /// The "parênteses" plurals are AUTHORED: Parakeet v3 wrote "abrir/abre parênteses" and "fechar/fecha
+  /// parênteses" for every spoken parenthesis form (#1677 measurement). pt-PT's "Período" for `.` is
+  /// left out (an ordinary word). Quotes are the curly “…” all four Apple pages show; pt-PT print also
+  /// uses « », which one table cannot carry as well.
   private static let portuguese: [SpokenPunctuationRule] = [
     .init(command: .paragraphBreak, spokenForms: ["novo parágrafo"], replacement: "\n\n"),
     .init(command: .lineBreak, spokenForms: ["nova linha"], replacement: "\n"),
@@ -464,15 +465,19 @@ package enum SpokenPunctuationRules {
       command: .semicolon, spokenForms: ["ponto e vírgula", "ponto-e-vírgula"], replacement: ";"),
     .init(command: .comma, spokenForms: ["vírgula"], replacement: ","),
     .init(command: .period, spokenForms: ["ponto final", "ponto"], replacement: "."),
-    // "abrir/abre parêntese" pt-BR, "abrir parêntesis" pt-PT; "abre parênteses" AUTHORED.
+    // "abrir/abre parêntese" pt-BR, "abrir parêntesis" pt-PT; the "parênteses" plurals AUTHORED.
     .init(
       command: .openParenthesis,
-      spokenForms: ["abrir parêntese", "abre parêntese", "abre parênteses", "abrir parêntesis"],
+      spokenForms: [
+        "abrir parêntese", "abre parêntese", "abrir parênteses", "abre parênteses",
+        "abrir parêntesis",
+      ],
       replacement: "("),
     .init(
       command: .closeParenthesis,
       spokenForms: [
-        "fechar parêntese", "fecha parêntese", "fecha parênteses", "fechar parêntesis",
+        "fechar parêntese", "fecha parêntese", "fechar parênteses", "fecha parênteses",
+        "fechar parêntesis",
       ],
       replacement: ")"),
     // "abrir/abre aspas" pt-BR, "citação" pt-PT.

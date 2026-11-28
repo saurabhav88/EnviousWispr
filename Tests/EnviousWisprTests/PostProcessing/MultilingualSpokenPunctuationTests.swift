@@ -159,6 +159,7 @@ struct MultilingualSpokenPunctuationTests {
       ("pt", "tudo bem Escreva ponto de interrogação que bom Escreva ponto de exclamação", "tudo bem? Que bom!"),
       ("pt", "a Escreva nova linha b Escreva novo parágrafo c", "a\nB\n\nC"),
       ("pt", "ele disse Escreva abrir aspas sim Escreva fechar aspas", "ele disse \u{201C}sim\u{201D}"),
+      ("pt", "um Escreva abrir parênteses dois Escreva fechar parênteses", "um (dois)"),
     ])
   func polishRussianPortuguese(language: String, input: String, expected: String) {
     #expect(Self.text(input, language) == expected)
