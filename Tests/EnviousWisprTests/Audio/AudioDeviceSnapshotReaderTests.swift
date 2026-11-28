@@ -252,7 +252,7 @@ struct AudioDeviceSnapshotReaderTests {
     #expect(failedList.count("uid-7") == 1)
   }
 
-  @Test("OutputBluetoothState distinguishes bluetooth, nonBluetooth, and unknown")
+  @Test("OutputBluetoothState distinguishes bluetooth, nonBluetooth, and unknown (including kAudioDeviceTransportTypeUnknown)")
   func outputBluetoothStateTriState() {
     let speakers = FakeDevice(
       channels: 0, name: "Speakers", uid: "spk-1", transport: kAudioDeviceTransportTypeBuiltIn)
@@ -263,6 +263,17 @@ struct AudioDeviceSnapshotReaderTests {
     #expect(nonBT.defaultOutputBluetoothState == .nonBluetooth)
     #expect(nonBT.defaultOutputTransportLabel == "built_in")
 
+    let explicitUnknown = FakeDevice(
+      channels: 0, name: "Unknown Out", uid: "unk-1", transport: kAudioDeviceTransportTypeUnknown)
+    let unknownTransport = AudioDeviceSnapshotReader.read(
+      FakeHAL(
+        list: [1, 11], devices: [1: Self.builtIn, 11: explicitUnknown], defaultID: 1,
+        defaultOutputID: 11
+      ).reads)
+    #expect(unknownTransport.defaultOutputDeviceTransport == kAudioDeviceTransportTypeUnknown)
+    #expect(unknownTransport.defaultOutputTransportLabel == "unknown")
+    #expect(unknownTransport.defaultOutputBluetoothState == .unknown)
+
     let missingOutput = AudioDeviceSnapshotReader.read(
       FakeHAL(list: [1], devices: [1: Self.builtIn], defaultID: 1, defaultOutputID: nil).reads)
     #expect(missingOutput.defaultOutputBluetoothState == .unknown)
@@ -270,70 +281,134 @@ struct AudioDeviceSnapshotReaderTests {
   }
 
   @Test(
-    "AudioDeviceMonitor serializes Add/Remove off-main, removes registrations racing stop(), and suppresses post-stop callbacks"
+    "AudioDeviceMonitor executes Add/Remove off-main on the injected queue with exact tuples, delivers live callbacks, reconciles stop() racing Add, and suppresses post-stop callbacks"
   )
-  func monitorStopReconcilesPostAddAndSuppressesCallbacks() {
+  func monitorStopReconcilesPostAddAndSuppressesCallbacks() throws {
+    let queueKey = DispatchSpecificKey<String>()
     let queue = DispatchQueue(label: "test.audio-device-monitor")
-    let enteredFirstAdd = DispatchSemaphore(value: 0)
-    let releaseFirstAdd = DispatchSemaphore(value: 0)
+    queue.setSpecific(key: queueKey, value: "monitor-queue")
+
+    let initialRegistered = DispatchSemaphore(value: 0)
+    let enteredRacedAdd = DispatchSemaphore(value: 0)
+    let releaseRacedAdd = DispatchSemaphore(value: 0)
+    let liveCallbackFired = DispatchSemaphore(value: 0)
+    defer { releaseRacedAdd.signal() }
 
     /// Immutable CoreAudio listener block box used only inside this test's lock-guarded recorder.
     struct BlockBox: @unchecked Sendable {
-      let block: AudioObjectPropertyListenerBlock
+      let block: AudioDeviceMonitor.ListenerBlock
+      var identity: ObjectIdentifier { ObjectIdentifier(block as AnyObject) }
+    }
+
+    struct Record: Sendable, Equatable {
+      let selector: AudioObjectPropertySelector
+      let queueID: ObjectIdentifier
+      let blockID: ObjectIdentifier
+      let onExpectedQueue: Bool
+      let offMain: Bool
     }
 
     final class Recorder: Sendable {
       struct State: Sendable {
-        var added: [AudioObjectPropertySelector] = []
-        var removed: [AudioObjectPropertySelector] = []
+        var added: [Record] = []
+        var removed: [Record] = []
         var blocks: [BlockBox] = []
         var callbacks = 0
+        var gateRacedAdd = false
+        var gateExpired = false
       }
       let lock = OSAllocatedUnfairLock(initialState: State())
     }
     let recorder = Recorder()
+    let expectedQueueID = ObjectIdentifier(queue)
 
     let native = AudioDeviceMonitor.NativeListeners(
-      add: { selector, _, block in
+      add: { selector, passedQueue, block in
         let box = BlockBox(block: block)
-        let isFirst = recorder.lock.withLock { state -> Bool in
-          state.added.append(selector)
+        let record = Record(
+          selector: selector,
+          queueID: ObjectIdentifier(passedQueue),
+          blockID: box.identity,
+          onExpectedQueue: DispatchQueue.getSpecific(key: queueKey) == "monitor-queue",
+          offMain: Thread.isMainThread == false
+        )
+        let shouldGate = recorder.lock.withLock { state -> Bool in
+          state.added.append(record)
           state.blocks.append(box)
-          return state.added.count == 1
+          if state.gateRacedAdd {
+            state.gateRacedAdd = false
+            return true
+          }
+          return false
         }
-        if isFirst {
-          enteredFirstAdd.signal()
-          _ = releaseFirstAdd.wait(timeout: .now() + 5)
+        if shouldGate {
+          enteredRacedAdd.signal()
+          if releaseRacedAdd.wait(timeout: .now() + 5) == .timedOut {
+            recorder.lock.withLock { $0.gateExpired = true }
+          }
         }
         return noErr
       },
-      remove: { selector, _, _ in
-        recorder.lock.withLock { $0.removed.append(selector) }
+      remove: { selector, passedQueue, block in
+        let box = BlockBox(block: block)
+        let record = Record(
+          selector: selector,
+          queueID: ObjectIdentifier(passedQueue),
+          blockID: box.identity,
+          onExpectedQueue: DispatchQueue.getSpecific(key: queueKey) == "monitor-queue",
+          offMain: Thread.isMainThread == false
+        )
+        recorder.lock.withLock { $0.removed.append(record) }
         return noErr
       }
     )
 
-    let monitor = AudioDeviceMonitor(listenerQueue: queue, native: native) {
-      recorder.lock.withLock { $0.callbacks += 1 }
-    }
-    #expect(enteredFirstAdd.wait(timeout: .now() + 5) == .success)
+    let monitor = AudioDeviceMonitor(
+      listenerQueue: queue,
+      native: native,
+      onDevicesChanged: {
+        recorder.lock.withLock { $0.callbacks += 1 }
+        liveCallbackFired.signal()
+      },
+      onListenersRegistered: { _ in
+        initialRegistered.signal()
+      }
+    )
+    #expect(initialRegistered.wait(timeout: .now() + 5) == .success)
 
-    // Race stop() while the first Add is still executing on listenerQueue.
-    monitor.stop()
-    releaseFirstAdd.signal()
-    queue.sync {}
-
-    let snapshot = recorder.lock.withLock { ($0.added, $0.removed, $0.blocks) }
-    #expect(snapshot.0.count == 1, "post-stop check prevents registering remaining selectors")
-    #expect(snapshot.1 == snapshot.0, "the Add that raced stop() is immediately removed")
-
-    // Even if CoreAudio delivers a late callback for the stopped block, it is suppressed.
     var dummyAddress = AudioObjectPropertyAddress(
       mSelector: kAudioHardwarePropertyDevices,
       mScope: kAudioObjectPropertyScopeGlobal,
       mElement: kAudioObjectPropertyElementMain
     )
-    snapshot.2.first?.block(1, &dummyAddress)
-    #expect(recorder.lock.withLock { $0.callbacks } == 0)
+    // 1. Prove a live callback reaches the counter before stop().
+    let initialBlock = try #require(recorder.lock.withLock { $0.blocks.first })
+    initialBlock.block(1, &dummyAddress)
+    #expect(liveCallbackFired.wait(timeout: .now() + 5) == .success)
+    #expect(recorder.lock.withLock { $0.callbacks } == 1)
+
+    // 2. Trigger reRegisterListeners() and gate its first Add, then race stop() against that Add.
+    recorder.lock.withLock { $0.gateRacedAdd = true }
+    _ = monitor.reRegisterListeners()
+    #expect(enteredRacedAdd.wait(timeout: .now() + 5) == .success)
+    monitor.stop()
+    releaseRacedAdd.signal()
+    queue.sync {}
+
+    let state = recorder.lock.withLock { $0 }
+    #expect(state.gateExpired == false, "test gate must be released by test, never timeout")
+    // 3 initial Adds + 1 raced Add = 4 total Adds; remaining 2 selectors skipped after stop().
+    #expect(state.added.count == 4)
+    #expect(state.removed == state.added, "every Add tuple is removed with identical (selector, queue, block)")
+    for record in state.added + state.removed {
+      #expect(record.queueID == expectedQueueID)
+      #expect(record.onExpectedQueue)
+      #expect(record.offMain)
+    }
+
+    // 3. A late callback delivered after stop() is suppressed (counter stays at 1).
+    let racedBlock = try #require(state.blocks.last)
+    racedBlock.block(1, &dummyAddress)
+    #expect(recorder.lock.withLock { $0.callbacks } == 1)
   }
 }

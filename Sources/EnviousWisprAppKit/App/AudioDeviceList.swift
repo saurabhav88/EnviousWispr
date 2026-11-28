@@ -65,28 +65,52 @@ final class AudioDeviceList {
   /// One read in flight at a time; requests during it coalesce into one pending refresh.
   @ObservationIgnored private var inFlight = false
   @ObservationIgnored private var pendingRefresh = false
-  /// Monotonic generation bumped on explicit invalidations (service restart / system wake) and
-  /// each newly launched read — NEVER bumped while coalescing into an in-flight read (#4934).
+  /// Monotonic generation bumped on explicit invalidations (service restart / system wake /
+  /// listener registration completion) and each newly launched read — NEVER bumped while coalescing
+  /// into an in-flight read (#4934).
   @ObservationIgnored private var refreshGeneration: UInt64 = 0
+  /// Registration epochs track off-main CoreAudio listener installation: any snapshot read started
+  /// before `completedRegistrationEpoch >= requiredRegistrationEpoch` stays display-only (`.stale`)
+  /// until a post-registration read succeeds, preventing a device change during listener install
+  /// from being missed (#4934).
+  @ObservationIgnored private var requiredRegistrationEpoch: UInt64 = 0
+  @ObservationIgnored private var completedRegistrationEpoch: UInt64 = 0
   /// At most one outstanding availability wake-up, so events during a stuck read never pile up
   /// callbacks. The wake-up is a chance to retry, not a reservation of the lane.
   @ObservationIgnored private var awaitingLane = false
 
   /// - Parameter startReading: false builds a fixture that never reads Core Audio or listens
   ///   for device changes (tests assign `availableInputDevices` directly).
+  /// - Parameter monitorFactory: optional injectable factory used by tests to gate off-main
+  ///   listener registration without touching real CoreAudio hardware.
   init(
     lane: CoreAudioQueryLane = CoreAudioQueryLane(),
     choices: MicrophoneChoiceOwner,
     read: @escaping @Sendable () -> AudioDeviceSnapshot = { AudioDeviceSnapshotReader.read() },
-    startReading: Bool = true
+    startReading: Bool = true,
+    monitorFactory: (
+      (
+        _ onDevicesChanged: @escaping @Sendable () -> Void,
+        _ onListenersRegistered: @escaping @Sendable (UInt64) -> Void
+      ) -> AudioDeviceMonitor
+    )? = nil
   ) {
     self.lane = lane
     self.choices = choices
     self.read = read
     guard startReading else { return }
-    deviceMonitor = AudioDeviceMonitor { [weak self] in
+    let onDevicesChanged: @Sendable () -> Void = { [weak self] in
       Task { @MainActor in self?.requestRefresh() }
     }
+    let onListenersRegistered: @Sendable (UInt64) -> Void = { [weak self] epoch in
+      Task { @MainActor in self?.listenerRegistrationCompleted(epoch: epoch) }
+    }
+    let monitor =
+      monitorFactory?(onDevicesChanged, onListenersRegistered)
+      ?? AudioDeviceMonitor(
+        onDevicesChanged: onDevicesChanged, onListenersRegistered: onListenersRegistered)
+    deviceMonitor = monitor
+    requiredRegistrationEpoch = monitor.currentRegistrationEpoch
     requestRefresh()
   }
 
@@ -117,7 +141,12 @@ final class AudioDeviceList {
     snapshot = nil
     availableInputDevices = []
     snapshotFreshness = .missing
-    deviceMonitor?.reRegisterListeners()
+    if let monitor = deviceMonitor {
+      let epoch = monitor.reRegisterListeners()
+      if epoch > requiredRegistrationEpoch {
+        requiredRegistrationEpoch = epoch
+      }
+    }
     requestRefresh()
   }
 
@@ -129,21 +158,33 @@ final class AudioDeviceList {
     requestRefresh()
   }
 
+  private func listenerRegistrationCompleted(epoch: UInt64) {
+    guard epoch > completedRegistrationEpoch else { return }
+    completedRegistrationEpoch = epoch
+    guard completedRegistrationEpoch >= requiredRegistrationEpoch else { return }
+    // Any read that began before off-main listener registration completed may have missed a device
+    // change during the gap: supersede it and take a generation-fenced post-registration read.
+    refreshGeneration &+= 1
+    requestRefresh()
+  }
+
   private func finish(
     _ outcome: CoreAudioQueryLane.Outcome<AudioDeviceSnapshot>, generation: UInt64
   ) {
     inFlight = false
     let result: ReadResult
     if generation != refreshGeneration {
-      // Superseded by an explicit invalidation (service restart or wake): suppress stale
-      // publication, but always clear `inFlight` and drain `pendingRefresh`.
+      // Superseded by an explicit invalidation (service restart, wake, or listener registration
+      // completion): suppress stale publication, but always clear `inFlight` and drain
+      // `pendingRefresh`.
       result = .superseded
     } else {
       switch outcome {
       case .value(let snapshot):
         // A list-read failure proves nothing: keep the previous display facts and mark stale.
         if snapshot.listReadSucceeded {
-          apply(snapshot, coalescedFollowUpPending: pendingRefresh)
+          let listenersReady = completedRegistrationEpoch >= requiredRegistrationEpoch
+          apply(snapshot, displayOnly: pendingRefresh || !listenersReady)
           result = .applied
         } else {
           snapshotFreshness = self.snapshot == nil ? .missing : .stale
@@ -178,12 +219,13 @@ final class AudioDeviceList {
     requestRefresh()
   }
 
-  private func apply(_ snapshot: AudioDeviceSnapshot, coalescedFollowUpPending: Bool) {
+  private func apply(_ snapshot: AudioDeviceSnapshot, displayOnly: Bool) {
     self.snapshot = snapshot
     availableInputDevices = snapshot.displayDevices
-    if coalescedFollowUpPending {
-      // A newer device change arrived while this read was in flight: keep prior/intermediate facts
-      // display-only (`.stale`) and defer absence reconciliation until the follow-up completes.
+    if displayOnly {
+      // Either a newer device change arrived while this read was in flight, or off-main listener
+      // registration has not finished yet: keep facts display-only (`.stale`) and defer absence
+      // reconciliation until a post-registration follow-up completes.
       snapshotFreshness = .stale
       onSnapshotApplied?()
       return

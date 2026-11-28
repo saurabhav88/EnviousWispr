@@ -537,16 +537,21 @@ public enum AudioDeviceEnumerator {
 /// Monitors audio device connect/disconnect and default-device events via CoreAudio property
 /// listeners serialized off the main actor on a dedicated listener queue (#4934).
 public final class AudioDeviceMonitor: Sendable {
+  /// Objective-C block-convention listener handle so `AudioObjectAddPropertyListenerBlock` and
+  /// `AudioObjectRemovePropertyListenerBlock` always receive the exact same block pointer identity.
+  package typealias ListenerBlock =
+    @convention(block) (UInt32, UnsafePointer<AudioObjectPropertyAddress>) -> Void
+
   /// Injectable CoreAudio listener registration/removal seam so unit tests can exercise stop-vs-add
   /// reconciliation and post-stop callback suppression without touching hardware.
   package struct NativeListeners: Sendable {
     package var add:
       @Sendable (
-        AudioObjectPropertySelector, DispatchQueue, @escaping AudioObjectPropertyListenerBlock
+        AudioObjectPropertySelector, DispatchQueue, @escaping ListenerBlock
       ) -> OSStatus
     package var remove:
       @Sendable (
-        AudioObjectPropertySelector, DispatchQueue, @escaping AudioObjectPropertyListenerBlock
+        AudioObjectPropertySelector, DispatchQueue, @escaping ListenerBlock
       ) -> OSStatus
 
     package static let live = NativeListeners(
@@ -574,13 +579,14 @@ public final class AudioDeviceMonitor: Sendable {
   /// Immutable CoreAudio listener handle; only read/mutated while holding `state`.
   private struct Registration: @unchecked Sendable {
     let selector: AudioObjectPropertySelector
-    let block: AudioObjectPropertyListenerBlock
+    let block: ListenerBlock
   }
 
   /// Guarded exclusively by `state` (`OSAllocatedUnfairLock`); `@unchecked Sendable` is justified
   /// because all access to `registrations` is serialized by that lock.
   private struct ListenerState: @unchecked Sendable {
     var stopped = false
+    var registrationEpoch: UInt64 = 0
     var registrations: [Registration] = []
   }
 
@@ -592,27 +598,37 @@ public final class AudioDeviceMonitor: Sendable {
   ]
 
   private let onDevicesChanged: @Sendable () -> Void
+  private let onListenersRegistered: (@Sendable (UInt64) -> Void)?
   private let listenerQueue: DispatchQueue
   private let native: NativeListeners
   private let state = OSAllocatedUnfairLock(initialState: ListenerState())
+
+  /// The most recent registration epoch queued on `listenerQueue` (0 before first registration).
+  package var currentRegistrationEpoch: UInt64 {
+    state.withLock { $0.registrationEpoch }
+  }
 
   public convenience init(onDevicesChanged: @escaping @Sendable () -> Void) {
     self.init(
       listenerQueue: DispatchQueue(label: "com.enviouswispr.audio.device-monitor", qos: .utility),
       native: .live,
-      onDevicesChanged: onDevicesChanged
+      onDevicesChanged: onDevicesChanged,
+      onListenersRegistered: nil
     )
   }
 
   package init(
-    listenerQueue: DispatchQueue,
+    listenerQueue: DispatchQueue = DispatchQueue(
+      label: "com.enviouswispr.audio.device-monitor", qos: .utility),
     native: NativeListeners = .live,
-    onDevicesChanged: @escaping @Sendable () -> Void
+    onDevicesChanged: @escaping @Sendable () -> Void,
+    onListenersRegistered: (@Sendable (UInt64) -> Void)? = nil
   ) {
     self.listenerQueue = listenerQueue
     self.native = native
     self.onDevicesChanged = onDevicesChanged
-    reRegisterListeners()
+    self.onListenersRegistered = onListenersRegistered
+    _ = reRegisterListeners()
   }
 
   deinit {
@@ -621,14 +637,26 @@ public final class AudioDeviceMonitor: Sendable {
 
   /// Re-registers CoreAudio system-object property listeners off-main on `listenerQueue` (required
   /// after `kAudioHardwarePropertyServiceRestarted` because Apple invalidates prior listeners).
-  public func reRegisterListeners() {
+  /// Returns the monotonic registration epoch queued by this call, or 0 if already stopped.
+  @discardableResult
+  public func reRegisterListeners() -> UInt64 {
+    let epoch = state.withLock { state -> UInt64 in
+      guard !state.stopped else { return 0 }
+      state.registrationEpoch &+= 1
+      return state.registrationEpoch
+    }
+    guard epoch > 0 else { return 0 }
     let state = self.state
     let native = self.native
     let queue = self.listenerQueue
     let callback = self.onDevicesChanged
+    let onRegistered = self.onListenersRegistered
     queue.async {
-      Self.reRegisterOnQueue(state: state, native: native, queue: queue, callback: callback)
+      Self.reRegisterOnQueue(
+        epoch: epoch, state: state, native: native, queue: queue, callback: callback,
+        onRegistered: onRegistered)
     }
+    return epoch
   }
 
   /// Marks this monitor stopped, suppresses any further callbacks immediately, and removes all
@@ -656,13 +684,15 @@ public final class AudioDeviceMonitor: Sendable {
   }
 
   private static func reRegisterOnQueue(
+    epoch: UInt64,
     state: OSAllocatedUnfairLock<ListenerState>,
     native: NativeListeners,
     queue: DispatchQueue,
-    callback: @escaping @Sendable () -> Void
+    callback: @escaping @Sendable () -> Void,
+    onRegistered: (@Sendable (UInt64) -> Void)?
   ) {
     let existing = state.withLock { state -> [Registration]? in
-      guard !state.stopped else { return nil }
+      guard !state.stopped, state.registrationEpoch == epoch else { return nil }
       let previous = state.registrations
       state.registrations = []
       return previous
@@ -679,8 +709,9 @@ public final class AudioDeviceMonitor: Sendable {
     }
 
     for selector in observedSelectors {
-      guard !state.withLock({ $0.stopped }) else { return }
-      let block: AudioObjectPropertyListenerBlock = { _, _ in
+      let stillCurrent = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
+      guard stillCurrent else { return }
+      let block: ListenerBlock = { _, _ in
         guard !state.withLock({ $0.stopped }) else { return }
         callback()
       }
@@ -704,6 +735,11 @@ public final class AudioDeviceMonitor: Sendable {
         }
         return
       }
+    }
+
+    let notify = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
+    if notify {
+      onRegistered?(epoch)
     }
   }
 }
@@ -834,8 +870,13 @@ package struct AudioDeviceSnapshot: Sendable, Equatable {
   }
 
   /// Tri-state Bluetooth classification for the default output device (#4934).
+  /// `kAudioDeviceTransportTypeUnknown` maps to `.unknown` (never `.nonBluetooth`), while
+  /// preserving the raw constant and existing transport label.
   package var defaultOutputBluetoothState: OutputBluetoothState {
-    guard defaultOutputDeviceID != nil, let raw = defaultOutputDeviceTransport else {
+    guard defaultOutputDeviceID != nil,
+      let raw = defaultOutputDeviceTransport,
+      raw != kAudioDeviceTransportTypeUnknown
+    else {
       return .unknown
     }
     return Self.isBluetooth(raw) ? .bluetooth : .nonBluetooth
