@@ -261,4 +261,162 @@ struct RemoteDesktopPastePolicyTests {
     }
     #expect(remoteNotice.text == DictationNarrator.remoteCopiedText)
   }
+
+  @Test("Screen Sharing focus bounce always returns focus on timeout, AX overrun, and cancel, never stealing from a third app (#1070)")
+  func screenSharingBounceReturnsFocusOnAllOwnedExits() async {
+    let targetPID: pid_t = 100
+    let ownPID: pid_t = 200
+    let thirdAppPID: pid_t = 300
+
+    // 1. EnviousWispr becomes frontmost during the final 5 ms sleep and wakes past the deadline:
+    //    must return false AND hand focus back to Screen Sharing.
+    do {
+      var clock = ContinuousClock.now
+      var frontmost: pid_t? = targetPID
+      var handbackYields = 0
+      var handbackAX = 0
+      var handbackAppKit = 0
+      let ok = await PasteService.bounceFocusForScreenSharing(
+        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 10, settleMs: 2,
+        now: { clock },
+        sleep: { _ in
+          clock = clock.advanced(by: .milliseconds(20))
+          frontmost = ownPID
+        },
+        frontmostPID: { frontmost },
+        isTargetTerminated: { false },
+        activateSelfAX: { _ in },
+        activateSelfAppKit: {},
+        yieldToTarget: { handbackYields += 1 },
+        activateTargetAX: { _ in handbackAX += 1 },
+        activateTargetAppKit: { handbackAppKit += 1 })
+      #expect(!ok)
+      #expect(handbackYields == 1)
+      #expect(handbackAX == 1)
+      #expect(handbackAppKit == 1)
+    }
+
+    // 2. Initial AX activation consumes the full budget and makes EnviousWispr frontmost:
+    //    must skip AppKit self-activation, return false, AND hand focus back.
+    do {
+      var clock = ContinuousClock.now
+      var frontmost: pid_t? = targetPID
+      var appKitSelfCalls = 0
+      var handbackYields = 0
+      let ok = await PasteService.bounceFocusForScreenSharing(
+        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 10, settleMs: 2,
+        now: { clock },
+        sleep: { _ in Issue.record("sleep must not run once deadline elapsed") },
+        frontmostPID: { frontmost },
+        isTargetTerminated: { false },
+        activateSelfAX: { _ in
+          clock = clock.advanced(by: .milliseconds(15))
+          frontmost = ownPID
+        },
+        activateSelfAppKit: { appKitSelfCalls += 1 },
+        yieldToTarget: { handbackYields += 1 },
+        activateTargetAX: { _ in },
+        activateTargetAppKit: {})
+      #expect(!ok)
+      #expect(appKitSelfCalls == 0)
+      #expect(handbackYields == 1)
+    }
+
+    // 3. Task cancellation during Step 1 while EnviousWispr is frontmost still hands focus back.
+    do {
+      var clock = ContinuousClock.now
+      var frontmost: pid_t? = targetPID
+      var handbackYields = 0
+      let ok = await PasteService.bounceFocusForScreenSharing(
+        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 50, settleMs: 2,
+        now: { clock },
+        sleep: { _ in
+          clock = clock.advanced(by: .milliseconds(5))
+          frontmost = ownPID
+          throw CancellationError()
+        },
+        frontmostPID: { frontmost },
+        isTargetTerminated: { false },
+        activateSelfAX: { _ in },
+        activateSelfAppKit: {},
+        yieldToTarget: { handbackYields += 1 },
+        activateTargetAX: { _ in },
+        activateTargetAppKit: {})
+      #expect(!ok)
+      #expect(handbackYields == 1)
+    }
+
+    // 4. Control: third app takes focus -> must return false and NEVER hand back / steal focus.
+    do {
+      var clock = ContinuousClock.now
+      var frontmost: pid_t? = targetPID
+      var handbackYields = 0
+      let ok = await PasteService.bounceFocusForScreenSharing(
+        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 10, settleMs: 2,
+        now: { clock },
+        sleep: { _ in
+          clock = clock.advanced(by: .milliseconds(20))
+          frontmost = thirdAppPID
+        },
+        frontmostPID: { frontmost },
+        isTargetTerminated: { false },
+        activateSelfAX: { _ in },
+        activateSelfAppKit: {},
+        yieldToTarget: { handbackYields += 1 },
+        activateTargetAX: { _ in },
+        activateTargetAppKit: {})
+      #expect(!ok)
+      #expect(handbackYields == 0)
+    }
+
+    // 5. Control: target terminates -> must return false and NEVER hand back.
+    do {
+      var clock = ContinuousClock.now
+      var frontmost: pid_t? = targetPID
+      var terminated = false
+      var handbackYields = 0
+      let ok = await PasteService.bounceFocusForScreenSharing(
+        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 10, settleMs: 2,
+        now: { clock },
+        sleep: { _ in
+          clock = clock.advanced(by: .milliseconds(5))
+          frontmost = ownPID
+          terminated = true
+        },
+        frontmostPID: { frontmost },
+        isTargetTerminated: { terminated },
+        activateSelfAX: { _ in },
+        activateSelfAppKit: {},
+        yieldToTarget: { handbackYields += 1 },
+        activateTargetAX: { _ in },
+        activateTargetAppKit: {})
+      #expect(!ok)
+      #expect(handbackYields == 0)
+    }
+
+    // 6. Happy path: activates self, yields once back to Screen Sharing, settles within budget.
+    do {
+      var clock = ContinuousClock.now
+      var frontmost: pid_t? = targetPID
+      var handbackYields = 0
+      let ok = await PasteService.bounceFocusForScreenSharing(
+        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 100, settleMs: 20,
+        now: { clock },
+        sleep: { duration in
+          clock = clock.advanced(by: duration)
+        },
+        frontmostPID: { frontmost },
+        isTargetTerminated: { false },
+        activateSelfAX: { _ in frontmost = ownPID },
+        activateSelfAppKit: {},
+        yieldToTarget: {
+          handbackYields += 1
+          frontmost = targetPID
+        },
+        activateTargetAX: { _ in },
+        activateTargetAppKit: {})
+      #expect(ok)
+      #expect(handbackYields == 1)
+    }
+  }
 }

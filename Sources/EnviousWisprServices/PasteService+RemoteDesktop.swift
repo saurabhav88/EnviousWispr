@@ -461,90 +461,149 @@ extension PasteService {
   /// to the remote Mac (#1070, measured 19-34 ms).
   ///
   /// Uses one monotonic cancellable deadline:
-  /// 1. Confirms EnviousWispr actually becomes active before yielding back.
-  /// 2. Yields back only while EnviousWispr still owns activation.
-  /// 3. Requires the remaining budget to accommodate the full `settleMs` BEFORE sleeping, and
+  /// 1. Only runs while `targetApp` is alive and frontmost.
+  /// 2. Installs a `defer` handback guard BEFORE the first activation request so ANY early exit
+  ///    (timeout, cancellation, AX stall, or late focus arrival) returns focus to Screen Sharing
+  ///    whenever Screen Sharing is still alive and EnviousWispr is frontmost.
+  /// 3. Confirms EnviousWispr actually becomes active before yielding back, and yields back only
+  ///    while EnviousWispr still owns activation.
+  /// 4. Requires the remaining budget to accommodate the full `settleMs` BEFORE sleeping, and
   ///    re-checks the deadline AFTER waking.
-  /// 4. Returns `true` only if Screen Sharing is alive and frontmost when the settle finishes.
+  /// 5. Returns `true` only if Screen Sharing is alive and frontmost when the settle finishes.
   @MainActor
   public static func bounceFocusForScreenSharing(
     targetApp: NSRunningApplication,
     totalBudgetMs: Int = TimingConstants.screenSharingClipboardSyncBudgetMs,
     settleMs: Int = TimingConstants.screenSharingClipboardSyncSettleMs
   ) async -> Bool {
-    guard !Task.isCancelled, !targetApp.isTerminated else { return false }
     let targetPID = targetApp.processIdentifier
     let ownPID = ProcessInfo.processInfo.processIdentifier
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID else {
+    return await bounceFocusForScreenSharing(
+      targetPID: targetPID,
+      ownPID: ownPID,
+      totalBudgetMs: totalBudgetMs,
+      settleMs: settleMs,
+      now: { ContinuousClock.now },
+      sleep: { duration in try await Task.sleep(for: duration) },
+      frontmostPID: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
+      isTargetTerminated: { targetApp.isTerminated },
+      activateSelfAX: { timeout in _ = forceActivateApp(pid: ownPID, messagingTimeout: timeout) },
+      activateSelfAppKit: { _ = NSRunningApplication.current.activate() },
+      yieldToTarget: { NSApp.yieldActivation(to: targetApp) },
+      activateTargetAX: { timeout in
+        _ = forceActivateApp(pid: targetPID, messagingTimeout: timeout)
+      },
+      activateTargetAppKit: { _ = targetApp.activate() }
+    )
+  }
+
+  /// Seam-testable core of `bounceFocusForScreenSharing(targetApp:totalBudgetMs:settleMs:)`.
+  @MainActor
+  package static func bounceFocusForScreenSharing(
+    targetPID: pid_t,
+    ownPID: pid_t,
+    totalBudgetMs: Int,
+    settleMs: Int,
+    now: () -> ContinuousClock.Instant,
+    sleep: (Duration) async throws -> Void,
+    frontmostPID: () -> pid_t?,
+    isTargetTerminated: () -> Bool,
+    activateSelfAX: (Double) -> Void,
+    activateSelfAppKit: () -> Void,
+    yieldToTarget: () -> Void,
+    activateTargetAX: (Double) -> Void,
+    activateTargetAppKit: () -> Void
+  ) async -> Bool {
+    guard !Task.isCancelled, !isTargetTerminated(), frontmostPID() == targetPID else {
       return false
     }
 
-    let deadline = ContinuousClock.now.advanced(by: .milliseconds(totalBudgetMs))
+    let deadline = now().advanced(by: .milliseconds(totalBudgetMs))
+
+    func remainingSecondsFrom(_ instant: ContinuousClock.Instant) -> Double? {
+      let remaining = instant.duration(to: deadline)
+      guard remaining > .zero else { return nil }
+      let seconds =
+        Double(remaining.components.seconds)
+        + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
+      return seconds > 0 ? seconds : nil
+    }
+
+    func returnFocusIfOwned(axTimeout: Double?) {
+      guard !isTargetTerminated(), frontmostPID() == ownPID else { return }
+      yieldToTarget()
+      if let axTimeout, axTimeout > 0, !isTargetTerminated(), frontmostPID() == ownPID {
+        activateTargetAX(axTimeout)
+      }
+      if !isTargetTerminated(), frontmostPID() == ownPID {
+        activateTargetAppKit()
+      }
+    }
+
+    // Installed BEFORE the first activation request so no timeout, cancellation, or late
+    // activation arrival can strand EnviousWispr frontmost over the user's remote window.
+    defer {
+      returnFocusIfOwned(axTimeout: 0.1)
+    }
 
     // Step 1: Briefly activate EnviousWispr using the macOS 14+ AX frontmost path first (since
     // `.activateIgnoringOtherApps` is ignored on macOS 14+ when Screen Sharing has not yielded
-    // activation), falling back to `NSRunningApplication.current.activate()`.
-    if let remaining = remainingSeconds(until: deadline) {
-      _ = forceActivateApp(pid: ownPID, messagingTimeout: Double(remaining))
+    // activation), falling back to `NSRunningApplication.current.activate()` only if budget
+    // remains, the task is live, and Screen Sharing still owns focus.
+    if let remaining = remainingSecondsFrom(now()) {
+      activateSelfAX(remaining)
     }
-    _ = NSRunningApplication.current.activate()
+    if !Task.isCancelled, !isTargetTerminated(), remainingSecondsFrom(now()) != nil,
+      frontmostPID() == targetPID
+    {
+      activateSelfAppKit()
+    }
     var becameActive = false
-    while ContinuousClock.now < deadline {
-      if targetApp.isTerminated { return false }
-      if NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID {
+    while now() < deadline {
+      if isTargetTerminated() || Task.isCancelled { return false }
+      if frontmostPID() == ownPID {
         becameActive = true
         break
       }
-      if Task.isCancelled { return false }
-      try? await Task.sleep(for: .milliseconds(5))
-    }
-    // If we became frontmost and were cancelled before yielding back, hand focus back to Screen
-    // Sharing so EnviousWispr is never stranded over the user's remote window.
-    if becameActive && (Task.isCancelled || targetApp.isTerminated) {
-      if !targetApp.isTerminated,
-        NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID
-      {
-        NSApp.yieldActivation(to: targetApp)
-        _ = forceActivateApp(pid: targetPID, messagingTimeout: 0.1)
-        _ = targetApp.activate()
+      do {
+        try await sleep(.milliseconds(5))
+      } catch {
+        return false
       }
-      return false
     }
-    guard becameActive else { return false }
+    guard becameActive, !Task.isCancelled, !isTargetTerminated() else { return false }
 
     // Step 2: Yield activation back to Screen Sharing ONLY while we still own activation.
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == ownPID else {
-      return false
-    }
-    NSApp.yieldActivation(to: targetApp)
-    if let remaining = remainingSeconds(until: deadline) {
-      _ = forceActivateApp(pid: targetPID, messagingTimeout: Double(remaining))
-    }
-    _ = targetApp.activate()
+    guard frontmostPID() == ownPID else { return false }
+    returnFocusIfOwned(axTimeout: remainingSecondsFrom(now()))
 
     // Step 3: Wait for Screen Sharing to return frontmost.
     var targetReturned = false
-    while ContinuousClock.now < deadline {
-      if Task.isCancelled || targetApp.isTerminated { return false }
-      if NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID {
+    while now() < deadline {
+      if Task.isCancelled || isTargetTerminated() { return false }
+      if frontmostPID() == targetPID {
         targetReturned = true
         break
       }
-      try? await Task.sleep(for: .milliseconds(5))
+      do {
+        try await sleep(.milliseconds(5))
+      } catch {
+        return false
+      }
     }
-    guard targetReturned, !Task.isCancelled, !targetApp.isTerminated else { return false }
+    guard targetReturned, !Task.isCancelled, !isTargetTerminated() else { return false }
 
     // Step 4: Require full settle budget BEFORE sleeping, then verify deadline AFTER waking.
     let settleDuration: Duration = .milliseconds(settleMs)
-    guard ContinuousClock.now.duration(to: deadline) >= settleDuration else { return false }
+    guard now().duration(to: deadline) >= settleDuration else { return false }
     do {
-      try await Task.sleep(for: settleDuration)
+      try await sleep(settleDuration)
     } catch {
       return false
     }
-    guard ContinuousClock.now <= deadline, !Task.isCancelled, !targetApp.isTerminated else {
+    guard now() <= deadline, !Task.isCancelled, !isTargetTerminated() else {
       return false
     }
-    return NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID
+    return frontmostPID() == targetPID
   }
 }
