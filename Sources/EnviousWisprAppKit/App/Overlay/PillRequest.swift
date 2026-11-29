@@ -85,6 +85,12 @@ enum PillAction: Equatable, Sendable {
   /// #3438: the AI polish setup card's "Not now". Distinct from Finish setup: the two are
   /// different answers, reported apart (`polish_setup.prompt` card rows).
   case dismissPolishSetup
+  /// #5073: the remote desktop paste discovery card's "Open Settings".
+  case openRemoteDesktopSettings
+  /// #5073: the remote desktop paste discovery card's "Not now".
+  case dismissRemoteDesktopDiscovery
+  /// #5073: the remote desktop paste discovery card's "Don't show again".
+  case dontShowRemoteDesktopDiscoveryAgain
 }
 
 // MARK: - What the director must tell a feature owner
@@ -215,6 +221,15 @@ enum PillRequest {
     model: PolishSetupCardModel,
     onFinishSetup: () -> Void,
     onNotNow: () -> Void
+  )
+  /// #5073: the once-per-launch card shown when dictating into a recognized third-party remote
+  /// desktop app while `remoteDesktopPasteMode == .off`.
+  case remoteDesktopDiscovery(
+    model: RemoteDesktopDiscoveryCardModel,
+    isStillWanted: @MainActor () -> Bool,
+    onOpenSettings: () -> Void,
+    onNotNow: () -> Void,
+    onDontShowAgain: () -> Void
   )
   case escapeRecovery(
     payload: CancelUndoPayload,

@@ -209,6 +209,23 @@ struct OverlayRootView: View {
         onFinishSetup: { press(.finishPolishSetup, on: presentation) },
         onNotNow: { press(.dismissPolishSetup, on: presentation) })
 
+    case .remoteDesktopDiscovery(let model):
+      // #5073: reuses the shared 320pt card chrome with Open Settings, Not now, and Don't show again.
+      PolishSetupCardChrome(
+        title: model.title,
+        line: model.line,
+        primary: .init(id: 0, title: RemoteDesktopDiscoveryCopy.openSettingsLabel) {
+          press(.openRemoteDesktopSettings, on: presentation)
+        },
+        secondary: [
+          .init(id: 1, title: RemoteDesktopDiscoveryCopy.notNowLabel) {
+            press(.dismissRemoteDesktopDiscovery, on: presentation)
+          },
+          .init(id: 2, title: RemoteDesktopDiscoveryCopy.dontShowAgainLabel) {
+            press(.dontShowRemoteDesktopDiscoveryAgain, on: presentation)
+          },
+        ])
+
     case .correctionLearned(let model):
       // #996 auto-learn: Undo and × are dispatched with the model's own pill id, and
       // only from the `.learned` phase (Pending and a result draw no live button).

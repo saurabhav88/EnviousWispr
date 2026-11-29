@@ -185,6 +185,10 @@ internal struct PasteDeliveryResult {
   /// #1070: specific reason a clipboard-only fallback occurred (Screen Sharing Shared Clipboard
   /// off/unreadable, or suppressed because a newer clipboard write took ownership).
   var clipboardFallbackReason: ClipboardFallbackReason = .standard
+  /// #5073: non-nil when delivery copied only because a recognized third-party remote desktop
+  /// target was dictated into while `remoteDesktopPasteMode == .off`. Empty string when the app
+  /// name was unavailable, so the discovery card uses its generic title fallback.
+  var remoteDesktopDiscoveryAppName: String? = nil
   /// #2652. Whether the Tier 1 accessibility SETTER ran. Narrower than "evidence exists".
   var copiesSetterReached = false
   /// #3106. The arrival session of the paste that delivered: a key tier's committed session, or
@@ -1921,6 +1925,15 @@ internal final class PasteCascadeExecutor {
     result.arrivalCapture = committedArrivalCapture
     result.fallbackClipboardChangeCount = fallbackClipboardChangeCount
     result.clipboardFallbackReason = clipboardFallbackReason
+    if case .clipboardOnly = outcome,
+      SelectionAcquisition.isThirdPartyRemoteDesktop(targetBundleID),
+      classification != .textField,
+      request.remoteDesktopPasteMode == .off,
+      clipboardFallbackReason == .remoteCopied
+    {
+      result.remoteDesktopDiscoveryAppName =
+        request.targetApp?.localizedName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
     return result
   }
 

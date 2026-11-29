@@ -175,6 +175,11 @@ final class DictationLifecycleCoordinator {
   /// legacy/test construction unchanged.
   var onEngineRelevantStateChange: () -> Void = {}
 
+  /// #5073: offers the once-per-launch remote desktop discovery card instead of the compact
+  /// fallback pill when eligible. Off-cap `var` closures; default no-ops keep tests unchanged.
+  var offerRemoteDesktopDiscovery: (@MainActor (String) -> Bool)?
+  var onRecordingStartedForRemoteDesktopDiscovery: (@MainActor () -> Void)?
+
   /// Per-pipeline side-effect executors. Lazy so the closures can capture
   /// `self` after all stored properties are initialized.
   private lazy var parakeetStateHandler: PipelineStateChangeHandler =
@@ -437,6 +442,7 @@ final class DictationLifecycleCoordinator {
       // recording start. Reset matrix locked in PR7 plan: cancel does NOT
       // clear (prior error stays cleared by next start). Sunset PR11.
       lastRecordingResult.polishError = nil
+      onRecordingStartedForRemoteDesktopDiscovery?()
     case .loadingModel, .transcribing, .polishing:
       recordingLockedAccess.set(false)
     // #1891: an advisory is a concluded terminal — same teardown as any ending.
@@ -511,6 +517,7 @@ final class DictationLifecycleCoordinator {
     switch newState {
     case .recording:
       lastRecordingResult.polishError = nil
+      onRecordingStartedForRemoteDesktopDiscovery?()
     case .loadingModel, .transcribing, .polishing:
       recordingLockedAccess.set(false)
     // #1891: an advisory is a concluded terminal — same teardown as any ending.
@@ -754,6 +761,9 @@ final class DictationLifecycleCoordinator {
               }
               return driver.concludedModelAttribution(forTakeID: takeID)
             })
+        },
+        presentRemoteDesktopDiscovery: { [weak self] appName in
+          self?.offerRemoteDesktopDiscovery?(appName) ?? false
         }))
   }
 }

@@ -71,6 +71,7 @@ struct PillCatalogRoundTripTests {
     let featureOnly: [PillCatalogRequest] = [
       .importStatus(message: "x"),
       .meetingSummaryLimit(.egOne),
+      .remoteDesktopDiscovery(RemoteDesktopDiscoveryCardModel(appName: "Citrix Viewer")),
       // #996 auto-learn: the Undo pill and its save error are feature routes
       // with no pipeline intent.
       .correctionLearned(LearnedPillFixture.model()),

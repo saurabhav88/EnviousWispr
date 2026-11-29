@@ -452,6 +452,8 @@ enum OverlayContent: Equatable, Sendable {
   case bluetoothAwareness
   /// #3438: the AI polish setup card.
   case polishSetupCard(PolishSetupCardModel)
+  /// #5073: the remote desktop paste discovery card.
+  case remoteDesktopDiscovery(RemoteDesktopDiscoveryCardModel)
   /// #3546 A3: the Parakeet Ultra upgrade's pills (downloading, installing, ready).
   case parakeetUpgrade(ParakeetUpgradePillModel)
   /// #4845 LIFE-5: the AI polish download completion pill.
@@ -488,6 +490,9 @@ enum OverlayContent: Equatable, Sendable {
     if case .parakeetUpgrade = self { return true }
     // #4845: the model can stop being the one dictation uses before the first render.
     if case .polishDownloadComplete = self { return true }
+    // #5073: eligibility can flip before a deferred first render; refuse unrendered/unannounced
+    // and distinguish host refusal / pre-render ineligibility from explicit dismissal.
+    if case .remoteDesktopDiscovery = self { return true }
     return false
   }
 }

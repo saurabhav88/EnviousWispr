@@ -34,6 +34,8 @@ enum OverlayEvent: Equatable {
   /// #3438: the AI polish setup card. A feature with the Bluetooth card's admission: idle
   /// pipeline, free slot, persists until replaced.
   case polishSetupCard(PolishSetupCardModel)
+  /// #5073: the remote desktop paste discovery card. Same admission as `polishSetupCard`.
+  case remoteDesktopDiscovery(RemoteDesktopDiscoveryCardModel)
   /// #3546 A3: a Parakeet Ultra upgrade pill. Idle pipeline only, and the slot empty or
   /// already holding an upgrade pill (which it replaces).
   case parakeetUpgrade(ParakeetUpgradePillModel)
@@ -222,13 +224,22 @@ struct OverlayState: Equatable {
   var featureSlotIsAvailable: Bool {
     guard pipelineIntent == .hidden else { return false }
     switch current?.content {
-    case .bluetoothAwareness, .languageChip, .polishSetupCard: return false
+    case .bluetoothAwareness, .languageChip, .polishSetupCard, .remoteDesktopDiscovery:
+      return false
     // #996 auto-learn: the Undo pill's own route may replace it (another
     // learned pill or the save-error notice); no other feature may. It leaves
     // on its own dwell, an Undo, or the pipeline.
     case .correctionLearned: return false
     default: return true
     }
+  }
+
+  /// #5073: the remote desktop discovery card may take an idle feature slot OR replace the
+  /// completing take's `.processing` pill in a single reducer transition, preserving the user's
+  /// dragged pill placement without bypassing slot protection for other occupants.
+  var canAdmitRemoteDesktopDiscovery: Bool {
+    if case .processing = pipelineIntent { return true }
+    return featureSlotIsAvailable
   }
 
   /// How many times the SLOT has changed hands (#2375 C3a).
@@ -301,6 +312,8 @@ struct OverlayReducer {
       return reduceBluetoothAwareness()
     case .polishSetupCard(let model):
       return reducePolishSetupCard(model)
+    case .remoteDesktopDiscovery(let model):
+      return reduceRemoteDesktopDiscovery(model)
     case .parakeetUpgrade(let model):
       return reduceParakeetUpgrade(model)
     case .parakeetUpgradeProgress(let fraction):
@@ -695,6 +708,23 @@ struct OverlayReducer {
   private mutating func reducePolishSetupCard(_ model: PolishSetupCardModel) -> OverlayPlan {
     guard state.featureSlotIsAvailable else { return .noChange }
     return admitEntry(PillCatalog.entry(for: .polishSetupCard(model), id: makeID()))
+  }
+
+  /// #5073: replaces `.processing` or takes an idle feature slot in a single transition,
+  /// returning `pipelineIntent` to `.hidden` while preserving slot protection for other occupants.
+  private mutating func reduceRemoteDesktopDiscovery(
+    _ model: RemoteDesktopDiscoveryCardModel
+  ) -> OverlayPlan {
+    guard state.canAdmitRemoteDesktopDiscovery else { return .noChange }
+    let entry = PillCatalog.entry(for: .remoteDesktopDiscovery(model), id: makeID())
+    guard let definition = entry.definition else {
+      assertionFailure("a feature request resolved to no definition")
+      return .noChange
+    }
+    state.set(current: definition, pipelineIntent: .hidden, isHovered: false)
+    return OverlayPlan(
+      presentation: definition, didChange: true, expiryCommand: Self.command(for: definition),
+      announcement: entry.announcement)
   }
 
   /// #3546 A3: an upgrade pill never displaces any other presentation, including the notices
@@ -1163,7 +1193,8 @@ struct OverlayReducer {
       break
     case .recording:
       effects.append(.recordingStateChanged(false))
-    case .notice, .meetingSummaryLimit, .bluetoothAwareness, .polishSetupCard, .parakeetUpgrade,
+    case .notice, .meetingSummaryLimit, .bluetoothAwareness, .polishSetupCard,
+      .remoteDesktopDiscovery, .parakeetUpgrade,
       .polishDownloadComplete, .correctionLearnedSaveError, .retainedClipboardFallback:
       break
     case .correctionLearned(let shown):
