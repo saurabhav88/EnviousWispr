@@ -22,14 +22,21 @@ struct SpeakerFinalFetchPolicyTests {
       change(&inputs)
       #expect(SpeakerFinalFetchPolicy.decide(inputs) == decision, sourceLocation: sourceLocation)
     }
-    expect(.start) { _ in }
-    expect(.start) { $0.finalState = .failed(DeliveryFailure(reason: .sourceUnreachable)) }
-    expect(.hold(.notInThisBuild)) { $0.inThisBuild = false }
-    expect(.hold(.setupIncomplete)) { $0.meetingSetUp = false }
-    expect(.hold(.liveNotReady)) { $0.liveState = .verifying }
-    expect(.hold(.killSwitchOff)) { $0.killSwitchOn = false }
-    expect(.hold(.declined)) { $0.declined = true }
-    expect(.hold(.inFlight)) { $0.requestBusy = true }
+    // Every gate must hold for a model that never arrived and for one that failed: a gate that
+    // only applied to one of the two starting states would let a failed model download after a
+    // Remove, during a request, or against the kill switch.
+    let startStates: [DeliveryState] = [
+      .notReady, .failed(DeliveryFailure(reason: .sourceUnreachable)),
+    ]
+    for state in startStates {
+      expect(.start) { $0.finalState = state }
+      expect(.hold(.notInThisBuild)) { $0.finalState = state; $0.inThisBuild = false }
+      expect(.hold(.setupIncomplete)) { $0.finalState = state; $0.meetingSetUp = false }
+      expect(.hold(.liveNotReady)) { $0.finalState = state; $0.liveState = .verifying }
+      expect(.hold(.killSwitchOff)) { $0.finalState = state; $0.killSwitchOn = false }
+      expect(.hold(.declined)) { $0.finalState = state; $0.declined = true }
+      expect(.hold(.inFlight)) { $0.finalState = state; $0.requestBusy = true }
+    }
     expect(.hold(.alreadyAdmitted)) { $0.finalState = .admitted }
     expect(.hold(.inFlight)) { $0.finalState = .verifying }
     expect(.hold(.declined)) { $0.finalState = .cancelled(resumable: true) }
