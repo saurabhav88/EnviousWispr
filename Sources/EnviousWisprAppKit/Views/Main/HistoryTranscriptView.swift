@@ -1,5 +1,6 @@
 import CoreTransferable
 import EnviousWisprCore
+import EnviousWisprPostProcessing
 import EnviousWisprServices
 import SwiftUI
 import UniformTypeIdentifiers
@@ -96,6 +97,7 @@ struct HistoryTranscriptView: View {
   /// #4611 T8/T9: Follow playback, as on the meeting page; resets with each row.
   @State private var follow: MeetingAfterPresentation.Follow = .following
   @State private var activeTurnID: String?
+  @State private var subtitlePresentation = HistoryDelivery.SubtitlePresentationScope()
 
   // Original file
   @State private var sourceState: ImportedSourceState?
@@ -119,10 +121,41 @@ struct HistoryTranscriptView: View {
   @State private var pendingRetranscription: ImportedASRChoice?
   @State private var locateRequested = false
   @State private var moreAnchor = HistoryMenuAnchorHolder()
+  @State private var moreOpenSubtitleRefreshTask: Task<Void, Never>?
+  @State private var subtitleCache: (
+    key: SubtitleCapabilitiesKey, capabilities: SubtitleCapabilities, originalFallback: Bool,
+    verified: HistoryDelivery.VerifiedSubtitleCapabilities?
+  )?
   /// Rename in More opens the title's field (#4611).
   /// The row whose read has finished. Until then a missing row is still loading, not deleted:
   /// stepping fast with the arrows flashed "no longer in History" (founder, #4611).
   @State private var finishedReadID: UUID?
+
+  private struct SubtitleCapabilitiesKey: Equatable {
+    let rowID: UUID
+    let attemptID: UUID?
+    let timingRevision: Int
+    let mode: SubtitleTextMode
+    let text: String
+    let polishedText: String?
+    let processedText: String?
+    let turns: [Turn]?
+    let speakerNames: [String: String]?
+    let escapeRecoveredAt: Date?
+
+    init(row: Transcript, timingRevision: Int, mode: SubtitleTextMode) {
+      self.rowID = row.id
+      self.attemptID = row.importAttemptID
+      self.timingRevision = timingRevision
+      self.mode = mode
+      self.text = row.text
+      self.polishedText = row.polishedText
+      self.processedText = row.processedText
+      self.turns = row.turns
+      self.speakerNames = row.speakerNames
+      self.escapeRecoveredAt = row.escapeRecoveredAt
+    }
+  }
 
   private typealias P = HistoryTranscriptPresentation
 
@@ -155,6 +188,13 @@ struct HistoryTranscriptView: View {
           ) {
             await refreshSource()
           }
+          .task(
+            id: SubtitleCapabilitiesKey(
+              row: row, timingRevision: transcripts.timingRevision(for: rowID),
+              mode: documentView == .original ? .original : .cleaned)
+          ) {
+            await refreshSubtitleCapabilities(for: row)
+          }
       } else if finishedReadID == rowID {
         removedPlaceholder
           .onAppear { dropPlayerForMissingRow() }
@@ -176,10 +216,12 @@ struct HistoryTranscriptView: View {
       follow = .following
       activeTurnID = nil
       notice = nil
+      subtitlePresentation = subtitlePresentation.invalidateAndReset()
     }
     .onDisappear {
       polishPreview.cancel()
       dropPlayer()
+      subtitlePresentation = subtitlePresentation.invalidateAndReset()
     }
   }
 
@@ -248,8 +290,22 @@ struct HistoryTranscriptView: View {
       rowID: rowID, sources: sources, isPresented: $locateRequested,
       onResult: { text, isError in notice = Notice(text: text, isError: isError) })
     .onChange(of: row.importAttemptID) { _, _ in
+      moreOpenSubtitleRefreshTask?.cancel()
+      moreOpenSubtitleRefreshTask = nil
       documentView = .cleaned
       flatComparison = nil
+    }
+    .onChange(of: documentView) { _, _ in
+      moreOpenSubtitleRefreshTask?.cancel()
+      moreOpenSubtitleRefreshTask = nil
+    }
+    .onChange(of: rowID) { _, _ in
+      moreOpenSubtitleRefreshTask?.cancel()
+      moreOpenSubtitleRefreshTask = nil
+    }
+    .onDisappear {
+      moreOpenSubtitleRefreshTask?.cancel()
+      moreOpenSubtitleRefreshTask = nil
     }
   }
 
@@ -336,6 +392,101 @@ struct HistoryTranscriptView: View {
         colorIndices: MeetingAfterPresentation.speakerColorIndices(turns: turns)))
   }
 
+  private func refreshSubtitleCapabilities(for row: Transcript, forceRetry: Bool = false) async {
+    let targetRowID = rowID
+    let mode: SubtitleTextMode = documentView == .original ? .original : .cleaned
+    func isStillCurrentSelection() -> Bool {
+      !Task.isCancelled && rowID == targetRowID
+        && (documentView == .original ? .original : .cleaned) == mode
+    }
+    let initialRevision = transcripts.timingRevision(for: targetRowID)
+    let initialKey = SubtitleCapabilitiesKey(
+      row: row, timingRevision: initialRevision, mode: mode)
+    if !forceRetry,
+      subtitleCache?.key == initialKey,
+      let cachedVerified = subtitleCache?.verified,
+      !cachedVerified.timingProof.isUnreadable,
+      !cachedVerified.timingReadFailed
+    {
+      return
+    }
+    if forceRetry {
+      await transcripts.retryPendingTimingSettlements(for: targetRowID)
+      guard isStillCurrentSelection() else { return }
+    }
+    var verified: HistoryTransactionExecutor.VerifiedHistoryRowWithTiming?
+    for attempt in 0..<2 {
+      switch await transcripts.loadVerifiedRowWithTiming(id: targetRowID) {
+      case .loaded(let loaded):
+        verified = loaded
+      case .changedOrUnreadable:
+        if attempt == 0 {
+          await Task.yield()
+          guard isStillCurrentSelection() else { return }
+          continue
+        }
+      case .missing:
+        break
+      }
+      break
+    }
+    guard isStillCurrentSelection() else { return }
+    let revision = transcripts.timingRevision(for: targetRowID)
+    guard let verified else {
+      subtitleCache = (
+        SubtitleCapabilitiesKey(row: row, timingRevision: revision, mode: mode),
+        .unavailable, false, nil)
+      refreshOpenMoreMenuIfNeeded()
+      return
+    }
+    let resolvedRow = verified.row
+    let resolvedSidecar = verified.timingSidecar
+    let resolvedKey = SubtitleCapabilitiesKey(
+      row: resolvedRow, timingRevision: revision, mode: mode)
+    let result = await HistoryDelivery.computeOffMain { () -> (SubtitleCapabilities, Bool) in
+      guard !Task.isCancelled else { return (.unavailable, false) }
+      let caps = SubtitleExporter.importCapabilities(
+        resolvedRow, sidecar: resolvedSidecar, mode: mode)
+      guard !Task.isCancelled else { return (.unavailable, false) }
+      let originalFallback =
+        !caps.canExport && mode == .cleaned
+        && SubtitleExporter.importCapabilities(
+          resolvedRow, sidecar: resolvedSidecar, mode: .original
+        ).canExport
+      return (caps, originalFallback)
+    }
+    guard !Task.isCancelled,
+      isStillCurrentSelection(),
+      transcripts.timingRevision(for: targetRowID) == revision
+    else {
+      return
+    }
+    if let liveRow = transcripts.currentRow(id: targetRowID),
+      SubtitleCapabilitiesKey(row: liveRow, timingRevision: revision, mode: mode) != resolvedKey
+    {
+      return
+    }
+    let verifiedSnapshot = HistoryDelivery.VerifiedSubtitleCapabilities(
+      versions: verified.versions, timingProof: verified.timingProof,
+      timingReadFailed: verified.timingReadFailed,
+      mode: mode, visibleTurnIDs: nil, capabilities: result.0)
+    subtitleCache = (resolvedKey, result.0, result.1, verifiedSnapshot)
+    refreshOpenMoreMenuIfNeeded()
+  }
+
+  private func refreshOpenMoreMenuIfNeeded() {
+    guard let anchor = moreAnchor.view, anchor.window != nil,
+      historyMenu.isOpen(from: anchor),
+      let liveRow = transcripts.currentRow(id: rowID)
+    else { return }
+    let liveAvailability = TranscriptDocumentPresenter.exportAvailability(
+      turns: liveRow.turns, fallback: transcripts.textForDelivery(liveRow))
+    let liveLabels = TranscriptDocumentPresenter.exportButtonLabels(mode: documentView)
+    historyMenu.update(
+      items: moreItems(liveRow, availability: liveAvailability, labels: liveLabels),
+      from: anchor)
+  }
+
   /// More, the Dictations card's pattern (#4611): Rename, Share, Save as, Open in new window,
   /// Paste, Polish again with, Transcribe again with, Locate original and Delete live in More.
   /// Copy moved beside the words it copies (T2, T3).
@@ -348,8 +499,34 @@ struct HistoryTranscriptView: View {
     return HStack(spacing: DesignSpacing.md) {
       HistoryDocumentMoreButton(anchor: moreAnchor) {
         guard let anchor = moreAnchor.view else { return }
+        if historyMenu.isOpen(from: anchor) {
+          historyMenu.toggle(items: [], from: anchor)
+          return
+        }
+        let targetRow = row
+        let targetRowID = rowID
+        let cachedVerified = subtitleCache?.verified
+        let cachedProof = cachedVerified?.timingProof
         historyMenu.toggle(
           items: moreItems(row, availability: availability, labels: labels), from: anchor)
+        moreOpenSubtitleRefreshTask?.cancel()
+        moreOpenSubtitleRefreshTask = Task { @MainActor in
+          let shouldRefresh: Bool
+          if transcripts.hasPendingTimingSettlement(for: targetRowID)
+            || cachedProof == nil
+            || cachedProof?.isUnreadable == true
+            || cachedVerified?.timingReadFailed == true
+          {
+            shouldRefresh = true
+          } else {
+            let liveProof = await transcripts.currentTimingFileProof(for: targetRowID)
+            guard !Task.isCancelled, rowID == targetRowID else { return }
+            shouldRefresh = liveProof != cachedProof
+          }
+          if shouldRefresh {
+            await refreshSubtitleCapabilities(for: targetRow, forceRetry: true)
+          }
+        }
       }
     }
   }
@@ -388,6 +565,13 @@ struct HistoryTranscriptView: View {
         id: "save", title: labels.save, systemImage: "square.and.arrow.down",
         isEnabled: availability != .none,
         kind: .action { saveDocument(defaultName: P.title(for: row)) }),
+      HistoryDelivery.subtitleMenuItem(
+        isEnabled: subtitleCapabilities(for: row).canExport,
+        originalFallbackAvailable: subtitleOriginalFallbackAvailable(for: row)
+      ) {
+        format in
+        saveSubtitles(row: row, format: format)
+      },
     ]
     if context == .history {
       items.append(
@@ -929,6 +1113,44 @@ struct HistoryTranscriptView: View {
   /// The text is read AFTER the panel closes: the row can change or be deleted while it is open.
   private func saveDocument(defaultName: String) {
     HistoryDelivery.save(defaultName: defaultName, text: { exportText }) { saveError = $0 }
+  }
+
+  private func subtitleCapabilities(for row: Transcript) -> SubtitleCapabilities {
+    let mode: SubtitleTextMode = documentView == .original ? .original : .cleaned
+    let key = SubtitleCapabilitiesKey(
+      row: row, timingRevision: transcripts.timingRevision(for: row.id), mode: mode)
+    guard let cached = subtitleCache, cached.key == key else { return .unavailable }
+    return cached.capabilities
+  }
+
+  private func subtitleOriginalFallbackAvailable(for row: Transcript) -> Bool {
+    let mode: SubtitleTextMode = documentView == .original ? .original : .cleaned
+    let key = SubtitleCapabilitiesKey(
+      row: row, timingRevision: transcripts.timingRevision(for: row.id), mode: mode)
+    guard let cached = subtitleCache, cached.key == key else { return false }
+    return cached.originalFallback
+  }
+
+  private func verifiedSubtitleCapabilities(for row: Transcript)
+    -> HistoryDelivery.VerifiedSubtitleCapabilities?
+  {
+    let mode: SubtitleTextMode = documentView == .original ? .original : .cleaned
+    let key = SubtitleCapabilitiesKey(
+      row: row, timingRevision: transcripts.timingRevision(for: row.id), mode: mode)
+    guard let cached = subtitleCache, cached.key == key else { return nil }
+    return cached.verified
+  }
+
+  private func saveSubtitles(row: Transcript, format: SubtitleFormat) {
+    let scope = subtitlePresentation
+    HistoryDelivery.saveHistoryTranscriptSubtitles(
+      rowID: rowID, defaultName: P.title(for: row), mode: documentView, format: format,
+      capabilities: subtitleCapabilities(for: row),
+      verifiedCapabilities: verifiedSubtitleCapabilities(for: row),
+      expectedAttemptID: .exact(row.importAttemptID),
+      transcripts: transcripts,
+      isPresentationCurrent: { scope.isActive }
+    ) { saveError = $0 }
   }
 
   // MARK: - Commands

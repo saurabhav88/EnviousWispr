@@ -543,7 +543,10 @@ package final class MeetingTranscriptionJob {
     }
     let inputs = composedKinds.map { kind in
       let markers = (missingAudio[kind] ?? []).map(Self.missingAudioMarker)
-      let pieces = (piecesByTrack[kind] ?? []).compactMap(Self.trackPiece) + markers
+      let pieces =
+        (piecesByTrack[kind] ?? []).compactMap {
+          Self.trackPiece($0)
+        } + markers
       return MeetingTrackInput(
         kind: kind, pieces: pieces.sorted { $0.startMs < $1.startMs },
         speakerSegments: segments[kind] ?? [])
@@ -802,9 +805,12 @@ package final class MeetingTranscriptionJob {
       words: owned?.words.map {
         .init(
           word: $0.word, lower: $0.range.lowerBound, upper: $0.range.upperBound,
-          startMs: $0.startMs, endMs: $0.endMs)
+          startMs: $0.startMs, endMs: $0.endMs,
+          endEstimatedFromNextOnset: $0.endEstimatedFromNextOnset,
+          estimatedEndAnchorStartMs: $0.estimatedEndAnchorStartMs)
       },
-      segments: owned.flatMap(Self.storedSegments), speechPreparation: owned?.speechPreparation)
+      segments: owned.flatMap(Self.storedSegments), speechPreparation: owned?.speechPreparation,
+      wordEndsEstimatedFromNextOnset: owned?.wordEndsEstimatedFromNextOnset == true ? true : nil)
   }
 
   /// A piece's segments as the checkpoint stores them. A segment-level piece stores its
@@ -862,18 +868,26 @@ package final class MeetingTranscriptionJob {
       ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
   }
 
-  nonisolated static func trackPiece(_ piece: MeetingProcessingCheckpoint.Piece) -> MeetingTrackPiece? {
+  nonisolated static func trackPiece(
+    _ piece: MeetingProcessingCheckpoint.Piece,
+    defaultWordEndsEstimatedFromNextOnset: Bool = false
+  ) -> MeetingTrackPiece? {
     guard let text = piece.text else {
       return gapMarker(startSample: piece.startSample, endSample: piece.endSample)
     }
     return MeetingTrackPiece(
       text: text, startMs: ms(piece.startSample), endMs: ms(piece.endSample),
       words: (piece.words ?? []).map {
-        ASRWordTiming(word: $0.word, range: $0.lower..<$0.upper, startMs: $0.startMs, endMs: $0.endMs)
+        ASRWordTiming(
+          word: $0.word, range: $0.lower..<$0.upper, startMs: $0.startMs, endMs: $0.endMs,
+          endEstimatedFromNextOnset: $0.endEstimatedFromNextOnset,
+          estimatedEndAnchorStartMs: $0.estimatedEndAnchorStartMs)
       },
       segments: (piece.segments ?? []).map {
         ASRSegmentTiming(range: $0.lower..<$0.upper, startMs: $0.startMs, endMs: $0.endMs)
-      }, isSegmentLevel: piece.segments != nil, speechPreparation: piece.speechPreparation)
+      }, isSegmentLevel: piece.segments != nil, speechPreparation: piece.speechPreparation,
+      wordEndsEstimatedFromNextOnset: piece.wordEndsEstimatedFromNextOnset
+        ?? (defaultWordEndsEstimatedFromNextOnset && piece.segments == nil))
   }
 
   /// Whether a stored checkpoint is internally sound for these tracks before any of it is used:
@@ -1066,7 +1080,9 @@ package final class MeetingTranscriptionJob {
       words: words.map {
         ASRWordTiming(
           word: $0.word, range: $0.range, startMs: $0.startMs.map { startMs + $0 },
-          endMs: $0.endMs.map { startMs + $0 })
+          endMs: $0.endMs.map { startMs + $0 },
+          endEstimatedFromNextOnset: $0.endEstimatedFromNextOnset,
+          estimatedEndAnchorStartMs: $0.estimatedEndAnchorStartMs.map { startMs + $0 })
       },
       segments: words.isEmpty
         ? (result.segmentTimings ?? []).map {
@@ -1075,7 +1091,8 @@ package final class MeetingTranscriptionJob {
             endMs: $0.endMs.map { startMs + $0 })
         } : [],
       isSegmentLevel: words.isEmpty && result.segmentTimings != nil,
-      speechPreparation: speechPreparation(of: result))
+      speechPreparation: speechPreparation(of: result),
+      wordEndsEstimatedFromNextOnset: false)
   }
 
   /// #4254: a meeting Whisper decode says how it prepared its input; any other engine does not
@@ -1126,11 +1143,14 @@ package final class MeetingTranscriptionJob {
       words.append(
         ASRWordTiming(
           word: trimmed, range: lower..<text.utf16.count,
-          startMs: w.startMs.map { paddedStartMs + $0 }, endMs: w.endMs.map { paddedStartMs + $0 }))
+          startMs: w.startMs.map { paddedStartMs + $0 }, endMs: w.endMs.map { paddedStartMs + $0 },
+          endEstimatedFromNextOnset: w.endEstimatedFromNextOnset,
+          estimatedEndAnchorStartMs: w.estimatedEndAnchorStartMs.map { paddedStartMs + $0 }))
     }
     return MeetingTrackPiece(
       text: text, startMs: startMs, endMs: endMs, words: words,
-      speechPreparation: speechPreparation(of: result))
+      speechPreparation: speechPreparation(of: result),
+      wordEndsEstimatedFromNextOnset: false)
   }
 
   // MARK: - Units and admission

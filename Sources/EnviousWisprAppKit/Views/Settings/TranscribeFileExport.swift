@@ -1,5 +1,6 @@
 import AppKit
 import EnviousWisprCore
+import EnviousWisprPostProcessing
 import EnviousWisprServices
 import SwiftUI
 import UniformTypeIdentifiers
@@ -182,5 +183,15 @@ enum TranscribeFileExport {
     } catch {
       return .failed(error)
     }
+  }
+
+  /// Delegates subtitle export from Transcribe a File's Done step to the shared `HistoryDelivery`
+  /// save panel adapter (#5044).
+  @MainActor static func saveSubtitles(
+    coordinator: FileImportCoordinator, format: SubtitleFormat,
+    capabilities: SubtitleCapabilities? = nil
+  ) {
+    HistoryDelivery.saveWizardSubtitles(
+      coordinator: coordinator, format: format, capabilities: capabilities)
   }
 }

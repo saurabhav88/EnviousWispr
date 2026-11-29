@@ -97,4 +97,33 @@ struct ParakeetWordTimingTests {
     let resolvedCoverage = try! #require(coverage)
     #expect(resolvedCoverage.timed == resolvedCoverage.total)
   }
+
+  @Test("mapWordTimings distinguishes back-filled next-onset ends and records final subword anchor (#5044)")
+  func mapWordTimingsTracksEndEstimationProvenance() throws {
+    let timings = [
+      TokenTiming(token: " Wait", tokenId: 1, startTime: 0.0, endTime: 2.5, confidence: 0.9),
+      TokenTiming(token: " super", tokenId: 2, startTime: 2.5, endTime: 3.1, confidence: 0.9),
+      TokenTiming(token: "long", tokenId: 3, startTime: 3.1, endTime: 3.6, confidence: 0.9),
+      TokenTiming(token: " Inter", tokenId: 4, startTime: 3.65, endTime: 3.95, confidence: 0.9),
+      TokenTiming(token: "national", tokenId: 5, startTime: 4.21, endTime: 6.2, confidence: 0.9),
+      TokenTiming(token: " now", tokenId: 6, startTime: 6.2, endTime: 7.8, confidence: 0.9),
+      TokenTiming(token: ".", tokenId: 7, startTime: 7.8, endTime: 7.85, confidence: 0.9),
+      TokenTiming(token: " end", tokenId: 8, startTime: 7.85, endTime: 9.45, confidence: 0.9),
+      TokenTiming(token: ".", tokenId: 9, startTime: 9.45, endTime: 9.5, confidence: 0.9),
+    ]
+    let (words, _) = ParakeetBackend.mapWordTimings(
+      from: timings, text: "Wait superlong International now. end.", audioDurationMs: 9600)
+    let bound = try #require(words)
+    #expect(bound.count == 5)
+    #expect(bound[0].endEstimatedFromNextOnset == true)
+    #expect(bound[0].estimatedEndAnchorStartMs == 0)
+    #expect(bound[1].endEstimatedFromNextOnset == nil)
+    #expect(bound[1].estimatedEndAnchorStartMs == nil)
+    #expect(bound[2].endEstimatedFromNextOnset == true)
+    #expect(bound[2].estimatedEndAnchorStartMs == 4210)
+    #expect(bound[3].endEstimatedFromNextOnset == true)
+    #expect(bound[3].estimatedEndAnchorStartMs == 6200)
+    #expect(bound[4].endEstimatedFromNextOnset == true)
+    #expect(bound[4].estimatedEndAnchorStartMs == 7850)
+  }
 }

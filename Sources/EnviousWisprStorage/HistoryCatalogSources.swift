@@ -81,8 +81,23 @@ package struct HistoryCatalogSources: Sendable {
     let url = URL(fileURLWithPath: path)
     if url.lastPathComponent.hasPrefix(".") { return nil }
     let transcripts = transcriptDirectory.standardizedFileURL.path
+    let timings = transcriptDirectory
+      .appendingPathComponent(AppConstants.transcriptTimingsDir, isDirectory: true)
+      .standardizedFileURL.path
+    let timingRecovery = transcriptDirectory
+      .appendingPathComponent(AppConstants.transcriptTimingRecoveryDir, isDirectory: true)
+      .standardizedFileURL.path
+    let rowDeletionStaging = transcriptDirectory
+      .appendingPathComponent(AppConstants.transcriptRowDeletionStagingDir, isDirectory: true)
+      .standardizedFileURL.path
     let meetingRoot = meetings.root.standardizedFileURL.path
     let standard = url.standardizedFileURL.path
+    if standard == timings || standard.hasPrefix(timings + "/")
+      || standard == timingRecovery || standard.hasPrefix(timingRecovery + "/")
+      || standard == rowDeletionStaging || standard.hasPrefix(rowDeletionStaging + "/")
+    {
+      return nil
+    }
     if standard.hasPrefix(meetingRoot + "/") {
       let first = standard.dropFirst(meetingRoot.count + 1).split(separator: "/").first.map(String.init)
       return first.flatMap(UUID.init(uuidString:)).map { .meeting($0) } ?? .all
@@ -117,13 +132,42 @@ package struct HistoryCatalogSources: Sendable {
   }
 
   func paths(requireMeetings: Bool) throws -> [URL] {
-    try files(in: transcriptDirectory, allowMissing: false).filter(Self.isTranscript)
-      + files(in: pendingDirectory, allowMissing: true).filter(Self.isTranscript).map {
+    try scanTranscriptFiles(in: transcriptDirectory, allowMissing: false)
+      + scanTranscriptFiles(in: pendingDirectory, allowMissing: true).map {
         transcriptDirectory.appendingPathComponent($0.lastPathComponent)
       }
       + files(in: meetings.root, allowMissing: !requireMeetings).compactMap { folder in
         UUID(uuidString: folder.lastPathComponent).map { meetings.recordURL(for: $0) }
       }
+  }
+
+  private func scanTranscriptFiles(in directory: URL, allowMissing: Bool) throws -> [URL] {
+    let entries: [URL]
+    do {
+      entries = try FileManager.default.contentsOfDirectory(
+        at: directory, includingPropertiesForKeys: [], options: [])
+    } catch let error as CocoaError
+      where allowMissing && (error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile)
+    {
+      return []
+    }
+    let hasInPlaceDeletionDotfile = entries.contains {
+      TranscriptTimingStore.isInPlaceStagedRowDeletionFileName($0.lastPathComponent)
+    }
+    if hasInPlaceDeletionDotfile {
+      _ = TranscriptTimingStore.reconcileStagedRemovals(
+        in: transcriptDirectory, includeInPlaceRowScan: true)
+      do {
+        return try FileManager.default.contentsOfDirectory(
+          at: directory, includingPropertiesForKeys: [], options: [.skipsHiddenFiles]
+        ).filter(Self.isTranscript)
+      } catch let error as CocoaError
+        where allowMissing && (error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile)
+      {
+        return []
+      }
+    }
+    return entries.filter(Self.isTranscript)
   }
 
   func isConfirmedAbsent(_ url: URL) throws -> Bool {

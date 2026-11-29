@@ -57,6 +57,9 @@
     "EnviousWisprTests/SnippetImportParsersTests": 2.596689,
     "EnviousWisprTests/LanguageNumberParserTests": 3.54294,
     "EnviousWisprTests/WordDiffTests": 2.866977,
+    "EnviousWisprTests/SubtitleExporterTests": 0.5,
+    "EnviousWisprTests/TranscriptTimingStoreTests": 0.8,
+    "EnviousWisprTests/SubtitleExportFlowTests": 1.2,
     "EnviousWisprTests/ITNGeneratedDataTests": 1.277164,
     "EnviousWisprTests/RecognizerMarksTests": 0.931171,
     "__protected__": 109.120999,
@@ -1530,6 +1533,36 @@
         {
           "suite": "EnviousWisprTests/LivePreviewEnglishSpellingTests",
           "file": "Tests/EnviousWisprTests/App/LivePreview/LivePreviewEnglishSpellingTests.swift"
+        }
+      ]
+    },
+    {
+      "name": "postprocessing/SubtitleExporterTests",
+      "reason": "Pure in-memory formatting and validation logic with deterministic fixtures (#5044).",
+      "suites": [
+        {
+          "suite": "EnviousWisprTests/SubtitleExporterTests",
+          "file": "Tests/EnviousWisprTests/PostProcessing/SubtitleExporterTests.swift"
+        }
+      ]
+    },
+    {
+      "name": "storage/TranscriptTimingStoreTests",
+      "reason": "UUID-owned temporary directory sandbox only; no shared defaults, Keychain, or production storage (#5044).",
+      "suites": [
+        {
+          "suite": "EnviousWisprTests/TranscriptTimingStoreTests",
+          "file": "Tests/EnviousWisprTests/Storage/TranscriptTimingStoreTests.swift"
+        }
+      ]
+    },
+    {
+      "name": "app/SubtitleExportFlowTests",
+      "reason": "UUID-owned temporary directories and in-memory test doubles only (#5044).",
+      "suites": [
+        {
+          "suite": "EnviousWisprTests/SubtitleExportFlowTests",
+          "file": "Tests/EnviousWisprTests/App/SubtitleExportFlowTests.swift"
         }
       ]
     }

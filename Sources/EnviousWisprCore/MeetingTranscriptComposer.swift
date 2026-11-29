@@ -26,10 +26,14 @@ public struct MeetingTrackPiece: Sendable, Equatable {
   /// to the checkpoint only; composition never reads it.
   public let speechPreparation: MeetingSpeechPreparation?
 
+  /// True when the engine stretched each word's end to the next token onset (e.g. Parakeet).
+  public let wordEndsEstimatedFromNextOnset: Bool
+
   public init(
     text: String, startMs: Int, endMs: Int, words: [ASRWordTiming],
     segments: [ASRSegmentTiming] = [], isSegmentLevel: Bool = false, isSpeech: Bool = true,
-    speechPreparation: MeetingSpeechPreparation? = nil
+    speechPreparation: MeetingSpeechPreparation? = nil,
+    wordEndsEstimatedFromNextOnset: Bool = false
   ) {
     self.text = text
     self.startMs = startMs
@@ -39,6 +43,7 @@ public struct MeetingTrackPiece: Sendable, Equatable {
     self.isSegmentLevel = isSegmentLevel || !segments.isEmpty
     self.isSpeech = isSpeech
     self.speechPreparation = speechPreparation
+    self.wordEndsEstimatedFromNextOnset = wordEndsEstimatedFromNextOnset
   }
 
   /// #3973 C3: speech timed by segment only.
@@ -70,18 +75,22 @@ public struct MeetingComposition: Sendable, Equatable {
   public let echoTurnIDs: [String]
   /// Distinct speakers across both tracks, echo turns excluded; at least 1 when any turn exists.
   public let speakerCount: Int
+  /// Companion subtitle timing sidecar over `text` (#5044); `nil` when no speech piece had valid
+  /// timing. `attemptID` stays `nil` here and is bound by `MeetingCoordinator` at commit.
+  public let timingSidecar: TranscriptTimingSidecar?
 
   /// #4355 PR C: the live naming adapter builds a composition of live call turns for
   /// `MeetingSpeakerNamer` outside this module.
   package init(
     text: String, turns: [Turn], speakerNames: [String: String], echoTurnIDs: [String],
-    speakerCount: Int
+    speakerCount: Int, timingSidecar: TranscriptTimingSidecar? = nil
   ) {
     self.text = text
     self.turns = turns
     self.speakerNames = speakerNames
     self.echoTurnIDs = echoTurnIDs
     self.speakerCount = speakerCount
+    self.timingSidecar = timingSidecar
   }
 }
 
@@ -121,8 +130,12 @@ public enum MeetingTranscriptComposer {
   /// removed from the audio (residual echo and warm-up passthrough remain possible), and text
   /// matching there hid the user's own words, so it is off.
   public static func compose(tracks: [MeetingTrackInput], hidesEcho: Bool) -> MeetingComposition {
-    var trackTurns: [(kind: MeetingTrackKind, turn: Turn, text: String, echo: Bool)] = []
-    let joinedTracks = tracks.map { (track: $0, joined: joinPieces($0.pieces)) }
+    var trackTurns:
+      [(
+        kind: MeetingTrackKind, turn: Turn, text: String, echo: Bool,
+        spans: [TranscriptTimingSidecar.Span], gaps: [TranscriptTimingSidecar.Gap]
+      )] = []
+    let joinedTracks = tracks.map { (track: $0, joined: joinPieces($0.pieces, kind: $0.kind)) }
 
     // The call sound's words, for echo matching. Collected first so the microphone track can be
     // compared whichever order the tracks arrive in.
@@ -196,10 +209,63 @@ public enum MeetingTranscriptComposer {
       for (turn, echo) in flagged {
         let lower = max(0, min(turn.originalTextRange.lowerBound, utf16.count))
         let upper = max(lower, min(turn.originalTextRange.upperBound, utf16.count))
-        let text = String(decoding: utf16[lower..<upper], as: UTF16.self)
-          .trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawSlice = String(decoding: utf16[lower..<upper], as: UTF16.self)
+        let (trimmedLower, trimmedUpper, text) = trimUTF16Range(rawSlice, baseLower: lower)
         guard !text.isEmpty else { continue }
-        trackTurns.append((track.kind, turn, text, echo))
+        var localSpans: [TranscriptTimingSidecar.Span] = []
+        var localCursor = 0
+        var spanLo = 0
+        var spanHi = joined.spans.count
+        while spanLo < spanHi {
+          let mid = spanLo + (spanHi - spanLo) / 2
+          if joined.spans[mid].utf16End <= trimmedLower {
+            spanLo = mid + 1
+          } else {
+            spanHi = mid
+          }
+        }
+        var spanIndex = spanLo
+        while spanIndex < joined.spans.count {
+          let span = joined.spans[spanIndex]
+          if span.utf16Start >= trimmedUpper { break }
+          spanIndex += 1
+          guard span.utf16End > trimmedLower else { continue }
+          let clippedStart = max(span.utf16Start, trimmedLower) - trimmedLower
+          let clippedEnd = min(span.utf16End, trimmedUpper) - trimmedLower
+          let clampedStart = max(clippedStart, localCursor)
+          guard clampedStart < clippedEnd else { continue }
+          localSpans.append(
+            TranscriptTimingSidecar.Span(
+              utf16Start: clampedStart, utf16End: clippedEnd,
+              startMs: span.startMs, endMs: span.endMs,
+              provenance: span.provenance, trackID: span.trackID,
+              endEstimatedFromNextOnset: span.endEstimatedFromNextOnset,
+              estimatedEndAnchorStartMs: span.estimatedEndAnchorStartMs))
+          localCursor = clippedEnd
+        }
+        var localGaps: [TranscriptTimingSidecar.Gap] = []
+        var gapLo = 0
+        var gapHi = joined.gaps.count
+        while gapLo < gapHi {
+          let mid = gapLo + (gapHi - gapLo) / 2
+          if joined.gaps[mid].utf16End <= trimmedLower {
+            gapLo = mid + 1
+          } else {
+            gapHi = mid
+          }
+        }
+        var gapIndex = gapLo
+        while gapIndex < joined.gaps.count {
+          let gap = joined.gaps[gapIndex]
+          if gap.utf16Start >= trimmedUpper { break }
+          gapIndex += 1
+          guard gap.utf16Start >= trimmedLower, gap.utf16End <= trimmedUpper else { continue }
+          localGaps.append(
+            TranscriptTimingSidecar.Gap(
+              utf16Start: gap.utf16Start - trimmedLower, utf16End: gap.utf16End - trimmedLower,
+              startMs: gap.startMs, endMs: gap.endMs))
+        }
+        trackTurns.append((track.kind, turn, text, echo, localSpans, localGaps))
       }
     }
 
@@ -216,12 +282,29 @@ public enum MeetingTranscriptComposer {
     var text = ""
     var turns: [Turn] = []
     var echoIDs: [String] = []
+    var sidecarSpans: [TranscriptTimingSidecar.Span] = []
+    var sidecarGaps: [TranscriptTimingSidecar.Gap] = []
     let separator = "\n\n"
     for (index, item) in ordered.enumerated() {
       if !text.isEmpty { text += separator }
       let lower = text.utf16.count
       text += item.text
       let upper = text.utf16.count
+      for span in item.spans {
+        sidecarSpans.append(
+          TranscriptTimingSidecar.Span(
+            utf16Start: lower + span.utf16Start, utf16End: lower + span.utf16End,
+            startMs: span.startMs, endMs: span.endMs,
+            provenance: span.provenance, trackID: span.trackID,
+            endEstimatedFromNextOnset: span.endEstimatedFromNextOnset,
+            estimatedEndAnchorStartMs: span.estimatedEndAnchorStartMs))
+      }
+      for gap in item.gaps {
+        sidecarGaps.append(
+          TranscriptTimingSidecar.Gap(
+            utf16Start: lower + gap.utf16Start, utf16End: lower + gap.utf16End,
+            startMs: gap.startMs, endMs: gap.endMs))
+      }
       let id = "m\(index)-\(item.turn.startMs ?? -1)"
       // On a call every microphone turn is the user, whatever the speaker analysis split it into,
       // Both and Unknown included (#4138); turn boundaries and echo flags stay as they were.
@@ -242,9 +325,27 @@ public enum MeetingTranscriptComposer {
     let distinct = Set(
       turns.filter { !echoIDs.contains($0.id) }.map(\.speakerId)
         .filter { $0 != TurnAssembler.bothSpeakersID && $0 != TurnAssembler.unknownSpeakerID })
+    let sidecar: TranscriptTimingSidecar? =
+      (sidecarSpans.isEmpty && sidecarGaps.isEmpty)
+      ? nil
+      : TranscriptTimingSidecar(
+        attemptID: nil, textSHA256: MeetingDocumentHash.sha256(text), mediaEndMs: nil,
+        spans: sidecarSpans, gaps: sidecarGaps.isEmpty ? nil : sidecarGaps)
     return MeetingComposition(
       text: text, turns: turns, speakerNames: names, echoTurnIDs: echoIDs,
-      speakerCount: turns.isEmpty ? 0 : max(1, distinct.count))
+      speakerCount: turns.isEmpty ? 0 : max(1, distinct.count), timingSidecar: sidecar)
+  }
+
+  private static func trimUTF16Range(_ raw: String, baseLower: Int) -> (Int, Int, String) {
+    let scalars = raw.unicodeScalars
+    guard
+      let first = scalars.firstIndex(where: { !CharacterSet.whitespacesAndNewlines.contains($0) }),
+      let last = scalars.lastIndex(where: { !CharacterSet.whitespacesAndNewlines.contains($0) })
+    else { return (baseLower, baseLower, "") }
+    let end = scalars.index(after: last)
+    let leadUTF16 = raw.utf16.distance(from: raw.startIndex, to: first)
+    let endUTF16 = raw.utf16.distance(from: raw.startIndex, to: end)
+    return (baseLower + leadUTF16, baseLower + endUTF16, String(raw[first..<end]))
   }
 
   // MARK: - Pieces to entries
@@ -256,33 +357,81 @@ public enum MeetingTranscriptComposer {
     /// `text`; a piece without segments (a marker, or text the engine could not time) is one
     /// segment over its whole text and time. Nil for a word-timed track.
     let segmentTimings: [ASRSegmentTiming]?
+    /// Timed speech spans into `text` for subtitle export (#5044), excluding `isSpeech == false`.
+    let spans: [TranscriptTimingSidecar.Span]
+    /// Exact millisecond bounds of `isSpeech == false` gap markers into `text` (#5044).
+    let gaps: [TranscriptTimingSidecar.Gap]
   }
 
   /// Joins a track's pieces into one text with a space between pieces and turns every word
   /// into a timed entry whose range points into that text.
-  static func joinPieces(_ pieces: [MeetingTrackPiece]) -> JoinedTrack {
+  static func joinPieces(_ pieces: [MeetingTrackPiece], kind: MeetingTrackKind = .microphone)
+    -> JoinedTrack
+  {
     var text = ""
     var entries: [ASRWordTiming] = []
     let segmentTimed = pieces.contains(where: \.isSegmentTimed)
     var segmentTimings: [ASRSegmentTiming] = []
+    var spans: [TranscriptTimingSidecar.Span] = []
+    var gaps: [TranscriptTimingSidecar.Gap] = []
+    var spanCursor = 0
+    let trackID: UInt8 = kind == .microphone ? 0 : 1
     for piece in pieces {
       let trimmed = piece.text
       guard !trimmed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
       if !text.isEmpty { text += " " }
       let base = text.utf16.count
       text += trimmed
+      let pieceUTF16Count = trimmed.utf16.count
+      if !piece.isSpeech, piece.startMs >= 0,
+        let parsed = MeetingGapMarker.parseMarkers(in: trimmed).first
+      {
+        let gapEndMs: Int?
+        switch parsed {
+        case .bounded:
+          gapEndMs = piece.endMs > piece.startMs ? piece.endMs : nil
+        case .from:
+          gapEndMs = nil
+        }
+        gaps.append(
+          TranscriptTimingSidecar.Gap(
+            utf16Start: base, utf16End: base + pieceUTF16Count,
+            startMs: piece.startMs, endMs: gapEndMs))
+      }
       if segmentTimed {
         if piece.segments.isEmpty {
           segmentTimings.append(
             ASRSegmentTiming(
-              range: base..<(base + trimmed.utf16.count), startMs: piece.startMs,
+              range: base..<(base + pieceUTF16Count), startMs: piece.startMs,
               endMs: piece.endMs))
+          if piece.isSpeech, piece.startMs >= 0, piece.endMs > piece.startMs, base >= spanCursor {
+            spans.append(
+              TranscriptTimingSidecar.Span(
+                utf16Start: base, utf16End: base + pieceUTF16Count,
+                startMs: piece.startMs, endMs: piece.endMs,
+                provenance: .estimated, trackID: trackID))
+            spanCursor = base + pieceUTF16Count
+          }
         } else {
           for segment in piece.segments {
+            let sLower = base + segment.range.lowerBound
+            let sUpper = base + segment.range.upperBound
             segmentTimings.append(
               ASRSegmentTiming(
-                range: (base + segment.range.lowerBound)..<(base + segment.range.upperBound),
-                startMs: segment.startMs, endMs: segment.endMs))
+                range: sLower..<sUpper, startMs: segment.startMs, endMs: segment.endMs))
+            if piece.isSpeech, segment.hasUsableBounds,
+              let sMs = segment.startMs, let eMs = segment.endMs,
+              segment.range.lowerBound >= 0,
+              segment.range.lowerBound < segment.range.upperBound,
+              segment.range.upperBound <= pieceUTF16Count,
+              sLower >= spanCursor
+            {
+              spans.append(
+                TranscriptTimingSidecar.Span(
+                  utf16Start: sLower, utf16End: sUpper, startMs: sMs, endMs: eMs,
+                  provenance: .segment, trackID: trackID))
+              spanCursor = sUpper
+            }
           }
         }
       }
@@ -291,20 +440,52 @@ public enum MeetingTranscriptComposer {
         // No word data at all: the whole piece is one entry spanning the piece.
         entries.append(
           ASRWordTiming(
-            word: trimmed, range: base..<(base + trimmed.utf16.count),
+            word: trimmed, range: base..<(base + pieceUTF16Count),
             startMs: piece.startMs, endMs: piece.endMs))
+        if !segmentTimed, piece.isSpeech, piece.startMs >= 0, piece.endMs > piece.startMs,
+          base >= spanCursor
+        {
+          spans.append(
+            TranscriptTimingSidecar.Span(
+              utf16Start: base, utf16End: base + pieceUTF16Count,
+              startMs: piece.startMs, endMs: piece.endMs,
+              provenance: .estimated, trackID: trackID))
+          spanCursor = base + pieceUTF16Count
+        }
         continue
       }
-      for word in timed {
+      let filteredRawWords = piece.words.filter { $0.range.lowerBound < $0.range.upperBound }
+      for (index, word) in timed.enumerated() {
         let lower = base + word.range.lowerBound
         let upper = base + word.range.upperBound
         entries.append(
           ASRWordTiming(
             word: word.word, range: lower..<upper, startMs: word.startMs, endMs: word.endMs))
+        if !segmentTimed, piece.isSpeech,
+          let sMs = word.startMs, let eMs = word.endMs, sMs >= 0, eMs > sMs,
+          word.range.lowerBound >= 0,
+          word.range.lowerBound < word.range.upperBound,
+          word.range.upperBound <= pieceUTF16Count,
+          lower >= spanCursor
+        {
+          let rawWord = index < filteredRawWords.count ? filteredRawWords[index] : nil
+          let isGenuineWord = rawWord?.startMs != nil && rawWord?.endMs != nil
+          spans.append(
+            TranscriptTimingSidecar.Span(
+              utf16Start: lower, utf16End: upper, startMs: sMs, endMs: eMs,
+              provenance: isGenuineWord ? .word : .estimated, trackID: trackID,
+              endEstimatedFromNextOnset: (isGenuineWord
+                && (rawWord?.endEstimatedFromNextOnset == true || piece.wordEndsEstimatedFromNextOnset))
+                ? true : nil,
+              estimatedEndAnchorStartMs: isGenuineWord
+                ? rawWord?.estimatedEndAnchorStartMs : nil))
+          spanCursor = upper
+        }
       }
     }
     return JoinedTrack(
-      text: text, entries: entries, segmentTimings: segmentTimed ? segmentTimings : nil)
+      text: text, entries: entries, segmentTimings: segmentTimed ? segmentTimings : nil,
+      spans: spans, gaps: gaps)
   }
 
   /// Gives every untimed word a time between its timed neighbours, clamped to the piece

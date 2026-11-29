@@ -27,7 +27,7 @@ public enum SingleSpeakerParagraphs {
   /// 3.2 s pauses: the longest end-to-start gap was 160 ms, and start-to-next-start less 600 ms
   /// read 2,840 and 2,760 ms, so the word itself took about 250 ms). A word pause is therefore
   /// the time from the last spoken word's start to the next start, less this.
-  static let spokenWordMs = 300
+  package static let spokenWordMs = 300
 
   /// One stretch of the text: a word (word timings) or a segment (segment timings). An untimed
   /// word has no times and never sits on either side of a paragraph break.

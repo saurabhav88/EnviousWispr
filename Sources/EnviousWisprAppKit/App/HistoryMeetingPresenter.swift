@@ -76,6 +76,19 @@ final class HistoryMeetingPresenter {
     }
   }
 
+  /// Strict `showEcho: false` visible turn IDs for subtitle export (#5044), independent of UI toggle
+  /// and without rebuilding plain-text paragraphs.
+  func visibleSubtitleTurnIDs(of row: Transcript) -> Set<String>? {
+    guard let meetingID = row.meetingID,
+      let info = meetingInfo?(meetingID)?.matching(row),
+      let turns = row.turns, !turns.isEmpty
+    else { return nil }
+    let visible = MeetingTranscriptProjection.visible(
+      turns: turns, echoTurnIDs: info.echoTurnIDs, showEcho: false)
+    guard !visible.everythingHidden, !visible.turns.isEmpty else { return nil }
+    return Set(visible.turns.map(\.id))
+  }
+
   /// A meeting row's two-line list preview, the same text `meetingProjection` gives, read from
   /// the kept meeting text (#4001 step 2a) so a row body does not project the whole meeting.
   /// The meeting info and echo choice are read on every call, so the row stays subscribed.

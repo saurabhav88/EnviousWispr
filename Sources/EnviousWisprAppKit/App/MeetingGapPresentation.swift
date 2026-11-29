@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// The interface-language form of a meeting's gap markers (#3972 C5).
@@ -37,28 +38,16 @@ enum MeetingGapPresentation {
       })
   }
 
-  // A clock as `MeetingTranscriptionJob.clock` writes it: `m:ss` (minutes one or more
-  // digits) or `h:mm:ss`.
-  private static var markerPattern: Regex<(
-    Substring, boundedStart: Substring?, boundedEnd: Substring?, fromStart: Substring?
-  )> {
-    /\[Could not transcribe (?:(?<boundedStart>\d+:\d{2}(?::\d{2})?) to (?<boundedEnd>\d+:\d{2}(?::\d{2})?)|from (?<fromStart>\d+:\d{2}(?::\d{2})?))\]/
-  }
-
   static func containsGap(_ text: String) -> Bool {
-    text.contains("[Could not transcribe ") && text.firstMatch(of: markerPattern) != nil
+    MeetingGapMarker.containsGap(text)
   }
 
   /// `text` with every exact gap marker in `forms`' language; everything else unchanged.
   static func localized(_ text: String, forms: Forms = .interface) -> String {
-    guard text.contains("[Could not transcribe ") else { return text }
-    return text.replacing(markerPattern) { match in
-      if let start = match.output.boundedStart, let end = match.output.boundedEnd {
-        return forms.bounded(String(start), String(end))
-      }
-      if let start = match.output.fromStart { return forms.from(String(start)) }
-      return String(match.output.0)
-    }
+    MeetingGapMarker.replacingMarkers(
+      in: text,
+      bounded: { start, end in forms.bounded(start, end) },
+      from: { start in forms.from(start) })
   }
 
   /// Rendered History turns with their plain text localized. A meeting row shows only plain

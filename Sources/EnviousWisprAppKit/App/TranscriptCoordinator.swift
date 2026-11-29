@@ -4,6 +4,7 @@ import EnviousWisprServices
 import EnviousWisprStorage
 import Foundation
 import Observation
+import os
 
 /// Manages transcript history state, search, and persistence.
 @MainActor @Observable
@@ -21,13 +22,126 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// unavailable instead. Read `visibleTranscripts`; History lists rows through its catalog.
   @ObservationIgnored var catalogSession: HistoryCatalogSession?
   @ObservationIgnored private var latestCatalogTask: Task<Void, Never>?
+  private struct PendingImportTiming {
+    let sidecar: TranscriptTimingSidecar?
+    let expectedAttemptID: UUID?
+    let meetingID: UUID?
+
+    init(sidecar: TranscriptTimingSidecar?, expectedAttemptID: UUID?, meetingID: UUID? = nil) {
+      self.sidecar = sidecar
+      self.expectedAttemptID = expectedAttemptID
+      self.meetingID = meetingID
+    }
+  }
+
+  /// Consulted before an opportunistic retry discards a meeting's `.timing-recovery` journal
+  /// as `.skippedStale`, so another meeting's un-replayed launch receipt is never stripped (#5044).
+  @ObservationIgnored
+  var isMeetingTimingJournalProtected:
+    (@MainActor (_ meetingID: UUID, _ rowID: UUID, _ attemptID: UUID?) -> Bool)?
+
+  private struct PendingTimingLockKey: Hashable {
+    let rowID: UUID
+    let expectedAttemptID: UUID?
+  }
+
+  /// Retained timing settlements for imported rows whose row write is in flight or whose `.timings/`
+  /// write transiently failed (e.g. disk full), keyed by row ID and attempt identity so stale
+  /// retries cannot delete a newer transcription attempt's recovery record (#5044).
+  @ObservationIgnored private var pendingTimingSettlements: [UUID: [PendingImportTiming]] = [:]
+  @ObservationIgnored private var protectedPendingJournals: Set<PendingTimingLockKey> = []
+  @ObservationIgnored private var heldInFlightJournalLockFDs:
+    [PendingTimingLockKey: TranscriptTimingStore.InFlightJournalLock] = [:]
+  @ObservationIgnored private var startupTimingRecoveryAttempted = false
+  @ObservationIgnored private var startupTimingRecoveryCompleted = false
+  @ObservationIgnored private var startupTimingRecoveryTask: Task<Void, Never>?
+
+  private func upsertPendingTiming(
+    _ entry: PendingImportTiming, for rowID: UUID, overwriteExistingAttempt: Bool
+  ) {
+    var list = pendingTimingSettlements[rowID] ?? []
+    if let existingIdx = list.firstIndex(where: { $0.expectedAttemptID == entry.expectedAttemptID })
+    {
+      if overwriteExistingAttempt {
+        list[existingIdx] = entry
+      }
+    } else {
+      list.append(entry)
+    }
+    pendingTimingSettlements[rowID] = list
+  }
+
+  private func removePendingTiming(for rowID: UUID, expectedAttemptID: UUID?) {
+    guard var list = pendingTimingSettlements[rowID] else { return }
+    list.removeAll { $0.expectedAttemptID == expectedAttemptID }
+    if list.isEmpty {
+      pendingTimingSettlements.removeValue(forKey: rowID)
+    } else {
+      pendingTimingSettlements[rowID] = list
+    }
+  }
+
+  private func startStartupTimingRecoveryTask() {
+    guard startupTimingRecoveryTask == nil else { return }
+    startupTimingRecoveryTask = Task { @MainActor [weak self] in
+      guard let self else { return }
+      let result = await self.transactionExecutor.recoverStartupTiming()
+      for record in result.records where !self.removedRowIDs.contains(record.rowID) {
+        self.upsertPendingTiming(
+          PendingImportTiming(
+            sidecar: record.sidecar, expectedAttemptID: record.expectedAttemptID,
+            meetingID: record.meetingID),
+          for: record.rowID,
+          overwriteExistingAttempt: false)
+        self.markTimingSettled(for: record.rowID)
+      }
+      self.startupTimingRecoveryAttempted = true
+      self.startupTimingRecoveryCompleted = result.reconciled
+      self.startupTimingRecoveryTask = nil
+    }
+  }
+
+  private func awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: Bool = false) async {
+    if let task = startupTimingRecoveryTask {
+      await task.value
+    }
+    let needsRun =
+      !startupTimingRecoveryAttempted || (retryIfIncomplete && !startupTimingRecoveryCompleted)
+    if needsRun {
+      startStartupTimingRecoveryTask()
+      if let task = startupTimingRecoveryTask {
+        await task.value
+      }
+    }
+  }
+
+  #if DEBUG
+    // periphery:ignore - test seam
+    func waitForStartupTimingRecoveryForTesting() async {
+      await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: true)
+    }
+  #endif
+
+  /// Observed per-row revision bumped whenever `.timings/<rowID>.json` finishes settling, so
+  /// open History views refresh subtitle export eligibility without closing and reopening (#5044).
+  private(set) var timingRevisionByRowID: [UUID: Int] = [:]
+
+  func timingRevision(for rowID: UUID) -> Int {
+    timingRevisionByRowID[rowID, default: 0]
+  }
+
+  private func markTimingSettled(for rowID: UUID) {
+    timingRevisionByRowID[rowID, default: 0] &+= 1
+  }
   /// Hydrated History rows for the screens that show them (#4586 H2): one entry per row,
   /// observed one by one, so hydrating one row redraws only the views reading that row.
   @ObservationIgnored private let detailCache = HistoryDetailCache()
   @ObservationIgnored private let readSavedHistoryRow: @Sendable (UUID, Date) throws -> Transcript?
-  @ObservationIgnored private let readCatalogProof: @Sendable (UUID) throws -> [HistoryCatalog.SourceVersion]
+  @ObservationIgnored private let readCatalogProof:
+    @Sendable (UUID) throws -> [HistoryCatalog.SourceVersion]
   @ObservationIgnored private var liveRowVersions: [UUID: UInt64] = [:]
-  @ObservationIgnored private var publishedImportProofs: [UUID: [HistoryCatalog.SourceVersion]] = [:]
+  @ObservationIgnored private var publishedImportProofs: [UUID: [HistoryCatalog.SourceVersion]] =
+    [:]
 
   func startHistoryCatalog() {
     guard let catalogSession else {
@@ -43,18 +157,21 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     latestCatalogTask?.cancel()
     latestCatalogTask = Task { [weak self, weak catalogSession] in
       guard let self, let catalogSession, catalogSession.status == .ready,
-        let source = catalogSession.stableSourceRevision else { return }
+        let source = catalogSession.stableSourceRevision
+      else { return }
       // #4586 H1: `page` no longer refuses a page after a content publish, so this scan checks
       // the content revision itself: a catalog rebuilt under the same source revision must not
       // let an old cursor walk the new catalog and name an older dictation.
       let content = catalogSession.revision
       let unchanged = {
-        !Task.isCancelled && source == catalogSession.stableSourceRevision && content == catalogSession.revision
+        !Task.isCancelled && source == catalogSession.stableSourceRevision
+          && content == catalogSession.revision
       }
       var cursor: HistoryCatalog.Cursor?
       repeat {
         guard let page = try? await catalogSession.page(.init(tab: .dictations), after: cursor),
-          unchanged() else { return }
+          unchanged()
+        else { return }
         for card in page.summaries where card.expiresAt == nil {
           guard let row = await loadCatalogDetail(card.key.id), unchanged() else { return }
           if Self.isReusableDictation(row, at: clock()) {
@@ -75,7 +192,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     guard !removedRowIDs.contains(id) else { return nil }
     let row = try await transactionExecutor.readHistoryRow(id: id, now: clock())
     try Task.checkCancellation()
-    guard !removedRowIDs.contains(id), let row, HistoryRowVisibility.isVisible(row, at: clock()) else { return nil }
+    guard !removedRowIDs.contains(id), let row, HistoryRowVisibility.isVisible(row, at: clock())
+    else { return nil }
     return row
   }
 
@@ -274,7 +392,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       if let meetingID = row.meetingID { meetingRowCounts[meetingID, default: 0] += 1 }
     }
     return RowIndex(
-      revision: revision, pending: pending, positions: positions, meetingRowCounts: meetingRowCounts)
+      revision: revision, pending: pending, positions: positions, meetingRowCounts: meetingRowCounts
+    )
   }
 
   private struct RowIndex: Sendable {
@@ -398,13 +517,14 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
 
   private func countPending(at now: Date, visible: Bool) -> Int {
     if let index = rowIndexCache, index.revision == transcriptsRevision {
-      return index.pending.count(where: { HistoryRowVisibility.isVisible(transcripts[$0], at: now) == visible })
+      return index.pending.count(where: {
+        HistoryRowVisibility.isVisible(transcripts[$0], at: now) == visible
+      })
     }
     return transcripts.count(where: {
       $0.escapeRecoveredAt != nil && HistoryRowVisibility.isVisible($0, at: now) == visible
     })
   }
-
 
   /// - Parameters:
   ///   - pendingPulseInterval: how often a held row's countdown and expiry are
@@ -481,6 +601,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     detailCache.payloadsDropped = { [weak self] in self?.pruneMeetingDocuments(force: true) }
     expiry.writer = self
     browser.writer = self
+    startStartupTimingRecoveryTask()
   }
 
   /// Report that a HELD recovery was pasted from History (#2087).
@@ -558,7 +679,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       // line, and it would be evicted on the strength of a disagreement between
       // two clocks rather than a fact about the disk.
       if swept.walkComplete, swept.unremovable == 0 {
-        transcripts.removeAll { $0.escapeRecoveredAt != nil && !HistoryRowVisibility.isVisible($0, at: now) }
+        transcripts.removeAll {
+          $0.escapeRecoveredAt != nil && !HistoryRowVisibility.isVisible($0, at: now)
+        }
       }
       for row in swept.expired {
         guard let takeID = row.takeID else { continue }
@@ -639,7 +762,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     expiry.startPulseIfNeeded()
   }
 
-
   /// Thrown by an ordinary write to a row whose durable meeting write is still in flight.
   struct RowWriteInFlight: Error {}
 
@@ -653,27 +775,342 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   ///
   /// Throws, deliberately. The import STOPS before polishing when the first write fails,
   /// which it cannot do if this swallows the error.
-  func saveAndShow(_ transcript: Transcript) async throws {
+  func saveAndShow(
+    _ transcript: Transcript, timingSidecar: TranscriptTimingSidecar? = nil
+  ) async throws {
     // #3972 C4a: refused at admission, so ordinary writes admitted before a durable one stay
     // valid while later ones are refused until it lands.
-    guard !transactionExecutor.isDurableWriteInFlight(transcript.id) else { throw RowWriteInFlight() }
+    guard !transactionExecutor.isDurableWriteInFlight(transcript.id) else {
+      throw RowWriteInFlight()
+    }
     try Task.checkCancellation()
     _ = try await transactionExecutor.admit { [self] in
-      await transactionExecutor.capture { try await performWrite(transcript, insertIfAbsent: true) }
+      await transactionExecutor.capture {
+        if transcript.isImported {
+          await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
+        }
+        let isImported = transcript.isImported
+        let attemptID = transcript.importAttemptID
+        let boundSidecar = isImported ? timingSidecar?.withAttemptID(attemptID) : nil
+        let journalRecord = TranscriptTimingStore.PendingTimingRecord(
+          rowID: transcript.id, expectedAttemptID: attemptID, sidecar: boundSidecar)
+        let shouldJournalBeforeWrite: Bool
+        var inFlightLock: TranscriptTimingStore.InFlightJournalLock?
+        let admittedRootIdentity: TranscriptTimingStore.DirectoryIdentity?
+        if isImported {
+          admittedRootIdentity = transactionExecutor.transcriptRootIdentity()
+          let hasTracked = !(pendingTimingSettlements[transcript.id]?.isEmpty ?? true)
+          let hasOnDisk =
+            hasTracked ? true : await transactionExecutor.hasAnyRowTimingFile(for: transcript.id)
+          shouldJournalBeforeWrite = boundSidecar != nil || hasTracked || hasOnDisk
+          if shouldJournalBeforeWrite {
+            inFlightLock = await transactionExecutor.acquireInFlightJournalLock(
+              for: transcript.id, expectedAttemptID: attemptID,
+              expectedRootIdentity: admittedRootIdentity)
+            if inFlightLock != nil || admittedRootIdentity == nil {
+              try? await transactionExecutor.savePendingTiming(
+                journalRecord,
+                expectedRootIdentity: inFlightLock?.rootIdentity ?? admittedRootIdentity)
+            }
+          } else {
+            inFlightLock = nil
+          }
+        } else {
+          admittedRootIdentity = nil
+          shouldJournalBeforeWrite = false
+          inFlightLock = nil
+        }
+        let journalRootIdentity = inFlightLock?.rootIdentity ?? admittedRootIdentity
+        let expectedRootForWrite = shouldJournalBeforeWrite ? journalRootIdentity : nil
+
+        @MainActor func clearPreJournal() async {
+          if shouldJournalBeforeWrite {
+            _ = await transactionExecutor.clearPendingTiming(
+              for: transcript.id, expectedAttemptID: attemptID, skipIfInFlight: false)
+          }
+          await transactionExecutor.releaseInFlightJournalLock(
+            inFlightLock, for: transcript.id, expectedAttemptID: attemptID)
+          inFlightLock = nil
+        }
+
+        @MainActor func resolveContentionFallback(
+          _ outcome: TranscriptStore.Operations.RootCheckedSaveOutcome
+        ) async throws -> Bool {
+          switch outcome {
+          case .saved:
+            return true
+          case .staleRoot:
+            return false
+          case .lockContended:
+            await clearPreJournal()
+            if case .saved = try await performWrite(
+              transcript, insertIfAbsent: true,
+              expectedRootIdentity: expectedRootForWrite,
+              allowContendedDirectoryPin: true)
+            {
+              return true
+            }
+            return false
+          }
+        }
+
+        let written: Bool
+        do {
+          let outcome = try await performWrite(
+            transcript, insertIfAbsent: true, expectedRootIdentity: expectedRootForWrite)
+          written = try await resolveContentionFallback(outcome)
+        } catch {
+          await clearPreJournal()
+          if shouldJournalBeforeWrite && TranscriptTimingStore.isOutOfSpaceError(error) {
+            let retryOutcome = try await performWrite(
+              transcript, insertIfAbsent: true, expectedRootIdentity: expectedRootForWrite)
+            written = try await resolveContentionFallback(retryOutcome)
+          } else {
+            throw error
+          }
+        }
+
+        guard written else {
+          await clearPreJournal()
+          throw CocoaError(.fileWriteUnknown)
+        }
+
+        if isImported {
+          do {
+            _ = try await transactionExecutor.settleTiming(
+              boundSidecar, forRowID: transcript.id,
+              expectedAttemptID: attemptID, durable: true)
+            removePendingTiming(for: transcript.id, expectedAttemptID: attemptID)
+            _ = await transactionExecutor.clearPendingTiming(
+              for: transcript.id, expectedAttemptID: attemptID, skipIfInFlight: false)
+            markTimingSettled(for: transcript.id)
+            await retryAllPendingTimingsInCommand()
+          } catch {
+            upsertPendingTiming(
+              PendingImportTiming(sidecar: boundSidecar, expectedAttemptID: attemptID),
+              for: transcript.id, overwriteExistingAttempt: true)
+            try? await transactionExecutor.savePendingTiming(
+              journalRecord, expectedRootIdentity: journalRootIdentity)
+            Task {
+              await AppLogger.shared.log(
+                "timing sidecar save failed id=\(transcript.id) error=\(type(of: error))",
+                level: .info, category: "TranscriptCoordinator")
+            }
+          }
+          await transactionExecutor.releaseInFlightJournalLock(
+            inFlightLock, for: transcript.id, expectedAttemptID: attemptID)
+        } else if transcript.isMeeting {
+          await retryAllPendingTimingsInCommand()
+          await releasePendingTimingJournalLock(
+            forRowID: transcript.id, expectedAttemptID: transcript.meetingTranscriptAttemptID)
+        } else {
+          await retryOtherPendingTimingsInCommand(excluding: transcript.id)
+        }
+      }
     }.get()
+  }
+
+  /// Retries any pending imported-file timing settlement inside an admitted History command (#5044).
+  private func retryPendingTimingInCommand(for rowID: UUID) async {
+    guard let pendingList = pendingTimingSettlements[rowID], !pendingList.isEmpty,
+      !removedRowIDs.contains(rowID)
+    else {
+      return
+    }
+    for pending in pendingList {
+      let key = PendingTimingLockKey(
+        rowID: rowID, expectedAttemptID: pending.expectedAttemptID)
+      do {
+        let outcome = try await transactionExecutor.settleTiming(
+          pending.sidecar, forRowID: rowID, expectedAttemptID: pending.expectedAttemptID,
+          durable: true)
+        switch outcome {
+        case .saved:
+          removePendingTiming(for: rowID, expectedAttemptID: pending.expectedAttemptID)
+          _ = await transactionExecutor.clearPendingTiming(
+            for: rowID, expectedAttemptID: pending.expectedAttemptID, skipIfInFlight: false)
+          await releasePendingTimingJournalLock(
+            forRowID: rowID, expectedAttemptID: pending.expectedAttemptID)
+          markTimingSettled(for: rowID)
+        case .skippedStale:
+          guard !protectedPendingJournals.contains(key) else { continue }
+          if let meetingID = pending.meetingID {
+            let isProtected =
+              isMeetingTimingJournalProtected?(meetingID, rowID, pending.expectedAttemptID) ?? true
+            guard !isProtected else { continue }
+          }
+          let cleared = await transactionExecutor.clearPendingTiming(
+            for: rowID, expectedAttemptID: pending.expectedAttemptID, skipIfInFlight: true,
+            onlyIfStale: true)
+          if cleared {
+            removePendingTiming(for: rowID, expectedAttemptID: pending.expectedAttemptID)
+            markTimingSettled(for: rowID)
+          }
+        }
+      } catch {
+        Task {
+          await AppLogger.shared.log(
+            "timing sidecar retry failed id=\(rowID) error=\(type(of: error))",
+            level: .info, category: "TranscriptCoordinator")
+        }
+      }
+    }
+  }
+
+  private func retryAllPendingTimingsInCommand() async {
+    for pendingID in Array(pendingTimingSettlements.keys) {
+      await retryPendingTimingInCommand(for: pendingID)
+    }
+  }
+
+  private func retryOtherPendingTimingsInCommand(excluding skippedID: UUID) async {
+    for pendingID in Array(pendingTimingSettlements.keys) where pendingID != skippedID {
+      await retryPendingTimingInCommand(for: pendingID)
+    }
+  }
+
+  /// Whether `rowID` currently has a `.pending` recovery journal for `expectedAttemptID` on disk (#5044).
+  func hasPendingTimingJournal(for rowID: UUID, attemptID: UUID?) async -> Bool {
+    await transactionExecutor.hasPendingTimingJournal(for: rowID, expectedAttemptID: attemptID)
+  }
+
+  /// Whether `rowID` currently has an unsettled imported timing sidecar awaiting retry (#5044).
+  func hasPendingTimingSettlement(for rowID: UUID) -> Bool {
+    if !startupTimingRecoveryCompleted { return true }
+    return !(pendingTimingSettlements[rowID]?.isEmpty ?? true)
+  }
+
+  /// Retries pending imported timing settlements when `Clean it again`, edits, or History reads
+  /// run after transient storage errors clear (#5044).
+  func retryPendingTimingSettlements(for targetRowID: UUID? = nil) async {
+    await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: true)
+    if let targetRowID {
+      guard !(pendingTimingSettlements[targetRowID]?.isEmpty ?? true) else { return }
+    } else if pendingTimingSettlements.isEmpty {
+      return
+    }
+    await transactionExecutor.admit { [self] in
+      if let targetRowID {
+        await retryPendingTimingInCommand(for: targetRowID)
+      } else {
+        await retryAllPendingTimingsInCommand()
+      }
+    }
+  }
+
+  /// Best-effort durable timing journal backup for meeting retries whose commit receipt had to
+  /// drop optional timing metadata to let transcript text save cleanly (#5044). When
+  /// `holdInFlightLock` is true, keeps an advisory in-flight lock until the row settles or aborts.
+  func journalPendingTiming(
+    _ sidecar: TranscriptTimingSidecar?, forRowID rowID: UUID, expectedAttemptID: UUID?,
+    meetingID: UUID? = nil, holdInFlightLock: Bool = false
+  ) async {
+    await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
+    guard !removedRowIDs.contains(rowID) else { return }
+    let admittedRootIdentity = transactionExecutor.transcriptRootIdentity()
+    let key = PendingTimingLockKey(rowID: rowID, expectedAttemptID: expectedAttemptID)
+    if holdInFlightLock {
+      protectedPendingJournals.insert(key)
+      if heldInFlightJournalLockFDs[key] == nil,
+        let lock = await transactionExecutor.acquireInFlightJournalLock(
+          for: rowID, expectedAttemptID: expectedAttemptID,
+          expectedRootIdentity: admittedRootIdentity)
+      {
+        heldInFlightJournalLockFDs[key] = lock
+      }
+      guard !removedRowIDs.contains(rowID) else {
+        await releasePendingTimingJournalLock(
+          forRowID: rowID, expectedAttemptID: expectedAttemptID)
+        return
+      }
+    }
+    let expectedRootIdentity = heldInFlightJournalLockFDs[key]?.rootIdentity ?? admittedRootIdentity
+    let record = TranscriptTimingStore.PendingTimingRecord(
+      rowID: rowID, expectedAttemptID: expectedAttemptID, sidecar: sidecar, meetingID: meetingID)
+    upsertPendingTiming(
+      PendingImportTiming(
+        sidecar: sidecar, expectedAttemptID: expectedAttemptID, meetingID: meetingID),
+      for: rowID, overwriteExistingAttempt: true)
+    try? await transactionExecutor.savePendingTiming(
+      record, expectedRootIdentity: expectedRootIdentity)
+  }
+
+  /// Releases any in-flight journal protection held for `(rowID, expectedAttemptID)` (#5044).
+  func releasePendingTimingJournalLock(forRowID rowID: UUID, expectedAttemptID: UUID?) async {
+    let key = PendingTimingLockKey(rowID: rowID, expectedAttemptID: expectedAttemptID)
+    protectedPendingJournals.remove(key)
+    if let lock = heldInFlightJournalLockFDs.removeValue(forKey: key) {
+      await transactionExecutor.releaseInFlightJournalLock(
+        lock, for: rowID, expectedAttemptID: expectedAttemptID)
+    }
+  }
+
+  /// Discards an optional pending timing journal and releases its in-flight lock so a fallback
+  /// text-only write can reclaim remaining space under disk exhaustion (#5044).
+  func discardPendingTimingJournal(forRowID rowID: UUID, expectedAttemptID: UUID?) async {
+    removePendingTiming(for: rowID, expectedAttemptID: expectedAttemptID)
+    _ = await transactionExecutor.clearPendingTiming(
+      for: rowID, expectedAttemptID: expectedAttemptID, skipIfInFlight: false)
+    await releasePendingTimingJournalLock(forRowID: rowID, expectedAttemptID: expectedAttemptID)
+  }
+
+  private func releaseAllPendingTimingJournalLocks(forRowID rowID: UUID? = nil) async {
+    let keys = Array(protectedPendingJournals.union(heldInFlightJournalLockFDs.keys))
+    for key in keys where rowID == nil || key.rowID == rowID {
+      await releasePendingTimingJournalLock(
+        forRowID: key.rowID, expectedAttemptID: key.expectedAttemptID)
+    }
+  }
+
+  /// Settles (writes or clears) an imported or meeting timing sidecar in History's serialized
+  /// queue under the shared transcript-root lock (#5044).
+  func settleTimingDurably(
+    _ sidecar: TranscriptTimingSidecar?, forRowID rowID: UUID, expectedAttemptID: UUID?
+  ) async throws {
+    try Task.checkCancellation()
+    _ = try await transactionExecutor.admit { [self, transactionExecutor] in
+      await transactionExecutor.capture {
+        await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
+        _ = try await transactionExecutor.settleTiming(
+          sidecar, forRowID: rowID, expectedAttemptID: expectedAttemptID, durable: true)
+        if expectedAttemptID == nil {
+          let attempts = pendingTimingSettlements[rowID] ?? []
+          for pending in attempts {
+            removePendingTiming(for: rowID, expectedAttemptID: pending.expectedAttemptID)
+            await transactionExecutor.clearPendingTiming(
+              for: rowID, expectedAttemptID: pending.expectedAttemptID)
+          }
+          await releaseAllPendingTimingJournalLocks(forRowID: rowID)
+        } else {
+          removePendingTiming(for: rowID, expectedAttemptID: expectedAttemptID)
+          await transactionExecutor.clearPendingTiming(
+            for: rowID, expectedAttemptID: expectedAttemptID)
+          await releasePendingTimingJournalLock(
+            forRowID: rowID, expectedAttemptID: expectedAttemptID)
+        }
+        await retryOtherPendingTimingsInCommand(excluding: rowID)
+      }
+    }.get()
+    markTimingSettled(for: rowID)
   }
 
   /// One ordinary write, run as the head command: the file work on the storage worker, then
   /// the publication. Update-only when `insertIfAbsent` is false: a row no longer listed is
   /// not written and the answer is false.
   private func performWrite(
-    _ transcript: Transcript, insertIfAbsent: Bool, canWrite: (@MainActor () -> Bool)? = nil
-  ) async throws -> Bool {
+    _ transcript: Transcript, insertIfAbsent: Bool,
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,
+    allowContendedDirectoryPin: Bool = false,
+    canWrite: (@MainActor () -> Bool)? = nil
+  ) async throws -> TranscriptStore.Operations.RootCheckedSaveOutcome {
     if !insertIfAbsent, try await rowForCommand(transcript.id) == nil {
-      return false
+      return .staleRoot
     }
-    guard canWrite?() != false else { return false }
-    let proof = try await transactionExecutor.write(transcript)
+    guard canWrite?() != false else { return .staleRoot }
+    let writeOutcome = try await transactionExecutor.write(
+      transcript, expectedRootIdentity: expectedRootIdentity,
+      allowContendedDirectoryPin: allowContendedDirectoryPin)
+    guard case .saved(let versions) = writeOutcome else { return writeOutcome }
     // Stamped with the publication, with no read applied in between, so an in-flight `load()`
     // cannot publish the version it read BEFORE this write.
     diskReconciler.noteWritten(transcript.id)
@@ -683,8 +1120,36 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     } else {
       insertByDate(transcript)
     }
-    publishedImportProofs[transcript.id] = proof
+    publishedImportProofs[transcript.id] = versions
     expiry.startPulseIfNeeded()
+    return writeOutcome
+  }
+
+  /// Re-reads, validates, and atomically replaces a permanent row under the shared
+  /// transcript-root lock so concurrent external instances' edits are never overwritten (#5044).
+  private func performConditionalReplacement(
+    id: UUID,
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?,
+    canWrite: (@Sendable () -> Bool)? = nil,
+    transform: @escaping @Sendable (Transcript) throws -> Transcript?
+  ) async throws -> Bool {
+    guard canWrite?() != false else { return false }
+    guard
+      let (writtenRow, proof) = try await transactionExecutor.replaceRowIfUnchanged(
+        id: id, expectedRootIdentity: expectedRootIdentity, canWrite: canWrite,
+        transform: transform)
+    else { return false }
+    diskReconciler.noteWritten(writtenRow.id)
+    if let existing = transcripts.firstIndex(where: { $0.id == writtenRow.id }) {
+      recordPublishedVersion(writtenRow.id)
+      transcripts[existing] = writtenRow
+    } else {
+      insertByDate(writtenRow)
+    }
+    publishedImportProofs[writtenRow.id] = proof
+    if canWrite?() != false {
+      expiry.startPulseIfNeeded()
+    }
     return true
   }
 
@@ -719,7 +1184,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   )
     async throws -> SpeakerNamingSummary?
   {
-    guard !transactionExecutor.isDurableWriteInFlight(transcript.id) else { throw RowWriteInFlight() }
+    guard !transactionExecutor.isDurableWriteInFlight(transcript.id) else {
+      throw RowWriteInFlight()
+    }
     // Registered at admission and held until its publication or failure, so ordinary writes
     // admitted after it are refused and those admitted before it stay valid.
     transactionExecutor.reserveDurableWrite(transcript.id)
@@ -752,7 +1219,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     // file that cannot be read fails the write rather than writing over it.
     let existing: Transcript?
     if catalogSession != nil {
-      existing = try await transactionExecutor.readHistoryRow(id: incoming.id, now: clock(), includePending: false)
+      existing = try await transactionExecutor.readHistoryRow(
+        id: incoming.id, now: clock(), includePending: false)
     } else if let row = currentRow(id: incoming.id) {
       existing = row
     } else {
@@ -779,21 +1247,38 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// Applies deterministic corrections only to the exact meeting row that was saved.
   func applyMeetingWordCorrections(
     to base: Transcript, text: String, turns: [Turn],
-    canWrite: @escaping @MainActor () -> Bool
+    canWrite: @escaping @MainActor () -> Bool,
+    workerCanWrite: (@Sendable () -> Bool)? = nil
   ) async throws -> Bool {
     guard base.isMeeting, let generation = base.meetingTranscriptGeneration,
-      canWrite(), !transactionExecutor.isDurableWriteInFlight(base.id)
+      canWrite(), !Task.isCancelled, workerCanWrite?() != false,
+      !transactionExecutor.isDurableWriteInFlight(base.id)
     else { return false }
     return try await transactionExecutor.admit { [self] in
       await transactionExecutor.capture {
-        guard canWrite(), let current = try await rowForCommand(base.id),
+        guard canWrite(), !Task.isCancelled, workerCanWrite?() != false,
+          let current = try await rowForCommand(base.id),
           current.meetingTranscriptGeneration == generation
         else { return false }
         let expectedDigest = try await Self.canonicalDigest(base)
         guard try await Self.canonicalDigest(current) == expectedDigest else { return false }
-        return try await performWrite(
-          current.withMeetingWordCorrections(text, turns: turns),
-          insertIfAbsent: false, canWrite: canWrite)
+        guard canWrite(), !Task.isCancelled, workerCanWrite?() != false else { return false }
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        let workerGuard: @Sendable () -> Bool = {
+          !cancelled.withLock { $0 } && (workerCanWrite?() != false)
+        }
+        return try await withTaskCancellationHandler {
+          try await performConditionalReplacement(
+            id: base.id, expectedRootIdentity: nil, canWrite: workerGuard
+          ) { liveRow in
+            guard liveRow.meetingTranscriptGeneration == generation,
+              try Self.canonicalDigestSync(liveRow) == expectedDigest
+            else { return nil }
+            return liveRow.withMeetingWordCorrections(text, turns: turns)
+          }
+        } onCancel: {
+          cancelled.withLock { $0 = true }
+        }
       }
     }.get()
   }
@@ -818,25 +1303,35 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// this actor, and the list is what the user is looking at.
   @discardableResult
   func updateExistingRow(_ transcript: Transcript) async throws -> Bool {
-    guard !transactionExecutor.isDurableWriteInFlight(transcript.id) else { throw RowWriteInFlight() }
+    guard !transactionExecutor.isDurableWriteInFlight(transcript.id) else {
+      throw RowWriteInFlight()
+    }
     try Task.checkCancellation()
     return try await transactionExecutor.admit { [self] in
       await transactionExecutor.capture {
-        // #4075 S1: prepared when it runs. A cleaned update owns its text and provenance; the
-        // speaker fields are whatever earlier commands (a rename, a speaker merge) left.
-        guard let current = try await rowForCommand(transcript.id) else { return false }
-        var candidate = transcript.carryingSpeakerFields(from: current)
-        if current.isImported {
-          // #3147 PR3: a write from an older transcription of this import (its text replaced
-          // since by Transcribe again with) is refused, even when the text matches; and the
-          // row's current source link stands, whatever link the caller's copy carried. So does
-          // its title: a rename while the cleanup ran is newer than the caller's copy (#4611).
-          guard candidate.importAttemptID == current.importAttemptID else { return false }
-          candidate = candidate
-            .renamed(to: current.customTitle ?? "")
-            .withSource(bookmark: current.sourceBookmark, fingerprint: current.sourceFingerprint)
+        if transcript.isImported {
+          await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
         }
-        return try await performWrite(candidate, insertIfAbsent: false)
+        // #4075 S1: prepared when it runs. A cleaned update owns its text and provenance; the
+        // speaker fields, title and source link preserve whatever concurrent commands left.
+        guard (try await rowForCommand(transcript.id)) != nil else { return false }
+        let written = try await performConditionalReplacement(
+          id: transcript.id, expectedRootIdentity: nil
+        ) { liveRow in
+          var candidate = transcript.carryingSpeakerFields(from: liveRow)
+          if liveRow.isImported {
+            guard candidate.importAttemptID == liveRow.importAttemptID else { return nil }
+            candidate =
+              candidate
+              .renamed(to: liveRow.customTitle ?? "")
+              .withSource(bookmark: liveRow.sourceBookmark, fingerprint: liveRow.sourceFingerprint)
+          }
+          return candidate
+        }
+        if written, transcript.isImported {
+          await retryPendingTimingInCommand(for: transcript.id)
+        }
+        return written
       }
     }.get()
   }
@@ -858,21 +1353,20 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
             info.generation == current.meetingTranscriptGeneration
           else { return false }
         }
-        guard let updated = current.keepingHistoryPolish(
-          candidate.text, turns: candidate.turns, provider: candidate.provider,
-          model: candidate.model, egOneSize: candidate.egOneSize)
-        else { return false }
-        return try await performWrite(updated, insertIfAbsent: false)
+        return try await performConditionalReplacement(id: id, expectedRootIdentity: nil) {
+          liveRow in
+          guard liveRow.escapeRecoveredAt == nil, candidate.matches(liveRow) else { return nil }
+          return liveRow.keepingHistoryPolish(
+            candidate.text, turns: candidate.turns, provider: candidate.provider,
+            model: candidate.model, egOneSize: candidate.egOneSize)
+        }
       }
     }.get()
   }
 
   /// The speaker-fields write (#2810 addendum §3 E), and the one future rename write (phase
-  /// 4) will share it. Reads the CURRENT row from `transcripts` at call time — never a value
-  /// captured earlier — so "merge into the latest existing row, never overwrite newer
-  /// names" holds structurally: whichever call runs second reads what the first one left.
-  /// Update-only like `updateExistingRow`, inheriting its "never resurrect a deleted row"
-  /// guard. #4075 S1: one queued command, so the merge reads the row when it runs.
+  /// 4) will share it. Runs inside `replaceRowIfUnchanged`'s shared root lock so concurrent
+  /// external renames or retranscription commits preserve unowned fields (#5044).
   @discardableResult
   func mergeSpeakerFields(
     id: UUID, analysis: TranscriptSpeakerAnalysis, turns: [Turn]?,
@@ -883,19 +1377,20 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     let rename = explicitRename.map { RenamePair(speakerId: $0.speakerId, name: $0.name) }
     return try await transactionExecutor.admit { [self] in
       await transactionExecutor.capture {
-        // #4075 S1: read when this command runs, so it merges into what earlier commands left.
         if let rename {
-          // A rename changes the named speaker only, on the row's analysis and turns as they
-          // are now; the caller's copies may be older than an earlier queued write.
-          switch try await preparedRename(id: id, rename) {
+          switch try await performExplicitSpeakerRename(id: id, rename: rename) {
           case .removed: return false
           case .notRenamable: throw RenameNotSupported()
-          case .row(let renamed): return try await performWrite(renamed, insertIfAbsent: false)
+          case .saved: return true
           }
         }
-        guard let existing = try await rowForCommand(id) else { return false }
-        let merged = existing.mergingSpeakerFields(analysis: analysis, turns: turns)
-        return try await performWrite(merged, insertIfAbsent: false)
+        guard (try await rowForCommand(id)) != nil else { return false }
+        let written = try await performConditionalReplacement(id: id, expectedRootIdentity: nil) {
+          liveRow in
+          liveRow.mergingSpeakerFields(analysis: analysis, turns: turns)
+        }
+        if written { await retryPendingTimingInCommand(for: id) }
+        return written
       }
     }.get()
   }
@@ -903,20 +1398,30 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// Thrown by a rename of a row that is still listed but no longer has speakers to rename.
   struct RenameNotSupported: Error {}
 
-  private enum PreparedRename {
-    case row(Transcript)
+  private enum ExplicitRenameStatus {
+    case saved
     case removed
     case notRenamable
   }
 
-  /// The one preparation both renames share, run inside the rename's command.
-  private func preparedRename(id: UUID, _ rename: RenamePair) async throws -> PreparedRename {
-    guard let current = try await rowForCommand(id) else { return .removed }
-    guard current.turns != nil, let analysis = current.speakerAnalysis else { return .notRenamable }
-    return .row(
-      current.mergingSpeakerFields(
-        analysis: analysis, turns: current.turns,
-        explicitRename: (rename.speakerId, rename.name)))
+  /// The one locked explicit-speaker rename shared by `mergeSpeakerFields` and `renameSpeaker`.
+  private func performExplicitSpeakerRename(
+    id: UUID, rename: RenamePair
+  ) async throws -> ExplicitRenameStatus {
+    guard (try await rowForCommand(id)) != nil else { return .removed }
+    let notRenamable = OSAllocatedUnfairLock(initialState: false)
+    let saved = try await performConditionalReplacement(id: id, expectedRootIdentity: nil) {
+      liveRow in
+      guard liveRow.turns != nil, let analysis = liveRow.speakerAnalysis else {
+        notRenamable.withLock { $0 = true }
+        return nil
+      }
+      return liveRow.mergingSpeakerFields(
+        analysis: analysis, turns: liveRow.turns,
+        explicitRename: (rename.speakerId, rename.name))
+    }
+    if notRenamable.withLock({ $0 }) { return .notRenamable }
+    return saved ? .saved : .removed
   }
 
   /// A rename's speaker and name, as one Sendable value.
@@ -951,8 +1456,11 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     guard !removedRowIDs.contains(id) else { return nil }
     let source = catalogSession.stableSourceRevision
     if let live, HistoryRowVisibility.isVisible(live, at: clock()),
-      (source != nil && liveRowVersions[id] == source) || stillCurrent(id, proof: publishedImportProofs[id])
-    { return live }
+      (source != nil && liveRowVersions[id] == source)
+        || stillCurrent(id, proof: publishedImportProofs[id])
+    {
+      return live
+    }
     // Reading the entry's row subscribes a view to this row's entry only (#4586 H2).
     let entry = detailCache.entry(id)
     guard let detail = entry.row, HistoryRowVisibility.isVisible(detail, at: clock()),
@@ -966,15 +1474,81 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     return (try? readCatalogProof(id)) == proof
   }
 
+  enum VerifiedRowLoadResult: Sendable {
+    case loaded(HistoryTransactionExecutor.VerifiedHistoryRowWithTiming)
+    case missing
+    case changedOrUnreadable
+  }
+
+  func verifiedRowWithTiming(id: UUID) async
+    -> HistoryTransactionExecutor.VerifiedHistoryRowWithTiming?
+  {
+    await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: true)
+    guard !removedRowIDs.contains(id) else { return nil }
+    if !(pendingTimingSettlements[id]?.isEmpty ?? true) {
+      await retryPendingTimingSettlements(for: id)
+      guard !removedRowIDs.contains(id) else { return nil }
+    }
+    return try? await transactionExecutor.readVerifiedHistoryRowWithTiming(id: id, now: clock())
+  }
+
+  func loadVerifiedRowWithTiming(id: UUID) async -> VerifiedRowLoadResult {
+    await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: true)
+    guard !removedRowIDs.contains(id) else { return .missing }
+    if !(pendingTimingSettlements[id]?.isEmpty ?? true) {
+      await retryPendingTimingSettlements(for: id)
+      guard !removedRowIDs.contains(id) else { return .missing }
+    }
+    do {
+      if let verified = try await transactionExecutor.readVerifiedHistoryRowWithTiming(
+        id: id, now: clock())
+      {
+        return .loaded(verified)
+      }
+      return .missing
+    } catch {
+      return .changedOrUnreadable
+    }
+  }
+
+  func checkRowAndTimingProof(
+    id: UUID, versions: [HistoryCatalog.SourceVersion],
+    timingProof: TranscriptTimingStore.FileProof
+  ) -> HistoryTransactionExecutor.RowAndTimingProofStatus {
+    guard !removedRowIDs.contains(id) else { return .deleted }
+    return transactionExecutor.checkRowAndTimingProof(
+      id: id, versions: versions, timingProof: timingProof)
+  }
+
+  func verifyRowAndTimingProof(
+    id: UUID, versions: [HistoryCatalog.SourceVersion],
+    timingProof: TranscriptTimingStore.FileProof
+  ) -> Bool {
+    guard !removedRowIDs.contains(id) else { return false }
+    return transactionExecutor.verifyRowAndTimingProof(
+      id: id, versions: versions, timingProof: timingProof)
+  }
+
+  /// Reads the live `.timings/<id>.json` file proof off-main so UI menus can detect external
+  /// sidecar writes that did not modify the row JSON itself (#5044).
+  func currentTimingFileProof(for id: UUID) async -> TranscriptTimingStore.FileProof {
+    guard !removedRowIDs.contains(id) else { return .absent }
+    return await transactionExecutor.timingFileProof(for: id)
+  }
+
   /// Synchronous delivery entry points verify only the few source attributes of a single
   /// payload before using it. A miss remains a refusal, never an unsaved-live snapshot.
   func verifiedRowForDelivery(id: UUID, fetchIfNeeded: Bool = false) -> Transcript? {
     guard catalogSession != nil else { return currentRow(id: id) }
     guard !removedRowIDs.contains(id), let expected = try? readCatalogProof(id),
-      expected.contains(where: { !$0.fingerprint.isEmpty }) else { return nil }
+      expected.contains(where: { !$0.fingerprint.isEmpty })
+    else { return nil }
     let entry = detailCache.entry(id)
     if entry.proof == expected, let row = entry.row,
-      HistoryRowVisibility.isVisible(row, at: clock()) { return row }
+      HistoryRowVisibility.isVisible(row, at: clock())
+    {
+      return row
+    }
     guard fetchIfNeeded else { return nil }
     return try? readSavedHistoryRow(id, clock())
   }
@@ -1004,16 +1578,14 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     // rename changes the named speaker only, on whatever earlier commands left.
     let rename = RenamePair(speakerId: speakerId, name: name)
     let outcome = await transactionExecutor.admit { [self] () async -> RenameOutcome in
-      guard let prepared = try? await preparedRename(id: transcriptID, rename) else { return .failed }
-      switch prepared {
-      case .removed: return .removed
-      case .notRenamable: return .notRenamable
-      case .row(let renamed):
-        do {
-          return try await performWrite(renamed, insertIfAbsent: false) ? .saved : .removed
-        } catch {
-          return .failed
+      do {
+        switch try await performExplicitSpeakerRename(id: transcriptID, rename: rename) {
+        case .removed: return .removed
+        case .notRenamable: return .notRenamable
+        case .saved: return .saved
         }
+      } catch {
+        return .failed
       }
     }
     switch outcome {
@@ -1057,7 +1629,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     guard displayedTurnIDs.insert(id).inserted else { return }
     emitTurnsDisplayedTelemetry()
   }
-
 
   /// The rows that name this meeting (normally one; an orphan's when its record is gone).
   func rowIDs(ofMeeting meetingID: UUID) -> [UUID] {
@@ -1159,9 +1730,15 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
         let change = HistoryPreferenceChange(
           rowID: rowID, before: current.preferredVersion, after: version)
         guard change.before != version else { return change }
-        guard try await performWrite(current.preferring(version), insertIfAbsent: false) else {
-          return nil
+        let atNow = clock()
+        let saved = try await performConditionalReplacement(id: rowID, expectedRootIdentity: nil) {
+          liveRow in
+          guard !liveRow.isImported, !liveRow.isMeeting, liveRow.escapeRecoveredAt == nil,
+            HistoryRowVisibility.isVisible(liveRow, at: atNow)
+          else { return nil }
+          return liveRow.preferring(version)
         }
+        guard saved else { return nil }
         return change
       }
     }.get()
@@ -1176,12 +1753,21 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     try Task.checkCancellation()
     return try await transactionExecutor.admit { [self] in
       await transactionExecutor.capture { () async throws -> Bool in
-        guard let current = try await rowForCommand(change.rowID), acceptsHistoryPreference(current),
+        guard let current = try await rowForCommand(change.rowID),
+          acceptsHistoryPreference(current),
           current.preferredVersion == change.after
         else { return false }
         guard change.before != change.after else { return true }
-        return try await performWrite(
-          current.preferring(change.before), insertIfAbsent: false)
+        let atNow = clock()
+        return try await performConditionalReplacement(id: change.rowID, expectedRootIdentity: nil)
+        {
+          liveRow in
+          guard !liveRow.isImported, !liveRow.isMeeting, liveRow.escapeRecoveredAt == nil,
+            HistoryRowVisibility.isVisible(liveRow, at: atNow),
+            liveRow.preferredVersion == change.after
+          else { return nil }
+          return liveRow.preferring(change.before)
+        }
       }
     }.get()
   }
@@ -1235,6 +1821,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   private func removeRowReporting(_ id: UUID) async -> HistoryDeleteOutcome {
     guard !Task.isCancelled else { return .failed }
     return await transactionExecutor.admit { [self] in
+      await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
       do {
         let result = try await performRemovalWithCleanup(id)
         if result.removal == .removed { onRowDeleted?(id) }
@@ -1290,8 +1877,13 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
         guard let existing = try await rowForCommand(id), existing.isImported,
           existing.importAttemptID == expectedAttemptID
         else { return false }
-        let merged = existing.mergingSpeakerFields(analysis: analysis, turns: turns)
-        return try await performWrite(merged, insertIfAbsent: false)
+        let written = try await performConditionalReplacement(id: id, expectedRootIdentity: nil) {
+          liveRow in
+          guard liveRow.isImported, liveRow.importAttemptID == expectedAttemptID else { return nil }
+          return liveRow.mergingSpeakerFields(analysis: analysis, turns: turns)
+        }
+        if written { await retryPendingTimingInCommand(for: id) }
+        return written
       }
     }.get()
   }
@@ -1318,15 +1910,35 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
           guard confirmedLegacy else { return false }
         }
         onImportedContentWillChange?(rowID)
-        return try await performWrite(
-          current.withSource(bookmark: bookmark, fingerprint: fingerprint ?? current.sourceFingerprint),
-          insertIfAbsent: false)
+        let written = try await performConditionalReplacement(id: rowID, expectedRootIdentity: nil)
+        {
+          liveRow in
+          guard liveRow.isImported, ImportedSourceReference(liveRow) == expected else { return nil }
+          if let stored = liveRow.sourceFingerprint {
+            guard fingerprint == stored else { return nil }
+          } else {
+            guard confirmedLegacy else { return nil }
+          }
+          return liveRow.withSource(
+            bookmark: bookmark, fingerprint: fingerprint ?? liveRow.sourceFingerprint)
+        }
+        if written { await retryPendingTimingInCommand(for: rowID) }
+        return written
       }
     }.get()
   }
 
   /// The newest replacement ticket per row; a commit with any other ticket is stale.
-  private var replacementTickets: [UUID: UUID] = [:]
+  @ObservationIgnored private let replacementTickets = OSAllocatedUnfairLock<[UUID: UUID]>(
+    initialState: [:])
+
+  private func replacementTicket(for rowID: UUID) -> UUID? {
+    replacementTickets.withLock { $0[rowID] }
+  }
+
+  private func setReplacementTicket(_ ticket: UUID?, for rowID: UUID) {
+    replacementTickets.withLock { $0[rowID] = ticket }
+  }
 
   /// Starts Transcribe again with for import `rowID` (after the user confirmed): records the
   /// row's current state so the commit can refuse if anything changed. Nil when the row is
@@ -1338,9 +1950,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
         guard let current = try await rowForCommand(rowID), current.isImported else { return nil }
         // Reserved before the digest (Codex PR3 r2): a Cancel while it is computed wins.
         let requestID = UUID()
-        replacementTickets[rowID] = requestID
+        setReplacementTicket(requestID, for: rowID)
         let digest = try await rowDigest(current)
-        guard replacementTickets[rowID] == requestID else { return nil }
+        guard replacementTicket(for: rowID) == requestID else { return nil }
         return ImportedReplacementTicket(
           rowID: rowID, requestID: requestID, attemptID: UUID(), expectedRowDigest: digest,
           source: ImportedSourceReference(current))
@@ -1353,7 +1965,10 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// minting `ticket.attemptID`. False when the ticket is stale, the row is gone, or its stored
   /// state or source changed since the ticket. Stops the row's players first.
   @discardableResult
-  func commitImportedReplacement(_ result: Transcript, ticket: ImportedReplacementTicket)
+  func commitImportedReplacement(
+    _ result: Transcript, timingSidecar: TranscriptTimingSidecar? = nil,
+    ticket: ImportedReplacementTicket
+  )
     async throws -> Bool
   {
     guard !transactionExecutor.isDurableWriteInFlight(ticket.rowID) else {
@@ -1362,27 +1977,132 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     try Task.checkCancellation()
     return try await transactionExecutor.admit { [self] in
       await transactionExecutor.capture { () async throws -> Bool in
-        guard replacementTickets[ticket.rowID] == ticket.requestID,
+        await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
+        guard replacementTicket(for: ticket.rowID) == ticket.requestID,
           let current = try await rowForCommand(ticket.rowID), current.isImported,
           ImportedSourceReference(current) == ticket.source
         else { return false }
         let digest = try await rowDigest(current)
         // Checked again after the digest's await: a Cancel during it wins (Codex PR3 r2).
         guard digest == ticket.expectedRowDigest,
-          replacementTickets[ticket.rowID] == ticket.requestID
+          replacementTicket(for: ticket.rowID) == ticket.requestID
         else { return false }
+        let boundSidecar = timingSidecar?.withAttemptID(ticket.attemptID)
+        let hasTracked = !(pendingTimingSettlements[ticket.rowID]?.isEmpty ?? true)
+        let hasOnDisk =
+          hasTracked
+          ? true : await transactionExecutor.hasAnyRowTimingFile(for: ticket.rowID)
+        guard replacementTicket(for: ticket.rowID) == ticket.requestID else { return false }
+        let shouldJournalBeforeWrite = boundSidecar != nil || hasTracked || hasOnDisk
+        let journalRecord = TranscriptTimingStore.PendingTimingRecord(
+          rowID: ticket.rowID, expectedAttemptID: ticket.attemptID, sidecar: boundSidecar)
+        let admittedRootIdentity = transactionExecutor.transcriptRootIdentity()
+        var inFlightLock: TranscriptTimingStore.InFlightJournalLock?
+        if shouldJournalBeforeWrite {
+          inFlightLock = await transactionExecutor.acquireInFlightJournalLock(
+            for: ticket.rowID, expectedAttemptID: ticket.attemptID,
+            expectedRootIdentity: admittedRootIdentity)
+          if inFlightLock != nil || admittedRootIdentity == nil {
+            try? await transactionExecutor.savePendingTiming(
+              journalRecord,
+              expectedRootIdentity: inFlightLock?.rootIdentity ?? admittedRootIdentity)
+          }
+        } else {
+          inFlightLock = nil
+        }
+        let journalRootIdentity = inFlightLock?.rootIdentity ?? admittedRootIdentity
+        guard replacementTicket(for: ticket.rowID) == ticket.requestID else {
+          if shouldJournalBeforeWrite {
+            _ = await transactionExecutor.clearPendingTiming(
+              for: ticket.rowID, expectedAttemptID: ticket.attemptID, skipIfInFlight: false)
+          }
+          await transactionExecutor.releaseInFlightJournalLock(
+            inFlightLock, for: ticket.rowID, expectedAttemptID: ticket.attemptID)
+          return false
+        }
         onImportedContentWillChange?(ticket.rowID)
-        let replaced = current.replacingImportedContent(from: result, attemptID: ticket.attemptID)
-        let written = try await performWrite(replaced, insertIfAbsent: false)
-        if written { replacementTickets[ticket.rowID] = nil }
-        return written
+        let expectedSource = ticket.source
+        let expectedDigest = ticket.expectedRowDigest
+        let attemptID = ticket.attemptID
+        let ticketsLock = replacementTickets
+        let lockedRowID = ticket.rowID
+        let lockedRequestID = ticket.requestID
+        let isTicketValid: @Sendable () -> Bool = {
+          ticketsLock.withLock { $0[lockedRowID] == lockedRequestID }
+        }
+        let buildReplacement: @Sendable (Transcript) throws -> Transcript? = { liveRow in
+          guard liveRow.isImported,
+            ImportedSourceReference(liveRow) == expectedSource,
+            try Self.canonicalDigestSync(liveRow.renamed(to: "")) == expectedDigest
+          else { return nil }
+          return liveRow.replacingImportedContent(from: result, attemptID: attemptID)
+        }
+        let written: Bool
+        do {
+          written = try await performConditionalReplacement(
+            id: ticket.rowID,
+            expectedRootIdentity: journalRootIdentity,
+            canWrite: isTicketValid,
+            transform: buildReplacement)
+        } catch {
+          if shouldJournalBeforeWrite {
+            _ = await transactionExecutor.clearPendingTiming(
+              for: ticket.rowID, expectedAttemptID: ticket.attemptID, skipIfInFlight: false)
+          }
+          await transactionExecutor.releaseInFlightJournalLock(
+            inFlightLock, for: ticket.rowID, expectedAttemptID: ticket.attemptID)
+          inFlightLock = nil
+          if shouldJournalBeforeWrite && TranscriptTimingStore.isOutOfSpaceError(error) {
+            written = try await performConditionalReplacement(
+              id: ticket.rowID,
+              expectedRootIdentity: journalRootIdentity,
+              canWrite: isTicketValid,
+              transform: buildReplacement)
+          } else {
+            throw error
+          }
+        }
+        guard written else {
+          if shouldJournalBeforeWrite {
+            _ = await transactionExecutor.clearPendingTiming(
+              for: ticket.rowID, expectedAttemptID: ticket.attemptID, skipIfInFlight: false)
+          }
+          await transactionExecutor.releaseInFlightJournalLock(
+            inFlightLock, for: ticket.rowID, expectedAttemptID: ticket.attemptID)
+          return false
+        }
+        do {
+          _ = try await transactionExecutor.settleTiming(
+            boundSidecar, forRowID: ticket.rowID,
+            expectedAttemptID: ticket.attemptID, durable: true)
+          removePendingTiming(for: ticket.rowID, expectedAttemptID: ticket.attemptID)
+          _ = await transactionExecutor.clearPendingTiming(
+            for: ticket.rowID, expectedAttemptID: ticket.attemptID, skipIfInFlight: false)
+          markTimingSettled(for: ticket.rowID)
+          await retryAllPendingTimingsInCommand()
+        } catch {
+          upsertPendingTiming(
+            PendingImportTiming(sidecar: boundSidecar, expectedAttemptID: ticket.attemptID),
+            for: ticket.rowID, overwriteExistingAttempt: true)
+          try? await transactionExecutor.savePendingTiming(
+            journalRecord, expectedRootIdentity: journalRootIdentity)
+          Task {
+            await AppLogger.shared.log(
+              "timing sidecar replace failed id=\(ticket.rowID) error=\(type(of: error))",
+              level: .info, category: "TranscriptCoordinator")
+          }
+        }
+        await transactionExecutor.releaseInFlightJournalLock(
+          inFlightLock, for: ticket.rowID, expectedAttemptID: ticket.attemptID)
+        setReplacementTicket(nil, for: ticket.rowID)
+        return true
       }
     }.get()
   }
 
   /// Makes any outstanding replacement ticket for `rowID` stale (Cancel, deletion).
   func invalidateImportedReplacement(for rowID: UUID) {
-    replacementTickets[rowID] = nil
+    setReplacementTicket(nil, for: rowID)
   }
 
   /// Called inside the command, before an import's content or source changes or the row is
@@ -1407,8 +2127,12 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     guard !transactionExecutor.isDurableWriteInFlight(id), !Task.isCancelled else { return false }
     return await transactionExecutor.admit { [self] () async -> Bool in
       do {
-        guard let current = try await rowForCommand(id), current.isImported else { return false }
-        return try await performWrite(current.renamed(to: title), insertIfAbsent: false)
+        guard (try await rowForCommand(id))?.isImported == true else { return false }
+        return try await performConditionalReplacement(id: id, expectedRootIdentity: nil) {
+          liveRow in
+          guard liveRow.isImported else { return nil }
+          return liveRow.renamed(to: title)
+        }
       } catch {
         return false
       }
@@ -1420,14 +2144,18 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     @ObservationIgnored var rowDigestWillRunForTesting: (@MainActor () async -> Void)?
   #endif
 
+  private nonisolated static func canonicalDigestSync(_ row: Transcript) throws -> String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    encoder.dateEncodingStrategy = .millisecondsSince1970
+    let data = try encoder.encode(row)
+    return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+  }
+
   /// Its encoded JSON with sorted keys, hashed off the main actor.
   private static func canonicalDigest(_ row: Transcript) async throws -> String {
     try await Task.detached(priority: .userInitiated) {
-      let encoder = JSONEncoder()
-      encoder.outputFormatting = [.sortedKeys]
-      encoder.dateEncodingStrategy = .millisecondsSince1970
-      let data = try encoder.encode(row)
-      return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+      try canonicalDigestSync(row)
     }.value
   }
 
@@ -1438,6 +2166,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     // #4075 S1: the announcement and the failure are handled inside the command, before the
     // next command prepares, so a queued re-insertion cannot run ahead of them.
     await transactionExecutor.admit { [self] in
+      await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
       do {
         if try await performRemoval(id) == .removed { onRowDeleted?(id) }
       } catch {
@@ -1471,7 +2200,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// (#4609): read from disk when no payload is cached, so an older card never needs a hydrated
   /// detail. Nil when the row is gone, changed out from under History, or not visible.
   func liveHistoryRow(id: UUID) -> Transcript? {
-    guard let row = verifiedRowForDelivery(id: id, fetchIfNeeded: true), HistoryRowVisibility.isVisible(row, at: clock())
+    guard let row = verifiedRowForDelivery(id: id, fetchIfNeeded: true),
+      HistoryRowVisibility.isVisible(row, at: clock())
     else { return nil }
     return row
   }
@@ -1503,7 +2233,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     // removed was deleted: both are refused. A dictation History never held (the live pane's
     // copy when its save failed) keeps the text it showed.
     guard catalogSession == nil, transcript.escapeRecoveredAt == nil,
-      !removedRowIDs.contains(transcript.id) else {
+      !removedRowIDs.contains(transcript.id)
+    else {
       return nil
     }
     return transcript.displayText
@@ -1526,7 +2257,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     let now = Date()
     let newest = transcripts.first { Self.isReusableDictation($0, at: now) }
       .flatMap { verifiedRowForDelivery(id: $0.id) }
-    let saved = catalogSession?.status == .ready
+    let saved =
+      catalogSession?.status == .ready
       ? catalogSession?.latestDictation.flatMap { verifiedRowForDelivery(id: $0) } : nil
     let row = [newest, saved].compactMap { $0 }.filter { Self.isReusableDictation($0, at: now) }
       .max { $0.createdAt < $1.createdAt }
@@ -1647,7 +2379,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     // #4075 S1: the press time, for the kept event's age; eligibility is judged when the
     // command runs.
     let pressedAt = now()
-    await transactionExecutor.admit { [self] in await performKeep(transcript, pressedAt: pressedAt) }
+    await transactionExecutor.admit { [self] in await performKeep(transcript, pressedAt: pressedAt)
+    }
   }
 
   private func performKeep(_ transcript: Transcript, pressedAt: Date) async {
@@ -1716,7 +2449,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     }
   }
 
-
   /// The coordinator's clock for Keep, so a test can tell the press from the execution.
   private func now() -> Date {
     #if DEBUG
@@ -1750,7 +2482,10 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   func removeRow(id: UUID) async throws {
     try Task.checkCancellation()
     _ = try await transactionExecutor.admit { [self] in
-      await transactionExecutor.capture { try await performRemoval(id) }
+      await transactionExecutor.capture {
+        await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
+        return try await performRemoval(id)
+      }
     }.get()
   }
 
@@ -1776,8 +2511,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     // #3147 PR3: an import's players stop and its pending Transcribe again goes stale first.
     if known?.isImported == true {
       onImportedContentWillChange?(id)
-      replacementTickets[id] = nil
+      setReplacementTicket(nil, for: id)
     }
+    await releaseAllPendingTimingJournalLocks(forRowID: id)
     let existed = try await transactionExecutor.remove(id: id)
     // #3147: a dictation's recording goes with it, also when the text was already gone (a
     // leftover). A failure is reported, never hidden behind the text's removal; launch
@@ -1788,6 +2524,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     liveRowVersions[id] = nil
     publishedImportProofs[id] = nil
     detailCache.clear(id)
+    pendingTimingSettlements.removeValue(forKey: id)
     removedRowIDs.insert(id)
     meetingPresenter.setShowEcho(false, rowID: id)
     expiry.refreshDiskStateThenStopIfIdle()
@@ -1800,6 +2537,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     // command: History's queue stays held while the meeting marks are awaited (#4102), so later
     // saves, removals and a second Delete All wait behind it, while the main actor keeps running.
     await transactionExecutor.admit { [self] in
+      await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
       await performDeleteAll(confirmedSource: confirmedSource)
     }
   }
@@ -1811,7 +2549,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       guard catalogSession.status == .ready, let source = catalogSession.stableSourceRevision,
         source == confirmedSource,
         let saved = try? await transactionExecutor.allRowsForGlobalDeletion(),
-        source == catalogSession.stableSourceRevision else {
+        source == catalogSession.stableSourceRevision
+      else {
         actionFailure = .deleteAll
         return
       }
@@ -1836,7 +2575,8 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     }
     // #3147 PR3: every import's players stop and pending Transcribe again runs go stale first.
     for row in allRows where row.isImported { onImportedContentWillChange?(row.id) }
-    replacementTickets.removeAll()
+    replacementTickets.withLock { $0.removeAll() }
+    await releaseAllPendingTimingJournalLocks()
     do {
       try transactionExecutor.deleteAll()
       // #3147: every recording goes with the rows. A failure is reported as a failed Delete All
@@ -1856,6 +2596,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       liveRowVersions.removeAll()
       publishedImportProofs.removeAll()
       detailCache.clearAll()
+      pendingTimingSettlements.removeAll()
       removedRowIDs.formUnion(removedIDs)
       meetingPresenter.clearEcho()
       // The same announcement `delete(_:)` makes, per row, after the list is already empty
@@ -1893,7 +2634,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   }
 
   // MARK: - Escape Recovery expiry pulse (#2087)
-
 
   /// `HistoryExpiryPulseWriter`: what the pulse reads and runs on this writer's held rows.
   func pendingPulseHasWork() -> Bool {

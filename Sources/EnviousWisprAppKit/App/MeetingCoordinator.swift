@@ -354,6 +354,27 @@ final class MeetingCoordinator {
       @MainActor (Transcript, SpeakerNamingPass?) async throws -> (
         row: Transcript, naming: SpeakerNamingSummary?
       )
+    /// Settles (writes or removes) a meeting's `.timings/<rowID>.json` sidecar inside History's
+    /// serialized queue under the shared transcript-root lock (#5044).
+    var settleTranscriptTiming:
+      @MainActor (UUID, UUID?, TranscriptTimingSidecar?) async throws -> Void = { _, _, _ in }
+    /// Best-effort durable timing journal fallback when a commit receipt drops timing so text can
+    /// save under tight disk pressure (#5044).
+    var savePendingTranscriptTiming:
+      @MainActor (UUID, UUID, UUID?, TranscriptTimingSidecar?) async -> Void = { _, _, _, _ in }
+    /// Releases the in-flight journal lock once a meeting commit finishes publishing or aborts (#5044).
+    var releasePendingTranscriptTimingLock:
+      @MainActor (UUID, UUID?) async -> Void = { _, _ in }
+    /// Discards an optional pending timing journal and lock so text-only commit fallback can reclaim
+    /// every remaining byte under out-of-space pressure (#5044).
+    var discardPendingTranscriptTiming:
+      @MainActor (UUID, UUID?) async -> Void = { _, _ in }
+    /// Reports whether a `.pending` timing recovery journal for `(rowID, attemptID)` already exists
+    /// on disk before this commit writes another copy (#5044).
+    var hasPendingTranscriptTimingJournal: @MainActor (UUID, UUID?) async -> Bool = { _, _ in false }
+    /// Retries any durable pending timing journal for a meeting row whose commit receipt omitted
+    /// candidate timing (#5044).
+    var retryPendingTranscriptTiming: @MainActor (UUID) async -> Void = { _ in }
     var correctTranscript: @MainActor (
       Transcript, WordCorrector.Lookups, @escaping @MainActor () -> Bool,
       @escaping @MainActor (Bool) -> Void
@@ -446,6 +467,17 @@ final class MeetingCoordinator {
     var writeCommitReceipt: @Sendable (MeetingStore, MeetingTranscriptReplacement) throws -> Void =
       {
         try $0.saveTranscriptReplacement($1)
+      }
+    /// Companion timing payload beside `transcript-replacement.json`, written/cleared on
+    /// `MeetingFileWriter`'s queue so low-disk retry can reclaim timing bytes separately (#5044).
+    var writeCommitTiming:
+      @Sendable (MeetingStore, MeetingTranscriptReplacementTiming) throws -> Void = {
+        try $0.saveTranscriptReplacementTiming($1)
+      }
+    /// Previous-generation companion timing write on `MeetingFileWriter`'s queue (#5044).
+    var writeCommitPreviousTiming:
+      @Sendable (MeetingStore, MeetingTranscriptReplacementTiming) throws -> Void = {
+        try $0.saveTranscriptReplacementPreviousTiming($1)
       }
     /// One `meeting.json` write, run on `MeetingFileWriter`'s queue.
     var writeRecord: @Sendable (MeetingStore, MeetingRecord) throws -> Void = { try $0.save($1) }
@@ -559,6 +591,7 @@ final class MeetingCoordinator {
   private var queueTask: Task<Void, Never>?
   private var quitting = false
   private var launched = false
+  private var launchReceiptReplayCompleted = true
   private var launchTask: Task<Void, Never>?
   private var needsRestoredMeetingScan = false
   private var committing = false
@@ -571,6 +604,21 @@ final class MeetingCoordinator {
   /// the next launch's reconciliation rather than write a second receipt over it. Observable:
   /// the detail view's Transcribe again follows it.
   private var unresolvedReceipts: Set<UUID> = []
+  private enum PendingTimingSource: Sendable {
+    case sidecar(TranscriptTimingSidecar?)
+    case reloadCompanion(candidateTimingOmitted: Bool)
+  }
+
+  private struct PendingTimingSettlement: Sendable {
+    let rowID: UUID
+    let attemptID: UUID
+    let receiptCandidateGeneration: UUID
+    let source: PendingTimingSource
+  }
+
+  /// Meetings whose durable committed row is published while companion subtitle timing settlement
+  /// is still pending (`transcript-replacement.json` kept for crash recovery until retried) (#5044).
+  private var timingOnlyPendingReceipts: [UUID: PendingTimingSettlement] = [:]
   /// #3973 C2: meetings whose failed ready write is being read back, with the edits waiting.
   @ObservationIgnored private var settlingCommits: [UUID: [CheckedContinuation<Void, Never>]] = [:]
   /// #3973 C2: meetings whose failed ready write could not be read back: whether it landed is
@@ -825,6 +873,36 @@ final class MeetingCoordinator {
   /// The meeting as it is on disk (the last successful write).
   func record(id: UUID) -> MeetingRecord? { records[id] }
 
+  /// True once deletion has been requested on either the live intended record (including an
+  /// in-flight History Delete All mark) or the durable saved record (#5044).
+  func isDeletionRequested(for meetingID: UUID) -> Bool {
+    deleting.contains(meetingID)
+      || live[meetingID]?.deletionRequested == true
+      || records[meetingID]?.deletionRequested == true
+  }
+
+  /// Atomic file proof of `meeting.json` on disk for durable cross-instance deletion checks (#5044).
+  func meetingRecordFileProof(for meetingID: UUID) -> HistoryCatalog.SourceVersion? {
+    try? HistoryCatalog.SourceVersion.read(deps.store.recordURL(for: meetingID))
+  }
+
+  /// Reads and verifies `meeting.json` against its pre-read file proof so stale in-memory
+  /// `MeetingRecord` caches never approve exports after another instance requested deletion (#5044).
+  func verifiedOnDiskMeetingRecord(for meetingID: UUID) -> (
+    record: MeetingRecord?, proof: HistoryCatalog.SourceVersion
+  )? {
+    let url = deps.store.recordURL(for: meetingID)
+    guard let before = try? HistoryCatalog.SourceVersion.read(url) else { return nil }
+    if before.fingerprint.isEmpty {
+      return (nil, before)
+    }
+    guard let loaded = try? deps.store.load(id: meetingID),
+      let after = try? HistoryCatalog.SourceVersion.read(url),
+      after == before
+    else { return nil }
+    return (loaded, after)
+  }
+
   /// What playback may read for this meeting, from the saved record; nil when the meeting is
   /// unknown, keeps no audio, is being deleted, is still recording or saving (its files are
   /// still open), or is held by a timed-out close until the next launch (`closeOwned`). A
@@ -932,6 +1010,7 @@ final class MeetingCoordinator {
   }
 
   private func recoverAtLaunch() async {
+    launchReceiptReplayCompleted = false
     fileWorkInFlight += 1
     let listings: [MeetingStore.Listing]
     do {
@@ -972,6 +1051,7 @@ final class MeetingCoordinator {
     for receipt in committedReceipts where isStillOwned(receipt.meetingID) {
       _ = await publishCommitted(receipt, atLaunch: true)
     }
+    launchReceiptReplayCompleted = true
     // #3973 C2: a meeting whose committed row could not be published keeps its owed summary
     // for the launch that publishes it; resumed now it would find no transcript and drop it.
     let ready = loadedIDs.filter {
@@ -1007,7 +1087,8 @@ final class MeetingCoordinator {
         // Only a pass already processing in the saved snapshot is launch recovery's to resume.
         guard loadedRecord.state == .processing, processing?.meetingID != meetingID,
           isStillOwned(meetingID),
-          record.audioKept, !record.deletionRequested, !unresolvedReceipts.contains(meetingID)
+          record.audioKept, !record.deletionRequested,
+          !hasUnresolvedTranscriptReceipt(meetingID)
         else { continue }
         if record.didUseAutomaticFinalPassRetry == true {
           record.state = .failed
@@ -1081,11 +1162,51 @@ final class MeetingCoordinator {
           unresolvedReceipts.insert(meetingID)
           committed.append(receipt)
         } else {
-          do {
-            try await writer.run { try $0.clearTranscriptReplacement(meeting: meetingID) }
-          } catch {
-            deps.log("meeting commit receipt clear failed error=\(type(of: error))")
-            unresolvedReceipts.insert(meetingID)
+          var preservedUnsettledTiming = false
+          if let prevGen = record.committedTranscriptGeneration,
+            receipt.previous?.generation == prevGen
+          {
+            let companionLoad =
+              (try? await writer.run {
+                $0.loadTranscriptReplacementTimingStatus(meeting: meetingID, forGeneration: prevGen)
+              }) ?? .unreadable
+            let companionSidecar: TranscriptTimingSidecar? =
+              if case .sidecar(let loaded) = companionLoad { loaded } else { nil }
+            if let prevTiming = (companionSidecar ?? receipt.previousTimingSidecar)?.withAttemptID(
+              prevGen)
+            {
+              do {
+                try await deps.settleTranscriptTiming(record.transcriptID, prevGen, prevTiming)
+              } catch {
+                preservedUnsettledTiming = true
+                timingOnlyPendingReceipts[meetingID] = PendingTimingSettlement(
+                  rowID: record.transcriptID, attemptID: prevGen,
+                  receiptCandidateGeneration: receipt.candidate.generation,
+                  source: .sidecar(prevTiming))
+                unresolvedReceipts.insert(meetingID)
+                deps.log("meeting previous timing sidecar settle failed error=\(type(of: error))")
+              }
+            } else if case .unreadable = companionLoad, receipt.previousTimingSidecar == nil {
+              preservedUnsettledTiming = true
+              timingOnlyPendingReceipts[meetingID] = PendingTimingSettlement(
+                rowID: record.transcriptID, attemptID: prevGen,
+                receiptCandidateGeneration: receipt.candidate.generation,
+                source: .reloadCompanion(candidateTimingOmitted: true))
+              unresolvedReceipts.insert(meetingID)
+              deps.log(
+                "meeting previous companion timing unreadable at launch; retaining receipt for retry"
+              )
+            }
+          }
+          if !preservedUnsettledTiming {
+            await deps.discardPendingTranscriptTiming(
+              receipt.candidateRow.id, receipt.candidate.generation)
+            do {
+              try await writer.run { try $0.clearTranscriptReplacement(meeting: meetingID) }
+            } catch {
+              deps.log("meeting commit receipt clear failed error=\(type(of: error))")
+              unresolvedReceipts.insert(meetingID)
+            }
           }
         }
       }
@@ -1098,6 +1219,14 @@ final class MeetingCoordinator {
   }
 
   #if DEBUG
+    func waitForLaunchRecoveryForTesting() async {
+      if let launchTask { await launchTask.value }
+    }
+
+    func waitForQueueIdleForTesting() async {
+      while let task = queueTask { await task.value }
+    }
+
     /// The deadline each Delete All mark was given, in order (#4102), so a test can see one
     /// deadline shared by every meeting rather than read the clock.
     @ObservationIgnored private(set) var deleteAllMarkDeadlinesForTesting: [DispatchTime] = []
@@ -1736,8 +1865,8 @@ final class MeetingCoordinator {
             && live[$0.id]?.state == .queued && live[$0.id]?.audioKept == true
             && !removingAudio.contains($0.id)
             // #3973 C2: a receipt this launch could not settle is never written over; the
-            // meeting waits for the next launch.
-            && !unresolvedReceipts.contains($0.id)
+            // meeting waits for the next launch. A timing-only pending receipt never blocks queue retry (#5044).
+            && !hasUnresolvedTranscriptReceipt($0.id)
         })
       else { break }
       attempted.insert(next.id)
@@ -1992,6 +2121,27 @@ final class MeetingCoordinator {
     let previousRow = previousGeneration == nil
       ? nil : try? await deps.durableHistoryRow(finished.transcriptID)
     guard isStillOwned(meetingID) else { return }
+    let timelineEndMs: Int? = finished.recordedDurationMs > 0 ? finished.recordedDurationMs : nil
+    let pendingForPrev: PendingTimingSettlement? =
+      if let prevGen = previousGeneration,
+        let pending = timingOnlyPendingReceipts[meetingID],
+        pending.attemptID == prevGen
+      { pending } else { nil }
+    let previousPendingTiming: TranscriptTimingSidecar? =
+      if let prevGen = previousGeneration,
+        case .sidecar(let rawPrev)? = pendingForPrev?.source
+      {
+        rawPrev?
+          .withAttemptID(prevGen)
+          .clamped(toMediaEndMs: rawPrev?.mediaEndMs ?? timelineEndMs)
+      } else {
+        nil
+      }
+    let hasUnreadablePreviousPendingTiming: Bool =
+      if case .reloadCompanion? = pendingForPrev?.source { true } else { false }
+    let candidateTiming = result.composition.timingSidecar?
+      .withAttemptID(result.resolved.attemptID)
+      .clamped(toMediaEndMs: timelineEndMs)
     let receipt = MeetingTranscriptReplacement(
       meetingID: meetingID,
       previous: previousGeneration.map {
@@ -2003,11 +2153,23 @@ final class MeetingCoordinator {
       candidate: .init(
         generation: result.resolved.attemptID, echoTurnIDs: result.composition.echoTurnIDs,
         speakerOutcomes: result.speakerOutcomes),
-      candidateRow: Self.transcript(for: finished, result: result))
-    do {
-      try await writer.run { [write = deps.writeCommitReceipt] in try write($0, receipt) }
-    } catch {
-      deps.log("meeting commit receipt save failed error=\(type(of: error))")
+      candidateRow: Self.transcript(for: finished, result: result),
+      candidateTimingSidecar: nil,
+      candidateTimingOmitted: candidateTiming != nil,
+      previousTimingSidecar: nil)
+    var protectedTimingLocks: [(rowID: UUID, attemptID: UUID)] = []
+    func releaseProtectedTimingLocks() async {
+      guard !protectedTimingLocks.isEmpty else { return }
+      let locks = protectedTimingLocks
+      protectedTimingLocks.removeAll()
+      for entry in locks {
+        await deps.releasePendingTranscriptTimingLock(entry.rowID, entry.attemptID)
+      }
+    }
+
+    func failCommit(loggedError: any Error) async {
+      await releaseProtectedTimingLocks()
+      deps.log("meeting commit receipt save failed error=\(type(of: loggedError))")
       // Read again: a deletion mark or a rename during the save stays.
       guard isStillOwned(meetingID), var failed = live[meetingID] else { return }
       failed.state = .failed
@@ -2018,8 +2180,131 @@ final class MeetingCoordinator {
           gapCount: result.failedPieces + MeetingDamagedAudio.markerCount(missingAudio),
           processingSeconds: Date().timeIntervalSince(started))
       }
+    }
+
+    do {
+      try await writer.run { [write = deps.writeCommitReceipt] in try write($0, receipt) }
+    } catch {
+      await failCommit(loggedError: error)
       return
     }
+
+    var canOverwritePrimaryCompanion = true
+    var prevHadOriginalPendingJournal = false
+    var prevHadPrimaryForPrev = false
+    var prevHadPreviousFile = false
+    var prevHadGenArchiveForPrev = false
+    var wrotePreviousCompanionThisPass = false
+    var wrotePreviousJournalThisPass = false
+    if let prevGen = previousGeneration, let prevTiming = previousPendingTiming {
+      prevHadOriginalPendingJournal = await deps.hasPendingTranscriptTimingJournal(
+        finished.transcriptID, prevGen)
+      guard isStillOwned(meetingID) else {
+        await releaseProtectedTimingLocks()
+        return
+      }
+      let prevDiskCopies = try? await writer.run { store -> (Bool, Bool, Bool) in
+        let primaryMatchesPrev =
+          store.loadTranscriptReplacementTiming(meeting: meetingID)?.timing(forGeneration: prevGen)
+          != nil
+        let prevFileExists = FileManager.default.fileExists(
+          atPath: store.transcriptReplacementPreviousTimingURL(for: meetingID).path)
+        let genArchiveExists = FileManager.default.fileExists(
+          atPath: store.transcriptReplacementTimingURL(for: meetingID, generation: prevGen).path)
+        return (primaryMatchesPrev, prevFileExists, genArchiveExists)
+      }
+      prevHadPrimaryForPrev = prevDiskCopies?.0 ?? false
+      prevHadPreviousFile = prevDiskCopies?.1 ?? false
+      prevHadGenArchiveForPrev = prevDiskCopies?.2 ?? false
+
+      let prevCompanion = MeetingTranscriptReplacementTiming(
+        meetingID: meetingID,
+        candidateGeneration: prevGen,
+        candidateTimingSidecar: prevTiming,
+        previousGeneration: prevGen,
+        previousTimingSidecar: prevTiming)
+      do {
+        try await writer.run { [write = deps.writeCommitPreviousTiming] in try write($0, prevCompanion) }
+        wrotePreviousCompanionThisPass = !prevHadPreviousFile
+      } catch {
+        deps.log(
+          "meeting previous companion timing write failed; falling back to journal error=\(type(of: error))"
+        )
+        await deps.savePendingTranscriptTiming(
+          meetingID, finished.transcriptID, prevGen, prevTiming)
+        protectedTimingLocks.append((finished.transcriptID, prevGen))
+        guard isStillOwned(meetingID) else {
+          await releaseProtectedTimingLocks()
+          return
+        }
+        if !prevHadOriginalPendingJournal {
+          wrotePreviousJournalThisPass = await deps.hasPendingTranscriptTimingJournal(
+            finished.transcriptID, prevGen)
+        }
+        let hasConfirmedBackupOffPrimary =
+          prevHadPreviousFile || prevHadGenArchiveForPrev || prevHadOriginalPendingJournal
+          || wrotePreviousJournalThisPass
+        if prevHadPrimaryForPrev && !hasConfirmedBackupOffPrimary {
+          canOverwritePrimaryCompanion = false
+        }
+      }
+    } else if hasUnreadablePreviousPendingTiming, let prevGen = previousGeneration {
+      let preservedAndSafeToOverwrite =
+        (try? await writer.run { store in
+          let movedOrArchived = try store.preserveTranscriptReplacementTiming(
+            meeting: meetingID, forGeneration: prevGen)
+          let primaryStillExists = FileManager.default.fileExists(
+            atPath: store.transcriptReplacementTimingURL(for: meetingID).path)
+          return movedOrArchived || !primaryStillExists
+        }) ?? false
+      canOverwritePrimaryCompanion = preservedAndSafeToOverwrite
+    } else {
+      _ = try? await writer.run { try $0.clearArchivedTranscriptReplacementTimings(meeting: meetingID) }
+    }
+
+    var hasCompanionTimingFile = false
+    var wroteCandidateJournalThisPass = false
+    if let candidateTiming {
+      var fellBackToJournal = !canOverwritePrimaryCompanion
+      if canOverwritePrimaryCompanion {
+        let candidateCompanion = MeetingTranscriptReplacementTiming(
+          meetingID: meetingID,
+          candidateGeneration: result.resolved.attemptID,
+          candidateTimingSidecar: candidateTiming)
+        do {
+          try await writer.run { [write = deps.writeCommitTiming] in try write($0, candidateCompanion) }
+          hasCompanionTimingFile = true
+        } catch {
+          deps.log(
+            "meeting companion timing write failed; falling back to journal error=\(type(of: error))"
+          )
+          fellBackToJournal = true
+        }
+      }
+      if fellBackToJournal {
+        await deps.savePendingTranscriptTiming(
+          meetingID, finished.transcriptID, result.resolved.attemptID, candidateTiming)
+        protectedTimingLocks.append((finished.transcriptID, result.resolved.attemptID))
+        guard isStillOwned(meetingID) else {
+          await releaseProtectedTimingLocks()
+          return
+        }
+        wroteCandidateJournalThisPass = await deps.hasPendingTranscriptTimingJournal(
+          finished.transcriptID, result.resolved.attemptID)
+      }
+    } else if canOverwritePrimaryCompanion {
+      _ = try? await writer.run { try $0.clearTranscriptReplacementTiming(meeting: meetingID) }
+    }
+    let overwrotePrimaryCompanionThisPass =
+      hasCompanionTimingFile || (candidateTiming == nil && canOverwritePrimaryCompanion)
+    let canReclaimDuplicatePreviousCompanion =
+      wrotePreviousCompanionThisPass
+      && (prevHadOriginalPendingJournal || prevHadGenArchiveForPrev
+        || (prevHadPrimaryForPrev && !overwrotePrimaryCompanionThisPass))
+    let canReclaimDuplicatePreviousJournal =
+      wrotePreviousJournalThisPass
+      && (prevHadPreviousFile || prevHadGenArchiveForPrev
+        || (prevHadPrimaryForPrev && !overwrotePrimaryCompanionThisPass))
     // The summary decision (R48), taken before the ready barrier so an owed summary is durable
     // before the meeting is ready: a quit right after the barrier never loses it (the relaunch
     // finishes it). Written either way, so an older mark never outlives a decision not to.
@@ -2044,7 +2329,10 @@ final class MeetingCoordinator {
       if !wrote { deps.log("meeting summary mark write failed plan=\(summaryPlan.rawValue)") }
     }
     // Read after that wait: a deletion mark or a rename during it stays.
-    guard isStillOwned(meetingID), var ready = live[meetingID] else { return }
+    guard isStillOwned(meetingID), var ready = live[meetingID] else {
+      await releaseProtectedTimingLocks()
+      return
+    }
     ready.state = .ready
     // #3973 C2: the ready barrier commits this attempt as the shown transcript's generation.
     ready.commitAttempt(result.resolved)
@@ -2053,18 +2341,125 @@ final class MeetingCoordinator {
     ready.failureCode =
       !missingAudio.isEmpty ? "audio_damaged" : (result.failedPieces > 0 ? "pieces_failed" : nil)
     // History keeps the previous row, paired with its own facts, until the new one is published.
+    // A newer committed attempt supersedes any earlier pending timing-only retry.
+    timingOnlyPendingReceipts.removeValue(forKey: meetingID)
     unpublishedReceipts[meetingID] = receipt
     unresolvedReceipts.insert(meetingID)
+    // Hold the settlement fence across the first persist, any ENOSPC reclaim retry, and
+    // `settleAfterFailedBarrier` so concurrent rename/AI-title edits cannot race in between (#5044).
+    settlingCommits[meetingID] = []
+    var readyFenceReleased = false
+    func releaseReadyFence() {
+      guard !readyFenceReleased else { return }
+      readyFenceReleased = true
+      let waiters = settlingCommits.removeValue(forKey: meetingID) ?? []
+      for waiter in waiters { waiter.resume() }
+    }
+    defer { releaseReadyFence() }
+
     // The ready write (file and directory synced) is the barrier before progress is cleared. A
-    // failed write is no proof the file is unchanged: the record on disk decides.
-    if !(await persist(ready)) {
-      guard await settleAfterFailedBarrier(receipt) else {
+    // failed write is no proof the file is unchanged: the record on disk decides. Suppress the
+    // transient failure notice while candidate timing can be reclaimed for an ENOSPC retry (#5044).
+    let hasCandidateTimingToReclaim =
+      (hasCompanionTimingFile && candidateTiming != nil)
+      || wroteCandidateJournalThisPass
+      || canReclaimDuplicatePreviousCompanion
+      || canReclaimDuplicatePreviousJournal
+    var readyPersisted = await persist(ready, notifyFailure: !hasCandidateTimingToReclaim)
+    let initialPersistError = readyPersisted ? nil : persistence.lastSaveError(for: meetingID)
+    var reclaimedCandidateTiming = false
+    var retriedReadyPersist = false
+    if !readyPersisted,
+      let persistError = initialPersistError,
+      TranscriptTimingStore.isOutOfSpaceError(persistError),
+      hasCandidateTimingToReclaim
+    {
+      let onDiskGen = (try? await writer.run { try $0.load(id: meetingID) })?
+        .committedTranscriptGeneration
+      if onDiskGen != receipt.candidate.generation {
+        var reclaimedAnySpace = false
+        if hasCompanionTimingFile {
+          let removed =
+            (try? await writer.run { try $0.clearTranscriptReplacementTiming(meeting: meetingID) })
+            ?? false
+          if removed {
+            hasCompanionTimingFile = false
+            reclaimedAnySpace = true
+            reclaimedCandidateTiming = true
+          }
+        }
+        if wroteCandidateJournalThisPass {
+          let candidateLocks = protectedTimingLocks.filter {
+            $0.attemptID == result.resolved.attemptID
+          }
+          protectedTimingLocks.removeAll { $0.attemptID == result.resolved.attemptID }
+          if candidateLocks.isEmpty {
+            await deps.discardPendingTranscriptTiming(
+              finished.transcriptID, result.resolved.attemptID)
+          } else {
+            for entry in candidateLocks {
+              await deps.discardPendingTranscriptTiming(entry.rowID, entry.attemptID)
+            }
+          }
+          wroteCandidateJournalThisPass = false
+          reclaimedAnySpace = true
+          reclaimedCandidateTiming = true
+        }
+        if canReclaimDuplicatePreviousCompanion {
+          let removedPrev =
+            (try? await writer.run {
+              try $0.clearTranscriptReplacementPreviousTiming(meeting: meetingID)
+            }) ?? false
+          if removedPrev { reclaimedAnySpace = true }
+        }
+        if canReclaimDuplicatePreviousJournal, let prevGen = previousGeneration {
+          let prevLocks = protectedTimingLocks.filter {
+            $0.rowID == finished.transcriptID && $0.attemptID == prevGen
+          }
+          protectedTimingLocks.removeAll {
+            $0.rowID == finished.transcriptID && $0.attemptID == prevGen
+          }
+          for entry in prevLocks {
+            await deps.discardPendingTranscriptTiming(entry.rowID, entry.attemptID)
+            reclaimedAnySpace = true
+          }
+        }
+        if reclaimedAnySpace {
+          guard isStillOwned(meetingID), var refreshedReady = live[meetingID] else {
+            releaseReadyFence()
+            await releaseProtectedTimingLocks()
+            return
+          }
+          refreshedReady.state = .ready
+          refreshedReady.commitAttempt(result.resolved)
+          refreshedReady.speakerOutcomes = result.speakerOutcomes
+          refreshedReady.echoTurnIDs = result.composition.echoTurnIDs
+          refreshedReady.failureCode =
+            !missingAudio.isEmpty ? "audio_damaged" : (result.failedPieces > 0 ? "pieces_failed" : nil)
+          ready = refreshedReady
+          retriedReadyPersist = true
+          readyPersisted = await persist(ready)
+        }
+      }
+    }
+    if !readyPersisted {
+      guard
+        await settleAfterFailedBarrier(
+          receipt,
+          inMemoryPreviousTiming: previousPendingTiming)
+      else {
+        if !retriedReadyPersist, hasCandidateTimingToReclaim, let initialPersistError {
+          persistence.reportFailure(initialPersistError)
+        }
+        releaseReadyFence()
         unpublishedReceipts[meetingID] = nil
+        await releaseProtectedTimingLocks()
         return
       }
       // The write landed and only its report failed: the adopted record is committed.
       ready = live[meetingID] ?? ready
     }
+    releaseReadyFence()
     // #3973: the transcript now replaces this meeting's live words. A failed, cancelled or
     // uncommitted pass keeps them.
     deps.liveWords?.transcriptReady(meetingID: meetingID)
@@ -2089,13 +2484,19 @@ final class MeetingCoordinator {
     let published =
       isStillOwned(meetingID)
       ? await publishCommitted(
-        receipt, naming: Self.namingPass(result: result, record: ready), settling: attemptID)
+        receipt, naming: Self.namingPass(result: result, record: ready), settling: attemptID,
+        inMemoryCandidateTiming: reclaimedCandidateTiming ? nil : candidateTiming,
+        reclaimedTimingForSpace: reclaimedCandidateTiming)
       : nil
+    if published != nil || !isStillOwned(meetingID) {
+      await releaseProtectedTimingLocks()
+    }
     // The plain row already stands on its own. Optional correction cannot hold a relaunch.
     committing = false
     // Published rows settled it with their summary; anything else reports no naming.
     settleEnded(meetingID, attemptID: attemptID, speakerNaming: nil)
-    if let published, let wordLookups, !unresolvedReceipts.contains(meetingID),
+    if let published, let wordLookups,
+      !hasUnresolvedTranscriptReceipt(meetingID),
       isStillOwned(meetingID)
     {
       let canCorrect: @MainActor () -> Bool = { [weak self] in
@@ -2139,10 +2540,14 @@ final class MeetingCoordinator {
   /// the row is written, before the receipt is cleared.
   private func publishCommitted(
     _ receipt: MeetingTranscriptReplacement, atLaunch: Bool = false,
-    naming: SpeakerNamingPass? = nil, settling attemptID: UUID? = nil
+    naming: SpeakerNamingPass? = nil, settling attemptID: UUID? = nil,
+    inMemoryCandidateTiming: TranscriptTimingSidecar? = nil,
+    reclaimedTimingForSpace: Bool = false
   ) async -> Transcript? {
     let meetingID = receipt.meetingID
     let published: Transcript
+    var candidateTimingReclaimed = reclaimedTimingForSpace
+    var didReclaimHistorySpace = false
     do {
       let held = atLaunch ? try await deps.durableHistoryRow(receipt.candidateRow.id) : nil
       // A deletion that began during the read owns the row now. Checked in the same main-actor
@@ -2152,7 +2557,34 @@ final class MeetingCoordinator {
         published = held
         if let attemptID { settleEnded(meetingID, attemptID: attemptID, speakerNaming: nil) }
       } else {
-        let saved = try await deps.saveTranscript(receipt.candidateRow, naming)
+        let saved: (row: Transcript, naming: SpeakerNamingSummary?)
+        do {
+          saved = try await deps.saveTranscript(receipt.candidateRow, naming)
+        } catch let saveError where !didReclaimHistorySpace && TranscriptTimingStore.isOutOfSpaceError(saveError) {
+          let clearedCandidate =
+            (try? await writer.run { try $0.clearTranscriptReplacementTiming(meeting: meetingID) })
+            ?? false
+          let clearedPrevious =
+            (try? await writer.run {
+              try $0.clearArchivedTranscriptReplacementTimings(meeting: meetingID)
+            }) ?? false
+          let clearedCompanion = clearedCandidate || clearedPrevious
+          await deps.discardPendingTranscriptTiming(
+            receipt.candidateRow.id, receipt.candidate.generation)
+          if let prevGen = receipt.previous?.generation {
+            await deps.discardPendingTranscriptTiming(receipt.candidateRow.id, prevGen)
+          }
+          guard clearedCompanion || receipt.previous?.generation != nil
+            || (!candidateTimingReclaimed
+              && (inMemoryCandidateTiming != nil || receipt.candidateTimingOmitted))
+          else {
+            throw saveError
+          }
+          didReclaimHistorySpace = true
+          candidateTimingReclaimed = true
+          guard isStillOwned(meetingID) else { return nil }
+          saved = try await deps.saveTranscript(receipt.candidateRow, naming)
+        }
         published = saved.row
         if let attemptID {
           settleEnded(meetingID, attemptID: attemptID, speakerNaming: saved.naming)
@@ -2164,13 +2596,71 @@ final class MeetingCoordinator {
       return nil
     }
     unpublishedReceipts[meetingID] = nil
+    // Keep any existing timing sidecar removal/write under the shared lock in sync before clearing
+    // `transcript-replacement.json`. On timing-only failure, retain both the receipt on disk and
+    // `timingOnlyPendingReceipts` while keeping Custom Words and `Transcribe again` unblocked (#5044).
+    let attemptID = receipt.candidate.generation
+    var companionTimingUnreadable = false
+    var companionCandidateTiming: TranscriptTimingSidecar?
+    if !candidateTimingReclaimed, inMemoryCandidateTiming == nil, receipt.candidateTimingSidecar == nil {
+      let status =
+        (try? await writer.run {
+          $0.loadTranscriptReplacementTimingStatus(meeting: meetingID, forGeneration: attemptID)
+        }) ?? .unreadable
+      switch status {
+      case .sidecar(let sidecar):
+        companionCandidateTiming = sidecar
+      case .unreadable:
+        companionTimingUnreadable = true
+      case .none, .invalid:
+        break
+      }
+    }
+    if companionTimingUnreadable {
+      timingOnlyPendingReceipts[meetingID] = PendingTimingSettlement(
+        rowID: published.id, attemptID: attemptID,
+        receiptCandidateGeneration: receipt.candidate.generation,
+        source: .reloadCompanion(candidateTimingOmitted: receipt.candidateTimingOmitted))
+      unresolvedReceipts.insert(meetingID)
+      deps.log("meeting companion timing unreadable; retaining receipt for timing-only retry")
+      return published
+    }
+    let candidateTiming =
+      candidateTimingReclaimed
+      ? nil
+      : ((companionCandidateTiming ?? receipt.candidateTimingSidecar) ?? inMemoryCandidateTiming)?
+        .withAttemptID(attemptID)
+    if candidateTiming != nil || (!receipt.candidateTimingOmitted && !candidateTimingReclaimed) {
+      do {
+        try await deps.settleTranscriptTiming(published.id, attemptID, candidateTiming)
+      } catch {
+        timingOnlyPendingReceipts[meetingID] = PendingTimingSettlement(
+          rowID: published.id, attemptID: attemptID,
+          receiptCandidateGeneration: receipt.candidate.generation,
+          source: .sidecar(candidateTiming))
+        deps.log("meeting timing sidecar settle failed error=\(type(of: error))")
+        return published
+      }
+    } else if !candidateTimingReclaimed {
+      await deps.retryPendingTranscriptTiming(published.id)
+    } else {
+      // Text-only replacement after reclaiming candidate timing on ENOSPC: unlink any obsolete
+      // sidecar from a prior generation using the newly durable `attemptID` (0 disk blocks) (#5044).
+      do {
+        try await deps.settleTranscriptTiming(published.id, attemptID, nil)
+      } catch {
+        deps.log("meeting obsolete timing sidecar clear failed error=\(type(of: error))")
+      }
+    }
     do {
       try await writer.run { try $0.clearTranscriptReplacement(meeting: meetingID) }
       unresolvedReceipts.remove(meetingID)
+      timingOnlyPendingReceipts.removeValue(forKey: meetingID)
     } catch {
       // History is right; the next launch publishes the same row again and clears it.
       deps.log("meeting commit receipt clear failed error=\(type(of: error))")
     }
+    await retryPendingTimingSettlements(excluding: meetingID)
     return published
   }
 
@@ -2185,12 +2675,17 @@ final class MeetingCoordinator {
   /// live has rolled back to the earlier record, so one written meanwhile could put that record
   /// back over a commit that landed. Set in the same main-actor turn the ready write failed in;
   /// the read is queued on the file writer after every write already sent, so it sees them.
-  private func settleAfterFailedBarrier(_ receipt: MeetingTranscriptReplacement) async -> Bool {
+  private func settleAfterFailedBarrier(
+    _ receipt: MeetingTranscriptReplacement, inMemoryPreviousTiming: TranscriptTimingSidecar? = nil
+  ) async -> Bool {
     let meetingID = receipt.meetingID
-    settlingCommits[meetingID] = []
+    let ownsFence = settlingCommits[meetingID] == nil
+    if ownsFence { settlingCommits[meetingID] = [] }
     defer {
-      let waiters = settlingCommits.removeValue(forKey: meetingID) ?? []
-      for waiter in waiters { waiter.resume() }
+      if ownsFence {
+        let waiters = settlingCommits.removeValue(forKey: meetingID) ?? []
+        for waiter in waiters { waiter.resume() }
+      }
     }
     guard let onDisk = try? await writer.run({ try $0.load(id: meetingID) }) else {
       deps.log("meeting commit unsettled; next launch reconciles")
@@ -2203,25 +2698,161 @@ final class MeetingCoordinator {
       publish()
       return true
     }
-    do {
-      try await writer.run { try $0.clearTranscriptReplacement(meeting: meetingID) }
-      unresolvedReceipts.remove(meetingID)
-    } catch {
-      deps.log("meeting commit receipt clear failed error=\(type(of: error))")
-      notice = .storageFailed
+    var preservedUnsettledTiming = false
+    if let prevGen = onDisk.committedTranscriptGeneration,
+      receipt.previous?.generation == prevGen
+    {
+      let companionLoad: MeetingStore.ReplacementTimingSidecarLoad =
+        (receipt.previousTimingSidecar == nil && inMemoryPreviousTiming == nil)
+        ? ((try? await writer.run {
+          $0.loadTranscriptReplacementTimingStatus(meeting: meetingID, forGeneration: prevGen)
+        }) ?? .unreadable)
+        : .none
+      let companionSidecar: TranscriptTimingSidecar? =
+        if case .sidecar(let loaded) = companionLoad { loaded } else { nil }
+      if let prevTiming = ((companionSidecar ?? receipt.previousTimingSidecar)
+        ?? inMemoryPreviousTiming)?.withAttemptID(prevGen)
+      {
+        do {
+          try await deps.settleTranscriptTiming(onDisk.transcriptID, prevGen, prevTiming)
+        } catch {
+          preservedUnsettledTiming = true
+          timingOnlyPendingReceipts[meetingID] = PendingTimingSettlement(
+            rowID: onDisk.transcriptID, attemptID: prevGen,
+            receiptCandidateGeneration: receipt.candidate.generation,
+            source: .sidecar(prevTiming))
+          unresolvedReceipts.insert(meetingID)
+          deps.log("meeting previous timing sidecar settle failed error=\(type(of: error))")
+        }
+      } else if case .unreadable = companionLoad {
+        preservedUnsettledTiming = true
+        timingOnlyPendingReceipts[meetingID] = PendingTimingSettlement(
+          rowID: onDisk.transcriptID, attemptID: prevGen,
+          receiptCandidateGeneration: receipt.candidate.generation,
+          source: .reloadCompanion(candidateTimingOmitted: true))
+        unresolvedReceipts.insert(meetingID)
+        deps.log("meeting previous companion timing unreadable; retaining receipt for retry")
+      }
+    }
+    if !preservedUnsettledTiming {
+      await deps.discardPendingTranscriptTiming(
+        receipt.candidateRow.id, receipt.candidate.generation)
+      do {
+        try await writer.run { try $0.clearTranscriptReplacement(meeting: meetingID) }
+        unresolvedReceipts.remove(meetingID)
+        timingOnlyPendingReceipts.removeValue(forKey: meetingID)
+      } catch {
+        deps.log("meeting commit receipt clear failed error=\(type(of: error))")
+        notice = .storageFailed
+      }
     }
     return false
+  }
+
+  /// Retries any in-session companion timing sidecar writes that failed earlier without blocking
+  /// relaunch recovery or re-transcription (#5044).
+  func retryPendingTimingSettlements(
+    excluding skippedID: UUID? = nil, only targetID: UUID? = nil
+  ) async {
+    let pendingIDs = Array(timingOnlyPendingReceipts.keys)
+    for meetingID in pendingIDs where meetingID != skippedID && (targetID == nil || meetingID == targetID) {
+      guard let entry = timingOnlyPendingReceipts[meetingID],
+        unpublishedReceipts[meetingID] == nil, isStillOwned(meetingID),
+        !(committing && processing?.meetingID == meetingID)
+      else {
+        continue
+      }
+      do {
+        switch entry.source {
+        case .sidecar(let sidecar):
+          try await deps.settleTranscriptTiming(entry.rowID, entry.attemptID, sidecar)
+        case .reloadCompanion(let candidateTimingOmitted):
+          let status =
+            (try? await writer.run {
+              $0.loadTranscriptReplacementTimingStatus(
+                meeting: meetingID, forGeneration: entry.attemptID)
+            }) ?? .unreadable
+          switch status {
+          case .unreadable:
+            deps.log("meeting companion timing retry still unreadable id=\(meetingID.uuidString)")
+            continue
+          case .sidecar(let loaded):
+            try await deps.settleTranscriptTiming(
+              entry.rowID, entry.attemptID, loaded.withAttemptID(entry.attemptID))
+          case .none, .invalid:
+            if !candidateTimingOmitted {
+              try await deps.settleTranscriptTiming(entry.rowID, entry.attemptID, nil)
+            } else {
+              await deps.retryPendingTranscriptTiming(entry.rowID)
+            }
+          }
+        }
+        guard timingOnlyPendingReceipts[meetingID]?.attemptID == entry.attemptID,
+          timingOnlyPendingReceipts[meetingID]?.receiptCandidateGeneration
+            == entry.receiptCandidateGeneration,
+          unpublishedReceipts[meetingID] == nil,
+          !(committing && processing?.meetingID == meetingID)
+        else { continue }
+        try await writer.run { store in
+          if case .receipt(let onDisk) = store.loadTranscriptReplacement(meeting: meetingID),
+            onDisk.candidate.generation == entry.receiptCandidateGeneration
+          {
+            try store.clearTranscriptReplacement(meeting: meetingID)
+          }
+        }
+        if timingOnlyPendingReceipts[meetingID]?.attemptID == entry.attemptID,
+          timingOnlyPendingReceipts[meetingID]?.receiptCandidateGeneration
+            == entry.receiptCandidateGeneration,
+          unpublishedReceipts[meetingID] == nil
+        {
+          timingOnlyPendingReceipts.removeValue(forKey: meetingID)
+          unresolvedReceipts.remove(meetingID)
+        }
+      } catch {
+        deps.log("meeting timing sidecar retry failed error=\(type(of: error))")
+      }
+    }
   }
 
   /// #3973 C2: waits while the meeting's failed ready write is being settled
   /// (`settleAfterFailedBarrier`).
   private func waitForCommitSettlement(_ meetingID: UUID) async {
-    guard settlingCommits[meetingID] != nil else { return }
-    await withCheckedContinuation { settlingCommits[meetingID, default: []].append($0) }
+    while settlingCommits[meetingID] != nil {
+      await withCheckedContinuation { settlingCommits[meetingID, default: []].append($0) }
+    }
   }
 
   /// #3973 C2: whether the meeting's commit receipt is not settled in this session.
   func isCommitReceiptPending(_ meetingID: UUID) -> Bool { unresolvedReceipts.contains(meetingID) }
+
+  /// Whether `meetingID` currently has an unsettled companion timing sidecar awaiting retry (#5044).
+  func hasPendingTimingSettlement(for meetingID: UUID) -> Bool {
+    timingOnlyPendingReceipts[meetingID] != nil
+  }
+
+  /// Whether a meeting has an unresolved transcript receipt that still blocks further meeting
+  /// operations (distinct from timing-only companion settlement retry receipts) (#5044).
+  private func hasUnresolvedTranscriptReceipt(_ meetingID: UUID) -> Bool {
+    unresolvedReceipts.contains(meetingID) && timingOnlyPendingReceipts[meetingID] == nil
+  }
+
+  /// Whether a meeting's `.timing-recovery` journal is still needed for this launch or for an
+  /// active/current transcript generation and must not be discarded as stale (#5044).
+  func isTimingJournalProtected(meetingID: UUID, rowID: UUID, attemptID: UUID?) -> Bool {
+    guard launchReceiptReplayCompleted else { return true }
+    if unpublishedReceipts[meetingID] != nil || unresolvedReceipts.contains(meetingID)
+      || unknownCommits.contains(meetingID)
+    {
+      return true
+    }
+    if committing && processing?.meetingID == meetingID { return true }
+    if let record = live[meetingID], !record.deletionRequested, record.transcriptID == rowID,
+      let attemptID, record.committedTranscriptGeneration == attemptID
+    {
+      return true
+    }
+    return false
+  }
 
   /// #3973 C2: the previous generation's History facts while a committed transcript is not
   /// yet published (`MeetingHistoryInfo.paired(with:previous:)`).
@@ -2311,7 +2942,8 @@ final class MeetingCoordinator {
       record.isWritableByThisBuild, record.audioKept, !record.deletionRequested,
       !isActive(meetingID), !closeOwned.contains(meetingID),
       // #3973 C2: an unsettled commit receipt is settled by the next launch first.
-      !unresolvedReceipts.contains(meetingID)
+      // Retry when timing-only failure is the only reason the commit receipt stayed pending (#5044).
+      !hasUnresolvedTranscriptReceipt(meetingID)
     else { return false }
     if record.state == .queued { return queueWaitsForSpace || queueTask == nil }
     return [.failed, .ready, .interrupted, .processing].contains(record.state)
@@ -2365,6 +2997,14 @@ final class MeetingCoordinator {
     _ meetingID: UUID, attempt: MeetingAttemptConfiguration, startsNewAttempt: Bool,
     wordLookups: WordCorrector.Lookups? = nil
   ) async -> Bool {
+    guard canTranscribeAgain(meetingID) else { return false }
+    if startsNewAttempt, timingOnlyPendingReceipts[meetingID] != nil {
+      // Settle the previous generation's timing if space is now available; if settling still
+      // fails, keep `transcript-replacement.json` intact until the replacement commits.
+      await retryPendingTimingSettlements(only: meetingID)
+    }
+    // Re-read the live record after awaiting any timing retry so concurrent rename or Delete Audio
+    // edits are never overwritten.
     guard canTranscribeAgain(meetingID), var record = live[meetingID] else { return false }
     // #3147 PR4B: a new attempt over this audio withdraws any compaction before it suspends.
     withdrawAudioCompaction(meetingID)
@@ -2765,6 +3405,7 @@ final class MeetingCoordinator {
       // #3973 C2: the receipt went with the folder.
       unpublishedReceipts.removeValue(forKey: record.id)
       unresolvedReceipts.remove(record.id)
+      timingOnlyPendingReceipts.removeValue(forKey: record.id)
       unknownCommits.remove(record.id)
       persistence.remove(record.id)
       publish()
@@ -2791,7 +3432,7 @@ final class MeetingCoordinator {
     }
   }
 
-  private func isActive(_ meetingID: UUID) -> Bool {
+  func isActive(_ meetingID: UUID) -> Bool {
     if processing?.meetingID == meetingID || deleting.contains(meetingID)
       || removingAudio.contains(meetingID)
     {
@@ -2843,7 +3484,7 @@ final class MeetingCoordinator {
       record.isWritableByThisBuild, record.state == .ready, record.audioKept,
       !record.deletionRequested, record.compressedAudio == nil, committedAudio[meetingID] == nil,
       !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
-      !unresolvedReceipts.contains(meetingID), unpublishedReceipts[meetingID] == nil,
+      !hasUnresolvedTranscriptReceipt(meetingID), unpublishedReceipts[meetingID] == nil,
       !persistence.hasUnansweredWrites(meetingID), !isExportingAudio(meetingID)
     else { return false }
     return true
@@ -3027,7 +3668,7 @@ final class MeetingCoordinator {
       records[meetingID]?.compressedAudio?.id == inventory.id,
       record.isWritableByThisBuild, record.audioKept, !record.deletionRequested,
       !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
-      !unresolvedReceipts.contains(meetingID), compactionClaims[meetingID] == nil,
+      !hasUnresolvedTranscriptReceipt(meetingID), compactionClaims[meetingID] == nil,
       compactionWork[meetingID] == nil,
       playbackArbiter?.hasPlayer(.meeting(meetingID)) != true, !isExportingAudio(meetingID)
     else { return .refused }
@@ -3222,9 +3863,9 @@ final class MeetingCoordinator {
   /// (and a visible notice) when it could not be, and the live copy then returns to what is on
   /// disk, unless a newer change was asked for since.
   @discardableResult
-  private func persist(_ record: MeetingRecord) async -> Bool {
+  private func persist(_ record: MeetingRecord, notifyFailure: Bool = true) async -> Bool {
     let record = recordingCheckpoint(record)
-    guard await persistence.save(record) else { return false }
+    guard await persistence.save(record, notifyFailure: notifyFailure) else { return false }
     // A deletion mark this write carried is durable now, so the meeting must go. It may be
     // one it copied from a Delete All mark still on its way that was then withdrawn or failed
     // (#4102 second pass): left alone, History would hide a meeting whose audio stays, and a
