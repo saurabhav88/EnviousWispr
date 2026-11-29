@@ -42,7 +42,7 @@ struct CustomWordsCSVTests {
     #expect(back.count == words.count)
     for (word, candidate) in zip(words, back) {
       #expect(candidate.canonical == word.canonical)
-      #expect(Set(aliases(candidate) ?? []) == Set(word.aliases))
+      #expect((aliases(candidate) ?? []) == word.aliases, "order matters to the corrector")
       #expect(candidate.category == .supplied(word.category))
       #expect(candidate.priority == .supplied(word.priority))
       #expect(candidate.forceReplace == .supplied(word.forceReplace))
@@ -71,6 +71,7 @@ struct CustomWordsCSVTests {
     #expect(try parse("note,term\nmy company,Envious Labs\n").map(\.canonical) == ["Envious Labs"])
     // A row that only looks like column names is data unless it repeats the header in place.
     #expect(try parse("term,note\nWord,category\nTerm,Notes\n").map(\.canonical) == ["Word", "Term"])
+    #expect(try parse("word,aliases,category\nword,aliases\n").map(\.canonical) == ["word"])
   }
 
   @Test("our header: any order, unknown columns ignored, blank means no opinion")

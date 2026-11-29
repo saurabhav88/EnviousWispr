@@ -20,10 +20,12 @@ package enum CustomWordsCSV {
   /// ignored, because people add their own columns in a spreadsheet.
   enum Column: String, CaseIterable, Sendable {
     case word
+    /// Every spelling of the word, in order. Each is a Hard swap unless `self_learning` names it.
     case aliases
-    /// Self-Learning spellings (founder naming, #5075): the on-device check decides in context
-    /// before changing them. Stored as `CustomWord.learnedAliases`. Without this column a CSV
-    /// round trip would quietly turn every Self-Learning spelling into a Hard swap.
+    /// Which spellings are Self-Learning (founder naming, #5075): the on-device check decides in
+    /// context before changing them. Stored as `CustomWord.learnedAliases`. A spelling named here
+    /// but missing from `aliases` is added too. Without this column a CSV round trip would
+    /// quietly turn every Self-Learning spelling into a Hard swap.
     case selfLearning = "self_learning"
     case replacement
     case category
@@ -141,11 +143,13 @@ package enum CustomWordsCSV {
     var lines = [exportColumns.map { quoted($0.rawValue) }.joined(separator: ",")]
     lines.reserveCapacity(words.count + 1)
     for word in words {
+      // `aliases` lists EVERY spelling in stored order, because order matters to the corrector
+      // (the first spelling owns a shared no-space form); `self_learning` marks which of them
+      // are Self-Learning.
       let selfLearning = word.aliases.filter { WordCorrector.isCheckerOnly(alias: $0, of: word) }
-      let hardSwap = word.aliases.filter { !WordCorrector.isCheckerOnly(alias: $0, of: word) }
       let cells = [
         word.canonical,
-        encodeList(hardSwap),
+        encodeList(word.aliases),
         encodeList(selfLearning),
         word.category.rawValue,
         String(word.caseSensitive),
@@ -298,10 +302,14 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     /// column-name matching, so entries such as `Word,category` or `Term,Notes` under
     /// `term,note` stay data.
     private func refuseRepeatedHeader(_ cells: [String], line: Int) throws {
+      // Every named header position must match and nothing else may be filled, so a real row
+      // that happens to equal part of the header (`word,aliases` under
+      // `word,aliases,category`) stays data.
+      let named = headerCells.indices.filter { !headerCells[$0].isEmpty }
       let filled = cells.indices.filter { !cells[$0].isEmpty }
       let repeats =
-        filled.count >= 2
-        && filled.allSatisfy { $0 < headerCells.count && cells[$0] == headerCells[$0] }
+        named.count >= 2 && filled == named
+        && named.allSatisfy { cells[$0] == headerCells[$0] }
       if repeats { throw ImportFileError.csvRepeatedHeader(line: line) }
     }
 
@@ -365,14 +373,15 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       // Wispr Flow (`SmartImportSQLiteReader.word(canonical:alias:)`).
       let replacement = cell(.replacement)
       let canonical = replacement.isEmpty ? word : replacement
-      let hardSwap = replacement.isEmpty ? try CustomWordsCSV.decodeList(cell(.aliases)) : [word]
+      let listed = replacement.isEmpty ? try CustomWordsCSV.decodeList(cell(.aliases)) : [word]
+      // `aliases` keeps its order; a Self-Learning spelling not listed there is added after it.
       // Exact duplicates only. Case variants stay, exactly as the JSON door passes them, and
       // persistence then marks every spelling whose key (trim, lowercase) is Self-Learning.
       var learnedSeen = Set<String>()
       let selfLearning = try CustomWordsCSV.decodeList(cell(.selfLearning))
         .filter { learnedSeen.insert($0).inserted }
       var seen = Set<String>()
-      let spellings = (hardSwap + selfLearning).filter { seen.insert($0).inserted }
+      let spellings = (listed + selfLearning).filter { seen.insert($0).inserted }
 
       try append(
         CustomWordsImportCandidate(
