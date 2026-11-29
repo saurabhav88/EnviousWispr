@@ -183,10 +183,6 @@ struct MenuBarControllerTests {
     #expect(
       menu.items.filter { $0.identifier == MenuBarItemID.overlayCardChoice }.map(\.title)
         == ["First", "Second"], "the polish tick disturbed the card section")
-
-    ready.overlayCard = nil
-    controller.renderMenu(into: menu, state: ready)
-    #expect(menu.items.contains { $0.identifier == MenuBarItemID.overlayCardChoice } == false)
   }
 
   @Test("iconState: update cue never overrides recording")

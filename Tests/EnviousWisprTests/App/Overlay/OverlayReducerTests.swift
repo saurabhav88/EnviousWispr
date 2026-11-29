@@ -40,9 +40,7 @@ struct OverlayReducerTests {
     #expect(shown.reservesFixedHeight == nil)
     #expect(shown.content == .meetingSummaryLimit(.egOne))
     #expect(shown.content.reChecksOwnerBeforeRender)
-    #expect(
-      plan.announcement
-        == .medium("Try another engine? EG-1 couldn't summarize this meeting. Its choices are also in the EnviousWispr menu bar menu."))
+    #expect(plan.announcement == .medium("Try another engine? EG-1 couldn't summarize this meeting. Its choices are also in the EnviousWispr menu bar menu."))
     #expect(reducer.reduce(.expiryFired(shown.id)) == .noChange)
     #expect(reducer.reduce(.meetingSummaryLimit(.claude)) == .noChange)
     #expect(reducer.state.current?.id == shown.id)

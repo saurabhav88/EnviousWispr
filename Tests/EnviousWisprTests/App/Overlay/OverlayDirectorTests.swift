@@ -2534,7 +2534,6 @@ struct OverlayDirectorTests {
     defer { Self.closeAllWindows() }
     var acknowledged = 0
     var closed = 0
-    // The card's owner dismisses on an answer, as `BluetoothAwarenessPresenter` does.
     let receipt = try #require(
       d.present(
         .bluetoothAwareness(
