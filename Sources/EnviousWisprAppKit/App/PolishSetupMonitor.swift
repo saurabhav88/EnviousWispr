@@ -284,6 +284,9 @@ struct PolishSetupEpisodes: Equatable {
         {
           episode?.cardSpent = false
           episode?.acknowledged.remove(.card)
+          // A ticket issued for the old kind (a card admitted but not yet drawn) must not spend
+          // the new kind's showing with the old words.
+          generation &+= 1
         }
         episode?.problem = problem
       }

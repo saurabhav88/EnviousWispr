@@ -505,6 +505,25 @@ struct PolishSetupMonitorTests {
     #expect(monitor.cardTicket() == nil)
   }
 
+  /// #1454: a card admitted for the old kind but drawn only after the kind changed must not spend
+  /// the new kind's showing.
+  @Test("#1454: a ticket from before an Apple kind change cannot spend the new card")
+  func staleTicketAcrossAppleKindChange() throws {
+    let world = World()
+    world.configuration = Self.appleConfig
+    world.facts = Self.facts(
+      appleStatus: .unavailable, appleFailureReasons: [.appleIntelligenceDisabled])
+    let monitor = Self.monitor(world)
+    monitor.start()
+    defer { monitor.stop() }
+    let stale = try #require(monitor.cardTicket())
+    world.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.modelNotReady])
+    monitor.configurationOrEligibilityChanged()
+    #expect(monitor.cardStillApplies(stale) == false, "the old kind's ticket still applies")
+    #expect(monitor.cardPresented(stale) == false, "the old kind's card spent the new showing")
+    #expect(monitor.cardTicket() != nil, "the not-ready state lost its card")
+  }
+
   @Test("#1454: an Apple miss is confirmed only by the matching stored report; else appleMissed")
   func appleMissConfirmationAndRecheck() {
     let world = World()
