@@ -119,6 +119,7 @@ final class AudioDeviceList {
     monitorFactory: (
       (
         _ onDevicesChanged: @escaping @Sendable () -> Void,
+        _ onOutputDevicesChanged: @escaping @Sendable () -> Void,
         _ onListenersRegistered: @escaping @Sendable (UInt64) -> Void,
         _ onOutputListenersRegistered: @escaping @Sendable (UInt64) -> Void
       ) -> AudioDeviceMonitor
@@ -133,6 +134,9 @@ final class AudioDeviceList {
     let onDevicesChanged: @Sendable () -> Void = { [weak self] in
       Task { @MainActor in self?.requestRefresh() }
     }
+    let onOutputDevicesChanged: @Sendable () -> Void = { [weak self] in
+      Task { @MainActor in self?.requestOutputTelemetryRefresh() }
+    }
     let onListenersRegistered: @Sendable (UInt64) -> Void = { [weak self] epoch in
       Task { @MainActor in self?.listenerRegistrationCompleted(epoch: epoch) }
     }
@@ -140,9 +144,11 @@ final class AudioDeviceList {
       Task { @MainActor in self?.outputListenerRegistrationCompleted(epoch: epoch) }
     }
     let monitor =
-      monitorFactory?(onDevicesChanged, onListenersRegistered, onOutputListenersRegistered)
+      monitorFactory?(
+        onDevicesChanged, onOutputDevicesChanged, onListenersRegistered, onOutputListenersRegistered)
       ?? AudioDeviceMonitor(
         onDevicesChanged: onDevicesChanged,
+        onOutputDevicesChanged: onOutputDevicesChanged,
         onListenersRegistered: onListenersRegistered,
         onOutputListenersRegistered: onOutputListenersRegistered)
     deviceMonitor = monitor
@@ -224,16 +230,28 @@ final class AudioDeviceList {
     requestRefresh()
   }
 
+  /// Refreshes ONLY output-device telemetry on `outputTelemetryLane` without marking valid input
+  /// facts stale or occupying the input `CoreAudioQueryLane` (#4934).
+  func requestOutputTelemetryRefresh() {
+    guard outputListenerReady else { return }
+    outputTelemetryEpoch &+= 1
+    latestOutputTelemetry = .unknown
+    latestOutputTelemetryEpoch = 0
+    if let existing = latestSnapshot,
+      existing.defaultOutputDeviceID != nil || existing.defaultOutputDeviceTransport != nil
+    {
+      latestSnapshot = existing.withOutputTelemetry(.unknown)
+    }
+    requestOutputTelemetryRefresh(outputEpoch: outputTelemetryEpoch)
+  }
+
   private func outputListenerRegistrationCompleted(epoch: UInt64) {
     guard epoch > completedOutputRegistrationEpoch else { return }
     completedOutputRegistrationEpoch = epoch
     guard outputListenerReady else { return }
     // Output listener is now live: schedule a post-registration output-telemetry read without
     // marking input inventory stale or touching the input lane.
-    outputTelemetryEpoch &+= 1
-    latestOutputTelemetry = .unknown
-    latestOutputTelemetryEpoch = 0
-    requestOutputTelemetryRefresh(outputEpoch: outputTelemetryEpoch)
+    requestOutputTelemetryRefresh()
   }
 
   private func requestOutputTelemetryRefresh(outputEpoch: UInt64) {

@@ -708,7 +708,7 @@ struct AudioUnitLaneTests {
       fourthProgress.recordResult(
         detail: .init(stopStatus: 0, uninitializeStatus: 0, disposeStatus: 0), unitDisposed: true)
     }
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
     #expect(lane.usedUnitSlotCountForTesting == 3)
     #expect(lane.isWedged == false)
   }
@@ -739,6 +739,8 @@ struct AudioUnitLaneTests {
       availableSignal.fire()
     }
     #expect(becameAvailable.withLock { $0 } == false, "in-transit lease is NOT idle")
+    // Control check: bounded `drainForTesting(timeout:)` returns false rather than hanging when a lease stays uncommitted.
+    #expect(await lane.drainForTesting(timeout: .milliseconds(20)) == false)
 
     // Cutoff barrier started now must wait for the in-transit lease to transition to retire AND complete.
     let barrierEnrolled = Signal()

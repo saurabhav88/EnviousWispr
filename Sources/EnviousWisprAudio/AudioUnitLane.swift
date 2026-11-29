@@ -730,10 +730,31 @@ package final class AudioUnitLane: Sendable {
       }
     }
 
-    /// Test seam: waits until the lane is idle (opens, in-transit leases, and retires all empty).
-    package func drainForTesting() async {
-      await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-        whenAvailable { continuation.resume() }
+    /// Test seam: waits up to `timeout` until the lane is idle (opens, in-transit leases, and
+    /// retires all empty). Returns `false` if the fail-fast deadline expires so a lease bookkeeping
+    /// regression fails tests loudly instead of hanging (`test-timing.md`, #4934).
+    @discardableResult
+    package func drainForTesting(timeout: Duration = .seconds(5)) async -> Bool {
+      await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+        let resumed = OSAllocatedUnfairLock(initialState: false)
+        let resumeOnce: @Sendable (Bool) -> Void = { drained in
+          let shouldResume = resumed.withLock { already -> Bool in
+            if already { return false }
+            already = true
+            return true
+          }
+          if shouldResume { continuation.resume(returning: drained) }
+        }
+        whenAvailable { resumeOnce(true) }
+        let (sec, atto) = timeout.components
+        let clampedSec = max(0, min(sec, Int64.max / 1_000_000_000 - 1))
+        let nanos = clampedSec * 1_000_000_000 + max(0, atto / 1_000_000_000)
+        let interval: DispatchTimeInterval =
+          nanos > Int64(Int.max) ? .seconds(Int.max) : .nanoseconds(Int(nanos))
+        // deadline-fallback: fail fast instead of hanging if a lease/retire never drains.
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + interval) {
+          resumeOnce(false)
+        }
       }
     }
 

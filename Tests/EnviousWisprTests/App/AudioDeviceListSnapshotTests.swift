@@ -493,9 +493,11 @@ struct AudioDeviceListSnapshotTests {
       outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.gap.output"),
       readOutputTelemetry: { .unknown },
       startReading: true,
-      monitorFactory: { onDevicesChanged, onListenersRegistered, onOutputListenersRegistered in
+      monitorFactory: {
+        onDevicesChanged, onOutputDevicesChanged, onListenersRegistered, onOutputListenersRegistered in
         AudioDeviceMonitor(
-          listenerQueue: addQueue, native: native, onDevicesChanged: onDevicesChanged,
+          listenerQueue: addQueue, outputListenerQueue: addQueue, native: native,
+          onDevicesChanged: onDevicesChanged, onOutputDevicesChanged: onOutputDevicesChanged,
           onListenersRegistered: { epoch in
             events.send("registered-\(epoch)")
             onListenersRegistered(epoch)
@@ -569,14 +571,15 @@ struct AudioDeviceListSnapshotTests {
         .init(defaultOutputDeviceID: 4, defaultOutputDeviceTransport: kAudioDeviceTransportTypeBluetooth)
       },
       startReading: true,
-      monitorFactory: { onDevicesChanged, onListenersRegistered, onOutputListenersRegistered in
+      monitorFactory: {
+        onDevicesChanged, onOutputDevicesChanged, onListenersRegistered, onOutputListenersRegistered in
         AudioDeviceMonitor(
           listenerQueue: listenerQueue, native: native, retryDelays: [.milliseconds(250)],
           scheduleRetry: { _, work in
             pendingRetries.withLock { $0.append(work) }
             events.send("retry-scheduled")
           },
-          onDevicesChanged: onDevicesChanged,
+          onDevicesChanged: onDevicesChanged, onOutputDevicesChanged: onOutputDevicesChanged,
           onListenersRegistered: { epoch in
             events.send("input-registered-\(epoch)")
             onListenersRegistered(epoch)
@@ -685,5 +688,77 @@ struct AudioDeviceListSnapshotTests {
     #expect(await events.next("output-read-2"))
     #expect(await events.next("applied", occurrence: 2))
     #expect(list.snapshot?.defaultOutputBluetoothState == .bluetooth)
+  }
+
+  @Test("Blocked default-output listener Add still publishes current inputs, and speaker change refreshes output without touching input lane")
+  func blockedOutputAddAndOutputOnlyRefreshLeaveInputsCurrent() async throws {
+    let events = Events()
+    let inputQueue = DispatchQueue(label: "test.device-list.blocked-output.input")
+    let outputQueue = DispatchQueue(label: "test.device-list.blocked-output.output")
+    let releaseOutputAdd = DispatchSemaphore(value: 0)
+    defer { releaseOutputAdd.signal() }
+    struct BlockBox: @unchecked Sendable { let block: AudioDeviceMonitor.ListenerBlock }
+    let outputBlock = OSAllocatedUnfairLock<BlockBox?>(initialState: nil)
+    let inputReads = OSAllocatedUnfairLock(initialState: 0)
+    let outputTransport = OSAllocatedUnfairLock(initialState: kAudioDeviceTransportTypeBuiltIn)
+
+    let native = AudioDeviceMonitor.NativeListeners(
+      add: { selector, _, block in
+        if selector == kAudioHardwarePropertyDefaultOutputDevice {
+          let box = BlockBox(block: block)
+          outputBlock.withLock { $0 = box }
+          events.send("output-add-blocked")
+          _ = releaseOutputAdd.wait(timeout: .now() + 5)  // deadline-fallback: released by test
+        }
+        return noErr
+      },
+      remove: { _, _, _ in noErr })
+
+    let lane = CoreAudioQueryLane(label: "test.device-list.blocked-output.lane")
+    let list = AudioDeviceList(
+      lane: lane, choices: MicrophoneChoiceOwner(lane: lane),
+      read: {
+        inputReads.withLock { $0 += 1 }
+        return Self.snapshot([Self.device(1, "usb-1")])
+      },
+      outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.blocked-output.telemetry"),
+      readOutputTelemetry: {
+        .init(defaultOutputDeviceID: 4, defaultOutputDeviceTransport: outputTransport.withLock { $0 })
+      },
+      startReading: true,
+      monitorFactory: {
+        onDevicesChanged, onOutputDevicesChanged, onListenersRegistered, onOutputListenersRegistered in
+        AudioDeviceMonitor(
+          listenerQueue: inputQueue, outputListenerQueue: outputQueue, native: native,
+          onDevicesChanged: onDevicesChanged, onOutputDevicesChanged: onOutputDevicesChanged,
+          onListenersRegistered: onListenersRegistered,
+          onOutputListenersRegistered: { epoch in
+            events.send("output-ready")
+            onOutputListenersRegistered(epoch)
+          })
+      })
+    list.onDevicesChanged = { _ in events.send("reconciled") }
+    list.onSnapshotApplied = {
+      if list.snapshot?.defaultOutputBluetoothState == .nonBluetooth { events.send("output-builtin") }
+      if list.snapshot?.defaultOutputBluetoothState == .bluetooth { events.send("output-bt") }
+    }
+    #expect(await events.next("output-add-blocked"))
+    #expect(await events.next("reconciled"))
+    #expect(list.snapshotState.freshness == .current && list.snapshot?.defaultOutputBluetoothState == .unknown)
+    let readsBeforeSpeakerSwitch = inputReads.withLock { $0 }
+    releaseOutputAdd.signal()
+    #expect(await events.next("output-ready"))
+    #expect(await events.next("output-builtin"))
+    outputTransport.withLock { $0 = kAudioDeviceTransportTypeBluetooth }
+    let box = try #require(outputBlock.withLock { $0 })
+    outputQueue.async {
+      var addr = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+      box.block(1, &addr)
+    }
+    #expect(await events.next("output-bt"))
+    #expect(list.snapshotState.freshness == .current && list.snapshot?.defaultOutputBluetoothState == .bluetooth)
+    #expect(inputReads.withLock { $0 } == readsBeforeSpeakerSwitch, "output change must not run input lane read")
   }
 }

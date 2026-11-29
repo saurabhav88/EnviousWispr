@@ -316,7 +316,7 @@ struct AudioDeviceSnapshotReaderTests {
       var identity: ObjectIdentifier { ObjectIdentifier(block as AnyObject) }
     }
 
-    struct Record: Sendable, Equatable {
+    struct Record: Sendable, Hashable {
       let selector: AudioObjectPropertySelector
       let queueID: ObjectIdentifier
       let blockID: ObjectIdentifier
@@ -381,6 +381,7 @@ struct AudioDeviceSnapshotReaderTests {
 
     let monitor = AudioDeviceMonitor(
       listenerQueue: queue,
+      outputListenerQueue: queue,
       native: native,
       onDevicesChanged: {
         recorder.lock.withLock { $0.callbacks += 1 }
@@ -415,7 +416,9 @@ struct AudioDeviceSnapshotReaderTests {
     #expect(state.gateExpired == false, "test gate must be released by test, never timeout")
     // 3 initial Adds + 1 raced Add = 4 total Adds; remaining 2 selectors skipped after stop().
     #expect(state.added.count == 4)
-    #expect(state.removed == state.added, "every Add tuple is removed with identical (selector, queue, block)")
+    #expect(
+      state.removed.count == state.added.count && Set(state.removed) == Set(state.added),
+      "every Add tuple is removed with identical (selector, queue, block)")
     for record in state.added + state.removed {
       #expect(record.queueID == expectedQueueID)
       #expect(record.onExpectedQueue)

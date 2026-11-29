@@ -2420,6 +2420,9 @@ package final class WisprBootstrapper {
       batchDecodeFaultController: batchDecodeFaultController,
       whisperMemoryPressure: whisperMemoryPressure,
       requestDeviceRefresh: { [weak audioDeviceList] in audioDeviceList?.requestRefresh() },
+      requestOutputDeviceRefresh: { [weak audioDeviceList] in
+        audioDeviceList?.requestOutputTelemetryRefresh()
+      },
       onSystemDidWake: { [weak audioDeviceList] in audioDeviceList?.reconcileAfterSystemWake() },
       onAudioServiceRestarted: { [weak audioDeviceList, meetingBox] in
         audioDeviceList?.handleAudioServiceRestarted()

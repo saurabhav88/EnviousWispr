@@ -109,6 +109,9 @@ final class AppLifecycleCoordinator {
   /// event requests one; the Bluetooth card is re-judged after that snapshot is applied, never
   /// on facts that may be stale.
   private let requestDeviceRefresh: @MainActor () -> Void
+  /// #4934: refreshes ONLY output-device telemetry on its dedicated lane without marking cached
+  /// input-microphone facts stale or occupying the input `CoreAudioQueryLane`.
+  private let requestOutputDeviceRefresh: @MainActor () -> Void
   /// #4934: reconciles cached device snapshot after system wake (`audioDeviceList`).
   private let onSystemDidWake: @MainActor () -> Void
   /// #4934: fans `kAudioHardwarePropertyServiceRestarted` out to device list, capture manager,
@@ -151,6 +154,7 @@ final class AppLifecycleCoordinator {
     batchDecodeFaultController: BatchDecodeFaultController? = nil,
     whisperMemoryPressure: (@MainActor () async -> Bool)? = nil,
     requestDeviceRefresh: @escaping @MainActor () -> Void,
+    requestOutputDeviceRefresh: @escaping @MainActor () -> Void = {},
     onSystemDidWake: @escaping @MainActor () -> Void,
     onAudioServiceRestarted: @escaping @MainActor () -> Void,
     onBecameActive: @escaping @MainActor () -> Void,
@@ -162,6 +166,7 @@ final class AppLifecycleCoordinator {
   ) {
     self.onRecordingStarted = onRecordingStarted
     self.requestDeviceRefresh = requestDeviceRefresh
+    self.requestOutputDeviceRefresh = requestOutputDeviceRefresh
     self.onSystemDidWake = onSystemDidWake
     self.onAudioServiceRestarted = onAudioServiceRestarted
     self.onBecameActive = onBecameActive
@@ -411,13 +416,15 @@ final class AppLifecycleCoordinator {
       },
       onAudioDeviceEvent: { [weak self] in
         self?.audioEnvironmentSnapshotter?.audioDeviceEventOccurred()
-        // #1480: a device connect/disconnect/default-change re-evaluates the
-        // Bluetooth card (covers connect-later, and route-off dismissal).
-        // #4021: by refreshing the device snapshot first; the card is reconciled
-        // when that snapshot is applied (wired by the bootstrapper), so it never
-        // judges stale facts. Covers default-OUTPUT changes too, which the device
-        // list's own listener does not hear.
+        // #1480/#4021: input device connect/disconnect/default-change refreshes the device
+        // snapshot; the Bluetooth card is reconciled when that snapshot is applied.
         self?.requestDeviceRefresh()
+      },
+      onAudioOutputDeviceEvent: { [weak self] in
+        self?.audioEnvironmentSnapshotter?.audioDeviceEventOccurred()
+        // #4934: default-output changes refresh ONLY output telemetry on its dedicated lane so
+        // speaker switches never mark valid input-mic facts stale or occupy the input query lane.
+        self?.requestOutputDeviceRefresh()
       },
       onAudioServiceRestarted: { [weak self] in
         self?.audioEnvironmentSnapshotter?.audioDeviceEventOccurred()
