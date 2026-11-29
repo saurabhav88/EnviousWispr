@@ -311,6 +311,7 @@ struct AudioDeviceSnapshotReaderTests {
     let queueKey = DispatchSpecificKey<String>()
     let queue = DispatchQueue(label: "test.audio-device-monitor")
     queue.setSpecific(key: queueKey, value: "monitor-queue")
+    let callbackQueue = DispatchQueue(label: "test.audio-device-monitor.callbacks")
 
     let initialRegistered = DispatchSemaphore(value: 0)
     let enteredRacedAdd = DispatchSemaphore(value: 0)
@@ -344,7 +345,7 @@ struct AudioDeviceSnapshotReaderTests {
       let lock = OSAllocatedUnfairLock(initialState: State())
     }
     let recorder = Recorder()
-    let expectedQueueID = ObjectIdentifier(queue)
+    let expectedCallbackQueueID = ObjectIdentifier(callbackQueue)
 
     let native = AudioDeviceMonitor.NativeListeners(
       add: { selector, passedQueue, block in
@@ -390,6 +391,7 @@ struct AudioDeviceSnapshotReaderTests {
     let monitor = AudioDeviceMonitor(
       listenerQueue: queue,
       outputListenerQueue: queue,
+      callbackQueue: callbackQueue,
       native: native,
       onDevicesChanged: {
         recorder.lock.withLock { $0.callbacks += 1 }
@@ -428,7 +430,7 @@ struct AudioDeviceSnapshotReaderTests {
       state.removed.count == state.added.count && Set(state.removed) == Set(state.added),
       "every Add tuple is removed with identical (selector, queue, block)")
     for record in state.added + state.removed {
-      #expect(record.queueID == expectedQueueID)
+      #expect(record.queueID == expectedCallbackQueueID && record.queueID != ObjectIdentifier(queue))
       #expect(record.onExpectedQueue)
       #expect(record.offMain)
     }

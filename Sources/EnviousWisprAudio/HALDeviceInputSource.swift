@@ -2283,7 +2283,10 @@ package enum HALUnitNative {
     }
   }
 
-  /// #4934: registers `kAudioDevicePropertyIOStoppedAbnormally` BEFORE `AudioOutputUnitStart`.
+  /// #4934: registers `kAudioDevicePropertyIOStoppedAbnormally` BEFORE `AudioOutputUnitStart`
+  /// with `queue: nil` so CoreAudio delivers the notification synchronously and `latch.set()` is
+  /// visible immediately to post-start/commit/`startCapture()` checks (while `sink.ioStoppedAbnormally`
+  /// still hops asynchronously to `@MainActor` with zero CoreAudio calls on the callback thread).
   /// Captures ONLY the standalone `HALAbnormalStopLatch` (never `resources`) so no retain cycle
   /// can form between the listener registration array and `HALUnitResources`, and retains a
   /// `@convention(block)` Objective-C block so removal receives the exact same block pointer.
@@ -2301,9 +2304,9 @@ package enum HALUnitNative {
       latch.set()
       sink.ioStoppedAbnormally(deviceID, generation)
     }
-    if resources.native.addListener(deviceID, addr, listenerQueue, block) == noErr {
+    if resources.native.addListener(deviceID, addr, nil, block) == noErr {
       resources.addListener(
-        .init(object: deviceID, address: addr, queue: listenerQueue, block: block))
+        .init(object: deviceID, address: addr, queue: nil, block: block))
     }
   }
 }
@@ -2319,7 +2322,7 @@ struct HALNativeCalls: Sendable {
   var dispose: @Sendable (AudioUnit) -> OSStatus
   var addListener:
     @Sendable (
-      AudioObjectID, AudioObjectPropertyAddress, DispatchQueue,
+      AudioObjectID, AudioObjectPropertyAddress, DispatchQueue?,
       @escaping HALUnitResources.ListenerBlock
     ) -> OSStatus = { object, address, queue, block in
       var address = address
@@ -2327,7 +2330,7 @@ struct HALNativeCalls: Sendable {
     }
   var removeListener:
     @Sendable (
-      AudioObjectID, AudioObjectPropertyAddress, DispatchQueue,
+      AudioObjectID, AudioObjectPropertyAddress, DispatchQueue?,
       @escaping HALUnitResources.ListenerBlock
     ) -> OSStatus
   /// Observation only: called right after callback storage is freed. Production
@@ -2388,7 +2391,7 @@ final class HALUnitResources: @unchecked Sendable {
   struct ListenerRegistration {
     let object: AudioObjectID
     let address: AudioObjectPropertyAddress
-    let queue: DispatchQueue
+    let queue: DispatchQueue?
     let block: ListenerBlock
   }
 

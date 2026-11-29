@@ -303,7 +303,7 @@
         let selector: AudioObjectPropertySelector
         let scope: AudioObjectPropertyScope
         let element: AudioObjectPropertyElement
-        let queueID: ObjectIdentifier
+        let queueID: ObjectIdentifier?
         let blockID: ObjectIdentifier
       }
 
@@ -329,7 +329,7 @@
       var native = Self.calls(Recorder())
       native.addListener = { object, address, queue, block in
         let blockID = ObjectIdentifier(block as AnyObject)
-        let queueID = ObjectIdentifier(queue)
+        let queueID = queue.map(ObjectIdentifier.init)
         added.withLock {
           $0.append(
             RegistrationRecord(
@@ -347,7 +347,7 @@
       }
       native.removeListener = { object, address, queue, block in
         let blockID = ObjectIdentifier(block as AnyObject)
-        let queueID = ObjectIdentifier(queue)
+        let queueID = queue.map(ObjectIdentifier.init)
         removed.withLock {
           $0.append(
             RegistrationRecord(
@@ -373,6 +373,9 @@
 
       let addedRecords = added.withLock { $0 }
       #expect(addedRecords.count == 4, "expected IOStoppedAbnormally + DeviceIsAlive + 2 format listeners")
+      #expect(
+        addedRecords.first { $0.selector == kAudioDevicePropertyIOStoppedAbnormally }?.queueID == nil,
+        "IOStoppedAbnormally registers with queue: nil for synchronous latch delivery")
 
       // Invoking the registered abnormal-stop block sets the standalone latch and notifies sink.
       var dummyAddr = AudioObjectPropertyAddress(

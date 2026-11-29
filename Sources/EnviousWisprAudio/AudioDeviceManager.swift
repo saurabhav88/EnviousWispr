@@ -624,6 +624,10 @@ public final class AudioDeviceMonitor: Sendable {
   /// Dedicated serial queue for `kAudioHardwarePropertyDefaultOutputDevice` so a hung output
   /// listener `add`/`remove` never blocks input listener readiness or mic notifications (#4934).
   private let outputListenerQueue: DispatchQueue
+  /// Dedicated non-blocking callback delivery queue passed to `AudioObjectAddPropertyListenerBlock`
+  /// so a stalled listener `add` on a registration queue never delays already-installed device
+  /// notifications (#4934).
+  private let callbackQueue: DispatchQueue
   private let native: NativeListeners
   private let retryDelays: [Duration]
   private let scheduleRetry: RetryScheduler
@@ -639,6 +643,8 @@ public final class AudioDeviceMonitor: Sendable {
       listenerQueue: DispatchQueue(label: "com.enviouswispr.audio.device-monitor", qos: .utility),
       outputListenerQueue: DispatchQueue(
         label: "com.enviouswispr.audio.device-monitor.output", qos: .utility),
+      callbackQueue: DispatchQueue(
+        label: "com.enviouswispr.audio.device-monitor.callbacks", qos: .utility),
       native: .live,
       onDevicesChanged: onDevicesChanged,
       onOutputDevicesChanged: nil,
@@ -652,6 +658,8 @@ public final class AudioDeviceMonitor: Sendable {
       label: "com.enviouswispr.audio.device-monitor", qos: .utility),
     outputListenerQueue: DispatchQueue = DispatchQueue(
       label: "com.enviouswispr.audio.device-monitor.output", qos: .utility),
+    callbackQueue: DispatchQueue = DispatchQueue(
+      label: "com.enviouswispr.audio.device-monitor.callbacks", qos: .utility),
     native: NativeListeners = .live,
     retryDelays: [Duration] = AudioDeviceMonitor.defaultRetryDelays,
     scheduleRetry: RetryScheduler? = nil,
@@ -662,6 +670,7 @@ public final class AudioDeviceMonitor: Sendable {
   ) {
     self.listenerQueue = listenerQueue
     self.outputListenerQueue = outputListenerQueue
+    self.callbackQueue = callbackQueue
     self.native = native
     self.retryDelays = retryDelays
     self.scheduleRetry =
@@ -730,6 +739,7 @@ public final class AudioDeviceMonitor: Sendable {
   ) {
     let state = self.state
     let native = self.native
+    let callbackQueue = self.callbackQueue
     let retryDelays = self.retryDelays
     let scheduleRetry = self.scheduleRetry
     let callback = group == .input ? self.onDevicesChanged : self.onOutputDevicesChanged
@@ -738,8 +748,9 @@ public final class AudioDeviceMonitor: Sendable {
     queue.async {
       Self.reRegisterOnQueue(
         group: group, epoch: epoch, attempt: 0, replaceExisting: replaceExisting, state: state,
-        native: native, queue: queue, retryDelays: retryDelays, scheduleRetry: scheduleRetry,
-        callback: callback, onRegistered: onRegistered)
+        native: native, registrationQueue: queue, callbackQueue: callbackQueue,
+        retryDelays: retryDelays, scheduleRetry: scheduleRetry, callback: callback,
+        onRegistered: onRegistered)
     }
   }
 
@@ -789,7 +800,8 @@ public final class AudioDeviceMonitor: Sendable {
     replaceExisting: Bool,
     state: OSAllocatedUnfairLock<ListenerState>,
     native: NativeListeners,
-    queue: DispatchQueue,
+    registrationQueue: DispatchQueue,
+    callbackQueue: DispatchQueue,
     retryDelays: [Duration],
     scheduleRetry: @escaping RetryScheduler,
     callback: @escaping @Sendable () -> Void,
@@ -833,12 +845,12 @@ public final class AudioDeviceMonitor: Sendable {
         guard !state.withLock({ $0.stopped }) else { return }
         callback()
       }
-      let status = native.add(selector, queue, block)
+      let status = native.add(selector, callbackQueue, block)
       if status != noErr {
         logger.warning("AudioDeviceMonitor add listener selector=\(selector) status=\(status)")
         continue
       }
-      let registration = Registration(selector: selector, queue: queue, block: block)
+      let registration = Registration(selector: selector, queue: callbackQueue, block: block)
       let racedWithStop = state.withLock { state -> Bool in
         if state.stopped { return true }
         switch group {
@@ -848,7 +860,7 @@ public final class AudioDeviceMonitor: Sendable {
         return false
       }
       if racedWithStop {
-        let removeStatus = native.remove(selector, queue, block)
+        let removeStatus = native.remove(selector, callbackQueue, block)
         if removeStatus != noErr {
           logger.warning(
             "AudioDeviceMonitor post-add stop remove selector=\(selector) status=\(removeStatus)"
@@ -885,11 +897,12 @@ public final class AudioDeviceMonitor: Sendable {
       if shouldRetry {
         let delay = retryDelays[attempt]
         scheduleRetry(delay) {
-          queue.async {
+          registrationQueue.async {
             Self.reRegisterOnQueue(
               group: group, epoch: epoch, attempt: attempt + 1, replaceExisting: false,
-              state: state, native: native, queue: queue, retryDelays: retryDelays,
-              scheduleRetry: scheduleRetry, callback: callback, onRegistered: onRegistered)
+              state: state, native: native, registrationQueue: registrationQueue,
+              callbackQueue: callbackQueue, retryDelays: retryDelays, scheduleRetry: scheduleRetry,
+              callback: callback, onRegistered: onRegistered)
           }
         }
       }
