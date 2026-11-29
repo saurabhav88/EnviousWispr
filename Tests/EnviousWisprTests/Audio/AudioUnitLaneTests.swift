@@ -716,6 +716,7 @@ struct StuckReleaseStepTests {
     defer { gate.open() }
     let seen: @Sendable (String) -> Void = { name in
       log.add("\(name)@\(progress.current)")
+      log.add("entered:\(name)")
       if name == step { gate.block() }
     }
     let native = HALNativeCalls(
@@ -739,7 +740,9 @@ struct StuckReleaseStepTests {
     let resources = HALUnitResources.makeForTesting(
       stage: .started, native: native, listenerCount: 1)
     lane.retire(progress: progress) { resources.retire(progress: progress) }
-    #expect(await log.waitFor("\(step)@\(step)"), "the release is blocked in \(step), got \(log.all)")
+    // Wait on the native call itself, so a wrong marker fails here at once instead of a wait.
+    #expect(await log.waitFor("entered:\(step)"), "the release reached \(step), got \(log.all)")
+    #expect(log.all.contains("\(step)@\(step)"), "marked before the call, got \(log.all)")
     #expect(await timers.scheduled(AudioUnitLane.retireLimit))
     // The limit hook runs inside `fire`, so a wrong sample is visible at once, not after a wait.
     timers.fire(AudioUnitLane.retireLimit)

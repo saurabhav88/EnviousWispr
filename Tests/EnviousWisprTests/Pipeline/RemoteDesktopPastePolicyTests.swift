@@ -12,7 +12,9 @@ import Testing
 /// raw AX subrole classification, shared manual delivery decisions, synchronous/async manual
 /// clipboard refusal cleanup, telemetry suppression, and Screen Sharing fallback notices.
 @MainActor
-@Suite("Remote desktop paste policies and guards (#1070)", .tags(.productOutcome))
+@Suite(
+  "Remote desktop paste policies and guards (#1070)", .tags(.productOutcome),
+  .clipboardCleanupExclusive)
 struct RemoteDesktopPastePolicyTests {
 
   @Test("Raw AX subrole read separates confirmed absence from malformed or failed reads")
