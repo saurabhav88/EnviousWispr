@@ -84,6 +84,10 @@ struct MeetingOrphanPage: View {
           ) { deliveryText() }
           HistoryDocumentMoreButton(anchor: moreAnchor) {
             guard let anchor = moreAnchor.view else { return }
+            if historyMenu.isOpen(from: anchor) {
+              historyMenu.toggle(items: [], from: anchor)
+              return
+            }
             historyMenu.toggle(items: orphanMoreItems(canDeliver: canDeliver), from: anchor)
           }
         }

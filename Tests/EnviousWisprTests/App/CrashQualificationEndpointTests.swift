@@ -92,7 +92,7 @@ import Testing
       arguments: [
         ("unit:open", AudioUnitLane.Operation.open), ("unit:retire", .retire),
         ("unit:read:running_probe", .read("running_probe")),
-        ("unit:read:route_resolve", .read("route_resolve")),
+        ("unit:read:warm_bind_check", .read("warm_bind_check")),
       ])
     func unitSelectorArmsItsOperation(_ input: (String, AudioUnitLane.Operation)) async {
       let spy = StallSpy()
@@ -111,6 +111,8 @@ import Testing
         "force_core_audio_stall(x,unit:open)", "force_core_audio_stall(5,open)",
         "force_core_audio_stall(5,unit:start)", "force_core_audio_stall(5,unit:read:)",
         "force_core_audio_stall(5,unit:read:not_a_lane_read)",
+        "force_core_audio_stall(5,unit:read:route_resolve)",
+        "force_core_audio_stall(5,unit:read:default_input_uid)",
         "force_core_audio_stall(5,unit:read:microphone_start)",
         "force_core_audio_stall(5,unit:open,extra)", "force_core_audio_stall(0)",
       ])

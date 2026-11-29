@@ -49,16 +49,13 @@ import Testing
       return source
     }
 
-    /// A manager on Auto with `warm` installed as its live source and both
-    /// output-route reads injected, so `resolveSource()` runs with no hardware.
+    /// A manager on Auto with `warm` installed as its live source and pure snapshot state, so
+    /// `resolveSource()` runs with no hardware.
     private static func makeManager(warm: HALDeviceInputSource, preference: [String: Int])
       -> AudioCaptureManager
     {
       let manager = AudioCaptureManager()
       manager.preferredInputDeviceIDOverride = ""
-      manager.installRouteResolverForTesting(
-        CaptureRouteResolver(
-          defaultOutputDeviceID: { nil }, isBluetoothOutputDevice: { _ in false }))
       manager.installCapturedSourceForTesting(warm, sessionID: 1)
       manager.inputChannelByDeviceUID = preference
       return manager

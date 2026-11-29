@@ -32,6 +32,20 @@ public enum AppConstants {
   /// readers would have to remember to check. Location is the class; the
   /// `escapeRecoveredAt` field is only the value.
   public static let pendingTranscriptsDir = "pending"
+  /// Hidden child of `transcriptsDir` holding subtitle timing sidecars (`<rowID>.json`)
+  /// (#5044). Nested here so `TranscriptStore.deleteAll()` covers it in one atomic folder
+  /// handoff; ignored recursively by `HistoryCatalogSources` and ignored by
+  /// `TranscriptStore`'s non-recursive `.json` discovery.
+  public static let transcriptTimingsDir = ".timings"
+  /// Hidden child of `transcriptsDir` holding durable pending-timing recovery journals and staged
+  /// pending-timing deletion files (#5044). Kept separate from `transcriptTimingsDir` so `.timings`
+  /// permission/ENOTDIR failures do not block journaling, and kept off `transcripts/` root so
+  /// launch recovery never lists every transcript row.
+  public static let transcriptTimingRecoveryDir = ".timing-recovery"
+  /// Hidden child of `transcriptsDir` temporarily staging timed transcript rows during atomic
+  /// deletion (`TranscriptStore.Operations.remove(id:)`) so startup recovery can finish or restore
+  /// interrupted deletes (#5044).
+  public static let transcriptRowDeletionStagingDir = ".deleting-rows"
   /// How long an un-kept Escape Recovery row remains restorable (#2087, founder
   /// 2026-08-16). Read-time evaluation against this window is authoritative;
   /// on-disk cleanup is hygiene that cannot run while the app is not running,

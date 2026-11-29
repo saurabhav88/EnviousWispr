@@ -26,9 +26,21 @@ public enum WordTimingRangeMapper {
   public struct Piece {
     public let span: Range<Int>
     public let words: [(word: String, startMs: Int?, endMs: Int?)]
-    public init(span: Range<Int>, words: [(word: String, startMs: Int?, endMs: Int?)]) {
+    /// Optional per-word indicator parallel to `words` marking whether the decoder estimated
+    /// `endMs` from the following token's onset (#5044).
+    public let endEstimatedFromNextOnset: [Bool]?
+    /// Optional per-word onset (ms) of the final subword whose `endMs` was estimated (#5044).
+    public let estimatedEndAnchorStartMs: [Int?]?
+
+    public init(
+      span: Range<Int>, words: [(word: String, startMs: Int?, endMs: Int?)],
+      endEstimatedFromNextOnset: [Bool]? = nil,
+      estimatedEndAnchorStartMs: [Int?]? = nil
+    ) {
       self.span = span
       self.words = words
+      self.endEstimatedFromNextOnset = endEstimatedFromNextOnset
+      self.estimatedEndAnchorStartMs = estimatedEndAnchorStartMs
     }
   }
 
@@ -46,6 +58,29 @@ public enum WordTimingRangeMapper {
     map(
       text: text, audioDurationMs: audioDurationMs,
       pieces: [Piece(span: 0..<text.utf16.count, words: words)])
+  }
+
+  /// Maps timed words with per-word end-time provenance (#5044).
+  public static func mapWithEndProvenance(
+    text: String,
+    audioDurationMs: Int,
+    words: [(
+      word: String, startMs: Int?, endMs: Int?, endEstimatedFromNextOnset: Bool?,
+      estimatedEndAnchorStartMs: Int?
+    )]
+  ) -> (words: [ASRWordTiming], coverage: ASRWordTimingCoverage) {
+    let flags = words.map { $0.endEstimatedFromNextOnset == true }
+    let anchors = words.map { $0.estimatedEndAnchorStartMs }
+    let hasAnyEstimated = flags.contains(true)
+    return map(
+      text: text, audioDurationMs: audioDurationMs,
+      pieces: [
+        Piece(
+          span: 0..<text.utf16.count,
+          words: words.map { ($0.word, $0.startMs, $0.endMs) },
+          endEstimatedFromNextOnset: hasAnyEstimated ? flags : nil,
+          estimatedEndAnchorStartMs: hasAnyEstimated ? anchors : nil)
+      ])
   }
 
   /// Binds each piece's words into the text runs that start inside that piece's span, so the
@@ -98,12 +133,25 @@ public enum WordTimingRangeMapper {
     var result: [ASRWordTiming] = []
     result.reserveCapacity(textWords.count)
     var timed = 0
-    func append(word: String, range: Range<Int>, engineWord: (word: String, startMs: Int?, endMs: Int?)?) {
+    func append(
+      word: String, range: Range<Int>,
+      engineWord: (word: String, startMs: Int?, endMs: Int?)?,
+      endEstimated: Bool,
+      estimatedEndAnchorStartMs: Int?
+    ) {
       let length = range.upperBound - range.lowerBound
       if let engineWord, let startMs = engineWord.startMs, let endMs = engineWord.endMs,
         startMs >= 0, endMs >= startMs, endMs <= audioDurationMs
       {
-        result.append(ASRWordTiming(word: word, range: range, startMs: startMs, endMs: endMs))
+        let sanitizedAnchor =
+          endEstimated
+          ? estimatedEndAnchorStartMs.flatMap { $0 >= startMs && $0 <= endMs ? $0 : nil }
+          : nil
+        result.append(
+          ASRWordTiming(
+            word: word, range: range, startMs: startMs, endMs: endMs,
+            endEstimatedFromNextOnset: endEstimated ? true : nil,
+            estimatedEndAnchorStartMs: sanitizedAnchor))
         timed += length
       } else {
         result.append(ASRWordTiming(word: word, range: range, startMs: nil, endMs: nil))
@@ -114,19 +162,37 @@ public enum WordTimingRangeMapper {
         for entry in carved {
           let lower = text.utf16.index(text.utf16.startIndex, offsetBy: entry.range.lowerBound)
           let upper = text.utf16.index(text.utf16.startIndex, offsetBy: entry.range.upperBound)
+          let piece = pieces[entry.piece]
+          let estimated = piece.endEstimatedFromNextOnset.flatMap {
+            entry.word < $0.count ? $0[entry.word] : nil
+          } ?? false
+          let anchorStartMs = piece.estimatedEndAnchorStartMs.flatMap {
+            entry.word < $0.count ? $0[entry.word] : nil
+          }
           append(
             word: String(text[lower..<upper]), range: entry.range,
-            engineWord: pieces[entry.piece].words[entry.word])
+            engineWord: piece.words[entry.word], endEstimated: estimated,
+            estimatedEndAnchorStartMs: anchorStartMs)
         }
         continue
       }
       guard let hit = boundEngineWord[j] else {
-        append(word: String(textWord.text), range: textWord.range, engineWord: nil)
+        append(
+          word: String(textWord.text), range: textWord.range, engineWord: nil, endEstimated: false,
+          estimatedEndAnchorStartMs: nil)
         continue
+      }
+      let piece = pieces[hit.piece]
+      let estimated = piece.endEstimatedFromNextOnset.flatMap {
+        hit.word < $0.count ? $0[hit.word] : nil
+      } ?? false
+      let anchorStartMs = piece.estimatedEndAnchorStartMs.flatMap {
+        hit.word < $0.count ? $0[hit.word] : nil
       }
       append(
         word: String(textWord.text), range: textWord.range,
-        engineWord: pieces[hit.piece].words[hit.word])
+        engineWord: piece.words[hit.word], endEstimated: estimated,
+        estimatedEndAnchorStartMs: anchorStartMs)
     }
     return (result, ASRWordTimingCoverage(timed: timed, total: total))
   }

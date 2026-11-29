@@ -156,6 +156,19 @@ struct AudioCaptureFailureExtrasTests {
     #expect(error.localizedDescription == "Failed to create audio format.")
     #expect(error.diagnosticSource == "unit.test")
   }
+
+  @Test("system default input UID comes from cached snapshot value", .tags(.observabilityContract))
+  func cachedSystemDefaultInputUIDFlowsThrough() {
+    let capture = ExtrasAudioCapture()
+    capture.cachedSystemDefaultInputDeviceUID = "cached-default-mic"
+    let withUID = AudioCaptureFailureExtras.build(
+      error: AudioError.noBuiltInMicrophoneFound, audioCapture: capture, failureMode: "no_microphone_found")
+    #expect(withUID["capture.input_device_uid_system_default"] as? String == "cached-default-mic")
+    capture.cachedSystemDefaultInputDeviceUID = nil
+    let withoutUID = AudioCaptureFailureExtras.build(
+      error: AudioError.noBuiltInMicrophoneFound, audioCapture: capture, failureMode: "no_microphone_found")
+    #expect(withoutUID["capture.input_device_uid_system_default"] is NSNull)
+  }
 }
 
 private enum GenericStartError: Error {
@@ -172,6 +185,7 @@ private final class ExtrasAudioCapture: AudioCaptureInterface {
   /// #1714: the fake overrides the interface's `nil` default so a test can
   /// script attribution the builder must carry through.
   var currentInputResolutionSource: String? = nil
+  var cachedSystemDefaultInputDeviceUID: String? = nil
   var onBufferCaptured: (@Sendable (AVAudioPCMBuffer) -> Void)?
   var onEngineInterrupted: ((EngineInterruptionCause) -> Void)?
   var onVADAutoStop: (() -> Void)?

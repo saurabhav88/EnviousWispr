@@ -35,18 +35,6 @@ struct OverlayCardMenu: Equatable {
       }
       choices.append(Choice(title: model.dismissLabel, action: .dismissPolishSetup))
       return OverlayCardMenu(presentation: definition.id, title: model.title, choices: choices)
-    case .remoteDesktopDiscovery(let model):
-      return OverlayCardMenu(
-        presentation: definition.id, title: model.title,
-        choices: [
-          Choice(
-            title: RemoteDesktopDiscoveryCopy.openSettingsLabel, action: .openRemoteDesktopSettings),
-          Choice(
-            title: RemoteDesktopDiscoveryCopy.notNowLabel, action: .dismissRemoteDesktopDiscovery),
-          Choice(
-            title: RemoteDesktopDiscoveryCopy.dontShowAgainLabel,
-            action: .dontShowRemoteDesktopDiscoveryAgain),
-        ])
     case .meetingSummaryLimit:
       return OverlayCardMenu(
         presentation: definition.id, title: MeetingSummaryLimitCopy.cardTitle,
@@ -66,7 +54,8 @@ struct OverlayCardMenu: Equatable {
           Choice(title: BluetoothTipsCopy.adjustSettingsButton, action: .openBluetoothSettings),
         ])
     case .recording, .notice, .languageChip, .parakeetUpgrade, .polishDownloadComplete,
-      .escapeRecovery, .correctionLearned, .correctionLearnedSaveError, .retainedClipboardFallback:
+      .remoteDesktopDiscovery, .escapeRecovery, .correctionLearned, .correctionLearnedSaveError,
+      .retainedClipboardFallback:
       return nil
     }
   }

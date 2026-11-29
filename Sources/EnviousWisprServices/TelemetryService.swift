@@ -792,7 +792,14 @@ public final class TelemetryService {
   package func coreAudioReadStuck(
     read: CoreAudioReadTelemetry.Read, phase: CoreAudioReadTelemetry.Phase, boundMs: Int,
     returnedAfterMs: Int? = nil, releaseStep: CoreAudioReadTelemetry.ReleaseStep? = nil,
-    refusedWhileStuck: Int? = nil
+    refusedWhileStuck: Int? = nil,
+    stopOSStatus: Int? = nil,
+    uninitializeOSStatus: Int? = nil,
+    disposeOSStatus: Int? = nil,
+    skippedDispose: Bool? = nil,
+    openOutcome: CoreAudioReadTelemetry.OpenOutcome? = nil,
+    openStep: CoreAudioReadTelemetry.OpenStep? = nil,
+    openOSStatus: Int? = nil
   ) {
     var props: [String: Any] = [
       "read": read.rawValue,
@@ -802,17 +809,25 @@ public final class TelemetryService {
     // Only a recovery carries how long the read took.
     if phase == .recovered, let returnedAfterMs { props["returned_after_ms"] = returnedAfterMs }
     // #4934: the release step sampled when the limit passed, and (recovery only) how many reads
-    // and opens were refused while it stayed stuck.
+    // and opens were refused while it stayed stuck, plus native status / open-result diagnostics.
     if let releaseStep { props["release_step"] = releaseStep.rawValue }
-    if phase == .recovered, let refusedWhileStuck {
-      props["refused_while_stuck"] = refusedWhileStuck
+    if phase == .recovered {
+      if let refusedWhileStuck { props["refused_while_stuck"] = refusedWhileStuck }
+      if let stopOSStatus { props["stop_os_status"] = stopOSStatus }
+      if let uninitializeOSStatus { props["uninitialize_os_status"] = uninitializeOSStatus }
+      if let disposeOSStatus { props["dispose_os_status"] = disposeOSStatus }
+      if skippedDispose == true { props["skipped_dispose"] = true }
+      if let openOutcome { props["open_outcome"] = openOutcome.rawValue }
+      if let openStep { props["open_step"] = openStep.rawValue }
+      if let openOSStatus { props["open_os_status"] = openOSStatus }
     }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
           name: "audio.core_audio_read_stuck",
           stringProps: props.compactMapValues { $0 as? String },
-          intProps: props.compactMapValues { $0 as? Int }))
+          intProps: props.compactMapValues { $0 as? Int },
+          boolProps: props.compactMapValues { $0 as? Bool }))
       testRawPropertiesHook?("audio.core_audio_read_stuck", props)
     #endif
     SentryBreadcrumb.add(stage: "core_audio_lane", message: "read_stuck", data: props)
@@ -6218,5 +6233,29 @@ package enum CoreAudioReadTelemetry {
     case notStarted = "not_started"
     case listenerRemoval = "listener_removal"
     case stop, uninitialize, dispose, cleanup, unknown
+  }
+
+  /// #4934: `open_outcome` on a `microphone_start` `recovered` row.
+  package enum OpenOutcome: String, Sendable, CaseIterable {
+    case opened, failed
+  }
+
+  /// #4934: `open_step` on a `microphone_start` `recovered` row (closed vocabulary, zero UIDs).
+  package enum OpenStep: String, Sendable, CaseIterable {
+    case findComponent = "find_component"
+    case instanceNew = "instance_new"
+    case enableInput = "enable_input"
+    case disableOutput = "disable_output"
+    case setDevice = "set_device"
+    case queryNativeFormat = "query_native_format"
+    case nativeFormat = "native_format"
+    case converter
+    case streamFormat = "stream_format"
+    case setCallback = "set_callback"
+    case initialize
+    case start
+    case noMicrophoneFound = "no_microphone_found"
+    case ioStoppedAbnormally = "io_stopped_abnormally"
+    case other
   }
 }

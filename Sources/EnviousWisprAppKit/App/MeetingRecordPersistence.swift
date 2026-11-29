@@ -46,6 +46,11 @@ final class MeetingRecordPersistence {
   @ObservationIgnored private var unansweredWrites:
     [UUID: [(sequence: Int, record: MeetingRecord)]] =
       [:]
+  @ObservationIgnored private var lastSaveErrors: [UUID: any Error] = [:]
+
+  func lastSaveError(for meetingID: UUID) -> (any Error)? {
+    lastSaveErrors[meetingID]
+  }
 
   @ObservationIgnored private let writer: MeetingFileWriter
   @ObservationIgnored private let events: Events
@@ -121,10 +126,7 @@ final class MeetingRecordPersistence {
   /// Makes `record` the live copy, writes it off the main actor in order, and shows it only
   /// once the write succeeded. False (and `events.failed`) when it could not be saved; the live
   /// copy then returns to what is on disk, unless a newer change was asked for since.
-  ///
-  /// `reportsFailure` false keeps a failed write out of `events.failed` (the user notice), for
-  /// background bookkeeping no user action depends on (#4989); the caller logs it.
-  func save(_ record: MeetingRecord, reportsFailure: Bool = true) async -> Bool {
+  func save(_ record: MeetingRecord, notifyFailure: Bool = true) async -> Bool {
     let sequence = beginWrite(record)
     do {
       try await writer.save(record)
@@ -134,9 +136,14 @@ final class MeetingRecordPersistence {
       writeSucceeded(record, sequence: sequence)
       return true
     } catch {
-      writeFailed(error, record: record, sequence: sequence, reportsFailure: reportsFailure)
+      lastSaveErrors[record.id] = error
+      writeFailed(error, record: record, sequence: sequence, notifyFailure: notifyFailure)
       return false
     }
+  }
+
+  func reportFailure(_ error: Error) {
+    events.failed(error)
   }
 
   /// `save` bounded by `deadline` on the caller's thread, for the quit path, which cannot
@@ -209,6 +216,7 @@ final class MeetingRecordPersistence {
   }
 
   private func beginWrite(_ record: MeetingRecord) -> Int {
+    lastSaveErrors.removeValue(forKey: record.id)
     let record = withCommittedAudio(record)
     live[record.id] = record
     let sequence = (writeSequence[record.id] ?? 0) + 1
@@ -251,9 +259,9 @@ final class MeetingRecordPersistence {
   }
 
   private func writeFailed(
-    _ error: Error, record: MeetingRecord, sequence: Int, reportsFailure: Bool = true
+    _ error: Error, record: MeetingRecord, sequence: Int, notifyFailure: Bool = true
   ) {
-    if reportsFailure { events.failed(error) }
+    if notifyFailure { events.failed(error) }
     answered(record.id, sequence: sequence)
   }
 }

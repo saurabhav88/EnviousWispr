@@ -40,20 +40,10 @@ struct OverlayCardMenuTests {
       bluetooth.choices.map(\.action) == [.acknowledgeBluetoothAwareness, .openBluetoothSettings],
       "the x is pointer-only; Got it gives the same visible result")
 
+    // #5087: remote desktop discovery self-vanishes after 3s, so it is omitted from the menu bar
+    // menu just like other timed pills.
     let remoteModel = RemoteDesktopDiscoveryCardModel(appName: "Citrix Viewer")
-    let remote = try #require(
-      OverlayCardMenu.make(from: Self.definition(.remoteDesktopDiscovery(remoteModel))))
-    #expect(remote.title == remoteModel.title)
-    #expect(
-      remote.choices == [
-        .init(
-          title: RemoteDesktopDiscoveryCopy.openSettingsLabel, action: .openRemoteDesktopSettings),
-        .init(
-          title: RemoteDesktopDiscoveryCopy.notNowLabel, action: .dismissRemoteDesktopDiscovery),
-        .init(
-          title: RemoteDesktopDiscoveryCopy.dontShowAgainLabel,
-          action: .dontShowRemoteDesktopDiscoveryAgain),
-      ])
+    #expect(OverlayCardMenu.make(from: Self.definition(.remoteDesktopDiscovery(remoteModel))) == nil)
   }
 
   @Test("#1454: a secondary button is listed in the menu before the dismiss choice")

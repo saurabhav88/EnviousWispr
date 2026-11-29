@@ -79,6 +79,30 @@ final class ImportedFileTranscriber {
   private(set) var heldRun: FrozenRun?
   /// Whether a run physically holds the engine claim (claim to release, which outlasts Cancel).
   private(set) var isEngineHeld = false
+  /// Subtitle timing sidecars captured per completed transcription result ID (#5044), so a
+  /// concurrent refused `.busy` request never wipes an active job's timing.
+  private var timingSidecarsByResultID: [UUID: TranscriptTimingSidecar] = [:]
+  private var timingSidecarOrder: [UUID] = []
+
+  private func recordTimingSidecar(_ sidecar: TranscriptTimingSidecar?, for resultID: UUID) {
+    guard let sidecar else { return }
+    if timingSidecarsByResultID[resultID] == nil {
+      timingSidecarOrder.append(resultID)
+      while timingSidecarOrder.count > 16 {
+        let evicted = timingSidecarOrder.removeFirst()
+        timingSidecarsByResultID.removeValue(forKey: evicted)
+      }
+    }
+    timingSidecarsByResultID[resultID] = sidecar
+  }
+
+  func takeLastTimingSidecar(for transcript: Transcript) -> TranscriptTimingSidecar? {
+    timingSidecarOrder.removeAll { $0 == transcript.id }
+    guard let captured = timingSidecarsByResultID.removeValue(forKey: transcript.id),
+      captured.textSHA256 == MeetingDocumentHash.sha256(transcript.text)
+    else { return nil }
+    return captured
+  }
 
   init(
     admission: EngineAdmissionAccess,
@@ -189,6 +213,9 @@ final class ImportedFileTranscriber {
     guard !asr.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       return .failure(.noSpeech)
     }
+    let mediaEndMs = durationSeconds > 0 ? Int((durationSeconds * 1000.0).rounded()) : nil
+    let capturedTiming = TranscriptTimingSidecar.build(
+      from: asr, attemptID: nil, mediaEndMs: mediaEndMs)
     // #4611: who spoke, and the turns (speaker turns, or one voice's paragraphs) the cleanup
     // then runs per turn, as the wizard does. A failed or skipped step keeps one plain document.
     var speakers: FileImportTurnAssembly.Result?
@@ -199,7 +226,9 @@ final class ImportedFileTranscriber {
         outcome: outcome, words: asr.wordTimings, segments: asr.segmentTimings, rawText: asr.text)
       if Task.isCancelled { return .failure(.cancelled) }
     }
-    return await clean(asr, backend: backend, configuration: frozen.configuration, speakers: speakers)
+    return await clean(
+      asr, backend: backend, configuration: frozen.configuration, speakers: speakers,
+      timingSidecar: capturedTiming)
   }
 
   /// The wizard's cleanup policy (`FileImportCoordinator.polishAll`): the raw words are the
@@ -209,7 +238,8 @@ final class ImportedFileTranscriber {
   private func clean(
     _ asr: ASRResult, backend: ASRBackendType,
     configuration: FileImportCoordinator.RunConfiguration,
-    speakers: FileImportTurnAssembly.Result? = nil
+    speakers: FileImportTurnAssembly.Result? = nil,
+    timingSidecar: TranscriptTimingSidecar? = nil
   ) async -> Result<Transcript, Failure> {
     let raw = asr.text
     let turns: [Turn]? = if case .turns(let t, _) = speakers { t } else { nil }
@@ -236,16 +266,21 @@ final class ImportedFileTranscriber {
       turns: turns, rawText: raw,
       maximumWords: FileImportDocumentMath.partCeiling(configuration))
     guard !cut.pieces.isEmpty else {
-      return .success(
-        withSpeakers(
-          base.withImportResult(
-            raw, wasPolished: false, llmProvider: configuration.polishProvider.rawValue,
-            llmModel: configuration.polishModel), parts: [], completed: true))
+      let result = withSpeakers(
+        base.withImportResult(
+          raw, wasPolished: false, llmProvider: configuration.polishProvider.rawValue,
+          llmModel: configuration.polishModel), parts: [], completed: true)
+      recordTimingSidecar(timingSidecar, for: result.id)
+      return .success(result)
     }
     let polisherReady = await cleanup.prepareLocalPolish(configuration)
     if Task.isCancelled { return .failure(.cancelled) }
     // The wizard keeps the transcription and refuses only the cleanup.
-    guard polisherReady else { return .success(withSpeakers(base, parts: [], completed: false)) }
+    guard polisherReady else {
+      let result = withSpeakers(base, parts: [], completed: false)
+      recordTimingSidecar(timingSidecar, for: result.id)
+      return .success(result)
+    }
 
     var parts: [FileImportCoordinator.Part] = []
     do {
@@ -274,13 +309,14 @@ final class ImportedFileTranscriber {
           turnID: cut.turnIDs.indices.contains(index) ? cut.turnIDs[index] : nil,
           trailingGap: cut.gaps.indices.contains(index) ? cut.gaps[index] : ""))
     }
-    return .success(
-      withSpeakers(
-        base.withImportResult(
-          FileImportDocumentMath.joinedDocument(parts),
-          wasPolished: parts.contains(where: \.wasPolished),
-          llmProvider: configuration.polishProvider.rawValue, llmModel: configuration.polishModel),
-        parts: parts, completed: completed))
+    let result = withSpeakers(
+      base.withImportResult(
+        FileImportDocumentMath.joinedDocument(parts),
+        wasPolished: parts.contains(where: \.wasPolished),
+        llmProvider: configuration.polishProvider.rawValue, llmModel: configuration.polishModel),
+      parts: parts, completed: completed)
+    recordTimingSidecar(timingSidecar, for: result.id)
+    return .success(result)
   }
 }
 

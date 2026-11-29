@@ -111,20 +111,20 @@ public enum WordDiff {
 
   // MARK: - Tokens
 
-  struct Token: Equatable {
-    let text: String
-    let trailing: String
-    let key: String
+  package struct Token: Equatable {
+    package let text: String
+    package let trailing: String
+    package let key: String
     /// The word's UTF-16 range in the text it was tokenized from, following the ORIGINAL
     /// characters (never the folded `key`, whose length can differ). Read by
     /// the marked-up view (#2851) to map an edit back onto raw text; `compare`'s
     /// output does not depend on it.
-    let range: Range<Int>
+    package let range: Range<Int>
   }
 
   /// Whitespace-separated runs, each carrying the whitespace that followed it, keyed by
   /// their letters for comparison.
-  static func tokenize(_ text: String, locale: Locale? = nil) -> [Token] {
+  package static func tokenize(_ text: String, locale: Locale? = nil) -> [Token] {
     var tokens: [Token] = []
     var word = ""
     var space = ""
@@ -168,7 +168,7 @@ public enum WordDiff {
     return tokens
   }
 
-  static func key(for word: String, locale: Locale?) -> String {
+  package static func key(for word: String, locale: Locale?) -> String {
     let trimmed = word.trimmingCharacters(in: .punctuationCharacters.union(.symbols))
     // WHICH spelling differences are the same word, decided once (three cloud-review rounds
     // on PR #2799 each moved this a step; this is the closed rule, not the next step):
