@@ -11,6 +11,14 @@ Input is the JSON from `xcrun xcresulttool get test-results tests --path <bundle
 on stdin's named file. Exits 0 when every Test Case carries an accepted result,
 1 otherwise, and 1 on any malformed input — a measurement authority fails CLOSED,
 because a half-failed judge that prints a verdict looks like a real one.
+
+#5106: with EW_LANE_RETRY_EVIDENCE naming the group supervisor's retry.json, the
+refused cases are accepted only when that record is this run's (its run_id equals
+EW_TEST_RUN_ID), says every group was proven complete and the retry accepted,
+names exactly the refused cases with their original `Failed` result, and the
+retry bundle it names, read here again, holds exactly those cases, each Passed
+with every parameter row Passed. The original result stays as it is; the
+accepted cases are printed as FLAKY. Without the variable nothing changes.
 """
 
 from __future__ import annotations
@@ -54,6 +62,65 @@ def _failure_messages(node: object, out: list[str]) -> None:
         _failure_messages(child, out)
 
 
+def _rows_passed(node: dict) -> bool:
+    for child in node.get("children") or []:
+        if child.get("nodeType") == "Failure Message":
+            return False
+        if child.get("nodeType") == "Arguments" and child.get("result") != "Passed":
+            return False
+        if "result" in child and child.get("result") != "Passed":
+            return False
+        if not _rows_passed(child):
+            return False
+    return True
+
+
+def _retry_problem(path: str, bad: list[tuple[str, object]]) -> str | None:
+    """None when retry.json accepts exactly these refused cases, else why not."""
+    import subprocess
+
+    try:
+        with open(path, encoding="utf-8") as handle:
+            record = json.load(handle)
+    except (OSError, json.JSONDecodeError) as exc:
+        return f"unreadable {path}: {exc}"
+    if not isinstance(record, dict):
+        return "the record is not an object"
+    run_id = os.environ.get("EW_TEST_RUN_ID", "")
+    if not run_id or record.get("run_id") != run_id:
+        return f"the record is from run {record.get('run_id')!r}, not this run {run_id!r}"
+    if record.get("accepted") is not True or record.get("completion_proven") is not True:
+        return f"the supervisor did not accept the retry ({record.get('reason')})"
+    cases = record.get("cases")
+    if not isinstance(cases, list) or not cases or len(cases) > 2:
+        return "the record names no cases, or more than two"
+    named = [case.get("node_identifier") for case in cases if isinstance(case, dict)]
+    if len(named) != len(cases) or len(set(named)) != len(named):
+        return "the record's case names are missing or repeated"
+    if sorted(named) != sorted(identity for identity, _ in bad):
+        return f"the record names {sorted(named)}, but the refused cases are {sorted(i for i, _ in bad)}"
+    if any(result != "Failed" for _, result in bad) or any(c.get("result") != "Failed" for c in cases):
+        return "a refused case is not an ordinary Failed result"
+    bundle = record.get("retry_bundle")
+    if not isinstance(bundle, str) or not bundle:
+        return "the record names no retry bundle"
+    try:
+        out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", bundle],
+                             check=True, capture_output=True, text=True).stdout
+        retried: list[dict] = []
+        for root in json.loads(out).get("testNodes") or []:
+            _test_cases(root, retried)
+    except Exception as exc:  # fail closed: an unread retry is no evidence
+        return f"the retry bundle could not be read: {exc}"
+    names = sorted(str(case.get("nodeIdentifier") or case.get("name")) for case in retried)
+    if names != sorted(named):
+        return f"the retry bundle holds {names}, not exactly {sorted(named)}"
+    for case in retried:
+        if case.get("result") != "Passed" or not _rows_passed(case):
+            return f"{case.get('nodeIdentifier')} did not pass every row on its retry"
+    return None
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print("usage: lane-verdict.py <results.json>", file=sys.stderr)
@@ -90,6 +157,17 @@ def main(argv: list[str]) -> int:
         identity = case.get("nodeIdentifier") or case.get("name") or "<unnamed test>"
         if case.get("result") not in accepted:
             bad.append((str(identity), case.get("result")))
+
+    evidence = os.environ.get("EW_LANE_RETRY_EVIDENCE", "")
+    if bad and evidence:
+        problem = _retry_problem(evidence, bad)
+        if problem is None:
+            for identity, _ in bad:
+                print(f"==> {label}: FLAKY: {identity} failed, then passed on one isolated retry")
+            print(f"==> {label} result bundle: {len(cases)} test cases, all accepted "
+                  f"({len(bad)} after one isolated retry)")
+            return 0
+        print(f"ERROR: {label} retry evidence not accepted: {problem}", file=sys.stderr)
 
     if bad:
         # Lead every line with the label, so a mutation control reading this

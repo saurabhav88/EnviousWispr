@@ -214,6 +214,8 @@ scripts/lib/*
 !scripts/lib/ci-phase.sh
 # #3729 PR-C: the validation receipt owner (written by xcode-test.sh, read by pre-push).
 !scripts/lib/validation-receipt.py
+# #5106: one line per test run, for the busy-Mac routing decision.
+!scripts/lib/test-run-log.py
 !scripts/lib/prepare-toolchain-syntax.py
 !scripts/lib/mic-in-use.swift
 # #1677: the offline German number-data generator, its pinned upstream sources (with their

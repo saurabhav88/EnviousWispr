@@ -63,6 +63,11 @@ EXPECTED_BUNDLES = {"EnviousWisprTests", "EnviousWisprDesktopEffectsTests", "Env
 XCODE_CONFIGURATIONS = {"Dev", "Debug"}
 
 
+# #5106: optional. A run that passed only after the group supervisor's one isolated
+# retry names the retried cases (space-separated identifiers, 1 or 2); the count is derived.
+OPTIONAL = {"flaky_retried": int, "flaky_cases": list, "tested_on": str}
+
+
 class Ineligible(Exception):
     pass
 
@@ -203,6 +208,16 @@ def validate(data, tree=None, build=None, root=None):
         raise ValueError("receipt xcode_configuration is not Dev or Debug")
     if data["executed_tests"] < 1 or not data["bundles"]:
         raise ValueError("receipt records no executed tests or bundles")
+    for key, kind in OPTIONAL.items():
+        if key in data and (not isinstance(data[key], kind) or isinstance(data[key], bool)):
+            raise ValueError(f"receipt {key} is not a {kind.__name__}")
+    if ("flaky_retried" in data) != ("flaky_cases" in data):
+        raise ValueError("receipt names flaky_retried without flaky_cases, or the reverse")
+    if "flaky_cases" in data:
+        cases = data["flaky_cases"]
+        if (not 1 <= len(cases) <= 2 or data["flaky_retried"] != len(cases) or len(set(cases)) != len(cases)
+                or any(not isinstance(c, str) or not c or any(ch.isspace() for ch in c) for c in cases)):
+            raise ValueError("receipt flaky_cases must name 1 or 2 distinct cases, matching flaky_retried")
     if tree is not None and data["tree"] != tree:
         raise ValueError("receipt tree does not match")
     if build is not None and data["toolchain"] != build:
@@ -228,9 +243,11 @@ def publish(root, start, fields):
             raise RuntimeError(f"field {item!r} is not KEY=VALUE")
         if key == "executed_tests":
             value = int(value)
-        elif key == "bundles":
+        elif key in ("bundles", "flaky_cases"):
             value = value.split()
         data[key] = value
+    if "flaky_cases" in data:
+        data["flaky_retried"] = len(data["flaky_cases"])
     validate(data, root=root)
     final = receipt_path(root)
     final.parent.mkdir(parents=True, exist_ok=True)
@@ -259,6 +276,8 @@ def adopt(root, start, remote_file, host):
                                                  "executed_tests", "debug_verdict", "eval_verdict")]
     fields += ["bundles=" + " ".join(data["bundles"]), f"result_bundle={host}:{data['result_bundle']}",
                f"tested_on={host}"]
+    if "flaky_cases" in data:  # #5106: a retried pass stays labelled after adoption
+        fields.append("flaky_cases=" + " ".join(data["flaky_cases"]))
     return publish(root, start, fields)
 
 
@@ -370,6 +389,12 @@ def self_test():
         case("adopt publishes a backup Mac's receipt for the same tree",
              adopted["tree"] == start["tree"] and adopted["tested_on"] == "m6"
              and adopted["executed_tests"] == 5)
+        invalidate(root)
+        # #5106: a retried pass names its cases, and adoption keeps the label.
+        remote.write_text(json.dumps(dict(data, flaky_cases=["S/a()"], flaky_retried=1)))
+        adopted = json.loads(adopt(root, start, remote, "m6").read_text())
+        case("adopt keeps a retried pass's flaky cases",
+             adopted.get("flaky_cases") == ["S/a()"] and adopted.get("flaky_retried") == 1)
         invalidate(root)
         other = dict(data, tree="0" * 40)
         remote.write_text(json.dumps(other))
@@ -497,6 +522,25 @@ def self_test():
             validate(debug_built); case("validate accepts a Debug-configuration receipt (no dev identity)", True)
         except ValueError as e:
             case("validate accepts a Debug-configuration receipt (no dev identity)", False, str(e))
+        invalidate(root)
+        flaky = json.loads(publish(root, s4, fields + ["flaky_cases=S/a() S/b(value:)"]).read_text())
+        invalidate(root)
+        case("publish records flaky cases and derives their count",
+             flaky.get("flaky_cases") == ["S/a()", "S/b(value:)"] and flaky.get("flaky_retried") == 2)
+        try:
+            validate(flaky); case("validate accepts a retried pass", True)
+        except ValueError as e:
+            case("validate accepts a retried pass", False, str(e))
+        rejects("validate rejects flaky_cases without flaky_retried", lambda d: d.update(flaky_cases=["S/a()"]))
+        rejects("validate rejects a flaky count that disagrees",
+                lambda d: d.update(flaky_cases=["S/a()"], flaky_retried=2))
+        rejects("validate rejects three flaky cases",
+                lambda d: d.update(flaky_cases=["S/a()", "S/b()", "S/c()"], flaky_retried=3))
+        rejects("validate rejects a repeated flaky case",
+                lambda d: d.update(flaky_cases=["S/a()", "S/a()"], flaky_retried=2))
+        rejects("validate rejects a flaky case with a space",
+                lambda d: d.update(flaky_cases=["S/a b()"], flaky_retried=1))
+        rejects("validate rejects a non-list flaky_cases", lambda d: d.update(flaky_cases="S/a()", flaky_retried=1))
         rejects("validate rejects an empty toolchain", lambda d: d.update(toolchain="  "))
         rejects("validate rejects an empty result bundle path", lambda d: d.update(result_bundle=""))
         try:

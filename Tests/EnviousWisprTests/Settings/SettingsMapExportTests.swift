@@ -278,7 +278,6 @@ struct SettingsMapExportTests {
       ],
       "fingerprints": [
         "mapSHA256": sha256(try serialize(metadata, pretty: false)),
-        "uiCatalogSHA256": sha256(try Data(contentsOf: RepoRoot.sourceURL(uiCatalogFile))),
         "vocabularySHA256": sha256(try Data(contentsOf: vocabularyURL)),
         "vocabularyCanonicalization": SettingsSearchVocabulary.canonicalization,
       ],

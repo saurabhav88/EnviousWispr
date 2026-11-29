@@ -38,6 +38,8 @@ class RunnerContract(unittest.TestCase):
         shutil.copyfile(RUNNER.with_name('lib') / 'prepare-toolchain-syntax.py', lib / 'prepare-toolchain-syntax.py')
         # #4293: the real per-checkout build lock; its file lives inside this fixture.
         shutil.copyfile(RUNNER.with_name('lib') / 'build-folder-lock.py', lib / 'build-folder-lock.py')
+        # #5106: the real test-run log, writing inside this fixture (EW_TEST_RUN_LOG below).
+        shutil.copyfile(RUNNER.with_name('lib') / 'test-run-log.py', lib / 'test-run-log.py')
         # Private COPY of the machine queue: a missed rewrite must never acquire
         # the developer's real slot from a self-test fixture.
         queue = (RUNNER.parent / 'local-ci-queue.py').read_text()
@@ -110,6 +112,8 @@ while os.environ.get('HOLD') and Path(os.environ['HOLD']).exists(): time.sleep(0
 if os.environ.get('GROUP_RC'): sys.exit(int(os.environ['GROUP_RC']))
 Path(a.result_bundle).mkdir()
 Path(a.log).write_text('Test run with 2 tests passed.\\n')
+if os.environ.get('WRITE_RETRY'):  # #5106: the supervisor accepted one retried case
+    Path(a.log).with_name('retry.json').write_text('{"accepted": true, "cases": [{"node_identifier": "S/a()"}]}')
 ''')
         # #4507: the real no-output watchdog, and the real verdict owner for the
         # hung outcome only (the stub below delegates that one case to it).
@@ -120,7 +124,7 @@ Path(a.log).write_text('Test run with 2 tests passed.\\n')
     ( . "$FIXTURE_ROOT/scripts/lib/lane-verdict-real.sh"; ew_lane_verdict "$@" )
     return $?
   fi
-  echo "verdict:$3:required=${EW_LANE_REQUIRED_BUNDLES-unset}" >> "$TRACE"
+  echo "verdict:$3:required=${EW_LANE_REQUIRED_BUNDLES-unset}${EW_LANE_RETRY_EVIDENCE:+:retry=$EW_LANE_RETRY_EVIDENCE}" >> "$TRACE"
   EW_LANE_EXECUTED_COUNT=2
   EW_LANE_JUDGED_BUNDLES="${EW_LANE_REQUIRED_BUNDLES-EnviousWisprTests EnviousWisprDesktopEffectsTests EnviousWisprASRTests}"
   return "${VERDICT_RC:-0}"
@@ -217,14 +221,15 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
                         DERIVED_DATA_PATH=str(self.root / 'derived'),
                         PACKAGE_STATE=str(self.root / 'package-state'),
                         PUBLISHED_STATE=str(self.root / 'published-state'), STUB_SEEDED='1',
-                        FIXTURE_ROOT=str(self.root))
+                        FIXTURE_ROOT=str(self.root), EW_TEST_RUN_LOG=str(self.root / 'test-runs.jsonl'))
         (self.root / 'package-state').write_text('old lockfile dependencies')
         self.env.pop('XCODE_RC', None)
         for name in ('VERDICT_RC', 'XCRESULT_RC', 'OMIT_SELECTION', 'NODE_SUFFIX', 'CI',
                      'EW_LANE_REQUIRED_BUNDLES', 'EVAL_RC', 'HOLD', 'STARTED', 'MUTATE',
                      'MUTATE_STAGE', 'TOOLCHAIN_FLAG', 'PLANT_RECEIPT', 'GROUP_RC', 'BUILD_RC',
                      'FASTCHECKS_RC', 'FASTCHECKS_SELFTEST_RC', 'MAP_RC', 'CATALOG_RC', 'L10N_DIGEST', 'EW_ALLOW_NO_RECEIPT',
-                     'EW_REMOTE_CHILD'):
+                     'EW_REMOTE_CHILD', 'WRITE_RETRY', 'EW_TEST_RUN_ID', 'EW_LANE_RETRY_EVIDENCE',
+                     'EW_REMOTE_RESULTS_FILE'):
             self.env.pop(name, None)
         self.sentinel = self.root / 'derived/keep-cache'
         self.sentinel.parent.mkdir()
@@ -393,6 +398,32 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         self.assertLess(trace.index('verdict:Debug lane:required=unset'), trace.index('eval'))
         self.assertIn('validation receipt: issued', result.stdout)
         self.assertTrue(Path(self.receipt_data()['result_bundle']).is_dir())
+
+    def test_a_run_records_its_host_and_outcome_in_the_test_run_log(self):
+        # #5106: one line per run, with the execution host's line from the lane folder.
+        result = self.run_runner('--grouped', execution=None)
+        self.assertRegex(result.stdout, r'==> run host: \S+ load1=\S+ ncpu=\d+ kind=full')
+        self.assertTrue((self.root / 'logs/run-host.txt').exists())
+        lines = [json.loads(line) for line in (self.root / 'test-runs.jsonl').read_text().splitlines()]
+        self.assertEqual(len(lines), 1)
+        entry = lines[0]
+        self.assertEqual((entry['kind'], entry['host'], entry['outcome'], entry['flaky_retried']),
+                         ('full', 'local', 'pass', 0))
+        self.assertEqual(entry['tree'], self.receipt_data()['tree'])
+        self.assertIsNotNone(entry['load1'])
+        self.run_runner('--grouped', execution=None, rc=1, GROUP_RC='1')
+        last = json.loads((self.root / 'test-runs.jsonl').read_text().splitlines()[-1])
+        self.assertEqual((last['outcome'], last['exit'], last['tree']), ('fail', 1, None))
+
+    def test_an_accepted_retry_reaches_the_judge_and_labels_the_receipt(self):
+        # #5106: the judge gets the record; the receipt and the run log name the retried case.
+        result = self.run_runner('--grouped', execution=None, WRITE_RETRY='1')
+        self.assertIn('verdict:Debug lane:required=unset:retry=' + str(self.root / 'logs/retry.json'), self.trace())
+        self.assertIn('FLAKY: passed only after one isolated retry: S/a()', result.stdout)
+        data = self.receipt_data()
+        self.assertEqual((data.get('flaky_cases'), data.get('flaky_retried')), (['S/a()'], 1))
+        entry = json.loads((self.root / 'test-runs.jsonl').read_text().splitlines()[-1])
+        self.assertEqual(entry['flaky_retried'], 1)
 
     def test_grouped_build_failure_never_launches_test_groups(self):
         self.run_runner('--grouped', execution=None, rc=65, BUILD_RC='65')
@@ -655,7 +686,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
     def test_a_stale_settings_map_fingerprint_stops_before_any_build(self):
         self.shared_folder_env()
         result = self.run_runner('--grouped', execution=None, rc=1, MAP_RC='1')
-        self.assertIn('the settings-map catalog fingerprint failed', result.stdout)
+        self.assertIn('the settings-map string check failed', result.stdout)
         self.assertEqual(self.calls, [])
 
     def test_an_unreadable_settings_map_fingerprint_leaves_it_to_the_tests(self):

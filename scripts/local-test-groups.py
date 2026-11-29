@@ -6,12 +6,19 @@ processes, derives complementary selections, and preserves a complete result.
 Unreviewed suites stay together; each worker remains internally serial.
 A failed or hung group never stops its siblings (#4612): every group runs to
 its own end, then a failing run lists every group's failing tests together.
+#5106: when at most RETRY_CAP cases failed on assertions alone, those cases run
+once more, isolated, and the record goes to retry.json beside the log. A retry
+counts only when every group is proven complete (its result holds exactly the
+cases `xcodebuild -enumerate-tests` lists for its selection) and every retried
+case passed; lib/lane-verdict.py then accepts the original failures by name and
+the run is reported FLAKY. Anything else fails as before.
 """
 
 import argparse
 import errno
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import shutil
@@ -42,6 +49,16 @@ SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM, signal.SIGQUIT)
 # #4461/#4507: a progress line at most this often while workers run, so a caller
 # watching this process's own output (a remote dispatcher) sees it alive.
 PROGRESS_SECONDS = 60
+
+
+# #5106: one isolated retry, for at most this many failed cases across all groups.
+RETRY_CAP = 2
+# Failure messages a retry may follow: assertion and confirmation issues only. A
+# crash ("Test crashed with signal", "Crash: xctest at"), a cancellation ("Testing
+# was canceled"), a time limit or anything unlisted fails the run without a retry.
+ASSERTION_MESSAGE = re.compile(
+    r"^(Expectation failed|Confirmation was confirmed|Issue recorded|XCTAssert\w* failed|XCTFail\b)")
+ENUMERATE_SECONDS = 300
 
 
 class Hung(RuntimeError):
@@ -80,6 +97,50 @@ def pump(stream, handle, clock, card, forward):
                 sys.stdout.buffer.flush()
 
 
+def case_identity(node, target):
+    """`<bundle>/<suite>/<function>`, without a run-specific URL prefix."""
+    if not isinstance(target, str) or not target:
+        raise ValueError("test case has no bundle identity")
+    url = node.get("nodeIdentifierURL")
+    if url:
+        parts = unquote(urlsplit(url).path).strip("/").split("/")
+        if target not in parts:
+            raise ValueError(f"test URL does not name {target}: {url}")
+        return "/".join(parts[parts.index(target):])
+    name = node.get("nodeIdentifier")
+    if not isinstance(name, str) or not name:
+        raise ValueError("test case has no identifier")
+    return name if name.startswith(target + "/") else target + "/" + name
+
+
+def failure_details(payload, accepted):
+    """{identity: {nodeIdentifier, result, messages}} for every case the lane judge refuses."""
+    found = {}
+
+    def messages(node, out):
+        for child in node.get("children") or []:
+            if child.get("nodeType") == "Failure Message" and child.get("name"):
+                out.append(str(child["name"]))
+            messages(child, out)
+        return out
+
+    def walk(node, target=None):
+        if node.get("nodeType") == "Unit test bundle":
+            target = node.get("name")
+        if node.get("nodeType") == "Test Case":
+            if node.get("result") not in accepted:
+                found[case_identity(node, target)] = {
+                    "node_identifier": node.get("nodeIdentifier") or node.get("name"),
+                    "result": node.get("result"), "messages": messages(node, [])}
+            return
+        for child in node.get("children") or []:
+            walk(child, target)
+
+    for root in payload["testNodes"]:
+        walk(root)
+    return found
+
+
 def inventory(payload):
     """Keep case identities/results AND parameter rows, without run URL prefixes."""
     if not isinstance(payload, dict) or not isinstance(payload.get("testNodes"), list):
@@ -97,19 +158,7 @@ def inventory(payload):
         if node.get("nodeType") == "Unit test bundle":
             target = node.get("name")
         if node.get("nodeType") == "Test Case":
-            if not isinstance(target, str) or not target:
-                raise ValueError("test case has no bundle identity")
-            url = node.get("nodeIdentifierURL")
-            if url:
-                parts = unquote(urlsplit(url).path).strip("/").split("/")
-                if target not in parts:
-                    raise ValueError(f"test URL does not name {target}: {url}")
-                identity = "/".join(parts[parts.index(target):])
-            else:
-                name = node.get("nodeIdentifier")
-                if not isinstance(name, str) or not name:
-                    raise ValueError("test case has no identifier")
-                identity = name if name.startswith(target + "/") else target + "/" + name
+            identity = case_identity(node, target)
             if identity in found:
                 raise ValueError(f"duplicate test case: {identity}")
             found[identity] = (node.get("result"), arguments(node))
@@ -353,6 +402,144 @@ def uncapped_failures(root, bundle, label):
     return lines
 
 
+def group_selection(name, suites, selected):
+    return (["-skip-testing:" + suite for suite in selected] if name == "serial"
+            else ["-only-testing:" + suite for suite in suites])
+
+
+def xctestrun(products, scheme):
+    runs = sorted(Path(products).glob(f"{scheme}_*.xctestrun"))
+    if len(runs) != 1:
+        raise ValueError(f"expected exactly one {scheme}_*.xctestrun under {products}, found {len(runs)}")
+    return runs[0]
+
+
+def enumerated_cases(products, scheme, selection, output):
+    """The case identities `xcodebuild -enumerate-tests` lists for one selection.
+
+    #5106 chunk 1 (Xcode 27.2): this set equals a complete group's result
+    inventory (all four groups of a full run and the merge, 17298 of 17298) and
+    exposes a readable truncated result (628 of 2838 after SIGINT)."""
+    subprocess.run(
+        ["xcodebuild", "test-without-building", "-xctestrun", str(xctestrun(products, scheme)),
+         "-destination", "platform=macOS,arch=arm64", "-enumerate-tests",
+         "-test-enumeration-format", "json", "-test-enumeration-style", "flat",
+         "-test-enumeration-output-path", str(output), *selection],
+        check=True, capture_output=True, text=True, timeout=ENUMERATE_SECONDS)
+    payload = json.loads(Path(output).read_text())
+    if payload.get("errors"):
+        raise ValueError(f"enumeration reported errors: {payload['errors'][:3]}")
+    found = set()
+    for value in payload.get("values") or []:
+        for test in value.get("enabledTests") or []:
+            identity = test.get("identifier")
+            if not isinstance(identity, str) or not identity:
+                raise ValueError("enumeration lists a test with no identifier")
+            found.add(identity)
+    if not found:
+        raise ValueError("enumeration lists no tests")
+    return found
+
+
+def attempt_retry(opts, root, groups, outcomes, group_dir, selected):
+    """#5106: the one isolated retry. Returns the record also written to retry.json."""
+    record = {"run_id": os.environ.get("EW_TEST_RUN_ID") or None, "cap": RETRY_CAP,
+              "eligible": False, "reason": None, "completion": {}, "completion_proven": False,
+              "cases": [], "retry_bundle": None, "accepted": False}
+
+    def finish(reason=None):
+        record["reason"] = reason
+        path = Path(opts.log).parent / "retry.json"
+        try:
+            path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        except OSError as error:
+            print(f"==> retry: record not written ({error}); the run fails", flush=True)
+            record["accepted"] = False
+        if reason:
+            print(f"==> retry: not accepted: {reason}", flush=True)
+        return record
+
+    if any(kind != "failed" for kind, _ in outcomes.values()):
+        return finish("a group hung")
+    accepted = {"Passed", "Skipped", "Expected Failure"}
+    failing, inventories = {}, {}
+    try:
+        for name, _, _ in groups:
+            bundle = group_dir / (name + ".xcresult")
+            result = subprocess.run(
+                ["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", str(bundle)],
+                check=True, capture_output=True, text=True)
+            payload = json.loads(result.stdout)
+            inventories[name] = inventory(payload)
+            for identity, detail in failure_details(payload, accepted).items():
+                failing[identity] = dict(detail, group=name)
+    except Exception as error:
+        return finish(f"a group result could not be read ({error})")
+    if not failing or any(name not in {c["group"] for c in failing.values()} for name in outcomes):
+        return finish("a group failed without a failing test case (setup error)")
+    record["cases"] = [{"identity": identity, **detail} for identity, detail in sorted(failing.items())]
+    if len(failing) > RETRY_CAP:
+        return finish(f"{len(failing)} cases failed; a retry covers at most {RETRY_CAP}")
+    for identity, detail in failing.items():
+        if not detail["messages"] or not all(ASSERTION_MESSAGE.match(m) for m in detail["messages"]):
+            return finish(f"{identity} did not fail on an assertion: {detail['messages'][:2]}")
+    record["eligible"] = True
+    try:
+        for name, _, suites in groups:
+            expected = enumerated_cases(opts.products, opts.scheme, group_selection(name, suites, selected),
+                                        group_dir / (name + "-enumerated.json"))
+            actual = set(inventories[name])
+            record["completion"][name] = {"enumerated": len(expected), "inventory": len(actual),
+                                          "missing": sorted(expected - actual)[:5],
+                                          "extra": sorted(actual - expected)[:5]}
+    except Exception as error:
+        return finish(f"group completeness could not be checked ({error})")
+    record["completion_proven"] = all(not c["missing"] and not c["extra"]
+                                      and c["enumerated"] == c["inventory"]
+                                      for c in record["completion"].values())
+    # The retry runs in both modes, so the record always shows what one would have found.
+    prefix = group_dir / "retry"
+    app_log = group_dir / "retry-app-log"
+    app_log.mkdir()
+    record["retry_bundle"] = str(prefix) + ".xcresult"
+    env = dict(os.environ, TEST_RUNNER_EW_APP_LOG_DIRECTORY=str(app_log),
+               TEST_RUNNER_CI=os.environ.get("CI", ""))
+    command = ["bash", "-c", '. "$1"; shift; ew_run_tests "$@"', "local-test-retry",
+               str(root / "scripts/lib/xcode-test-run.sh"), opts.products, opts.scheme,
+               str(prefix), "Debug retry", "", "-parallel-testing-enabled", "NO",
+               *("-only-testing:" + identity for identity in sorted(failing))]
+    print("==> retry: running " + ", ".join(sorted(failing)) + " once more, isolated", flush=True)
+    with (group_dir / "retry-driver.log").open("wb") as handle:
+        rc = subprocess.run(command, cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=handle,
+                            stderr=subprocess.STDOUT).returncode
+    try:
+        retried = read_inventory(Path(record["retry_bundle"]))
+    except Exception as error:
+        return finish(f"the retry result could not be read (exit {rc}: {error})")
+
+    def all_passed(rows):
+        # A parameter row (`Arguments`) must say Passed; a note without a result
+        # (`Runtime Warning`, `Skip Message`) is neutral.
+        return all((row[2] == "Passed" if row[0] == "Arguments" else row[2] in (None, "Passed"))
+                   and all_passed(row[3]) for row in rows)
+
+    for case in record["cases"]:
+        result, rows = retried.get(case["identity"], (None, ()))
+        case["retry_result"] = result
+        case["retry_rows_passed"] = result == "Passed" and all_passed(rows)
+    if set(retried) != set(failing):
+        return finish(f"the retry ran {sorted(set(retried) ^ set(failing))[:3]} beyond or short of the failed cases")
+    if not all(case["retry_rows_passed"] for case in record["cases"]):
+        return finish("a retried case failed again")
+    for case in record["cases"]:
+        print(f"==> FLAKY: {case['identity']} failed, then passed on one isolated retry "
+              f"(first failure: {case['messages'][0]})", flush=True)
+    if not record["completion_proven"]:
+        return finish("a group's result does not hold exactly its listed cases, so the retry is diagnostic only")
+    record["accepted"] = True
+    return finish()
+
+
 def run_groups(opts):
     required = ("P_PID", "WEXITED", "WNOHANG", "WNOWAIT", "CLD_EXITED", "CLD_KILLED", "CLD_DUMPED")
     if not callable(getattr(os, "waitid", None)) or any(not hasattr(os, key) for key in required):
@@ -363,6 +550,7 @@ def run_groups(opts):
     if output.exists():
         raise ValueError(f"result already exists: {output}")
     workers = worker_budget()  # refused before any worker starts
+    (log.parent / "retry.json").unlink(missing_ok=True)  # #5106: never judge with an older run's record
     group_dir = Path(tempfile.mkdtemp(prefix="test-groups-", dir=log.parent))
     groups = balanced_groups(root, group_dir, workers)
     selected = [suite for name, _, suites in groups if name != "serial" for suite in suites]
@@ -399,8 +587,7 @@ def run_groups(opts):
                        TEST_RUNNER_CI=os.environ.get("CI", ""))
             handle = (group_dir / (name + "-driver.log")).open("wb")
             handles.append(handle)
-            args = (["-skip-testing:" + suite for suite in selected] if name == "serial"
-                    else ["-only-testing:" + suite for suite in suites])
+            args = group_selection(name, suites, selected)
             command = [
                 "bash", "-c", '. "$1"; shift; ew_run_tests "$@"', "local-test-group",
                 str(root / "scripts/lib/xcode-test-run.sh"), opts.products, opts.scheme,
@@ -500,8 +687,14 @@ def run_groups(opts):
             hung = [detail for kind, detail in outcomes.values() if kind == "hung"]
             names = ", ".join(sorted(outcomes))
             if hung:
+                attempt_retry(opts, root, groups, outcomes, group_dir, selected)  # records why not
                 raise Hung(f"{names} did not all finish; first hang: {hung[0]}")
-            raise RuntimeError(f"failed group(s): {names}")
+            if cancelled:
+                raise InterruptedError(f"interrupted by signal {cancelled[0]}")
+            if not attempt_retry(opts, root, groups, outcomes, group_dir, selected)["accepted"]:
+                raise RuntimeError(f"failed group(s): {names}")
+            print("==> Debug groups: every failure passed on its retry; the original results are kept "
+                  "and lib/lane-verdict.py judges them with retry.json", flush=True)
         inventories = {name: read_inventory(group_dir / (name + ".xcresult"))
                        for name, _, _ in groups}
         check_group_partition(inventories, groups)

@@ -61,7 +61,8 @@ HEARTBEAT_EVERY = 15
 # checkout that runs it, and a backup Mac's copy never comes back.
 FORWARD = ("EW_NO_OUTPUT_LIMIT_SECS", "TEST_RUNNER_EW_REAL_BOUNDARY")
 # Set by the runner for this run; meaningful only on this Mac.
-INTERNAL = ("EW_HUNG_MARKER", "EW_RUNNER_PID", "EW_CARD_HOST")
+# #5106: EW_TEST_RUN_ID and EW_REMOTE_RESULTS_FILE are this runner's own bookkeeping.
+INTERNAL = ("EW_HUNG_MARKER", "EW_RUNNER_PID", "EW_CARD_HOST", "EW_TEST_RUN_ID", "EW_REMOTE_RESULTS_FILE")
 
 
 def env_blockers():
@@ -185,6 +186,11 @@ def run(host_name, start, args):
             print(f"==> remote test exit was {code}, but its results could not be fetched", flush=True)
             return fail(f"results not fetched from {run_dir}/result")
         print(f"==> remote results: {local_results}", flush=True)
+        if os.environ.get("EW_REMOTE_RESULTS_FILE"):  # #5106: read by xcode-test.sh's test-run log
+            try:
+                Path(os.environ["EW_REMOTE_RESULTS_FILE"]).write_text(str(local_results))
+            except OSError as error:
+                print(f"==> could not name the results folder for the test-run log: {error}", flush=True)
         if full and code == 0:
             return adopt_receipt(start, local_results / "ew-validation-receipt.json", host["name"])
         return code
