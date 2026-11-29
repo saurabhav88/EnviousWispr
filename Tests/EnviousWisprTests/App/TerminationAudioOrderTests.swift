@@ -109,7 +109,7 @@ struct TerminationAudioOrderTests {
     let dir = try Self.makeTempDir("ew-4934-quit-order")
     defer { try? FileManager.default.removeItem(at: dir) }
     let lane = AudioUnitLane(label: "test.termination.stuck-retire")
-    let stuckEntered = AudioUnitLaneTests.Signal()
+    let stuckEntered = BoundedTestSignal()
     let releaseStuck = DispatchSemaphore(value: 0)
     defer { releaseStuck.signal() }
     lane.retire("microphone_release") {

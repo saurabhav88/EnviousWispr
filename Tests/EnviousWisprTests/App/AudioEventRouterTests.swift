@@ -399,7 +399,7 @@ struct AudioEventRouterTests {
     let listenerQueue = DispatchQueue(label: "test.audio-system-event-reporter.stop-race")
     let restartQueue = DispatchQueue(label: "test.audio-system-event-reporter.stop-race.restart")
     let recorder = ReporterNativeRecorder()
-    let addEntered = AudioUnitLaneTests.Signal()
+    let addEntered = BoundedTestSignal()
     let releaseAdd = DispatchSemaphore(value: 0)
     defer { releaseAdd.signal() }
     recorder.onAdd = { selector in

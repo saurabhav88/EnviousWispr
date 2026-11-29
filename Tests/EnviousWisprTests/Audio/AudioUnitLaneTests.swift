@@ -1,6 +1,30 @@
+import Foundation
+
+/// A one-shot signal with a fallback so a broken subject fails the test instead of hanging it.
+/// Kept outside `#if DEBUG` so Release test suites can await async test events without referencing
+/// DEBUG-only `AudioUnitLaneTests` (#4934).
+final class BoundedTestSignal: Sendable {
+  private let stream = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
+  init() {
+    let continuation = stream.continuation
+    // deadline-fallback: releases a broken fixture; this is not a latency assertion.
+    DispatchQueue.global().asyncAfter(deadline: .now() + 10) {
+      continuation.yield(false)
+      continuation.finish()
+    }
+  }
+  func fire() {
+    stream.continuation.yield(true)
+    stream.continuation.finish()
+  }
+  func wait() async -> Bool {
+    for await value in stream.stream { return value }
+    return false
+  }
+}
+
 #if DEBUG
 import CoreAudio
-import Foundation
 import Testing
 import os
 
@@ -53,26 +77,7 @@ struct AudioUnitLaneTests {
     }
   }
 
-  /// A one-shot signal with a fallback so a broken subject fails the test instead of hanging it.
-  final class Signal: Sendable {
-    private let stream = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    init() {
-      let continuation = stream.continuation
-      // deadline-fallback: releases a broken fixture; this is not a latency assertion.
-      DispatchQueue.global().asyncAfter(deadline: .now() + 10) {
-        continuation.yield(false)
-        continuation.finish()
-      }
-    }
-    func fire() {
-      stream.continuation.yield(true)
-      stream.continuation.finish()
-    }
-    func wait() async -> Bool {
-      for await value in stream.stream { return value }
-      return false
-    }
-  }
+  typealias Signal = BoundedTestSignal
 
   /// Blocks a lane job until the test opens it.
   final class Gate: Sendable {
