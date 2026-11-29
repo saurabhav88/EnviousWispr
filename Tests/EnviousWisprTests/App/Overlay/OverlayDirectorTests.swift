@@ -2003,7 +2003,9 @@ struct OverlayDirectorTests {
       sink.announcements.first?.isHighPriority == false,
       "the card interrupted at high priority; the shipped arm posts medium")
     #expect(
-      sink.announcements.first?.text == DictationNarrator.announcement(for: .bluetoothAwareness),
+      sink.announcements.first?.text
+        == DictationNarrator.announcement(for: .bluetoothAwareness)
+        + " Its choices are also in the EnviousWispr menu bar menu.",
       "the card announced something other than the narrator's sentence")
   }
 
@@ -2485,5 +2487,91 @@ struct OverlayDirectorTests {
     #expect(late.host.presentCount == presentsAtPending, "the late result caused a render")
     #expect(late.announcements.count == announcedAtLatePending, "the late result was announced")
     #expect(late.clock.armedSeconds == [12, 3], "the late result armed a dwell")
+  }
+
+  // MARK: - #5047 menu bar mirror: only a host-accepted card is answerable, once, by its choices
+
+  @Test("the visible card is the one the host accepted, never an attempt")
+  func visiblePresentationFollowsTheHostVerdict() throws {
+    let host = RefusingWindowlessHost()
+    let deferral = Deferral()
+    let d = Self.deferrableDirector(host, deferral)
+    var seenDuringPresent: PresentationID?? = .none
+    host.onPresent = { seenDuringPresent = .some(d.visiblePresentation?.id) }
+
+    _ = d.present(.bluetoothAwareness(onAcknowledge: {}, onClose: {}, onOpenSettings: {}))
+    #expect(d.visiblePresentation == nil, "a queued first render was offered")
+    deferral.fireAll()
+    #expect(seenDuringPresent == .some(nil), "the card was visible before the host answered")
+    #expect(d.visiblePresentation?.content == .bluetoothAwareness)
+
+    d.dismissCurrent(.silent)
+    #expect(d.visiblePresentation == nil, "a dismissed card was still offered")
+    host.accepts = false
+    _ = d.present(.bluetoothAwareness(onAcknowledge: {}, onClose: {}, onOpenSettings: {}))
+    #expect(d.visiblePresentation == nil, "a refused card was offered")
+  }
+
+  @Test("a nested replacement stays visible after the outer render returns")
+  func nestedReplacementStaysVisible() throws {
+    let host = RefusingWindowlessHost()
+    let deferral = Deferral()
+    let d = Self.deferrableDirector(host, deferral)
+    host.onPresent = {
+      host.onPresent = nil
+      d.dismissCurrent(.silent)
+      _ = d.present(.bluetoothAwareness(onAcknowledge: {}, onClose: {}, onOpenSettings: {}))
+    }
+    _ = d.present(
+      .meetingSummaryLimit(provider: .egOne, isStillWanted: { true }, onChooseEngine: {}))
+    deferral.fireAll()
+    #expect(d.visiblePresentation?.content == .bluetoothAwareness)
+  }
+
+  @Test("a menu choice reaches the card once, and only a current choice on the current card")
+  func performDeliversOnlyCurrentChoices() throws {
+    let (d, _, _) = Self.pressableDirector()
+    defer { Self.closeAllWindows() }
+    var acknowledged = 0
+    var closed = 0
+    let receipt = try #require(
+      d.present(
+        .bluetoothAwareness(
+          onAcknowledge: {
+            acknowledged += 1
+            d.dismissCurrent(.silent)
+          }, onClose: { closed += 1 }, onOpenSettings: {})))
+
+    d.perform(.closeBluetoothAwareness, on: receipt.presentationID)
+    d.perform(.acknowledgeBluetoothAwareness, on: PresentationID(rawValue: UUID()))
+    #expect(acknowledged == 0 && closed == 0, "a stale id or a non-menu action reached the card")
+
+    d.perform(.acknowledgeBluetoothAwareness, on: receipt.presentationID)
+    d.perform(.acknowledgeBluetoothAwareness, on: receipt.presentationID)
+    #expect(acknowledged == 1, "the choice did not arrive exactly once")
+    #expect(d.visiblePresentation == nil)
+
+    var notNow = 0
+    let polish = PillRequest.polishSetupCard(
+      model: PolishSetupCardModel(problem: .cloudNoModel(.claude)), onFinishSetup: {},
+      onNotNow: {
+        notNow += 1
+        d.dismissCurrent(.silent)
+      })
+    let replaced = try #require(d.present(polish))
+    d.dismissCurrent(.silent)
+    let current = try #require(d.present(polish))
+    d.perform(.dismissPolishSetup, on: replaced.presentationID)
+    #expect(notNow == 0, "a choice from a replaced card was delivered")
+    d.perform(.dismissPolishSetup, on: current.presentationID)
+    #expect(notNow == 1)
+
+    var engineChoices = 0
+    let meeting = try #require(
+      d.present(
+        .meetingSummaryLimit(
+          provider: .egOne, isStillWanted: { true }, onChooseEngine: { engineChoices += 1 })))
+    d.perform(.chooseMeetingSummaryEngine, on: meeting.presentationID)
+    #expect(engineChoices == 1 && d.visiblePresentation == nil)
   }
 }

@@ -40,7 +40,7 @@ struct OverlayReducerTests {
     #expect(shown.reservesFixedHeight == nil)
     #expect(shown.content == .meetingSummaryLimit(.egOne))
     #expect(shown.content.reChecksOwnerBeforeRender)
-    #expect(plan.announcement == .medium("Try another engine? EG-1 couldn't summarize this meeting."))
+    #expect(plan.announcement == .medium("Try another engine? EG-1 couldn't summarize this meeting. Its choices are also in the EnviousWispr menu bar menu."))
     #expect(reducer.reduce(.expiryFired(shown.id)) == .noChange)
     #expect(reducer.reduce(.meetingSummaryLimit(.claude)) == .noChange)
     #expect(reducer.state.current?.id == shown.id)
@@ -898,8 +898,10 @@ struct OverlayReducerTests {
       Issue.record("\(row.intent) announced nothing — a VoiceOver user hears silence")
       return
     }
+    // #5047: the persistent Bluetooth card also says where its choices are.
+    let menuHint = row.intent == .bluetoothAwareness ? " Its choices are also in the EnviousWispr menu bar menu." : ""
     #expect(
-      announcement.text == DictationNarrator.announcement(for: row.intent),
+      announcement.text == DictationNarrator.announcement(for: row.intent) + menuHint,
       "the narrator is the sole author of the sentence (#1569 E4)")
     #expect(
       announcement.isHighPriority == row.high,

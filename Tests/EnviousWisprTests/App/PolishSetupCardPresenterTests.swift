@@ -856,8 +856,8 @@ struct PolishSetupCardOverlayTests {
     }
     #expect(model == PolishSetupCardModel(outsideStop: stop, variant: .first))
     #expect(
-      PillCatalog.announcement(for: .polishSetupCard(model)) == .medium(model.announcement),
-      "VoiceOver reads the notice's own title and words")
+      PillCatalog.announcement(for: .polishSetupCard(model)) == .medium(model.announcement + " Its choices are also in the EnviousWispr menu bar menu."),
+      "VoiceOver reads the notice's own title and words, then where its choices are (#5047)")
     try fx.host.sendCurrentUserActionThroughRoot(.dismissPolishSetup)
     #expect(fx.overlay.renderModel.state.presentation == nil)
     #expect(fx.rows() == [.shown, .ok])
