@@ -192,6 +192,75 @@ struct RemoteDesktopPastePolicyTests {
     #expect(board.string(forType: .string) == "prior before bounce")
   }
 
+  @Test("Confirmed remote canvas pastes with Command-V when the user chose commandV (#4792)")
+  func manualDeliveryPlanCommandVModifier() {
+    // UTM VM canvas and a third-party client window, both opted in with Command-V: the modifier
+    // follows the chosen mode, never a hardcoded Control.
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.utmapp.UTM", elementPresent: true, roleIsTextField: false,
+        focusRole: "AXGroup", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        capturedWindowIdentifier: .value("_NS:11"), restoreClipboard: true, markTransient: true,
+        remoteDesktopPasteMode: .commandV, screenSharingSharedClipboard: .unreadable)
+        == .remotePaste(modifier: .command))
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.microsoft.rdc.macos", elementPresent: true, roleIsTextField: false,
+        focusRole: "AXWindow", focusSubrole: "AXStandardWindow",
+        focusSubroleRead: .present("AXStandardWindow"), capturedWindowIdentifier: .unreadable,
+        restoreClipboard: true, markTransient: true, remoteDesktopPasteMode: .commandV,
+        screenSharingSharedClipboard: .unreadable) == .remotePaste(modifier: .command))
+    #expect(
+      ManualPasteDeliveryPlan.resolve(
+        targetBundleID: "com.microsoft.rdc.macos", elementPresent: true, roleIsTextField: false,
+        focusRole: "AXWindow", focusSubrole: "AXStandardWindow",
+        focusSubroleRead: .present("AXStandardWindow"), capturedWindowIdentifier: .unreadable,
+        restoreClipboard: true, markTransient: true, remoteDesktopPasteMode: .controlV,
+        screenSharingSharedClipboard: .unreadable) == .remotePaste(modifier: .control))
+  }
+
+  @Test("Refused manual paste never overwrites a newer user copy, kept or temporary write (#1070)")
+  func manualPasteRefusalPreservesNewerCopy() {
+    for (restore, markTransient) in [(true, true), (false, false)] {
+      let board = NSPasteboard.withUniqueName()
+      defer { board.releaseGlobally() }
+      board.clearContents()
+      board.setString("prior", forType: .string)
+
+      let result = ClipboardCleanup.manualPasteWithResult(
+        text: "dictated text", restore: restore, markTransient: markTransient, on: board,
+        beforeDispatch: {
+          board.clearContents()
+          board.setString("user copied newer text", forType: .string)
+          return false
+        },
+        dispatch: { Issue.record("dispatch must not run after beforeDispatch refused"); return .posted })
+      #expect(result == .clipboardBusy, "restore=\(restore) markTransient=\(markTransient)")
+      #expect(
+        board.string(forType: .string) == "user copied newer text",
+        "restore=\(restore) markTransient=\(markTransient)")
+    }
+  }
+
+  @Test("Async manual paste invalidated after a newer user copy leaves that copy untouched (#1070)")
+  func manualPasteAsyncInvalidationPreservesNewerCopy() async {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("prior", forType: .string)
+
+    let result = await ClipboardCleanup.manualPasteAsync(
+      text: "deleted row", restore: false, markTransient: false, on: board,
+      beforeDispatch: { _ in
+        board.clearContents()
+        board.setString("user copied newer text", forType: .string)
+        return .abortAndRestore
+      },
+      dispatch: { Issue.record("dispatch must not run on invalidation"); return .posted })
+    #expect(result == .clipboardBusy)
+    #expect(board.string(forType: .string) == "user copied newer text")
+  }
+
   @Test("Remote copy-only refusal is suppressed in Sentry paste-failure telemetry (#1070)")
   func remoteCopyOnlySuppressedFromSentryErrors() {
     #expect(

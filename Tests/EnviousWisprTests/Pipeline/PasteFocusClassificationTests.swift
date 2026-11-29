@@ -253,6 +253,25 @@ struct PasteFocusClassificationTests {
     #expect(classify(citrix, role: "AXTextField", subrole: nil, textRole: true) == .textField)
   }
 
+  @Test("Opted-in remote client dialogs, sheets and unreadable subroles never become a remote session (#1070)")
+  func optedInRemoteClientNonStandardWindowsStayNonText() {
+    let citrix = "com.citrix.receiver.icaviewer.mac"
+    for mode in [RemoteDesktopPasteMode.controlV, .commandV] {
+      for subrole in ["AXDialog", "AXSystemDialog", "AXFloatingWindow", "", nil] {
+        let c = classifyPasteFocus(
+          elementPresent: true, roleIsTextField: false, targetBundleID: citrix,
+          focusRole: "AXWindow", focusSubrole: subrole, remoteDesktopPasteMode: mode)
+        #expect(c == .nonText, "mode=\(mode) subrole=\(subrole ?? "nil")")
+      }
+      // Control: the standard window itself is the one shape that opts in.
+      #expect(
+        classifyPasteFocus(
+          elementPresent: true, roleIsTextField: false, targetBundleID: citrix,
+          focusRole: "AXWindow", focusSubrole: "AXStandardWindow", remoteDesktopPasteMode: mode)
+          == .remoteSession)
+    }
+  }
+
   @Test(
     "A local app's standard window stays non-text",
     arguments: ["org.gnu.Emacs", "com.apple.Safari", "ru.keepcoder.Telegram", "com.enviouswispr.app"])
