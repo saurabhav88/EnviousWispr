@@ -461,17 +461,13 @@ struct AudioDeviceListSnapshotTests {
       releaseAdd.signal()
     }
 
-    // Mutable hardware state read by the snapshot reader. We mutate it during the gap BEFORE Add
-    // finishes — with NO CoreAudio notification delivered afterward to rescue the refresh.
     let currentDevice = OSAllocatedUnfairLock(initialState: Self.device(1, "old-before-add"))
-
     let native = AudioDeviceMonitor.NativeListeners(
       add: { _, _, _ in
         let call = addCalls.withLock { count -> Int in
           count += 1
           return count
         }
-        // Gate the first Add of launch (call 1) and the first Add after restart (call 4).
         if call == 1 || call == 4 {
           events.send("add-entered")
           // deadline-fallback: releases a broken fixture; this is not a latency assertion.
@@ -481,14 +477,12 @@ struct AudioDeviceListSnapshotTests {
         }
         return noErr
       },
-      remove: { _, _, _ in noErr }
-    )
+      remove: { _, _, _ in noErr })
 
     let lane = CoreAudioQueryLane(label: "test.device-list.gap")
     let reconciled = OSAllocatedUnfairLock(initialState: [[String]]())
     let list = AudioDeviceList(
-      lane: lane,
-      choices: MicrophoneChoiceOwner(lane: lane),
+      lane: lane, choices: MicrophoneChoiceOwner(lane: lane),
       read: {
         let dev = currentDevice.withLock { $0 }
         events.send("read-\(dev.uid ?? "")")
@@ -497,55 +491,40 @@ struct AudioDeviceListSnapshotTests {
       startReading: true,
       monitorFactory: { onDevicesChanged, onListenersRegistered in
         AudioDeviceMonitor(
-          listenerQueue: addQueue,
-          native: native,
-          onDevicesChanged: onDevicesChanged,
+          listenerQueue: addQueue, native: native, onDevicesChanged: onDevicesChanged,
           onListenersRegistered: { epoch in
             events.send("registered-\(epoch)")
             onListenersRegistered(epoch)
-          }
-        )
-      }
-    )
+          })
+      })
     list.onReadFinished = { result in events.send("finished-\(result)") }
     list.onDevicesChanged = { devices in
       reconciled.withLock { $0.append(devices.map(\.uid)) }
       events.send("reconciled")
     }
-
-    // 1. Wait for launch Add to park, and let the initial pre-registration read finish.
     #expect(await events.next("add-entered"))
     #expect(await events.next("finished-applied"))
     #expect(list.availableInputDevices.map(\.uid) == ["old-before-add"])
-    #expect(
-      list.snapshotState.freshness == .stale,
-      "pre-registration read must stay display-only until listeners are active")
+    #expect(list.snapshotState.freshness == .stale && list.snapshot == nil)
     #expect(reconciled.withLock { $0 }.isEmpty)
-
-    // 2. Hardware changes during the gap BEFORE Add completes (no listener event can fire).
     currentDevice.withLock { $0 = Self.device(2, "changed-during-gap") }
     releaseAdd.signal()
-
     #expect(await events.next("registered-1"))
     #expect(await events.next("finished-applied", occurrence: 2))
-    #expect(list.snapshotState.freshness == .current)
+    #expect(list.snapshotState.freshness == .current && list.snapshot != nil)
     #expect(list.availableInputDevices.map(\.uid) == ["changed-during-gap"])
     #expect(reconciled.withLock { $0 } == [["changed-during-gap"]])
-
-    // 3. Same guarantee across handleAudioServiceRestarted() with a change during re-registration.
     currentDevice.withLock { $0 = Self.device(3, "old-after-restart") }
     list.handleAudioServiceRestarted()
     #expect(await events.next("add-entered", occurrence: 2))
     #expect(await events.next("finished-applied", occurrence: 3))
-    #expect(list.snapshotState.freshness == .stale)
+    #expect(list.snapshotState.freshness == .stale && list.snapshot == nil)
     #expect(list.availableInputDevices.map(\.uid) == ["old-after-restart"])
-
     currentDevice.withLock { $0 = Self.device(4, "changed-during-restart-gap") }
     releaseAdd.signal()
-
     #expect(await events.next("registered-2"))
     #expect(await events.next("finished-applied", occurrence: 4))
-    #expect(list.snapshotState.freshness == .current)
+    #expect(list.snapshotState.freshness == .current && list.snapshot != nil)
     #expect(list.availableInputDevices.map(\.uid) == ["changed-during-restart-gap"])
     #expect(reconciled.withLock { $0 } == [["changed-during-gap"], ["changed-during-restart-gap"]])
     #expect(gateExpired.withLock { $0 } == false)

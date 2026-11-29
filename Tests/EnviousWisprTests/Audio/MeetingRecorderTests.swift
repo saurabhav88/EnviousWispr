@@ -322,6 +322,25 @@ struct MeetingRecorderTests {
     #expect(rig.segments.of(.callSound).reduce(0) { $0 + $1.frameCount } == 0)
   }
 
+  @Test("ServiceRestarted while call sound starts releases the committed meeting mic immediately and preserves failure reason")
+  func serviceRestartWhileCallSoundStartsReleasesCommittedMicImmediately() async throws {
+    let hold = DispatchSemaphore(value: 0)
+    defer { hold.signal() }
+    let rig = try rig(callStartHold: hold)
+    let start = Task { @MainActor in try await rig.recorder.start() }
+    await MeetingCoordinatorTests.eventually("tap created") { !rig.calls().isEmpty }
+    let mic = try #require(rig.microphones.first)
+    #expect(mic.stopCount == 0)
+    rig.recorder.handleAudioServiceRestarted()
+    #expect(mic.stopCount == 1)
+    speak(mic, rig.clock, seconds: 0.5)
+    hold.signal()
+    await #expect(throws: MeetingRecorder.RecorderError.microphoneUnavailable("audio_service_restarted")) {
+      _ = try await start.value
+    }
+    #expect(mic.stopCount == 1 && rig.segments.of(.microphone).reduce(0) { $0 + $1.frameCount } == 0)
+  }
+
   @Test("start then stop records both tracks to finished files and reports both finalized")
   func startStopRecordsBothTracks() async throws {
     let r = try rig()

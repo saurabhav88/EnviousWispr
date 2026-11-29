@@ -217,7 +217,7 @@ struct KernelMicrophoneStartBudgetTests {
 
   #if DEBUG
     @MainActor
-    private final class LifecycleStubSource: AudioInputSource {
+    final class LifecycleStubSource: AudioInputSource {
       var onSamples: (@Sendable ([Float], Float) -> Void)?
       var onBufferCaptured: (@Sendable (AVAudioPCMBuffer) -> Void)?
       var onInterrupted: ((EngineInterruptionCause) -> Void)?
@@ -284,21 +284,16 @@ struct KernelMicrophoneStartBudgetTests {
           source.startCaptureHook = { manager.tearDownWarmEngineForSystemSleep() }
         }
         manager.installSourceFactoryForTesting { _ in source }
-        var terminalCont: CheckedContinuation<Void, Never>?
+        let terminalReached = AudioUnitLaneTests.Signal()
         let kernel = RecordingSessionKernel(
           adapter: engine, audioCapture: manager, vad: FakeVADSignalSource(),
           currentTick: { 0 }, sleepTicks: { _ in },
           processText: { raw, _ in raw }, store: { _, _, _ in },
           deliver: { _, _ in .clipboardOnly },
           engineMutationScope: .alwaysAllowedForTesting,
-          sessionTerminalTelemetry: { _ in
-            terminalCont?.resume()
-            terminalCont = nil
-          })
-        await withCheckedContinuation { cont in
-          terminalCont = cont
-          kernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
-        }
+          sessionTerminalTelemetry: { _ in terminalReached.fire() })
+        kernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
+        #expect(await terminalReached.wait(), "phase \(phase) must conclude instead of stranding")
         #expect(kernel.recordingOutcome == .cancelled)
         #expect(source.prepareCount == 1)
         #expect(kernel.captureStabilizationTelemetry.rebuiltForFormat != true)

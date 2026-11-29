@@ -364,30 +364,36 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   private func resolvedRouteTransports(
     for decision: CaptureRouteDecision,
     preferred: String,
+    snapshotState: DeviceSnapshotState,
     actualBoundTransport: String? = nil
   ) -> ResolvedRouteTransports {
     ResolvedRouteTransports.derive(
       decision: decision,
       preferredInputDeviceIDOverride: preferred,
       actualBoundTransport: actualBoundTransport,
-      snapshotState: currentDeviceSnapshotState
+      snapshotState: snapshotState
     )
   }
 
-  /// #4601 §5: the device preference the adopted decision was resolved from. Travels with
-  /// `lastRouteDecision` so a later projection never mixes it with a newer live setting.
+  /// #4601 §5 / #4934: the device preference and snapshot state the adopted decision was resolved
+  /// from. Both travel with `lastRouteDecision` so a later projection never mixes an earlier route
+  /// reason with a newer live setting or a refreshed snapshot.
   private var lastRoutePreferredOverride = ""
+  private var lastRouteSnapshotState = DeviceSnapshotState(snapshot: nil, freshness: .missing)
 
   private func adoptRouteDecision(
     _ decision: CaptureRouteDecision,
     preferred: String,
+    snapshotState: DeviceSnapshotState,
     prior: CaptureRouteDecision?,
     actualBoundTransport: String? = nil
   ) {
     lastRouteDecision = decision
     lastRoutePreferredOverride = preferred
+    lastRouteSnapshotState = snapshotState
     currentResolvedRoute = resolvedRouteTransports(
-      for: decision, preferred: preferred, actualBoundTransport: actualBoundTransport)
+      for: decision, preferred: preferred, snapshotState: snapshotState,
+      actualBoundTransport: actualBoundTransport)
     guard CaptureRouteDecision.routeResolvedChanged(from: prior, to: decision) else { return }
     onRouteResolved?(decision, prior.map { $0.sourceType != decision.sourceType } ?? false)
   }
@@ -396,7 +402,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     guard let decision = lastRouteDecision else { return }
     currentResolvedRoute = resolvedRouteTransports(
       for: decision, preferred: lastRoutePreferredOverride,
-      actualBoundTransport: actualBoundTransport)
+      snapshotState: lastRouteSnapshotState, actualBoundTransport: actualBoundTransport)
   }
 
   // MARK: - Exact-zero observation (#1317, observation-only since #4841)
@@ -1625,9 +1631,10 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     let channelMap = inputChannelByDeviceUID
     // Snapshot the prior decision for the changed-only `onRouteResolved` fire.
     let priorRouteDecision = lastRouteDecision
+    let decisionSnapshotState = currentDeviceSnapshotState
     let decision = routeResolver.resolve(
       preferredInputDeviceUID: preferred,
-      snapshotState: currentDeviceSnapshotState)
+      snapshotState: decisionSnapshotState)
 
     // #1854: finish any work an outgoing stop left before the new attempt claims the source.
     if isCapturing || activeSource?.isCapturing == true || !capturedSamples.isEmpty
@@ -1712,8 +1719,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
             unitGeneration: (existing as? HALDeviceInputSource)?.liveGeneration)
           let actualBoundTransport = (existing as? HALDeviceInputSource)?.actualBoundTransport
           adoptRouteDecision(
-            decision, preferred: preferred, prior: priorRouteDecision,
-            actualBoundTransport: actualBoundTransport)
+            decision, preferred: preferred, snapshotState: decisionSnapshotState,
+            prior: priorRouteDecision, actualBoundTransport: actualBoundTransport)
           (existing as? HALDeviceInputSource)?.startDeadline = deadline
           Self.btRouteLog("Reusing warm \(Self.backendLabel(for: decision.sourceType)) source")
           return (existing, true, request, sessionID, lifecycleGen)
@@ -1738,7 +1745,9 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       throw AudioError.microphoneNotResponding(source: "AudioCaptureManager.route.timed_out")
     }
 
-    adoptRouteDecision(decision, preferred: preferred, prior: priorRouteDecision)
+    adoptRouteDecision(
+      decision, preferred: preferred, snapshotState: decisionSnapshotState,
+      prior: priorRouteDecision)
 
     // Structured telemetry log
     Self.btRouteLog(

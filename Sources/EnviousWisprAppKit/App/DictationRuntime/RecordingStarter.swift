@@ -551,6 +551,10 @@ final class RecordingStarter {
           recordingElapsedProvider: { [weak active] in active?.recordingElapsedSeconds },
           isLocked: false)))
     let pttStart = ContinuousClock.now
+    // #4934: snapshot lifecycle generation before dispatching `.preWarm` so sleep, lock, wake, or
+    // CoreAudio restart during pre-warm or `makeSessionConfig` cancels cleanly instead of opening
+    // the microphone again via `.toggleRecording`.
+    let preWarmLifecycleGeneration = audioCapture.audioLifecycleGeneration
     // #4601 §3a / #4934: the press's ONE shared microphone-start budget (from `pressOrigin`);
     // pre-warm (including its cache-warm shift) and the take's own start below share it by
     // reference.
@@ -606,7 +610,9 @@ final class RecordingStarter {
       guard let lastStop = lastUserStopAccess.read() else { return false }
       return lastStop > pttStart
     }()
-    if userStoppedDuringPreWarm || endedDuringStartUp(preAdmitted) {
+    if userStoppedDuringPreWarm || endedDuringStartUp(preAdmitted)
+      || audioCapture.audioLifecycleGeneration != preWarmLifecycleGeneration
+    {
       audioCapture.abortPreWarm()
       recordingOverlay.dismissCurrent(.announced)
       recordingLockedAccess.set(false)
@@ -628,7 +634,9 @@ final class RecordingStarter {
       // #3973 C1: a press that waited for its turn also ends here when the user ended it
       // during start-up, or a newer press cancelled its task.
       let releasedDuringArm = lastUserStopAccess.read().map { $0 > pttStart } ?? false
-      if releasedDuringArm || endedDuringStartUp(preAdmitted) {
+      if releasedDuringArm || endedDuringStartUp(preAdmitted)
+        || audioCapture.audioLifecycleGeneration != preWarmLifecycleGeneration
+      {
         audioCapture.abortPreWarm()
         // A key was armed for this take but no session will start — no terminal
         // pipeline state fires, so clean the orphan spool/key here (Codex r3).

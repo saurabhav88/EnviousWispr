@@ -648,6 +648,14 @@ public final class MeetingRecorder {
     if lifecycle == .starting {
       lostDuringStart = reason
       generation += 1
+      admissionOff()
+      if let committed = microphone {
+        committed.onSamples = nil
+        committed.onInterrupted = nil
+        committed.onStalled = nil
+        committed.stopNow()
+        microphone = nil
+      }
       return
     }
     guard lifecycle == .running, let writer = micWriter else { return }

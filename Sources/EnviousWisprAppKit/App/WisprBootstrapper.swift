@@ -1285,8 +1285,9 @@ package final class WisprBootstrapper {
           socketDevice: InputSocket.socketDevice(
             preferredInputDeviceIDOverride: settings.preferredInputDeviceIDOverride,
             devices: audioDeviceList.availableInputDevices,
-            // #4021: the Auto device from the same accepted snapshot as the list.
-            resolvedAutoInputDeviceID: { audioDeviceList.snapshot?.resolvedAutoDeviceID }))
+            // #4021 / #4934: presentation-only socket hint stays aligned with the Settings picker's
+            // display facts (`snapshotState.snapshot`), without relaxing `.current` routing checks.
+            resolvedAutoInputDeviceID: { audioDeviceList.snapshotState.snapshot?.resolvedAutoDeviceID }))
       },
       // **THE SEAM PHASE 3 LEFT, NOW SPENT** (#2376 Phase 4, C6). It is a closure
       // so that it can be: the director lives for the app's lifetime, so a stored

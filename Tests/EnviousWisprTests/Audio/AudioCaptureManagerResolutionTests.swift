@@ -904,6 +904,32 @@ import os
         manager.currentInputResolutionSource == "newer",
         "the replaced start must not overwrite the newer start's attribution")
     }
+
+    @Test("route decision and transport telemetry stay frozen to the same snapshot across prepare()")
+    func routeDecisionAndTransportTelemetryStayFrozenToOneSnapshot() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.frozen-snapshot")
+      var currentState = DeviceSnapshotState(snapshot: nil, freshness: .missing)
+      let manager = Self.makeManager(lane: lane)
+      manager.deviceSnapshotProvider = { currentState }
+      let source = GatedSource(step: "frozen")
+      manager.installSourceFactoryForTesting { _ in source }
+      let btSnapshot = AudioDeviceSnapshot(
+        listReadSucceeded: true, devices: [], channelsComplete: true, identitiesComplete: true,
+        resolvedAutoDeviceID: 1, defaultDeviceID: 1,
+        defaultDeviceTransport: kAudioDeviceTransportTypeBluetooth, defaultInputDeviceUID: "bt-uid",
+        defaultOutputDeviceID: 2, defaultOutputDeviceTransport: kAudioDeviceTransportTypeBluetooth)
+      let startTask = Task {
+        try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      }
+      #expect(await source.entered.wait())
+      currentState = DeviceSnapshotState(snapshot: btSnapshot, freshness: .current)
+      source.release.fire()
+      try await startTask.value
+      let route = try #require(manager.currentResolvedRoute)
+      #expect(
+        route.routeReason == CaptureRouteReason.unknownBTAutoInput.rawValue
+          && route.outputTransport == "unknown" && route.effective == "stub")
+    }
   }
 
 #endif
