@@ -589,27 +589,24 @@ struct AudioDeviceListSnapshotTests {
     #expect(await events.next("default-output-add-failed"))
     #expect(await events.next("retry-scheduled"))
     #expect(await events.next("finished-applied"))
-    #expect(list.availableInputDevices.map(\.uid) == ["partial-listener-mic"])
-    #expect(list.snapshotState.freshness == .stale)
-    #expect(list.snapshot == nil)
-    #expect(events.all.contains("applied") == false)
-    #expect(reconciled.withLock { $0 }.isEmpty)
+    #expect(list.availableInputDevices.map(\.uid) == ["partial-listener-mic"] && list.snapshotState.freshness == .stale && list.snapshot == nil)
+    #expect(events.all.contains("applied") == false && reconciled.withLock { $0 }.isEmpty)
     failDefaultOutput.withLock { $0 = false }
     currentDevice.withLock { $0 = Self.device(2, "retry-recovered-mic") }
     drainRetries()
     #expect(await events.next("registered-1"))
     #expect(await events.next("reconciled"))
-    #expect(list.snapshotState.freshness == .current)
-    #expect(list.availableInputDevices.map(\.uid) == ["retry-recovered-mic"])
-    #expect(events.all.filter { $0 == "applied" }.count == 1)
-    #expect(reconciled.withLock { $0 } == [["retry-recovered-mic"]])
-    #expect(
-      removedSelectors.withLock { $0 } == [
-        kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice,
-      ])
+    #expect(list.snapshotState.freshness == .current && list.availableInputDevices.map(\.uid) == ["retry-recovered-mic"])
+    #expect(events.all.filter { $0 == "applied" }.count == 1 && reconciled.withLock { $0 } == [["retry-recovered-mic"]])
+    #expect(removedSelectors.withLock { $0 }.isEmpty)
     failDefaultOutput.withLock { $0 = true }
     list.handleAudioServiceRestarted()
     #expect(await events.next("retry-scheduled", occurrence: 2))
+    #expect(
+      removedSelectors.withLock { $0 } == [
+        kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice,
+        kAudioHardwarePropertyDefaultOutputDevice,
+      ])
     drainRetries()
     #expect(await events.next("default-output-add-failed", occurrence: 3))
     #expect(list.snapshotState.freshness != .current)
@@ -618,7 +615,6 @@ struct AudioDeviceListSnapshotTests {
     list.reconcileAfterSystemWake()
     #expect(await events.next("registered-3"))
     #expect(await events.next("reconciled", occurrence: 2))
-    #expect(list.snapshotState.freshness == .current)
-    #expect(list.availableInputDevices.map(\.uid) == ["wake-recovered-mic"])
+    #expect(list.snapshotState.freshness == .current && list.availableInputDevices.map(\.uid) == ["wake-recovered-mic"])
   }
 }

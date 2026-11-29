@@ -158,8 +158,7 @@ struct TerminationAudioOrderTests {
     ])
     let saved = try rig.store.load(id: meetingID)
     #expect(mic.stopCount == 1 && call.stopCount == 1 && saved.state == .interrupted && saved.wasInterrupted == true)
-    #expect(try rig.store.loadDocuments(meeting: meetingID).notes.contains("Durable quit notes"))
-    #expect(barrierFinished == false)
+    #expect(try rig.store.loadDocuments(meeting: meetingID).notes.contains("Durable quit notes") && !barrierFinished)
   }
 
   @Test("quit stops dictation and runs the shared retirement barrier even without an active meeting")
@@ -189,10 +188,12 @@ struct TerminationAudioOrderTests {
         barrierFinished = lane.retireAndWait(deadline: $0)
         events.record("lane_barrier_end")
       })
-    #expect(barrierFinished && dictationRetired.withLock { $0 })
     #expect(
-      events.snapshot.first == "stop_dictation" && events.snapshot.contains("prepare_meeting_idle")
-        && events.snapshot.contains("lane_barrier_start") && events.snapshot.last == "lane_barrier_end")
+      barrierFinished && dictationRetired.withLock { $0 }
+        && events.snapshot.first == "stop_dictation"
+        && events.snapshot.contains("prepare_meeting_idle")
+        && events.snapshot.contains("lane_barrier_start")
+        && events.snapshot.last == "lane_barrier_end")
   }
 
   @Test("MeetingCoordinator routes ServiceRestarted to its active recorder")
@@ -216,10 +217,13 @@ struct TerminationAudioOrderTests {
   @Test("remaining continuous deadline clamps expired deadlines and always invokes barrier")
   func remainingContinuousDeadlineClampsExpired() {
     let (dispatchNow, continuousNow) = (DispatchTime(uptimeNanoseconds: 10_000_000_000), ContinuousClock.now)
-    #expect(TerminationAudioSequence.continuousDeadline(
-      from: DispatchTime(uptimeNanoseconds: 9_000_000_000), continuousNow: continuousNow, dispatchNow: dispatchNow) == continuousNow)
-    #expect(TerminationAudioSequence.continuousDeadline(
-      from: DispatchTime(uptimeNanoseconds: 10_250_000_000), continuousNow: continuousNow, dispatchNow: dispatchNow) == continuousNow + .milliseconds(250))
+    #expect(
+      TerminationAudioSequence.continuousDeadline(
+        from: DispatchTime(uptimeNanoseconds: 9_000_000_000), continuousNow: continuousNow,
+        dispatchNow: dispatchNow) == continuousNow
+        && TerminationAudioSequence.continuousDeadline(
+          from: DispatchTime(uptimeNanoseconds: 10_250_000_000), continuousNow: continuousNow,
+          dispatchNow: dispatchNow) == continuousNow + .milliseconds(250))
     var expiredDeadline: ContinuousClock.Instant?
     TerminationAudioSequence.run(
       deadline: DispatchTime(uptimeNanoseconds: 1), stopDictation: {}, prepareMeeting: { _ in },
@@ -235,8 +239,7 @@ struct TerminationAudioOrderTests {
       let (spoolDir, meetingDir) = (dir.appendingPathComponent("spool"), dir.appendingPathComponent("meetings"))
       try FileManager.default.createDirectory(at: spoolDir, withIntermediateDirectories: true)
       try FileManager.default.createDirectory(at: meetingDir, withIntermediateDirectories: true)
-      let key = Data(repeating: 9, count: RecoveryConstants.aesKeyByteCount)
-      let sessionID = "quit-tail-session"
+      let (key, sessionID) = (Data(repeating: 9, count: RecoveryConstants.aesKeyByteCount), "quit-tail-session")
       let directive = RecoverySpoolDirective(
         enabled: true, recoverySessionID: sessionID,
         spoolPath: spoolDir.appendingPathComponent("\(sessionID).\(RecoveryConstants.fileExtension)").path,
@@ -257,8 +260,7 @@ struct TerminationAudioOrderTests {
       let lane = AudioUnitLane(label: "test.termination.spool-barrier")
       let rig = Rig(lane: lane, folder: meetingDir)
       let events = EventLog()
-      var spoolFlushed = false
-      var barrierFinished = false
+      var (spoolFlushed, barrierFinished) = (false, false)
       TerminationAudioSequence.run(
         deadline: .now() + 2,
         stopDictation: {
@@ -278,13 +280,13 @@ struct TerminationAudioOrderTests {
           events.record("lane_barrier")
           barrierFinished = lane.retireAndWait(deadline: $0)
         })
-      // Directly inspect disk right after `TerminationAudioSequence.run` returns — no extra wait.
       let recovered = try RecoverySpoolStore(directory: spoolDir).recover(
         recoverySessionID: sessionID, cipher: RecoverySpoolCipher(mode: .aesGcm256, keyData: key))
-      #expect(events.snapshot == ["stop_dictation", "prepare_meeting", "drain_spool", "lane_barrier"])
-      #expect(spoolFlushed && barrierFinished)
-      #expect(recovered.terminationReason == .interrupted && recovered.samples.count == tailSamples.count)
-      #expect(manager.isCapturing == false && manager.capturedSamples.isEmpty)
+      #expect(
+        events.snapshot == ["stop_dictation", "prepare_meeting", "drain_spool", "lane_barrier"]
+          && spoolFlushed && barrierFinished && recovered.terminationReason == .interrupted
+          && recovered.samples.count == tailSamples.count && !manager.isCapturing
+          && manager.capturedSamples.isEmpty)
     }
   #endif
 }

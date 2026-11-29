@@ -493,6 +493,10 @@ final class RecordingStarter {
     // quit during that wait predates `pttStart`, so it is checked against this instant.
     let installationGateEntered = ContinuousClock.now
     let installationBudgetStarted = monotonicNow()
+    // #4934: snapshot lifecycle generation before all PTT preflight awaits (`isSelectedModelInstalled`,
+    // `.preWarm`, `makeSessionConfig`) so sleep, lock, wake, or CoreAudio restart cancels cleanly
+    // instead of opening the microphone after the reset.
+    let entryLifecycleGeneration = audioCapture.audioLifecycleGeneration
     guard await isSelectedModelInstalled() else {
       recordingOverlay.present(
         .warning(reason: .modelNotDownloaded(engineLabel: active.engineDisplayName)))
@@ -502,6 +506,7 @@ final class RecordingStarter {
       return .noRecording
     }
     if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
+      || audioCapture.audioLifecycleGeneration != entryLifecycleGeneration
       || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
     {
       return .noRecording
@@ -551,10 +556,6 @@ final class RecordingStarter {
           recordingElapsedProvider: { [weak active] in active?.recordingElapsedSeconds },
           isLocked: false)))
     let pttStart = ContinuousClock.now
-    // #4934: snapshot lifecycle generation before dispatching `.preWarm` so sleep, lock, wake, or
-    // CoreAudio restart during pre-warm or `makeSessionConfig` cancels cleanly instead of opening
-    // the microphone again via `.toggleRecording`.
-    let preWarmLifecycleGeneration = audioCapture.audioLifecycleGeneration
     // #4601 §3a / #4934: the press's ONE shared microphone-start budget (from `pressOrigin`);
     // pre-warm (including its cache-warm shift) and the take's own start below share it by
     // reference.
@@ -611,7 +612,7 @@ final class RecordingStarter {
       return lastStop > pttStart
     }()
     if userStoppedDuringPreWarm || endedDuringStartUp(preAdmitted)
-      || audioCapture.audioLifecycleGeneration != preWarmLifecycleGeneration
+      || audioCapture.audioLifecycleGeneration != entryLifecycleGeneration
     {
       audioCapture.abortPreWarm()
       recordingOverlay.dismissCurrent(.announced)
@@ -635,7 +636,7 @@ final class RecordingStarter {
       // during start-up, or a newer press cancelled its task.
       let releasedDuringArm = lastUserStopAccess.read().map { $0 > pttStart } ?? false
       if releasedDuringArm || endedDuringStartUp(preAdmitted)
-        || audioCapture.audioLifecycleGeneration != preWarmLifecycleGeneration
+        || audioCapture.audioLifecycleGeneration != entryLifecycleGeneration
       {
         audioCapture.abortPreWarm()
         // A key was armed for this take but no session will start — no terminal
@@ -804,6 +805,10 @@ final class RecordingStarter {
       !(isWK ? whisperKernelDriver.state.isActive : kernelDriver.state.isActive)
     // A waited-for turn was a START; it never becomes a stop of some other session.
     if preAdmitted != nil, !isStartingFromIdle { return }
+    // #4934: snapshot lifecycle generation before Toggle's preflight awaits so sleep, lock, wake,
+    // or CoreAudio restart during `isSelectedModelInstalled` or `makeSessionConfig` cancels cleanly
+    // (cleaning any armed recovery key) instead of opening the microphone after the reset.
+    let toggleEntryLifecycleGeneration = audioCapture.audioLifecycleGeneration
     if isStartingFromIdle {
       // #1063 PR2 — recovery hold, same as the PTT path. A toggle that would START
       // while recovery holds the engine mints no session: show the pill and bail.
@@ -863,6 +868,7 @@ final class RecordingStarter {
         return
       }
       if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
+        || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
         || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
       {
         return
@@ -908,9 +914,11 @@ final class RecordingStarter {
       // key armed here (a never-started or immediately-discarded session emits no
       // terminal state for the lifecycle coordinator's cleanup to observe).
       if isStartingFromIdle {
-        // #3973 C1: the same for a toggle that waited and was ended during its start-up.
+        // #3973 C1, #4934: bail cleanly if ended, stopped, or audio lifecycle reset during arming.
         let stoppedDuringArm = lastUserStopAccess.read().map { $0 > toggleStart } ?? false
-        if stoppedDuringArm || endedDuringStartUp(preAdmitted) {
+        if stoppedDuringArm || endedDuringStartUp(preAdmitted)
+          || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
+        {
           recovery.cleanupArm(config.recoverySessionID)
           return
         }

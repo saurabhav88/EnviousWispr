@@ -498,12 +498,9 @@ struct AudioUnitLaneTests {
 
   @Test("two consecutive healthy retirements both stay ahead of a waiting open across grace recheck")
   func twoConsecutiveHealthyRetirementsStayAheadOfOpen() async {
-    let timers = ManualTimers()
-    let log = Log()
-    let clock = ManualClock()
+    let (timers, log, clock) = (ManualTimers(), Log(), ManualClock())
     let lane = makeLane(timers, log, clock: clock)
-    let (gate1, gate2) = (Gate(), Gate())
-    let (entered1, entered2) = (Signal(), Signal())
+    let (gate1, gate2, entered1, entered2) = (Gate(), Gate(), Signal(), Signal())
     defer {
       gate1.open()
       gate2.open()
@@ -519,7 +516,6 @@ struct AudioUnitLaneTests {
       log.add("ran:retire2")
     }
     #expect(await entered1.wait())
-
     let open = Task {
       await lane.open(
         "microphone_start", attempt: .init(id: 511), deadline: clock.now + .seconds(5),
@@ -534,16 +530,48 @@ struct AudioUnitLaneTests {
     #expect(await entered2.wait())
     clock.advance(.milliseconds(300))
     timers.fire(AudioUnitLane.retireGraceWindow)
-    #expect(await timers.scheduled(.milliseconds(700)))
-    #expect(log.all.contains("ran:open") == false)
+    #expect(await timers.scheduled(.milliseconds(700)) && log.all.contains("ran:open") == false)
     clock.advance(.milliseconds(400))
     gate2.open()
-    guard case .value(let v) = await open.value else {
+    guard case .value(7) = await open.value else {
       Issue.record("expected open to run after both healthy retirements finished")
       return
     }
-    #expect(v == 7)
     #expect(log.all.filter { $0.hasPrefix("ran:") } == ["ran:retire1", "ran:retire2", "ran:open"])
+  }
+
+  @Test("an open whose deadline expires at grace entry withdraws with 0 native work and 0 leaked slots")
+  func deadlineExpiredAtGraceEntryWithdrawsWithoutRunningWork() async {
+    let (timers, log, nowCalls) = (ManualTimers(), Log(), OSAllocatedUnfairLock(initialState: 0))
+    let lane = AudioUnitLane(
+      label: "test.lane.grace-expire", schedule: { timers.schedule($0, $1) },
+      now: {
+        let n = nowCalls.withLock { c -> Int in
+          c += 1
+          return c
+        }
+        return n >= 4 ? Self.base + .milliseconds(100) : Self.base
+      })
+    let (gate, entered) = (Gate(), Signal())
+    defer { gate.open() }
+    lane.retire {
+      entered.fire()
+      gate.block()
+    }
+    #expect(await entered.wait())
+    let expired = await lane.open(
+      "microphone_start", attempt: .init(id: 512), deadline: Self.base + .milliseconds(100),
+      { _ in
+        log.add("ran:expired_open")
+        return 1
+      }, disposeLate: { _, _ in })
+    guard case .timedOut = expired else {
+      Issue.record("expected .timedOut for open expired at grace entry, got \(expired)")
+      return
+    }
+    #expect(log.all.contains("ran:expired_open") == false && lane.usedUnitSlotCountForTesting == 0)
+    gate.open()
+    await lane.drainForTesting()
   }
 
   @Test(

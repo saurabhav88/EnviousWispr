@@ -253,15 +253,23 @@ final class AudioSystemEventReporter {
     scheduleRetry: @escaping RetryScheduler,
     onSelector: @escaping @Sendable (AudioObjectPropertySelector) -> Void
   ) {
-    let previous = state.withLock { state -> [Registration]? in
+    // On a new registration epoch (`attempt == 0`), remove all prior listeners and re-add the full
+    // set. On partial retries (`attempt > 0`) within the SAME epoch, keep already-working listeners
+    // (especially `kAudioHardwarePropertyServiceRestarted`) installed and retry ONLY missing ones.
+    let plan = state.withLock {
+      state -> (toRemove: [Registration], selectorsToAdd: [AudioObjectPropertySelector])? in
       guard !state.stopped, state.registrationEpoch == epoch else { return nil }
-      let existing = state.registrations
-      state.registrations = []
-      return existing
+      if attempt == 0 {
+        let existing = state.registrations
+        state.registrations = []
+        return (existing, observedSelectors)
+      }
+      let installed = Set(state.registrations.map(\.selector))
+      return ([], observedSelectors.filter { !installed.contains($0) })
     }
-    guard let previous else { return }
+    guard let plan else { return }
 
-    for registration in previous {
+    for registration in plan.toRemove {
       let status = native.remove(registration.selector, registration.queue, registration.block)
       if status != noErr {
         logger.warning(
@@ -271,7 +279,7 @@ final class AudioSystemEventReporter {
     }
 
     var allRegistered = true
-    for selector in observedSelectors {
+    for selector in plan.selectorsToAdd {
       let stillCurrent = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
       guard stillCurrent else { return }
       let block: ListenerBlock = { _, _ in

@@ -850,9 +850,10 @@ package final class AudioUnitLane: Sendable {
   /// timer fires (queued-to-running, post-grace, and worker hand-over): under the lane's lock, an
   /// unclaimed job whose absolute caller deadline has passed is terminated as timed out.
   private func expireIfPastDeadlineLocked(
-    _ state: inout State, _ job: Job, into effects: inout SideEffects
+    _ state: inout State, _ job: Job, at current: ContinuousClock.Instant? = nil,
+    into effects: inout SideEffects
   ) -> Bool {
-    guard let deadline = job.callerDeadline, now() >= deadline else { return false }
+    guard let deadline = job.callerDeadline, (current ?? now()) >= deadline else { return false }
     Self.terminateLocked(&state, job, with: job.deliverTimedOut, into: &effects)
     return true
   }
@@ -1051,8 +1052,7 @@ package final class AudioUnitLane: Sendable {
         if job.phase == .finished {
           return .withdrawn(SideEffects())
         }
-        var effects = SideEffects()
-        if job.callerGone || expireIfPastDeadlineLocked(&state, job, into: &effects) {
+        func withdrawLocked(_ state: inout State, into effects: inout SideEffects) -> EntryAction {
           job.phase = .finished
           if let lease = job.lease {
             Self.releaseNoAllocationLocked(&state, lease: lease, into: &effects)
@@ -1064,9 +1064,13 @@ package final class AudioUnitLane: Sendable {
           Self.collectCompletedWaitersLocked(&state, into: &effects)
           return .withdrawn(effects)
         }
+        var effects = SideEffects()
+        let current = now()
+        if job.callerGone || expireIfPastDeadlineLocked(&state, job, at: current, into: &effects) {
+          return withdrawLocked(&state, into: &effects)
+        }
 
         if job.operation == .open, !state.retireOutstanding.isEmpty {
-          let current = now()
           let oldestRegistered = state.retireOutstanding.values.map(\.registeredAt).min()
           let headStart = state.retireRunningStartedAt ?? oldestRegistered ?? current
           let age = current - headStart
@@ -1074,7 +1078,12 @@ package final class AudioUnitLane: Sendable {
             let graceLeft = Self.retireGraceWindow - age
             let waitDelay: Duration
             if let callerDeadline = job.callerDeadline {
-              waitDelay = min(graceLeft, max(callerDeadline - current, .zero))
+              let callerRemaining = callerDeadline - current
+              if callerRemaining <= .zero {
+                Self.terminateLocked(&state, job, with: job.deliverTimedOut, into: &effects)
+                return withdrawLocked(&state, into: &effects)
+              }
+              waitDelay = min(graceLeft, callerRemaining)
             } else {
               waitDelay = graceLeft
             }

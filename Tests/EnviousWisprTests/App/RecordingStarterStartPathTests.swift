@@ -1926,8 +1926,10 @@ final class TurnClock {
       #expect((fx.audio.startEnginePhaseDeadlines.first ?? .now) >= MicrophoneStartBudget.deadline(from: healthyBefore))
     }
 
-    @Test("PTT cancels cleanly without dispatching toggleRecording if audio lifecycle resets during makeSessionConfig")
-    func pttCancelsWhenAudioLifecycleResetsAfterPreWarm() async {
+    @Test(
+      "PTT and Toggle cancel cleanly without dispatching toggleRecording if audio lifecycle resets during preflight",
+      arguments: [false, true])
+    func startOrToggleCancelsWhenAudioLifecycleResetsDuringPreflight(useToggle: Bool) async {
       let manager = AudioCaptureManager()
       let source = KernelMicrophoneStartBudgetTests.LifecycleStubSource()
       manager.installSourceFactoryForTesting { _ in source }
@@ -1937,9 +1939,13 @@ final class TurnClock {
       fx.asr.activeBackendType = .parakeet
       fx.asr.isModelLoaded = true
 
-      let outcome = await fx.starter.start()
-      #expect(outcome == .noRecording)
-      #expect(source.prepareCount == 1 && fx.kernelDriver.state == .idle && fx.engineLease.isBusy == false)
+      if useToggle {
+        await fx.starter.toggle(source: .toolbar)
+      } else {
+        #expect(await fx.starter.start() == .noRecording)
+      }
+      #expect(source.prepareCount == (useToggle ? 0 : 1))
+      #expect(fx.kernelDriver.state == .idle && fx.engineLease.isBusy == false)
     }
 
     @Test("a later press gets its own fresh deadline")

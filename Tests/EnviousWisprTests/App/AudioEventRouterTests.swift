@@ -269,12 +269,12 @@ struct AudioEventRouterTests {
     func reporterRetriesTransientAddFailureAndRecoversOnWake() async throws {
       let listenerQueue = DispatchQueue(label: "test.audio-system-event-reporter.retry")
       let recorder = ReporterNativeRecorder()
-      let failRestartAdd = OSAllocatedUnfairLock(initialState: true)
+      let failDefaultInput = OSAllocatedUnfairLock(initialState: true)
       let pendingRetries = OSAllocatedUnfairLock(initialState: [@Sendable () -> Void]())
       let (retryScheduled, restartHandled) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
       var restartCount = 0
       recorder.onAdd = { selector in
-        (selector == kAudioHardwarePropertyServiceRestarted && failRestartAdd.withLock({ $0 }))
+        (selector == kAudioHardwarePropertyDefaultInputDevice && failDefaultInput.withLock({ $0 }))
           ? OSStatus(kAudioHardwareUnspecifiedError) : noErr
       }
       let reporter = AudioSystemEventReporter(
@@ -303,22 +303,24 @@ struct AudioEventRouterTests {
       #expect(await retryScheduled.wait())
       listenerQueue.sync {}
       #expect(recorder.addedEntries().count == 3 && recorder.removedEntries().isEmpty)
-      failRestartAdd.withLock { $0 = false }
+      failDefaultInput.withLock { $0 = false }
       #expect(drainRetries() == 1)
       listenerQueue.sync {}
-      #expect(recorder.removedEntries().count == 2)
+      #expect(
+        recorder.removedEntries().isEmpty && recorder.addedEntries().count == 4
+          && recorder.addedEntries().last?.selector == kAudioHardwarePropertyDefaultInputDevice)
       let restartBlock = try #require(
         recorder.addedEntries().last { $0.selector == kAudioHardwarePropertyServiceRestarted }?.block)
-      failRestartAdd.withLock { $0 = true }
+      failDefaultInput.withLock { $0 = true }
       var address = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyServiceRestarted,
         mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
       listenerQueue.sync { restartBlock(1, &address) }
       #expect(await restartHandled.wait())
       listenerQueue.sync {}
-      #expect(restartCount == 1 && drainRetries() == 1)
+      #expect(restartCount == 1 && recorder.removedEntries().count == 3 && drainRetries() == 1)
       listenerQueue.sync {}
-      failRestartAdd.withLock { $0 = false }
+      failDefaultInput.withLock { $0 = false }
       reporter.reconcileAfterSystemWake()
       listenerQueue.sync {}
       #expect(recorder.addedEntries().last?.selector == kAudioHardwarePropertyServiceRestarted)
