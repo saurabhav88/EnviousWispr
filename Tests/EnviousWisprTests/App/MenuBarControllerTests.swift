@@ -171,16 +171,24 @@ struct MenuBarControllerTests {
     #expect(choices.map(\.title) == ["First", "Second"])
     #expect(header.map { $0 + 4 } == update, "Update ready does not follow the card's separator")
 
-    controller.refreshPolishSlot(in: menu)
-    #expect(
-      menu.items.filter { $0.identifier == MenuBarItemID.overlayCardChoice }.count == 2,
-      "the polish tick disturbed the card section")
-
     perform(choices.last)
     #expect(spy.fired == ["overlayCard:\(id.rawValue.uuidString):dismissPolishSetup"])
 
-    state.overlayCard = nil
-    controller.renderMenu(into: menu, state: state)
+    // With setup complete the AI polish line is in its slot; the open-menu tick swaps that slot in
+    // place and leaves the card section alone.
+    var ready = fixture(pipelineState: .idle, polishSetupWarning: Self.openAIKeyMissing)
+    ready.overlayCard = state.overlayCard
+    controller.renderMenu(into: menu, state: ready)
+    #expect(menu.items.contains { $0.identifier == MenuBarItemID.polishSetup })
+    spy.polishSetupWarning = nil
+    controller.refreshPolishSlot(in: menu)
+    #expect(menu.items.contains { $0.identifier == MenuBarItemID.polishSetup } == false)
+    #expect(
+      menu.items.filter { $0.identifier == MenuBarItemID.overlayCardChoice }.map(\.title)
+        == ["First", "Second"], "the polish tick disturbed the card section")
+
+    ready.overlayCard = nil
+    controller.renderMenu(into: menu, state: ready)
     #expect(menu.items.contains { $0.identifier == MenuBarItemID.overlayCardChoice } == false)
   }
 

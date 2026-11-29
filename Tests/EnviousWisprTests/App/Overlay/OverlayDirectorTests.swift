@@ -2557,5 +2557,30 @@ struct OverlayDirectorTests {
     d.perform(.acknowledgeBluetoothAwareness, on: receipt.presentationID)
     #expect(acknowledged == 1, "the choice did not arrive exactly once")
     #expect(d.visiblePresentation == nil)
+
+    // The other two cards reach their own handlers; a choice sampled from a card that has since
+    // been replaced by another of the same kind reaches nobody.
+    var notNow = 0
+    let polish = PillRequest.polishSetupCard(
+      model: PolishSetupCardModel(problem: .cloudNoModel(.claude)), onFinishSetup: {},
+      onNotNow: {
+        notNow += 1
+        d.dismissCurrent(.silent)
+      })
+    let replaced = try #require(d.present(polish))
+    d.dismissCurrent(.silent)
+    let current = try #require(d.present(polish))
+    d.perform(.dismissPolishSetup, on: replaced.presentationID)
+    #expect(notNow == 0, "a choice from a replaced card was delivered")
+    d.perform(.dismissPolishSetup, on: current.presentationID)
+    #expect(notNow == 1)
+
+    var engineChoices = 0
+    let meeting = try #require(
+      d.present(
+        .meetingSummaryLimit(
+          provider: .egOne, isStillWanted: { true }, onChooseEngine: { engineChoices += 1 })))
+    d.perform(.chooseMeetingSummaryEngine, on: meeting.presentationID)
+    #expect(engineChoices == 1 && d.visiblePresentation == nil)
   }
 }
