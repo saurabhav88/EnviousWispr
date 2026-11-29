@@ -369,10 +369,16 @@ struct AudioEventRouterTests {
         }
         return noErr
       }
-      var restartCount = 0
+      var (restartCount, deviceEventCount) = (0, 0)
+      let inputDelivered = AudioUnitLaneTests.Signal()
       let reporter = AudioSystemEventReporter(
         audioCapture: RouterTestAudioCapture(), asrManager: RouterTestASRManager(),
-        pipelineStateProvider: { .idle }, onAudioServiceRestarted: { restartCount += 1 },
+        pipelineStateProvider: { .idle },
+        onAudioDeviceEvent: {
+          deviceEventCount += 1
+          inputDelivered.fire()
+        },
+        onAudioServiceRestarted: { restartCount += 1 },
         listenerQueue: telemetryQueue, restartListenerQueue: restartQueue,
         nativeListeners: recorder.nativeListeners, observeCaptureDevices: false)
       reporter.onServiceRestartedHandledForTesting = { if $0 { restartHandled.fire() } }
@@ -382,12 +388,20 @@ struct AudioEventRouterTests {
       }
       #expect(await outputBlocked.wait())
       restartQueue.sync {}
+      let inputEntry = try #require(
+        recorder.addedEntries().first { $0.selector == kAudioHardwarePropertyDefaultInputDevice })
+      #expect(inputEntry.queueID != ObjectIdentifier(telemetryQueue), "callbacks use dedicated queue")
+      var inputAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDefaultInputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+      inputEntry.queue.sync { inputEntry.block(1, &inputAddress) }
+      #expect(await inputDelivered.wait() && deviceEventCount == 1)
       let restartEntry = try #require(
         recorder.addedEntries().first { $0.selector == kAudioHardwarePropertyServiceRestarted })
       var address = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyServiceRestarted,
         mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-      restartQueue.sync { restartEntry.block(1, &address) }
+      restartEntry.queue.sync { restartEntry.block(1, &address) }
       #expect(await restartHandled.wait() && restartCount == 1)
       releaseOutput.signal()
       telemetryQueue.sync {}
@@ -429,7 +443,10 @@ struct AudioEventRouterTests {
     let adds = recorder.addedEntries()
     let removes = recorder.removedEntries()
     let outputAdd = try #require(adds.first { $0.selector == kAudioHardwarePropertyDefaultOutputDevice })
-    #expect(removes.contains { $0.selector == kAudioHardwarePropertyDefaultOutputDevice && $0.blockID == outputAdd.blockID })
+    #expect(removes.contains {
+      $0.selector == kAudioHardwarePropertyDefaultOutputDevice && $0.blockID == outputAdd.blockID
+        && $0.queueID == outputAdd.queueID
+    })
     var address = AudioObjectPropertyAddress(
       mSelector: kAudioHardwarePropertyDefaultOutputDevice,
       mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
@@ -464,6 +481,8 @@ struct AudioEventRouterTests {
 private final class ReporterNativeRecorder: @unchecked Sendable {
   struct Entry: @unchecked Sendable {
     let selector: AudioObjectPropertySelector
+    let queue: DispatchQueue
+    let queueID: ObjectIdentifier
     let block: AudioSystemEventReporter.ListenerBlock
     let blockID: ObjectIdentifier
     let onMainThread: Bool
@@ -476,13 +495,17 @@ private final class ReporterNativeRecorder: @unchecked Sendable {
   func removedEntries() -> [Entry] { lock.withLockUnchecked { removed } }
   var nativeListeners: AudioSystemEventReporter.NativeListeners {
     AudioSystemEventReporter.NativeListeners(
-      add: { [self] selector, _, block in
-        let e = Entry(selector: selector, block: block, blockID: ObjectIdentifier(block as AnyObject), onMainThread: Thread.isMainThread)
+      add: { [self] selector, queue, block in
+        let e = Entry(
+          selector: selector, queue: queue, queueID: ObjectIdentifier(queue), block: block,
+          blockID: ObjectIdentifier(block as AnyObject), onMainThread: Thread.isMainThread)
         lock.withLockUnchecked { added.append(e) }
         return onAdd?(selector) ?? noErr
       },
-      remove: { [self] selector, _, block in
-        let e = Entry(selector: selector, block: block, blockID: ObjectIdentifier(block as AnyObject), onMainThread: Thread.isMainThread)
+      remove: { [self] selector, queue, block in
+        let e = Entry(
+          selector: selector, queue: queue, queueID: ObjectIdentifier(queue), block: block,
+          blockID: ObjectIdentifier(block as AnyObject), onMainThread: Thread.isMainThread)
         lock.withLockUnchecked { removed.append(e) }
         return noErr
       })

@@ -1186,14 +1186,15 @@ package enum AudioDeviceSnapshotReader {
 
     guard let ids = reads.systemDeviceIDs() else {
       let defaultTransport = defaultID.flatMap { readTransportOnce($0) }
-      let defaultInputUID = defaultID.flatMap { readUIDOnce($0) }
+      // #4934: diagnostic `defaultInputUID` never triggers an unenumerated CoreAudio read on the
+      // shared query lane — leave it nil when device enumeration failed.
       return AudioDeviceSnapshot(
         listReadSucceeded: false, devices: [], channelsComplete: false, identitiesComplete: false,
         resolvedAutoDeviceID: resolveAuto(
           defaultID: defaultID, defaultTransport: defaultTransport, inventory: .readFailed,
           transports: transportMemo.compactMapValues { $0 }),
         defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport,
-        defaultInputDeviceUID: defaultInputUID)
+        defaultInputDeviceUID: nil)
     }
 
     var devices: [AudioDeviceSnapshot.Device] = []
@@ -1217,9 +1218,11 @@ package enum AudioDeviceSnapshotReader {
     }
 
     // The default input may not be a listed input (or its read may have been skipped):
-    // reuse memoized reads or read once here so no hidden re-reads occur.
+    // read its transport once for Auto-divert, but read diagnostic `defaultInputUID` strictly from
+    // `uidMemo` already collected during enumeration so a stalled diagnostic UID read never blocks
+    // publishing valid inputs or `MicrophoneChoiceValidation` (#4934).
     let defaultTransport = defaultID.flatMap { readTransportOnce($0) }
-    let defaultInputUID = defaultID.flatMap { readUIDOnce($0) }
+    let defaultInputUID = defaultID.flatMap { uidMemo[$0] ?? nil }
 
     // Capture resolution keys candidates by UID with the same `?? ""` as `inputDeviceSnapshot()`.
     let candidates = devices.map {

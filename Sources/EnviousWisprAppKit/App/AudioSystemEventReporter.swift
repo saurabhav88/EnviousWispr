@@ -124,6 +124,9 @@ final class AudioSystemEventReporter {
   /// Dedicated serial queue for `kAudioHardwarePropertyServiceRestarted` so a stalled device-
   /// telemetry listener `add`/`remove` never blocks CoreAudio restart recovery (#4934).
   private let restartListenerQueue: DispatchQueue
+  /// Dedicated non-blocking callback delivery queue passed to `AudioObjectAddPropertyListenerBlock`
+  /// so a stalled listener `add` on `listenerQueue` never delays already-installed callbacks (#4934).
+  private let callbackQueue: DispatchQueue
   private let nativeListeners: NativeListeners
   private let retryDelays: [Duration]
   private let scheduleRetry: RetryScheduler
@@ -145,6 +148,8 @@ final class AudioSystemEventReporter {
       label: "com.enviouswispr.appkit.audio-system-event-reporter", qos: .utility),
     restartListenerQueue: DispatchQueue = DispatchQueue(
       label: "com.enviouswispr.appkit.audio-service-restart", qos: .utility),
+    callbackQueue: DispatchQueue = DispatchQueue(
+      label: "com.enviouswispr.appkit.audio-system-event-reporter.callbacks", qos: .utility),
     nativeListeners: NativeListeners = .live,
     retryDelays: [Duration] = AudioSystemEventReporter.defaultRetryDelays,
     scheduleRetry: RetryScheduler? = nil,
@@ -158,6 +163,7 @@ final class AudioSystemEventReporter {
     self.onAudioServiceRestarted = onAudioServiceRestarted
     self.listenerQueue = listenerQueue
     self.restartListenerQueue = restartListenerQueue
+    self.callbackQueue = callbackQueue
     self.nativeListeners = nativeListeners
     self.retryDelays = retryDelays
     self.scheduleRetry =
@@ -266,6 +272,7 @@ final class AudioSystemEventReporter {
   ) {
     let state = self.listenerState
     let native = self.nativeListeners
+    let callbackQueue = self.callbackQueue
     let retryDelays = self.retryDelays
     let scheduleRetry = self.scheduleRetry
     let onSelector: @Sendable (AudioObjectPropertySelector) -> Void = { [weak self] selector in
@@ -293,8 +300,8 @@ final class AudioSystemEventReporter {
     queue.async {
       Self.reRegisterOnQueue(
         group: group, epoch: epoch, attempt: 0, replaceExisting: replaceExisting, state: state,
-        native: native, queue: queue, retryDelays: retryDelays, scheduleRetry: scheduleRetry,
-        onSelector: onSelector)
+        native: native, registrationQueue: queue, callbackQueue: callbackQueue,
+        retryDelays: retryDelays, scheduleRetry: scheduleRetry, onSelector: onSelector)
     }
   }
 
@@ -305,7 +312,8 @@ final class AudioSystemEventReporter {
     replaceExisting: Bool,
     state: OSAllocatedUnfairLock<ListenerState>,
     native: NativeListeners,
-    queue: DispatchQueue,
+    registrationQueue: DispatchQueue,
+    callbackQueue: DispatchQueue,
     retryDelays: [Duration],
     scheduleRetry: @escaping RetryScheduler,
     onSelector: @escaping @Sendable (AudioObjectPropertySelector) -> Void
@@ -350,14 +358,14 @@ final class AudioSystemEventReporter {
         guard active else { return }
         onSelector(selector)
       }
-      let status = native.add(selector, queue, block)
+      let status = native.add(selector, callbackQueue, block)
       if status != noErr {
         allRegistered = false
         logger.warning(
           "AudioSystemEventReporter add listener selector=\(selector) status=\(status)")
         continue
       }
-      let registration = Registration(selector: selector, queue: queue, block: block)
+      let registration = Registration(selector: selector, queue: callbackQueue, block: block)
       let racedWithStopOrSupersession = state.withLock { state -> Bool in
         if state.stopped || state.registrationEpoch != epoch {
           return true
@@ -369,7 +377,7 @@ final class AudioSystemEventReporter {
         return false
       }
       if racedWithStopOrSupersession {
-        let removeStatus = native.remove(selector, queue, block)
+        let removeStatus = native.remove(selector, callbackQueue, block)
         if removeStatus != noErr {
           logger.warning(
             "AudioSystemEventReporter post-add stop remove selector=\(selector) status=\(removeStatus)"
@@ -386,11 +394,12 @@ final class AudioSystemEventReporter {
       if shouldRetry {
         let delay = retryDelays[attempt]
         scheduleRetry(delay) {
-          queue.async {
+          registrationQueue.async {
             Self.reRegisterOnQueue(
               group: group, epoch: epoch, attempt: attempt + 1, replaceExisting: false,
-              state: state, native: native, queue: queue, retryDelays: retryDelays,
-              scheduleRetry: scheduleRetry, onSelector: onSelector)
+              state: state, native: native, registrationQueue: registrationQueue,
+              callbackQueue: callbackQueue, retryDelays: retryDelays, scheduleRetry: scheduleRetry,
+              onSelector: onSelector)
           }
         }
       }

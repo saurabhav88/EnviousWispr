@@ -4203,17 +4203,21 @@ package final class WisprBootstrapper {
     // #3973 C1: before the meeting below gives the engine back, so no waiting press takes it.
     dictationRuntime.closeDictationRequests()
     // #3972 R18, #4934: stop dictation capture (0 ms native wait, preserving any unfed spool tail
-    // as `.interrupted`), shut down call detection and complete meeting closes + durable saves
-    // against one shared one-second deadline, then wait on ONE process-wide audio-unit retirement
-    // barrier with whatever remains of that deadline (running even without an active meeting).
+    // as `.interrupted`), shut down call detection BEFORE starting the one-second meeting save
+    // deadline (so a slow CoreAudio listener removal in call discovery never eats the meeting save
+    // budget), then complete meeting closes + durable saves, drain the dictation spool flush, and
+    // wait on ONE process-wide audio-unit retirement barrier against that shared one-second
+    // deadline (running even without an active meeting).
     TerminationAudioSequence.run(
       deadline: .now() + 1,
       stopDictation: {
         stopAudioCaptureForTermination()
       },
-      prepareMeeting: { quitDeadline in
+      beforeDeadline: {
         callDetection.shutDown()
         callDetection.discovery.shutDown()
+      },
+      prepareMeeting: { quitDeadline in
         meetingCoordinator.prepareForTermination(deadline: quitDeadline)
       },
       drainDictationSpool: { remainingDeadline in
@@ -4518,15 +4522,18 @@ enum TerminationAudioSequence {
   }
 
   static func run(
-    deadline: DispatchTime = .now() + 1,
+    deadline: @autoclosure () -> DispatchTime = .now() + 1,
     stopDictation: () -> Void,
+    beforeDeadline: () -> Void = {},
     prepareMeeting: (DispatchTime) -> Void,
     drainDictationSpool: (DispatchTime) -> Void = { _ in },
     waitLane: (ContinuousClock.Instant) -> Void
   ) {
     stopDictation()
-    prepareMeeting(deadline)
-    drainDictationSpool(deadline)
-    waitLane(continuousDeadline(from: deadline))
+    beforeDeadline()
+    let quitDeadline = deadline()
+    prepareMeeting(quitDeadline)
+    drainDictationSpool(quitDeadline)
+    waitLane(continuousDeadline(from: quitDeadline))
   }
 }

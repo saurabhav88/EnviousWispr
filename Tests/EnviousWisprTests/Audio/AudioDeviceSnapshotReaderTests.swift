@@ -258,13 +258,21 @@ struct AudioDeviceSnapshotReaderTests {
     let failedSnapshot = AudioDeviceSnapshotReader.read(failedList.reads).withOutputTelemetry(
       AudioDeviceSnapshotReader.readOutputTelemetry(failedList.outputReads))
     #expect(failedSnapshot.listReadSucceeded == false)
-    #expect(failedSnapshot.defaultInputDeviceUID == "combo-1")
+    #expect(failedSnapshot.defaultInputDeviceUID == nil)
     #expect(failedSnapshot.defaultOutputDeviceID == 9)
     #expect(failedSnapshot.defaultOutputDeviceTransport == kAudioDeviceTransportTypeBluetooth)
     #expect(failedSnapshot.defaultOutputBluetoothState == .bluetooth)
     #expect(failedList.count("transport-7") == 1)
     #expect(failedList.count("outputTransport-9") == 1)
-    #expect(failedList.count("uid-7") == 1)
+    #expect(failedList.count("uid-7") == 0, "diagnostic defaultInputUID must not read UID on failed list")
+
+    let skippedDefault = FakeDevice(
+      channels: nil, name: "Broken Default", uid: "broken-uid", transport: kAudioDeviceTransportTypeBuiltIn)
+    let skippedHal = FakeHAL(
+      list: [1, 8], devices: [1: Self.builtIn, 8: skippedDefault], defaultID: 8, defaultOutputID: nil)
+    let skippedSnap = AudioDeviceSnapshotReader.read(skippedHal.reads)
+    #expect(skippedSnap.devices.map(\.id) == [1] && skippedSnap.defaultInputDeviceUID == nil)
+    #expect(skippedHal.count("uid-8") == 0, "unenumerated default input must not trigger diagnostic UID read")
   }
 
   @Test("OutputBluetoothState distinguishes bluetooth, nonBluetooth, and unknown (including kAudioDeviceTransportTypeUnknown)")

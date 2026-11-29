@@ -225,10 +225,23 @@ struct TerminationAudioOrderTests {
           from: DispatchTime(uptimeNanoseconds: 10_250_000_000), continuousNow: continuousNow,
           dispatchNow: dispatchNow) == continuousNow + .milliseconds(250))
     var expiredDeadline: ContinuousClock.Instant?
+    var order: [String] = []
+    func sampleExpiredDeadline() -> DispatchTime {
+      order.append("sample_deadline")
+      return DispatchTime(uptimeNanoseconds: 1)
+    }
     TerminationAudioSequence.run(
-      deadline: DispatchTime(uptimeNanoseconds: 1), stopDictation: {}, prepareMeeting: { _ in },
-      waitLane: { expiredDeadline = $0 })
-    #expect(expiredDeadline != nil && (expiredDeadline ?? .now) <= ContinuousClock.now)
+      deadline: sampleExpiredDeadline(),
+      stopDictation: { order.append("stop_dictation") },
+      beforeDeadline: { order.append("before_deadline") },
+      prepareMeeting: { _ in order.append("prepare_meeting") },
+      waitLane: {
+        expiredDeadline = $0
+        order.append("wait_lane")
+      })
+    #expect(
+      order == ["stop_dictation", "before_deadline", "sample_deadline", "prepare_meeting", "wait_lane"]
+        && expiredDeadline != nil && (expiredDeadline ?? .now) <= ContinuousClock.now)
   }
 
   #if DEBUG
