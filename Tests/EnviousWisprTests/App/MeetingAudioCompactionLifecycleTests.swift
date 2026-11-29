@@ -45,6 +45,18 @@ struct MeetingAudioCompactionLifecycleTests {
     func record(_ line: String) { if line.hasPrefix("meeting compaction originals removed") { removals += 1 } }
   }
 
+  /// Always finds no savings and counts its calls, observably (#4989).
+  @MainActor @Observable
+  final class NoSavings: MeetingAudioCompacting {
+    private(set) var prepares = 0
+    func prepare(
+      ticket: MeetingAudioCompactionTicket, record: MeetingRecord, folder: URL
+    ) async throws -> VerifiedMeetingAudioInventory {
+      prepares += 1
+      throw MeetingAudioCompactor.PreparationError.noSavings
+    }
+  }
+
   final class Silence: PlaybackWindowAudio, @unchecked Sendable {
     func window(startMs: Int, count: Int) throws -> [Float] {
       [Float](repeating: 0, count: count * 16)
@@ -855,9 +867,30 @@ struct MeetingAudioCompactionLifecycleTests {
       MeetingSegmentInfo(index: 2, fileName: "mic-00002-s000000020.caf", startMs: 20, frameCount: 160))
     #expect(reshaped.isCompactionDeclinedForCurrentAudio == false)
 
-    var retranscribed = record
-    retranscribed.committedTranscriptAttemptID = UUID()
-    #expect(retranscribed.isCompactionDeclinedForCurrentAudio == false)
+  }
+
+  @Test("the running scheduler tries a declined meeting again once its transcript changes")
+  func schedulerRetriesAfterNewTranscript() async throws {
+    let harness = try Harness()
+    let record = try Self.tinySegmentMeeting(harness)
+    let coordinator = harness.coordinator
+    let compactor = NoSavings()
+    coordinator.audioCompaction = MeetingAudioCompactionScheduler(
+      coordinator: coordinator, compactor: compactor,
+      dependencies: .init(mayRun: { true }, wakes: nil, log: { _ in }))
+    // Not `launched`: the scheduler declines the meeting as soon as it is a candidate.
+    coordinator.launch()
+    await MeetingCoordinatorTests.eventually("declined once") {
+      compactor.prepares == 1 && coordinator.record(id: record.id)?.compactionDeclined != nil
+    }
+
+    #expect(await coordinator.transcribeAgain(meetingID: record.id, engine: .parakeet))
+    await MeetingCoordinatorTests.livePassFinished(
+      coordinator, record.id, replacing: record.committedTranscriptGeneration)
+    await MeetingCoordinatorTests.eventually("tried again for the new transcript") {
+      compactor.prepares == 2
+    }
+    coordinator.prepareForTermination()
   }
 
   @Test("a quit during preparation saves no decline")

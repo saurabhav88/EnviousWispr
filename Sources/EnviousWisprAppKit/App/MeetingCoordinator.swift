@@ -2839,14 +2839,16 @@ final class MeetingCoordinator {
   /// A meeting compaction may claim now: a ready meeting this build can write, keeping its audio,
   /// not compacted, owned by no other work (recording, a pass, a deletion, Delete audio, a close,
   /// an unsettled commit) and with no record write still on its way.
-  private func isCompactionEligible(_ meetingID: UUID) -> Bool {
+  /// `ignoringExport` admits a running Save audio: only for saving a no-savings decline, which
+  /// changes the record and never a file the export reads (#4989).
+  private func isCompactionEligible(_ meetingID: UUID, ignoringExport: Bool = false) -> Bool {
     guard launched, launchTask == nil, !quitting, let record = live[meetingID],
       record.isWritableByThisBuild, record.state == .ready, record.audioKept,
       !record.deletionRequested, record.compressedAudio == nil, committedAudio[meetingID] == nil,
       !record.isCompactionDeclinedForCurrentAudio,
       !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
       !unresolvedReceipts.contains(meetingID), unpublishedReceipts[meetingID] == nil,
-      !persistence.hasUnansweredWrites(meetingID), !isExportingAudio(meetingID)
+      !persistence.hasUnansweredWrites(meetingID), ignoringExport || !isExportingAudio(meetingID)
     else { return false }
     return true
   }
@@ -3009,8 +3011,8 @@ final class MeetingCoordinator {
   /// #4989: saves that `ticket`'s meeting would save no bytes, so a relaunch does not encode it
   /// again. Holds the claim until the save answers, and saves only while the claim, the full
   /// eligibility and the claimed generation and segments still hold (a quit, deletion or new pass
-  /// meanwhile makes it `.stale`; a running Save audio makes it `.blocked`, so the scheduler tries
-  /// again when the export ends). `.failed` when the save failed: logged without a user notice
+  /// meanwhile makes it `.stale`). A running Save audio does not stop it: the decline changes the
+  /// record, never a file the export reads. `.failed` when the save failed: logged without a user notice
   /// (no user action failed), the scheduler parks the meeting for this session and the next
   /// launch tries once more.
   private func recordCompactionDeclined(_ ticket: MeetingAudioCompactionTicket) async
@@ -3018,14 +3020,8 @@ final class MeetingCoordinator {
   {
     let meetingID = ticket.meetingID
     defer { abandonAudioCompaction(ticket) }
-    if !Task.isCancelled, compactionClaims[meetingID] == ticket.claimID,
-      isExportingAudio(meetingID)
-    {
-      deps.log("meeting compaction deferred reason=export_running")
-      return .blocked
-    }
     guard !Task.isCancelled, compactionClaims[meetingID] == ticket.claimID,
-      isCompactionEligible(meetingID), var record = live[meetingID],
+      isCompactionEligible(meetingID, ignoringExport: true), var record = live[meetingID],
       record.committedTranscriptGeneration == ticket.transcriptGeneration,
       record.segments == ticket.sourceSegments
     else { return .stale }
