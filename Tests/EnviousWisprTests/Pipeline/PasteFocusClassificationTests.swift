@@ -256,27 +256,34 @@ struct PasteFocusClassificationTests {
   @Test("Opted-in remote client dialogs, sheets and unreadable subroles never become a remote session (#1070)")
   func optedInRemoteClientNonStandardWindowsStayNonText() {
     // The classifier reads only whether remote paste is off, so one enabled mode covers the
-    // shapes; Command-V versus Control-V is the delivery plan's test.
+    // shapes; Command-V versus Control-V is the delivery plan's test. Each subrole is paired with
+    // the read status the app derives from the same Accessibility read.
     let citrix = "com.citrix.receiver.icaviewer.mac"
     let mode = RemoteDesktopPasteMode.controlV
-    for subrole in ["AXDialog", "AXSystemDialog", "AXFloatingWindow", "", nil] {
+    let reads: [(String?, PasteSubroleRead)] = [
+      ("AXDialog", .present("AXDialog")), ("AXSystemDialog", .present("AXSystemDialog")),
+      ("AXFloatingWindow", .present("AXFloatingWindow")), (nil, .confirmedAbsent),
+      (nil, .unreadable),
+    ]
+    for (subrole, read) in reads {
       let c = classifyPasteFocus(
         elementPresent: true, roleIsTextField: false, targetBundleID: citrix,
-        focusRole: "AXWindow", focusSubrole: subrole, remoteDesktopPasteMode: mode)
-      #expect(c == .nonText, "subrole=\(subrole ?? "nil")")
+        focusRole: "AXWindow", focusSubrole: subrole, focusSubroleRead: read,
+        remoteDesktopPasteMode: mode)
+      #expect(c == .nonText, "read=\(read)")
     }
     // A sheet is its own role, not a window subrole: it stays local too.
-    for subrole in ["AXStandardWindow", nil] {
-      let c = classifyPasteFocus(
+    #expect(
+      classifyPasteFocus(
         elementPresent: true, roleIsTextField: false, targetBundleID: citrix,
-        focusRole: "AXSheet", focusSubrole: subrole, remoteDesktopPasteMode: mode)
-      #expect(c == .nonText, "AXSheet subrole=\(subrole ?? "nil")")
-    }
+        focusRole: "AXSheet", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        remoteDesktopPasteMode: mode) == .nonText)
     // Control: the standard window itself is the one shape that opts in.
     #expect(
       classifyPasteFocus(
         elementPresent: true, roleIsTextField: false, targetBundleID: citrix,
-        focusRole: "AXWindow", focusSubrole: "AXStandardWindow", remoteDesktopPasteMode: mode)
+        focusRole: "AXWindow", focusSubrole: "AXStandardWindow",
+        focusSubroleRead: .present("AXStandardWindow"), remoteDesktopPasteMode: mode)
         == .remoteSession)
   }
 
