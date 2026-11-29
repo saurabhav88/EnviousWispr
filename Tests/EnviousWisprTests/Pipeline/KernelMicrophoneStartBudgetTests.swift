@@ -144,7 +144,6 @@ struct KernelMicrophoneStartBudgetTests {
         b.excludePreflight(.seconds(2), isAbandoned: false)
         return (c, w, e, b, b.deadline)
       }
-      // 1. Pre-warm abandoned during cache warm.
       let (c1, w1, e1, b1, exp1) = await shifted(true)
       e1.blockWarmUpFromCache = true
       let t1 = Task { try await w1.testKernel.preWarm(microphoneStartBudget: b1) }
@@ -154,14 +153,11 @@ struct KernelMicrophoneStartBudgetTests {
       e1.releaseWarmUpFromCacheBlocker()
       await #expect(throws: CancellationError.self) { try await t1.value }
       #expect(b1.deadline == exp1 && c1.preWarmDeadlines.isEmpty)
-      // 2. Cold start abandoned before startEnginePhase.
       let (c2, w2, _, b2, exp2) = await shifted(false)
       c2.startAbandoned = true
       w2.testKernel.start(config: .testDefault(), microphoneStartBudget: b2)
       await w2.drainReadyWork()
-      #expect(b2.deadline == exp2 && c2.startEnginePhaseDeadlines.isEmpty)
-      #expect(w2.testKernel.recordingOutcome == .cancelled)
-      // 3. Format rebuild retry abandoned before rebuildEngine — telemetry stays false.
+      #expect(b2.deadline == exp2 && c2.startEnginePhaseDeadlines.isEmpty && w2.testKernel.recordingOutcome == .cancelled)
       let (c3, w3, _, b3, exp3) = await shifted(true)
       c3.stabilizationResults = [false, true]
       c3.duringStartEnginePhase = { [weak c3] in c3?.startAbandoned = true }
@@ -182,7 +178,11 @@ struct KernelMicrophoneStartBudgetTests {
       await wrapper.drainReadyWork()
       #expect(engine.warmUpCallCount == 1)
       now = now.advanced(by: .seconds(2))
-      if cancel { wrapper.testKernel.cancel(origin: .systemOrFault) } else { wrapper.testKernel.requestStop() }
+      if cancel {
+        wrapper.testKernel.cancel(origin: .systemOrFault)
+      } else {
+        wrapper.testKernel.requestStop()
+      }
       clock.advance(by: 3)
       await wrapper.drainReadyWork()
       #expect(budget.deadline == budget.originDeadline && capture.startEnginePhaseDeadlines.isEmpty)
@@ -202,15 +202,13 @@ struct KernelMicrophoneStartBudgetTests {
     await #expect(throws: CancellationError.self) { try await tCancel.value }
     #expect(bCancel.deadline == bCancel.originDeadline && capture.preWarmDeadlines.isEmpty)
     engine.blockWarmUpFromCache = true
-    let bSup = MicrophoneStartBudget.PressBudget(pressOrigin: .now)
+    let (bSup, bHealthy) = (MicrophoneStartBudget.PressBudget(pressOrigin: .now), MicrophoneStartBudget.PressBudget(pressOrigin: .now))
     let tSup = Task { try await wrapper.testKernel.preWarm(microphoneStartBudget: bSup) }
     await engine.waitForWarmUpFromCacheCount(2)
-    let bHealthy = MicrophoneStartBudget.PressBudget(pressOrigin: .now)
     wrapper.testKernel.start(config: .testDefault(), microphoneStartBudget: bHealthy)
     engine.releaseWarmUpFromCacheBlocker()
     try await tSup.value
     await wrapper.drainReadyWork()
-    #expect(bSup.deadline == bSup.originDeadline && capture.preWarmDeadlines.isEmpty)
-    #expect(capture.startEnginePhaseDeadlines == [bHealthy.deadline])
+    #expect(bSup.deadline == bSup.originDeadline && capture.preWarmDeadlines.isEmpty && capture.startEnginePhaseDeadlines == [bHealthy.deadline])
   }
 }

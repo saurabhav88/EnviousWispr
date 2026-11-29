@@ -1804,7 +1804,9 @@ final class TurnClock {
       capture.stabilizationResults = [false, true]
       let rebuildReached = AudioUnitLaneTests.Signal()
       capture.duringStartEnginePhase = { [weak capture] in
-        if capture?.startEnginePhaseDeadlines.count == 2 { rebuildReached.fire() }
+        if capture?.startEnginePhaseDeadlines.count == 2 {
+          rebuildReached.fire()
+        }
       }
       defer { capture.duringStartEnginePhase = nil }
       let kernel = RecordingSessionKernel(
@@ -1816,17 +1818,13 @@ final class TurnClock {
         kernel: kernel,
         observer: KernelHeartPathTelemetryObserver(
           kernel: kernel, audioCapture: capture,
-          emitter: HeartPathTelemetryEmitter(backend: .parakeet, captureTelemetry: CaptureTelemetryState()),
-          emitLifecycleEvent: { _ in }),
-        outcome: KernelFinalizationOutcome(), context: KernelSessionContext(),
+          emitter: HeartPathTelemetryEmitter(backend: .parakeet, captureTelemetry: .init()), emitLifecycleEvent: { _ in }),
+        outcome: .init(), context: .init(),
         steps: LimbSteps(
-          snippetExpansion: SnippetExpansionStep(), wordCorrection: WordCorrectionStep(),
-          learnedWordCheck: LearnedWordCheckStep(), fillerRemoval: FillerRemovalStep(),
-          emojiFormatter: EmojiFormatterStep(), inverseTextNormalization: InverseTextNormalizationStep(),
-          englishSpelling: EnglishSpellingStep(target: .text),
-          llmPolish: LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests),
-          englishSpellingAfterPolish: EnglishSpellingStep(target: .polishedText),
-          emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep()),
+          snippetExpansion: .init(), wordCorrection: .init(), learnedWordCheck: .init(), fillerRemoval: .init(),
+          emojiFormatter: .init(), inverseTextNormalization: .init(), englishSpelling: .init(target: .text),
+          llmPolish: .init(keychainManager: .init(), localPolishers: .llamaForTests),
+          englishSpellingAfterPolish: .init(target: .polishedText), emojiRestore: .init(), casualEnding: .init()),
         adapter: engine, engineMutationScope: .alwaysAllowedForTesting)
       driver.start()
       let (installEntered, installRelease) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
@@ -1848,7 +1846,11 @@ final class TurnClock {
       }
       let origin = clock.now
       let task = Task {
-        if useToggle { await fx.starter.toggle(source: .toggleHotkey) } else { _ = await fx.starter.start() }
+        if useToggle {
+          await fx.starter.toggle(source: .toggleHotkey)
+        } else {
+          _ = await fx.starter.start()
+        }
       }
       #expect(await installEntered.wait())
       clock.advance(milliseconds: 600)
@@ -1879,8 +1881,7 @@ final class TurnClock {
       arguments: ["releaseInstall", "cancelInstall", "releaseArm", "cancelArm", "supersedeInstall"])
     func preflightCancelAndReleaseThenHealthyStart(_ scenario: String) async {
       let (entered, release) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
-      var blockArm = scenario == "releaseArm" || scenario == "cancelArm"
-      var blockInstall = !blockArm
+      var (blockArm, blockInstall) = (scenario.hasSuffix("Arm"), !scenario.hasSuffix("Arm"))
       let fx = Self.makeFixture(duringRecoveryArmAsync: {
         guard blockArm else { return }
         entered.fire()
@@ -1907,8 +1908,11 @@ final class TurnClock {
       } else {
         let first = Task { await fx.starter.start() }
         #expect(await entered.wait())
-        if scenario == "releaseInstall" || scenario == "releaseArm" { await fx.finalizer.userStop() }
-        else { await fx.finalizer.cancel(trigger: .shortcut) }
+        if scenario.hasPrefix("release") {
+          await fx.finalizer.userStop()
+        } else {
+          await fx.finalizer.cancel(trigger: .shortcut)
+        }
         release.fire()
         #expect(await first.value == .noRecording)
       }
