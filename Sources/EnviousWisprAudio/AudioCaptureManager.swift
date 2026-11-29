@@ -1287,7 +1287,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     var hasPendingWarmTeardownForTesting: Bool { warmEngineTeardownTask != nil }
     var isIdleTrackedForTesting: Bool { idleSince != nil }
     /// Test seam: waits until every release this manager's sources queued has run.
-    func awaitAudioUnitLaneForTesting() async { await lane.drainForTesting() }
+    func awaitAudioUnitLaneForTesting() async -> Bool { await lane.drainForTesting() }
 
     /// Test seam: fired with each request ID the moment `resolveSource()` mints it, so a test
     /// can release a gated older read only after the newer request exists.

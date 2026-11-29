@@ -103,7 +103,7 @@ import os
       #expect(laneJobs.all.isEmpty, "cold resolveSource must submit 0 lane reads")
       gate.open()
       _ = await stuck.value
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a healthy warm microphone is reused after its lane checks answer")
@@ -245,7 +245,7 @@ import os
 
       #expect(await start.value == "cancelled")
       probeGate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(probeGate.didExpire == false)
     }
 
@@ -283,7 +283,7 @@ import os
 
       #expect(await start.value == "cancelled", "the open is still blocked; the start is not")
       gate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(built?.hasCommittedUnit == false, "the late unit is retired, never kept")
       #expect(natives.disposals == 1)
       #expect(gate.didExpire == false)
@@ -428,7 +428,7 @@ import os
       gate.open()
 
       #expect(await task.value == "cancelled")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(built?.hasCommittedUnit == false, "returned unit must be retired immediately")
       #expect(natives.disposals == 1)
       #expect(manager.hasActiveSourceForTesting == false)
@@ -490,13 +490,13 @@ import os
       stabSleepRelease.fire()
       #expect(built?.liveGeneration == originalGen)
       #expect(await olderPreWarm.value == "cancelled")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 0, "stale preWarm must never retire a unit adopted by a newer request")
       #expect(built?.liveGeneration == originalGen)
 
       // Clean up the live unit.
       manager.stopForTermination()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1)
     }
 
@@ -689,7 +689,7 @@ import os
         // Clear factory, then detach & retire through the manager.
         manager.installSourceFactoryForTesting(nil)
         manager.stopForTermination()
-        await lane.drainForTesting()
+        #expect(await lane.drainForTesting())
       }
 
       #expect(natives.disposals == 1)
@@ -730,7 +730,7 @@ import os
       #expect(manager.hasActiveSourceForTesting, "activeSource stays non-nil for salvage & stop metadata")
       let result = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
       #expect(result.samples == [0.2, 0.3, 0.4])
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1)
     }
 
@@ -752,7 +752,7 @@ import os
         case 1: manager.reconcileAfterSystemWake()
         default: manager.handleAudioServiceRestarted()
         }
-        await lane.drainForTesting()
+        #expect(await lane.drainForTesting())
         #expect(manager.hasActiveSourceForTesting == false)
       }
       #expect(natives.disposals == 3)
@@ -963,26 +963,25 @@ import os
       manager.reconcileAfterSystemWake()
       await #expect(throws: CancellationError.self) { try await first.value }
       retireGate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(nativeOpens.withLock { $0 } == 0 && !manager.hasActiveSourceForTesting)
       try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
       _ = try await manager.beginCapturePhase()
       manager.reconcileAfterSystemWake()
       #expect(manager.isCapturing && natives.disposals == 0)
       _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(!manager.hasActiveSourceForTesting && natives.disposals == 1)
       try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
       #expect(nativeOpens.withLock { $0 } == 2)
       manager.stopForTermination()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("abnormally stopped prepared unit surfaces a capture-start failure instead of silent cancellation")
     func abnormalStopBeforeBeginCaptureSurfacesRealFailure() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.abnormal-begin")
-      let manager = Self.makeManager(lane: lane)
-      let natives = HALPrepareLifecycleTests.Natives()
+      let (manager, natives) = (Self.makeManager(lane: lane), HALPrepareLifecycleTests.Natives())
       var built: HALDeviceInputSource?
       manager.installSourceFactoryForTesting { _ in
         let source = HALDeviceInputSource()
@@ -993,17 +992,14 @@ import os
       }
       try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
       built?.retireIfMatching(unitGeneration: built?.liveGeneration)
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       var caughtSource: String?
-      do {
-        _ = try await manager.beginCapturePhase()
-      } catch AudioError.formatCreationFailed(let source, _) {
-        caughtSource = source
+      do { _ = try await manager.beginCapturePhase() } catch AudioError.formatCreationFailed(let s, _) {
+        caughtSource = s
       }
-      #expect(caughtSource == "AudioCaptureManager.beginCapturePhase.unit_stopped")
-      #expect(!manager.hasActiveSourceForTesting && natives.disposals == 1)
-      // Latched abnormal stop before queued teardown runs is rejected in shared HAL startCapture()
-      // (both dictation via AudioCaptureManager and direct HALDeviceInputSource callers like meetings).
+      #expect(
+        caughtSource == "AudioCaptureManager.beginCapturePhase.unit_stopped"
+          && !manager.hasActiveSourceForTesting && natives.disposals == 1)
       for viaManager in [true, false] {
         let latchNatives = HALPrepareLifecycleTests.Natives()
         let latchBox = OSAllocatedUnfairLock<HALAbnormalStopLatch?>(initialState: nil)
@@ -1036,17 +1032,19 @@ import os
           }
           #expect(direct.liveGenerationForTesting == nil)
         }
-        await lane.drainForTesting()
-        #expect(latchedErr == "HALDeviceInputSource.startCapture.io_stopped_abnormally")
-        #expect(latchNatives.disposals == 1)
+        #expect(
+          await lane.drainForTesting()
+            && latchedErr == "HALDeviceInputSource.startCapture.io_stopped_abnormally"
+            && latchNatives.disposals == 1)
       }
     }
 
     @Test("interrupted dictation keeps stop metadata across handleAudioServiceRestarted until stopCapture")
     func interruptedDictationPreservesStopMetadataAcrossServiceRestart() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.restart-metadata")
-      let manager = Self.makeManager(lane: lane)
-      let natives = HALPrepareLifecycleTests.Natives()
+      let (manager, natives, interrupted) = (
+        Self.makeManager(lane: lane), HALPrepareLifecycleTests.Natives(), Signal()
+      )
       var built: HALDeviceInputSource?
       manager.installSourceFactoryForTesting { _ in
         let source = HALDeviceInputSource()
@@ -1055,31 +1053,27 @@ import os
         built = source
         return source
       }
-      let interrupted = Signal()
       manager.onEngineInterrupted = { _ in interrupted.fire() }
       try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
       _ = try await manager.beginCapturePhase()
-      let sid = manager.currentCaptureSessionID
-      let gen = try #require(built?.liveGenerationForTesting)
+      let (sid, gen) = (manager.currentCaptureSessionID, try #require(built?.liveGenerationForTesting))
       built?.deliverIOStoppedAbnormallyForTesting(generation: gen)
       #expect(await interrupted.wait() && !manager.isCapturing)
       manager.handleAudioServiceRestarted()
       #expect(!manager.hasActiveSourceForTesting)
       let result = await manager.stopCapture(sessionID: sid)
-      await lane.drainForTesting()
-      #expect(result.metadata?.nativeChannelCount == 1)
-      #expect(result.metadata?.inputChannel == 0)
-      #expect(result.metadata?.nativeRateHz == 48_000)
-      #expect(natives.disposals == 1)
+      #expect(
+        await lane.drainForTesting() && result.metadata?.nativeChannelCount == 1
+          && result.metadata?.inputChannel == 0 && result.metadata?.nativeRateHz == 48_000
+          && natives.disposals == 1)
     }
 
     @Test("warm reuse falling back to cold open in prepare() adopts replacement unit and retires it on sleep")
     func warmReuseFallbackToColdOpenTracksReplacementUnit() async throws {
       for sleepDuringFallback in [false, true] {
         let lane = AudioUnitLane(label: "test.manager.resolve.warm-fallback.\(sleepDuringFallback)")
-        let manager = Self.makeManager(lane: lane)
+        let (manager, natives) = (Self.makeManager(lane: lane), HALPrepareLifecycleTests.Natives())
         manager.warmEnginePolicy = .always
-        let natives = HALPrepareLifecycleTests.Natives()
         let openCount = OSAllocatedUnfairLock(initialState: 0)
         var built: HALDeviceInputSource?
         manager.installSourceFactoryForTesting { _ in
@@ -1101,24 +1095,18 @@ import os
         _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
         let builtSource = try #require(built)
         let firstGen = try #require(builtSource.liveGeneration)
-        // Kill the warm unit right after resolveSource() chooses warm reuse and before prepare() runs.
         manager.onLifecycleSignal = { signal in
           guard signal == "manager_prepare_entered" else { return }
-          MainActor.assumeIsolated {
-            builtSource.retireIfMatching(unitGeneration: firstGen)
-          }
+          MainActor.assumeIsolated { builtSource.retireIfMatching(unitGeneration: firstGen) }
         }
         if sleepDuringFallback {
-          manager.onFinalizedInputResolutionAttempt = { _ in
-            manager.tearDownWarmEngineForSystemSleep()
-          }
-        }
-        if sleepDuringFallback {
+          manager.onFinalizedInputResolutionAttempt = { _ in manager.tearDownWarmEngineForSystemSleep() }
           await #expect(throws: CancellationError.self) {
             try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
           }
-          await lane.drainForTesting()
-          #expect(!manager.hasActiveSourceForTesting && openCount.withLock { $0 } == 2 && natives.disposals == 2)
+          #expect(
+            await lane.drainForTesting() && !manager.hasActiveSourceForTesting
+              && openCount.withLock { $0 } == 2 && natives.disposals == 2)
         } else {
           try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
           let replacementGen = try #require(built?.liveGeneration)
@@ -1126,8 +1114,7 @@ import os
           _ = try await manager.beginCapturePhase()
           #expect(manager.isCapturing)
           manager.stopForTermination()
-          await lane.drainForTesting()
-          #expect(natives.disposals == 2)
+          #expect(await lane.drainForTesting() && natives.disposals == 2)
         }
       }
     }
@@ -1135,8 +1122,7 @@ import os
     @Test("sleep during PTT preWarm stabilization retires the idle unit and withdraws the native_rate probe promptly")
     func sleepDuringPreWarmStabilizationRetiresUnitAndWithdrawsProbe() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.sleep-stab")
-      let manager = Self.makeManager(lane: lane)
-      let natives = HALPrepareLifecycleTests.Natives()
+      let (manager, natives) = (Self.makeManager(lane: lane), HALPrepareLifecycleTests.Natives())
       let (probeEntered, probeGate) = (Signal(), Gate())
       defer { probeGate.open() }
       manager.installSourceFactoryForTesting { _ in
@@ -1155,10 +1141,8 @@ import os
       #expect(await probeEntered.wait())
       manager.tearDownWarmEngineForSystemSleep()
       await #expect(throws: CancellationError.self) { try await preWarm.value }
-      #expect(!manager.hasActiveSourceForTesting)
       probeGate.open()
-      await lane.drainForTesting()
-      #expect(natives.disposals == 1)
+      #expect(await lane.drainForTesting() && !manager.hasActiveSourceForTesting && natives.disposals == 1)
     }
   }
 

@@ -733,7 +733,6 @@ package final class AudioUnitLane: Sendable {
     /// Test seam: waits up to `timeout` until the lane is idle (opens, in-transit leases, and
     /// retires all empty). Returns `false` if the fail-fast deadline expires so a lease bookkeeping
     /// regression fails tests loudly instead of hanging (`test-timing.md`, #4934).
-    @discardableResult
     package func drainForTesting(timeout: Duration = .seconds(5)) async -> Bool {
       await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
         let resumed = OSAllocatedUnfairLock(initialState: false)

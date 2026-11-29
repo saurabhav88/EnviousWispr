@@ -63,7 +63,7 @@
 
       #expect(finished)
       #expect(natives.disposals == 1, "released before quit returned")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("quit stops waiting at its deadline and the queued release still runs later")
@@ -85,7 +85,7 @@
       #expect(finished == false)
       #expect(natives.disposals == 0, "storage kept: the release has not run")
       gate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1, "the queued release ran once the lane was free")
     }
 
@@ -116,7 +116,7 @@
 
       #expect(await source.isRunningOnLane(deadline: nil, attempt: nil))
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a wedged lane answers not running without asking the unit")
@@ -137,7 +137,7 @@
       #expect(asked.withLock { $0 } == false)
       gate.open()
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a running answer for a unit released meanwhile counts as not running")
@@ -160,7 +160,7 @@
       source.rebuild()
       gate.open()
       #expect(await probe.value == false)
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a probe that reaches the lane after the unit's release does not query it")
@@ -179,7 +179,7 @@
 
       #expect(await source.isRunningOnLane(deadline: nil, attempt: nil) == false)
       #expect(asked.withLock { $0 } == false, "a disposed unit is never queried")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("quit during an open that already handed over its unit retires it within the deadline")
@@ -208,7 +208,7 @@
       #expect(quitFinished.value == true, "quit saw the release finish")
       #expect(natives.disposals == 1, "retired exactly once, before quit returned")
       #expect(source.liveGenerationForTesting == nil)
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("quit during a stuck open returns at its deadline; the open's unit is retired once later")
@@ -241,7 +241,7 @@
         return
       }
       gate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1)
       #expect(source.liveGenerationForTesting == nil)
     }
@@ -319,7 +319,7 @@
       }
       #expect(quitFinished.value == true)
       #expect(disposalsAtQuit.value == 1, "retired before quit returned")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1, "and only once")
     }
 
@@ -341,7 +341,7 @@
       #expect(read.withLock { $0 } == false)
       gate.open()
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test(
@@ -370,7 +370,7 @@
       #expect(cause.value == (how == "removed" ? .deviceRemoved : .engineLost))
       #expect(source.liveGenerationForTesting == nil, "teardown came before the interruption")
       gate?.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a device-alive answer that arrives after the take ended interrupts nothing")
@@ -407,7 +407,7 @@
 
       #expect(outcome.value == false)
       #expect(interrupted.value == false)
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("quit during an active running probe waits for deferred retirement before returning")
@@ -448,7 +448,7 @@
       _ = await probe.value
       #expect(finished)
       #expect(natives.disposals == 1, "deferred retirement completed before quit returned")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("pre-commit IOStoppedAbnormally aborts open, retires unit, and finalizes #1714 attempt")
@@ -479,7 +479,7 @@
         caughtSource = step
       }
 
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(caughtSource == "HALDeviceInputSource.prepare.io_stopped_abnormally")
       #expect(finalizedSteps == ["HALDeviceInputSource.prepare.io_stopped_abnormally"])
       #expect(natives.disposals == 1, "pre-commit abnormal stop must retire the unit once")
@@ -504,7 +504,7 @@
       idleSource.abnormalStopHandledObserverForTesting = { currentHandled.fire() }
       idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen)
       #expect(await currentHandled.wait(), "current abnormal-stop callback must finish handling")
-      await idleLane.drainForTesting()
+      #expect(await idleLane.drainForTesting())
       #expect(idleInterrupted == false)
       #expect(idleSource.liveGenerationForTesting == nil)
       #expect(idleNatives.disposals == 1)
@@ -526,7 +526,7 @@
       #expect(await interruptedSignal.wait())
       #expect(observedCause == .engineLost)
       #expect(liveGenDuringCallback == nil, "teardownUnit must run BEFORE onInterrupted")
-      await liveLane.drainForTesting()
+      #expect(await liveLane.drainForTesting())
       #expect(liveNatives.disposals == 1)
 
       // Simultaneous unplug + abnormal stop: preserves verified `.deviceRemoved` with 1 interruption.
@@ -555,42 +555,54 @@
       #expect(unplugCauses.isEmpty && unplugSource.liveGenerationForTesting == unplugGen)
       livenessGate.open()
       #expect(await unplugInterrupted.wait())
-      await unplugLane.drainForTesting()
+      #expect(await unplugLane.drainForTesting())
       #expect(unplugCauses == [.deviceRemoved] && unplugNatives.disposals == 1)
 
-      // Second DeviceIsAlive during an `.alive` read triggers one recheck and emits `.deviceRemoved`.
-      let (recheckSrc, recheckLane, recheckNatives) = try await committedSourceCounting(timers)
-      let (r1Entered, r1Gate, coalesced, recheckDone) = (Signal(), Gate(), Signal(), Signal())
-      defer { r1Gate.open() }
-      let reads = OSAllocatedUnfairLock(initialState: 0)
-      recheckSrc.livenessReader = { _ in
-        let n = reads.withLock { c -> Int in
-          c += 1
-          return c
+      // Second DeviceIsAlive during an `.alive` read triggers one recheck and emits `.deviceRemoved`,
+      // even when IOStoppedAbnormally also overlapped during the first read.
+      for withAbnormalStop in [false, true] {
+        let (recheckSrc, recheckLane, recheckNatives) = try await committedSourceCounting(timers)
+        let (r1Entered, r1Gate, coalesced, abMerged, recheckDone) = (
+          Signal(), Gate(), Signal(), Signal(), Signal()
+        )
+        defer { r1Gate.open() }
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        recheckSrc.livenessReader = { _ in
+          let n = reads.withLock { c -> Int in
+            c += 1
+            return c
+          }
+          if n == 1 {
+            r1Entered.fire()
+            r1Gate.block()
+            return .alive
+          }
+          return .removed
         }
-        if n == 1 {
-          r1Entered.fire()
-          r1Gate.block()
-          return .alive
+        var recheckCauses: [EngineInterruptionCause] = []
+        recheckSrc.onInterrupted = {
+          recheckCauses.append($0)
+          recheckDone.fire()
         }
-        return .removed
+        recheckSrc.vanishHandledObserverForTesting = { if !$0 { coalesced.fire() } }
+        recheckSrc.abnormalStopHandledObserverForTesting = { abMerged.fire() }
+        _ = try await recheckSrc.startCapture()
+        let recheckGen = try #require(recheckSrc.liveGenerationForTesting)
+        recheckSrc.deliverListenerForTesting(generation: recheckGen)
+        try #require(await r1Entered.wait())
+        recheckSrc.deliverListenerForTesting(generation: recheckGen)
+        try #require(await coalesced.wait())
+        if withAbnormalStop {
+          recheckSrc.deliverIOStoppedAbnormallyForTesting(generation: recheckGen)
+          try #require(await abMerged.wait())
+        }
+        r1Gate.open()
+        #expect(await recheckDone.wait())
+        #expect(await recheckLane.drainForTesting())
+        #expect(
+          recheckCauses == [.deviceRemoved] && reads.withLock { $0 } == 2
+            && recheckNatives.disposals == 1)
       }
-      var recheckCauses: [EngineInterruptionCause] = []
-      recheckSrc.onInterrupted = {
-        recheckCauses.append($0)
-        recheckDone.fire()
-      }
-      recheckSrc.vanishHandledObserverForTesting = { if !$0 { coalesced.fire() } }
-      _ = try await recheckSrc.startCapture()
-      let recheckGen = try #require(recheckSrc.liveGenerationForTesting)
-      recheckSrc.deliverListenerForTesting(generation: recheckGen)
-      try #require(await r1Entered.wait())
-      recheckSrc.deliverListenerForTesting(generation: recheckGen)
-      try #require(await coalesced.wait())
-      r1Gate.open()
-      #expect(await recheckDone.wait())
-      await recheckLane.drainForTesting()
-      #expect(recheckCauses == [.deviceRemoved] && reads.withLock { $0 } == 2 && recheckNatives.disposals == 1)
     }
 
     @Test("both orders of abandonPendingAttempt vs disposeLate retire once with zero leaked slots")
@@ -615,7 +627,7 @@
         source.abandonPendingStart()
         gate.open()
         _ = await task.result
-        await lane.drainForTesting()
+        #expect(await lane.drainForTesting())
         #expect(natives.disposals == 1)
         #expect(lane.usedUnitSlotCountForTesting == 0)
       }
@@ -636,7 +648,7 @@
           Issue.record("expected CancellationError, got \(result)")
           return
         }
-        await lane.drainForTesting()
+        #expect(await lane.drainForTesting())
         #expect(natives.disposals == 1)
         #expect(lane.usedUnitSlotCountForTesting == 0)
       }

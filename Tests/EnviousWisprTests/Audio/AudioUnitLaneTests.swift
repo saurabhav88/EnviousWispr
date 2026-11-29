@@ -280,7 +280,7 @@ struct AudioUnitLaneTests {
     }
     gate.open()
     _ = await stuck.value
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
     #expect(log.count("ran:warm_bind_check") == 0, "the answered read runs no native work")
     #expect(log.count("ran:retire") == 1, "a release on retireQueue still runs")
   }
@@ -315,7 +315,7 @@ struct AudioUnitLaneTests {
     #expect(lane.activeUnitSlotCountForTesting == 0, "queued withdrawal releases its slot at once")
     gate.open()
     _ = await first.value
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
 
     #expect(log.count("ran:open") == 0)
     #expect(log.count("disposed") == 0)
@@ -471,7 +471,7 @@ struct AudioUnitLaneTests {
     #expect(log.all.contains("ran:open"))
     #expect(log.all.contains("retire_finished") == false, "retire is still blocked on retireQueue")
     gate.open()
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
   }
 
   @Test("an open waiting in 1.0 s grace proceeds once the grace timer expires even if retire is still stuck")
@@ -510,7 +510,7 @@ struct AudioUnitLaneTests {
     #expect(v == 9)
     #expect(log.all.contains("retire_finished") == false)
     gate.open()
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
   }
 
   @Test(
@@ -565,7 +565,7 @@ struct AudioUnitLaneTests {
     if secondStaysStuck {
       #expect(!log.all.contains("ran:retire2"))
       g2.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     } else {
       #expect(log.all.filter { $0.hasPrefix("ran:") } == ["ran:retire1", "ran:retire2", "ran:open"])
     }
@@ -604,13 +604,13 @@ struct AudioUnitLaneTests {
     }
     #expect(log.all.contains("ran:expired_open") == false && lane.usedUnitSlotCountForTesting == 0)
     retireGate.open()
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
   }
 
   @Test(
     "abandon or deadline during 1.0 s grace wakes immediately, releases slot, and runs 0 native work",
     arguments: ["abandon", "deadline"])
-  func cancelDuringGraceWakesAndReleasesSlot(how: String) async {
+  func cancelDuringGraceWakesAndReleasesSlot(how: String) async throws {
     let timers = ManualTimers()
     let log = Log()
     let lane = makeLane(timers, log)
@@ -625,13 +625,16 @@ struct AudioUnitLaneTests {
     #expect(await entered.wait())
 
     let attempt = AudioUnitLane.Attempt(id: 52)
+    let openDone = Signal()
     let open = Task {
-      await lane.open(
+      let result = await lane.open(
         "microphone_start", attempt: attempt, deadline: Self.base + .seconds(2),
         { _ in
           log.add("ran:open")
           return 1
         }, disposeLate: { _, _ in log.add("disposed") })
+      openDone.fire()
+      return result
     }
     #expect(await timers.scheduled(AudioUnitLane.retireGraceWindow))
     #expect(lane.activeUnitSlotCountForTesting == 1)
@@ -641,30 +644,24 @@ struct AudioUnitLaneTests {
       #expect(await timers.scheduled(.seconds(2)))
       timers.fire(.seconds(2))
     }
+    try #require(await openDone.wait())
     let outcome = await open.value
     switch (how, outcome) {
     case ("abandon", .abandoned), ("deadline", .timedOut): break
     default: Issue.record("unexpected outcome \(outcome)")
     }
     gate.open()
-    await lane.drainForTesting()
-    #expect(log.count("ran:open") == 0)
-    #expect(log.count("disposed") == 0)
-    #expect(lane.usedUnitSlotCountForTesting == 0)
+    #expect(
+      await lane.drainForTesting() && log.count("ran:open") == 0
+        && log.count("disposed") == 0 && lane.usedUnitSlotCountForTesting == 0)
   }
 
   @Test("strict 4-slot cap: 4th executes, 5th returns retireCapReached, disposed frees slot, tokenless costs 0")
   func strictFourSlotCapAcrossAllUnitStates() async {
-    let timers = ManualTimers()
-    let log = Log()
+    let (timers, log) = (ManualTimers(), Log())
     let lane = makeLane(timers, log)
-
-    // Tokenless test retires consume 0 slots.
     lane.retire {}
-    await lane.drainForTesting()
-    #expect(lane.usedUnitSlotCountForTesting == 0)
-
-    // Helper: open, stage, commit, and return the held UnitSlotToken.
+    #expect(await lane.drainForTesting() && lane.usedUnitSlotCountForTesting == 0)
     func openAndCommit(_ id: UInt64) async -> AudioUnitLane.UnitSlotToken? {
       let attempt = AudioUnitLane.Attempt(id: id)
       let outcome = await lane.open(
@@ -676,8 +673,6 @@ struct AudioUnitLaneTests {
       guard case .value = outcome, let lease = attempt.lease else { return nil }
       return lane.commitOpenLease(lease)
     }
-
-    // Reserve and permanently charge 3 slots (simulating 3 skipped-dispose StopIO zombies).
     for i in UInt64(1)...3 {
       let token = await openAndCommit(i)
       #expect(token != nil)
@@ -686,19 +681,13 @@ struct AudioUnitLaneTests {
         progress.recordResult(
           detail: .init(stopStatus: 60, skippedDispose: true), unitDisposed: false)
       }
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
-    #expect(lane.permanentlyUnretiredUnitCountForTesting == 3)
-    #expect(lane.activeUnitSlotCountForTesting == 0)
-    #expect(lane.usedUnitSlotCountForTesting == 3)
-
-    // 4th open MUST execute (not self-refused by cap 4!).
+    #expect(
+      lane.permanentlyUnretiredUnitCountForTesting == 3
+        && lane.activeUnitSlotCountForTesting == 0 && lane.usedUnitSlotCountForTesting == 3)
     let fourthToken = await openAndCommit(4)
-    #expect(fourthToken != nil, "4th reservation must execute")
-    #expect(lane.usedUnitSlotCountForTesting == 4)
-    #expect(lane.isWedged, "at capacity 4/4, lane reports wedged")
-
-    // 5th open MUST be refused immediately with `.wedged(.retireCapReached)`.
+    #expect(fourthToken != nil && lane.usedUnitSlotCountForTesting == 4 && lane.isWedged)
     let fifth = await lane.open(
       "microphone_start", attempt: .init(id: 5), deadline: Self.base + .seconds(5),
       { _ in
@@ -710,23 +699,17 @@ struct AudioUnitLaneTests {
       return
     }
     #expect(log.count("ran:fifth") == 0)
-
-    // Reads still run at cap 4 (reads allocate 0 units).
     guard case .value(let probeVal) = await lane.run("running_probe", { 99 }) else {
       Issue.record("reads consume 0 slots and must still run at cap 4")
       return
     }
     #expect(probeVal == 99)
-
-    // Retiring the 4th unit with successful disposal frees its slot back to 3/4 (never a 5th charge!).
     let fourthProgress = AudioUnitLane.ReleaseProgress()
     lane.retire(progress: fourthProgress, slotToken: fourthToken) {
       fourthProgress.recordResult(
         detail: .init(stopStatus: 0, uninitializeStatus: 0, disposeStatus: 0), unitDisposed: true)
     }
-    #expect(await lane.drainForTesting())
-    #expect(lane.usedUnitSlotCountForTesting == 3)
-    #expect(lane.isWedged == false)
+    #expect(await lane.drainForTesting() && lane.usedUnitSlotCountForTesting == 3 && !lane.isWedged)
   }
 
   @Test("whenAvailable waits while an in-transit lease is uncommitted, and cutoff QuitBarrier tracks it")
@@ -886,7 +869,7 @@ struct AudioUnitLaneTests {
       return
     }
     gate.open()
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
 
     let snapshot = progress.terminal(failedStep: "HALDeviceInputSource.prepare.timed_out")
     #expect(snapshot.resolution?.selectedDeviceID == 7, "pre-freeze resolution must be preserved")
@@ -936,7 +919,7 @@ struct AudioUnitLaneTests {
       Issue.record("an expired queued open must answer timedOut")
       return
     }
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
     #expect(log.count("ran:open") == 0)
     #expect(log.count("disposed") == 0)
     #expect(log.count("timedOut:") == 0)
@@ -1041,7 +1024,7 @@ struct AudioUnitLaneTests {
 
     _ = await lane.run("probe") { 1 }
     lane.retire {}
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
     #expect(stalls.all.isEmpty, "a read and a release leave the arm in place")
 
     _ = await lane.open(
@@ -1064,7 +1047,7 @@ struct AudioUnitLaneTests {
     _ = await lane.open(
       "microphone_start", attempt: .init(id: 7), deadline: Self.base + .seconds(5), { _ in 1 },
       disposeLate: { _, _ in })
-    await lane.drainForTesting()
+    #expect(await lane.drainForTesting())
     #expect(stalls.all.isEmpty, "other operations leave the arm in place")
 
     _ = await lane.run("running_probe") { 1 }

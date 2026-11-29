@@ -1376,6 +1376,7 @@ final class HALDeviceInputSource: AudioInputSource {
         pendingLivenessRecheckForCheck = false
       }
     }
+    var rechecksRemaining = 1
     while true {
       pendingLivenessRecheckForCheck = false
       // #4601 §3.5: the liveness read runs on the lane; a timed-out or refused read is
@@ -1401,14 +1402,22 @@ final class HALDeviceInputSource: AudioInputSource {
         #endif
         return
       }
-      if liveness == .alive && !sawAbnormalStop {
-        if interruptionCheckGeneration == generation && pendingLivenessRecheckForCheck {
+      if liveness == .alive {
+        // #4934: if a newer `DeviceIsAlive` arrived while this read was in flight, run at most one
+        // bounded recheck BEFORE returning idle or falling back to `.engineLost` on abnormal stop,
+        // so an unplug right after an `.alive` sample still preserves verified `.deviceRemoved`.
+        if interruptionCheckGeneration == generation && pendingLivenessRecheckForCheck
+          && rechecksRemaining > 0
+        {
+          rechecksRemaining -= 1
           continue
         }
-        #if DEBUG
-          if reportVanishObserver { vanishHandledObserverForTesting?(false) }
-        #endif
-        return
+        if !sawAbnormalStop {
+          #if DEBUG
+            if reportVanishObserver { vanishHandledObserverForTesting?(false) }
+          #endif
+          return
+        }
       }
 
       // #1408 / #4934: `.removed` is Core Audio confirming the device is gone, and earns the
