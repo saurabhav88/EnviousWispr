@@ -48,5 +48,6 @@ struct OverlayCardMenuTests {
     #expect(model.primaryLabel == nil)
     let menu = try #require(OverlayCardMenu.make(from: Self.definition(.polishSetupCard(model))))
     #expect(menu.choices == [.init(title: model.dismissLabel, action: .dismissPolishSetup)])
+    #expect(OverlayCardMenu.make(from: Self.definition(.escapeRecovery(transcriptID: UUID()))) == nil)
   }
 }
