@@ -211,7 +211,7 @@ struct OverlayRootView: View {
         onChooseModel: { press(.choosePolishSetupModel, on: presentation) })
 
     case .remoteDesktopDiscovery(let model):
-      // #5073: reuses the shared 320pt card chrome with Open Settings, Not now, and Don't show again.
+      // #5073/#5087: shared 320pt card chrome with Open Settings and Don't show again (3s dwell).
       PolishSetupCardChrome(
         title: model.title,
         line: model.line,
@@ -219,10 +219,7 @@ struct OverlayRootView: View {
           press(.openRemoteDesktopSettings, on: presentation)
         },
         secondary: [
-          .init(id: 1, title: RemoteDesktopDiscoveryCopy.notNowLabel) {
-            press(.dismissRemoteDesktopDiscovery, on: presentation)
-          },
-          .init(id: 2, title: RemoteDesktopDiscoveryCopy.dontShowAgainLabel) {
+          .init(id: 1, title: RemoteDesktopDiscoveryCopy.dontShowAgainLabel) {
             press(.dontShowRemoteDesktopDiscoveryAgain, on: presentation)
           },
         ])

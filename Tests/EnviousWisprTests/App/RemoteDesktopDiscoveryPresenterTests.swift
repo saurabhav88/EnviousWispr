@@ -24,8 +24,8 @@ struct RemoteDesktopDiscoveryPresenterTests {
     private(set) var shownModels: [RemoteDesktopDiscoveryCardModel] = []
     private(set) var currentReceipt: PillReceipt?
     private var onOpenSettings: (() -> Void)?
-    private var onNotNow: (() -> Void)?
     private var onDontShowAgain: (() -> Void)?
+    private var onExpire: (() -> Void)?
     private var heldIsStillWanted: (() -> Bool)?
     private var heldResult: ((PillPresentationResult) -> Void)?
     private var heldReceipt: PillReceipt?
@@ -36,15 +36,15 @@ struct RemoteDesktopDiscoveryPresenterTests {
     func present(_ request: PillRequest) -> PillReceipt? {
       guard
         case .remoteDesktopDiscovery(
-          let model, let isStillWanted, let openSettings, let notNow, let dontShowAgain) = request
+          let model, let isStillWanted, let openSettings, let dontShowAgain, let expire) = request
       else { return nil }
       requests += 1
       guard slotIsFree else { return nil }
       shownModels.append(model)
       heldIsStillWanted = isStillWanted
       onOpenSettings = openSettings
-      onNotNow = notNow
       onDontShowAgain = dontShowAgain
+      onExpire = expire
       let receipt = PillReceipt(presentationID: PresentationID())
       currentReceipt = receipt
       slotIsFree = false
@@ -103,8 +103,12 @@ struct RemoteDesktopDiscoveryPresenterTests {
     }
 
     func pressOpenSettings() { onOpenSettings?() }
-    func pressNotNow() { onNotNow?() }
     func pressDontShowAgain() { onDontShowAgain?() }
+    func fireExpiry() {
+      currentReceipt = nil
+      slotIsFree = true
+      onExpire?()
+    }
 
     func displaceCard() {
       currentReceipt = nil
@@ -172,7 +176,7 @@ struct RemoteDesktopDiscoveryPresenterTests {
     #expect(blank.title == "Copied for remote desktop")
 
     let announcement = PillCatalog.announcement(for: .remoteDesktopDiscovery(named))
-    #expect(announcement == .medium("\(named.announcement) \(OverlayCardMenu.menuHint)"))
+    #expect(announcement == .medium(named.announcement))
   }
 
   @Test("once per launch: first shown take spends allowance, second take falls back")
@@ -189,8 +193,13 @@ struct RemoteDesktopDiscoveryPresenterTests {
     #expect(overlay.shownModels.last?.title == "Copied for Citrix Viewer")
     #expect(!presenter.canOffer)
 
-    overlay.pressNotNow()
+    // After the 3-second auto-dismiss fires, the presenter clears its shown state immediately
+    // (before any `canOffer` / `reconcile` call) and stays quiet for the rest of this launch.
+    overlay.fireExpiry()
     #expect(!overlay.cardIsShowing)
+    #if DEBUG
+      #expect(!presenter.isShowingForTesting)
+    #endif
     #expect(!presenter.canOffer)
     #expect(presenter.offer(appName: "Parsec") == false)
     #expect(overlay.requests == 1)
@@ -378,12 +387,23 @@ struct RemoteDesktopDiscoveryPresenterTests {
     let fromProcessing = reducer.reduce(.remoteDesktopDiscovery(model))
     let shown = try #require(fromProcessing.presentation)
     #expect(shown.content == .remoteDesktopDiscovery(model))
-    #expect(shown.expiry == .untilReplaced)
+    #expect(shown.expiry == .after(seconds: 3, hover: .restartFull))
     #expect(shown.requestedWidth == .fixed(320))
     #expect(reducer.state.pipelineIntent == .hidden)
     #expect(!reducer.state.featureSlotIsAvailable)
 
-    // Another feature card cannot displace it.
+    // Hover pauses the 3s dwell; leaving restarts it; expiry firing clears the slot.
+    let hovered = reducer.reduce(.hoverChanged(shown.id, true))
+    #expect(hovered.expiryCommand == .cancel)
+    let unhovered = reducer.reduce(.hoverChanged(shown.id, false))
+    #expect(unhovered.expiryCommand == .arm(id: shown.id, seconds: 3, target: .presentation))
+    let expired = reducer.reduce(.expiryFired(shown.id))
+    #expect(expired.presentation == nil)
+    #expect(reducer.state.current == nil)
+    #expect(reducer.state.featureSlotIsAvailable)
+
+    // Re-admit to verify another feature card cannot displace an active discovery card.
+    #expect(reducer.reduce(.remoteDesktopDiscovery(model)).presentation != nil)
     #expect(reducer.reduce(.bluetoothAwareness) == .noChange)
 
     // Existing Bluetooth card is protected too.
@@ -637,5 +657,45 @@ struct RemoteDesktopDiscoveryPresenterTests {
     coordinator.requestExternalReveal(.remoteDesktopPaste)
     MeetingSummarySettingsLink.highlightChoice(coordinator)
     #expect(coordinator.pendingExternalReveal == .meetingSummaryEngineChange)
+  }
+
+  @Test("real OverlayDirector: 3-second expiry clears presenter state immediately without reconcile")
+  func realDirectorNaturalExpiryClearsPresenter() throws {
+    _ = NSApplication.shared
+    let host = RefusingHost()
+    var armedExpiry: (delay: TimeInterval, work: OverlayScheduledWork)?
+    let director = OverlayDirector(
+      host: host,
+      scheduler: OverlayScheduler { delay, body in
+        let work = OverlayScheduledWork(body: body)
+        armedExpiry = (delay, work)
+        return work
+      },
+      announce: { _ in },
+      livePreview: .disabled,
+      grantAccessibility: {},
+      openMicrophoneSettings: {},
+      openMicrophoneHelp: {},
+      advisoryHint: { _ in nil },
+      selections: { .shipped },
+      firstRenderSchedule: { $0() })
+    let defaults = try makeDefaults()
+    let presenter = RemoteDesktopDiscoveryPresenter(
+      overlay: director, isEligibleSettingState: { true }, openSettings: {}, defaults: defaults,
+      log: { _ in })
+
+    #expect(presenter.offer(appName: "Citrix Viewer") == true)
+    #if DEBUG
+      #expect(presenter.isShowingForTesting)
+    #endif
+    let timer = try #require(armedExpiry)
+    #expect(timer.delay == 3.0)
+
+    timer.work.fire()
+    #expect(director.renderModel.state.presentation == nil)
+    #if DEBUG
+      #expect(!presenter.isShowingForTesting, "natural expiry must clear current before canOffer/reconcile")
+    #endif
+    #expect(!presenter.canOffer)
   }
 }

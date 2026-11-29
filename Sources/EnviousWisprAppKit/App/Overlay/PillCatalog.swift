@@ -171,7 +171,7 @@ enum PillCatalog {
       return .medium("\(model.announcement) \(OverlayCardMenu.menuHint)")
     }
     if case .remoteDesktopDiscovery(let model) = request {
-      return .medium("\(model.announcement) \(OverlayCardMenu.menuHint)")
+      return .medium(model.announcement)
     }
     if case .meetingSummaryLimit(let provider) = request {
       return .medium("\(MeetingSummaryLimitCopy.cardAnnouncement(provider)) \(OverlayCardMenu.menuHint)")
@@ -439,9 +439,10 @@ enum PillCatalog {
         requestedWidth: .fixed(320))
 
     case .remoteDesktopDiscovery(let model):
-      // #5073: same 320pt card chrome and lifetime as the AI polish setup card.
+      // #5073/#5087: 320pt card chrome; auto-dismisses after 3s (hover pauses/restarts dwell).
       return PillDefinition(
-        id: id, content: .remoteDesktopDiscovery(model), expiry: .untilReplaced,
+        id: id, content: .remoteDesktopDiscovery(model),
+        expiry: .after(seconds: 3, hover: .restartFull),
         requestedWidth: .fixed(320))
 
     case .parakeetUpgrade(let model):

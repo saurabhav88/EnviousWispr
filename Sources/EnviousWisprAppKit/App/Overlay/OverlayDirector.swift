@@ -146,6 +146,15 @@ final class OverlayDirector {
         return
       }
       onEnded()
+
+    case .remoteDesktopDiscoveryExpired(let presentation):
+      guard let binding = activeBinding, binding.id == presentation,
+        let onExpire = binding.onExpire
+      else {
+        assertionFailure("remoteDesktopDiscoveryExpired reached a presentation with no typed owner")
+        return
+      }
+      onExpire()
     }
   }
 
@@ -1816,7 +1825,7 @@ extension OverlayDirector: OverlayPresenting {
           onExpire: nil),
         relay: relay)
     case .remoteDesktopDiscovery(
-      let model, let isStillWanted, let onOpenSettings, let onNotNow, let onDontShowAgain):
+      let model, let isStillWanted, let onOpenSettings, let onDontShowAgain, let onExpire):
       // #5073: single-transition admission replacing `.processing` or taking an idle feature slot.
       guard reducer.state.canAdmitRemoteDesktopDiscovery else { return nil }
       handle(
@@ -1825,12 +1834,11 @@ extension OverlayDirector: OverlayPresenting {
           deliver: { action in
             switch action {
             case .openRemoteDesktopSettings: onOpenSettings()
-            case .dismissRemoteDesktopDiscovery: onNotNow()
             case .dontShowRemoteDesktopDiscoveryAgain: onDontShowAgain()
             default: break
             }
           },
-          onExpire: nil, isStillWanted: isStillWanted),
+          onExpire: onExpire, isStillWanted: isStillWanted),
         relay: relay)
     // **Take, DISMISS, then forward — matching the shipped order.**
     // `EscapeRecoveryWiring` dismisses before pasting for ONE stated reason: a
