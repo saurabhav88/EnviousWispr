@@ -45,6 +45,12 @@ final class AIAvailabilityCoordinator {
   /// report never resets it; only a changed live sample or an available report does.
   private(set) var automaticStartsThisEpoch = 0
 
+  /// #1454: `missed_take` checks started in this app launch. Separate from the epoch budget,
+  /// which an available report resets: a model that keeps reading not-ready at dictation and
+  /// available at the check would otherwise start one full check per missed take.
+  private(set) var missedTakeStartsThisLaunch = 0
+  static let maxMissedTakeStartsPerLaunch = 2
+
   /// The last live availability read on activation; the first one is the baseline.
   private var lastLiveSample: AppleIntelligenceLiveAvailability?
 
@@ -171,6 +177,20 @@ final class AIAvailabilityCoordinator {
       capturedToken: currentRequestToken)
   }
 
+  /// #1454: an accepted Apple Intelligence take missed polish (`frameworkUnavailable` or
+  /// `modelNotReady`) and the stored report did not confirm why. Asks for an automatic re-check
+  /// through the same scheduler and shared budget as every other automatic trigger.
+  func appleIntelligencePolishMissed() {
+    guard repairDependencies.isRepairEligible() else { return }
+    guard missedTakeStartsThisLaunch < Self.maxMissedTakeStartsPerLaunch else {
+      Self.log("repair missed_take not scheduled: launch cap reached")
+      return
+    }
+    scheduleAutomaticRepair(
+      trigger: "missed_take", capturedGeneration: reportGeneration,
+      capturedToken: currentRequestToken)
+  }
+
   /// Re-reads the live answer every `downloadWait` while the report says still downloading,
   /// at most `AppleAvailabilityRepair.maxDownloadWaits` times; stops as soon as the report
   /// says anything else or repair stops being eligible.
@@ -237,6 +257,9 @@ final class AIAvailabilityCoordinator {
   /// Whether the trigger's reason still holds against the current report and the newest
   /// accepted live answer, so a repair a newer sample contradicts never starts.
   private func stillWanted(_ trigger: String) -> Bool {
+    // #1454: a missed take asks for a fresh answer whatever the stored report says (it may be
+    // available, missing or degraded while polish is not working).
+    if trigger == "missed_take" { return true }
     guard let report = latestReport else { return false }
     if trigger == "app_active" || trigger == "download_wait" {
       guard let live = lastLiveSample else { return false }
@@ -265,6 +288,13 @@ final class AIAvailabilityCoordinator {
       else {
         Self.log("repair \(trigger) dropped before start")
         return false
+      }
+      if trigger == "missed_take" {
+        guard self.missedTakeStartsThisLaunch < Self.maxMissedTakeStartsPerLaunch else {
+          Self.log("repair missed_take dropped before start: launch cap reached")
+          return false
+        }
+        self.missedTakeStartsThisLaunch += 1
       }
       self.automaticStartsThisEpoch += 1
       Self.log("repair \(trigger) starts automatic_starts=\(self.automaticStartsThisEpoch)")

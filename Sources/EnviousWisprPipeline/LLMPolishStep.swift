@@ -1201,11 +1201,16 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       let llmStart = CFAbsoluteTimeGetCurrent()
       let result: LLMResult
       let prewarmOutcome: AppleIntelligenceConnector.AFMPrewarmOutcome?
+      // #1454: the Apple path stamps the request window like every other path, so the setup
+      // observation (`observationStamp`) reads a real stamp for the Apple evidence arms.
+      setupObservation.requestStartedAt = .now
       do {
         (result, prewarmOutcome) = try await polishAppleWithinDeadline(
           polisher, text: userText, instructions: resolvedInstructions, config: config,
           claimed: claimedAFMSession)
+        setupObservation.requestEndedAt = .now
       } catch let afmErr as AFMPolishError {
+        setupObservation.requestEndedAt = .now
         // #1448/#1461: some AFM errors classified silent by TextProcessingRunner
         // (outputLanguageDrift always; frameworkUnavailable when it reaches this
         // wrapped path via AppleIntelligenceConnector.resolveAssembly's defensive
@@ -1221,6 +1226,9 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         }
         telemetry.captureAFMPolishError(afmErr.underlying)
         throw afmErr.underlying
+      } catch {
+        setupObservation.requestEndedAt = .now
+        throw error
       }
       let llmEnd = CFAbsoluteTimeGetCurrent()
       logPolishCompletion(

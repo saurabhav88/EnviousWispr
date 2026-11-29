@@ -123,7 +123,7 @@
       // dropped provider or Apple bucket would otherwise remove its row and its expectation.
       var expectedIDs: Set<String> = [
         "ollamaNotInstalled", "ollamaNotRunning", "ollamaNoModel", "ollamaModelNotInstalled",
-        "appleDisabled", "appleUnavailable", "appleModelNotReady",
+        "appleDisabled", "appleDisabled.macOS27", "appleUnavailable", "appleModelNotReady",
         // #3988: the first notice's two sentences (no engine name in either), and the repeat
         // notice's four (it names the engine).
         "localEngineStoppedOutside.generic", "localEngineStoppedOutside.lowMemory",
@@ -161,8 +161,17 @@
       for sample in samples {
         switch sample.model.variant {
         case nil:
-          let primary =
-            sample.problem.opensModelMenu ? "Select a new cloud model" : "Finish setup"
+          // #1454: the Apple cards have their own buttons; only the macOS 26 switched-off card
+          // (the row pinned to 26) has System Settings and a secondary.
+          let primary: String
+          if sample.problem.appleCardTag != nil {
+            primary = sample.id == "appleDisabled" ? "Open System Settings" : "Pick another model"
+            #expect(
+              sample.model.secondaryLabel
+                == (sample.id == "appleDisabled" ? "Pick another model" : nil), "\(sample.id)")
+          } else {
+            primary = sample.problem.opensModelMenu ? "Select a new cloud model" : "Finish setup"
+          }
           #expect(sample.model.primaryLabel == primary, "\(sample.id)")
           #expect(sample.model.dismissLabel == "Not now", "\(sample.id)")
         case .first?:
@@ -182,7 +191,7 @@
       var upgradePhases = Set<String>()
       for entry in PillPreviewCatalog.all {
         switch entry.make(Self.ignoreNote) {
-        case .polishSetupCard(let model, _, _):
+        case .polishSetupCard(let model, _, _, _):
           rowLines.append("\(model.title) | \(model.line)")
         case .warning(let reason):
           warningTexts.insert(DictationNarrator.copy(for: reason))

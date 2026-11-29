@@ -335,6 +335,22 @@ enum PolishSetupProblem: Hashable {
       return true
     }
   }
+
+  /// #1454: the tag a confirmed Apple Intelligence miss carries. Nil for every other problem.
+  var appleCardTag: PolishSetupProblemTag? {
+    switch self {
+    case .appleUnavailable: return .appleUnavailable
+    case .appleModelNotReady: return .appleModelNotReady
+    default: return nil
+    }
+  }
+
+  /// #1454: may the post-dictation card show this problem? Every actionable problem, plus the
+  /// two Apple Intelligence problems (including not-ready, which stays off the banner, menu and
+  /// sidebar because `isActionable` is unchanged).
+  var isEligibleForDictationCard: Bool {
+    isActionable || appleCardTag != nil
+  }
 }
 
 /// The answer for the chosen provider. Unknown and checking are not problems: a warning shows

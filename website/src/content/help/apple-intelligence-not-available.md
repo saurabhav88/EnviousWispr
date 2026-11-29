@@ -9,7 +9,7 @@ related: ["apple-intelligence-setup", "system-requirements"]
 updated: 2026-10-30
 deflection: "can_resolve"
 ---
-Apple Intelligence polish needs macOS 26 or later, on a Mac that supports Apple Intelligence. Dictation keeps working normally when it is unavailable. Below macOS 26, the AI step is skipped and you get your cleaned-up text without AI polish. To keep AI polish, choose EG-1 or another option.
+Apple Intelligence polish needs macOS 26 or later, on a Mac that supports Apple Intelligence. Dictation keeps working normally when it is unavailable. Below macOS 26, the AI step is skipped and you get your cleaned-up text without AI polish. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **Settings** > **AI Polish**. To keep AI polish, choose EG-1 or another option.
 
 ### How do I find out why Apple Intelligence is unavailable?
 
