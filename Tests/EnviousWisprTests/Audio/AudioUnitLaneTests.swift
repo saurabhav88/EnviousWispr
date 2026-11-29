@@ -496,26 +496,29 @@ struct AudioUnitLaneTests {
     await lane.drainForTesting()
   }
 
-  @Test("two consecutive healthy retirements both stay ahead of a waiting open across grace recheck")
-  func twoConsecutiveHealthyRetirementsStayAheadOfOpen() async {
+  @Test(
+    "consecutive retirements stay sequential within 1.0 s total grace and cap at 1.0 s when back-to-back retirements overrun",
+    arguments: [false, true])
+  func twoConsecutiveHealthyRetirementsStayAheadOfOpen(secondStaysStuck: Bool) async {
     let (timers, log, clock) = (ManualTimers(), Log(), ManualClock())
     let lane = makeLane(timers, log, clock: clock)
-    let (gate1, gate2, entered1, entered2) = (Gate(), Gate(), Signal(), Signal())
+    let (g1, g2, e1, e2) = (Gate(), Gate(), Signal(), Signal())
     defer {
-      gate1.open()
-      gate2.open()
+      g1.open()
+      g2.open()
     }
     lane.retire {
-      entered1.fire()
-      gate1.block()
+      e1.fire()
+      g1.block()
       log.add("ran:retire1")
     }
     lane.retire {
-      entered2.fire()
-      gate2.block()
+      e2.fire()
+      g2.block()
       log.add("ran:retire2")
     }
-    #expect(await entered1.wait())
+    #expect(await e1.wait())
+    clock.advance(.milliseconds(400))
     let open = Task {
       await lane.open(
         "microphone_start", attempt: .init(id: 511), deadline: clock.now + .seconds(5),
@@ -524,20 +527,31 @@ struct AudioUnitLaneTests {
           return 7
         }, disposeLate: { _, _ in })
     }
-    #expect(await timers.scheduled(AudioUnitLane.retireGraceWindow))
-    clock.advance(.milliseconds(700))
-    gate1.open()
-    #expect(await entered2.wait())
+    #expect(await timers.scheduled(.milliseconds(600)))
     clock.advance(.milliseconds(300))
-    timers.fire(AudioUnitLane.retireGraceWindow)
-    #expect(await timers.scheduled(.milliseconds(700)) && log.all.contains("ran:open") == false)
-    clock.advance(.milliseconds(400))
-    gate2.open()
+    g1.open()
+    #expect(await e2.wait())
+    clock.advance(.milliseconds(300))
+    timers.fire(.milliseconds(600))
+    #expect(await timers.scheduled(.milliseconds(400)) && !log.all.contains("ran:open"))
+    if secondStaysStuck {
+      clock.advance(.milliseconds(400))
+      timers.fire(.milliseconds(400))
+    } else {
+      clock.advance(.milliseconds(200))
+      g2.open()
+    }
     guard case .value(7) = await open.value else {
-      Issue.record("expected open to run after both healthy retirements finished")
+      Issue.record("expected open to proceed within the 1.0 s total grace cap")
       return
     }
-    #expect(log.all.filter { $0.hasPrefix("ran:") } == ["ran:retire1", "ran:retire2", "ran:open"])
+    if secondStaysStuck {
+      #expect(!log.all.contains("ran:retire2"))
+      g2.open()
+      await lane.drainForTesting()
+    } else {
+      #expect(log.all.filter { $0.hasPrefix("ran:") } == ["ran:retire1", "ran:retire2", "ran:open"])
+    }
   }
 
   @Test("an open whose deadline expires at grace entry withdraws with 0 native work and 0 leaked slots")

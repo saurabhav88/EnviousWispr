@@ -537,6 +537,10 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     } catch {
       if let expectedPending, pendingPrepareOwnership == expectedPending {
         pendingPrepareOwnership = nil
+        if activeSource === source, audioLifecycleGeneration != resolved.lifecycleGeneration {
+          activeSource = nil
+          clearCaptureSessionSource(ifMatching: source)
+        }
       }
       throw error
     }
@@ -1296,6 +1300,10 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     } catch {
       if pendingPrepareOwnership == expectedPending {
         pendingPrepareOwnership = nil
+        if activeSource === source, audioLifecycleGeneration != resolved.lifecycleGeneration {
+          activeSource = nil
+          clearCaptureSessionSource(ifMatching: source)
+        }
       }
       Task {
         await AppLogger.shared.log(
@@ -1420,22 +1428,41 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     }
   }
 
+  /// #4934: cancel any queued/in-grace lane probe or cold open on lifecycle invalidation without
+  /// touching `startsAbandonedAt` (so a user press after wake or CoreAudio restart is not rejected).
+  private func cancelInFlightStartForLifecycleReset() {
+    let read = pendingReadAttempt
+    pendingReadAttempt = nil
+    read?.cancel()
+    activeSource?.abandonPendingStart()
+  }
+
   /// #4934: System sleep, display sleep, or screen lock. Always increments
   /// `audioLifecycleGeneration` (invalidating any pending open even on display-only sleep with no
-  /// subsequent wake) and tears down an idle warm AUHAL unit; never interrupts live capture.
+  /// subsequent wake), withdraws any in-flight lane open/probe, and tears down an idle warm AUHAL
+  /// unit; never interrupts live capture.
   public func tearDownWarmEngineForSystemSleep() {
     audioLifecycleGeneration &+= 1
-    guard !isCapturing, startsInFlight == 0 else { return }
+    guard !isCapturing else { return }
+    if startsInFlight > 0 {
+      cancelInFlightStartForLifecycleReset()
+      return
+    }
     warmEngineTeardownTask?.cancel()
     warmEngineTeardownTask = nil
     performEngineTeardown()
   }
 
-  /// #4934: System wake reconciliation. Increments `audioLifecycleGeneration` and tears down any
-  /// idle warm AUHAL unit so the next recording opens fresh against post-wake hardware.
+  /// #4934: System wake reconciliation. Increments `audioLifecycleGeneration`, withdraws any
+  /// in-flight lane open/probe, and tears down any idle warm AUHAL unit so the next recording opens
+  /// fresh against post-wake hardware.
   public func reconcileAfterSystemWake() {
     audioLifecycleGeneration &+= 1
-    guard !isCapturing, startsInFlight == 0 else { return }
+    guard !isCapturing else { return }
+    if startsInFlight > 0 {
+      cancelInFlightStartForLifecycleReset()
+      return
+    }
     warmEngineTeardownTask?.cancel()
     warmEngineTeardownTask = nil
     performEngineTeardown()
@@ -1444,8 +1471,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// #4934: CoreAudio daemon restarted (`kAudioHardwarePropertyServiceRestarted`).
   /// Live capture runs `teardownUnit()` BEFORE `onInterrupted?(.engineLost)` (keeping
   /// `activeSource` non-nil so stop metadata, recovery spool finalization, and salvage survive);
-  /// idle warm units tear down immediately; in-flight starts are fenced by
-  /// `audioLifecycleGeneration`.
+  /// idle warm units tear down immediately; in-flight starts withdraw their pending lane attempt
+  /// and are fenced by `audioLifecycleGeneration`.
   public func handleAudioServiceRestarted() {
     audioLifecycleGeneration &+= 1
     warmEngineTeardownTask?.cancel()
@@ -1461,7 +1488,10 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       }
       return
     }
-    guard startsInFlight == 0 else { return }
+    if startsInFlight > 0 {
+      cancelInFlightStartForLifecycleReset()
+      return
+    }
     performEngineTeardown()
   }
 

@@ -1045,12 +1045,14 @@ package final class AudioUnitLane: Sendable {
     }
 
     var limitDeadline: ContinuousClock.Instant?
+    var openGraceCutoff: ContinuousClock.Instant?
     while true {
-      let entry = state.withLock { state -> EntryAction in
+      let priorCutoff = openGraceCutoff
+      let (entry, nextCutoff) = state.withLock { state -> (EntryAction, ContinuousClock.Instant?) in
         job.graceWake = nil
         state.retireIdleWaiters[job.id] = nil
         if job.phase == .finished {
-          return .withdrawn(SideEffects())
+          return (.withdrawn(SideEffects()), priorCutoff)
         }
         func withdrawLocked(_ state: inout State, into effects: inout SideEffects) -> EntryAction {
           job.phase = .finished
@@ -1067,21 +1069,22 @@ package final class AudioUnitLane: Sendable {
         var effects = SideEffects()
         let current = now()
         if job.callerGone || expireIfPastDeadlineLocked(&state, job, at: current, into: &effects) {
-          return withdrawLocked(&state, into: &effects)
+          return (withdrawLocked(&state, into: &effects), priorCutoff)
         }
 
         if job.operation == .open, !state.retireOutstanding.isEmpty {
+          let cutoff = priorCutoff ?? (current + Self.retireGraceWindow)
           let oldestRegistered = state.retireOutstanding.values.map(\.registeredAt).min()
           let headStart = state.retireRunningStartedAt ?? oldestRegistered ?? current
-          let age = current - headStart
-          if age < Self.retireGraceWindow {
-            let graceLeft = Self.retireGraceWindow - age
+          let graceEnd = min(headStart + Self.retireGraceWindow, cutoff)
+          let graceLeft = graceEnd - current
+          if graceLeft > .zero {
             let waitDelay: Duration
             if let callerDeadline = job.callerDeadline {
               let callerRemaining = callerDeadline - current
               if callerRemaining <= .zero {
                 Self.terminateLocked(&state, job, with: job.deliverTimedOut, into: &effects)
-                return withdrawLocked(&state, into: &effects)
+                return (withdrawLocked(&state, into: &effects), cutoff)
               }
               waitDelay = min(graceLeft, callerRemaining)
             } else {
@@ -1101,13 +1104,14 @@ package final class AudioUnitLane: Sendable {
               job.phase = .inGrace
               job.graceWake = wakeOnce
               state.retireIdleWaiters[job.id] = wakeOnce
-              return .waitGrace(delay: waitDelay, semaphore: semaphore, wakeOnce: wakeOnce)
+              return (.waitGrace(delay: waitDelay, semaphore: semaphore, wakeOnce: wakeOnce), cutoff)
             }
           }
         }
 
-        return .run(limitDeadline: enterRunningLocked(&state, job: job, limit: limit))
+        return (.run(limitDeadline: enterRunningLocked(&state, job: job, limit: limit)), priorCutoff)
       }
+      openGraceCutoff = nextCutoff
 
       switch entry {
       case .withdrawn(let effects):

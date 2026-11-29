@@ -433,12 +433,8 @@ import os
       #expect(natives.disposals == 1)
       #expect(manager.hasActiveSourceForTesting == false)
       #expect(reportedAttempts == 1, "cancelled attempt still reports its telemetry row exactly once")
-      #expect(
-        manager.currentInputResolutionSource == nil,
-        "sleep-invalidated prepare must not publish stale bind attribution")
-      #expect(
-        manager.zeroSignalDiscriminatorDevice == nil,
-        "sleep-invalidated prepare must not publish a stale discriminator device")
+      #expect(manager.currentInputResolutionSource == nil, "must not publish stale bind attribution")
+      #expect(manager.zeroSignalDiscriminatorDevice == nil, "must not publish stale discriminator")
     }
 
     @Test("a superseding request reusing the same warm unit is never retired by an older preWarm")
@@ -931,30 +927,51 @@ import os
           && route.outputTransport == "unknown" && route.effective == "stub")
     }
 
-    @Test("pre-wake live take retires immediately on stop under Keep Engine Warm and next press opens fresh")
-    func preWakeLiveTakeRetiresOnStopAndNeverWarmReuses() async throws {
-      let lane = AudioUnitLane(label: "test.manager.resolve.prewake-live")
+    @Test("wake withdraws an in-grace open without starting the mic, keeps next press valid, and retires pre-wake live take on stop")
+    func wakeWithdrawsInGraceOpenAndRetiresPreWakeLiveTakeOnStop() async throws {
+      let inGrace = Signal()
+      let lane = AudioUnitLane(
+        label: "test.manager.resolve.wake-lifecycle",
+        schedule: { delay, _ in if delay <= AudioUnitLane.retireGraceWindow { inGrace.fire() } },
+        now: { .now })
       let manager = Self.makeManager(lane: lane)
       manager.warmEnginePolicy = .seconds30
-      let (n1, n2) = (HALPrepareLifecycleTests.Natives(), HALPrepareLifecycleTests.Natives())
-      var opened = 0
+      let (retireEntered, retireGate) = (Signal(), Gate())
+      defer { retireGate.open() }
+      lane.retire {
+        retireEntered.fire()
+        retireGate.block()
+      }
+      #expect(await retireEntered.wait())
+      let natives = HALPrepareLifecycleTests.Natives()
+      let nativeOpens = OSAllocatedUnfairLock(initialState: 0)
       manager.installSourceFactoryForTesting { _ in
-        opened += 1
-        let natives = opened == 1 ? n1 : n2
         let source = HALDeviceInputSource()
-        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.openWorkForTesting = { _ in
+          nativeOpens.withLock { $0 += 1 }
+          return HALPrepareLifecycleTests.opened(natives)
+        }
         source.nativeCalls.isRunning = { _ in true }
         return source
       }
+      let first = Task {
+        try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      }
+      #expect(await inGrace.wait())
+      manager.reconcileAfterSystemWake()
+      await #expect(throws: CancellationError.self) { try await first.value }
+      retireGate.open()
+      await lane.drainForTesting()
+      #expect(nativeOpens.withLock { $0 } == 0 && !manager.hasActiveSourceForTesting)
       try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
       _ = try await manager.beginCapturePhase()
       manager.reconcileAfterSystemWake()
-      #expect(manager.isCapturing && n1.disposals == 0, "live take stays running across wake")
+      #expect(manager.isCapturing && natives.disposals == 0)
       _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
       await lane.drainForTesting()
-      #expect(!manager.hasActiveSourceForTesting && n1.disposals == 1, "pre-wake unit retired on stop")
+      #expect(!manager.hasActiveSourceForTesting && natives.disposals == 1)
       try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
-      #expect(opened == 2, "next press opens fresh post-wake unit")
+      #expect(nativeOpens.withLock { $0 } == 2)
       manager.stopForTermination()
       await lane.drainForTesting()
     }
