@@ -318,7 +318,7 @@ struct AudioUnitLaneCallSiteTests {
       ])
   }
 
-  @Test("the open moved out of its lane job, or a driver call in onTerminal, is flagged")
+  @Test("the open moved out of its lane job, or a driver call in a non-worker closure, is flagged")
   func guardRejectsNativeEntryAndTerminalPlacements() {
     let fixture = """
       @MainActor final class Source {
@@ -328,10 +328,9 @@ struct AudioUnitLaneCallSiteTests {
           let early = openWork(snapshot)
           _ = await lane.open(
             "microphone_start", attempt: nil, deadline: nil,
-            onTerminal: { _ = AudioOutputUnitStop(unit) },
             { _ in openWork(snapshot) },
             disposeLate: { _, _ in resources.retire() })
-          lane.retire { resources.retire() }
+          lane.retire(deferVia: { _ in _ = AudioOutputUnitStop(unit) }) { resources.retire() }
           resources.retire()
         }
       }
@@ -340,9 +339,9 @@ struct AudioUnitLaneCallSiteTests {
     #expect(
       sites == [
         "openWork main: movedOpen",
-        "AudioOutputUnitStop main: movedOpen",
         "openWork lane",
         "resources.retire lane",
+        "AudioOutputUnitStop main: movedOpen",
         "resources.retire lane",
         "resources.retire main: movedOpen",
       ])

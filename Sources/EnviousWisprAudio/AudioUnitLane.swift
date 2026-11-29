@@ -264,6 +264,16 @@ package final class AudioUnitLane: Sendable {
     }
   }
 
+  /// Concrete one-shot latch frozen atomically at the first terminal decision of an `.open` job
+  /// (#4934), replacing any caller-supplied closure inside `AudioUnitLane.state.withLock`. Leaf
+  /// lock only: `freeze()` never calls out to external code and cannot re-enter the lane lock.
+  package final class TerminalFreeze: Sendable {
+    private let frozen = OSAllocatedUnfairLock(initialState: false)
+    package init() {}
+    package func freeze() { frozen.withLock { $0 = true } }
+    package var isFrozen: Bool { frozen.withLock { $0 } }
+  }
+
   /// One `.open` or `.read` job on `queue`. Mutable fields are touched ONLY under `state.withLock`.
   private final class Job: @unchecked Sendable {
     enum Phase { case queued, inGrace, running, finished }
@@ -287,9 +297,9 @@ package final class AudioUnitLane: Sendable {
     var deliverTimedOut: (@Sendable () -> Void)?
     var deliverAbandoned: (@Sendable () -> Void)?
     var deliverWedged: (@Sendable (WedgeReason) -> Void)?
-    /// Runs once at the first terminal decision (deadline, abandonment, withdrawal), under the
-    /// lane's lock and before the caller is resumed: lets the caller freeze what was known then.
-    var onTerminal: (@Sendable () -> Void)?
+    /// Concrete leaf latch frozen once at the first terminal decision under `state.withLock`
+    /// before the caller is resumed (zero arbitrary callbacks under the lane lock).
+    var terminalFreeze: TerminalFreeze?
     private var claimed = false
 
     init(id: UInt64, name: String, operation: Operation, attempt: UInt64?) {
@@ -412,6 +422,12 @@ package final class AudioUnitLane: Sendable {
   #if DEBUG
     private let stallArm = OSAllocatedUnfairLock<(Operation, Duration)?>(initialState: nil)
     private let stallExecutor: @Sendable (Duration) -> Void
+    private let debugObservers = OSAllocatedUnfairLock<
+      (
+        onQuitBarrierEnrolled: (@Sendable () -> Void)?,
+        onQueuedOpenAdmitted: (@Sendable (UInt64) -> Void)?
+      )
+    >(initialState: (nil, nil))
   #endif
 
   package convenience init(
@@ -465,7 +481,7 @@ package final class AudioUnitLane: Sendable {
   ) async -> Outcome<Value> {
     await submitAwaiting(
       name, operation: .read(name), attempt: attempt, deadline: deadline, limit: Self.readLimit,
-      onTerminal: {}, recoveryDetail: { _ in nil }, work: { _ in read() },
+      terminalFreeze: nil, recoveryDetail: { _ in nil }, work: { _ in read() },
       disposeLate: { _, _ in })
   }
 
@@ -473,14 +489,14 @@ package final class AudioUnitLane: Sendable {
   /// lane-owned `OpenLease` passed to both `work(lease)` and `disposeLate(lease, value)`.
   package func open<Value: Sendable>(
     _ name: String, attempt: Attempt, deadline: ContinuousClock.Instant?,
-    onTerminal: @escaping @Sendable () -> Void = {},
+    terminalFreeze: TerminalFreeze? = nil,
     recoveryDetail: @escaping @Sendable (Value) -> RecoveryDetail? = { _ in nil },
     _ work: @escaping @Sendable (OpenLease) -> Value,
     disposeLate: @escaping @Sendable (OpenLease, Value) -> Void
   ) async -> Outcome<Value> {
     await submitAwaiting(
       name, operation: .open, attempt: attempt, deadline: deadline, limit: Self.openLimit,
-      onTerminal: onTerminal, recoveryDetail: recoveryDetail,
+      terminalFreeze: terminalFreeze, recoveryDetail: recoveryDetail,
       work: { lease in
         guard let lease else { preconditionFailure("open job missing OpenLease") }
         return work(lease)
@@ -671,6 +687,10 @@ package final class AudioUnitLane: Sendable {
     }
     launch?()
     guard let barrier else { return true }
+    #if DEBUG
+      let onEnrolled = debugObservers.withLock { $0.onQuitBarrierEnrolled }
+      onEnrolled?()
+    #endif
     let remaining = deadline - now()
     guard remaining > .zero else {
       state.withLock { state in
@@ -731,6 +751,16 @@ package final class AudioUnitLane: Sendable {
       state.withLock { $0.permanentlyUnretiredUnits }
     }
     package var usedUnitSlotCountForTesting: Int { state.withLock { $0.usedSlots } }
+
+    /// Test seam: fired outside lock right after `retireAndWait` enrolls a `QuitBarrier`.
+    package func setOnQuitBarrierEnrolledForTesting(_ hook: (@Sendable () -> Void)?) {
+      debugObservers.withLock { $0.onQuitBarrierEnrolled = hook }
+    }
+
+    /// Test seam: fired outside lock right after an `.open` job is admitted into `outstanding`.
+    package func setOnQueuedOpenAdmittedForTesting(_ hook: (@Sendable (UInt64) -> Void)?) {
+      debugObservers.withLock { $0.onQueuedOpenAdmitted = hook }
+    }
   #endif
 
   // MARK: - Internals
@@ -801,7 +831,7 @@ package final class AudioUnitLane: Sendable {
   ) {
     job.callerGone = true
     if let deliver, job.claim() {
-      job.onTerminal?()
+      job.terminalFreeze?.freeze()
       effects.append(deliver)
     }
     switch job.phase {
@@ -840,13 +870,13 @@ package final class AudioUnitLane: Sendable {
 
   private func submitAwaiting<Value: Sendable>(
     _ name: String, operation: Operation, attempt: Attempt?, deadline: ContinuousClock.Instant?,
-    limit: Duration, onTerminal: @escaping @Sendable () -> Void,
+    limit: Duration, terminalFreeze: TerminalFreeze?,
     recoveryDetail: @escaping @Sendable (Value) -> RecoveryDetail?,
     work: @escaping @Sendable (OpenLease?) -> Value,
     disposeLate: @escaping @Sendable (OpenLease?, Value) -> Void
   ) async -> Outcome<Value> {
     let job = makeJob(name, operation, attempt?.id)
-    job.onTerminal = onTerminal
+    job.terminalFreeze = terminalFreeze
     return await withTaskCancellationHandler {
       await withCheckedContinuation { (continuation: CheckedContinuation<Outcome<Value>, Never>) in
         // Admission, capacity reservation, duplicate-attempt check and queue insertion are ONE
@@ -936,6 +966,12 @@ package final class AudioUnitLane: Sendable {
         case .wedged(let reason)?: continuation.resume(returning: .wedged(reason))
         case .duplicate?, .abandoned?: continuation.resume(returning: .abandoned)
         case nil:
+          #if DEBUG
+            if operation == .open {
+              let onAdmitted = debugObservers.withLock { $0.onQueuedOpenAdmitted }
+              onAdmitted?(job.id)
+            }
+          #endif
           guard let callerDeadline = state.withLock({ _ in job.callerDeadline }) else { return }
           scheduleCallerDeadline(job, callerDeadline)
         }

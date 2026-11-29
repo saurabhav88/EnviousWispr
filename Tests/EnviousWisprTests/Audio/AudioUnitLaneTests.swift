@@ -643,10 +643,17 @@ struct AudioUnitLaneTests {
     #expect(becameAvailable.withLock { $0 } == false, "in-transit lease is NOT idle")
 
     // Cutoff barrier started now must wait for the in-transit lease to transition to retire AND complete.
+    let barrierEnrolled = Signal()
+    let barrierCompleted = OSAllocatedUnfairLock(initialState: false)
+    lane.setOnQuitBarrierEnrolledForTesting { barrierEnrolled.fire() }
+    defer { lane.setOnQuitBarrierEnrolledForTesting(nil) }
     let quitDone = Task.detached {
-      lane.retireAndWait(deadline: AudioUnitLaneTests.base + .seconds(5))
+      let ok = lane.retireAndWait(deadline: AudioUnitLaneTests.base + .seconds(5))
+      barrierCompleted.withLock { $0 = true }
+      return ok
     }
-    await Task.yield()
+    #expect(await barrierEnrolled.wait(), "barrier must snapshot the in-transit lease before release")
+    #expect(barrierCompleted.withLock { $0 } == false, "barrier stays pending while lease is in-transit")
     lane.transitionOpenToRetire(lease: lease, progress: AudioUnitLane.ReleaseProgress())
     #expect(await quitDone.value)
     #expect(await availableSignal.wait())
@@ -669,15 +676,17 @@ struct AudioUnitLaneTests {
     }
     #expect(await probeEntered.wait())
 
-    // Queue an open behind the probe and immediately cancel it.
+    // Queue an open behind the probe and wait for subject-fired admission into `outstanding`.
+    let openAdmitted = Signal()
+    lane.setOnQueuedOpenAdmittedForTesting { _ in openAdmitted.fire() }
+    defer { lane.setOnQueuedOpenAdmittedForTesting(nil) }
     let withdrawnAttempt = AudioUnitLane.Attempt(id: 70)
     let withdrawn = Task {
       await lane.open(
         "microphone_start", attempt: withdrawnAttempt, deadline: ContinuousClock.now + .seconds(5),
         { _ in 1 }, disposeLate: { _, _ in })
     }
-    withdrawnAttempt.cancel()
-    _ = await withdrawn.value
+    #expect(await openAdmitted.wait(), "queued open must be admitted before barrier snapshots it")
 
     // Register a deferred retire whose dispatch is still held.
     let deferredDispatch = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
@@ -686,13 +695,33 @@ struct AudioUnitLaneTests {
       deferVia: { dispatch in deferredDispatch.withLock { $0 = dispatch } },
       { retired.withLock { $0 = true } })
 
+    // Enroll the cutoff barrier while ALL THREE (probe, admitted queued open, deferred retire) are active.
+    let barrierEnrolled = Signal()
+    let barrierCompleted = OSAllocatedUnfairLock(initialState: false)
+    lane.setOnQuitBarrierEnrolledForTesting { barrierEnrolled.fire() }
+    defer { lane.setOnQuitBarrierEnrolledForTesting(nil) }
     let barrier = Task.detached {
-      lane.retireAndWait(deadline: ContinuousClock.now + .seconds(5))
+      let ok = lane.retireAndWait(deadline: ContinuousClock.now + .seconds(5))
+      barrierCompleted.withLock { $0 = true }
+      return ok
     }
-    await Task.yield()
+    #expect(await barrierEnrolled.wait(), "barrier must snapshot all active work before anything is released")
+    #expect(barrierCompleted.withLock { $0 } == false, "barrier must stay pending while work is active")
+
+    // Withdraw the admitted queued open AFTER barrier enrollment.
+    withdrawnAttempt.cancel()
+    guard case .abandoned = await withdrawn.value else {
+      Issue.record("expected admitted queued open to be abandoned")
+      return
+    }
+    #expect(barrierCompleted.withLock { $0 } == false, "barrier still waits for probe and deferred retire")
+
+    // Finish the plain probe; barrier must STILL stay pending until the deferred retire runs.
     probeGate.open()
     _ = await probe.value
     #expect(retired.withLock { $0 } == false, "deferred retire has not been dispatched yet")
+    #expect(barrierCompleted.withLock { $0 } == false, "barrier must still wait for deferred retire")
+
     let dispatch = deferredDispatch.withLock { $0 }
     dispatch?()
 

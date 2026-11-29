@@ -525,7 +525,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // The awaited call PRODUCES the value adopted below: the ordering #1844
       // existed to fix is now a data dependency, not a convention. #4601: it returns only while
       // `request` is still current, and the adoption is synchronous after it.
-      bound = try await prepareAndAttribute(source, request: resolved.request)
+      bound = try await prepareAndAttribute(
+        source, request: resolved.request, lifecycleGeneration: resolved.lifecycleGeneration)
     } catch {
       if let expectedPending, pendingPrepareOwnership == expectedPending {
         pendingPrepareOwnership = nil
@@ -551,6 +552,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
         captureSessionID: resolved.captureSessionID,
         lifecycleGeneration: resolved.lifecycleGeneration)
     }
+    // #4934: publish returned bind attribution ONLY after ownership & lifecycle confirmation.
+    currentInputResolutionSource = bound.resolutionSource
     adoptBoundState(bound)
     onLifecycleSignal?("manager_prepare_completed")
   }
@@ -635,27 +638,32 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   ///      value (`RULE: read-the-bind-prepare-returned-never-re-derive-it`), and
   ///      it is also the only source of truth on the warm path, which fires no
   ///      callback at all.
-  private func prepareAndAttribute(_ source: any AudioInputSource, request: UInt64) async throws
-    -> BoundInputDevice
-  {
-    // #4601 §5: `request` is the resolution that produced `source`, carried from it, never read
-    // back from the live counter. A newer request replaced it already: touch nothing.
+  private func prepareAndAttribute(
+    _ source: any AudioInputSource,
+    request: UInt64,
+    lifecycleGeneration: UInt64
+  ) async throws -> BoundInputDevice {
+    // #4601 §5 / #4934: `request` and `lifecycleGeneration` are carried from the resolution that
+    // produced `source`. A superseded or lifecycle-invalidated attempt reports its own telemetry
+    // row once, but never adopts stale attribution into current manager state.
     try requireCurrent(request)
+    guard lifecycleGeneration == audioLifecycleGeneration else { throw CancellationError() }
     latestInputResolutionAttempt = nil
     currentInputResolutionSource = nil
-    // #4601 §3.8: this attempt's record is reported exactly once whatever happens; only the
-    // CURRENT request's record is adopted as the manager's state.
     source.onInputResolutionAttemptFinalized = { [weak self] attempt in
       guard let self else { return }
-      guard request == self.resolveRequestID else {
-        // Superseded: report its own row once, adopt nothing.
+      let stillCurrentOwner =
+        request == self.resolveRequestID
+        && lifecycleGeneration == self.audioLifecycleGeneration
+        && self.activeSource === source
+      guard stillCurrentOwner else {
+        // Superseded or lifecycle-invalidated: report its own row once, adopt nothing.
         self.onFinalizedInputResolutionAttempt?(InputResolutionAttemptTelemetry(attempt))
         return
       }
       self.latestInputResolutionAttempt = attempt
       // Provisional: nil when resolution selected nothing, which is honest —
-      // there is no device to attribute. The returned bind overwrites this on
-      // success.
+      // there is no device to attribute. The confirmed returned bind overwrites this in the caller.
       self.currentInputResolutionSource = attempt.resolution?.resolutionSource?.rawValue
       // The manager's own state is stored FIRST, so an external observer can
       // never see the manager mid-update.
@@ -663,7 +671,6 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     }
     let bound = try await source.prepare()
     guard request == resolveRequestID else { throw CancellationError() }
-    currentInputResolutionSource = bound.resolutionSource
     return bound
   }
 
@@ -803,22 +810,26 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     source.onLifecycleSignal = onLifecycleSignal
     onLifecycleSignal?("manager_start_capture_entered")
     let stream = try await source.startCapture()
-    // #4934: revalidate the EXACT immutable ownership tuple AFTER `await source.startCapture()`
-    // before activating capture or arming recovery spool. If a newer request adopted the source
-    // (even reusing the same warm unitGeneration), `preparedCaptureIdentity != expected` — exit
-    // immediately WITHOUT retiring the adopted unit! Only retire if THIS continuation still owns
-    // `expected` and a lifecycle event (sleep/lock/wake/ServiceRestarted) invalidated it.
-    if preparedCaptureIdentity != expected {
-      throw CancellationError()
-    }
-    if activeSource === source, audioLifecycleGeneration != expected.lifecycleGeneration {
+    // #4934: revalidate the EXACT immutable ownership tuple against BOTH `preparedCaptureIdentity`
+    // AND live manager counters (`resolveRequestID`, `captureSessionCounter`) AFTER
+    // `await source.startCapture()`. If a newer request has already started resolving (even while
+    // parked in a warm probe before overwriting `preparedCaptureIdentity`), `stillOwnsExpected`
+    // is false — exit immediately WITHOUT retiring the unit or publishing capture/spool state.
+    // Only retire if THIS continuation still owns `expected` and a lifecycle event invalidated it.
+    let stillOwnsExpected =
+      preparedCaptureIdentity == expected
+      && resolveRequestID == expected.requestID
+      && captureSessionCounter == expected.captureSessionID
+      && activeSource === source
+    if stillOwnsExpected, audioLifecycleGeneration != expected.lifecycleGeneration {
       (source as? HALDeviceInputSource)?.retireIfMatching(unitGeneration: expected.unitGeneration)
       preparedCaptureIdentity = nil
       activeSource = nil
       clearCaptureSessionSource(ifMatching: source)
       throw CancellationError()
     }
-    guard activeSource === source,
+    guard stillOwnsExpected,
+      audioLifecycleGeneration == expected.lifecycleGeneration,
       expected.unitGeneration == (source as? HALDeviceInputSource)?.liveGeneration
     else {
       throw CancellationError()
@@ -1238,6 +1249,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       captureSessionID: resolved.captureSessionID,
       sourceID: ObjectIdentifier(source),
       lifecycleGeneration: resolved.lifecycleGeneration)
+    let bound: BoundInputDevice
     do {
       // #1844: pre-warm runs OUTSIDE any session, so it must not adopt a
       // health-check snapshot — the discarded bind is a visible decision.
@@ -1247,7 +1259,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // so attributing only on the recording's own prepare would report almost
       // nothing. The bind is discarded for HEALTH purposes only — the shared
       // helper still retains the attempt and exposes its source.
-      _ = try await prepareAndAttribute(source, request: resolved.request)
+      bound = try await prepareAndAttribute(
+        source, request: resolved.request, lifecycleGeneration: resolved.lifecycleGeneration)
     } catch {
       if pendingPrepareOwnership == expectedPending {
         pendingPrepareOwnership = nil
@@ -1261,13 +1274,15 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // Issue #289: propagate so callers can abort the start cleanly.
       throw error
     }
-    // #4934: confirm ownership BEFORE stabilization so a sleep/lock/wake/ServiceRestarted during
-    // cold `prepare()` retires the owned unit immediately instead of stranding it warm.
+    // #4934: confirm ownership BEFORE publishing attribution or entering stabilization so a
+    // sleep/lock/wake/ServiceRestarted during cold `prepare()` retires the owned unit immediately
+    // without publishing stale attribution or stranding it warm.
     let identity = try confirmColdPrepareOwnership(
       source: source,
       request: resolved.request,
       captureSessionID: resolved.captureSessionID,
       lifecycleGeneration: resolved.lifecycleGeneration)
+    currentInputResolutionSource = bound.resolutionSource
     let prepareMs = Self.ms(ContinuousClock.now - preWarmStart)
     let stabStart = ContinuousClock.now
     let stabilized = await source.waitForFormatStabilization(maxWait: 1.5, pollInterval: 0.2)

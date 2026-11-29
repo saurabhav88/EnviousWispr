@@ -248,16 +248,128 @@
       #expect(recorder.log.prefix(3) == ["probe_begin", "probe_end", "stop"])
     }
 
-    @Test("a stopped retiring unit draining buffered audio never marks liveness")
+    @Test("a stopped retiring unit draining buffered audio never marks liveness, and liveness is per-unit")
     func stoppedDrainDoesNotMarkLiveness() {
-      let forwarder = PreRollForwarder()
-      let resources = HALUnitResources.makeForTesting(
-        stage: .started, native: Self.calls(Recorder()), forwarder: forwarder)
-      defer { _ = resources.retire() }
+      // Positive control: an unstopped unit draining routed audio marks its own liveness flag.
+      let activeForwarder = PreRollForwarder()
+      let activeUnit = HALUnitResources.makeForTesting(
+        stage: .started, native: Self.calls(Recorder()), forwarder: activeForwarder)
+      defer { _ = activeUnit.retire() }
+      #expect(activeUnit.livenessWasReceivedForTesting == false)
+      activeUnit.renderAndDrainForTesting()
+      #expect(activeUnit.livenessWasReceivedForTesting, "control: active unit marks its own liveness")
 
-      resources.markStopping()
-      resources.renderAndDrainForTesting()
-      #expect(resources.stoppedFlagIsSetForTesting)
+      // Stopped retiring unit: draining buffered audio must NOT mark its liveness flag.
+      let stoppedForwarder = PreRollForwarder()
+      let stoppedUnit = HALUnitResources.makeForTesting(
+        stage: .started, native: Self.calls(Recorder()), forwarder: stoppedForwarder)
+      defer { _ = stoppedUnit.retire() }
+      stoppedUnit.markStopping()
+      stoppedUnit.renderAndDrainForTesting()
+      #expect(stoppedUnit.stoppedFlagIsSetForTesting)
+      #expect(
+        stoppedUnit.livenessWasReceivedForTesting == false,
+        "a stopped retiring unit must never mark liveness")
+
+      // Fresh replacement unit has its own isolated liveness flag (unaffected by activeUnit).
+      let freshUnit = HALUnitResources.makeForTesting(
+        stage: .started, native: Self.calls(Recorder()), forwarder: PreRollForwarder())
+      defer { _ = freshUnit.retire() }
+      #expect(freshUnit.livenessWasReceivedForTesting == false)
+    }
+
+    @Test("all per-unit HAL listeners preserve exact (object, address, queue, ObjC block) identity across Add and Remove")
+    func perUnitListenersPreserveExactBlockIdentity() {
+      struct RegistrationRecord: Equatable {
+        let object: AudioObjectID
+        let selector: AudioObjectPropertySelector
+        let scope: AudioObjectPropertyScope
+        let element: AudioObjectPropertyElement
+        let queueID: ObjectIdentifier
+        let blockID: ObjectIdentifier
+      }
+
+      let added = OSAllocatedUnfairLock(initialState: [RegistrationRecord]())
+      let removed = OSAllocatedUnfairLock(initialState: [RegistrationRecord]())
+      /// Guarded by its own lock; test-only single-thread holder for `@convention(block)`.
+      final class BlockBox: @unchecked Sendable {
+        private let lock = OSAllocatedUnfairLock(initialState: ())
+        private var stored: HALUnitResources.ListenerBlock?
+        func set(_ block: @escaping HALUnitResources.ListenerBlock) {
+          lock.withLockUnchecked { _ in stored = block }
+        }
+        func invoke(address: inout AudioObjectPropertyAddress) {
+          let block = lock.withLockUnchecked { _ in stored }
+          if let block {
+            withUnsafePointer(to: &address) { block(1, $0) }
+          }
+        }
+      }
+      let abnormalBlock = BlockBox()
+      let abnormalSinkFired = OSAllocatedUnfairLock(initialState: false)
+
+      var native = Self.calls(Recorder())
+      native.addListener = { object, address, queue, block in
+        let blockID = ObjectIdentifier(block as AnyObject)
+        let queueID = ObjectIdentifier(queue)
+        added.withLock {
+          $0.append(
+            RegistrationRecord(
+              object: object,
+              selector: address.mSelector,
+              scope: address.mScope,
+              element: address.mElement,
+              queueID: queueID,
+              blockID: blockID))
+        }
+        if address.mSelector == kAudioDevicePropertyIOStoppedAbnormally {
+          abnormalBlock.set(block)
+        }
+        return noErr
+      }
+      native.removeListener = { object, address, queue, block in
+        let blockID = ObjectIdentifier(block as AnyObject)
+        let queueID = ObjectIdentifier(queue)
+        removed.withLock {
+          $0.append(
+            RegistrationRecord(
+              object: object,
+              selector: address.mSelector,
+              scope: address.mScope,
+              element: address.mElement,
+              queueID: queueID,
+              blockID: blockID))
+        }
+        return noErr
+      }
+
+      let resources = HALUnitResources.makeForTesting(stage: .started, native: native)
+      let sink = HALUnitNative.ListenerSink(
+        deviceMayHaveVanished: { _, _ in },
+        formatMayHaveChanged: { _, _, _ in },
+        ioStoppedAbnormally: { _, _ in abnormalSinkFired.withLock { $0 = true } })
+
+      HALUnitNative.registerIOStoppedAbnormallyListener(deviceID: 77, resources: resources, sink: sink)
+      HALUnitNative.registerDeviceIsAliveListener(deviceID: 77, resources: resources, sink: sink)
+      HALUnitNative.registerFormatChangeListeners(deviceID: 77, resources: resources, sink: sink)
+
+      let addedRecords = added.withLock { $0 }
+      #expect(addedRecords.count == 4, "expected IOStoppedAbnormally + DeviceIsAlive + 2 format listeners")
+
+      // Invoking the registered abnormal-stop block sets the standalone latch and notifies sink.
+      var dummyAddr = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyIOStoppedAbnormally,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      abnormalBlock.invoke(address: &dummyAddr)
+      #expect(resources.abnormalStopLatch.isSet())
+      #expect(abnormalSinkFired.withLock { $0 })
+
+      _ = resources.retire()
+      let removedRecords = removed.withLock { $0 }
+      #expect(
+        removedRecords == addedRecords,
+        "every listener removal must pass the exact (object, address, queue, block pointer) from Add")
     }
 
     @Test("abnormal stop latch stays independent of HALUnitResources without retaining it")

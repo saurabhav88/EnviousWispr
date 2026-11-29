@@ -393,6 +393,8 @@ import os
       let gate = Gate()
       defer { gate.open() }
       let natives = HALPrepareLifecycleTests.Natives()
+      var reportedAttempts = 0
+      manager.onFinalizedInputResolutionAttempt = { _ in reportedAttempts += 1 }
       var built: HALDeviceInputSource?
       manager.installSourceFactoryForTesting { _ in
         let source = HALDeviceInputSource()
@@ -430,6 +432,13 @@ import os
       #expect(built?.hasCommittedUnit == false, "returned unit must be retired immediately")
       #expect(natives.disposals == 1)
       #expect(manager.hasActiveSourceForTesting == false)
+      #expect(reportedAttempts == 1, "cancelled attempt still reports its telemetry row exactly once")
+      #expect(
+        manager.currentInputResolutionSource == nil,
+        "sleep-invalidated prepare must not publish stale bind attribution")
+      #expect(
+        manager.zeroSignalDiscriminatorDevice == nil,
+        "sleep-invalidated prepare must not publish a stale discriminator device")
     }
 
     @Test("a superseding request reusing the same warm unit is never retired by an older preWarm")
@@ -539,6 +548,66 @@ import os
       _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
     }
 
+    @Test("beginCapturePhase returning while a newer request is parked in a warm probe rejects without activating or retiring")
+    func beginCaptureRejectsWhileNewerRequestParkedInWarmProbe() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.begin-vs-resolving")
+      let manager = Self.makeManager(lane: lane)
+      let startEntered = Signal()
+      let startRelease = Signal()
+      let probeEntered = Signal()
+      let probeRelease = Signal()
+      let first = GatedSource(step: "first")
+      first.release.fire()
+      first.onStartCapture = {
+        startEntered.fire()
+        _ = await startRelease.wait()
+      }
+      first.onIsRunningOnLane = {
+        probeEntered.fire()
+        _ = await probeRelease.wait()
+        return true
+      }
+      let second = GatedSource(step: "second")
+      second.release.fire()
+      var queue: [GatedSource] = [first, second]
+      manager.installSourceFactoryForTesting { _ in queue.removeFirst() }
+
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      let olderBegin = Task { () -> String in
+        do {
+          _ = try await manager.beginCapturePhase()
+          return "started"
+        } catch is CancellationError {
+          return "cancelled"
+        } catch {
+          return "other: \(error)"
+        }
+      }
+      #expect(await startEntered.wait())
+
+      // Newer start enters `resolveSource`, advances `resolveRequestID` & `captureSessionCounter`,
+      // and parks inside `isRunningOnLane` BEFORE overwriting `preparedCaptureIdentity`!
+      let newerStart = Task {
+        try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      }
+      #expect(await probeEntered.wait())
+
+      // Older `beginCapturePhase` resumes now while `preparedCaptureIdentity` is still `expected`,
+      // but live counters moved past it: must reject with CancellationError without activating or
+      // retiring `first`!
+      startRelease.fire()
+      #expect(await olderBegin.value == "cancelled")
+      #expect(manager.isCapturing == false, "superseded beginCapturePhase must not activate capture")
+      #expect(first.rebuildCallCount == 0, "superseded beginCapturePhase must not retire resolving source")
+
+      // Release newer request's warm probe: newer start finishes and captures cleanly.
+      probeRelease.fire()
+      try await newerStart.value
+      _ = try await manager.beginCapturePhase()
+      #expect(manager.isCapturing)
+      _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
+    }
+
     @Test("live ServiceRestarted tears down unit before interrupting while preserving activeSource for salvage")
     func liveServiceRestartedTearsDownAndPreservesSalvage() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.service-restarted")
@@ -629,7 +698,18 @@ import os
       let entered = Signal()
       let release = Signal()
       var onStartCapture: (() async -> Void)?
+      var onIsRunningOnLane: (() async -> Bool)?
       init(step: String) { self.step = step }
+
+      func isRunningOnLane(
+        deadline: ContinuousClock.Instant?, attempt: AudioUnitLane.Attempt?
+      ) async -> Bool {
+        if let hook = onIsRunningOnLane {
+          onIsRunningOnLane = nil
+          return await hook()
+        }
+        return running
+      }
 
       func prepare() async throws -> BoundInputDevice {
         entered.fire()

@@ -428,13 +428,20 @@
       let probe = Task { await source.isRunningOnLane(deadline: nil, attempt: nil) }
       #expect(await probeEntered.wait())
       // Queue retirement on MainActor (0 ms wait — deferred behind active probe via probeGate),
-      // then start the cutoff barrier off-main and prove it waits until the probe exits and the
-      // deferred retirement finishes.
+      // then start the cutoff barrier off-main and wait on the subject-fired enrollment signal
+      // before releasing the probe.
       source.stopSynchronously()
+      let barrierEnrolled = Signal()
+      let barrierCompleted = OSAllocatedUnfairLock(initialState: false)
+      lane.setOnQuitBarrierEnrolledForTesting { barrierEnrolled.fire() }
+      defer { lane.setOnQuitBarrierEnrolledForTesting(nil) }
       let quitTask = Task.detached {
-        lane.retireAndWait(deadline: AudioUnitLaneTests.base + .seconds(5))
+        let ok = lane.retireAndWait(deadline: AudioUnitLaneTests.base + .seconds(5))
+        barrierCompleted.withLock { $0 = true }
+        return ok
       }
-      await Task.yield()
+      #expect(await barrierEnrolled.wait(), "barrier must snapshot deferred retire before probe exits")
+      #expect(barrierCompleted.withLock { $0 } == false, "barrier stays pending while probe holds unit")
       #expect(natives.disposals == 0, "retirement stays deferred while probe holds the unit")
       probeGate.open()
       let finished = await quitTask.value
@@ -483,16 +490,20 @@
     @Test("post-commit IOStoppedAbnormally tears down live capture before interrupting, and rebuilds idle")
     func postCommitIOStoppedAbnormallyHandlesLiveAndIdle() async throws {
       let timers = Timers()
-      // Idle warm unit: rebuilds silently with 0 interruptions.
+      // Idle warm unit: stale generation ignored, current generation rebuilds silently with 0 interruptions.
       let (idleSource, idleLane, idleNatives) = try await committedSourceCounting(timers)
       var idleInterrupted = false
       idleSource.onInterrupted = { _ in idleInterrupted = true }
       let idleGen = try #require(idleSource.liveGenerationForTesting)
+      let staleHandled = Signal()
+      idleSource.abnormalStopHandledObserverForTesting = { staleHandled.fire() }
       idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen + 99)
-      await Task.yield()
+      #expect(await staleHandled.wait(), "stale abnormal-stop callback must finish handling")
       #expect(idleSource.liveGenerationForTesting == idleGen, "stale generation is ignored")
+      let currentHandled = Signal()
+      idleSource.abnormalStopHandledObserverForTesting = { currentHandled.fire() }
       idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen)
-      await Task.yield()
+      #expect(await currentHandled.wait(), "current abnormal-stop callback must finish handling")
       await idleLane.drainForTesting()
       #expect(idleInterrupted == false)
       #expect(idleSource.liveGenerationForTesting == nil)
