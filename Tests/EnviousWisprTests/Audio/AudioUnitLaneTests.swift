@@ -690,5 +690,61 @@ struct StuckReleaseStepTests {
     #expect(log.all.contains("dispose@dispose"))
     #expect(progress.current == .cleanup)
   }
+
+  /// The sample is the marker at the moment the limit passes, so a release hung in any native
+  /// call must name that call, not a fixed step.
+  @Test(
+    "a release stuck in a step other than stop is sampled as that step",
+    arguments: ["listenerRemoval", "uninitialize", "dispose"])
+  func stuckStepIsSampledInEveryStep(step: String) async {
+    let timers = AudioUnitLaneTests.ManualTimers()
+    let log = AudioUnitLaneTests.Log()
+    let lane = AudioUnitLane(
+      label: "test.audio.unit-lane.step.\(step)",
+      schedule: { delay, fire in timers.schedule(delay, fire) },
+      now: { AudioUnitLaneTests.base },
+      hooks: .init(
+        operationTimedOut: { _, _, _, sampled in
+          log.add("timedOut:\(sampled.map { "\($0)" } ?? "nil")")
+        },
+        operationRecovered: { _, _, _, _, sampled, refused in
+          log.add("recovered:\(sampled.map { "\($0)" } ?? "nil"):\(refused)")
+        }))
+    let progress = AudioUnitLane.ReleaseProgress()
+    let gate = AudioUnitLaneTests.Gate()
+    defer { gate.open() }
+    let seen: @Sendable (String) -> Void = { name in
+      log.add("\(name)@\(progress.current)")
+      if name == step { gate.block() }
+    }
+    let native = HALNativeCalls(
+      stop: { _ in
+        seen("stop")
+        return noErr
+      },
+      uninitialize: { _ in
+        seen("uninitialize")
+        return noErr
+      },
+      dispose: { _ in
+        seen("dispose")
+        return noErr
+      },
+      removeListener: { _, _, _, _ in
+        seen("listenerRemoval")
+        return noErr
+      },
+      storageReleased: {})
+    let resources = HALUnitResources.makeForTesting(
+      stage: .started, native: native, listenerCount: 1)
+    lane.retire(progress: progress) { resources.retire(progress: progress) }
+    #expect(await log.waitFor("\(step)@\(step)"), "the release is blocked in \(step), got \(log.all)")
+    #expect(await timers.scheduled(AudioUnitLane.retireLimit))
+    timers.fire(AudioUnitLane.retireLimit)
+    #expect(await log.waitFor("timedOut:\(step)"), "got \(log.all)")
+    gate.open()
+    #expect(await log.waitFor("recovered:\(step):0"), "got \(log.all)")
+    #expect(progress.current == .cleanup)
+  }
 }
 #endif
