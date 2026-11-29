@@ -1408,6 +1408,7 @@ extension HALDeviceInputSource {
       { [lane] lease in
         var leasedRequest = snapshot
         leasedRequest.retireFailedOpen = { resources in
+          resources.markStopping()
           let releaseProgress = AudioUnitLane.ReleaseProgress()
           lane.transitionOpenToRetire(
             lease: lease,
@@ -2476,9 +2477,12 @@ final class HALUnitResources: @unchecked Sendable {
     return running
   }
 
-  /// #4934: closes all future probe admission and invokes `dispatch` immediately (outside lock)
-  /// when no probe is active, or defers `dispatch` until the last active probe exits.
+  /// #4934: closes render admission immediately (`markStopping()` outside `probeGate` so an
+  /// abandoned late open stops pulling audio even if `retireQueue` is wedged), closes all future
+  /// probe admission, and invokes `dispatch` immediately (outside lock) when no probe is active or
+  /// defers `dispatch` until the last active probe exits.
   func claimRetirement(dispatch: @escaping @Sendable () -> Void) {
+    markStopping()
     let runNow = probeGate.withLock { state -> Bool in
       state.retireClaimed = true
       if state.activeProbes == 0 { return true }

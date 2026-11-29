@@ -506,18 +506,19 @@ final class RecordingStarter {
     // `.preWarm`, `makeSessionConfig`) so sleep, lock, wake, or CoreAudio restart cancels cleanly
     // instead of opening the microphone after the reset.
     let entryLifecycleGeneration = audioCapture.audioLifecycleGeneration
-    guard await isSelectedModelInstalled() else {
+    let modelInstalled = await isSelectedModelInstalled()
+    if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
+      || audioCapture.audioLifecycleGeneration != entryLifecycleGeneration
+      || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
+    {
+      return .noRecording
+    }
+    guard modelInstalled else {
       recordingOverlay.present(
         .warning(reason: .modelNotDownloaded(engineLabel: active.engineDisplayName)))
       TelemetryService.shared.coldStartPressBlocked(
         asrBackend: backend.rawValue, warmupInFlight: false,
         model: active.requestedModelAttribution)
-      return .noRecording
-    }
-    if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
-      || audioCapture.audioLifecycleGeneration != entryLifecycleGeneration
-      || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
-    {
       return .noRecording
     }
     // A selection change landed during the wait is honoured the same way as before it.
@@ -874,18 +875,19 @@ final class RecordingStarter {
       // #4578: same ownership re-check after the gate's possible await as the PTT path.
       let installationGateEntered = ContinuousClock.now
       let installationBudgetStarted = monotonicNow()
-      guard await isSelectedModelInstalled() else {
+      let modelInstalled = await isSelectedModelInstalled()
+      if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
+        || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
+        || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
+      {
+        return
+      }
+      guard modelInstalled else {
         recordingOverlay.present(
           .warning(reason: .modelNotDownloaded(engineLabel: active.engineDisplayName)))
         TelemetryService.shared.coldStartPressBlocked(
           asrBackend: backend.rawValue, warmupInFlight: false,
           model: active.requestedModelAttribution)
-        return
-      }
-      if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
-        || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
-        || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
-      {
         return
       }
       if reconcileSelectedBackendIfNeeded() { return }

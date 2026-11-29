@@ -1946,6 +1946,18 @@ final class TurnClock {
       }
       #expect(source.prepareCount == (useToggle ? 0 : 1))
       #expect(fx.kernelDriver.state == .idle && fx.engineLease.isBusy == false)
+
+      // Lifecycle reset during `isSelectedModelInstalled` returning false must NOT show a stale missing-model warning.
+      fx.starter.isSelectedModelInstalled = {
+        manager.tearDownWarmEngineForSystemSleep()
+        return false
+      }
+      if useToggle {
+        await fx.starter.toggle(source: .toolbar)
+      } else {
+        #expect(await fx.starter.start() == .noRecording)
+      }
+      #expect(fx.overlay.renderModel.state.presentation == nil && fx.engineLease.isBusy == false)
     }
 
     @Test(

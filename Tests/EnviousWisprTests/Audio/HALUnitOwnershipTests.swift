@@ -208,20 +208,25 @@
       #expect(progress.unitDisposed, "unit was disposed, so slot is released")
     }
 
-    @Test("probeGate defers retirement until an active probe exits, then blocks new probes")
+    @Test("probeGate defers retirement until an active probe exits, closes render admission immediately, and blocks new probes")
     func probeGateFencesProbeAgainstDispose() {
       let recorder = Recorder()
       let resources = HALUnitResources.makeForTesting(
-        stage: .started, native: Self.calls(recorder))
+        stage: .started, native: Self.calls(recorder), forwarder: PreRollForwarder())
       let probeEntered = DispatchSemaphore(value: 0)
       let releaseProbe = DispatchSemaphore(value: 0)
       let retired = DispatchSemaphore(value: 0)
+      let releasedNormally = OSAllocatedUnfairLock(initialState: false)
+      defer { releaseProbe.signal() }
 
       Thread {
         let running = resources.withNativeUnitForProbe { _ in
           recorder.record("probe_begin")
           probeEntered.signal()
-          releaseProbe.wait()
+          // deadline-fallback: unblocks if claimRetirement ever regresses to waiting for active probes.
+          if releaseProbe.wait(timeout: .now() + 5) == .success {
+            releasedNormally.withLock { $0 = true }
+          }
           recorder.record("probe_end")
           return true
         }
@@ -234,6 +239,11 @@
         retired.signal()
       }
       #expect(recorder.log == ["probe_begin"], "retirement must stay deferred while probe is active")
+      // Render admission must ALREADY be closed when retirement is claimed (before retire() runs).
+      resources.renderAndDrainForTesting()
+      #expect(
+        resources.livenessWasReceivedForTesting == false,
+        "claimRetirement must close render admission before native retire() executes")
       // A second probe after claimRetirement must not touch native code.
       let lateProbeRan = OSAllocatedUnfairLock(initialState: false)
       let lateResult = resources.withNativeUnitForProbe { _ in
@@ -245,6 +255,7 @@
 
       releaseProbe.signal()
       #expect(retired.wait(timeout: .now() + 5) == .success)
+      #expect(releasedNormally.withLock { $0 }, "probe must be released by test, never deadline fallback")
       #expect(recorder.log.prefix(3) == ["probe_begin", "probe_end", "stop"])
     }
 
