@@ -75,8 +75,10 @@ public enum LearnedWordCandidates: Sendable {
       learnedWords(from: vocabulary)
       + [LearnedWord(canonical: canonical, observedMisspellings: [text])]
     let known = vocabulary.filter { $0.source != .pack }.map(\.canonical) + [canonical]
+    // A question on the WHOLE spelling: a shorter learned spelling of the same word inside it
+    // ("axons" in "GitHub axons") can be asked while the phrase itself is settled.
     return search(for: text, learned: learned, knownSpellings: known).questions
-      .contains { $0.word == canonical }
+      .contains { $0.word == canonical && String($0.sentence[$0.range]) == text }
   }
 
   /// One question per place a misspelling the user has actually fixed before appears

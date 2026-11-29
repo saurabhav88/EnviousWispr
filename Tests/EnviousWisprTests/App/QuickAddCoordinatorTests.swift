@@ -1239,6 +1239,10 @@ struct QuickAddCoordinatorTests {
     let target = try #require(model.ranking.candidates.first { $0.word.canonical == "Codex" })
     #expect(await coordinator.accept(target, kind: .selfLearning, from: model) == .saved(word: "Codex"))
     #expect(recorder.savedKinds == [.hardSwap] && recorder.saved.first?.learnedAliases == [])
+    // Compose re-checks the live library the same way before it adds the word.
+    let draft = CustomWord(canonical: "Codex", aliases: ["codecs"], learnedAliases: ["codecs"])
+    #expect(QuickAddWiring.liveComposeDraft(draft, library: [word("codecs")]).learnedAliases == [])
+    #expect(QuickAddWiring.liveComposeDraft(draft, library: []).learnedAliases == ["codecs"])
   }
 
   @Test("telemetry reports the kind the write confirmed, not the kind it was asked to store")

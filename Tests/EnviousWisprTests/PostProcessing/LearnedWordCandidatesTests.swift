@@ -46,6 +46,13 @@ struct LearnedWordCandidatesTests {
     #expect(
       LearnedWordCandidates.checkerWouldAsk(about: "GitHub", for: "GitHub Actions", in: library) == false)
     #expect(LearnedWordCandidates.checkerWouldAsk(about: " ", for: "GitHub", in: library) == false)
+    // A shorter learned spelling inside the phrase is asked, but the phrase itself is not.
+    let withAxons = [
+      library[0], CustomWord(canonical: "GitHub Actions", aliases: ["axons"], learnedAliases: ["axons"]),
+    ]
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub axons", for: "GitHub Actions", in: withAxons)
+        == false)
   }
 
   @Test("text already spelled as one of the user's words is never asked about")

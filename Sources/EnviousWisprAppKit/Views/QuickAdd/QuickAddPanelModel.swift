@@ -383,8 +383,12 @@ final class QuickAddPanelModel {
       checkerCanAct: checkerCanAct(onto: target?.canonical ?? candidate.word.canonical))
   }
 
-  /// The kind a new word composed now would store. A new word always accepts a hard swap.
+  /// The kind a new word composed now would store. A new word always accepts a hard swap. With no
+  /// selection there is no spelling to store, so the pick is shown as it is.
   var composeKind: SaveKind {
+    guard !spellingToWrite.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      return preferredKind
+    }
     let canonical = draftCanonical.trimmingCharacters(in: .whitespacesAndNewlines)
     return .storable(preferredKind, on: nil, checkerCanAct: checkerCanAct(onto: canonical))
   }

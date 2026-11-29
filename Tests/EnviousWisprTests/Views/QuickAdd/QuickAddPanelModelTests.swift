@@ -770,5 +770,10 @@ struct QuickAddPanelModelTests {
     #expect(model.selfLearningBlocked && model.draftWord?.learnedAliases == [])
     let (control, _) = makeModel(heardRanking: .init(candidates: [row(actions)], preselectedID: nil))
     #expect(control.selfLearningBlocked == false)
+    // No selection: nothing to store, so the pick is shown as it is.
+    let (blank, _) = makeModel(heard: "", heardRanking: .empty)
+    blank.beginComposing()
+    blank.updateDraft("GitHub")
+    #expect(blank.selfLearningBlocked == false && blank.displayedKind == .selfLearning)
   }
 }

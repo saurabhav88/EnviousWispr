@@ -584,6 +584,7 @@ final class QuickAddWiring {
   ) async
     -> NewWordSaveResult
   {
+    let word = Self.liveComposeDraft(word, library: customWords.customWords)
     let result = Self.newWordResult(await customWords.addReportingCreation(word), draft: word)
     switch result {
     case .created(_, let saveKind):
@@ -597,6 +598,18 @@ final class QuickAddWiring {
       break
     }
     return result
+  }
+
+  /// The draft as it can be stored NOW (#5075): a Self-Learning spelling the word check could no
+  /// longer act on, because the library gained a word it holds while the panel was open, is stored
+  /// as a hard swap, quietly, as the accept route does. A hard swap draft is kept as it is.
+  static func liveComposeDraft(_ draft: CustomWord, library: [CustomWord]) -> CustomWord {
+    guard let spelling = draft.learnedAliases.first,
+      !LearnedWordCandidates.checkerWouldAsk(about: spelling, for: draft.canonical, in: library)
+    else { return draft }
+    var stored = draft
+    stored.learnedAliases = []
+    return stored
   }
 
   /// Whether the compose save produced the word the user asked for, read from the add's own
