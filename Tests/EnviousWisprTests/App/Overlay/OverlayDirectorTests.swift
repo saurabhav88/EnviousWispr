@@ -310,21 +310,6 @@ struct OverlayDirectorTests {
     return (d, armed, sink)
   }
 
-  // MARK: - The clock starts when the pill is visible
-
-  /// **A dwell starts when the pill is ON SCREEN, not when the plan is applied**
-  /// (#2377 Phase 5, C2).
-  ///
-  /// `PillExpiryClockTests` proves the clock separates preparing from starting.
-  /// This proves the DIRECTOR uses that split: it must prepare at plan time and
-  /// start only from the successful-presentation callback, so a pill whose
-  /// first render is deferred spends none of its dwell before anything is
-  /// visible. Escape Recovery draws a countdown rail from this same dwell, so a
-  /// clock that starts early finishes early and the rail disagrees with the
-  /// pill it is drawn on.
-  ///
-  /// Both halves are asserted. The "nothing yet" half alone is satisfied by a
-  /// director that never arms at all.
   /// #1454: a raw overlay action (the path a click takes, bypassing the menu's listed-choice check)
   /// for the secondary button, sent to a CURRENT card that draws no secondary button, must not reach
   /// the card's choose-model callback. The director's own guard is the only thing stopping it.
@@ -354,6 +339,21 @@ struct OverlayDirectorTests {
     #expect(dismissed == 1, "the raw press path delivered nothing, so the first check proved nothing")
   }
 
+  // MARK: - The clock starts when the pill is visible
+
+  /// **A dwell starts when the pill is ON SCREEN, not when the plan is applied**
+  /// (#2377 Phase 5, C2).
+  ///
+  /// `PillExpiryClockTests` proves the clock separates preparing from starting.
+  /// This proves the DIRECTOR uses that split: it must prepare at plan time and
+  /// start only from the successful-presentation callback, so a pill whose
+  /// first render is deferred spends none of its dwell before anything is
+  /// visible. Escape Recovery draws a countdown rail from this same dwell, so a
+  /// clock that starts early finishes early and the rail disagrees with the
+  /// pill it is drawn on.
+  ///
+  /// Both halves are asserted. The "nothing yet" half alone is satisfied by a
+  /// director that never arms at all.
   @Test("a deferred timed pill arms no clock and publishes no dwell until it lands")
   func aDeferredPillArmsNothingUntilItIsOnScreen() throws {
     let host = RefusingWindowlessHost()
