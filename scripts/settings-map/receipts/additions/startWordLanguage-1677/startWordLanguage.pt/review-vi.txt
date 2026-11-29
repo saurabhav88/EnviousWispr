@@ -1,0 +1,6 @@
+{
+  "language": "vi",
+  "title": "tiếng Bồ Đào Nha",
+  "words": ["escreva"],
+  "phrases": ["chọn tiếng Bồ Đào Nha để chỉnh từ mở đầu lệnh dấu câu"]
+}

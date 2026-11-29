@@ -310,6 +310,35 @@ struct OverlayDirectorTests {
     return (d, armed, sink)
   }
 
+  /// #1454: a raw overlay action (the path a click takes, bypassing the menu's listed-choice check)
+  /// for the secondary button, sent to a CURRENT card that draws no secondary button, must not reach
+  /// the card's choose-model callback. The director's own guard is the only thing stopping it.
+  @Test("#1454: a card with no secondary button never answers a raw secondary action")
+  func cardWithoutSecondaryIgnoresRawSecondaryAction() throws {
+    let host = RefusingWindowlessHost()
+    let d = OverlayDirector(
+      host: host,
+      scheduler: .manual { _ in },
+      announce: { _ in },
+      livePreview: .disabled,
+      grantAccessibility: {}, openMicrophoneSettings: {}, openMicrophoneHelp: {},
+      advisoryHint: { _ in nil },
+      selections: { .shipped },
+      firstRenderSchedule: { $0() })
+    var chose = 0
+    var dismissed = 0
+    let plain = try #require(
+      d.present(
+        .polishSetupCard(
+          model: PolishSetupCardModel(problem: .cloudNoModel(.claude)), onFinishSetup: {},
+          onNotNow: { dismissed += 1 }, onChooseModel: { chose += 1 })))
+    try host.press(.choosePolishSetupModel, over: plain)
+    #expect(chose == 0, "a card with no secondary button delivered the secondary choice")
+    // Control: the same raw path does deliver an action this card does draw.
+    try host.press(.dismissPolishSetup, over: plain)
+    #expect(dismissed == 1, "the raw press path delivered nothing, so the first check proved nothing")
+  }
+
   // MARK: - The clock starts when the pill is visible
 
   /// **A dwell starts when the pill is ON SCREEN, not when the plan is applied**
@@ -2003,7 +2032,9 @@ struct OverlayDirectorTests {
       sink.announcements.first?.isHighPriority == false,
       "the card interrupted at high priority; the shipped arm posts medium")
     #expect(
-      sink.announcements.first?.text == DictationNarrator.announcement(for: .bluetoothAwareness),
+      sink.announcements.first?.text
+        == DictationNarrator.announcement(for: .bluetoothAwareness)
+        + " Its choices are also in the EnviousWispr menu bar menu.",
       "the card announced something other than the narrator's sentence")
   }
 
@@ -2485,5 +2516,110 @@ struct OverlayDirectorTests {
     #expect(late.host.presentCount == presentsAtPending, "the late result caused a render")
     #expect(late.announcements.count == announcedAtLatePending, "the late result was announced")
     #expect(late.clock.armedSeconds == [12, 3], "the late result armed a dwell")
+  }
+
+  // MARK: - #5047 menu bar mirror: only a host-accepted card is answerable, once, by its choices
+
+  @Test("the visible card is the one the host accepted, never an attempt")
+  func visiblePresentationFollowsTheHostVerdict() throws {
+    let host = RefusingWindowlessHost()
+    let deferral = Deferral()
+    let d = Self.deferrableDirector(host, deferral)
+    var seenDuringPresent: PresentationID?? = .none
+    host.onPresent = { seenDuringPresent = .some(d.visiblePresentation?.id) }
+
+    _ = d.present(.bluetoothAwareness(onAcknowledge: {}, onClose: {}, onOpenSettings: {}))
+    #expect(d.visiblePresentation == nil, "a queued first render was offered")
+    deferral.fireAll()
+    #expect(seenDuringPresent == .some(nil), "the card was visible before the host answered")
+    #expect(d.visiblePresentation?.content == .bluetoothAwareness)
+
+    d.dismissCurrent(.silent)
+    #expect(d.visiblePresentation == nil, "a dismissed card was still offered")
+    host.accepts = false
+    _ = d.present(.bluetoothAwareness(onAcknowledge: {}, onClose: {}, onOpenSettings: {}))
+    #expect(d.visiblePresentation == nil, "a refused card was offered")
+  }
+
+  @Test("a nested replacement stays visible after the outer render returns")
+  func nestedReplacementStaysVisible() throws {
+    let host = RefusingWindowlessHost()
+    let deferral = Deferral()
+    let d = Self.deferrableDirector(host, deferral)
+    host.onPresent = {
+      host.onPresent = nil
+      d.dismissCurrent(.silent)
+      _ = d.present(.bluetoothAwareness(onAcknowledge: {}, onClose: {}, onOpenSettings: {}))
+    }
+    _ = d.present(
+      .meetingSummaryLimit(provider: .egOne, isStillWanted: { true }, onChooseEngine: {}))
+    deferral.fireAll()
+    #expect(d.visiblePresentation?.content == .bluetoothAwareness)
+  }
+
+  @Test("a menu choice reaches the card once, and only a current choice on the current card")
+  func performDeliversOnlyCurrentChoices() throws {
+    let (d, _, _) = Self.pressableDirector()
+    defer { Self.closeAllWindows() }
+    var acknowledged = 0
+    var closed = 0
+    let receipt = try #require(
+      d.present(
+        .bluetoothAwareness(
+          onAcknowledge: {
+            acknowledged += 1
+            d.dismissCurrent(.silent)
+          }, onClose: { closed += 1 }, onOpenSettings: {})))
+
+    d.perform(.closeBluetoothAwareness, on: receipt.presentationID)
+    d.perform(.acknowledgeBluetoothAwareness, on: PresentationID(rawValue: UUID()))
+    #expect(acknowledged == 0 && closed == 0, "a stale id or a non-menu action reached the card")
+
+    d.perform(.acknowledgeBluetoothAwareness, on: receipt.presentationID)
+    d.perform(.acknowledgeBluetoothAwareness, on: receipt.presentationID)
+    #expect(acknowledged == 1, "the choice did not arrive exactly once")
+    #expect(d.visiblePresentation == nil)
+
+    var notNow = 0
+    let polish = PillRequest.polishSetupCard(
+      model: PolishSetupCardModel(problem: .cloudNoModel(.claude)), onFinishSetup: {},
+      onNotNow: {
+        notNow += 1
+        d.dismissCurrent(.silent)
+      })
+    let replaced = try #require(d.present(polish))
+    d.dismissCurrent(.silent)
+    let current = try #require(d.present(polish))
+    d.perform(.dismissPolishSetup, on: replaced.presentationID)
+    #expect(notNow == 0, "a choice from a replaced card was delivered")
+    d.perform(.dismissPolishSetup, on: current.presentationID)
+    #expect(notNow == 1)
+
+    // #1454: the secondary choice follows the same presentation-ID rule.
+    var chose = 0
+    let secondary = PillRequest.polishSetupCard(
+      model: PolishSetupCardModel(
+        problem: .appleUnavailable(.appleIntelligenceDisabled), osMajor: 26),
+      onFinishSetup: {}, onNotNow: {},
+      onChooseModel: {
+        chose += 1
+        d.dismissCurrent(.silent)
+      })
+    let replacedSecondary = try #require(d.present(secondary))
+    d.dismissCurrent(.silent)
+    let currentSecondary = try #require(d.present(secondary))
+    d.perform(.choosePolishSetupModel, on: replacedSecondary.presentationID)
+    #expect(chose == 0, "a choice from a replaced card was delivered")
+    d.perform(.choosePolishSetupModel, on: currentSecondary.presentationID)
+    #expect(chose == 1)
+
+
+    var engineChoices = 0
+    let meeting = try #require(
+      d.present(
+        .meetingSummaryLimit(
+          provider: .egOne, isStillWanted: { true }, onChooseEngine: { engineChoices += 1 })))
+    d.perform(.chooseMeetingSummaryEngine, on: meeting.presentationID)
+    #expect(engineChoices == 1 && d.visiblePresentation == nil)
   }
 }

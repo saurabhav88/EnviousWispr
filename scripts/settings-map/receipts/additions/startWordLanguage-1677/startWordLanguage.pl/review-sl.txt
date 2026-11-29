@@ -1,0 +1,6 @@
+{
+  "language": "sl",
+  "title": "poljščina",
+  "words": ["Dyktuj", "poljska sprožilna beseda"],
+  "phrases": ["kje vidim poljsko sprožilno besedo za ločila"]
+}

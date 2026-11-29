@@ -397,6 +397,24 @@ final class MenuBarController: NSObject {
       menu.addItem(.separator())
     }
 
+    // #5047: the persistent overlay card on screen, repeated here so a keyboard-only or VoiceOver
+    // user can answer it; the pill window can never take the keyboard. Header, the card's own
+    // choices, separator. Each choice carries the presentation it was sampled from, and the
+    // director refuses it if that card is no longer the one on screen.
+    if let card = state.overlayCard {
+      menu.addItem(NSMenuItem.sectionHeader(title: card.title))
+      for choice in card.choices {
+        let item = NSMenuItem(
+          title: choice.title, action: #selector(overlayCardChoiceAction(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = OverlayCardChoiceBox(
+          presentation: card.presentation, action: choice.action)
+        item.identifier = MenuBarItemID.overlayCardChoice
+        menu.addItem(item)
+      }
+      menu.addItem(.separator())
+    }
+
     // #1019: prominent "update waiting" item near the top. Disabled (with a
     // "finish dictating" hint) while dictation is active; the coordinator's
     // install path is guarded too, so this is defense-in-depth, not the sole
@@ -810,7 +828,8 @@ final class MenuBarController: NSObject {
     quickAdd: QuickAddMenuState = .nothingSelected,
     quickAddContext: SelectionReader.AcquisitionContext = .init(
       pid: nil, bundleIdentifier: nil, focusedSubrole: nil),
-    lastDictationTarget: NSRunningApplication? = nil
+    lastDictationTarget: NSRunningApplication? = nil,
+    overlayCard: OverlayCardMenu? = nil
   ) -> MenuBarViewState {
     // #1019: read the pending-update state (non-critical only — critical routes
     // to Sparkle's own UX) and the active-dictation guard.
@@ -862,7 +881,8 @@ final class MenuBarController: NSObject {
       meetingItems: actions.meetingMenuFacts().map {
         MeetingsPresentation.menuItems($0, now: Date())
       } ?? [],
-      meetingCapturing: actions.meetingPhase().map { $0 != .idle } ?? false
+      meetingCapturing: actions.meetingPhase().map { $0 != .idle } ?? false,
+      overlayCard: overlayCard
     )
   }
 
@@ -1132,6 +1152,12 @@ final class MenuBarController: NSObject {
   @objc private func installUpdateAction() {
     sparkleUpdateController.updateCoordinator?.installFromMenu()
   }
+
+  /// #5047: a persistent overlay card's choice, answered from the menu.
+  @objc private func overlayCardChoiceAction(_ sender: NSMenuItem) {
+    guard let box = sender.representedObject as? OverlayCardChoiceBox else { return }
+    actions.performOverlayCardAction(box.presentation, box.action)
+  }
 }
 
 // MARK: - NSMenuDelegate
@@ -1234,7 +1260,9 @@ extension MenuBarController: NSMenuDelegate {
           into: currentMenu,
           state: currentViewState(
             quickAdd: quickAdd, quickAddContext: readContext,
-            lastDictationTarget: lastDictationTarget))
+            lastDictationTarget: lastDictationTarget,
+            // #5047: sampled only when the menu opens; icon updates pass nil.
+            overlayCard: actions.overlayCard()))
       }
       updateIcon()
     }
@@ -1295,6 +1323,10 @@ struct MenuBarActions: Sendable {
   var openAIPolishForDownload: @MainActor () -> Void = {}
   /// #4845: resume this exact model's paused download, if it is still the selection and paused.
   var resumePolishDownload: @MainActor (LocalPolishModelID) -> Void = { _ in }
+  /// #5047: the persistent overlay card the host is showing now, as a menu section, or nil.
+  var overlayCard: @MainActor () -> OverlayCardMenu? = { nil }
+  /// #5047: answer that card with one of its choices (the director re-checks both).
+  var performOverlayCardAction: @MainActor (PresentationID, PillAction) -> Void = { _, _ in }
 }
 
 /// #4845 D-F: what the AI polish slot shows for a download.
@@ -1495,6 +1527,19 @@ struct MenuBarViewState: Equatable {
   var meetingItems: [MeetingsPresentation.MenuItem] = []
   /// #3972: a meeting is starting, recording or stopping; read by `iconState`.
   var meetingCapturing: Bool = false
+  /// #5047: the persistent overlay card on screen when the menu opened, or nil. Display only.
+  var overlayCard: OverlayCardMenu? = nil
+}
+
+/// #5047: what a card choice in the menu answers, carried on the item.
+final class OverlayCardChoiceBox: NSObject {
+  let presentation: PresentationID
+  let action: PillAction
+
+  init(presentation: PresentationID, action: PillAction) {
+    self.presentation = presentation
+    self.action = action
+  }
 }
 
 /// One input in the Microphone submenu (#3454): its UID and its Settings dropdown title.
@@ -1510,6 +1555,8 @@ extension MenuBarItemID {
   static let polishDownload = NSUserInterfaceItemIdentifier("menu.polishDownload")
   /// #4845: the separator that closes the AI polish slot; the open-menu tick inserts before it.
   static let polishSlotEnd = NSUserInterfaceItemIdentifier("menu.polishSlotEnd")
+  /// #5047: a persistent overlay card's choice at the top of the menu.
+  static let overlayCardChoice = NSUserInterfaceItemIdentifier("menu.overlayCardChoice")
 }
 
 /// Late binding for the settings change hook, which is installed before the menu bar exists

@@ -23,8 +23,8 @@ struct SyntheticKeyHoldTests {
   @Test(
     "The hold sits between the key-down and key-up posts",
     arguments: [
-      ("Sources/EnviousWisprServices/PasteService.swift", "dispatchCmdV", nil),
-      ("Sources/EnviousWisprPipeline/SyntheticCopyChord.swift", "post", "at"),
+      ("Sources/EnviousWisprServices/PasteService.swift", "dispatchPaste", nil),
+      ("Sources/EnviousWisprPipeline/SyntheticCopyChord.swift", "postBracketed", nil),
     ] as [(String, String, String?)])
   func holdBetweenPosts(path: String, function: String, firstLabel: String?) throws {
     let text = try String(contentsOf: RepoRoot.sourceURL(path), encoding: .utf8)
@@ -39,20 +39,22 @@ struct SyntheticKeyHoldTests {
     // every chord, so it does not count.
     let kinds = body.statements.map { Self.kind(of: $0.item) }
     #expect(kinds.filter { $0 == .hold }.count == 1, "\(function): expected exactly one hold")
+    let md = try #require(kinds.firstIndex(of: .modifierDownPost), "\(function): no modifier-down post")
     let d = try #require(kinds.firstIndex(of: .keyDownPost), "\(function): no key-down post")
+    let mu = try #require(kinds.firstIndex(of: .modifierUpPost), "\(function): no modifier-up post")
     let h = try #require(kinds.firstIndex(of: .hold), "\(function): no direct hold statement")
     let u = try #require(kinds.firstIndex(of: .keyUpPost), "\(function): no key-up post")
-    #expect(d < h && h < u, "\(function): order must be key-down post, hold, key-up post")
-    // The pid chord exposes Command to the target app: release it before the hold so
-    // the app does not retain an unmatched Command-down during the wait (#3978 cloud review).
-    let commandUp = kinds.firstIndex(of: .commandUpPost)
-    #expect(function != "post" || commandUp.map { $0 < h } == true, "\(function): release Command first")
+    #expect(
+      md < d && d < mu && mu < h && h < u,
+      "\(function): order must be modifier-down, key-down, modifier-up, hold, key-up")
   }
 
-  private enum Kind: Equatable { case keyDownPost, hold, keyUpPost, commandUpPost, other }
+  private enum Kind: Equatable {
+    case modifierDownPost, keyDownPost, modifierUpPost, hold, keyUpPost, other
+  }
 
-  /// `keyDown.post…(…)`, `SyntheticKeyHold.beforeRelease()` or `keyUp.post…(…)` as a whole
-  /// statement; anything else is `other`.
+  /// `modifierDown.post…`, `keyDown.post…`, `modifierUp.post…`, `SyntheticKeyHold.beforeRelease()`
+  /// or `keyUp.post…` as a whole statement; anything else is `other`.
   private static func kind(of item: CodeBlockItemSyntax.Item) -> Kind {
     guard let call = item.as(FunctionCallExprSyntax.self),
       let member = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -65,9 +67,10 @@ struct SyntheticKeyHoldTests {
     }
     guard method.hasPrefix("post") else { return .other }
     switch receiver {
+    case "modifierDown": return .modifierDownPost
     case "keyDown": return .keyDownPost
     case "keyUp": return .keyUpPost
-    case "commandUp": return .commandUpPost
+    case "commandUp", "modifierUp": return .modifierUpPost
     default: return .other
     }
   }

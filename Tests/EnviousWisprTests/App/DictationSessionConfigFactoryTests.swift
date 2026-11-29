@@ -342,6 +342,7 @@ struct DictationSessionConfigFactoryTests {
     harness.settings.autoCopyToClipboard = false
     harness.settings.restoreClipboardAfterPaste = true
     harness.settings.keepDictationsOutOfClipboardHistory = true
+    harness.settings.remoteDesktopPasteMode = .controlV
     harness.settings.vadAutoStop = true
     harness.settings.vadSilenceTimeout = 2.5
     harness.settings.vadSensitivity = 0.7
@@ -353,6 +354,7 @@ struct DictationSessionConfigFactoryTests {
     #expect(config.autoCopyToClipboard == false)
     #expect(config.restoreClipboardAfterPaste == true)
     #expect(config.keepDictationsOutOfClipboardHistory == true)
+    #expect(config.remoteDesktopPasteMode == .controlV)
     #expect(config.vadAutoStop == true)
     #expect(config.vadSilenceTimeout == 2.5)
     #expect(config.vadSensitivity == 0.7)

@@ -87,6 +87,7 @@ public final class FillerRemovalStep: TextProcessingStep {
     "sv": ["er"],  // "er" = your (formal) (#2614)
     "sl": ["um"],  // "um" = mind (#2614)
     "hr": ["um"],  // "um" = mind (#2614)
+    "is": ["er", "um"],  // "er" = is / which, "um" = about / around (#2264)
   ]
 
   /// Every token any row protects (#2614). Derived from the table, never listed

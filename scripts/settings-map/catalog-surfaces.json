@@ -233,7 +233,10 @@
    "startWordLanguage.de",
    "startWordLanguage.fr",
    "startWordLanguage.es",
-   "startWordLanguage.it"
+   "startWordLanguage.it",
+   "startWordLanguage.pl",
+   "startWordLanguage.ru",
+   "startWordLanguage.pt"
   ],
   "mac-ctl-unload-model": [
    "unloadModel",
@@ -331,6 +334,9 @@
   ],
   "mac-ctl-keep-out-of-clipboard-history": [
    "keepOutOfClipboardHistory"
+  ],
+  "mac-ctl-remote-desktop-paste": [
+   "remoteDesktopPaste"
   ],
   "mac-ctl-smart-insertion": [
    "smartInsertion"
@@ -1000,6 +1006,11 @@
    "kind": "control",
    "parent": "mac-sec-mic-input",
    "label": "Warn when the microphone is silent"
+  },
+  "mac-ctl-remote-desktop-paste": {
+   "kind": "control",
+   "parent": "mac-sec-clipboard",
+   "label": "Remote desktop paste: Off (copy only) / Ctrl+V (Windows / Linux) / Cmd+V (Mac)"
   }
  }
 }

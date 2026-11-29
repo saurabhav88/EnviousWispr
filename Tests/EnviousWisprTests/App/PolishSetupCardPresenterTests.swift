@@ -33,6 +33,7 @@ struct PolishSetupCardPresenterTests {
     private(set) var currentReceipt: PillReceipt?
     private var onFinish: (() -> Void)?
     private var onNotNow: (() -> Void)?
+    private var onChooseModel: (() -> Void)?
     private var heldResult: ((PillPresentationResult) -> Void)?
     private var heldReceipt: PillReceipt?
     /// The last request's own result callback, kept so a test can make the host answer twice.
@@ -42,12 +43,14 @@ struct PolishSetupCardPresenterTests {
     var featureSlotIsAvailable: Bool { slotIsFree }
 
     func present(_ request: PillRequest) -> PillReceipt? {
-      guard case .polishSetupCard(let model, let finish, let notNow) = request else { return nil }
+      guard case .polishSetupCard(let model, let finish, let notNow, let chooseModel) = request
+      else { return nil }
       requests += 1
       guard slotIsFree else { return nil }
       shownModels.append(model)
       onFinish = finish
       onNotNow = notNow
+      onChooseModel = chooseModel
       let receipt = PillReceipt(presentationID: PresentationID())
       currentReceipt = receipt
       slotIsFree = false
@@ -111,6 +114,7 @@ struct PolishSetupCardPresenterTests {
 
     func pressFinish() { onFinish?() }
     func pressNotNow() { onNotNow?() }
+    func pressChooseModel() { onChooseModel?() }
 
     /// Something else (a recording, a warning) took the slot; the callbacks survive so a stale
     /// press can be fired.
@@ -135,13 +139,16 @@ struct PolishSetupCardPresenterTests {
     var egOneHealth: EGOneHealth = .green { didSet { onTransition?() } }
     /// #4353: the cloud model the facts judge; nil keeps every older case's facts unchanged.
     var selectedCloudModel: String? { didSet { onTransition?() } }
+    /// #1454: what the stored Apple Intelligence report says.
+    var appleStatus: AIAvailabilityStatus? = .available { didSet { onTransition?() } }
+    var appleReasons: [AIFailureReason] = [] { didSet { onTransition?() } }
     @ObservationIgnored var onTransition: (() -> Void)?
 
     var inputs: PolishSetupInputs {
       var facts = PolishSetupFacts(
         egOneInstall: egOneInstall, egOneHealth: egOneHealth,
         s1MiniInstall: .installed(version: "1"), s1MiniHealth: .green,
-        appleStatus: .available, appleFailureReasons: [], appleIsChecking: false,
+        appleStatus: appleStatus, appleFailureReasons: appleReasons, appleIsChecking: false,
         validationProvider: nil, cloudValidation: .idle,
         credentialRevisions: [.openAI: 1], cloudVerdicts: [:],
         openAIKeySaved: openAIKeySaved, geminiKeySaved: true, claudeKeySaved: true,
@@ -158,6 +165,7 @@ struct PolishSetupCardPresenterTests {
   final class Log {
     var rows: [PolishSetupPromptEvent] = []
     var opened = 0
+    var openedSettings = 0
     /// #4353: what each open asked for: true opens dictation's model menu too.
     var openedModelMenu: [Bool] = []
   }
@@ -170,7 +178,10 @@ struct PolishSetupCardPresenterTests {
     let log: Log
   }
 
-  private static func fixture(keySaved: Bool? = false) -> Fixture {
+  private static func fixture(
+    keySaved: Bool? = false,
+    osMajor: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+  ) -> Fixture {
     let world = World()
     world.openAIKeySaved = keySaved
     let overlay = Overlay()
@@ -183,7 +194,7 @@ struct PolishSetupCardPresenterTests {
       overlay: overlay, monitor: monitor, openAIPolish: {
         log.opened += 1
         log.openedModelMenu.append($0)
-      }, log: { _ in })
+      }, openSystemSettings: { log.openedSettings += 1 }, osMajor: osMajor, log: { _ in })
     monitor.onEpisodeChange = { [weak card] in card?.reconcile() }
     world.onTransition = { [weak monitor] in monitor?.configurationOrEligibilityChanged() }
     monitor.start()
@@ -233,7 +244,7 @@ struct PolishSetupCardPresenterTests {
     #expect(fx.overlay.requests == 1)
   }
 
-  @Test("polished, short, off, cancelled, unconfirmed or Apple takes never raise the card")
+  @Test("polished, short, off, cancelled or unconfirmed takes never raise the card")
   func excludedOutcomes() {
     let fx = Self.fixture()
     defer { fx.monitor.stop() }
@@ -508,6 +519,134 @@ struct PolishSetupCardPresenterTests {
       fx.overlay.releaseDeferredResult()
       #expect(fx.log.rows.filter { $0.action == .shown }.count == (pendingCard ? 0 : 1))
     }
+  }
+
+  // MARK: - #1454: Apple Intelligence
+
+  private static let appleSetup = PolishSetupConfiguration(
+    provider: .appleIntelligence, model: "apple", credentialRevision: nil)
+
+  /// Apple Intelligence chosen, the stored report saying `reasons`, on a Mac of `osMajor`.
+  private static func appleFixture(
+    _ reasons: [AIFailureReason], osMajor: Int
+  ) -> Fixture {
+    let fx = fixture(osMajor: osMajor)
+    fx.world.configuration = appleSetup
+    fx.world.appleStatus = .unavailable
+    fx.world.appleReasons = reasons
+    return fx
+  }
+
+  @discardableResult
+  private static func concludeApple(
+    _ fx: Fixture, evidence: PolishSetupEvidence = .appleUnavailable,
+    tag: PolishSetupProblemTag? = .appleUnavailable
+  ) -> UUID {
+    conclude(
+      fx, result: evidence == .appleModelNotReady ? .failed : .skippedSilently,
+      evidence: evidence, tag: tag)
+  }
+
+  @Test("#1454: each Apple reason shows its own title, line and buttons")
+  func appleCardWordsPerReason() throws {
+    let cases:
+      [(String, [AIFailureReason], Int, PolishSetupEvidence, PolishSetupProblemTag, String, String,
+        String, String?)] = [
+        (
+          "26 off", [.appleIntelligenceDisabled], 26, .appleUnavailable, .appleUnavailable,
+          "Apple Intelligence is turned off",
+          "At the last check, Apple Intelligence was turned off. Turn it on in System Settings, or pick another model.",
+          "Open System Settings", "Pick another model"
+        ),
+        (
+          "27 off", [.appleIntelligenceDisabled], 27, .appleUnavailable, .appleUnavailable,
+          "Apple Intelligence wasn't enabled", "Pick another model to keep using AI polish.",
+          "Pick another model", nil
+        ),
+        (
+          "old macOS", [.unsupportedOS], 15, .appleUnavailable, .appleUnavailable,
+          "Apple Intelligence needs macOS 26 or later",
+          "Pick another model to keep using AI polish.", "Pick another model", nil
+        ),
+        (
+          "ineligible", [.deviceNotEligible], 26, .appleUnavailable, .appleUnavailable,
+          "Apple Intelligence isn't available on this Mac",
+          "Pick another model to keep using AI polish.", "Pick another model", nil
+        ),
+        (
+          "not ready", [.modelNotReady], 27, .appleModelNotReady, .appleModelNotReady,
+          "Apple Intelligence isn't ready yet",
+          "It may still be getting ready. You can pick another model.", "Pick another model", nil
+        ),
+      ]
+    for (label, reasons, os, evidence, tag, title, line, primary, secondary) in cases {
+      let fx = Self.appleFixture(reasons, osMajor: os)
+      defer { fx.monitor.stop() }
+      Self.concludeApple(fx, evidence: evidence, tag: tag)
+      let model = try #require(fx.overlay.shownModels.first, "\(label)")
+      #expect(model.title == title, "\(label)")
+      #expect(model.line == line, "\(label)")
+      #expect(model.primaryLabel == primary, "\(label)")
+      #expect(model.secondaryLabel == secondary, "\(label)")
+      #expect(model.dismissLabel == "Not now", "\(label)")
+      #expect(model.line.contains("Pasted") == false, "\(label)")
+    }
+    // macOS 27 never says "turn it on".
+    let on27 = PolishSetupCardModel(
+      problem: .appleUnavailable(.appleIntelligenceDisabled), osMajor: 27)
+    #expect(on27.line.localizedCaseInsensitiveContains("turn it on") == false)
+  }
+
+  @Test("#1454: macOS 26 switched off routes each button once, and reports what was pressed")
+  func appleCardActions() {
+    let primary = Self.appleFixture([.appleIntelligenceDisabled], osMajor: 26)
+    defer { primary.monitor.stop() }
+    let take = Self.concludeApple(primary)
+    primary.overlay.pressFinish()
+    primary.overlay.pressFinish()
+    #expect(primary.log.openedSettings == 1)
+    #expect(primary.log.opened == 0)
+    #expect(primary.log.rows.last?.action == .openSystemSettings)
+    #expect(primary.log.rows.last?.takeID == take)
+
+    let secondary = Self.appleFixture([.appleIntelligenceDisabled], osMajor: 26)
+    defer { secondary.monitor.stop() }
+    Self.concludeApple(secondary)
+    secondary.overlay.pressChooseModel()
+    secondary.overlay.pressChooseModel()
+    #expect(secondary.log.opened == 1)
+    #expect(secondary.log.openedModelMenu == [false])
+    #expect(secondary.log.openedSettings == 0)
+    #expect(secondary.log.rows.last?.action == .chooseEngine)
+
+    // macOS 27: the primary itself picks another model; there is no secondary to press.
+    let on27 = Self.appleFixture([.appleIntelligenceDisabled], osMajor: 27)
+    defer { on27.monitor.stop() }
+    Self.concludeApple(on27)
+    on27.overlay.pressFinish()
+    #expect(on27.log.opened == 1)
+    #expect(on27.log.openedSettings == 0)
+    #expect(on27.log.rows.last?.action == .chooseEngine)
+  }
+
+  @Test("#1454: Not now on an Apple card spends the episode; a later Apple miss shows nothing")
+  func appleCardOncePerEpisode() {
+    let fx = Self.appleFixture([.unsupportedOS], osMajor: 15)
+    defer { fx.monitor.stop() }
+    Self.concludeApple(fx)
+    fx.overlay.pressNotNow()
+    #expect(fx.log.rows.last?.action == .notNow)
+    Self.concludeApple(fx)
+    #expect(fx.overlay.requests == 1)
+  }
+
+  @Test("#1454: the take's tag must match the stored Apple reason at offer time")
+  func appleTagMismatchRaisesNothing() {
+    let fx = Self.appleFixture([.modelNotReady], osMajor: 27)
+    defer { fx.monitor.stop() }
+    // The take was confirmed as unavailable, but the report now says not ready.
+    Self.concludeApple(fx, evidence: .appleUnavailable, tag: .appleUnavailable)
+    #expect(fx.overlay.requests == 0)
   }
 
   @Test("the card reads the approved words")
@@ -811,7 +950,8 @@ struct PolishSetupCardOverlayTests {
     let monitor = PolishSetupMonitor(
       readInputs: { world.inputs }, reportPrompt: { rows.actions.append($0.action) })
     let card = PolishSetupCardPresenter(
-      overlay: overlay, monitor: monitor, openAIPolish: { _ in }, log: { _ in })
+      overlay: overlay, monitor: monitor, openAIPolish: { _ in }, openSystemSettings: {},
+      log: { _ in })
     monitor.onEpisodeChange = { [weak card] in card?.reconcile() }
     monitor.start()
     return Fixture(
@@ -856,8 +996,8 @@ struct PolishSetupCardOverlayTests {
     }
     #expect(model == PolishSetupCardModel(outsideStop: stop, variant: .first))
     #expect(
-      PillCatalog.announcement(for: .polishSetupCard(model)) == .medium(model.announcement),
-      "VoiceOver reads the notice's own title and words")
+      PillCatalog.announcement(for: .polishSetupCard(model)) == .medium(model.announcement + " Its choices are also in the EnviousWispr menu bar menu."),
+      "VoiceOver reads the notice's own title and words, then where its choices are (#5047)")
     try fx.host.sendCurrentUserActionThroughRoot(.dismissPolishSetup)
     #expect(fx.overlay.renderModel.state.presentation == nil)
     #expect(fx.rows() == [.shown, .ok])

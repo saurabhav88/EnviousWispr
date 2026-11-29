@@ -32,6 +32,8 @@ enum PillCatalogRequest: Equatable, Sendable {
   case hidden
   case processing(phase: ProcessingPhase)
   case clipboardFallback
+  case remoteClipboardFallback
+  case screenSharingClipboardNotice(verifiedOff: Bool)
   case accessibilityToast
   case warning(reason: RecordingWarningReason)
   case error(reason: TerminalNoticeReason)
@@ -62,6 +64,8 @@ enum PillCatalogRequest: Equatable, Sendable {
   /// #3438: the AI polish setup card. A feature route with no pipeline intent, announced by the
   /// catalog directly (medium, like the Bluetooth card).
   case polishSetupCard(PolishSetupCardModel)
+  /// #5073: the remote desktop paste discovery card. Feature route, announced directly (medium).
+  case remoteDesktopDiscovery(RemoteDesktopDiscoveryCardModel)
   /// #3546 A3: the Parakeet Ultra upgrade pills. A feature route with no pipeline intent,
   /// announced by the catalog directly (medium).
   case parakeetUpgrade(ParakeetUpgradePillModel)
@@ -164,10 +168,13 @@ enum PillCatalog {
       return .medium(CorrectionLearnedPillCopy.saveError(error))
     }
     if case .polishSetupCard(let model) = request {
+      return .medium("\(model.announcement) \(OverlayCardMenu.menuHint)")
+    }
+    if case .remoteDesktopDiscovery(let model) = request {
       return .medium(model.announcement)
     }
     if case .meetingSummaryLimit(let provider) = request {
-      return .medium(MeetingSummaryLimitCopy.cardAnnouncement(provider))
+      return .medium("\(MeetingSummaryLimitCopy.cardAnnouncement(provider)) \(OverlayCardMenu.menuHint)")
     }
     if case .parakeetUpgrade(let model) = request {
       return .medium(DictationNarrator.parakeetUpgradeAnnouncement(for: model.phase))
@@ -196,12 +203,15 @@ enum PillCatalog {
   static func announcement(for intent: OverlayIntent) -> OverlayAnnouncement {
     let text = DictationNarrator.announcement(for: intent)
     switch intent {
-    case .recording, .clipboardFallback, .accessibilityToast, .error, .advisory,
-      .interruption, .engineReady, .recoverySucceeded, .recoveringLastRecording:
+    case .recording, .clipboardFallback, .remoteClipboardFallback, .screenSharingClipboardNotice,
+      .accessibilityToast, .error,
+      .advisory, .interruption, .engineReady, .recoverySucceeded, .recoveringLastRecording:
       return .high(text)
-    case .hidden, .processing, .warning, .passiveChip, .cachingModel,
-      .bluetoothAwareness, .escapeRecovery:
+    case .hidden, .processing, .warning, .passiveChip, .cachingModel, .escapeRecovery:
       return .medium(text)
+    case .bluetoothAwareness:
+      // #5047: a persistent card also tells VoiceOver where its choices are.
+      return .medium("\(text) \(OverlayCardMenu.menuHint)")
     }
   }
 
@@ -238,6 +248,20 @@ enum PillCatalog {
         // Routes through the same `PolishingOverlayView` path, so also measured.
         id: id, kind: .processing, text: DictationNarrator.clipboardFallbackText, width: .measured,
         expiry: .after(seconds: 2.5))
+
+    case .remoteClipboardFallback:
+      return notice(
+        id: id, kind: .processing, text: DictationNarrator.remoteCopiedText, width: .measured,
+        expiry: .after(seconds: 2.5))
+
+    case .screenSharingClipboardNotice(let verifiedOff):
+      // #1070: multiline advisory notification so the actionable Screen Sharing instruction wraps
+      // cleanly inside NotificationOverlayView.
+      return notice(
+        id: id, kind: .notification,
+        text: DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: verifiedOff),
+        width: .fixed(messageWidth), expiry: .after(seconds: 4.0),
+        severity: .advisory, isMultiline: true)
 
     case .accessibilityToast:
       return notice(
@@ -414,6 +438,13 @@ enum PillCatalog {
         id: id, content: .polishSetupCard(model), expiry: .untilReplaced,
         requestedWidth: .fixed(320))
 
+    case .remoteDesktopDiscovery(let model):
+      // #5073/#5087: 320pt card chrome; auto-dismisses after 3s (hover pauses/restarts dwell).
+      return PillDefinition(
+        id: id, content: .remoteDesktopDiscovery(model),
+        expiry: .after(seconds: 3, hover: .restartFull),
+        requestedWidth: .fixed(320))
+
     case .parakeetUpgrade(let model):
       // #3546 A3: the cold-start pill's shape (title and subtitle; #3912 wraps it at
       // `messageWidth` with a content height, where it was 300 x 56). Downloading
@@ -567,6 +598,9 @@ extension PillCatalogRequest {
     case .hidden: return .hidden
     case .processing(let phase): return .processing(phase: phase)
     case .clipboardFallback: return .clipboardFallback
+    case .remoteClipboardFallback: return .remoteClipboardFallback
+    case .screenSharingClipboardNotice(let verifiedOff):
+      return .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: return .accessibilityToast
     case .warning(let reason): return .warning(reason: reason)
     case .error(let reason): return .error(reason: reason)
@@ -580,8 +614,8 @@ extension PillCatalogRequest {
     case .recoverySucceeded: return .recoverySucceeded
     case .bluetoothAwareness: return .bluetoothAwareness
     case .escapeRecovery(let transcriptID): return .escapeRecovery(transcriptID: transcriptID)
-    case .importStatus, .meetingSummaryLimit, .correctionLearned, .correctionLearnedSaveError, .polishSetupCard,
-      .parakeetUpgrade, .polishDownloadComplete:
+    case .importStatus, .meetingSummaryLimit, .correctionLearned, .correctionLearnedSaveError,
+      .polishSetupCard, .remoteDesktopDiscovery, .parakeetUpgrade, .polishDownloadComplete:
       return nil
     }
   }
@@ -603,6 +637,9 @@ extension PillCatalogRequest {
     case .hidden: self = .hidden
     case .processing(let phase): self = .processing(phase: phase)
     case .clipboardFallback: self = .clipboardFallback
+    case .remoteClipboardFallback: self = .remoteClipboardFallback
+    case .screenSharingClipboardNotice(let verifiedOff):
+      self = .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: self = .accessibilityToast
     case .warning(let reason): self = .warning(reason: reason)
     case .error(let reason): self = .error(reason: reason)

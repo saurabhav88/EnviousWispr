@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-336 nodes, 307 searchable, 9824 vocabulary blocks.
+340 nodes, 311 searchable, 9952 vocabulary blocks.
 
-Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21ba40d3e504`, uiCatalogSHA256 `67fdcb527189472d23451ab47d14935643706e92ea1d841c64cdecd40bce971f`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `be8c74f8bb8765c6c8625fa7f9c2ff2e84ebe08aae4fd1ca66ee38af808ee608`
+Fingerprints: mapSHA256 `f8647c53ea5780a5b419ac2aba387a4f47094027083372230f9c604c066ac6fc`, uiCatalogSHA256 `562a2fc6003625b1b22888f698d5b8481642685bfbd428dd68b5821d0f288f5e`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `ca495f0dc771bc39aaacb790d7ba35e107ea61d2c3f4b8683389c13bd2916aed`
 
 ## Structure
 
@@ -165,6 +165,9 @@ Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21b
             - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-fr) `startWordLanguage.fr` (choice)
             - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-es) `startWordLanguage.es` (choice)
             - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-it) `startWordLanguage.it` (choice)
+            - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-pl) `startWordLanguage.pl` (choice)
+            - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-ru) `startWordLanguage.ru` (choice)
+            - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-pt) `startWordLanguage.pt` (choice)
           - [Start word for / Startwort für / Palabra de inicio para / Mot de début pour](#node-startWordField) `startWordField` (setting)
             - [Save word / Wort sichern / Guardar palabra / Enregistrer le mot](#node-startWord-save) `startWord.save` (action)
             - [Reset / Zurücksetzen / Restablecer / Réinitialiser](#node-startWord-reset) `startWord.reset` (action)
@@ -256,6 +259,7 @@ Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21b
         - [Auto-copy to clipboard / Automatisch in die Zwischenablage kopieren / Copiar automáticamente al portapapeles / Copier automatiquement dans le presse-papiers](#node-autoCopyToClipboard) `autoCopyToClipboard` (setting)
         - [Restore clipboard after paste / Zwischenablage nach dem Einfügen wiederherstellen / Restaurar el portapapeles después de pegar / Restaurer le presse-papiers après le collage](#node-restoreClipboard) `restoreClipboard` (setting)
         - [Hide dictations from clipboard manager apps / Diktate vor Zwischenablage-Managern verbergen / Ocultar los dictados a las apps de gestión del portapapeles / Masquer les dictées aux gestionnaires de presse-papiers](#node-keepOutOfClipboardHistory) `keepOutOfClipboardHistory` (setting)
+        - [Remote desktop paste / Einfügen im Remote-Desktop / Pegado en escritorio remoto / Collage sur bureau à distance](#node-remoteDesktopPaste) `remoteDesktopPaste` (setting)
         - [Smart insertion / Intelligentes Einfügen / Inserción inteligente / Insertion intelligente](#node-smartInsertion) `smartInsertion` (setting)
       - [Quick Add / Schnell hinzufügen / Añadir rápidamente / Ajout rapide](#node-section-quickAddClipboard) `section.quickAddClipboard` (section)
         - [Read selections through the clipboard / Auswahl über die Zwischenablage lesen / Leer las selecciones mediante el portapapeles / Lire les sélections via le presse-papiers](#node-quickAddClipboardFallback) `quickAddClipboardFallback` (setting)
@@ -2515,6 +2519,30 @@ Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21b
 | Search (de) | words: Raycast, Maccy, Zwischenablageverlauf, Clipboard-Manager, Clipboard-Historie<br>phrases: Diktate nicht im Zwischenablageverlauf speichern; Maccy soll Diktate nicht speichern |
 | Search (es) | words: Raycast, Maccy, historial del portapapeles, ocultar los dictados a los gestores del portapapeles<br>phrases: no guardar dictados en el historial del portapapeles; ocultar mis dictados a Maccy |
 | Search (fr) | words: Raycast, Maccy, historique du presse-papiers<br>phrases: ne pas enregistrer mes dictées dans l’historique de Raycast; masquer mes dictées à Maccy |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-remoteDesktopPaste"></a>
+
+### Remote desktop paste / Einfügen im Remote-Desktop / Pegado en escritorio remoto / Collage sur bureau à distance (`remoteDesktopPaste`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.clipboard`](#node-section-clipboard) |
+| Title source | catalog key `Remote desktop paste` |
+| Description | Paste into virtual machines and remote desktops. / In virtuelle Maschinen und Remote-Desktops einfügen. / Pega en máquinas virtuales y escritorios remotos. / Coller dans des machines virtuelles et bureaux à distance. |
+| Description source | catalog key `Paste into virtual machines and remote desktops.` |
+| Destination | `dictation` › `clipboard` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`remoteDesktopPaste`](#node-remoteDesktopPaste) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: virtual machine, VM, remote session, RDP, UTM, Citrix<br>phrases: paste what I dictate into a remote session; how do I paste dictated text into a virtual machine; use Ctrl+V to paste my dictation in a Windows remote session |
+| Search (de) | words: virtuelle Maschine, VM, Remotedesktop<br>phrases: wie kannst du dein Diktat auf einem entfernten Rechner einfügen; wie kannst du dein Diktat in einer virtuellen Maschine einfügen |
+| Search (es) | words: máquina virtual, sesión remota<br>phrases: cómo pegar lo que dictas en una sesión de escritorio remoto; pegar mi dictado en una máquina virtual |
+| Search (fr) | words: machine virtuelle, session distante<br>phrases: coller votre dictée dans une session de bureau à distance; comment coller du texte dicté dans une machine virtuelle |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-smartInsertion"></a>
@@ -6190,6 +6218,75 @@ Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21b
 | Search (de) | phrases: wähle Italienisch für das Startwort vor Satzzeichen; zeig mir das Auslösewort für italienische Satzzeichen |
 | Search (es) | words: activador italiano, prefijo italiano<br>phrases: ver la palabra de activación de puntuación en italiano |
 | Search (fr) | words: déclencheur italien, préfixe italien<br>phrases: afficher le mot déclencheur de ponctuation pour l’italien |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-startWordLanguage-pl"></a>
+
+### (named at runtime by `startWordLanguage`) (`startWordLanguage.pl`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`startWordLanguage`](#node-startWordLanguage) |
+| Title source | resolver `startWordLanguage` in [SettingsMap.title(of:)](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift) |
+| Description | composed at display time from live state (not exported) |
+| Destination | `dictation` › `engine` |
+| Dictionary tab | none |
+| Shown when | `spokenPunctuationOn` |
+| Arrival target | [`spokenPunctuation`](#node-spokenPunctuation) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: dyktuj<br>phrases: show the Polish start word for spoken punctuation |
+| Search (de) | words: Dyktuj<br>phrases: zeig mir das polnische Startwort für Satzzeichen; wie lautet das Startwort für Satzzeichen auf Polnisch |
+| Search (es) | words: dyktuj, activador polaco<br>phrases: ver la palabra que digo antes de los comandos de puntuación en polaco |
+| Search (fr) | words: Dyktuj, déclencheur polonais<br>phrases: afficher le mot déclencheur de ponctuation pour le polonais |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-startWordLanguage-ru"></a>
+
+### (named at runtime by `startWordLanguage`) (`startWordLanguage.ru`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`startWordLanguage`](#node-startWordLanguage) |
+| Title source | resolver `startWordLanguage` in [SettingsMap.title(of:)](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift) |
+| Description | composed at display time from live state (not exported) |
+| Destination | `dictation` › `engine` |
+| Dictionary tab | none |
+| Shown when | `spokenPunctuationOn` |
+| Arrival target | [`spokenPunctuation`](#node-spokenPunctuation) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: Russian start word for punctuation; what word do I say in Russian before a punctuation command |
+| Search (de) | words: Вставить<br>phrases: zeig mir das russische Startwort für Satzzeichen; Startwort auf Russisch |
+| Search (es) | phrases: palabra de inicio para la puntuación en ruso; qué palabra decir antes de un comando de puntuación en ruso |
+| Search (fr) | words: déclencheur russe<br>phrases: quel mot dire avant une commande de ponctuation en russe; afficher le mot déclencheur de la ponctuation en russe |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-startWordLanguage-pt"></a>
+
+### (named at runtime by `startWordLanguage`) (`startWordLanguage.pt`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`startWordLanguage`](#node-startWordLanguage) |
+| Title source | resolver `startWordLanguage` in [SettingsMap.title(of:)](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift) |
+| Description | composed at display time from live state (not exported) |
+| Destination | `dictation` › `engine` |
+| Dictionary tab | none |
+| Shown when | `spokenPunctuationOn` |
+| Arrival target | [`spokenPunctuation`](#node-spokenPunctuation) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: Escreva<br>phrases: show the Portuguese start word for spoken punctuation; change the Portuguese start word for spoken punctuation |
+| Search (de) | words: Escreva<br>phrases: zeig mir das portugiesische Startwort für Satzzeichen; ändere das portugiesische Startwort für Satzzeichen |
+| Search (es) | words: prefijo de puntuación en portugués, escreva<br>phrases: cambiar la palabra que digo antes de un signo de puntuación en portugués |
+| Search (fr) | words: déclencheur portugais, préfixe portugais, Escreva<br>phrases: voir le mot à dire avant un signe de ponctuation en portugais; changer le mot déclencheur de la ponctuation en portugais |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingLiveWords-apple"></a>

@@ -28,8 +28,9 @@ struct MeetingSummaryNavigationTests {
   func limitHighlightsEngineChoice() throws {
     let navigation = NavigationCoordinator()
     MeetingSummarySettingsLink.highlightChoice(navigation)
-    let id = try #require(navigation.pendingReveal)
+    let id = try #require(navigation.pendingExternalReveal)
     #expect(id == .meetingSummaryEngineChange)
+    #expect(navigation.pendingReveal == nil)
     #expect(navigation.pendingModelMenu == nil)
     let request = try #require(SettingsSearchRequest(entryID: id.rawValue))
     #expect(request.target == .meetingSummaryEngineChange)

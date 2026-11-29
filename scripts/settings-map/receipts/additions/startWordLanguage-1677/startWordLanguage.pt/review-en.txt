@@ -1,0 +1,8 @@
+{
+  "language": "en",
+  "words": ["Escreva"],
+  "phrases": [
+    "show the Portuguese start word for spoken punctuation",
+    "change the Portuguese start word for spoken punctuation"
+  ]
+}

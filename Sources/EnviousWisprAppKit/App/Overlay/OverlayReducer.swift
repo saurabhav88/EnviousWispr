@@ -34,6 +34,8 @@ enum OverlayEvent: Equatable {
   /// #3438: the AI polish setup card. A feature with the Bluetooth card's admission: idle
   /// pipeline, free slot, persists until replaced.
   case polishSetupCard(PolishSetupCardModel)
+  /// #5073: the remote desktop paste discovery card. Same admission as `polishSetupCard`.
+  case remoteDesktopDiscovery(RemoteDesktopDiscoveryCardModel)
   /// #3546 A3: a Parakeet Ultra upgrade pill. Idle pipeline only, and the slot empty or
   /// already holding an upgrade pill (which it replaces).
   case parakeetUpgrade(ParakeetUpgradePillModel)
@@ -77,7 +79,7 @@ enum OverlayEvent: Equatable {
   case correctionLearnedSaveError(LearnedCorrectionSaveError)
   /// #3106 PR B: the late clipboard-fallback notice for a take whose paste went nowhere. Admitted
   /// ONLY on an idle pipeline with an EMPTY slot; it never replaces anything.
-  case retainedClipboardFallback(takeID: String)
+  case retainedClipboardFallback(takeID: String, reason: ClipboardFallbackReason = .standard)
 }
 
 /// What the director should do to the single armed expiry.
@@ -222,13 +224,22 @@ struct OverlayState: Equatable {
   var featureSlotIsAvailable: Bool {
     guard pipelineIntent == .hidden else { return false }
     switch current?.content {
-    case .bluetoothAwareness, .languageChip, .polishSetupCard: return false
+    case .bluetoothAwareness, .languageChip, .polishSetupCard, .remoteDesktopDiscovery:
+      return false
     // #996 auto-learn: the Undo pill's own route may replace it (another
     // learned pill or the save-error notice); no other feature may. It leaves
     // on its own dwell, an Undo, or the pipeline.
     case .correctionLearned: return false
     default: return true
     }
+  }
+
+  /// #5073: the remote desktop discovery card may take an idle feature slot OR replace the
+  /// completing take's `.processing` pill in a single reducer transition, preserving the user's
+  /// dragged pill placement without bypassing slot protection for other occupants.
+  var canAdmitRemoteDesktopDiscovery: Bool {
+    if case .processing = pipelineIntent { return true }
+    return featureSlotIsAvailable
   }
 
   /// How many times the SLOT has changed hands (#2375 C3a).
@@ -301,6 +312,8 @@ struct OverlayReducer {
       return reduceBluetoothAwareness()
     case .polishSetupCard(let model):
       return reducePolishSetupCard(model)
+    case .remoteDesktopDiscovery(let model):
+      return reduceRemoteDesktopDiscovery(model)
     case .parakeetUpgrade(let model):
       return reduceParakeetUpgrade(model)
     case .parakeetUpgradeProgress(let fraction):
@@ -331,8 +344,8 @@ struct OverlayReducer {
       return reduceCorrectionLearnedClose(pillID: pillID)
     case .correctionLearnedSaveError(let error):
       return reduceCorrectionLearnedSaveError(error)
-    case .retainedClipboardFallback(let takeID):
-      return reduceRetainedClipboardFallback(takeID: takeID)
+    case .retainedClipboardFallback(let takeID, let reason):
+      return reduceRetainedClipboardFallback(takeID: takeID, reason: reason)
     }
   }
 
@@ -697,6 +710,23 @@ struct OverlayReducer {
     return admitEntry(PillCatalog.entry(for: .polishSetupCard(model), id: makeID()))
   }
 
+  /// #5073: replaces `.processing` or takes an idle feature slot in a single transition,
+  /// returning `pipelineIntent` to `.hidden` while preserving slot protection for other occupants.
+  private mutating func reduceRemoteDesktopDiscovery(
+    _ model: RemoteDesktopDiscoveryCardModel
+  ) -> OverlayPlan {
+    guard state.canAdmitRemoteDesktopDiscovery else { return .noChange }
+    let entry = PillCatalog.entry(for: .remoteDesktopDiscovery(model), id: makeID())
+    guard let definition = entry.definition else {
+      assertionFailure("a feature request resolved to no definition")
+      return .noChange
+    }
+    state.set(current: definition, pipelineIntent: .hidden, isHovered: false)
+    return OverlayPlan(
+      presentation: definition, didChange: true, expiryCommand: Self.command(for: definition),
+      announcement: entry.announcement)
+  }
+
   /// #3546 A3: an upgrade pill never displaces any other presentation, including the notices
   /// `featureSlotIsAvailable` lets a feature replace (a retained-clipboard notice holds the
   /// user's text); it may replace an upgrade pill (downloading, then installing, then ready).
@@ -895,9 +925,26 @@ struct OverlayReducer {
   /// would let this replace a notice or the Escape Recovery offer, and a notice about an older
   /// paste must never displace anything. The copy, width, dwell and sentence are the catalog's
   /// clipboard-fallback entry, unchanged; only the content case differs.
-  private mutating func reduceRetainedClipboardFallback(takeID: String) -> OverlayPlan {
-    guard state.pipelineIntent == .hidden, state.current == nil else { return .noChange }
-    let entry = PillCatalog.entry(for: .clipboardFallback, id: makeID())
+  private mutating func reduceRetainedClipboardFallback(
+    takeID: String, reason: ClipboardFallbackReason
+  ) -> OverlayPlan {
+    guard reason != .suppressedByNewerWrite,
+      state.pipelineIntent == .hidden, state.current == nil
+    else { return .noChange }
+    let catalogRequest: PillCatalogRequest
+    switch reason {
+    case .standard:
+      catalogRequest = .clipboardFallback
+    case .remoteCopied:
+      catalogRequest = .remoteClipboardFallback
+    case .screenSharingClipboardOff:
+      catalogRequest = .screenSharingClipboardNotice(verifiedOff: true)
+    case .screenSharingClipboardUnreadable:
+      catalogRequest = .screenSharingClipboardNotice(verifiedOff: false)
+    case .suppressedByNewerWrite:
+      return .noChange
+    }
+    let entry = PillCatalog.entry(for: catalogRequest, id: makeID())
     guard let base = entry.definition, case .notice(let notice) = base.content else {
       assertionFailure("the clipboard fallback resolved to no notice")
       return .noChange
@@ -1146,9 +1193,12 @@ struct OverlayReducer {
       break
     case .recording:
       effects.append(.recordingStateChanged(false))
-    case .notice, .meetingSummaryLimit, .bluetoothAwareness, .polishSetupCard, .parakeetUpgrade,
+    case .notice, .meetingSummaryLimit, .bluetoothAwareness, .polishSetupCard,
+      .parakeetUpgrade,
       .polishDownloadComplete, .correctionLearnedSaveError, .retainedClipboardFallback:
       break
+    case .remoteDesktopDiscovery:
+      effects.append(.remoteDesktopDiscoveryExpired(presentation: current.id))
     case .correctionLearned(let shown):
       // #996 auto-learn: only an unanswered offer owes an end report; a result
       // phase timing out had nothing left to offer.
@@ -1193,9 +1243,11 @@ struct OverlayReducer {
     -> PillDefinition?
   {
     switch intent {
-    case .hidden, .processing, .clipboardFallback, .accessibilityToast, .warning,
-      .error, .advisory, .interruption, .passiveChip, .cachingModel, .engineReady,
-      .recoveringLastRecording, .recoverySucceeded, .bluetoothAwareness, .escapeRecovery:
+    case .hidden, .processing, .clipboardFallback, .remoteClipboardFallback,
+      .screenSharingClipboardNotice,
+      .accessibilityToast, .warning, .error, .advisory, .interruption, .passiveChip, .cachingModel,
+      .engineReady, .recoveringLastRecording, .recoverySucceeded, .bluetoothAwareness,
+      .escapeRecovery:
       guard var request = PillCatalogRequest(nonRecording: intent) else {
         // Unreachable: the initialiser refuses `.recording` only, and that arm
         // returns above without reaching here.

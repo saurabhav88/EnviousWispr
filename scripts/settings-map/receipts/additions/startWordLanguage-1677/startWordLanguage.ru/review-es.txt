@@ -1,0 +1,9 @@
+{
+  "language": "es",
+  "title": "ruso",
+  "words": [],
+  "phrases": [
+    "palabra de inicio para la puntuación en ruso",
+    "qué palabra decir antes de un comando de puntuación en ruso"
+  ]
+}

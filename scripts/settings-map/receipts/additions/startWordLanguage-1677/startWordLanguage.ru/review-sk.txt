@@ -1,0 +1,8 @@
+{
+  "language": "sk",
+  "title": "ruština",
+  "words": [],
+  "phrases": [
+    "aké je úvodné slovo pre interpunkciu v ruštine"
+  ]
+}

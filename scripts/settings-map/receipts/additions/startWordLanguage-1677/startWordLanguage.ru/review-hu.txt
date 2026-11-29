@@ -1,0 +1,8 @@
+{
+  "language": "hu",
+  "title": "orosz",
+  "words": [],
+  "phrases": [
+    "milyen szót mondjak oroszul az írásjel előtt"
+  ]
+}

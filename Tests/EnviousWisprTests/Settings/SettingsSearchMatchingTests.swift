@@ -330,7 +330,7 @@ struct SettingsSearchMatchingTests {
         missed.append("\(id.rawValue) «\(label)» \(rank); top \(ids.prefix(5))")
       }
     }
-    #expect(checked == 21, "runtime-named searchable places: \(checked)")
+    #expect(checked == 24, "runtime-named searchable places: \(checked)")
     #expect(missed.isEmpty, "runtime-named places a French label does not find: \(missed)")
   }
 
@@ -371,7 +371,7 @@ struct SettingsSearchMatchingTests {
         missed.append("\(id.rawValue) «\(label)» \(rank); top \(ids.prefix(5))")
       }
     }
-    #expect(checked == 21, "runtime-named searchable places: \(checked)")
+    #expect(checked == 24, "runtime-named searchable places: \(checked)")
     #expect(missed.isEmpty, "runtime-named places a Spanish label does not find: \(missed)")
   }
 

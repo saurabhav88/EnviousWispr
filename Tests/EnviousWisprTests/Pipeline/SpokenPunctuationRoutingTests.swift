@@ -57,7 +57,7 @@ struct SpokenPunctuationRoutingTests {
       (true, false, "", .unresolved),
       (true, false, "und", .unresolved),
       (true, false, "nl", .unsupported),
-      (true, false, "pl", .unsupported),
+      (true, false, "sv", .unsupported),
       (true, false, "en", .unsupported),
     ])
   func notAttempted(
@@ -224,12 +224,42 @@ struct SpokenPunctuationRoutingTests {
       ("es", "hola Añade coma adiós", "hola, adiós"),
       ("it", "ciao Metti punto interrogativo", "ciao?"),
       ("de-DE", "alpha Diktiere Fragezeichen", "alpha?"),
+      // #1677: ru takes the neutral route; `commandWordBesideAnAddress` pairs each address word below.
+      ("pl", "to koniec Dyktuj kropka", "to koniec."),
+      ("pl", "lista Dyktuj dwukropek jabłka", "lista: jabłka"),
+      ("ru", "это конец Вставить точка", "это конец."),
+      ("ru", "список Вставить двоеточие яблоки", "список: яблоки"),
+      ("ru", "как дела Вставить вопросительный знак", "как дела?"),
+      ("pt-BR", "acabou Escreva ponto", "acabou."),
+      ("pt", "a lista Escreva dois pontos maçãs", "a lista: maçãs"),
+      ("pt", "tudo bem Escreva ponto de interrogação", "tudo bem?"),
     ])
   func languages(language: String, input: String, expected: String) async throws {
     let step = step(Self.on)
     let out = try await step.process(ctx(input, language: language))
     #expect(out.text == expected)
     #expect(step.lastRun?.punctuationStatus == .rewrote)
+  }
+
+  /// #1677: an address using a command word stays an address on the same route (a link stays whole).
+  @Test(
+    "A command word said inside an address stays an address",
+    arguments: [
+      ("pl", "adres jan kropka kowalski małpa gmail kropka com, a", "adres jan.kowalski@gmail.com, a", nil as String?),
+      ("pl", "działa on na localhost dwukropek 3000 i", "działa on na localhost:3000 i", nil),
+      ("ru", "теперь это olga собака mail точка ру, так что", "теперь это olga@mail.ru, так что", "non_english"),
+      ("ru", "работает на localhost двоеточие 3000, и его", "работает на localhost:3000, и его", "non_english"),
+      ("ru", "открой example точка ру слэш help вопросительный знак q", "открой example точка ру слэш help вопросительный знак q", "non_english"),
+      ("pt", "agora é inês arroba exemplo ponto pt, por isso", "agora é inês@exemplo.pt, por isso", nil),
+      ("pt", "ele corre em localhost dois pontos 3000 e podes", "ele corre em localhost:3000 e podes", nil),
+      ("pt", "abre exemplo ponto pt barra ajuda ponto de interrogação q", "abre exemplo ponto pt barra ajuda ponto de interrogação q", nil),
+    ])
+  func commandWordBesideAnAddress(language: String, input: String, expected: String, skip: String?) async throws {
+    let step = step(Self.on)
+    let out = try await step.process(ctx(input, language: language))
+    #expect(out.text == expected)
+    #expect(step.lastRun?.skipReason == skip)
+    #expect(step.lastRun?.punctuationStatus == .ranNoMatch)
   }
 
   @Test("A language with no table is reported unsupported and never given another table")
@@ -718,10 +748,10 @@ struct SpokenPunctuationRoutingTests {
   @Test(
     "A resolved language with no command table keeps the engine's marks byte for byte",
     arguments: [
-      // Existing routing, asserted as it is: pt and pl take the neutral rule set (no skip reason), ja is
-      // skipped as non-English. None has a command table, so all three report `unsupported`.
-      ("pt", "Ol\u{00E1} v\u{00ED}rgula. Ponto.", nil as String?),
-      ("pl", "Cze\u{015B}\u{0107} przecinek. Kropka.", nil),
+      // Existing routing, asserted as it is: sv and uk take their language route (no skip reason), ja
+      // is skipped as non-English. None has a command table, so all three report `unsupported`.
+      ("sv", "Hej kommatecken. Punkt.", nil as String?),
+      ("uk", "Привіт кома. Крапка.", nil),
       ("ja", "\u{3053}\u{3093}\u{306B}\u{3061}\u{306F}\u{3001}\u{53E5}\u{70B9}\u{3002}", "non_english"),
     ])
   func languageWithoutATableIsUntouched(language: String, input: String, skip: String?) async throws {

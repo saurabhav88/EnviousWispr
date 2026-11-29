@@ -84,7 +84,9 @@ enum EscapeRecoveryWiring {
             EscapeRecoveryNotice.show(
               identity: takeID ?? transcriptID.uuidString,
               receipt: result.fallbackClipboardChangeCount,
-              reason: result.outcome == .accessibilityDenied ? "ax_denied" : nil, host: overlay,
+              reason: result.outcome == .accessibilityDenied ? "ax_denied" : nil,
+              fallbackReason: result.clipboardFallbackReason,
+              host: overlay,
               reportShown: { _ in })
           },
           report: report)
@@ -159,17 +161,21 @@ enum EscapeRecoveryNotice {
   /// checked before admission and again at a deferred first render. `reportShown` is completed
   /// exactly once, on every path, with the director's actual verdict.
   static func show(
-    identity: String, receipt: Int?, reason: String?, host: (any RetainedPasteNoticeHosting)?,
+    identity: String, receipt: Int?, reason: String?,
+    fallbackReason: ClipboardFallbackReason = .standard,
+    host: (any RetainedPasteNoticeHosting)?,
     reportShown: @escaping @MainActor (Bool) -> Void,
     boardChangeCount: @escaping @MainActor () -> Int = { NSPasteboard.general.changeCount }
   ) {
-    guard let receipt, boardChangeCount() == receipt, let host else {
+    guard fallbackReason != .suppressedByNewerWrite,
+      let receipt, boardChangeCount() == receipt, let host
+    else {
       Self.log(shown: false, why: "stale", reason: reason)
       reportShown(false)
       return
     }
     let request = PillRequest.retainedClipboardFallback(
-      takeID: identity, isStillWanted: { boardChangeCount() == receipt })
+      takeID: identity, reason: fallbackReason, isStillWanted: { boardChangeCount() == receipt })
     host.present(request) { result in
       switch result {
       case .presented:

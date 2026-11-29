@@ -1,0 +1,6 @@
+{
+  "language": "sv",
+  "title": "Polska",
+  "words": ["polskt startord", "dyktuj"],
+  "phrases": ["visa det polska startordet för skiljetecken"]
+}

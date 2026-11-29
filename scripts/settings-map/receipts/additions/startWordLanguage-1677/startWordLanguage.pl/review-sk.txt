@@ -1,0 +1,8 @@
+{
+  "language": "sk",
+  "title": "poľština",
+  "words": ["dyktuj"],
+  "phrases": [
+    "úvodné slovo pre interpunkciu v poľštine"
+  ]
+}

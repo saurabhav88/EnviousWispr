@@ -1,0 +1,6 @@
+{
+  "language": "sv",
+  "title": "Portugisiska",
+  "words": ["portugisiskt startord"],
+  "phrases": ["visa startordet för skiljetecken på portugisiska"]
+}

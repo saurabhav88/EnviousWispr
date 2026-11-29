@@ -1,0 +1,8 @@
+{
+  "language": "mt",
+  "title": "Russu",
+  "words": [],
+  "phrases": [
+    "liema kelma ngħid bir-Russu qabel sinjal tal-punteġġjatura"
+  ]
+}

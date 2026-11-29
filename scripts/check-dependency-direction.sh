@@ -355,12 +355,14 @@ tap_post_pattern='CGEventTapCreate|CGEventTapEnable|CGEventPost|CGEventTapPostEv
 # post, a changed target or any tap call in these files still fails.
 tap_post_permitted() {
   case "$1|$2" in
+    "Sources/EnviousWisprServices/PasteService.swift|modifierDown.post(tap: .cgAnnotatedSessionEventTap)") return 0 ;;
     "Sources/EnviousWisprServices/PasteService.swift|keyDown.post(tap: .cgAnnotatedSessionEventTap)") return 0 ;;
+    "Sources/EnviousWisprServices/PasteService.swift|modifierUp.post(tap: .cgAnnotatedSessionEventTap)") return 0 ;;
     "Sources/EnviousWisprServices/PasteService.swift|keyUp.post(tap: .cgAnnotatedSessionEventTap)") return 0 ;;
-    "Sources/EnviousWisprPipeline/SyntheticCopyChord.swift|commandDown.postToPid(pid)") return 0 ;;
+    "Sources/EnviousWisprPipeline/SyntheticCopyChord.swift|modifierDown.postToPid(pid)") return 0 ;;
     "Sources/EnviousWisprPipeline/SyntheticCopyChord.swift|keyDown.postToPid(pid)") return 0 ;;
+    "Sources/EnviousWisprPipeline/SyntheticCopyChord.swift|modifierUp.postToPid(pid)") return 0 ;;
     "Sources/EnviousWisprPipeline/SyntheticCopyChord.swift|keyUp.postToPid(pid)") return 0 ;;
-    "Sources/EnviousWisprPipeline/SyntheticCopyChord.swift|commandUp.postToPid(pid)") return 0 ;;
   esac
   return 1
 }

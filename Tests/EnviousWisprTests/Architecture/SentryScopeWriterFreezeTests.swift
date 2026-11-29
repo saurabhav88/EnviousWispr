@@ -74,10 +74,14 @@ struct SentryScopeWriterFreezeTests {
   /// Core Audio lane read: fixed stage `core_audio_lane`, fixed message `read_stuck`, data = the
   /// closed `read` and `phase` strings and the `bound_ms` / `returned_after_ms` integers. No
   /// device name, UID or other content.
+  /// #1070: `PasteCascadeExecutor` adds one metadata-only breadcrumb when a pre-post abort
+  /// (Screen Sharing Shared Clipboard off/unreadable, or held user modifiers) falls back to
+  /// clipboard-only: fixed stage `paste`, fixed message `paste.outcome=clipboard_only_pre_post_abort`,
+  /// data = the existing closed paste metadata dictionary `extra`. No transcript text or paths.
   /// #4934: `AudioSystemEventReporter.handleServiceRestarted` adds one metadata-only breadcrumb
   /// (`audio.device` / `coreAudio.serviceRestarted`, closed `transport` and `backend` strings).
   static let inventoryFingerprint =
-    "40268b9064a82c29b01a7515bddfb66d49d7bd9e4051cfce13667a2fbf4d9b3d"
+    "0e5fce7cb71e1bdfe309bf32f2071e0ad81195130a2269b95cb921d11c8e91e4"
 
   struct Site: Hashable, Comparable {
     let file: String

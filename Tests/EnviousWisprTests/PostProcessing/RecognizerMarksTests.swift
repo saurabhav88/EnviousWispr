@@ -154,6 +154,9 @@ struct RecognizerMarksTests {
     ("fr", "Comment \u{00E7}a va\u{00A0}? Place point d'interrogation", "Comment \u{00E7}a va?"),
     ("fr", "Comment \u{00E7}a va\u{202F}? Place point d'interrogation", "Comment \u{00E7}a va?"),
     ("fr", "Place the order. Place, virgule", "Place the order,"),
+    ("pl", "Jak się masz. Dyktuj znak zapytania", "Jak się masz?"),
+    ("ru", "Как дела. Вставить вопросительный знак", "Как дела?"),
+    ("pt", "Tudo bem. Escreva ponto de interrogação.", "Tudo bem?"),
     (
         "es", "\u{00BF}C\u{00F3}mo est\u{00E1}s? A\u{00F1}ade punto",
         "\u{00BF}C\u{00F3}mo est\u{00E1}s."

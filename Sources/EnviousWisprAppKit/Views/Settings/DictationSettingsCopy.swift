@@ -350,6 +350,33 @@ enum DictationSettingsCopy {
       "Clipboard manager apps such as Raycast, Maccy, Paste, Pastebot, Clipy and Flycut save everything you copy. When this is on, they skip the text EnviousWispr puts on your clipboard while it pastes, and the clipboard it puts back. Other apps, such as Alfred, may still save it. This does not change your Mac clipboard, Cmd+C or Cmd+V. If EnviousWispr leaves a dictation on your clipboard after a missed paste, these apps can save it. Needs Restore clipboard after paste to be on.",
       comment: "Clipboard settings: explains Hide dictations from clipboard manager apps.")
 
+    static let remoteDesktopPasteTitle = LocalizedStringResource(
+      "Remote desktop paste",
+      comment: "Clipboard settings: menu picker title for pasting into third-party remote desktop and virtual machine apps.")
+    static let remoteDesktopPasteShort = LocalizedStringResource(
+      "Paste into virtual machines and remote desktops.",
+      comment: "Clipboard settings: short line under Remote desktop paste.")
+    static let remoteDesktopPasteHelp = LocalizedStringResource(
+      "Apple Screen Sharing pastes automatically when Shared Clipboard is turned on. Other remote desktop and virtual machine apps stay copy-only until you pick Ctrl+V or Cmd+V here, and they need guest clipboard sharing turned on (such as SPICE tools in a Linux VM). Dictations stay on your clipboard after pasting into a remote window. Paste Last and History Paste use your current choice right away.",
+      comment: "Clipboard settings: explains Remote desktop paste.")
+
+    static func remoteDesktopPasteLabel(_ mode: RemoteDesktopPasteMode) -> String {
+      switch mode {
+      case .off:
+        return String(
+          localized: "Off (copy only)",
+          comment: "Clipboard settings, Remote desktop paste option: do not send paste shortcut in third-party remote apps.")
+      case .controlV:
+        return String(
+          localized: "Ctrl+V (Windows / Linux)",
+          comment: "Clipboard settings, Remote desktop paste option: send Ctrl+V for Windows or Linux remote sessions.")
+      case .commandV:
+        return String(
+          localized: "Cmd+V (Mac)",
+          comment: "Clipboard settings, Remote desktop paste option: send Cmd+V for Mac remote sessions.")
+      }
+    }
+
     static let smartInsertionTitle = LocalizedStringResource(
       "Smart insertion", comment: "Clipboard settings: switch title.")
     static let smartInsertionShort = LocalizedStringResource(

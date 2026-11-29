@@ -58,7 +58,8 @@ enum PipelineStateChangeDispatch {
       // setup problem replaces the failure pill with the setup card.
       polishSetupBlocked: driver.lastPolishSetupBlocked,
       clipboardCopy: clipboardCopy,
-      clipboardPolishReason: clipboardPolishReason)
+      clipboardPolishReason: clipboardPolishReason,
+      remoteDesktopDiscoveryAppName: driver.lastRemoteDesktopDiscoveryAppName)
     // #3438: after the completion is planned, the concluded take's polish outcome goes to the
     // AI polish setup warnings, once per take, from whichever backend ran it.
     driver.deliverPolishTakeOutcome(

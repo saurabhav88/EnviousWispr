@@ -28,6 +28,22 @@ public enum PasteTier: String, Sendable {
   case clipboardOnly = "clipboard_only"
 }
 
+/// #1070: raw Accessibility subrole outcome distinguishing confirmed absence (`.noValue` /
+/// `.attributeUnsupported`) from a failed or malformed read. Used by UTM's canvas classifier so
+/// an unreadable subrole never looks like a confirmed absent subrole.
+public enum PasteSubroleRead: Equatable, Sendable {
+  case present(String)
+  case confirmedAbsent
+  case unreadable
+}
+
+/// #1070: bounded Accessibility read of a captured element's window `AXIdentifier`.
+public enum PasteFocusWindowIdentifier: Equatable, Sendable {
+  case value(String)
+  case absent
+  case unreadable
+}
+
 public struct PasteElementDiagnostics: Equatable, Sendable {
   private static let maxAttributeLength = 128
   private static let allowedAttributeCharacters = CharacterSet.alphanumerics.union(
@@ -37,18 +53,46 @@ public struct PasteElementDiagnostics: Equatable, Sendable {
   public let subrole: String?
   public let roleSource: String
   public let subroleStatus: String
+  public let subroleRead: PasteSubroleRead
 
-  public init(role: String?, subrole: String?, roleSource: String, subroleStatus: String) {
+  public init(
+    role: String?, subrole: String?, roleSource: String, subroleStatus: String,
+    subroleRead: PasteSubroleRead? = nil
+  ) {
+    let sanitizedSubrole = Self.sanitizedAXAttribute(subrole)
     self.role = Self.sanitizedAXAttribute(role)
-    self.subrole = Self.sanitizedAXAttribute(subrole)
+    self.subrole = sanitizedSubrole
     self.roleSource = roleSource
     self.subroleStatus = subroleStatus
+    if let subroleRead {
+      self.subroleRead = subroleRead
+    } else if let sanitizedSubrole {
+      self.subroleRead = .present(sanitizedSubrole)
+    } else {
+      self.subroleRead = .unreadable
+    }
   }
 
   public static let missing = PasteElementDiagnostics(
-    role: nil, subrole: nil, roleSource: "missing", subroleStatus: "missing")
+    role: nil, subrole: nil, roleSource: "missing", subroleStatus: "missing",
+    subroleRead: .unreadable)
   public static let unavailable = PasteElementDiagnostics(
-    role: nil, subrole: nil, roleSource: "unavailable", subroleStatus: "unavailable")
+    role: nil, subrole: nil, roleSource: "unavailable", subroleStatus: "unavailable",
+    subroleRead: .unreadable)
+
+  public static func classifySubroleRead(error: AXError, value: CFTypeRef?) -> PasteSubroleRead {
+    switch error {
+    case .noValue, .attributeUnsupported:
+      return .confirmedAbsent
+    case .success:
+      guard let raw = value as? String, let sanitized = sanitizedAXAttribute(raw) else {
+        return .unreadable
+      }
+      return .present(sanitized)
+    default:
+      return .unreadable
+    }
+  }
 
   public static func sanitizedAXAttribute(_ value: String?) -> String? {
     guard let value else { return nil }
@@ -114,12 +158,15 @@ public enum PasteService {
       subroleErr == .success
       ? (subrole == nil ? "missing" : "present")
       : "unavailable"
+    let subroleRead = PasteElementDiagnostics.classifySubroleRead(
+      error: subroleErr, value: subroleRef)
 
     return PasteElementDiagnostics(
       role: role,
       subrole: subrole,
       roleSource: "captured_target",
-      subroleStatus: subroleStatus
+      subroleStatus: subroleStatus,
+      subroleRead: subroleRead
     )
   }
 
@@ -155,18 +202,23 @@ public enum PasteService {
   /// The only place a `WriteKind` becomes bytes on the board (#3528).
   /// Marked writes publish text and marker as ONE item in ONE `writeObjects`, so no
   /// manager can see the text without its marker.
-  private static func publish(_ text: String, to pasteboard: NSPasteboard, kind: WriteKind) {
+  @discardableResult
+  private static func publish(_ text: String, to pasteboard: NSPasteboard, kind: WriteKind) -> (
+    wrote: Bool, changeCount: Int
+  ) {
     switch kind {
     case .kept:
-      pasteboard.clearContents()
-      pasteboard.setString(text, forType: .string)
+      let count = pasteboard.clearContents()
+      let wrote = pasteboard.setString(text, forType: .string)
+      return (wrote, count)
     case .temporary, .keptHidden:
       let item = NSPasteboardItem()
       item.setString(text, forType: .string)
       // A refused marker leaves the text unmarked, which is today's behaviour (#3528 plan Q7).
       _ = item.setData(Data(), forType: transientMarkerType)
-      pasteboard.clearContents()
-      _ = pasteboard.writeObjects([item])
+      let count = pasteboard.clearContents()
+      let wrote = pasteboard.writeObjects([item])
+      return (wrote, count)
     }
   }
 
@@ -176,7 +228,7 @@ public enum PasteService {
     to pasteboard: NSPasteboard = .general,
     kind: WriteKind
   ) {
-    publish(text, to: pasteboard, kind: kind)
+    _ = publish(text, to: pasteboard, kind: kind)
   }
 
   /// Copy text to the supplied pasteboard and return its resulting change count.
@@ -185,8 +237,14 @@ public enum PasteService {
     to pasteboard: NSPasteboard = .general,
     kind: WriteKind
   ) -> Int {
-    copyToClipboard(text, to: pasteboard, kind: kind)
-    return pasteboard.changeCount
+    publish(text, to: pasteboard, kind: kind).changeCount
+  }
+
+  /// Whether `pasteboard`'s string equals `text` in UTF-16 code units.
+  /// Shared between `PasteService` and `ClipboardCleanup` so `clearContents()` alone advancing
+  /// `changeCount` is never mistaken for a verified write (#1070).
+  public static func boardHolds(_ text: String, _ pasteboard: NSPasteboard) -> Bool {
+    pasteboard.string(forType: .string).map { $0.utf16.elementsEqual(text.utf16) } ?? false
   }
 
   /// Capture the supplied pasteboard's contents for later restoration.
@@ -2416,14 +2474,64 @@ public enum PasteService {
   /// keystroke was successfully posted; `cgEventCreationFailed` means CGEvent
   /// construction failed (typically an Accessibility trust / permission issue).
   /// Both cases carry the pasteboard change count needed by `restoreClipboard`.
+  /// Modifier key used to frame a synthetic paste chord (#1070).
+  public enum PasteKeyModifier: Equatable, Sendable {
+    case command
+    case control
+
+    /// Physical virtual keycode for the left modifier key.
+    public var virtualKey: CGKeyCode {
+      switch self {
+      case .command: return CGKeyCode(kVK_Command)
+      case .control: return CGKeyCode(kVK_Control)
+      }
+    }
+
+    /// Event flags including the device-dependent left modifier bit required by Apple Screen
+    /// Sharing and UTM (`NX_DEVICELCMDKEYMASK = 0x08`, `NX_DEVICELCTLKEYMASK = 0x01`).
+    public var eventFlags: CGEventFlags {
+      switch self {
+      case .command: return CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | 0x00000008)
+      case .control: return CGEventFlags(rawValue: CGEventFlags.maskControl.rawValue | 0x00000001)
+      }
+    }
+  }
+
+  /// Four pre-built events for one modifier-framed synthetic paste chord (#1070).
+  public struct PasteChordEvents {
+    public let modifierDown: CGEvent
+    public let keyDown: CGEvent
+    public let keyUp: CGEvent
+    public let modifierUp: CGEvent
+  }
+
+  /// Outcome of posting one synthetic paste keystroke (#1070).
+  /// Separates user-held modifier refusal from CGEvent creation failure.
+  public enum PasteKeystrokeResult: Equatable, Sendable {
+    case posted
+    case modifiersHeld
+    case eventCreationFailed
+  }
+
+  /// Whether any user modifier key (Command, Control, Option, Shift) is currently held.
+  public static func userModifiersHeld() -> Bool {
+    let held = CGEventSource.flagsState(.combinedSessionState)
+    return !held.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty
+  }
+
   public enum PasteDispatchResult: Sendable {
     case dispatched(changeCount: Int)
     case cgEventCreationFailed(accessibilityTrusted: Bool, changeCount: Int)
+    /// #1070: a pre-post gate (Screen Sharing focus bounce / re-check, held user modifiers, or a
+    /// newer clipboard write) aborted cleanly before posting any keystroke. Distinct from
+    /// `.cgEventCreationFailed` so telemetry never reports an expected abort as a CGEvent failure.
+    case beforeKeystrokeAborted(changeCount: Int, clipboardStillOurs: Bool)
 
     public var changeCount: Int {
       switch self {
       case .dispatched(let c): return c
       case .cgEventCreationFailed(_, let c): return c
+      case .beforeKeystrokeAborted(let c, _): return c
       }
     }
   }
@@ -2465,9 +2573,9 @@ public enum PasteService {
     let accessibilityTrusted = AXIsProcessTrusted()
 
     let previousChangeCount = pasteboard.changeCount
-    publish(text, to: pasteboard, kind: kind)
-    let changeCountAfterWrite = pasteboard.changeCount
-    let clipboardWriteSuccess = pasteboard.changeCount != previousChangeCount
+    let write = publish(text, to: pasteboard, kind: kind)
+    let changeCountAfterWrite = write.changeCount
+    let clipboardWriteSuccess = write.wrote && changeCountAfterWrite != previousChangeCount
 
     // A BOARD OTHER THAN THE ONE Cmd+V READS MEANS THIS TIER CANNOT PASTE, so it
     // must not TRY. macOS satisfies Cmd+V from `NSPasteboard.general`; firing it
@@ -2518,6 +2626,108 @@ public enum PasteService {
     return .dispatched(changeCount: changeCountAfterWrite)
   }
 
+  /// Async `pasteToActiveApp` supporting an optional `beforeKeystroke` gate (such as Apple Screen
+  /// Sharing's cooperative focus bounce and post-bounce re-verification) and typed
+  /// `PasteKeystrokeResult` propagation so held-modifier refusals never report CGEvent creation
+  /// failure (#1070).
+  @MainActor
+  public static func pasteToActiveApp(
+    _ text: String,
+    to pasteboard: NSPasteboard = .general,
+    kind: WriteKind,
+    beforeKeystroke: (@MainActor (_ writtenChangeCount: Int) async -> Bool)? = nil,
+    postKeystroke: @MainActor () -> PasteKeystrokeResult
+  ) async -> PasteDispatchResult {
+    let pasteStart = CFAbsoluteTimeGetCurrent()
+    let accessibilityTrusted = AXIsProcessTrusted()
+
+    let previousChangeCount = pasteboard.changeCount
+    let write = publish(text, to: pasteboard, kind: kind)
+    let changeCountAfterWrite = write.changeCount
+    let boardChanged = changeCountAfterWrite != previousChangeCount
+    let readBackMatches = boardHolds(text, pasteboard)
+    let clipboardWriteSuccess = write.wrote && boardChanged && readBackMatches
+
+    guard pasteboard === NSPasteboard.general else {
+      Task {
+        await AppLogger.shared.log(
+          "Paste attempt: skipped paste — text was written to a non-general "
+            + "pasteboard, which the system paste cannot read",
+          level: .info, category: "PasteService"
+        )
+      }
+      return .cgEventCreationFailed(
+        accessibilityTrusted: accessibilityTrusted,
+        changeCount: changeCountAfterWrite
+      )
+    }
+
+    if !clipboardWriteSuccess {
+      // Distinguish a concurrent newer write arriving after `clearContents()` (even if `setString`
+      // or `writeObjects` returned false because ownership changed) from a genuine write failure:
+      // never let Tier 3 overwrite a newer copy.
+      if boardChanged && pasteboard.changeCount != changeCountAfterWrite {
+        return .beforeKeystrokeAborted(
+          changeCount: changeCountAfterWrite, clipboardStillOurs: false)
+      }
+      Task {
+        await AppLogger.shared.log(
+          "Paste attempt: accessibility=\(accessibilityTrusted), cgEventAttempted=false, "
+            + "clipboardWrite=false — Clipboard write verification failed",
+          level: .info, category: "PasteService"
+        )
+      }
+      return .cgEventCreationFailed(
+        accessibilityTrusted: accessibilityTrusted,
+        changeCount: changeCountAfterWrite
+      )
+    }
+
+    if let beforeKeystroke {
+      let ready = await beforeKeystroke(changeCountAfterWrite)
+      guard ready else {
+        let stillOurs = pasteboard.changeCount == changeCountAfterWrite
+        return .beforeKeystrokeAborted(
+          changeCount: changeCountAfterWrite, clipboardStillOurs: stillOurs)
+      }
+    }
+
+    // Unconditional clipboard ownership receipt immediately before posting, across every route
+    // (native, third-party remote, and Apple Screen Sharing) (#1070).
+    guard pasteboard.changeCount == changeCountAfterWrite else {
+      return .beforeKeystrokeAborted(
+        changeCount: changeCountAfterWrite, clipboardStillOurs: false)
+    }
+
+    switch postKeystroke() {
+    case .posted:
+      let pasteEnd = CFAbsoluteTimeGetCurrent()
+      Task {
+        await AppLogger.shared.log(
+          "Paste attempt: accessibility=\(accessibilityTrusted), cgEventAttempted=true, "
+            + "clipboardWrite=\(clipboardWriteSuccess), elapsed=\(String(format: "%.3f", pasteEnd - pasteStart))s",
+          level: .info, category: "PasteService"
+        )
+      }
+      return .dispatched(changeCount: changeCountAfterWrite)
+    case .modifiersHeld:
+      return .beforeKeystrokeAborted(
+        changeCount: changeCountAfterWrite,
+        clipboardStillOurs: pasteboard.changeCount == changeCountAfterWrite)
+    case .eventCreationFailed:
+      Task {
+        await AppLogger.shared.log(
+          "Paste attempt: accessibility=\(accessibilityTrusted), cgEventAttempted=false, clipboardWrite=\(clipboardWriteSuccess) — Failed to create CGEvent",
+          level: .info, category: "PasteService"
+        )
+      }
+      return .cgEventCreationFailed(
+        accessibilityTrusted: accessibilityTrusted,
+        changeCount: changeCountAfterWrite
+      )
+    }
+  }
+
   // MARK: - Tier 2b: AppleScript Edit > Paste
 
   /// Paste via AppleScript by clicking the Edit > Paste menu item via process ID.
@@ -2546,8 +2756,21 @@ public enum PasteService {
   /// `keyCode` is the key that means "v" on the active layout (#3437); Pipeline resolves it
   /// (`SyntheticCopyChord.commandVKeyCode()`), because the layout resolver lives there.
   @MainActor
-  public static func postPasteKeystroke(keyCode: CGKeyCode) -> Bool {
-    dispatchCmdV(keyCode: keyCode)
+  public static func postPasteKeystroke(
+    keyCode: CGKeyCode, modifier: PasteKeyModifier = .command
+  ) -> Bool {
+    postPasteKeystrokeResult(keyCode: keyCode, modifier: modifier) == .posted
+  }
+
+  /// Post a modifier-framed paste chord (Cmd+V or Ctrl+V) to the frontmost app and return a typed
+  /// outcome separating held-modifier refusal from CGEvent creation failure (#1070).
+  @MainActor
+  public static func postPasteKeystrokeResult(
+    keyCode: CGKeyCode,
+    modifier: PasteKeyModifier = .command,
+    modifiersHeld: () -> Bool = userModifiersHeld
+  ) -> PasteKeystrokeResult {
+    dispatchPaste(keyCode: keyCode, modifier: modifier, modifiersHeld: modifiersHeld)
   }
 
   // MARK: - Tier 2c: Language-agnostic Edit > Paste via Accessibility menu (#729)
@@ -2790,32 +3013,68 @@ public enum PasteService {
 
   // MARK: - Private
 
-  /// Send Cmd+V keystroke via CGEvent. Returns true on success. `keyCode` is the layout's "v"
-  /// key (#3437); everything else (source, flags, marker, tap, hold) is the shipped sequence.
+  /// Send a modifier-framed paste chord via CGEvent (#1070). Pre-builds all four events before
+  /// checking user modifiers or posting any event, and releases the modifier before the 20 ms key
+  /// hold (matching `SyntheticCopyChord.post`) so real user keypresses during the hold cannot
+  /// become shortcuts.
   @MainActor
-  @discardableResult
-  private static func dispatchCmdV(keyCode: CGKeyCode) -> Bool {
+  private static func dispatchPaste(
+    keyCode: CGKeyCode,
+    modifier: PasteKeyModifier,
+    modifiersHeld: () -> Bool
+  ) -> PasteKeystrokeResult {
     guard let source = CGEventSource(stateID: .combinedSessionState),
-      let (keyDown, keyUp) = commandVEvents(keyCode: keyCode, source: source)
-    else { return false }
+      let events = pasteEvents(keyCode: keyCode, modifier: modifier, source: source)
+    else { return .eventCreationFailed }
+    guard !modifiersHeld() else { return .modifiersHeld }
+    let modifierDown = events.modifierDown
+    let keyDown = events.keyDown
+    let modifierUp = events.modifierUp
+    let keyUp = events.keyUp
+    modifierDown.post(tap: .cgAnnotatedSessionEventTap)
     keyDown.post(tap: .cgAnnotatedSessionEventTap)
+    modifierUp.post(tap: .cgAnnotatedSessionEventTap)
     SyntheticKeyHold.beforeRelease()
     keyUp.post(tap: .cgAnnotatedSessionEventTap)
-    return true
+    return .posted
   }
 
-  /// The two key events `dispatchCmdV` posts, built and marked but not posted, so a test can
-  /// check the key, the Command flag and the marker without touching the machine.
-  static func commandVEvents(keyCode: CGKeyCode, source: CGEventSource) -> (CGEvent, CGEvent)? {
+  /// Pre-builds all four events of a modifier-framed paste chord, marked as ours (#3544 P3) and
+  /// carrying the left device-dependent modifier bit required by Apple Screen Sharing and UTM
+  /// (#1070). Returns nil if any event cannot be constructed.
+  public static func pasteEvents(
+    keyCode: CGKeyCode,
+    modifier: PasteKeyModifier = .command,
+    source: CGEventSource
+  ) -> PasteChordEvents? {
     guard
+      let modifierDown = CGEvent(
+        keyboardEventSource: source, virtualKey: modifier.virtualKey, keyDown: true),
       let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
-      let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false)
+      let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false),
+      let modifierUp = CGEvent(
+        keyboardEventSource: source, virtualKey: modifier.virtualKey, keyDown: false)
     else { return nil }
-    // Marked as ours (#3544 P3), so the keyboard listener never reads this chord as the user's.
-    for event in [keyDown, keyUp] {
+    modifierDown.type = .flagsChanged
+    modifierDown.flags = modifier.eventFlags
+    keyDown.flags = modifier.eventFlags
+    // Modifier is released before key-up (matching `SyntheticCopyChord.swift:97`), so key-up
+    // carries empty flags.
+    keyUp.flags = []
+    modifierUp.type = .flagsChanged
+    modifierUp.flags = []
+    for event in [modifierDown, keyDown, keyUp, modifierUp] {
       event.setIntegerValueField(.eventSourceUserData, value: SyntheticKeyboardEventMarker.userData)
-      event.flags = .maskCommand
     }
-    return (keyDown, keyUp)
+    return PasteChordEvents(
+      modifierDown: modifierDown, keyDown: keyDown, keyUp: keyUp, modifierUp: modifierUp)
+  }
+
+  /// The two key events `dispatchPaste` posts for Command+V, preserved for layout tests.
+  static func commandVEvents(keyCode: CGKeyCode, source: CGEventSource) -> (CGEvent, CGEvent)? {
+    guard let events = pasteEvents(keyCode: keyCode, modifier: .command, source: source) else {
+      return nil
+    }
+    return (events.keyDown, events.keyUp)
   }
 }

@@ -62,6 +62,9 @@ public final class PipelineStateChangeHandler {
   /// definition.
   private let reportEscapeRecoveryCompleted:
     @MainActor (EscapeRecoveryTerminalOutcome, Transcript?) -> Void
+  /// #5073: offers the once-per-launch remote desktop discovery card instead of the compact
+  /// remote clipboard fallback pill when eligible. Returns `true` if the card took the slot.
+  private let presentRemoteDesktopDiscovery: @MainActor (String) -> Bool
 
   public init(
     showOverlay: @escaping ShowOverlay,
@@ -81,7 +84,8 @@ public final class PipelineStateChangeHandler {
     presentEscapeRecoveryPill: @escaping @MainActor (CancelUndoPayload) -> Void = { _ in },
     reportEscapeRecoveryCompleted: @escaping @MainActor (
       EscapeRecoveryTerminalOutcome, Transcript?
-    ) -> Void = { _, _ in }
+    ) -> Void = { _, _ in },
+    presentRemoteDesktopDiscovery: @escaping @MainActor (String) -> Bool = { _ in false }
   ) {
     self.showOverlay = showOverlay
     self.cancelPendingWarning = cancelPendingWarning
@@ -95,6 +99,7 @@ public final class PipelineStateChangeHandler {
     self.appendPendingTranscript = appendPendingTranscript
     self.presentEscapeRecoveryPill = presentEscapeRecoveryPill
     self.reportEscapeRecoveryCompleted = reportEscapeRecoveryCompleted
+    self.presentRemoteDesktopDiscovery = presentRemoteDesktopDiscovery
   }
 
   /// Drive the full state-change behavior contract for one pipeline.
@@ -127,7 +132,10 @@ public final class PipelineStateChangeHandler {
     // #3438: the concluded take's polish met a confirmed unfinished setup; see the planner.
     polishSetupBlocked: Bool = false,
     clipboardCopy: Bool? = nil,
-    clipboardPolishReason: String? = nil
+    clipboardPolishReason: String? = nil,
+    // #5073: non-nil when this take copied only because a third-party remote desktop app was
+    // targeted while `remoteDesktopPasteMode == .off`.
+    remoteDesktopDiscoveryAppName: String? = nil
   ) -> Bool {
     let plan = PipelineStateChangePlanner.plan(
       to: newState,
@@ -135,6 +143,8 @@ public final class PipelineStateChangeHandler {
       isClipboardFallback: currentTranscript?.metrics?.pasteTier == "clipboard_only"
         || currentTranscript?.metrics?.pasteTier == "clipboard_only_ax_denied"
         || currentTranscript?.metrics?.deliveryOutcome == ExecutionMetrics.automaticPasteDisabledDelivery,
+      clipboardFallbackReason: currentTranscript?.metrics?.clipboardFallbackReason
+        .flatMap(ClipboardFallbackReason.init(rawValue:)) ?? .standard,
       isAccessibilityToast: currentTranscript?.metrics?.pasteTier == "clipboard_only_ax_denied",
       lastPolishNotice: lastPolishNotice,
       hasCurrentTranscript: currentTranscript != nil,
@@ -160,6 +170,13 @@ public final class PipelineStateChangeHandler {
       case .scheduleClipboardPolishWarning(let copied, let reason):
         schedulePolishFailedWarning(.clipboardPolishFailed(copied: copied, reason: reason))
       case .showOverlay(let intent):
+        if intent == .remoteClipboardFallback,
+          !plan.schedulesDataLossDisclosure,
+          let appName = remoteDesktopDiscoveryAppName,
+          presentRemoteDesktopDiscovery(appName)
+        {
+          break
+        }
         showOverlay(intent)
       case .appendCompletedTranscript:
         if let t = currentTranscript {

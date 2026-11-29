@@ -18,8 +18,11 @@ import Testing
 @Suite("Spoken punctuation plumbing (#2450)", .tags(.productOutcome))
 struct SpokenPunctuationSettingsPlumbingTests {
 
-  private static let allDefaults = ["de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti"]
-  /// What `effectiveStartWords` returns with nothing customised: the four defaults plus English, whose
+  private static let allDefaults = [
+    "de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti", "pl": "Dyktuj", "ru": "Вставить",
+    "pt": "Escreva",
+  ]
+  /// What `effectiveStartWords` returns with nothing customised: the seven defaults plus English, whose
   /// default is no start word (the empty string).
   private static let effectiveDefaults = allDefaults.merging(["en": ""]) { a, _ in a }
 
@@ -223,7 +226,7 @@ struct SpokenPunctuationSettingsPlumbingTests {
     #expect(frozen.spokenPunctuationEnabled == true)
     #expect(
       frozen.spokenPunctuationStartWords
-        == ["de": "Sprich", "fr": "Place", "es": "Añade", "it": "Metti", "en": ""])
+        == Self.effectiveDefaults.merging(["de": "Sprich"]) { _, override in override })
   }
 
   @Test("With nothing customised the import freezes every default, English as no start word")

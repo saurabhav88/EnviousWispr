@@ -224,7 +224,7 @@ struct HeldTextDeliveryTests {
     let dictation = KernelFinalizationWiring.deliveryRequest(
       computation: dictationComputation, targetApp: app, recordedWindow: nil,
       capturedFieldWindow: fieldWindow, takeID: "take-1", restoreClipboardAfterPaste: true,
-      keepDictationsOutOfClipboardHistory: false, origin: .dictation)
+      keepDictationsOutOfClipboardHistory: false, remoteDesktopPasteMode: .off, origin: .dictation)
 
     #expect(held.legacyText == dictation.legacyText)
     #expect(held.repairedText == dictation.repairedText)

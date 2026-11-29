@@ -1,0 +1,257 @@
+{
+ "id": "startWordLanguage.pl",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "البولندية",
+   "words": [],
+   "phrases": [
+    "كيف أختار البولندية للكلمة التي أقولها قبل علامة الترقيم"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "полски",
+   "words": [],
+   "phrases": [
+    "как да избера полски за думата преди препинателния знак"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "polština",
+   "words": [],
+   "phrases": [
+    "jak nastavit úvodní slovo před interpunkčním znaménkem na polštinu"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "polsk",
+   "words": [],
+   "phrases": [
+    "hvordan vælger jeg polsk til ordet før et tegn"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [],
+   "phrases": [
+    "wie stellst du das Startwort für Satzzeichen auf Polnisch um"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "πολωνικά",
+   "words": [],
+   "phrases": [
+    "πώς βάζω στα πολωνικά τη λέξη που λέω πριν από ένα σημείο στίξης"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [],
+   "phrases": [
+    "how do i set the punctuation start word to polish"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [],
+   "phrases": [
+    "pon en polaco la palabra que dices antes de un signo de puntuación"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "poola",
+   "words": [],
+   "phrases": [
+    "kuidas määrata kirjavahemärgi ees öeldava sõna keeleks poola keel"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "puola",
+   "words": [],
+   "phrases": [
+    "miten vaihdan välimerkkiä edeltävän sanan kieleksi puolan"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [],
+   "phrases": [
+    "comment choisissez-vous le polonais pour le mot à dire avant un signe de ponctuation"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "पोलिश",
+   "words": [],
+   "phrases": [
+    "विराम चिह्न से पहले बोले जाने वाले शब्द की भाषा पोलिश कैसे करें"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "poljski",
+   "words": [],
+   "phrases": [
+    "kako postaviti riječ prije interpunkcijskog znaka na poljski"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "lengyel",
+   "words": [],
+   "phrases": [
+    "hogyan állíthatom lengyelre az írásjel előtt kimondott szót"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "polacco",
+   "words": [],
+   "phrases": [
+    "come imposto il polacco per la parola da dire prima di un segno di punteggiatura"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "ポーランド語",
+   "words": [],
+   "phrases": [
+    "句読点の前に言う言葉をポーランド語にしたい"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "폴란드어",
+   "words": [],
+   "phrases": [
+    "문장 부호 앞에 말하는 단어를 폴란드어로 바꾸기"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "lenkų",
+   "words": [],
+   "phrases": [
+    "kaip nustatyti lenkų kalbą žodžiui, kurį sakau prieš skyrybos ženklą"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "poļu",
+   "words": [],
+   "phrases": [
+    "kā izvēlēties poļu valodu vārdam, ko saku pirms pieturzīmes"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "Pollakk",
+   "words": [],
+   "phrases": [
+    "kif nagħżel il-Pollakk għall-kelma li ngħid qabel sinjal tal-punteġġjatura"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "Pools",
+   "words": [],
+   "phrases": [
+    "hoe stel ik het woord vóór een leesteken in op Pools"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "polski",
+   "words": [],
+   "phrases": [
+    "jak ustawić polski dla słowa wypowiadanego przed znakiem interpunkcyjnym"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "polonês",
+   "words": [],
+   "phrases": [
+    "como colocar em polonês a palavra que digo antes de um sinal de pontuação"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "poloneză",
+   "words": [],
+   "phrases": [
+    "cum aleg poloneza pentru cuvântul pe care îl spun înainte de un semn de punctuație"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "польский",
+   "words": [],
+   "phrases": [
+    "как выбрать польский язык для слова перед знаком препинания"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "poľština",
+   "words": [],
+   "phrases": [
+    "ako nastaviť poľštinu pre slovo pred interpunkčným znamienkom"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "poljščina",
+   "words": [],
+   "phrases": [
+    "kako nastavim poljščino za besedo, ki jo izgovorim pred ločilom"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "polska",
+   "words": [],
+   "phrases": [
+    "hur väljer jag polska för ordet jag säger före ett skiljetecken"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "Lehçe",
+   "words": [],
+   "phrases": [
+    "noktalama işaretinden önce söylediğim kelimeyi nasıl Lehçe yaparım"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "польська",
+   "words": [],
+   "phrases": [
+    "як вибрати польську мову для слова перед розділовим знаком"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "tiếng Ba Lan",
+   "words": [],
+   "phrases": [
+    "cách đặt từ nói trước dấu câu sang tiếng Ba Lan"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "波兰语",
+   "words": [],
+   "phrases": [
+    "怎么把说标点前的提示词设成波兰语"
+   ]
+  }
+ ]
+}

@@ -21,7 +21,8 @@ package struct SpokenPunctuationResult: Sendable, Equatable {
 
 extension InverseTextNormalizer {
 
-  /// #2450: spoken punctuation for `de`, `fr`, `es` and `it`, behind a START WORD.
+  /// #2450: spoken punctuation for every language with a table (`SpokenPunctuationRules`), behind a
+  /// START WORD.
   ///
   /// "Diktiere Punkt" becomes `.`; "Punkt" on its own is a noun and is left alone. Returns the input
   /// byte for byte when the language has no table or nothing matches.
@@ -54,9 +55,9 @@ extension InverseTextNormalizer {
   ///   "point"), and shortest-first would turn `Place point d'interrogation` into `. d'interrogation`.
   ///
   /// After a rewrite that produces `.`, `?`, `!`, a line break or a paragraph break, the first letter
-  /// of the next word is uppercased (all four languages capitalise sentence starts), and only there:
-  /// whitespace and opening punctuation (a quote, a bracket, Spanish `¿` `¡`) before the word are
-  /// skipped. Other sentence starts are never touched. A protected sentinel is skipped.
+  /// of the next word is uppercased (every table language capitalises sentence starts), and only
+  /// there: whitespace and opening punctuation (a quote, a bracket, Spanish `¿` `¡`) before the word
+  /// are skipped. Other sentence starts are never touched. A protected sentinel is skipped.
   ///
   /// Canonically composed and decomposed spellings of a command form or start word both match. Text
   /// outside the matched commands keeps its original representation: the pass never normalises the
@@ -150,8 +151,13 @@ extension InverseTextNormalizer {
           protectedSentinels: protectedSentinels)
       }
       // #3738: a French opening guillemet keeps its no-break space before a mark (never before a
-      // line break, which would leave trailing whitespace).
-      if rule.command.role == .mark, out.hasSuffix("\u{00AB}") { out += "\u{00A0}" }
+      // line break, which would leave trailing whitespace). #1677: not when the table's own opener
+      // is a bare `«` (Russian), whose guillemet sits tight against the mark.
+      if rule.command.role == .mark, out.hasSuffix("\u{00AB}"),
+        rules.first(where: { $0.command == .openQuote })?.replacement != "\u{00AB}"
+      {
+        out += "\u{00A0}"
+      }
       out += rule.replacement
       fired += 1
       switch rule.command {
