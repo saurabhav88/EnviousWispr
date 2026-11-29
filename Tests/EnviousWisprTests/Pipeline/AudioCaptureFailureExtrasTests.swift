@@ -157,28 +157,17 @@ struct AudioCaptureFailureExtrasTests {
     #expect(error.diagnosticSource == "unit.test")
   }
 
-  // MARK: - #4934 cached system default input UID (zero @MainActor HAL read)
-
-  @Test(
-    "system default input UID comes from cached snapshot value (non-nil and nil)",
-    .tags(.observabilityContract))
+  @Test("system default input UID comes from cached snapshot value", .tags(.observabilityContract))
   func cachedSystemDefaultInputUIDFlowsThrough() {
-    let populated = ExtrasAudioCapture()
-    populated.cachedSystemDefaultInputDeviceUID = "cached-default-mic"
+    let capture = ExtrasAudioCapture()
+    capture.cachedSystemDefaultInputDeviceUID = "cached-default-mic"
     let withUID = AudioCaptureFailureExtras.build(
-      error: AudioError.noBuiltInMicrophoneFound,
-      audioCapture: populated,
-      failureMode: "no_microphone_found")
+      error: AudioError.noBuiltInMicrophoneFound, audioCapture: capture, failureMode: "no_microphone_found")
     #expect(withUID["capture.input_device_uid_system_default"] as? String == "cached-default-mic")
-
-    let missing = ExtrasAudioCapture()
-    missing.cachedSystemDefaultInputDeviceUID = nil
+    capture.cachedSystemDefaultInputDeviceUID = nil
     let withoutUID = AudioCaptureFailureExtras.build(
-      error: AudioError.noBuiltInMicrophoneFound,
-      audioCapture: missing,
-      failureMode: "no_microphone_found")
+      error: AudioError.noBuiltInMicrophoneFound, audioCapture: capture, failureMode: "no_microphone_found")
     #expect(withoutUID["capture.input_device_uid_system_default"] is NSNull)
-    #expect(withoutUID["capture.input_device_uid_system_default"] as? String == nil)
   }
 }
 

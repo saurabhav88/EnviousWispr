@@ -1843,7 +1843,7 @@ final class RecordingSessionKernel {
     // visible in telemetry instead of being blindly trusted. A still-broken
     // device is owned by the stall watchdog / ASR-empty paths downstream.
     formatStabilizedThisSession = stabilized
-    captureRebuiltForFormatThisSession = !stabilized
+    captureRebuiltForFormatThisSession = false
     if !stabilized {
       // #4934: check user stop/cancel and immutable-origin abandonment before rebuilding or
       // re-entering the microphone on format retry.
@@ -1859,6 +1859,7 @@ final class RecordingSessionKernel {
         finishTerminal(.cancelled, sid: sid)
         return
       }
+      captureRebuiltForFormatThisSession = true
       audioCapture.rebuildEngine()
       // #2549: identical check before the rebuild-retry attempt — see the
       // first attempt's comment above for why both the user-command
