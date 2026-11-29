@@ -1194,9 +1194,11 @@ struct OverlayReducer {
     case .recording:
       effects.append(.recordingStateChanged(false))
     case .notice, .meetingSummaryLimit, .bluetoothAwareness, .polishSetupCard,
-      .remoteDesktopDiscovery, .parakeetUpgrade,
+      .parakeetUpgrade,
       .polishDownloadComplete, .correctionLearnedSaveError, .retainedClipboardFallback:
       break
+    case .remoteDesktopDiscovery:
+      effects.append(.remoteDesktopDiscoveryExpired(presentation: current.id))
     case .correctionLearned(let shown):
       // #996 auto-learn: only an unanswered offer owes an end report; a result
       // phase timing out had nothing left to offer.

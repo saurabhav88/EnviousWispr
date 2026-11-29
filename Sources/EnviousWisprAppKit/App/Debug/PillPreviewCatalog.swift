@@ -426,8 +426,8 @@
             model: RemoteDesktopDiscoveryCardModel(appName: "Citrix Viewer"),
             isStillWanted: { true },
             onOpenSettings: { note("Open Settings pressed (preview only)") },
-            onNotNow: { note("Not now pressed (preview only)") },
-            onDontShowAgain: { note("Don't show again pressed (preview only)") })
+            onDontShowAgain: { note("Don't show again pressed (preview only)") },
+            onExpire: { note("Preview ended") })
         })
       rows.append(
         row("chip.ask", .languageChip, "Cards and chips", "Language chip (ask to lock)") { note in

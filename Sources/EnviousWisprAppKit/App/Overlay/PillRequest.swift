@@ -87,8 +87,6 @@ enum PillAction: Equatable, Sendable {
   case dismissPolishSetup
   /// #5073: the remote desktop paste discovery card's "Open Settings".
   case openRemoteDesktopSettings
-  /// #5073: the remote desktop paste discovery card's "Not now".
-  case dismissRemoteDesktopDiscovery
   /// #5073: the remote desktop paste discovery card's "Don't show again".
   case dontShowRemoteDesktopDiscoveryAgain
   /// #1454: the AI polish setup card's secondary button ("Pick another model" on the Apple
@@ -124,6 +122,9 @@ enum PillEffect: Equatable, Sendable {
   /// Emitted at most once per presentation identity. A result phase leaving
   /// is not reported: there was no Undo left to offer.
   case correctionLearnedEnded(pillID: UUID, presentation: PresentationID)
+  /// #5087: the 3-second remote desktop discovery card expired naturally, so its presenter
+  /// clears its `current` receipt immediately without waiting for the next reconcile.
+  case remoteDesktopDiscoveryExpired(presentation: PresentationID)
 }
 
 // MARK: - The typed request
@@ -226,14 +227,14 @@ enum PillRequest {
     onNotNow: () -> Void,
     onChooseModel: () -> Void = {}
   )
-  /// #5073: the once-per-launch card shown when dictating into a recognized third-party remote
-  /// desktop app while `remoteDesktopPasteMode == .off`.
+  /// #5073/#5087: the once-per-launch card shown when dictating into a recognized third-party
+  /// remote desktop app while `remoteDesktopPasteMode == .off`. Auto-dismisses after 3 seconds.
   case remoteDesktopDiscovery(
     model: RemoteDesktopDiscoveryCardModel,
     isStillWanted: @MainActor () -> Bool,
     onOpenSettings: () -> Void,
-    onNotNow: () -> Void,
-    onDontShowAgain: () -> Void
+    onDontShowAgain: () -> Void,
+    onExpire: () -> Void
   )
   case escapeRecovery(
     payload: CancelUndoPayload,
