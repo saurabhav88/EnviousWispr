@@ -13698,6 +13698,29 @@
         }
       }
     },
+    "Changes it only when the sentence fits." : {
+      "comment" : "Quick Add panel: hover and VoiceOver hint for the Self-Learning choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzt die Schreibweise nur, wenn die Korrektur zum Satz passt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne remplace la graphie que si la correction convient au contexte de la phrase."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo cambia la grafía si la corrección encaja en la frase."
+          }
+        }
+      }
+    },
     "Changes made during a cleanup apply to the next file." : {
       "comment" : "Transcribe a File: notice that a change made during a cleanup takes effect on the next file.",
       "localizations" : {
@@ -25910,6 +25933,29 @@
         }
       }
     },
+    "Fix words it learned is off in Settings." : {
+      "comment" : "Quick Add panel: line under the choice when Self-Learning cannot be chosen. Quote the exact localized label of the 'Fix words it learned' switch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Option „Gelernte Korrekturen anwenden“ ist in den Einstellungen deaktiviert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’option « Corriger les mots appris » est désactivée dans Réglages."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La opción «Corregir palabras aprendidas» está desactivada en Ajustes."
+          }
+        }
+      }
+    },
     "Fixes filler words" : {
       "comment" : "Setup polish intro: a capability.",
       "localizations" : {
@@ -27810,6 +27856,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modo manos libres"
+          }
+        }
+      }
+    },
+    "Hard swap" : {
+      "comment" : "Quick Add panel: choice segment. Saves the spelling as a direct dictionary replacement.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direkter Ersatz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacement direct"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazo directo"
           }
         }
       }
@@ -50871,6 +50940,29 @@
         }
       }
     },
+    "Self-Learning" : {
+      "comment" : "Quick Add panel: choice segment. Saves the spelling so it is changed only when the sentence fits. Same feature as the Self-Learning Dictionary.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbstlernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoapprentissage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoaprendizaje"
+          }
+        }
+      }
+    },
     "Semi-casual" : {
       "comment" : "AI Polish, S1-mini writing-style card: tone option.",
       "localizations" : {
@@ -64462,6 +64554,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usa un solo modelo descargado para todos los idiomas compatibles."
+          }
+        }
+      }
+    },
+    "Uses the dictionary's direct replacement." : {
+      "comment" : "Quick Add panel: hover and VoiceOver hint for the Hard swap choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzt den direkten Ersatz aus dem Wörterbuch."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise le remplacement direct du dictionnaire."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa el reemplazo directo del diccionario."
           }
         }
       }
