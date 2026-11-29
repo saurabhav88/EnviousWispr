@@ -545,7 +545,7 @@ public struct WordCorrector: Sendable {
         }
         let owner = TriggerOwner(
           wordID: word.id, canonical: word.canonical, isPack: false,
-          checkerOnly: isCheckerOnly(alias: alias, of: word))
+          checkerOnly: word.isCheckerOnly(alias: alias))
         if namespace == .multi { index.multi[key] = owner } else { index.single[key] = owner }
       }
     }
@@ -582,7 +582,7 @@ public struct WordCorrector: Sendable {
         guard index.nospace[aliasNospace] == nil else { continue }
         index.nospace[aliasNospace] = TriggerOwner(
           wordID: word.id, canonical: word.canonical, isPack: false,
-          checkerOnly: isCheckerOnly(alias: alias, of: word))
+          checkerOnly: word.isCheckerOnly(alias: alias))
       }
     }
 
@@ -604,12 +604,6 @@ public struct WordCorrector: Sendable {
     }
 
     return index
-  }
-
-  /// #3105: a learned sound-alike, or any alias of a word the app created from
-  /// an edit, may only be applied by the learned-word checker.
-  private static func isCheckerOnly(alias: String, of word: CustomWord) -> Bool {
-    word.learnedAt != nil || word.learnedAliases.contains(alias)
   }
 
   /// Build the lookup structures for a given vocabulary. Pure function.

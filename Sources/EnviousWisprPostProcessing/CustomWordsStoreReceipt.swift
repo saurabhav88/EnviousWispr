@@ -91,6 +91,10 @@ package struct CustomWordEditRequest: Sendable, Equatable {
   /// typing it back makes it their own (`CustomWordSuggestionFlow.removeAlias`). Only these
   /// marks go; a mark learned after the editor opened stays.
   package let unmarkedAliases: [String]
+  /// Spellings this request adds that the person asked to be checked first (#5075, Quick Add's
+  /// Self-Learning choice). The merge marks one only when this request actually added it; a
+  /// spelling the word already had keeps the kind it was saved with.
+  package let markedAliases: [String]
   /// True when the person was shown the whole sound-alike list (the editor): a sound-alike
   /// removed or renamed meanwhile then makes their list out of date. False for a request
   /// that only appends (Quick Add).
@@ -125,11 +129,13 @@ package struct CustomWordEditRequest: Sendable, Equatable {
     unmarkedAliases = base.learnedAliases.filter {
       draftKeys.contains(key($0)) && !draftMarks.contains(key($0))
     }
+    markedAliases = []
     needsBaseAliases = true
   }
 
-  /// Quick Add's request: add one spelling to the word it was shown, nothing else.
-  package init(appending spelling: String, to base: CustomWord) {
+  /// Quick Add's request: add one spelling to the word it was shown, nothing else. `learned`
+  /// asks for the spelling to be checked first (Self-Learning) rather than a hard swap.
+  package init(appending spelling: String, to base: CustomWord, learned: Bool = false) {
     self.base = base
     canonical = nil
     category = nil
@@ -141,6 +147,7 @@ package struct CustomWordEditRequest: Sendable, Equatable {
     addedAliases = trimmed.isEmpty ? [] : [trimmed]
     removedAliases = []
     unmarkedAliases = []
+    markedAliases = learned ? addedAliases : []
     needsBaseAliases = false
   }
 }
