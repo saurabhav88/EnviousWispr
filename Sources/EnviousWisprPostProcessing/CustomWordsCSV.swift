@@ -264,7 +264,7 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       // field to the scanner, so the comma inside it split the value. Refuse the row as
       // malformed rather than store `"Claude` and `Jr."`.
       if trimmed.indices.contains(where: {
-        trimmed[$0].hasPrefix("\"") && !($0 < quoted.count && quoted[$0])
+        trimmed[$0].unicodeScalars.first == "\"" && !($0 < quoted.count && quoted[$0])
       }) {
         throw ImportFileError.csvMalformed(line: line)
       }
@@ -297,13 +297,13 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     // recognise the same header repeated further down.
     private var headerCells: [String] = []
 
-    /// A one-cell row is a header only when it is exactly `word` or `term`, as every app that
+    /// A row of ONE cell is a header only when it is exactly `word` or `term`, as every app that
     /// writes such a file spells it: a capitalised "Word" (Microsoft Word) at the top of a
-    /// plain list is a word. A row with several cells is a header if any names a column.
+    /// plain list is a word. A row with several cells, padding included (`Word;`), is a header
+    /// if any names a column, the same rule the delimiter choice uses.
     private static func isHeaderRow(_ cells: [String]) -> Bool {
-      let filled = cells.filter { !$0.isEmpty }
-      if filled.count == 1 { return filled[0] == "word" || filled[0] == "term" }
-      return filled.contains(where: isColumnName)
+      if cells.count == 1 { return cells[0] == "word" || cells[0] == "term" }
+      return cells.contains(where: isColumnName)
     }
 
     private static func isColumnName(_ cell: String) -> Bool {
@@ -357,7 +357,8 @@ package struct CSVWordsImportFileParser: ImportFileParser {
           line: line, header: "word" + String(delimiter) + "replacement")
       }
       guard !cells[0].isEmpty else { throw ImportFileError.csvMissingWord(line: line) }
-      try refuseHiddenSemicolonColumns(cells[0], quoted: quoted.first ?? false, line: line)
+      try refuseHiddenSemicolonColumns(
+        cells[0], quoted: quoted.first ?? false, line: line, hasHeader: false)
       try append(CustomWordsImportCandidate(canonical: cells[0]))
     }
 
@@ -366,10 +367,17 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     /// Taking it as one word could merge two columns, so the row is refused with the semicolon
     /// header to add. A quoted value (`"A;B"`) is one field by construction and stays; padding
     /// cells beside it (`clawed;Claude,`) do not count as quoting.
-    private func refuseHiddenSemicolonColumns(_ value: String, quoted: Bool, line: Int) throws {
-      if delimiter == ",", !quoted, value.contains(";") {
-        throw ImportFileError.csvHeaderlessTooManyColumns(line: line, header: "word;replacement")
+    /// With a one-column header the advice is to REPLACE that row, not add another, or the old
+    /// heading would import as a word.
+    private func refuseHiddenSemicolonColumns(
+      _ value: String, quoted: Bool, line: Int, hasHeader: Bool
+    ) throws {
+      guard delimiter == ",", !quoted, value.unicodeScalars.contains(";") else { return }
+      if hasHeader {
+        throw ImportFileError.csvSemicolonsUnderOneColumnHeader(
+          line: line, header: "word;replacement")
       }
+      throw ImportFileError.csvHeaderlessTooManyColumns(line: line, header: "word;replacement")
     }
 
     private mutating func readWithHeader(
@@ -387,10 +395,13 @@ package struct CSVWordsImportFileParser: ImportFileParser {
         return cells[index]
       }
       let word = cell(.word)
-      if columns.count == 1 {
+      // The header names one column (notes count as named), so a semicolon may be a column
+      // separator the header did not declare.
+      if headerCells.filter({ !$0.isEmpty }).count == 1 {
         let wordIndex = columns[.word] ?? 0
         try refuseHiddenSemicolonColumns(
-          word, quoted: wordIndex < quoted.count && quoted[wordIndex], line: line)
+          word, quoted: wordIndex < quoted.count && quoted[wordIndex], line: line,
+          hasHeader: true)
       }
       guard !word.isEmpty else {
         // Only unknown columns filled in (a note on its own) is not a word row.

@@ -21,6 +21,7 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
   case csvMissingWord(line: Int)
   case csvTooManyFields(line: Int)
   case csvHeaderlessTooManyColumns(line: Int, header: String)
+  case csvSemicolonsUnderOneColumnHeader(line: Int, header: String)
   case csvBadValue(line: Int, column: String)
 
   package var errorDescription: String? {
@@ -122,6 +123,12 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
           "Line \(String(line)) of that spreadsheet has more than one value, but the file has no first row naming its columns. Add one, such as “\(header)” for a misheard spelling followed by the right word, then try again. Nothing was imported.",
         comment:
           "Your Words, import: error for a spreadsheet (CSV) file with no header row. The first %@ is the line number; the second is a header row to type, such as word,replacement, shown as it must be typed.")
+    case .csvSemicolonsUnderOneColumnHeader(let line, let header):
+      return String(
+        localized:
+          "Line \(String(line)) of that spreadsheet looks like it uses semicolons between columns, but its first row names only one column. Change the first row to “\(header)” for a misheard spelling followed by the right word, then try again. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. The first %@ is the line number; the second is the header row to type instead, such as word;replacement, shown as it must be typed.")
     case .csvBadValue(let line, let column):
       return String(
         localized:

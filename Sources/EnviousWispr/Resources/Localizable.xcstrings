@@ -32304,6 +32304,35 @@
         }
       }
     },
+    "Line %@ of that spreadsheet looks like it uses semicolons between columns, but its first row names only one column. Change the first row to “%@” for a misheard spelling followed by the right word, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. The first %@ is the line number; the second is the header row to type instead, such as word;replacement, shown as it must be typed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$@ of that spreadsheet looks like it uses semicolons between columns, but its first row names only one column. Change the first row to “%2$@” for a misheard spelling followed by the right word, then try again. Nothing was imported."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %1$@ dieser Tabelle scheint Semikolons zwischen den Spalten zu verwenden, aber ihre erste Zeile nennt nur eine Spalte. Ändere die erste Zeile in „%2$@“ für eine falsch erkannte Schreibweise gefolgt vom richtigen Wort und versuche es dann erneut. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %1$@ de cette feuille de calcul semble utiliser des points-virgules entre les colonnes, mais sa première ligne ne nomme qu’une colonne. Remplacez la première ligne par « %2$@ » pour une graphie mal reconnue suivie du bon mot, puis réessayez. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %1$@ de esa hoja de cálculo parece usar puntos y coma entre columnas, pero su primera fila solo nombra una columna. Cambia la primera fila por «%2$@» para una grafía mal reconocida seguida de la palabra correcta y vuelve a intentarlo. No se ha importado nada."
+          }
+        }
+      }
+    },
     "Line %@ of that spreadsheet repeats the column names, as if two files were joined. Delete that line, then try again. Nothing was imported." : {
       "comment" : "Your Words, import: error for a spreadsheet (CSV) file. %@ is the line number in the file.",
       "localizations" : {
