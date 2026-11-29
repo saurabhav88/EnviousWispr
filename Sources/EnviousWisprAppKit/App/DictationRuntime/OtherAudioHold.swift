@@ -181,7 +181,8 @@ final class OtherAudioHold {
   /// synchronously, so the stop cue renders at the restored level.
   func handle(
     _ state: PipelineState, backend: OtherAudioBackend,
-    mode: OtherAudioWhileDictating, startDelay: TimeInterval
+    mode: OtherAudioWhileDictating, startDelay: TimeInterval,
+    startCueSettled: (@Sendable () async -> Void)? = nil
   ) {
     switch state {
     case .recording:
@@ -190,7 +191,8 @@ final class OtherAudioHold {
         deps.log("hold skipped mode=\(mode.rawValue) reason=meeting_recording")
         return
       }
-      begin(mode: mode, backend: backend, startDelay: startDelay)
+      begin(
+        mode: mode, backend: backend, startDelay: startDelay, startCueSettled: startCueSettled)
     case .idle, .loadingModel, .transcribing, .polishing, .complete, .error, .advisory:
       guard let current = live, current.backend == backend else { return }
       end(reason: "transition")
@@ -200,7 +202,8 @@ final class OtherAudioHold {
   // MARK: - Begin (P1, P2 at selection time)
 
   private func begin(
-    mode: OtherAudioWhileDictating, backend: OtherAudioBackend, startDelay: TimeInterval
+    mode: OtherAudioWhileDictating, backend: OtherAudioBackend, startDelay: TimeInterval,
+    startCueSettled: (@Sendable () async -> Void)?
   ) {
     let volume = deps.effects.volume
     let device = deps.defaultOutputDeviceID().flatMap { volume.identity(of: $0) }
@@ -325,6 +328,11 @@ final class OtherAudioHold {
       if startDelay > 0 {
         do { try await sleep(startDelay) } catch { return }
       }
+      // #4773: the start cue now plays off-main and can begin after `startDelay`;
+      // wait until it has really played (or been dropped) so muting never cuts it.
+      // The wait follows that cue's own ticket, issued synchronously when the
+      // cue's `handle` runs right after this one, never the cue queue's position.
+      if let startCueSettled { await startCueSettled() }
       guard let self, let current = self.live, current.record.id == holdID, !Task.isCancelled else {
         return
       }
