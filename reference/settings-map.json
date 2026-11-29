@@ -6,7 +6,7 @@
   },
   "fingerprints" : {
     "mapSHA256" : "f8647c53ea5780a5b419ac2aba387a4f47094027083372230f9c604c066ac6fc",
-    "uiCatalogSHA256" : "91f794a46819eeaea6aae76216da5866352199a6894aed6b3902572220693322",
+    "uiCatalogSHA256" : "2c2ea7e46088ae25e7e1de7a1999a5cf94fe62366ce24f399aabaf9755b83cf6",
     "vocabularyCanonicalization" : "length-prefixed-v1",
     "vocabularySHA256" : "ca495f0dc771bc39aaacb790d7ba35e107ea61d2c3f4b8683389c13bd2916aed"
   },
