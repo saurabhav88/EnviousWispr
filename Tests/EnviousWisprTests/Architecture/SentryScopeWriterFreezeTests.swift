@@ -74,8 +74,10 @@ struct SentryScopeWriterFreezeTests {
   /// Core Audio lane read: fixed stage `core_audio_lane`, fixed message `read_stuck`, data = the
   /// closed `read` and `phase` strings and the `bound_ms` / `returned_after_ms` integers. No
   /// device name, UID or other content.
+  /// #4934: `AudioSystemEventReporter.handleServiceRestarted` adds one metadata-only breadcrumb
+  /// (`audio.device` / `coreAudio.serviceRestarted`, closed `transport` and `backend` strings).
   static let inventoryFingerprint =
-    "6741d480aa87357b5b4b7925897ecda2cd4332ef73ef42fb5d9851a49dc4356c"
+    "40268b9064a82c29b01a7515bddfb66d49d7bd9e4051cfce13667a2fbf4d9b3d"
 
   struct Site: Hashable, Comparable {
     let file: String
