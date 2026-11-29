@@ -276,7 +276,10 @@ package actor CustomWordsImportCompareEngine {
     for candidate in candidates {
       try Task.checkCancellation()
       let key = persistenceKey(candidate.canonical)
-      guard var merged = byKey[key] else {
+      // Taken OUT of the dictionary and its lists out of their enum cases before they are
+      // changed, so each is uniquely referenced and grows in place: a copy left behind would
+      // make every append copy the whole accumulated list again (Codex review, #1698).
+      guard var merged = byKey.removeValue(forKey: key) else {
         order.append(key)
         byKey[key] = candidate
         continue
@@ -284,14 +287,17 @@ package actor CustomWordsImportCompareEngine {
 
       if case .unspecified = merged.aliases {
         merged.aliases = candidate.aliases
-      } else if case .supplied(let existing) = merged.aliases,
+      } else if case .supplied(var existing) = merged.aliases,
         case .supplied(let incoming) = candidate.aliases
       {
-        merged.aliases = .supplied(
-          appendingByNormalizationKey(existing, incoming, seen: &aliasKeys[key]))
+        merged.aliases = .unspecified
+        appendByNormalizationKey(&existing, incoming, seen: &aliasKeys[key])
+        merged.aliases = .supplied(existing)
       }
-      merged.suggestedAliases = appendingByNormalizationKey(
-        merged.suggestedAliases, candidate.suggestedAliases, seen: &suggestedKeys[key])
+      var suggested = merged.suggestedAliases
+      merged.suggestedAliases = []
+      appendByNormalizationKey(&suggested, candidate.suggestedAliases, seen: &suggestedKeys[key])
+      merged.suggestedAliases = suggested
       if case .unspecified = merged.category { merged.category = candidate.category }
       if case .unspecified = merged.priority { merged.priority = candidate.priority }
       if case .unspecified = merged.forceReplace { merged.forceReplace = candidate.forceReplace }
@@ -303,11 +309,12 @@ package actor CustomWordsImportCompareEngine {
       }
       if case .unspecified = merged.learnedAliases {
         merged.learnedAliases = candidate.learnedAliases
-      } else if case .supplied(let existing) = merged.learnedAliases,
+      } else if case .supplied(var existing) = merged.learnedAliases,
         case .supplied(let incoming) = candidate.learnedAliases
       {
-        merged.learnedAliases = .supplied(
-          appendingByNormalizationKey(existing, incoming, seen: &learnedKeys[key]))
+        merged.learnedAliases = .unspecified
+        appendByNormalizationKey(&existing, incoming, seen: &learnedKeys[key])
+        merged.learnedAliases = .supplied(existing)
       }
       if case .unspecified = merged.learnedAt { merged.learnedAt = candidate.learnedAt }
       byKey[key] = merged
@@ -315,34 +322,28 @@ package actor CustomWordsImportCompareEngine {
     return order.compactMap { byKey[$0] }
   }
 
-  /// `first` followed by the new spellings of `second`, deduplicated by normalization key
-  /// (first spelling wins, empty keys dropped). `seen` caches `first`'s keys between calls for
-  /// the same canonical: nil means not built yet, and it is built from `first` once.
-  private static func appendingByNormalizationKey(
-    _ first: [String], _ second: [String], seen: inout Set<String>?
-  ) -> [String] {
-    var keys: Set<String>
-    var result: [String]
-    if let cached = seen {
-      keys = cached
-      result = first
-    } else {
-      keys = []
-      result = []
-      for alias in first {
-        let key = persistenceKey(alias)
-        guard !key.isEmpty, keys.insert(key).inserted else { continue }
-        result.append(alias)
+  /// Appends the new spellings of `incoming` to `list`, deduplicated by normalization key
+  /// (first spelling wins, empty keys dropped), in place. `seen` holds `list`'s keys between
+  /// calls for the same canonical: nil means not built yet, and then `list` itself is
+  /// deduplicated once, exactly as a fresh union would.
+  private static func appendByNormalizationKey(
+    _ list: inout [String], _ incoming: [String], seen: inout Set<String>?
+  ) {
+    if seen == nil {
+      var keys = Set<String>()
+      list = list.filter {
+        let key = persistenceKey($0)
+        return !key.isEmpty && keys.insert(key).inserted
       }
+      seen = keys
     }
-    for alias in second {
+    for alias in incoming {
       let key = persistenceKey(alias)
-      guard !key.isEmpty, keys.insert(key).inserted else { continue }
-      result.append(alias)
+      guard !key.isEmpty, seen!.insert(key).inserted else { continue }
+      list.append(alias)
     }
-    seen = keys
-    return result
   }
+
 
   // MARK: - Classification
 

@@ -22,7 +22,8 @@ struct CustomWordsCSVTests {
   func roundTrip() throws {
     let words = [
       CustomWord(
-        canonical: "Kubernetes", aliases: ["k8s", "a;b", #"C:\path"#], category: .brand,
+        canonical: "Kubernetes", aliases: ["k8s", "a;b", #"C:\path"#, "a;\u{0301}b", "\"\u{0301}x"],
+        category: .brand,
         priority: 3, forceReplace: true, caseSensitive: true,
         minSimilarityOverride: CustomWordStrictness.loose),
       CustomWord(canonical: "Smith, Jones", minSimilarityOverride: 0.83),

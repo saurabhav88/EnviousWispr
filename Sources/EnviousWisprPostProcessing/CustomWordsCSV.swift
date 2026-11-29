@@ -66,9 +66,17 @@ package enum CustomWordsCSV {
   /// Joins spellings with `;`, escaping a literal `\` as `\\` and a literal `;` as `\;` so the
   /// split is exact: after escaping, every `\` is doubled and every `;` that is content is
   /// preceded by `\`, so reading left to right has one answer.
+  /// Escapes by Unicode SCALAR, as the reader splits: a `;` followed by a combining mark is one
+  /// Character to Swift, so a Character-level replace would miss it and the reader would still
+  /// split there.
   static func encodeList(_ values: [String]) -> String {
-    values.map {
-      $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\\;")
+    values.map { value in
+      var out = String.UnicodeScalarView()
+      for scalar in value.unicodeScalars {
+        if scalar == "\\" || scalar == ";" { out.append("\\") }
+        out.append(scalar)
+      }
+      return String(out)
     }.joined(separator: ";")
   }
 
@@ -124,8 +132,16 @@ package enum CustomWordsCSV {
   }
 
   /// Every field quoted, `"` doubled (RFC 4180 rules 6 and 7).
+  /// By Unicode scalar, for the same reason as `encodeList`.
   static func quoted(_ cell: String) -> String {
-    "\"" + cell.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    var out = String.UnicodeScalarView()
+    out.append("\"")
+    for scalar in cell.unicodeScalars {
+      if scalar == "\"" { out.append("\"") }
+      out.append(scalar)
+    }
+    out.append("\"")
+    return String(out)
   }
 
   /// `loose` and `strict` for the editor's two named values, blank for Standard (nil), and the
