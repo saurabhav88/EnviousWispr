@@ -1403,13 +1403,15 @@ final class HALDeviceInputSource: AudioInputSource {
         return
       }
       if liveness == .alive {
-        // #4934: if a newer `DeviceIsAlive` arrived while this read was in flight, run at most one
-        // bounded recheck BEFORE returning idle or falling back to `.engineLost` on abnormal stop,
-        // so an unplug right after an `.alive` sample still preserves verified `.deviceRemoved`.
+        // #4934: if a newer `DeviceIsAlive` arrived while this read was in flight, honor it:
+        // keep the 1-recheck cap ONLY when `sawAbnormalStop` is true (so abnormal stops remain
+        // bounded before falling back to `.engineLost`), while plain `DeviceIsAlive` callbacks
+        // always recheck so a disconnect arriving during a recheck is never dropped.
+        let allowRecheck = !sawAbnormalStop || rechecksRemaining > 0
         if interruptionCheckGeneration == generation && pendingLivenessRecheckForCheck
-          && rechecksRemaining > 0
+          && allowRecheck
         {
-          rechecksRemaining -= 1
+          if sawAbnormalStop { rechecksRemaining -= 1 }
           continue
         }
         if !sawAbnormalStop {

@@ -385,6 +385,10 @@ package final class AudioUnitLane: Sendable {
     var retireOutstanding: [UInt64: RetireJob] = [:]
     var retireRunning: RetireJob?
     var retireRunningStartedAt: ContinuousClock.Instant?
+    /// #4934: When the current head of `retireOutstanding` became eligible to run — set when the
+    /// first retire enters an empty `retireOutstanding`, refreshed to `now()` when a running retire
+    /// finishes while another retire remains queued, and cleared when `retireOutstanding` empties.
+    var retireHeadEligibleAt: ContinuousClock.Instant?
     var activeUnitSlots = 0
     var permanentlyUnretiredUnits = 0
     var retireIdleWaiters: [UInt64: @Sendable () -> Void] = [:]
@@ -1025,14 +1029,17 @@ package final class AudioUnitLane: Sendable {
   ) -> (jobID: UInt64, launch: @Sendable () -> Void) {
     let id = state.nextID
     state.nextID += 1
+    let registeredAt = now()
+    let wasEmpty = state.retireOutstanding.isEmpty
     let job = RetireJob(
       id: id,
       name: name,
       phase: initialPhase,
-      registeredAt: now(),
+      registeredAt: registeredAt,
       progress: progress,
       slotToken: slotToken)
     state.retireOutstanding[id] = job
+    if wasEmpty { state.retireHeadEligibleAt = registeredAt }
     if let deferVia {
       let dispatch: @Sendable () -> Void = { [self] in
         let shouldEnqueue = self.state.withLock { state -> Bool in
@@ -1094,8 +1101,7 @@ package final class AudioUnitLane: Sendable {
 
         if job.operation == .open, !state.retireOutstanding.isEmpty {
           let cutoff = priorCutoff ?? (current + Self.retireGraceWindow)
-          let oldestRegistered = state.retireOutstanding.values.map(\.registeredAt).min()
-          let headStart = state.retireRunningStartedAt ?? oldestRegistered ?? current
+          let headStart = state.retireRunningStartedAt ?? state.retireHeadEligibleAt ?? current
           let graceEnd = min(headStart + Self.retireGraceWindow, cutoff)
           let graceLeft = graceEnd - current
           if graceLeft > .zero {
@@ -1249,7 +1255,8 @@ package final class AudioUnitLane: Sendable {
       }
     #endif
     work()
-    let elapsed = now() - started
+    let finishedAt = now()
+    let elapsed = finishedAt - started
     let detail = job.progress?.recoveryDetail
     let unitDisposed = job.progress?.unitDisposed ?? false
     let (recovered, stuckStep, refused, effects) = state.withLock {
@@ -1261,6 +1268,7 @@ package final class AudioUnitLane: Sendable {
         state.retireRunningStartedAt = nil
       }
       state.retireOutstanding[job.id] = nil
+      state.retireHeadEligibleAt = state.retireOutstanding.isEmpty ? nil : finishedAt
       if let token = job.slotToken, !token.consumed {
         token.consumed = true
         state.activeUnitSlots = max(0, state.activeUnitSlots - 1)

@@ -475,39 +475,35 @@ struct AudioUnitLaneTests {
   }
 
   @Test("an open waiting in 1.0 s grace proceeds once the grace timer expires even if retire is still stuck")
-  func graceExpiryUnblocksOpen() async {
-    let timers = ManualTimers()
-    let log = Log()
-    let clock = ManualClock()
+  func graceExpiryUnblocksOpen() async throws {
+    let (timers, log, clock) = (ManualTimers(), Log(), ManualClock())
     let lane = makeLane(timers, log, clock: clock)
-    let gate = Gate()
+    let (gate, entered, openDone) = (Gate(), Signal(), Signal())
     defer { gate.open() }
-    let entered = Signal()
-
     lane.retire {
       entered.fire()
       gate.block()
       log.add("retire_finished")
     }
     #expect(await entered.wait())
-
     let open = Task {
-      await lane.open(
+      let result = await lane.open(
         "microphone_start", attempt: .init(id: 51), deadline: clock.now + .seconds(5),
         { _ in
           log.add("ran:open")
           return 9
         }, disposeLate: { _, _ in })
+      openDone.fire()
+      return result
     }
     #expect(await timers.scheduled(AudioUnitLane.retireGraceWindow))
     clock.advance(AudioUnitLane.retireGraceWindow)
     timers.fire(AudioUnitLane.retireGraceWindow)
-
-    guard case .value(let v) = await open.value else {
+    try #require(await openDone.wait())
+    guard case .value(9) = await open.value else {
       Issue.record("grace expiry must admit open")
       return
     }
-    #expect(v == 9)
     #expect(log.all.contains("retire_finished") == false)
     gate.open()
     #expect(await lane.drainForTesting())
@@ -516,10 +512,10 @@ struct AudioUnitLaneTests {
   @Test(
     "consecutive retirements stay sequential within 1.0 s total grace and cap at 1.0 s when back-to-back retirements overrun",
     arguments: [false, true])
-  func twoConsecutiveHealthyRetirementsStayAheadOfOpen(secondStaysStuck: Bool) async {
+  func twoConsecutiveHealthyRetirementsStayAheadOfOpen(secondStaysStuck: Bool) async throws {
     let (timers, log, clock) = (ManualTimers(), Log(), ManualClock())
     let lane = makeLane(timers, log, clock: clock)
-    let (g1, g2, e1, e2) = (Gate(), Gate(), Signal(), Signal())
+    let (g1, g2, e1, e2, openDone) = (Gate(), Gate(), Signal(), Signal(), Signal())
     defer {
       g1.open()
       g2.open()
@@ -537,12 +533,14 @@ struct AudioUnitLaneTests {
     #expect(await e1.wait())
     clock.advance(.milliseconds(400))
     let open = Task {
-      await lane.open(
+      let result = await lane.open(
         "microphone_start", attempt: .init(id: 511), deadline: clock.now + .seconds(5),
         { _ in
           log.add("ran:open")
           return 7
         }, disposeLate: { _, _ in })
+      openDone.fire()
+      return result
     }
     #expect(await timers.scheduled(.milliseconds(600)))
     clock.advance(.milliseconds(300))
@@ -558,6 +556,7 @@ struct AudioUnitLaneTests {
       clock.advance(.milliseconds(200))
       g2.open()
     }
+    try #require(await openDone.wait())
     guard case .value(7) = await open.value else {
       Issue.record("expected open to proceed within the 1.0 s total grace cap")
       return
@@ -569,13 +568,54 @@ struct AudioUnitLaneTests {
     } else {
       #expect(log.all.filter { $0.hasPrefix("ran:") } == ["ran:retire1", "ran:retire2", "ran:open"])
     }
+    if !secondStaysStuck {
+      let (gA, eA, open2Done, bDeferred) = (Gate(), Signal(), Signal(), Signal())
+      defer { gA.open() }
+      let dispatchB = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
+      lane.retire("slowA") {
+        eA.fire()
+        gA.block()
+        log.add("ran:slowA")
+      }
+      #expect(await eA.wait())
+      clock.advance(.milliseconds(100))
+      lane.retire(
+        deferVia: { dispatch in
+          dispatchB.withLock { $0 = dispatch }
+          bDeferred.fire()
+        }, { log.add("ran:healthyB") })
+      try #require(await bDeferred.wait())
+      clock.advance(.milliseconds(1_400))
+      gA.open()
+      try #require(await log.waitFor("completed:slowA"))
+      let open2 = Task {
+        let r = await lane.open(
+          "microphone_start", attempt: .init(id: 513), deadline: clock.now + .seconds(5),
+          { _ in
+            log.add("ran:openAfterB")
+            return 11
+          }, disposeLate: { _, _ in })
+        open2Done.fire()
+        return r
+      }
+      #expect(await timers.scheduled(AudioUnitLane.retireGraceWindow) && !log.all.contains("ran:openAfterB"))
+      dispatchB.withLock { $0 }?()
+      try #require(await open2Done.wait())
+      guard case .value(11) = await open2.value else {
+        Issue.record("open2 must succeed after newly unblocked healthyB finishes")
+        return
+      }
+      #expect(
+        log.all.filter { $0 == "ran:slowA" || $0 == "ran:healthyB" || $0 == "ran:openAfterB" }
+          == ["ran:slowA", "ran:healthyB", "ran:openAfterB"])
+    }
   }
 
   @Test("an open whose deadline expires at grace entry withdraws with 0 native work and 0 leaked slots")
-  func deadlineExpiredAtGraceEntryWithdrawsWithoutRunningWork() async {
+  func deadlineExpiredAtGraceEntryWithdrawsWithoutRunningWork() async throws {
     let (timers, log, clock) = (ManualTimers(), Log(), ManualClock())
     let lane = makeLane(timers, log, clock: clock)
-    let (retireGate, readGate, retireEntered) = (Gate(), Gate(), Signal())
+    let (retireGate, readGate, retireEntered, openDone) = (Gate(), Gate(), Signal(), Signal())
     defer {
       readGate.open()
       retireGate.open()
@@ -587,17 +627,20 @@ struct AudioUnitLaneTests {
     #expect(await retireEntered.wait())
     guard let blocker = await startBlockingRead(lane, "blocker", gate: readGate, log: log) else { return }
     let open = Task {
-      await lane.open(
+      let result = await lane.open(
         "microphone_start", attempt: .init(id: 512), deadline: clock.now + .milliseconds(100),
         { _ in
           log.add("ran:expired_open")
           return 1
         }, disposeLate: { _, _ in })
+      openDone.fire()
+      return result
     }
     #expect(await timers.scheduled(.milliseconds(100)))
     clock.advance(.milliseconds(100))
     readGate.open()
     _ = await blocker.value
+    try #require(await openDone.wait())
     guard case .timedOut = await open.value else {
       Issue.record("expected .timedOut for open expired before grace entry")
       return
@@ -714,11 +757,9 @@ struct AudioUnitLaneTests {
 
   @Test("whenAvailable waits while an in-transit lease is uncommitted, and cutoff QuitBarrier tracks it")
   func inTransitLeaseBlocksIdleAndQuitBarrier() async {
-    let timers = ManualTimers()
-    let log = Log()
+    let (timers, log) = (ManualTimers(), Log())
     let lane = makeLane(timers, log)
     let attempt = AudioUnitLane.Attempt(id: 60)
-
     let outcome = await lane.open(
       "microphone_start", attempt: attempt, deadline: Self.base + .seconds(5),
       { lease in
@@ -729,20 +770,15 @@ struct AudioUnitLaneTests {
       Issue.record("expected staged open")
       return
     }
-
-    // Worker finished, but MainActor has not committed or abandoned `lease` yet.
     let becameAvailable = OSAllocatedUnfairLock(initialState: false)
-    let availableSignal = Signal()
+    let (availableSignal, barrierEnrolled) = (Signal(), Signal())
     lane.whenAvailable {
       becameAvailable.withLock { $0 = true }
       availableSignal.fire()
     }
-    #expect(becameAvailable.withLock { $0 } == false, "in-transit lease is NOT idle")
-    // Control check: bounded `drainForTesting(timeout:)` returns false rather than hanging when a lease stays uncommitted.
-    #expect(await lane.drainForTesting(timeout: .milliseconds(20)) == false)
-
-    // Cutoff barrier started now must wait for the in-transit lease to transition to retire AND complete.
-    let barrierEnrolled = Signal()
+    #expect(
+      await lane.drainForTesting(timeout: .milliseconds(20)) == false
+        && becameAvailable.withLock { $0 } == false)
     let barrierCompleted = OSAllocatedUnfairLock(initialState: false)
     lane.setOnQuitBarrierEnrolledForTesting { barrierEnrolled.fire() }
     defer { lane.setOnQuitBarrierEnrolledForTesting(nil) }
@@ -751,21 +787,17 @@ struct AudioUnitLaneTests {
       barrierCompleted.withLock { $0 = true }
       return ok
     }
-    #expect(await barrierEnrolled.wait(), "barrier must snapshot the in-transit lease before release")
-    #expect(barrierCompleted.withLock { $0 } == false, "barrier stays pending while lease is in-transit")
+    #expect(await barrierEnrolled.wait() && barrierCompleted.withLock { $0 } == false)
     lane.transitionOpenToRetire(lease: lease, progress: AudioUnitLane.ReleaseProgress())
     #expect(await quitDone.value)
-    #expect(await availableSignal.wait())
-    #expect(log.all.contains("retired"))
+    #expect(await availableSignal.wait() && log.all.contains("retired"))
   }
 
   @Test("cutoff QuitBarrier finishes cleanly with a plain probe, a withdrawn queued open, and a deferred retire")
   func quitBarrierCoversProbesWithdrawnOpensAndDeferredRetires() async {
     let lane = AudioUnitLane(label: "test.audio.unit-lane.cutoff")
-    let probeEntered = Signal()
-    let probeGate = Gate()
+    let (probeEntered, probeGate, openAdmitted, barrierEnrolled) = (Signal(), Gate(), Signal(), Signal())
     defer { probeGate.open() }
-
     let probe = Task {
       await lane.run("running_probe") { () -> Int in
         probeEntered.fire()
@@ -774,9 +806,6 @@ struct AudioUnitLaneTests {
       }
     }
     #expect(await probeEntered.wait())
-
-    // Queue an open behind the probe and wait for subject-fired admission into `outstanding`.
-    let openAdmitted = Signal()
     lane.setOnQueuedOpenAdmittedForTesting { _ in openAdmitted.fire() }
     defer { lane.setOnQueuedOpenAdmittedForTesting(nil) }
     let withdrawnAttempt = AudioUnitLane.Attempt(id: 70)
@@ -785,17 +814,12 @@ struct AudioUnitLaneTests {
         "microphone_start", attempt: withdrawnAttempt, deadline: ContinuousClock.now + .seconds(5),
         { _ in 1 }, disposeLate: { _, _ in })
     }
-    #expect(await openAdmitted.wait(), "queued open must be admitted before barrier snapshots it")
-
-    // Register a deferred retire whose dispatch is still held.
+    #expect(await openAdmitted.wait())
     let deferredDispatch = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
     let retired = OSAllocatedUnfairLock(initialState: false)
     lane.retire(
       deferVia: { dispatch in deferredDispatch.withLock { $0 = dispatch } },
       { retired.withLock { $0 = true } })
-
-    // Enroll the cutoff barrier while ALL THREE (probe, admitted queued open, deferred retire) are active.
-    let barrierEnrolled = Signal()
     let barrierCompleted = OSAllocatedUnfairLock(initialState: false)
     lane.setOnQuitBarrierEnrolledForTesting { barrierEnrolled.fire() }
     defer { lane.setOnQuitBarrierEnrolledForTesting(nil) }
@@ -804,37 +828,25 @@ struct AudioUnitLaneTests {
       barrierCompleted.withLock { $0 = true }
       return ok
     }
-    #expect(await barrierEnrolled.wait(), "barrier must snapshot all active work before anything is released")
-    #expect(barrierCompleted.withLock { $0 } == false, "barrier must stay pending while work is active")
-
-    // Withdraw the admitted queued open AFTER barrier enrollment.
+    #expect(await barrierEnrolled.wait() && barrierCompleted.withLock { $0 } == false)
     withdrawnAttempt.cancel()
     guard case .abandoned = await withdrawn.value else {
       Issue.record("expected admitted queued open to be abandoned")
       return
     }
-    #expect(barrierCompleted.withLock { $0 } == false, "barrier still waits for probe and deferred retire")
-
-    // Finish the plain probe; barrier must STILL stay pending until the deferred retire runs.
+    #expect(barrierCompleted.withLock { $0 } == false)
     probeGate.open()
     _ = await probe.value
-    #expect(retired.withLock { $0 } == false, "deferred retire has not been dispatched yet")
-    #expect(barrierCompleted.withLock { $0 } == false, "barrier must still wait for deferred retire")
-
-    let dispatch = deferredDispatch.withLock { $0 }
-    dispatch?()
-
-    #expect(await barrier.value)
-    #expect(retired.withLock { $0 })
+    #expect(retired.withLock { $0 } == false && barrierCompleted.withLock { $0 } == false)
+    deferredDispatch.withLock { $0 }?()
+    #expect(await barrier.value && retired.withLock { $0 })
   }
 
   @Test("single-lock terminalProgress freezes atomically on timeout/abandonment so later publications are ignored")
-  func terminalProgressFreezesAtomicallyAtWinningDecision() async {
-    let timers = ManualTimers()
-    let log = Log()
+  func terminalProgressFreezesAtomicallyAtWinningDecision() async throws {
+    let (timers, log) = (ManualTimers(), Log())
     let lane = makeLane(timers, log)
-    let entered = Signal()
-    let gate = Gate()
+    let (entered, gate, openDone) = (Signal(), Gate(), Signal())
     defer { gate.open() }
     let progress = HALUnitNative.Progress()
     let preResolution = InputDeviceResolution(
@@ -845,36 +857,34 @@ struct AudioUnitLaneTests {
       outcome: .selected(99, source: .pinnedUID), defaultPresent: true,
       enumerationOutcome: .notAttempted, inputDeviceCount: 2, eligibleDeviceCount: 2,
       selectedTransport: "usb")
-
-    let attempt = AudioUnitLane.Attempt(id: 77)
     let openTask = Task {
-      await lane.open(
-        "microphone_start", attempt: attempt, deadline: Self.base + .seconds(2),
+      let r = await lane.open(
+        "microphone_start", attempt: .init(id: 77), deadline: Self.base + .seconds(2),
         terminalProgress: progress,
         { _ in
           progress.publish(resolution: preResolution)
           entered.fire()
           gate.block()
-          // Runs AFTER the winning terminal decision froze `progress`: both writes must be ignored.
           progress.publish(resolution: lateResolution)
           progress.publish(bind: .succeeded)
           return 1
         }, disposeLate: { _, _ in })
+      openDone.fire()
+      return r
     }
     #expect(await entered.wait())
     #expect(await timers.scheduled(.seconds(2)))
     timers.fire(.seconds(2))
+    try #require(await openDone.wait())
     guard case .timedOut = await openTask.value else {
       Issue.record("expected .timedOut")
       return
     }
     gate.open()
-    #expect(await lane.drainForTesting())
-
     let snapshot = progress.terminal(failedStep: "HALDeviceInputSource.prepare.timed_out")
-    #expect(snapshot.resolution?.selectedDeviceID == 7, "pre-freeze resolution must be preserved")
-    #expect(snapshot.resolution?.selectedTransport == "built_in")
-    #expect(snapshot.bindOutcome == nil, "post-freeze bind publication must be ignored")
+    #expect(
+      await lane.drainForTesting() && snapshot.resolution?.selectedDeviceID == 7
+        && snapshot.resolution?.selectedTransport == "built_in" && snapshot.bindOutcome == nil)
   }
 
   @Test("waiting for a release at quit is bounded by its deadline")
