@@ -23,11 +23,8 @@ protocol MeetingMicrophoneSource: AnyObject {
   ) async throws -> String?
   /// Starts delivering samples. Audio captured before this call may be handed over inside it.
   func beginDelivery() async throws
-  /// Stops and releases the device at once. Repeatable.
+  /// Stops and releases the device at once without blocking on native retirement. Repeatable.
   func stopNow()
-  /// #4601 §3.6, quit only: the same stop, waiting for the device's release at most until
-  /// `deadline` (the quit's own deadline). Never waits longer, never waits on the main actor.
-  func stopNow(deadline: DispatchTime)
 }
 
 /// The call sound a meeting records (#3972 C2b). Production is `SystemAudioTap`.
@@ -612,6 +609,24 @@ public final class MeetingRecorder {
 
   // MARK: - Microphone loss
 
+  /// #4934: CoreAudio daemon restarted (`kAudioHardwarePropertyServiceRestarted`).
+  /// Cancels any pending reopen task and stops/clears any opening microphone immediately (covering
+  /// both `.starting` and active reopen in `.running`), then routes through `microphoneLost` so a
+  /// starting meeting fails cleanly and a running meeting reopens on the post-restart default.
+  public func handleAudioServiceRestarted() {
+    guard lifecycle == .starting || lifecycle == .running else { return }
+    reopenTask?.cancel()
+    reopenTask = nil
+    if let opening = openingMicrophone {
+      opening.onSamples = nil
+      opening.onInterrupted = nil
+      opening.onStalled = nil
+      opening.stopNow()
+      openingMicrophone = nil
+    }
+    microphoneLost(reason: "audio_service_restarted", stall: false, generation: generation)
+  }
+
   /// The device went away, its engine was lost, or it delivers nothing.
   ///
   /// During `start`: the pending start is invalidated (it releases the source and throws
@@ -690,14 +705,15 @@ public final class MeetingRecorder {
     return report
   }
 
-  /// Quit path (#3972 R18): synchronous. Stops both sources, then closes both files against
-  /// ONE shared `deadline`. A `.timedOut` file is still owned by its queued close; launch
+  /// Quit path (#3972 R18, #4934): synchronous. Stops both sources with 0 ms native wait, settles
+  /// echo, then closes both files against ONE shared `deadline`. Process-wide native audio-unit
+  /// retirement waits afterwards in `WisprBootstrapper.applicationWillTerminate()` after durable
+  /// meeting saves complete. A `.timedOut` file is still owned by its queued close; launch
   /// recovery handles whatever it leaves.
   @discardableResult
   public func stopForQuit(deadline: DispatchTime) -> StopReport {
     if let stopReport { return stopReport }
-    // #4601 §3.6: the microphone's release waits within the SAME quit deadline, not a new one.
-    stopCapture(deadline: deadline)
+    stopCapture()
     // #4355 PR B: the echo worker settles within the FIRST HALF of the same shared deadline
     // (raw for whatever it has not finished), so the files still have the rest to close in.
     echo?.settleAndFlush(
@@ -717,24 +733,33 @@ public final class MeetingRecorder {
     return config.captureCallSound ? nil : .noReference
   }
 
-  /// Admission off and both sources stopped, before any file is closed. `deadline` (quit only)
-  /// bounds the wait for the microphone's release; without it the release never blocks.
-  private func stopCapture(deadline: DispatchTime? = nil) {
+  /// Admission off and both sources stopped with 0 ms native wait, before echo settle or file
+  /// closes run.
+  private func stopCapture() {
     lifecycle = .stopping
     generation += 1
     reopenTask?.cancel()
     reopenTask = nil
     admissionOff()
-    microphone?.onSamples = nil
-    microphone?.onInterrupted = nil
-    microphone?.onStalled = nil
-    // #4601 §3.6: a microphone still opening is reached too, so its pending open is cancelled
-    // and can never commit after the stop.
-    for source in [microphone, openingMicrophone].compactMap({ $0 }) {
-      if let deadline { source.stopNow(deadline: deadline) } else { source.stopNow() }
-    }
+    // #4601 §3.6, #4934: stop committed and opening microphones immediately without waiting on
+    // native retirement, so a stuck unrelated release never delays echo settle, file closes, or
+    // durable meeting saves.
+    let mic = microphone
+    let opening = openingMicrophone
     microphone = nil
     openingMicrophone = nil
+    if let mic {
+      mic.onSamples = nil
+      mic.onInterrupted = nil
+      mic.onStalled = nil
+      mic.stopNow()
+    }
+    if let opening, opening !== mic {
+      opening.onSamples = nil
+      opening.onInterrupted = nil
+      opening.onStalled = nil
+      opening.stopNow()
+    }
     callSound?.stop()
     // #4121: frozen once, after the source stopped and before it is released; a stop that
     // re-enters while the first one awaits its files keeps this value.
@@ -849,13 +874,6 @@ final class HALMeetingMicrophone: MeetingMicrophoneSource {
   }
 
   func stopNow() { source.stopSynchronously() }
-
-  func stopNow(deadline: DispatchTime) {
-    // One clock bridge, from the time remaining on the quit's own deadline.
-    let nowNs = DispatchTime.now().uptimeNanoseconds
-    let remainingNs = deadline.uptimeNanoseconds > nowNs ? deadline.uptimeNanoseconds - nowNs : 0
-    source.stopSynchronously(deadline: ContinuousClock.now + .nanoseconds(Int64(remainingNs)))
-  }
 }
 
 // MARK: - Echo cleanup bridge (#4355 PR B)

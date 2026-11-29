@@ -5,8 +5,10 @@ import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
+import os
 
-/// Production telemetry observer for OS-level audio events (issue #574).
+/// Production telemetry observer for OS-level audio events (issue #574) and
+/// `kAudioHardwarePropertyServiceRestarted` recovery fan-out (#4934).
 ///
 /// Goal: get cross-user data on which audio events real production users
 /// actually trigger (BT pair, system input flip, USB plug, Continuity Camera
@@ -19,146 +21,244 @@ import Foundation
 /// `audio.system_event_during_recording` PostHog event on fire-during-active-
 /// recording.
 ///
-/// Owner: `AppDelegate` (matches `DebugFaultEndpoint` retain pattern). NOT on
-/// a shared state bag — Bible epic #319 (Phase E #502, Phase F #503). Reporter
-/// holds plain collaborator references (no back-reference to a shared state
-/// bag) so it cannot accidentally mutate global state.
+/// Owner: `AppLifecycleCoordinator` (owned for process lifetime, stopped in
+/// `runWillTerminate`). NOT on a shared state bag — Bible epic #319 (Phase E #502,
+/// Phase F #503). Reporter holds plain collaborator references (no back-reference
+/// to a shared state bag) so it cannot accidentally mutate global state.
 ///
-/// Process placement: host app. CoreAudio system-object property listeners
-/// fire in any process; `AVCaptureDevice.wasConnected/wasDisconnected`
-/// notifications post via NotificationCenter to any registered observer.
-/// Capture runs in-process now (#1543), so these observers see the same
-/// notifications the recording path does — `Audio engine interrupted`
-/// Sentry event from the recovery path covers engine-config events for now.
-///
-/// Concurrency: `@MainActor`. Observer callbacks fire on HAL/NotificationCenter
-/// queues; each block snapshots payload synchronously, then hops to MainActor
-/// via `Task { @MainActor }` before reading collaborator state and emitting
-/// telemetry. `SentrySDK.addBreadcrumb` takes a synchronized lock — keeping
-/// emission off HAL threads is load-bearing.
+/// Concurrency: `@MainActor` for collaborator reads and emission; all CoreAudio
+/// `AudioObjectAddPropertyListenerBlock` / `AudioObjectRemovePropertyListenerBlock`
+/// calls are serialized off-main on `listenerQueue` behind an `OSAllocatedUnfairLock`
+/// with exact retained tuples, checked `OSStatus`, post-Add stop reconciliation,
+/// and post-stop callback suppression (#4934).
 @MainActor
 final class AudioSystemEventReporter {
+  /// Objective-C block-convention listener handle so `AudioObjectAddPropertyListenerBlock`
+  /// and `AudioObjectRemovePropertyListenerBlock` always receive the exact same block identity.
+  package typealias ListenerBlock =
+    @convention(block) (UInt32, UnsafePointer<AudioObjectPropertyAddress>) -> Void
+
+  /// Injectable CoreAudio listener Add/Remove seam for unit tests without hardware.
+  package struct NativeListeners: Sendable {
+    package var add:
+      @Sendable (
+        AudioObjectPropertySelector, DispatchQueue, @escaping ListenerBlock
+      ) -> OSStatus
+    package var remove:
+      @Sendable (
+        AudioObjectPropertySelector, DispatchQueue, @escaping ListenerBlock
+      ) -> OSStatus
+
+    package static let live = NativeListeners(
+      add: { selector, queue, block in
+        var address = AudioObjectPropertyAddress(
+          mSelector: selector,
+          mScope: kAudioObjectPropertyScopeGlobal,
+          mElement: kAudioObjectPropertyElementMain
+        )
+        return AudioObjectAddPropertyListenerBlock(
+          AudioObjectID(kAudioObjectSystemObject), &address, queue, block)
+      },
+      remove: { selector, queue, block in
+        var address = AudioObjectPropertyAddress(
+          mSelector: selector,
+          mScope: kAudioObjectPropertyScopeGlobal,
+          mElement: kAudioObjectPropertyElementMain
+        )
+        return AudioObjectRemovePropertyListenerBlock(
+          AudioObjectID(kAudioObjectSystemObject), &address, queue, block)
+      }
+    )
+  }
+
+  /// Immutable retained registration tuple; accessed only while holding `listenerState`.
+  private struct Registration: @unchecked Sendable {
+    let selector: AudioObjectPropertySelector
+    let queue: DispatchQueue
+    let block: ListenerBlock
+  }
+
+  /// Guarded exclusively by `listenerState` (`OSAllocatedUnfairLock`); `@unchecked Sendable` is
+  /// justified because every field is read and mutated only under that lock.
+  private struct ListenerState: @unchecked Sendable {
+    var stopped = false
+    var registrationEpoch: UInt64 = 0
+    var registrations: [Registration] = []
+    var notificationTokens: [any NSObjectProtocol] = []
+  }
+
+  nonisolated private static let logger = Logger(
+    subsystem: "com.enviouswispr.appkit", category: "AudioSystemEventReporter")
+  nonisolated private static let observedSelectors: [AudioObjectPropertySelector] = [
+    kAudioHardwarePropertyDefaultInputDevice,
+    kAudioHardwarePropertyDefaultOutputDevice,
+    kAudioHardwarePropertyServiceRestarted,
+  ]
+
   private let audioCapture: any AudioCaptureInterface
   private let asrManager: any ASRManagerInterface
   private let pipelineStateProvider: @MainActor () -> PipelineState
   private let onAudioDeviceEvent: @MainActor @Sendable () -> Void
+  private let onAudioServiceRestarted: @MainActor @Sendable () -> Void
 
-  /// CoreAudio property listener blocks. Stored as instance state so the same
-  /// reference can be passed to `AudioObjectRemovePropertyListenerBlock` in
-  /// deinit — required for clean removal (matches `AudioDeviceMonitor` pattern
-  /// in `Sources/EnviousWisprAudio/AudioDeviceManager.swift`).
-  ///
-  /// `nonisolated(unsafe)` because Swift 6 makes `@MainActor` class `deinit`
-  /// nonisolated; deinit must touch these storage slots to remove the
-  /// listeners. The blocks themselves are non-`Sendable` function types but
-  /// the actual access pattern is single-shot — set in init, read once in
-  /// deinit, never racing.
-  nonisolated(unsafe) private var defaultInputListener: AudioObjectPropertyListenerBlock?
-  nonisolated(unsafe) private var defaultOutputListener: AudioObjectPropertyListenerBlock?
-
-  /// NotificationCenter observer tokens. Same `nonisolated(unsafe)` rationale
-  /// as above.
-  nonisolated(unsafe) private var captureDeviceConnectedToken: (any NSObjectProtocol)?
-  nonisolated(unsafe) private var captureDeviceDisconnectedToken: (any NSObjectProtocol)?
+  private let listenerQueue: DispatchQueue
+  private let nativeListeners: NativeListeners
+  private let listenerState = OSAllocatedUnfairLock(initialState: ListenerState())
 
   init(
     audioCapture: any AudioCaptureInterface,
     asrManager: any ASRManagerInterface,
     pipelineStateProvider: @escaping @MainActor () -> PipelineState,
-    onAudioDeviceEvent: @escaping @MainActor @Sendable () -> Void = {}
+    onAudioDeviceEvent: @escaping @MainActor @Sendable () -> Void = {},
+    onAudioServiceRestarted: @escaping @MainActor @Sendable () -> Void = {},
+    listenerQueue: DispatchQueue = DispatchQueue(
+      label: "com.enviouswispr.appkit.audio-system-event-reporter", qos: .utility),
+    nativeListeners: NativeListeners = .live,
+    observeCaptureDevices: Bool = true
   ) {
     self.audioCapture = audioCapture
     self.asrManager = asrManager
     self.pipelineStateProvider = pipelineStateProvider
     self.onAudioDeviceEvent = onAudioDeviceEvent
-    registerCoreAudioListeners()
-    registerCaptureDeviceObservers()
+    self.onAudioServiceRestarted = onAudioServiceRestarted
+    self.listenerQueue = listenerQueue
+    self.nativeListeners = nativeListeners
+    reRegisterCoreAudioListeners()
+    if observeCaptureDevices {
+      registerCaptureDeviceObservers()
+    }
   }
 
   deinit {
-    // CoreAudio listener removal must use the same block reference passed to
-    // the registration call. Tokens are stored as instance state above.
-    if let block = defaultInputListener {
-      var addr = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDefaultInputDevice,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain
-      )
-      AudioObjectRemovePropertyListenerBlock(
-        AudioObjectID(kAudioObjectSystemObject), &addr, nil, block)
+    stop()
+  }
+
+  /// Marks this reporter stopped, suppresses further callbacks immediately, removes NotificationCenter
+  /// observers, and dispatches exact-tuple CoreAudio listener removals off-main on `listenerQueue`.
+  nonisolated func stop() {
+    let (toRemove, tokens) = listenerState.withLock {
+      state -> ([Registration], [any NSObjectProtocol]) in
+      state.stopped = true
+      let existing = state.registrations
+      state.registrations = []
+      let observers = state.notificationTokens
+      state.notificationTokens = []
+      return (existing, observers)
     }
-    if let block = defaultOutputListener {
-      var addr = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain
-      )
-      AudioObjectRemovePropertyListenerBlock(
-        AudioObjectID(kAudioObjectSystemObject), &addr, nil, block)
-    }
-    if let token = captureDeviceConnectedToken {
+    for token in tokens {
       NotificationCenter.default.removeObserver(token)
     }
-    if let token = captureDeviceDisconnectedToken {
-      NotificationCenter.default.removeObserver(token)
+    guard !toRemove.isEmpty else { return }
+    let native = self.nativeListeners
+    let queue = self.listenerQueue
+    queue.async {
+      for registration in toRemove {
+        let status = native.remove(registration.selector, registration.queue, registration.block)
+        if status != noErr {
+          Self.logger.warning(
+            "AudioSystemEventReporter remove listener selector=\(registration.selector) status=\(status)"
+          )
+        }
+      }
     }
   }
 
   // MARK: - Observer registration
 
-  private func registerCoreAudioListeners() {
-    // Default input device change — fires when user pairs BT, plugs USB,
-    // toggles input in System Settings, etc.
-    let inputBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-      // HAL callback thread. Hop to MainActor before reading state or emitting.
-      Task { @MainActor [weak self] in
-        self?.emit(event: "coreAudio.defaultInputDevice.changed", context: [:])
+  private func reRegisterCoreAudioListeners() {
+    let epoch = listenerState.withLock { state -> UInt64 in
+      guard !state.stopped else { return 0 }
+      state.registrationEpoch &+= 1
+      return state.registrationEpoch
+    }
+    guard epoch > 0 else { return }
+    let state = self.listenerState
+    let native = self.nativeListeners
+    let queue = self.listenerQueue
+    let onSelector: @Sendable (AudioObjectPropertySelector) -> Void = { [weak self] selector in
+      switch selector {
+      case kAudioHardwarePropertyDefaultInputDevice:
+        Task { @MainActor [weak self] in
+          self?.emit(event: "coreAudio.defaultInputDevice.changed", context: [:])
+        }
+      case kAudioHardwarePropertyDefaultOutputDevice:
+        Task { @MainActor [weak self] in
+          self?.emit(event: "coreAudio.defaultOutputDevice.changed", context: [:])
+        }
+      case kAudioHardwarePropertyServiceRestarted:
+        Task { @MainActor [weak self] in
+          self?.handleServiceRestarted()
+        }
+      default:
+        break
       }
     }
-    var inputAddr = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDefaultInputDevice,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain
-    )
-    let inputStatus = AudioObjectAddPropertyListenerBlock(
-      AudioObjectID(kAudioObjectSystemObject), &inputAddr, nil, inputBlock)
-    if inputStatus == noErr {
-      defaultInputListener = inputBlock
-    } else {
-      Task {
-        await AppLogger.shared.log(
-          "[AudioSystemEventReporter] failed to register default-input listener: status=\(inputStatus)",
-          level: .info, category: "Audio"
+    queue.async {
+      Self.reRegisterOnQueue(
+        epoch: epoch, state: state, native: native, queue: queue, onSelector: onSelector)
+    }
+  }
+
+  private nonisolated static func reRegisterOnQueue(
+    epoch: UInt64,
+    state: OSAllocatedUnfairLock<ListenerState>,
+    native: NativeListeners,
+    queue: DispatchQueue,
+    onSelector: @escaping @Sendable (AudioObjectPropertySelector) -> Void
+  ) {
+    let previous = state.withLock { state -> [Registration]? in
+      guard !state.stopped, state.registrationEpoch == epoch else { return nil }
+      let existing = state.registrations
+      state.registrations = []
+      return existing
+    }
+    guard let previous else { return }
+
+    for registration in previous {
+      let status = native.remove(registration.selector, registration.queue, registration.block)
+      if status != noErr {
+        logger.warning(
+          "AudioSystemEventReporter re-register remove selector=\(registration.selector) status=\(status)"
         )
       }
     }
 
-    let outputBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-      Task { @MainActor [weak self] in
-        self?.emit(event: "coreAudio.defaultOutputDevice.changed", context: [:])
+    for selector in observedSelectors {
+      let stillCurrent = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
+      guard stillCurrent else { return }
+      let block: ListenerBlock = { _, _ in
+        let active = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
+        guard active else { return }
+        onSelector(selector)
       }
-    }
-    var outputAddr = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain
-    )
-    let outputStatus = AudioObjectAddPropertyListenerBlock(
-      AudioObjectID(kAudioObjectSystemObject), &outputAddr, nil, outputBlock)
-    if outputStatus == noErr {
-      defaultOutputListener = outputBlock
-    } else {
-      Task {
-        await AppLogger.shared.log(
-          "[AudioSystemEventReporter] failed to register default-output listener: status=\(outputStatus)",
-          level: .info, category: "Audio"
-        )
+      let status = native.add(selector, queue, block)
+      if status != noErr {
+        logger.warning(
+          "AudioSystemEventReporter add listener selector=\(selector) status=\(status)")
+        continue
+      }
+      let registration = Registration(selector: selector, queue: queue, block: block)
+      let racedWithStopOrSupersession = state.withLock { state -> Bool in
+        if state.stopped || state.registrationEpoch != epoch {
+          return true
+        }
+        state.registrations.append(registration)
+        return false
+      }
+      if racedWithStopOrSupersession {
+        let removeStatus = native.remove(selector, queue, block)
+        if removeStatus != noErr {
+          logger.warning(
+            "AudioSystemEventReporter post-add stop remove selector=\(selector) status=\(removeStatus)"
+          )
+        }
+        return
       }
     }
   }
 
   private func registerCaptureDeviceObservers() {
-    captureDeviceConnectedToken = NotificationCenter.default.addObserver(
+    let connectedToken = NotificationCenter.default.addObserver(
       forName: .AVCaptureDeviceWasConnected, object: nil, queue: nil
     ) { [weak self] notification in
       // NotificationCenter dispatch queue. Capture payload synchronously,
@@ -171,7 +271,7 @@ final class AudioSystemEventReporter {
           context: ["device_type": deviceTypeRaw])
       }
     }
-    captureDeviceDisconnectedToken = NotificationCenter.default.addObserver(
+    let disconnectedToken = NotificationCenter.default.addObserver(
       forName: .AVCaptureDeviceWasDisconnected, object: nil, queue: nil
     ) { [weak self] notification in
       let deviceTypeRaw =
@@ -182,11 +282,46 @@ final class AudioSystemEventReporter {
           context: ["device_type": deviceTypeRaw])
       }
     }
+    let racedWithStop = listenerState.withLock { state -> Bool in
+      if state.stopped { return true }
+      state.notificationTokens.append(connectedToken)
+      state.notificationTokens.append(disconnectedToken)
+      return false
+    }
+    if racedWithStop {
+      NotificationCenter.default.removeObserver(connectedToken)
+      NotificationCenter.default.removeObserver(disconnectedToken)
+    }
   }
 
-  // MARK: - Emission
+  // MARK: - Emission & restart handling
+
+  private func handleServiceRestarted() {
+    guard !listenerState.withLock({ $0.stopped }) else { return }
+
+    let route = audioCapture.currentAudioRoute
+    let backend = asrManager.activeBackendType.rawValue
+    let recordingActive = pipelineStateProvider() == .recording
+
+    SentryBreadcrumb.add(
+      stage: "audio.device",
+      message: "coreAudio.serviceRestarted",
+      data: [
+        "transport": route,
+        "backend": backend,
+      ])
+
+    if recordingActive {
+      TelemetryService.shared.audioSystemEventDuringRecording(
+        event: "coreAudio.serviceRestarted", backend: backend, transport: route)
+    }
+
+    reRegisterCoreAudioListeners()
+    onAudioServiceRestarted()
+  }
 
   private func emit(event: String, context: [String: String]) {
+    guard !listenerState.withLock({ $0.stopped }) else { return }
     onAudioDeviceEvent()
 
     // Snapshot collaborators on MainActor.

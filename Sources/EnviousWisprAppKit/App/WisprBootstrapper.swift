@@ -114,6 +114,11 @@ package final class WisprBootstrapper {
   let historyAudioExport: HistoryAudioExport
   let menuBarController: MenuBarController
   let appLifecycleCoordinator: AppLifecycleCoordinator
+  /// #4934: retained narrow quit closure bound to the concrete `AudioCaptureManager`
+  /// (initializer-local) so `applicationWillTerminate()` stops dictation capture and preserves
+  /// any unfed recovery-spool tail as `.interrupted` before meeting closes and the shared lane
+  /// retirement barrier.
+  private let stopAudioCaptureForTermination: @MainActor () -> Void
 
   // The nine view-facing subsystems (epic #763), injected into both Window
   // scenes' environment by the view factories.
@@ -357,6 +362,11 @@ package final class WisprBootstrapper {
     // the `AudioCaptureInterface` protocol, so every other conformer (test
     // fakes, simulator doubles) needs no change.
     let audioCaptureManager = AudioCaptureManager()
+    // #4934: wire cached off-main device snapshot state so route resolution and diagnostic
+    // default-input reads never block `@MainActor` or `AudioUnitLane` on live CoreAudio queries.
+    audioCaptureManager.deviceSnapshotProvider = { [weak audioDeviceList] in
+      audioDeviceList?.snapshotState ?? DeviceSnapshotState(snapshot: nil, freshness: .missing)
+    }
     let audioCapture: any AudioCaptureInterface = InputResolutionTelemetryReporting.observing(
       audioCaptureManager)
 
@@ -2408,6 +2418,12 @@ package final class WisprBootstrapper {
       batchDecodeFaultController: batchDecodeFaultController,
       whisperMemoryPressure: whisperMemoryPressure,
       requestDeviceRefresh: { [weak audioDeviceList] in audioDeviceList?.requestRefresh() },
+      onSystemDidWake: { [weak audioDeviceList] in audioDeviceList?.reconcileAfterSystemWake() },
+      onAudioServiceRestarted: { [weak audioDeviceList, meetingBox] in
+        audioDeviceList?.handleAudioServiceRestarted()
+        audioCaptureManager.handleAudioServiceRestarted()
+        meetingBox.coordinator?.handleAudioServiceRestarted()
+      },
       // #4721: one retry of a launch key check that could not tell, on a later return.
       onBecameActive: { [cloudKeyLaunchCheck] in cloudKeyLaunchCheck.appBecameActive() },
       coreAudioStall: debugCoreAudioStall(lane: audioDeviceList.lane),
@@ -3728,6 +3744,7 @@ package final class WisprBootstrapper {
     self.historyAudioExport = historyAudioExport
     self.menuBarController = menuBarController
     self.appLifecycleCoordinator = appLifecycleCoordinator
+    self.stopAudioCaptureForTermination = { audioCaptureManager.stopForTermination() }
 
     // PR-C.1 of #763: the nine view-facing homes.
     self.settings = settings
@@ -4177,11 +4194,23 @@ package final class WisprBootstrapper {
     dictationRuntime.otherAudioHold.finishForTermination()
     // #3973 C1: before the meeting below gives the engine back, so no waiting press takes it.
     dictationRuntime.closeDictationRequests()
-    // #3972 R18: close meeting admission, cancel its pass, stop capture and close both files
-    // against one shared one-second deadline.
-    callDetection.shutDown()
-    callDetection.discovery.shutDown()
-    meetingCoordinator.prepareForTermination(deadline: .now() + 1)
+    // #3972 R18, #4934: stop dictation capture (0 ms native wait, preserving any unfed spool tail
+    // as `.interrupted`), shut down call detection and complete meeting closes + durable saves
+    // against one shared one-second deadline, then wait on ONE process-wide audio-unit retirement
+    // barrier with whatever remains of that deadline (running even without an active meeting).
+    TerminationAudioSequence.run(
+      deadline: .now() + 1,
+      stopDictation: {
+        stopAudioCaptureForTermination()
+      },
+      prepareMeeting: { quitDeadline in
+        callDetection.shutDown()
+        callDetection.discovery.shutDown()
+        meetingCoordinator.prepareForTermination(deadline: quitDeadline)
+      },
+      waitLane: { remainingDeadline in
+        AudioUnitLane.shared.retireAndWait(deadline: remainingDeadline)
+      })
     // #4799: History's Save audio stops without publishing; the quit does not wait for it.
     historyAudioExport.cancelAll()
     meetingMemoryPressure.stop()
@@ -4448,5 +4477,38 @@ final class MeetingCoordinatorBox {
   /// switch is on and a meeting is starting, recording or stopping. No coordinator, no meeting.
   func refusesDictation(turnedOff: Bool) -> Bool {
     turnedOff && (coordinator?.isCapturing ?? false)
+  }
+}
+
+/// #4934: Single production owner of audio-termination ordering inside
+/// `WisprBootstrapper.applicationWillTerminate()`.
+///
+/// Order: (1) stop dictation capture with 0 ms native wait (preserving any unfed recovery spool
+/// tail as `.interrupted`), (2) close meeting capture, echo, audio files, and durable saves
+/// (record, notes, speaker log) within the shared `deadline`, (3) wait on ONE process-wide
+/// `AudioUnitLane` retirement barrier using whatever remains of that same `deadline`, even when
+/// no meeting is active.
+@MainActor
+enum TerminationAudioSequence {
+  static func continuousDeadline(
+    from dispatchDeadline: DispatchTime,
+    dispatchNow: DispatchTime = .now(),
+    continuousNow: ContinuousClock.Instant = .now
+  ) -> ContinuousClock.Instant {
+    let endNs = dispatchDeadline.uptimeNanoseconds
+    let nowNs = dispatchNow.uptimeNanoseconds
+    let remainingNs = endNs > nowNs ? endNs - nowNs : 0
+    return continuousNow + .nanoseconds(Int64(min(remainingNs, UInt64(Int64.max))))
+  }
+
+  static func run(
+    deadline: DispatchTime = .now() + 1,
+    stopDictation: () -> Void,
+    prepareMeeting: (DispatchTime) -> Void,
+    waitLane: (ContinuousClock.Instant) -> Void
+  ) {
+    stopDictation()
+    prepareMeeting(deadline)
+    waitLane(continuousDeadline(from: deadline))
   }
 }

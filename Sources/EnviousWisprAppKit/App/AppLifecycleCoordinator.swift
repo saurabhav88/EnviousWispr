@@ -31,8 +31,8 @@ final class AppLifecycleCoordinator {
   // Owned process-lifetime objects: constructed in `runDidFinishLaunching`,
   // torn down in `runWillTerminate`.
   private var audioEnvironmentSnapshotter: AudioEnvironmentSnapshotter?
-  // periphery:ignore - retain anchor: owns audio-system observer lifetime
   private var audioSystemEventReporter: AudioSystemEventReporter?
+  private var systemPowerAudioObservers: SystemPowerAudioObservers?
   private var accessibilityWarmupObserver: AccessibilityWarmupObserver?
   // #3062: one local scroll-wheel monitor for the whole process, built by the
   // bootstrapper with the live desktop seam; started here, stopped in
@@ -109,6 +109,11 @@ final class AppLifecycleCoordinator {
   /// event requests one; the Bluetooth card is re-judged after that snapshot is applied, never
   /// on facts that may be stale.
   private let requestDeviceRefresh: @MainActor () -> Void
+  /// #4934: reconciles cached device snapshot after system wake (`audioDeviceList`).
+  private let onSystemDidWake: @MainActor () -> Void
+  /// #4934: fans `kAudioHardwarePropertyServiceRestarted` out to device list, capture manager,
+  /// and meeting coordinator.
+  private let onAudioServiceRestarted: @MainActor () -> Void
   /// #4721: told of every activation; the launch key check owns whether it retries.
   private let onBecameActive: @MainActor () -> Void
   /// #4021: DEBUG `force_core_audio_stall` target, forwarded into `DebugFaultEndpoint`; nil in
@@ -146,6 +151,8 @@ final class AppLifecycleCoordinator {
     batchDecodeFaultController: BatchDecodeFaultController? = nil,
     whisperMemoryPressure: (@MainActor () async -> Bool)? = nil,
     requestDeviceRefresh: @escaping @MainActor () -> Void,
+    onSystemDidWake: @escaping @MainActor () -> Void,
+    onAudioServiceRestarted: @escaping @MainActor () -> Void,
     onBecameActive: @escaping @MainActor () -> Void,
     coreAudioStall: ((Duration) -> Void)? = nil,
     audioUnitStall: ((AudioUnitLane.Operation, Duration) -> Void)? = nil,
@@ -155,6 +162,8 @@ final class AppLifecycleCoordinator {
   ) {
     self.onRecordingStarted = onRecordingStarted
     self.requestDeviceRefresh = requestDeviceRefresh
+    self.onSystemDidWake = onSystemDidWake
+    self.onAudioServiceRestarted = onAudioServiceRestarted
     self.onBecameActive = onBecameActive
     self.coreAudioStall = coreAudioStall
     self.audioUnitStall = audioUnitStall
@@ -409,8 +418,27 @@ final class AppLifecycleCoordinator {
         // judges stale facts. Covers default-OUTPUT changes too, which the device
         // list's own listener does not hear.
         self?.requestDeviceRefresh()
+      },
+      onAudioServiceRestarted: { [weak self] in
+        self?.audioEnvironmentSnapshotter?.audioDeviceEventOccurred()
+        self?.onAudioServiceRestarted()
       }
     )
+
+    // #4934: retire idle warm AUHAL units and latch lifecycle invalidation on system sleep,
+    // display sleep, and screen lock (never interrupting live capture for sleep/lock alone), and
+    // reconcile cached device facts + audio lifecycle generation on wake.
+    let powerObservers = SystemPowerAudioObservers(
+      onSleepOrLock: { [weak self] in
+        self?.audioCapture.tearDownWarmEngineForSystemSleep()
+      },
+      onWake: { [weak self] in
+        self?.onSystemDidWake()
+        self?.audioCapture.reconcileAfterSystemWake()
+      }
+    )
+    powerObservers.start()
+    systemPowerAudioObservers = powerObservers
 
     // #1986: nudge a newly-frontmost app's own on-demand accessibility
     // activation to start as early as possible, so slow-to-warm apps
@@ -505,7 +533,10 @@ final class AppLifecycleCoordinator {
       debugFaultEndpoint = nil
     #endif
 
-    // Issue #574: tear down audio-event observers cleanly.
+    // Issue #574, #4934: tear down audio-event and power/lock/wake observers cleanly.
+    systemPowerAudioObservers?.stop()
+    systemPowerAudioObservers = nil
+    audioSystemEventReporter?.stop()
     audioSystemEventReporter = nil
     SentryBreadcrumb.audioEnvironmentProvider = nil
     audioEnvironmentSnapshotter = nil
@@ -516,5 +547,77 @@ final class AppLifecycleCoordinator {
     previousApplicationTracker.stop()
 
     wheelScrollSmoother.stop()
+  }
+}
+
+/// #4934: Registers and removes all four system sleep, display-sleep, screen-lock, and wake
+/// observers owned by `AppLifecycleCoordinator`.
+@MainActor
+final class SystemPowerAudioObservers {
+  static let screenIsLockedNotification = Notification.Name("com.apple.screenIsLocked")
+
+  private let workspaceCenter: NotificationCenter
+  private let distributedCenter: NotificationCenter
+  private let onSleepOrLock: @MainActor () -> Void
+  private let onWake: @MainActor () -> Void
+
+  private var willSleepObserver: (any NSObjectProtocol)?
+  private var screensDidSleepObserver: (any NSObjectProtocol)?
+  private var screenLockedObserver: (any NSObjectProtocol)?
+  private var didWakeObserver: (any NSObjectProtocol)?
+
+  init(
+    workspaceCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
+    distributedCenter: NotificationCenter = DistributedNotificationCenter.default(),
+    onSleepOrLock: @escaping @MainActor () -> Void,
+    onWake: @escaping @MainActor () -> Void
+  ) {
+    self.workspaceCenter = workspaceCenter
+    self.distributedCenter = distributedCenter
+    self.onSleepOrLock = onSleepOrLock
+    self.onWake = onWake
+  }
+
+  func start() {
+    guard willSleepObserver == nil else { return }
+    willSleepObserver = workspaceCenter.addObserver(
+      forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.onSleepOrLock() }
+    }
+    screensDidSleepObserver = workspaceCenter.addObserver(
+      forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.onSleepOrLock() }
+    }
+    screenLockedObserver = distributedCenter.addObserver(
+      forName: Self.screenIsLockedNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.onSleepOrLock() }
+    }
+    didWakeObserver = workspaceCenter.addObserver(
+      forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.onWake() }
+    }
+  }
+
+  func stop() {
+    if let willSleepObserver {
+      workspaceCenter.removeObserver(willSleepObserver)
+    }
+    willSleepObserver = nil
+    if let screensDidSleepObserver {
+      workspaceCenter.removeObserver(screensDidSleepObserver)
+    }
+    screensDidSleepObserver = nil
+    if let screenLockedObserver {
+      distributedCenter.removeObserver(screenLockedObserver)
+    }
+    screenLockedObserver = nil
+    if let didWakeObserver {
+      workspaceCenter.removeObserver(didWakeObserver)
+    }
+    didWakeObserver = nil
   }
 }
