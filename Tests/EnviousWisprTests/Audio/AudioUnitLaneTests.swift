@@ -434,6 +434,7 @@ struct AudioUnitLaneTests {
       log.add("retire_finished")
     }
     #expect(await entered.wait())
+    #expect(await timers.scheduled(AudioUnitLane.retireLimit))
     // Advance clock past 1.0 s grace window (and even past 5 s retireLimit): open must proceed with 0 ms grace.
     clock.advance(.seconds(6))
     timers.fire(AudioUnitLane.retireLimit)
@@ -621,6 +622,7 @@ struct AudioUnitLaneTests {
     if how == "abandon" {
       attempt.cancel()
     } else {
+      #expect(await timers.scheduled(.seconds(2)))
       timers.fire(.seconds(2))
     }
     let outcome = await open.value

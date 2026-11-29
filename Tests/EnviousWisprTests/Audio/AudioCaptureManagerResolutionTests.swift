@@ -483,9 +483,10 @@ import os
       #expect(await stabEntered.wait())
       let originalGen = try #require(built?.liveGeneration)
 
-      // A newer start reuses the EXACT same warm unit while olderPreWarm is parked in stabilization!
+      // A newer start reuses the EXACT same warm unit and begins live capture while olderPreWarm is parked in stabilization!
       try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
-      // Bump lifecycle generation while olderPreWarm is still in flight (startsInFlight > 0).
+      _ = try await manager.beginCapturePhase()
+      // Bump lifecycle generation while live capture owns the adopted unit and olderPreWarm is still finishing.
       manager.tearDownWarmEngineForSystemSleep()
       #expect(built?.liveGeneration == originalGen)
       #expect(await olderPreWarm.value == "cancelled")
@@ -974,6 +975,60 @@ import os
       #expect(nativeOpens.withLock { $0 } == 2)
       manager.stopForTermination()
       await lane.drainForTesting()
+    }
+
+    @Test("abnormally stopped prepared unit surfaces a capture-start failure instead of silent cancellation")
+    func abnormalStopBeforeBeginCaptureSurfacesRealFailure() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.abnormal-begin")
+      let manager = Self.makeManager(lane: lane)
+      let natives = HALPrepareLifecycleTests.Natives()
+      var built: HALDeviceInputSource?
+      manager.installSourceFactoryForTesting { _ in
+        let source = HALDeviceInputSource()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        built = source
+        return source
+      }
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      built?.retireIfMatching(unitGeneration: built?.liveGeneration)
+      await lane.drainForTesting()
+      var caughtSource: String?
+      do {
+        _ = try await manager.beginCapturePhase()
+      } catch AudioError.formatCreationFailed(let source, _) {
+        caughtSource = source
+      }
+      #expect(caughtSource == "AudioCaptureManager.beginCapturePhase.unit_stopped")
+      #expect(!manager.hasActiveSourceForTesting && natives.disposals == 1)
+    }
+
+    @Test("sleep during PTT preWarm stabilization retires the idle unit and withdraws the native_rate probe promptly")
+    func sleepDuringPreWarmStabilizationRetiresUnitAndWithdrawsProbe() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.sleep-stab")
+      let manager = Self.makeManager(lane: lane)
+      let natives = HALPrepareLifecycleTests.Natives()
+      let (probeEntered, probeGate) = (Signal(), Gate())
+      defer { probeGate.open() }
+      manager.installSourceFactoryForTesting { _ in
+        let source = HALDeviceInputSource()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.nativeRateReader = { _ in
+          probeEntered.fire()
+          probeGate.block()
+          return 48_000
+        }
+        return source
+      }
+      let preWarm = Task {
+        try await manager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      }
+      #expect(await probeEntered.wait())
+      manager.tearDownWarmEngineForSystemSleep()
+      await #expect(throws: CancellationError.self) { try await preWarm.value }
+      #expect(!manager.hasActiveSourceForTesting)
+      probeGate.open()
+      await lane.drainForTesting()
+      #expect(natives.disposals == 1)
     }
   }
 

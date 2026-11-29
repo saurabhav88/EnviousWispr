@@ -752,10 +752,18 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     guard let expected = preparedCaptureIdentity,
       expected.requestID == resolveRequestID,
       expected.captureSessionID == captureSessionCounter,
-      expected.lifecycleGeneration == audioLifecycleGeneration,
-      expected.unitGeneration == (source as? HALDeviceInputSource)?.liveGeneration
+      expected.lifecycleGeneration == audioLifecycleGeneration
     else {
       throw CancellationError()
+    }
+    if let halSource = source as? HALDeviceInputSource,
+      expected.unitGeneration != halSource.liveGeneration
+    {
+      preparedCaptureIdentity = nil
+      activeSource = nil
+      clearCaptureSessionSource(ifMatching: source)
+      throw AudioError.formatCreationFailed(
+        source: "AudioCaptureManager.beginCapturePhase.unit_stopped")
     }
 
     // #1579: retire any predecessor spool FIRST — before the sample reset below
@@ -860,15 +868,24 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     }
     // 2) Activation: requires BOTH unchanged `preparedCaptureIdentity == expected` AND matching live
     //    counters (`resolveRequestID`, `captureSessionCounter`), unchanged `audioLifecycleGeneration`,
-    //    same `activeSource`, and matching `unitGeneration`.
+    //    and same `activeSource` (else stale/reset → CancellationError). If the current request's own
+    //    prepared unit stopped abnormally in the meantime, surface a real capture-start failure.
     guard preparedCaptureIdentity == expected,
       resolveRequestID == expected.requestID,
       captureSessionCounter == expected.captureSessionID,
       audioLifecycleGeneration == expected.lifecycleGeneration,
-      activeSource === source,
-      expected.unitGeneration == (source as? HALDeviceInputSource)?.liveGeneration
+      activeSource === source
     else {
       throw CancellationError()
+    }
+    if let halSource = source as? HALDeviceInputSource,
+      expected.unitGeneration != halSource.liveGeneration
+    {
+      preparedCaptureIdentity = nil
+      activeSource = nil
+      clearCaptureSessionSource(ifMatching: source)
+      throw AudioError.formatCreationFailed(
+        source: "AudioCaptureManager.beginCapturePhase.unit_stopped")
     }
     onLifecycleSignal?("manager_start_capture_completed")
     isCapturing = true
@@ -1430,11 +1447,19 @@ public final class AudioCaptureManager: AudioCaptureInterface {
 
   /// #4934: cancel any queued/in-grace lane probe or cold open on lifecycle invalidation without
   /// touching `startsAbandonedAt` (so a user press after wake or CoreAudio restart is not rejected).
+  /// When a committed idle unit is already installed (e.g., PTT `preWarm` in format stabilization),
+  /// retire it immediately and withdraw its stabilization probe/sleep instead of waiting up to 1.5 s.
   private func cancelInFlightStartForLifecycleReset() {
     let read = pendingReadAttempt
     pendingReadAttempt = nil
     read?.cancel()
-    activeSource?.abandonPendingStart()
+    if preparedCaptureIdentity != nil {
+      warmEngineTeardownTask?.cancel()
+      warmEngineTeardownTask = nil
+      performEngineTeardown()
+    } else {
+      activeSource?.abandonPendingStart()
+    }
   }
 
   /// #4934: System sleep, display sleep, or screen lock. Always increments

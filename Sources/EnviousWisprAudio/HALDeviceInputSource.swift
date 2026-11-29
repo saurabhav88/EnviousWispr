@@ -516,6 +516,10 @@ final class HALDeviceInputSource: AudioInputSource {
   /// terminal path. Abort, a newer attempt and shutdown cancel it, which works before lane
   /// admission too (§5). Its `OpenLease` is attached atomically on admission inside `Attempt`.
   private var pendingAttempt: AudioUnitLane.Attempt?
+  /// #4934: in-flight `"native_rate"` lane probe and poll sleep for `waitForFormatStabilization`,
+  /// withdrawn immediately on teardown or lifecycle reset so an idle unit never lingers up to 1.5 s.
+  private var pendingStabilizationAttempt: AudioUnitLane.Attempt?
+  private var stabilizationSleepTask: Task<Void, Never>?
   /// #4934: cached system-default input UID provider (from `AudioDeviceList` snapshot on
   /// `@MainActor`), replacing the diagnostic `"default_input_uid"` job on `AudioUnitLane`.
   var cachedDefaultInputDeviceUID: (@MainActor () -> String?)?
@@ -1016,16 +1020,31 @@ final class HALDeviceInputSource: AudioInputSource {
       maxWait: maxWait,
       pollInterval: pollInterval,
       readRate: { [weak self, lane, nativeRateReader] in
-        let read = await lane.run("native_rate", deadline: readDeadline) {
+        guard let self, self.liveResources?.generation == generation else { return nil }
+        let attempt = AudioUnitLane.Attempt.make()
+        self.pendingStabilizationAttempt = attempt
+        let read = await lane.run("native_rate", deadline: readDeadline, attempt: attempt) {
           nativeRateReader(deviceID)
         }
-        guard self?.liveResources?.generation == generation, case .value(let rate) = read else {
+        if self.pendingStabilizationAttempt === attempt {
+          self.pendingStabilizationAttempt = nil
+        }
+        guard self.liveResources?.generation == generation, case .value(let rate) = read else {
           return nil
         }
         return rate
       },
-      sleep: { try? await Task.sleep(for: $0) },
-      remaining: { readDeadline - ContinuousClock.now }
+      sleep: { [weak self] delay in
+        guard let self, self.liveResources?.generation == generation else { return }
+        let task = Task<Void, Never> { try? await Task.sleep(for: delay) }
+        self.stabilizationSleepTask = task
+        await task.value
+        if self.stabilizationSleepTask == task { self.stabilizationSleepTask = nil }
+      },
+      remaining: { [weak self] in
+        guard let self, self.liveResources?.generation == generation else { return .zero }
+        return readDeadline - ContinuousClock.now
+      }
     )
     let elapsed = Self.stabMs(ContinuousClock.now - stabStart)
     let settledLabel = outcome.settledRate.map { String(Int($0)) } ?? "unstable"
@@ -1141,12 +1160,22 @@ final class HALDeviceInputSource: AudioInputSource {
     }
   }
 
+  private func cancelPendingStabilization() {
+    let probe = pendingStabilizationAttempt
+    pendingStabilizationAttempt = nil
+    probe?.cancel()
+    let sleepTask = stabilizationSleepTask
+    stabilizationSleepTask = nil
+    sleepTask?.cancel()
+  }
+
   /// The ONE way a pending attempt is given up (abort, a newer attempt, stop, quit). Cancels the
   /// attempt and atomically hands its lane-owned `OpenLease` to `transitionOpenToRetire` under
   /// `AudioUnitLane`'s lock (combining handoff claim + retire registration + QuitBarrier
   /// inheritance; if the worker has not staged a unit yet, keeps the lease tracked until the
   /// worker finishes).
   private func abandonPendingAttempt() {
+    cancelPendingStabilization()
     guard let attempt = pendingAttempt else { return }
     pendingAttempt = nil
     attempt.cancel()
@@ -1515,6 +1544,7 @@ extension HALDeviceInputSource {
   }
 
   private func teardownUnit() {
+    cancelPendingStabilization()
     // #1523: snapshot the live stop-metadata BEFORE any state is cleared, so the
     // device-vanish salvage (which tears the unit down before the manager reads
     // `captureStopMetadata`) still has rate/counters/channel-count. Only cache a
