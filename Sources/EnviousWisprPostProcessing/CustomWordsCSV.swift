@@ -343,7 +343,18 @@ package struct CSVWordsImportFileParser: ImportFileParser {
           line: line, header: "word" + String(delimiter) + "replacement")
       }
       guard !cells[0].isEmpty else { throw ImportFileError.csvMissingWord(line: line) }
+      try refuseHiddenSemicolonColumns(cells[0], line: line)
       try append(CustomWordsImportCandidate(canonical: cells[0]))
+    }
+
+    /// In a comma file whose rows are single values, a `;` most likely separates columns that
+    /// the first line, a single word, could not reveal (`Claude` then `clawed;Cloud`). Taking
+    /// `clawed;Cloud` as one word would merge them, so the row is refused with the semicolon
+    /// header to add.
+    private func refuseHiddenSemicolonColumns(_ value: String, line: Int) throws {
+      if delimiter == ",", value.contains(";") {
+        throw ImportFileError.csvHeaderlessTooManyColumns(line: line, header: "word;replacement")
+      }
     }
 
     private mutating func readWithHeader(
@@ -361,6 +372,7 @@ package struct CSVWordsImportFileParser: ImportFileParser {
         return cells[index]
       }
       let word = cell(.word)
+      if columns.count == 1 { try refuseHiddenSemicolonColumns(word, line: line) }
       guard !word.isEmpty else {
         // Only unknown columns filled in (a note on its own) is not a word row.
         if columns.values.contains(where: { $0 < cells.count && !cells[$0].isEmpty }) {

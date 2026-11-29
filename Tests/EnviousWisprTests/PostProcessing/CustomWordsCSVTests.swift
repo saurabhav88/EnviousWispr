@@ -120,6 +120,7 @@ struct CustomWordsCSVTests {
       ("clawed,Claude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
       ("canonical,alias\nClaude,clawed\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
       ("clawed;Claude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word;replacement")),
+      ("Claude\nclawed;Cloud\n", .csvHeaderlessTooManyColumns(line: 2, header: "word;replacement")),
       ("word" + String(repeating: ",", count: 300) + "\n", .csvTooManyFields(line: 1)),
       ("word,priority\n\"two\nlines\",1\nB,high\n", .csvBadValue(line: 4, column: "priority")),
       ("word,strictness\nA,1.5\n", .csvBadValue(line: 2, column: "strictness")),

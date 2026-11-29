@@ -88,7 +88,7 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
     case .csvUnknownColumn(let name):
       return String(
         localized:
-          "That spreadsheet has a “\(CustomWordsImportValidationError.displayable(name))” column EnviousWispr doesn't know. If it holds the right spelling, rename it “replacement”. If it holds your own notes, rename it “notes”. Otherwise delete it, then try again. Nothing was imported.",
+          "That spreadsheet has a “\(CustomWordsImportValidationError.displayable(String(name.prefix(40))))” column EnviousWispr doesn't know. If it holds the right spelling, rename it “replacement”. If it holds your own notes, rename it “notes”. Otherwise delete it, then try again. Nothing was imported.",
         comment:
           "Your Words, import: error for a spreadsheet (CSV) file. %@ is the column's name, or the first value, from the file's first row; replacement and notes are column names, keep them in English.")
     case .csvNoWordColumn:

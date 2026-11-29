@@ -158,8 +158,16 @@ enum CustomWordsExportPanel {
           // Weak: the panel owns this view, so a strong capture would keep both alive.
           guard let panel else { return }
           choice.format = format
-          // Keep the typed name, swap only its extension and the allowed type.
-          let base = (panel.nameFieldStringValue as NSString).deletingPathExtension
+          // Keep the typed name, swap only a format extension (`.json`, `.csv`): a dot that is
+          // part of the name (`Client.v2`) stays.
+          let typed = panel.nameFieldStringValue
+          let formatExtensions = Set(
+            CustomWordsExportFormat.allCases.compactMap {
+              contentType(for: $0).preferredFilenameExtension
+            })
+          let ext = (typed as NSString).pathExtension.lowercased()
+          let base =
+            formatExtensions.contains(ext) ? (typed as NSString).deletingPathExtension : typed
           panel.allowedContentTypes = [contentType(for: format)]
           panel.nameFieldStringValue =
             base + "." + (contentType(for: format).preferredFilenameExtension ?? "")
