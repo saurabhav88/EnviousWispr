@@ -171,6 +171,18 @@ final class RecordingStarter {
   var lastUserStopAccess: RecordingFinalizer.LastUserStopAccess
   weak var lastRecordingResult: LastRecordingResult?
   weak var dictationLifecycleCoordinator: DictationLifecycleCoordinator?
+  #if DEBUG
+    /// #4934: deterministic monotonic clock seam for preflight budget exclusion tests.
+    var budgetClockNow: @MainActor () -> ContinuousClock.Instant = { .now }
+  #endif
+
+  private func monotonicNow() -> ContinuousClock.Instant {
+    #if DEBUG
+      budgetClockNow()
+    #else
+      .now
+    #endif
+  }
 
   /// Read by `HotkeyController`'s `onIsProcessing` callback. True when
   /// either backend is still finishing the previous session (transcribing
@@ -396,7 +408,7 @@ final class RecordingStarter {
     // wait (installation read, cache warm, recovery arm). Non-microphone preflight awaits are
     // excluded once their guards pass. A press that waited for its engine turn runs again from
     // the top and starts its budget then: that wait was for the engine, not for the microphone.
-    let pressOrigin = ContinuousClock.now
+    let pressOrigin = monotonicNow()
     let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
     // Handed to `DictationLifecycleCoordinator` at the moment a session is
     // minted, and released here on every path that mints nothing. `defer` reads
@@ -480,6 +492,7 @@ final class RecordingStarter {
     // #4578: the gate below may await a fresh installation read. A release, Stop, cancel or
     // quit during that wait predates `pttStart`, so it is checked against this instant.
     let installationGateEntered = ContinuousClock.now
+    let installationBudgetStarted = monotonicNow()
     guard await isSelectedModelInstalled() else {
       recordingOverlay.present(
         .warning(reason: .modelNotDownloaded(engineLabel: active.engineDisplayName)))
@@ -498,7 +511,7 @@ final class RecordingStarter {
     // #4934: model-installation verification is not microphone work; exclude its wait once the
     // post-await guards pass unless this press was already abandoned.
     budget.excludePreflight(
-      ContinuousClock.now - installationGateEntered,
+      monotonicNow() - installationBudgetStarted,
       isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
     lastRecordingResult?.polishError = nil
     // #879 — cold-boot press safety. A press on a not-ready engine must NOT mint
@@ -601,7 +614,7 @@ final class RecordingStarter {
     }
     let preWarmMs = Self.elapsedMs(since: pttStart)
     do {
-      let armStarted = ContinuousClock.now
+      let armStarted = monotonicNow()
       let config = await makeSessionConfig(
         triggerSource: .pttHotkey, armRecovery: true, fixLearnedWords: fixLearnedWords)
       // #1063 PR1: the recovery-arm await widened the pre-session window. If PTT
@@ -641,7 +654,7 @@ final class RecordingStarter {
       // #4934: recovery-arm / session-config assembly is not microphone work; exclude its wait
       // once the post-await guards pass unless this press was already abandoned.
       budget.excludePreflight(
-        ContinuousClock.now - armStarted,
+        monotonicNow() - armStarted,
         isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
       // #1171 — no engine-changed re-check here: the `beginMinting()` state-gate
       // (held since before preWarm) guarantees the coordinator did NOT switch the
@@ -760,7 +773,7 @@ final class RecordingStarter {
     source: TriggerSource, preAdmitted: PendingDictationRequests.Admission?
   ) async {
     // #4601 §3a / #4934: same origin and shared PressBudget rule as `start(preAdmitted:)`.
-    let pressOrigin = ContinuousClock.now
+    let pressOrigin = monotonicNow()
     let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
     // #2648 — held from the claim below until either the mint hands it to the
     // lifecycle coordinator or this call ends without minting. Declared out here
@@ -832,6 +845,7 @@ final class RecordingStarter {
       // #1386 PR-2c (founder): same removal/not-installed gate as the PTT path.
       // #4578: same ownership re-check after the gate's possible await as the PTT path.
       let installationGateEntered = ContinuousClock.now
+      let installationBudgetStarted = monotonicNow()
       guard await isSelectedModelInstalled() else {
         recordingOverlay.present(
           .warning(reason: .modelNotDownloaded(engineLabel: active.engineDisplayName)))
@@ -849,7 +863,7 @@ final class RecordingStarter {
       // #4934: model-installation verification is not microphone work; exclude its wait once the
       // post-await guards pass unless this press was already abandoned.
       budget.excludePreflight(
-        ContinuousClock.now - installationGateEntered,
+        monotonicNow() - installationBudgetStarted,
         isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
       if active.engineReadiness != .ready {
         // #879 — same cold-boot press safety as the PTT path.
@@ -871,7 +885,7 @@ final class RecordingStarter {
     accessibilityRefresh()
     let toggleStart = ContinuousClock.now
     do {
-      let armStarted = ContinuousClock.now
+      let armStarted = monotonicNow()
       // #1063 PR1: arm recovery ONLY when this toggle STARTS a recording. A stop
       // toggle reaches here too, but the kernel ignores the config — arming there
       // would orphan a key (Codex code-diff P2).
@@ -909,7 +923,7 @@ final class RecordingStarter {
         // #4934: recovery-arm / session-config assembly is not microphone work; exclude its wait
         // once the post-await guards pass unless this press was already abandoned.
         budget.excludePreflight(
-          ContinuousClock.now - armStarted,
+          monotonicNow() - armStarted,
           isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
         // #1171 — no engine-changed re-check here: the `beginMinting()` state-gate
         // (held since before the recovery-arm await) guarantees the coordinator did

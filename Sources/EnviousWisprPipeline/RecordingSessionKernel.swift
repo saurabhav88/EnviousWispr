@@ -307,7 +307,17 @@ final class RecordingSessionKernel {
     /// instance. Compiled out of release entirely.
     var crashBoundaryController: CrashBoundaryFaultController = .shared
 
+    /// #4934: deterministic monotonic clock seam for preflight budget exclusion tests.
+    var budgetClockNow: @MainActor () -> ContinuousClock.Instant = { .now }
   #endif
+
+  private func monotonicNow() -> ContinuousClock.Instant {
+    #if DEBUG
+      budgetClockNow()
+    #else
+      .now
+    #endif
+  }
 
   /// Logical-time seam (PR-3 plan §14a). Production wiring of a real clock is
   /// PR-4/PR-7; the simulator wires `FakeClock`.
@@ -1551,13 +1561,20 @@ final class RecordingSessionKernel {
   func preWarm(microphoneStartDeadline: ContinuousClock.Instant? = nil) async throws {
     let budget =
       microphoneStartDeadline.map(MicrophoneStartBudget.PressBudget.init(exactDeadline:))
-      ?? MicrophoneStartBudget.PressBudget()
-    try await preWarm(microphoneStartBudget: budget)
+      ?? MicrophoneStartBudget.PressBudget(pressOrigin: monotonicNow())
+    try await preWarm(microphoneStartBudget: budget, excludeCacheWarmWait: false)
   }
 
   /// `microphoneStartBudget`: the press's shared microphone-start budget (#4934); cache-warm time
   /// excluded here carries directly into the take's own start by reference.
   func preWarm(microphoneStartBudget: MicrophoneStartBudget.PressBudget) async throws {
+    try await preWarm(microphoneStartBudget: microphoneStartBudget, excludeCacheWarmWait: true)
+  }
+
+  private func preWarm(
+    microphoneStartBudget: MicrophoneStartBudget.PressBudget,
+    excludeCacheWarmWait: Bool
+  ) async throws {
     guard state == .idle else {
       log("preWarm ignored — session active at \(state)")
       return
@@ -1577,7 +1594,7 @@ final class RecordingSessionKernel {
     // `runForwardPath` pre-beginSession only (single site, no PTT/toggle
     // divergence). Parakeet's existing `:192` cancelIdleTimer() inside
     // beginSession stays as the deepest defense-in-depth.
-    let cacheWarmStarted = ContinuousClock.now
+    let cacheWarmStarted = monotonicNow()
     try? await adapter.warmUpFromCache()
     // PR-5 Rung 2B post-await reentrancy guard: the cache-warm await
     // suspends the MainActor. While suspended, `start(config:)` can mint a
@@ -1590,12 +1607,20 @@ final class RecordingSessionKernel {
       return
     }
     try Task.checkCancellation()
-    // #4934: cache-only model preload is not microphone work, so exclude its elapsed wait from
-    // the shared press budget unless this press has already been abandoned.
-    microphoneStartBudget.excludePreflight(
-      ContinuousClock.now - cacheWarmStarted,
-      isAbandoned: audioCapture.isStartAbandoned(
-        startDeadline: microphoneStartBudget.originDeadline))
+    // #4934: check abandonment against the immutable press origin BEFORE excluding preflight
+    // or touching the microphone. An earlier preflight shift can push `budget.deadline` past
+    // `startsAbandonedAt`; exiting early here prevents opening the mic for an already-abandoned
+    // press (matching `AudioCaptureManager.requireNotAbandoned`'s `CancellationError`).
+    if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline) {
+      throw CancellationError()
+    }
+    if excludeCacheWarmWait {
+      // #4934: cache-only model preload is not microphone work, so exclude its elapsed wait from
+      // the shared press budget once the post-await and abandonment guards have passed.
+      microphoneStartBudget.excludePreflight(
+        monotonicNow() - cacheWarmStarted,
+        isAbandoned: false)
+    }
     // Adapter warm-up is spawned (can be a slow cold model load; the session's
     // own warmUp re-checks readiness and reruns cold if needed).
     //
@@ -1715,28 +1740,20 @@ final class RecordingSessionKernel {
     }
 
     // Warm-up (skipped if the adapter is already ready — the warm path).
+    var coldWarmUpElapsed: Duration?
     if adapter.readiness != .ready {
       // Stamp the model-load flag — the observer fires `.modelLoading` on this
       // flip while Arming (#1548 D1: warmingUp folded into arming, no state
       // transition here), and the overlay reads it for the cold-boot pill.
       didLoadModelThisSession = true
       let modelReceipt = WarmUpModelReceipt()
-      let warmUpStarted = ContinuousClock.now
+      let warmUpStarted = monotonicNow()
       let warmResult = await warmUp(sid, modelReceipt: modelReceipt)
       guard isCurrent(sid) else { return }
-      // #4601 §3a / #4934: loading the speech model is not microphone work, so it does not spend
-      // the press's microphone budget: the deadline moves later by the load time. A start already
-      // given up before this session existed keeps its press-time deadline, so capture still
-      // refuses it (the abandonment check reads the press from the unshifted `originDeadline`).
-      // This session exists, so no later abandon can belong to this press.
-      microphoneStartBudget.excludePreflight(
-        ContinuousClock.now - warmUpStarted,
-        isAbandoned: audioCapture.isStartAbandoned(
-          startDeadline: microphoneStartBudget.originDeadline))
       noteTakeModelAfterWarmUp(modelReceipt)
       switch warmResult {
       case .ready:
-        break
+        coldWarmUpElapsed = monotonicNow() - warmUpStarted
       case .wedged:
         finishTerminal(.failed(.modelWedged), sid: sid)
         return
@@ -1765,9 +1782,22 @@ final class RecordingSessionKernel {
       finishTerminal(.cancelled, sid: sid)
       return
     }
+    // #4934: reject an already-abandoned press against its immutable origin BEFORE shifting
+    // the budget or touching the microphone, so an earlier preflight shift can never make an
+    // abandoned press look newer than `startsAbandonedAt`.
+    if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline) {
+      finishTerminal(.cancelled, sid: sid)
+      return
+    }
     if microphonePermissionIsDenied() {
       finishTerminal(.failed(.permissionDenied), sid: sid)
       return
+    }
+    if let coldWarmUpElapsed {
+      // #4601 §3a / #4934: loading the speech model is not microphone work, so it does not spend
+      // the press's microphone budget. Applied strictly AFTER `.ready` and every session, stop,
+      // cancel, abandonment, and permission check has passed.
+      microphoneStartBudget.excludePreflight(coldWarmUpElapsed, isAbandoned: false)
     }
 
     // Capture start.
@@ -1815,6 +1845,20 @@ final class RecordingSessionKernel {
     formatStabilizedThisSession = stabilized
     captureRebuiltForFormatThisSession = !stabilized
     if !stabilized {
+      // #4934: check user stop/cancel and immutable-origin abandonment before rebuilding or
+      // re-entering the microphone on format retry.
+      if stopLatched {
+        finishTerminal(.discarded(.releasedBeforeRecording), sid: sid)
+        return
+      }
+      if cancelRequested {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
+      if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline) {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
       audioCapture.rebuildEngine()
       // #2549: identical check before the rebuild-retry attempt — see the
       // first attempt's comment above for why both the user-command
@@ -1826,6 +1870,10 @@ final class RecordingSessionKernel {
         return
       }
       if cancelRequested {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
+      if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline) {
         finishTerminal(.cancelled, sid: sid)
         return
       }

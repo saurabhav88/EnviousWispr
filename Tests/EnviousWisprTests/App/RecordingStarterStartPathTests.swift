@@ -1804,6 +1804,8 @@ final class TurnClock {
         armEntered.fire()
         _ = await armRelease.wait()
       })
+      fx.starter.budgetClockNow = { fx.turnClock.now }
+      fx.kernelDriver.kernelForTesting.budgetClockNow = { fx.turnClock.now }
       fx.asr.activeBackendType = .parakeet
       fx.asr.isModelLoaded = true
       let takeStarted = AudioUnitLaneTests.Signal()
@@ -1813,7 +1815,7 @@ final class TurnClock {
         _ = await installRelease.wait()
         return true
       }
-      let before = ContinuousClock.now
+      let origin = fx.turnClock.now
 
       let task = Task {
         if useToggle {
@@ -1823,38 +1825,147 @@ final class TurnClock {
         }
       }
       #expect(await installEntered.wait(), "the press is in its installation read")
-      let installEnteredAt = ContinuousClock.now
-      let installSetupOverhead = installEnteredAt - before
-      try? await Task.sleep(for: installSetupOverhead + .milliseconds(15))  // test-fixture-timer: advance clock past setup overhead so excluded install wait is measurable
-      let installBeforeRelease = ContinuousClock.now
+      fx.turnClock.advance(milliseconds: 1_200)
       installRelease.fire()
 
       #expect(await armEntered.wait(), "the press is in makeSessionConfig / recovery arm")
-      let armEnteredAt = ContinuousClock.now
-      let betweenWaitOverhead = armEnteredAt - installBeforeRelease
-      try? await Task.sleep(for: installSetupOverhead + betweenWaitOverhead + .milliseconds(15))  // test-fixture-timer: advance clock so excluded makeSessionConfig wait is measurable
-      let armBeforeRelease = ContinuousClock.now
+      fx.turnClock.advance(milliseconds: 800)
       armRelease.fire()
 
       await task.value
       #expect(await takeStarted.wait(), "the take's own start ran")
 
+      let originDeadline = MicrophoneStartBudget.deadline(from: origin)
       let startDeadline = try #require(fx.audio.startEnginePhaseDeadlines.first)
       if useToggle {
-        let totalNonExcludedOverhead = installSetupOverhead + betweenWaitOverhead
         #expect(
-          startDeadline >= MicrophoneStartBudget.deadline(from: armBeforeRelease) - totalNonExcludedOverhead,
+          startDeadline == originDeadline.advanced(by: .milliseconds(2_000)),
           "toggle must exclude both installation and makeSessionConfig waits")
-        #expect(startDeadline > MicrophoneStartBudget.deadline(from: installEnteredAt))
       } else {
         let preWarmDeadline = try #require(fx.audio.preWarmDeadlines.first)
         #expect(
-          preWarmDeadline >= MicrophoneStartBudget.deadline(from: installBeforeRelease) - installSetupOverhead,
+          preWarmDeadline == originDeadline.advanced(by: .milliseconds(1_200)),
           "PTT pre-warm must exclude isSelectedModelInstalled wait")
         #expect(
-          startDeadline - preWarmDeadline >= armBeforeRelease - armEnteredAt,
+          startDeadline == originDeadline.advanced(by: .milliseconds(2_000)),
           "PTT start must exclude makeSessionConfig wait on the same shared budget")
       }
+    }
+
+    @Test("PTT starter and driver carry install, cache-warm, and recovery-arm shifts into start and format rebuild")
+    func pttStarterAndDriverCarryCacheWarmShiftIntoStartAndRebuild() async throws {
+      _ = NSApplication.shared
+      let clock = TurnClock()
+      let engine = FakeEngine(behavior: .batchSuccess(text: "hello"), clock: FakeClock())
+      try await engine.warmUp(modelReceipt: nil)
+      engine.blockWarmUpFromCache = true
+      let capture = FakeAudioCapture()
+      capture.stabilizationResults = [false, true]
+      let secondStartEntered = AudioUnitLaneTests.Signal()
+      capture.duringStartEnginePhase = {
+        if capture.startEnginePhaseDeadlines.count == 2 {
+          secondStartEntered.fire()
+        }
+      }
+      let steps = LimbSteps(
+        snippetExpansion: SnippetExpansionStep(),
+        wordCorrection: WordCorrectionStep(),
+        learnedWordCheck: LearnedWordCheckStep(),
+        fillerRemoval: FillerRemovalStep(),
+        emojiFormatter: EmojiFormatterStep(),
+        inverseTextNormalization: InverseTextNormalizationStep(),
+        englishSpelling: EnglishSpellingStep(target: .text),
+        llmPolish: LLMPolishStep(
+          keychainManager: KeychainManager(), localPolishers: .llamaForTests),
+        englishSpellingAfterPolish: EnglishSpellingStep(target: .polishedText),
+        emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep())
+      let kernel = RecordingSessionKernel(
+        adapter: engine, audioCapture: capture, vad: FakeVADSignalSource(),
+        currentTick: { 0 }, sleepTicks: { _ in },
+        processText: { raw, _ in raw },
+        store: { _, _, _ in }, deliver: { _, _ in .pasted },
+        engineMutationScope: .alwaysAllowedForTesting,
+        minimumRecordingTicks: 0)
+      kernel.budgetClockNow = { clock.now }
+      let observer = KernelHeartPathTelemetryObserver(
+        kernel: kernel, audioCapture: capture,
+        emitter: HeartPathTelemetryEmitter(
+          backend: .parakeet, captureTelemetry: CaptureTelemetryState()),
+        emitLifecycleEvent: { _ in })
+      let driver = KernelDictationDriver(
+        kernel: kernel, observer: observer, outcome: KernelFinalizationOutcome(),
+        context: KernelSessionContext(), steps: steps, adapter: engine,
+        engineMutationScope: .alwaysAllowedForTesting)
+      driver.start()
+
+      let asr = RouterTestASRManager()
+      asr.activeBackendType = .parakeet
+      asr.isModelLoaded = true
+      let settings = SettingsManager(
+        defaults: TestDefaults.suite("ew-test-\(UUID().uuidString)")!)
+      let (overlay, _) = OverlayTestDouble.headlessDirectorWithHost()
+      let permissions = PermissionsService(microphoneReader: { .authorized })
+      let lockBox = TestRecordingLockedBox()
+      let lockAccess = DictationLifecycleCoordinator.RecordingLockedAccess(
+        get: { lockBox.isLocked }, set: { lockBox.isLocked = $0 })
+      let hcr = HeartControlRecovery(
+        hideOverlay: { overlay.dismissCurrent(.announced) },
+        setLocked: { lockAccess.set($0) }, backend: { "parakeet" })
+      let engineLease = EngineLease()
+      let engineAdmission = EngineAdmissionAccess.live(lease: engineLease, as: .dictation)
+      let pendingRequests = PendingDictationRequests(
+        access: engineAdmission, now: { clock.now }, log: { _ in })
+      let installEntered = AudioUnitLaneTests.Signal()
+      let installRelease = AudioUnitLaneTests.Signal()
+      let armEntered = AudioUnitLaneTests.Signal()
+      let armRelease = AudioUnitLaneTests.Signal()
+      let recovery = RecordingStarter.RecoveryAccess(
+        makeDirective: { _, _, _, _, _, _ in
+          armEntered.fire()
+          _ = await armRelease.wait()
+          return nil
+        },
+        cleanupArm: { _ in }, isRecovering: { false }, signalPendingLiveStart: {},
+        discardActive: {})
+      let starter = RecordingStarter(
+        audioCapture: capture, asrManager: asr, kernelDriver: driver,
+        whisperKernelDriver: driver, settings: settings, permissions: permissions,
+        recordingOverlay: overlay, heartControlRecovery: hcr,
+        recordingLockedAccess: lockAccess,
+        lastUserStopAccess: RecordingFinalizer.LastUserStopAccess(read: { nil }),
+        lastRecordingResult: LastRecordingResult(), dictationLifecycleCoordinator: nil,
+        accessibilityRefresh: {}, recovery: recovery, engineAdmission: engineAdmission,
+        pendingRequests: pendingRequests)
+      starter.budgetClockNow = { clock.now }
+      starter.isSelectedModelInstalled = {
+        installEntered.fire()
+        _ = await installRelease.wait()
+        return true
+      }
+
+      let origin = clock.now
+      let task = Task { await starter.start() }
+      #expect(await installEntered.wait(), "entered isSelectedModelInstalled")
+      clock.advance(milliseconds: 600)
+      installRelease.fire()
+
+      await engine.waitForWarmUpFromCacheCount(1)
+      clock.advance(milliseconds: 900)
+      engine.releaseWarmUpFromCacheBlocker()
+
+      #expect(await armEntered.wait(), "entered makeSessionConfig")
+      clock.advance(milliseconds: 500)
+      armRelease.fire()
+
+      _ = await task.value
+      #expect(await secondStartEntered.wait(), "initial start and format rebuild both ran")
+
+      let originDeadline = MicrophoneStartBudget.deadline(from: origin)
+      let expectedPreWarm = originDeadline.advanced(by: .milliseconds(1_500))
+      let expectedStart = originDeadline.advanced(by: .milliseconds(2_000))
+      #expect(capture.preWarmDeadlines == [expectedPreWarm])
+      #expect(capture.rebuildEngineCallCount == 1)
+      #expect(capture.startEnginePhaseDeadlines == [expectedStart, expectedStart])
     }
 
     @Test(

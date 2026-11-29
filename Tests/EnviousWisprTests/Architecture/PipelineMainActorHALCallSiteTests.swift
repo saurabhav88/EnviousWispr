@@ -28,16 +28,31 @@ struct PipelineMainActorHALCallSiteTests {
     var description: String { "\(callee) line \(line)" }
   }
 
-  /// Normalizes a callee expression through SwiftSyntax identifiers so backticks, trivia, and
-  /// module qualification (`EnviousWisprAudio.AudioDeviceEnumerator.defaultInputDeviceUID`) match
-  /// identically to their bare spelling.
+  /// Peels single-element unlabeled parenthesized expressions such as
+  /// `(AudioDeviceEnumerator.defaultInputDeviceUID)` or `(AudioDeviceEnumerator).defaultInputDeviceUID`.
+  private static func unwrapParens(_ expr: ExprSyntax) -> ExprSyntax {
+    var current = expr
+    while let tuple = current.as(TupleExprSyntax.self),
+      tuple.elements.count == 1,
+      let only = tuple.elements.first,
+      only.label == nil
+    {
+      current = only.expression
+    }
+    return current
+  }
+
+  /// Normalizes a callee or member-reference expression through SwiftSyntax identifiers so
+  /// parentheses, backticks, trivia, and module qualification
+  /// (`EnviousWisprAudio.AudioDeviceEnumerator.defaultInputDeviceUID`) match identically to their
+  /// bare spelling.
   static func normalizedCallee(_ expr: ExprSyntax) -> String {
     var parts: [String] = []
-    var current = expr
+    var current = unwrapParens(expr)
     while let member = current.as(MemberAccessExprSyntax.self) {
       parts.append(stripBackticks(member.declName.baseName.text))
       if let base = member.base {
-        current = base
+        current = unwrapParens(base)
       } else {
         parts.append("")
         return parts.reversed().joined(separator: ".")
@@ -56,6 +71,11 @@ struct PipelineMainActorHALCallSiteTests {
     return joined
   }
 
+  private static func isProhibitedHALReference(_ ref: String) -> Bool {
+    AudioUnitLaneCallSiteTests.isHardwareCall(ref, firstArgLabel: nil)
+      || ref == "AudioDeviceEnumerator.transportLabel"
+  }
+
   private static func stripBackticks(_ text: String) -> String {
     if text.hasPrefix("`"), text.hasSuffix("`"), text.count >= 2 {
       return String(text.dropFirst().dropLast())
@@ -67,13 +87,46 @@ struct PipelineMainActorHALCallSiteTests {
     var halSites: [Site] = []
     var cachedUIDReads = 0
     let converter: SourceLocationConverter
+    private var directCalleeExprIDs: Set<SyntaxIdentifier> = []
 
     init(_ tree: SourceFileSyntax, file: String) {
       converter = SourceLocationConverter(fileName: file, tree: tree)
       super.init(viewMode: .sourceAccurate)
     }
 
+    private func recordDirectCalleeChain(_ expr: ExprSyntax) {
+      var current = expr
+      while true {
+        directCalleeExprIDs.insert(current.id)
+        guard let tuple = current.as(TupleExprSyntax.self),
+          tuple.elements.count == 1,
+          let only = tuple.elements.first,
+          only.label == nil
+        else { break }
+        current = only.expression
+      }
+    }
+
+    private static func isBaseOfOuterMemberAccess(_ node: Syntax) -> Bool {
+      var current = node
+      while let parent = current.parent {
+        if let elem = parent.as(LabeledExprSyntax.self), elem.label == nil,
+          let list = elem.parent?.as(LabeledExprListSyntax.self), list.count == 1,
+          let tuple = list.parent?.as(TupleExprSyntax.self)
+        {
+          current = Syntax(tuple)
+          continue
+        }
+        if let outer = parent.as(MemberAccessExprSyntax.self), outer.base?.id == current.id {
+          return true
+        }
+        return false
+      }
+      return false
+    }
+
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+      recordDirectCalleeChain(node.calledExpression)
       let callee = PipelineMainActorHALCallSiteTests.normalizedCallee(node.calledExpression)
       let firstArgLabel = node.arguments.first?.label.map {
         PipelineMainActorHALCallSiteTests.stripBackticks($0.text)
@@ -89,6 +142,28 @@ struct PipelineMainActorHALCallSiteTests {
       let name = PipelineMainActorHALCallSiteTests.stripBackticks(node.declName.baseName.text)
       if name == "cachedSystemDefaultInputDeviceUID" {
         cachedUIDReads += 1
+      }
+      if !directCalleeExprIDs.contains(node.id),
+        !Self.isBaseOfOuterMemberAccess(Syntax(node))
+      {
+        let ref = PipelineMainActorHALCallSiteTests.normalizedCallee(ExprSyntax(node))
+        if PipelineMainActorHALCallSiteTests.isProhibitedHALReference(ref) {
+          let line = converter.location(for: node.positionAfterSkippingLeadingTrivia).line
+          halSites.append(Site(callee: ref, line: line))
+        }
+      }
+      return .visitChildren
+    }
+
+    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+      if !directCalleeExprIDs.contains(node.id),
+        !Self.isBaseOfOuterMemberAccess(Syntax(node))
+      {
+        let ref = PipelineMainActorHALCallSiteTests.normalizedCallee(ExprSyntax(node))
+        if PipelineMainActorHALCallSiteTests.isProhibitedHALReference(ref) {
+          let line = converter.location(for: node.positionAfterSkippingLeadingTrivia).line
+          halSites.append(Site(callee: ref, line: line))
+        }
       }
       return .visitChildren
     }
@@ -122,7 +197,7 @@ struct PipelineMainActorHALCallSiteTests {
     #expect(totalCachedReads == 4)
   }
 
-  @Test("the guard flags direct, module-qualified, and backticked HAL calls while accepting cached reads")
+  @Test("the guard flags direct, qualified, backticked, parenthesized, and local-binding HAL references while accepting cached reads and pure transport formatting")
   func guardFlagsDirectHALCallsAndAcceptsCachedReads() {
     let fixture = """
       @MainActor final class PipelineSample {
@@ -132,6 +207,17 @@ struct PipelineMainActorHALCallSiteTests {
         }
         func badBackticked() -> String? {
           AudioDeviceEnumerator.`defaultInputDeviceUID`()
+        }
+        func badParenthesized() -> String? {
+          (AudioDeviceEnumerator.defaultInputDeviceUID)()
+        }
+        func badLocalBinding() -> String? {
+          let readDefault = AudioDeviceEnumerator.defaultInputDeviceUID
+          return readDefault()
+        }
+        func badCoreAudioBinding() {
+          let reader = AudioObjectGetPropertyData
+          _ = reader
         }
         func badTransport(_ id: AudioDeviceID) -> String? {
           AudioDeviceEnumerator.transportLabel(for: id)
@@ -151,6 +237,9 @@ struct PipelineMainActorHALCallSiteTests {
         "AudioDeviceEnumerator.defaultInputDeviceUID",
         "AudioDeviceEnumerator.defaultInputDeviceUID",
         "AudioDeviceEnumerator.defaultInputDeviceUID",
+        "AudioDeviceEnumerator.defaultInputDeviceUID",
+        "AudioDeviceEnumerator.defaultInputDeviceUID",
+        "AudioObjectGetPropertyData",
         "AudioDeviceEnumerator.transportLabel",
         "AudioObjectGetPropertyData",
       ])
