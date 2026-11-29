@@ -1112,6 +1112,19 @@ public final class SettingsManager {
 
   public var onboardingState: OnboardingState {
     didSet {
+      // #5076: the fresh-install default (`defaultPolishProvider`) is EG-1 only until onboarding
+      // is complete, and a Setup pick equal to it writes nothing (`llmProvider` is set in init,
+      // where `didSet` does not run). Without this write, the next launch reads the canonical
+      // Apple Intelligence default instead of the engine the person kept in Setup. Only a first
+      // completion: a Diagnostics restart must not turn an existing user's default into a choice.
+      // Written BEFORE any completion key, so a quit between the two writes cannot leave a
+      // completed install with no stored engine (it would then read Apple Intelligence).
+      if onboardingState == .completed,
+        !defaults.bool(forKey: Self.onboardingEverCompletedKey),
+        defaults.object(forKey: "llmProvider") == nil
+      {
+        defaults.set(llmProvider.rawValue, forKey: "llmProvider")
+      }
       defaults.set(onboardingState.rawValue, forKey: "onboardingState")
       // Keep legacy key in sync so any existing observers see the right value.
       defaults.set(onboardingState == .completed, forKey: "hasCompletedOnboarding")
@@ -1119,8 +1132,6 @@ public final class SettingsManager {
       // which a Diagnostics restart flips false). Lets onboarding telemetry label
       // `source` as first_run vs diagnostics_restart in the SHARED settings store.
       if onboardingState == .completed {
-        // #5076: read BEFORE the flag below is set; only a first completion stores the engine.
-        let firstCompletion = !defaults.bool(forKey: Self.onboardingEverCompletedKey)
         defaults.set(true, forKey: Self.onboardingEverCompletedKey)
         // #4528: a finished Setup never resumes; deleting the checkpoint here means a leftover
         // `done` checkpoint can only mean interrupted completion (OnboardingRestore).
@@ -1128,14 +1139,6 @@ public final class SettingsManager {
         // #4287: a fresh install maps its summary engine from the polish engine it just
         // picked; a no-op once a choice is stored.
         migrateMeetingSummaryEngineIfNeeded()
-        // #5076: the fresh-install default (`defaultPolishProvider`) is EG-1 only until onboarding
-        // is complete, and a Setup pick equal to it writes nothing (`llmProvider` is set in init,
-        // where `didSet` does not run). Without this write, the next launch reads the canonical
-        // Apple Intelligence default instead of the engine the person kept in Setup. Only a first
-        // completion: a Diagnostics restart must not turn an existing user's default into a choice.
-        if firstCompletion, defaults.object(forKey: "llmProvider") == nil {
-          defaults.set(llmProvider.rawValue, forKey: "llmProvider")
-        }
       }
       onChange?(.onboardingState)
     }
