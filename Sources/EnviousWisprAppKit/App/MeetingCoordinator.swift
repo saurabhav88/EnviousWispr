@@ -3009,13 +3009,21 @@ final class MeetingCoordinator {
   /// #4989: saves that `ticket`'s meeting would save no bytes, so a relaunch does not encode it
   /// again. Holds the claim until the save answers, and saves only while the claim, the full
   /// eligibility and the claimed generation and segments still hold (a quit, deletion or new pass
-  /// meanwhile makes it `.stale`). `.failed` when the save failed: the scheduler then parks the
-  /// meeting for this session and the next launch tries once more.
+  /// meanwhile makes it `.stale`; a running Save audio makes it `.blocked`, so the scheduler tries
+  /// again when the export ends). `.failed` when the save failed: logged without a user notice
+  /// (no user action failed), the scheduler parks the meeting for this session and the next
+  /// launch tries once more.
   private func recordCompactionDeclined(_ ticket: MeetingAudioCompactionTicket) async
     -> CompactionAttempt
   {
     let meetingID = ticket.meetingID
     defer { abandonAudioCompaction(ticket) }
+    if !Task.isCancelled, compactionClaims[meetingID] == ticket.claimID,
+      isExportingAudio(meetingID)
+    {
+      deps.log("meeting compaction deferred reason=export_running")
+      return .blocked
+    }
     guard !Task.isCancelled, compactionClaims[meetingID] == ticket.claimID,
       isCompactionEligible(meetingID), var record = live[meetingID],
       record.committedTranscriptGeneration == ticket.transcriptGeneration,
@@ -3023,7 +3031,8 @@ final class MeetingCoordinator {
     else { return .stale }
     record.compactionDeclined = MeetingCompactionDecline(
       transcriptGeneration: ticket.transcriptGeneration, segments: ticket.sourceSegments)
-    let saved = await persist(record)
+    // Not `persist`: its follow-ups are for recording and deletion, which eligibility excludes.
+    let saved = await persistence.save(record, reportsFailure: false)
     deps.log("meeting compaction skipped reason=no_savings saved=\(saved)")
     return saved ? .noSavings : .failed
   }

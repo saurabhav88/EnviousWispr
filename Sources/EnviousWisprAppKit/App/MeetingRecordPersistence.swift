@@ -121,7 +121,10 @@ final class MeetingRecordPersistence {
   /// Makes `record` the live copy, writes it off the main actor in order, and shows it only
   /// once the write succeeded. False (and `events.failed`) when it could not be saved; the live
   /// copy then returns to what is on disk, unless a newer change was asked for since.
-  func save(_ record: MeetingRecord) async -> Bool {
+  ///
+  /// `reportsFailure` false keeps a failed write out of `events.failed` (the user notice), for
+  /// background bookkeeping no user action depends on (#4989); the caller logs it.
+  func save(_ record: MeetingRecord, reportsFailure: Bool = true) async -> Bool {
     let sequence = beginWrite(record)
     do {
       try await writer.save(record)
@@ -131,7 +134,7 @@ final class MeetingRecordPersistence {
       writeSucceeded(record, sequence: sequence)
       return true
     } catch {
-      writeFailed(error, record: record, sequence: sequence)
+      writeFailed(error, record: record, sequence: sequence, reportsFailure: reportsFailure)
       return false
     }
   }
@@ -247,8 +250,10 @@ final class MeetingRecordPersistence {
     answered(record.id, sequence: sequence)
   }
 
-  private func writeFailed(_ error: Error, record: MeetingRecord, sequence: Int) {
-    events.failed(error)
+  private func writeFailed(
+    _ error: Error, record: MeetingRecord, sequence: Int, reportsFailure: Bool = true
+  ) {
+    if reportsFailure { events.failed(error) }
     answered(record.id, sequence: sequence)
   }
 }
