@@ -791,5 +791,94 @@ struct MeetingAudioCompactionLifecycleTests {
     #expect(outcome != .removed(inventory.segments.count))
     #expect(try Self.names(harness, record.id) == before, "no file was removed")
   }
+
+  // MARK: - No savings (#4989)
+
+  /// A ready meeting whose segments are 10 ms each (the #4117 shape): every AAC copy is larger
+  /// than its CAF original, so compaction finds no savings.
+  static func tinySegmentMeeting(_ harness: Harness) throws -> MeetingRecord {
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    try harness.store.create(record)
+    let folder = harness.store.folder(for: record.id)
+    record.segments = [
+      .microphone: try (1...3).map {
+        try C.tone(in: folder, index: $0, startMs: $0 * 20, frames: 160, frequency: 440)
+      }
+    ]
+    record.state = .ready
+    record.endedAt = Date()
+    try harness.store.save(record)
+    return record
+  }
+
+  @Test("a meeting whose copy saves nothing is not encoded again after a relaunch")
+  func noSavingsSurvivesRelaunch() async throws {
+    let first = try Harness()
+    let record = try Self.tinySegmentMeeting(first)
+    await Self.launched(first, record.id)
+    #expect(
+      await first.coordinator.compactAudio(meetingID: record.id, with: MeetingAudioCompactor())
+        == .noSavings)
+    #expect(try first.store.load(id: record.id).compactionDeclined != nil)
+
+    let second = try Harness(copying: first.root)
+    second.coordinator.launch()
+    await MeetingCoordinatorTests.eventually("listed and recovered") {
+      second.coordinator.canTranscribeAgain(record.id)
+    }
+    let encodes = OSAllocatedUnfairLock(initialState: 0)
+    let counting = MeetingAudioCompactor(
+      dependencies: .init(encode: { source, destination in
+        encodes.withLock { $0 += 1 }
+        return try SpeechAudioEncoder.encode(fileAt: source, purpose: .meeting, to: destination)
+      }))
+    #expect(second.coordinator.audioCompactionCandidates().contains(record.id) == false)
+    #expect(await second.coordinator.compactAudio(meetingID: record.id, with: counting) == .stale)
+    #expect(encodes.withLock { $0 } == 0)
+    for name in Self.originals(record) { #expect(try Self.names(second, record.id).contains(name)) }
+  }
+
+  @Test("a decline holds only for the transcript generation and segment lists it was made on")
+  func declineMatchesItsAudio() throws {
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    let segment = MeetingSegmentInfo(index: 1, fileName: "mic-00001-s000000000.caf", startMs: 0, frameCount: 160)
+    record.segments = [.microphone: [segment], .callSound: []]
+    record.state = .ready
+    #expect(record.compactionDeclined == nil)
+    #expect(record.isCompactionDeclinedForCurrentAudio == false)
+    record.compactionDeclined = MeetingCompactionDecline(
+      transcriptGeneration: record.committedTranscriptGeneration, segments: record.segments)
+    #expect(record.isCompactionDeclinedForCurrentAudio)
+
+    var reshaped = record
+    reshaped.segments[.microphone]?.append(
+      MeetingSegmentInfo(index: 2, fileName: "mic-00002-s000000020.caf", startMs: 20, frameCount: 160))
+    #expect(reshaped.isCompactionDeclinedForCurrentAudio == false)
+
+    var retranscribed = record
+    retranscribed.committedTranscriptAttemptID = UUID()
+    #expect(retranscribed.isCompactionDeclinedForCurrentAudio == false)
+  }
+
+  @Test("a quit during preparation saves no decline")
+  func noSavingsAfterQuitIsNotSaved() async throws {
+    final class QuitThenNoSavings: MeetingAudioCompacting {
+      var quit: (@MainActor () -> Void)?
+      func prepare(
+        ticket: MeetingAudioCompactionTicket, record: MeetingRecord, folder: URL
+      ) async throws -> VerifiedMeetingAudioInventory {
+        quit?()
+        throw MeetingAudioCompactor.PreparationError.noSavings
+      }
+    }
+    let harness = try Harness()
+    let record = try Self.tinySegmentMeeting(harness)
+    await Self.launched(harness, record.id)
+    let compactor = QuitThenNoSavings()
+    compactor.quit = { harness.coordinator.prepareForTermination() }
+
+    #expect(await harness.coordinator.compactAudio(meetingID: record.id, with: compactor) == .stale)
+    #expect(try harness.store.load(id: record.id).compactionDeclined == nil)
+  }
 }
 #endif

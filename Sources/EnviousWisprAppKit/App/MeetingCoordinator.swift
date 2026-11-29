@@ -2824,7 +2824,8 @@ final class MeetingCoordinator {
     case committed
     /// The meeting was playing when the copy was ready: nothing published; try again later.
     case deferred
-    /// The copy would save no bytes: nothing to do for this meeting.
+    /// The copy would save no bytes; the decline is saved on the meeting (#4989), so it is not
+    /// tried again until its transcript or segment lists change.
     case noSavings
     /// The meeting changed, was claimed by other work or could not be claimed: nothing done.
     case stale
@@ -2842,6 +2843,7 @@ final class MeetingCoordinator {
     guard launched, launchTask == nil, !quitting, let record = live[meetingID],
       record.isWritableByThisBuild, record.state == .ready, record.audioKept,
       !record.deletionRequested, record.compressedAudio == nil, committedAudio[meetingID] == nil,
+      !record.isCompactionDeclinedForCurrentAudio,
       !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
       !unresolvedReceipts.contains(meetingID), unpublishedReceipts[meetingID] == nil,
       !persistence.hasUnansweredWrites(meetingID), !isExportingAudio(meetingID)
@@ -2987,8 +2989,8 @@ final class MeetingCoordinator {
         case .failed: return .failed
         }
       } catch MeetingAudioCompactor.PreparationError.noSavings {
-        self?.abandonAudioCompaction(ticket)
-        return .noSavings
+        guard let self else { return .stale }
+        return await self.recordCompactionDeclined(ticket)
       } catch is CancellationError {
         self?.abandonAudioCompaction(ticket)
         return .stale
@@ -3002,6 +3004,28 @@ final class MeetingCoordinator {
     let attempt = await work.value
     compactionWork[meetingID] = nil
     return attempt
+  }
+
+  /// #4989: saves that `ticket`'s meeting would save no bytes, so a relaunch does not encode it
+  /// again. Holds the claim until the save answers, and saves only while the claim, the full
+  /// eligibility and the claimed generation and segments still hold (a quit, deletion or new pass
+  /// meanwhile makes it `.stale`). `.failed` when the save failed: the scheduler then parks the
+  /// meeting for this session and the next launch tries once more.
+  private func recordCompactionDeclined(_ ticket: MeetingAudioCompactionTicket) async
+    -> CompactionAttempt
+  {
+    let meetingID = ticket.meetingID
+    defer { abandonAudioCompaction(ticket) }
+    guard !Task.isCancelled, compactionClaims[meetingID] == ticket.claimID,
+      isCompactionEligible(meetingID), var record = live[meetingID],
+      record.committedTranscriptGeneration == ticket.transcriptGeneration,
+      record.segments == ticket.sourceSegments
+    else { return .stale }
+    record.compactionDeclined = MeetingCompactionDecline(
+      transcriptGeneration: ticket.transcriptGeneration, segments: ticket.sourceSegments)
+    let saved = await persist(record)
+    deps.log("meeting compaction skipped reason=no_savings saved=\(saved)")
+    return saved ? .noSavings : .failed
   }
 
   /// What one retirement of superseded originals did.
