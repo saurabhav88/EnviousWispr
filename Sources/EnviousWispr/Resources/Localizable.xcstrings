@@ -14221,25 +14221,25 @@
         }
       }
     },
-    "Choose a file you exported from EnviousWispr, or a plain text list of words." : {
+    "Choose a file you exported from EnviousWispr, a spreadsheet saved as CSV, or a plain text list of words." : {
       "comment" : "Your Words import: which files can be imported, shown in the import sheet and the file picker. EnviousWispr is the app name; keep it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle eine aus EnviousWispr exportierte Datei oder eine einfache Textliste mit Wörtern."
+            "value" : "Wähle eine aus EnviousWispr exportierte Datei, eine als CSV gespeicherte Tabelle oder eine einfache Textliste mit Wörtern."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un fichier exporté depuis EnviousWispr ou une liste de mots en texte brut."
+            "value" : "Choisissez un fichier exporté depuis EnviousWispr, une feuille de calcul enregistrée au format CSV ou une liste de mots en texte brut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige un archivo exportado desde EnviousWispr o una lista de palabras en texto sin formato."
+            "value" : "Elige un archivo exportado desde EnviousWispr, una hoja de cálculo guardada como CSV o una lista de palabras en texto sin formato."
           }
         }
       }
@@ -22981,25 +22981,25 @@
         }
       }
     },
-    "EnviousWispr can't read %@ files yet. Try a file you exported from EnviousWispr, or a plain text list." : {
+    "EnviousWispr can't read %@ files yet. Try a file you exported from EnviousWispr, a spreadsheet saved as CSV, or a plain text list." : {
       "comment" : "Your Words, import: error. %@ is the file's type, such as a file extension.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr kann %@-Dateien noch nicht lesen. Versuche es mit einer aus EnviousWispr exportierten Datei oder einer einfachen Textliste."
+            "value" : "EnviousWispr kann %@-Dateien noch nicht lesen. Versuche es mit einer aus EnviousWispr exportierten Datei, einer als CSV gespeicherten Tabelle oder einer einfachen Textliste."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr ne peut pas encore lire les fichiers %@. Essayez un fichier exporté depuis EnviousWispr ou une simple liste de texte."
+            "value" : "EnviousWispr ne peut pas encore lire les fichiers %@. Essayez un fichier exporté depuis EnviousWispr, une feuille de calcul enregistrée au format CSV ou une liste en texte brut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr todavía no puede leer archivos %@. Prueba con un archivo que hayas exportado desde EnviousWispr o con una lista de texto sin formato."
+            "value" : "EnviousWispr todavía no puede leer archivos %@. Prueba con un archivo que hayas exportado desde EnviousWispr, una hoja de cálculo guardada como CSV o una lista de texto sin formato."
           }
         }
       }
@@ -23523,6 +23523,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Archivo de palabras de EnviousWispr"
+          }
+        }
+      }
+    },
+    "EnviousWispr words file (.json)" : {
+      "comment" : "Your Words export: file format choice in the save dialog. The complete file, for moving Macs. EnviousWispr is the app name; keep .json.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr-Wörterdatei (.json)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier de mots EnviousWispr (.json)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo de palabras de EnviousWispr (.json)"
           }
         }
       }
@@ -24575,6 +24598,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Archivo"
+          }
+        }
+      }
+    },
+    "File format" : {
+      "comment" : "Your Words export: the label beside the file format choice in the save dialog.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateiformat"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format de fichier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato de archivo"
           }
         }
       }
@@ -32154,6 +32200,127 @@
         }
       }
     },
+    "Line %@ of that spreadsheet has a value EnviousWispr can't read in the “%@” column. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. The first %@ is the line number, the second a column name such as priority; keep the column name in English.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$@ of that spreadsheet has a value EnviousWispr can't read in the “%2$@” column. Nothing was imported."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %1$@ dieser Tabelle hat in der Spalte „%2$@“ einen Wert, den EnviousWispr nicht lesen kann. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %1$@ de cette feuille de calcul contient, dans la colonne « %2$@ », une valeur qu’EnviousWispr ne peut pas lire. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %1$@ de esa hoja de cálculo tiene en la columna «%2$@» un valor que EnviousWispr no puede leer. No se ha importado nada."
+          }
+        }
+      }
+    },
+    "Line %@ of that spreadsheet has more than two values. Add a first row naming the columns, such as word and aliases, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file with no header row. %@ is the line number in the file. word and aliases are column names; keep them in English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %@ dieser Tabelle hat mehr als zwei Werte. Füge eine erste Zeile mit den Spaltennamen hinzu, etwa word und aliases, und versuche es dann erneut. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %@ de cette feuille de calcul contient plus de deux valeurs. Ajoutez une première ligne avec les noms des colonnes, par exemple word et aliases, puis réessayez. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %@ de esa hoja de cálculo tiene más de dos valores. Añade una primera fila con los nombres de las columnas, como word y aliases, y vuelve a intentarlo. No se ha importado nada."
+          }
+        }
+      }
+    },
+    "Line %@ of that spreadsheet has more values than its first row has column names. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. %@ is the line number in the file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %@ dieser Tabelle enthält mehr Werte, als in der ersten Zeile Spaltennamen stehen. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %@ de cette feuille de calcul contient plus de valeurs qu’il n’y a de noms de colonnes sur la première ligne. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %@ de esa hoja de cálculo tiene más valores que nombres de columna en su primera fila. No se ha importado nada."
+          }
+        }
+      }
+    },
+    "Line %@ of that spreadsheet has spellings or settings but no word. Add the word or delete the line, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. %@ is the line number in the file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %@ dieser Tabelle enthält Schreibweisen oder Einstellungen, aber kein Wort. Ergänze das Wort oder lösche die Zeile und versuche es dann erneut. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %@ de cette feuille de calcul contient des graphies ou des réglages, mais aucun mot. Ajoutez le mot ou supprimez la ligne, puis réessayez. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %@ de esa hoja de cálculo tiene grafías o ajustes, pero ninguna palabra. Añade la palabra o elimina la línea y vuelve a intentarlo. No se ha importado nada."
+          }
+        }
+      }
+    },
+    "Line %@ of that spreadsheet repeats the column names, as if two files were joined. Delete that line, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. %@ is the line number in the file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %@ dieser Tabelle wiederholt die Spaltennamen, als wären zwei Dateien zusammengefügt worden. Lösche diese Zeile und versuche es dann erneut. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %@ de cette feuille de calcul répète les noms des colonnes, comme si deux fichiers avaient été réunis. Supprimez cette ligne, puis réessayez. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %@ de esa hoja de cálculo repite los nombres de las columnas, como si se hubieran unido dos archivos. Elimina esa línea y vuelve a intentarlo. No se ha importado nada."
+          }
+        }
+      }
+    },
     "Line breaks are kept, including in signatures." : {
       "localizations" : {
         "de" : {
@@ -35591,25 +35758,25 @@
         }
       }
     },
-    "Moving Macs, or bringing your words back? Pick the %@ you exported, or a plain list. Words you already have are left as they are." : {
+    "Moving Macs, or bringing your words back? Pick the %@ you exported, a spreadsheet saved as CSV, or a plain list. Words you already have are left as they are." : {
       "comment" : "Your Words, import words: method card description. %@ is the export file's name; keep it as written.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wechselst du den Mac oder möchtest du deine Wörter wiederherstellen? Wähle deine exportierte Datei (%@) oder eine einfache Liste. Vorhandene Wörter bleiben erhalten."
+            "value" : "Wechselst du den Mac oder möchtest du deine Wörter wiederherstellen? Wähle deine exportierte Datei (%@), eine als CSV gespeicherte Tabelle oder eine einfache Liste. Vorhandene Wörter bleiben erhalten."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous changez de Mac ou vous souhaitez récupérer vos mots ? Choisissez le fichier %@ que vous avez exporté ou une liste en texte brut. Les mots que vous avez déjà sont conservés tels quels."
+            "value" : "Vous changez de Mac ou vous souhaitez récupérer vos mots ? Choisissez le fichier %@ que vous avez exporté, une feuille de calcul enregistrée au format CSV ou une liste en texte brut. Les mots que vous avez déjà sont conservés tels quels."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Cambias de Mac o quieres recuperar tus palabras? Elige el archivo que exportaste (%@) o una lista en texto plano. Las palabras que ya tienes no se modificarán."
+            "value" : "¿Cambias de Mac o quieres recuperar tus palabras? Elige el archivo que exportaste (%@), una hoja de cálculo guardada como CSV o una lista en texto sin formato. Las palabras que ya tienes no se modificarán."
           }
         }
       }
@@ -53175,6 +53342,29 @@
         }
       }
     },
+    "Spreadsheet (.csv)" : {
+      "comment" : "Your Words export: file format choice in the save dialog. A file to edit in Numbers or Excel; keep .csv.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabelle (.csv)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feuille de calcul (.csv)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja de cálculo (.csv)"
+          }
+        }
+      }
+    },
     "Spreadsheets aren't supported yet." : {
       "localizations" : {
         "de" : {
@@ -56211,6 +56401,75 @@
         }
       }
     },
+    "That spreadsheet has a “%@” column EnviousWispr doesn't know. If it holds the right spelling, rename it “replacement”. If it holds your own notes, rename it “notes”. Otherwise delete it, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. %@ is the column's name, or the first value, from the file's first row; replacement and notes are column names, keep them in English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Tabelle hat eine Spalte „%@“, die EnviousWispr nicht kennt. Enthält sie die richtige Schreibweise, benenne sie in „replacement“ um. Enthält sie deine eigenen Notizen, benenne sie in „notes“ um. Andernfalls lösche sie und versuche es dann erneut. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette feuille de calcul contient une colonne « %@ » qu’EnviousWispr ne connaît pas. Si elle contient la bonne orthographe, renommez-la « replacement ». Si elle contient vos propres notes, renommez-la « notes ». Sinon, supprimez-la, puis réessayez. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa hoja de cálculo tiene una columna «%@» que EnviousWispr no reconoce. Si contiene la grafía correcta, ponle el nombre «replacement». Si contiene tus propias notas, ponle el nombre «notes». Si no, elimínala y vuelve a intentarlo. No se ha importado nada."
+          }
+        }
+      }
+    },
+    "That spreadsheet has a “replacement” column and an “aliases” or “self_learning” column. Use one way to list spellings, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. replacement, aliases and self_learning are column names; keep them in English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Tabelle hat eine Spalte „replacement“ und eine Spalte „aliases“ oder „self_learning“. Verwende nur eine Art, Schreibweisen aufzulisten, und versuche es dann erneut. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette feuille de calcul contient une colonne « replacement » et une colonne « aliases » ou « self_learning ». Utilisez une seule façon d’indiquer les graphies, puis réessayez. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa hoja de cálculo tiene una columna «replacement» y una columna «aliases» o «self_learning». Usa una sola forma de indicar las grafías y vuelve a intentarlo. No se ha importado nada."
+          }
+        }
+      }
+    },
+    "That spreadsheet has two “%@” columns. Keep one, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. %@ is a column name such as word or aliases; keep it in English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Tabelle hat zwei Spalten „%@“. Behalte eine und versuche es dann erneut. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette feuille de calcul contient deux colonnes « %@ ». Conservez-en une, puis réessayez. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa hoja de cálculo tiene dos columnas «%@». Deja solo una y vuelve a intentarlo. No se ha importado nada."
+          }
+        }
+      }
+    },
     "That transcription engine isn't downloaded yet. Get it under Settings > Dictation Settings > Engine." : {
       "comment" : "Transcribe a File: why the file was refused.",
       "localizations" : {
@@ -57513,6 +57772,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El archivo que elegiste reemplazar ha cambiado. Vuelve a guardar."
+          }
+        }
+      }
+    },
+    "The first row of that spreadsheet names columns, but none of them is “word”. Add a “word” column, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file. word is a column name; keep it in English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die erste Zeile dieser Tabelle enthält Spaltennamen, aber keiner davon lautet „word“. Füge eine Spalte „word“ hinzu und versuche es dann erneut. Es wurde nichts importiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La première ligne de cette feuille de calcul contient les noms des colonnes, mais aucun n’est « word ». Ajoutez une colonne « word », puis réessayez. Rien n’a été importé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La primera fila de esa hoja de cálculo contiene los nombres de las columnas, pero ninguna se llama «word». Añade una columna «word» y vuelve a intentarlo. No se ha importado nada."
           }
         }
       }

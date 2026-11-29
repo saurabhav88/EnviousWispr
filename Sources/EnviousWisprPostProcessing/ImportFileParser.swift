@@ -10,6 +10,18 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
   case tooManyWords(found: Int, limit: Int)
   case tooManyStoredValues(found: Int, limit: Int)
   case exportedWords(CustomWordsTransferError)
+  // Spreadsheet (CSV) refusals (#1698). Each names the physical line the row starts on, which
+  // is the row number a spreadsheet shows, so the person can find it. Nothing is imported.
+  case csvMalformed(line: Int)
+  case csvDuplicateColumn(name: String)
+  case csvReplacementConflict
+  case csvUnknownColumn(name: String)
+  case csvNoWordColumn
+  case csvRepeatedHeader(line: Int)
+  case csvMissingWord(line: Int)
+  case csvTooManyFields(line: Int)
+  case csvHeaderlessTooManyColumns(line: Int)
+  case csvBadValue(line: Int, column: String)
 
   package var errorDescription: String? {
     switch self {
@@ -49,7 +61,7 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
     case .unsupportedType(let name):
       return String(
         localized:
-          "EnviousWispr can't read \(name) files yet. Try a file you exported from EnviousWispr, or a plain text list.",
+          "EnviousWispr can't read \(name) files yet. Try a file you exported from EnviousWispr, a spreadsheet saved as CSV, or a plain text list.",
         comment:
           "Your Words, import: error. %@ is the file's type, such as a file extension.")
     case .exportedWords(let underlying):
@@ -57,6 +69,64 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
       // version", and "damaged"; passing its sentence through keeps the user
       // from being told something less true by a wrapper.
       return underlying.errorDescription
+    case .csvMalformed(let line):
+      // The same sentence the snippet importer shows for the same scanner failure: one
+      // string, one translation, generic to any CSV.
+      return SnippetImportSourceError.malformedCSV(line: line).errorDescription
+    case .csvDuplicateColumn(let name):
+      return String(
+        localized:
+          "That spreadsheet has two “\(name)” columns. Keep one, then try again. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. %@ is a column name such as word or aliases; keep it in English.")
+    case .csvReplacementConflict:
+      return String(
+        localized:
+          "That spreadsheet has a “replacement” column and an “aliases” or “self_learning” column. Use one way to list spellings, then try again. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. replacement, aliases and self_learning are column names; keep them in English.")
+    case .csvUnknownColumn(let name):
+      return String(
+        localized:
+          "That spreadsheet has a “\(name)” column EnviousWispr doesn't know. If it holds the right spelling, rename it “replacement”. If it holds your own notes, rename it “notes”. Otherwise delete it, then try again. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. %@ is the column's name, or the first value, from the file's first row; replacement and notes are column names, keep them in English.")
+    case .csvNoWordColumn:
+      return String(
+        localized:
+          "The first row of that spreadsheet names columns, but none of them is “word”. Add a “word” column, then try again. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. word is a column name; keep it in English.")
+    case .csvRepeatedHeader(let line):
+      return String(
+        localized:
+          "Line \(String(line)) of that spreadsheet repeats the column names, as if two files were joined. Delete that line, then try again. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. %@ is the line number in the file.")
+    case .csvMissingWord(let line):
+      return String(
+        localized:
+          "Line \(String(line)) of that spreadsheet has spellings or settings but no word. Add the word or delete the line, then try again. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. %@ is the line number in the file.")
+    case .csvTooManyFields(let line):
+      return String(
+        localized:
+          "Line \(String(line)) of that spreadsheet has more values than its first row has column names. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. %@ is the line number in the file.")
+    case .csvHeaderlessTooManyColumns(let line):
+      return String(
+        localized:
+          "Line \(String(line)) of that spreadsheet has more than two values. Add a first row naming the columns, such as word and aliases, then try again. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file with no header row. %@ is the line number in the file. word and aliases are column names; keep them in English.")
+    case .csvBadValue(let line, let column):
+      return String(
+        localized:
+          "Line \(String(line)) of that spreadsheet has a value EnviousWispr can't read in the “\(column)” column. Nothing was imported.",
+        comment:
+          "Your Words, import: error for a spreadsheet (CSV) file. The first %@ is the line number, the second a column name such as priority; keep the column name in English.")
     }
   }
 }
@@ -313,12 +383,11 @@ package struct PlainTextImportFileParser: ImportFileParser {
 package struct ImportFileRegistry: Sendable {
   package let parsers: [any ImportFileParser]
 
-  /// v1 registers the two formats that need no parsing decisions: the file we
-  /// author ourselves, and a plain word list. CSV is deliberately
-  /// absent — it is the only format that needs the quoted-field state machine
-  /// (or a dependency to supply one), and that call is the founder's to make.
+  /// The file we author ourselves, a plain word list, and a spreadsheet (#1698). CSV was
+  /// held back until the quoted-field question was settled: it reuses the snippet importer's
+  /// hand-rolled RFC 4180 scanner rather than a dependency (decision 2026-10-04 on #1698).
   package static let v1 = ImportFileRegistry(
-    parsers: [ExportedWordsFileParser(), PlainTextImportFileParser()])
+    parsers: [ExportedWordsFileParser(), PlainTextImportFileParser(), CSVWordsImportFileParser()])
 
   package init(parsers: [any ImportFileParser]) {
     self.parsers = parsers

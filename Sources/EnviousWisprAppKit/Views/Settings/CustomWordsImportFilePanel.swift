@@ -25,7 +25,7 @@ enum CustomWordsImportFilePanel {
 
   static var messageText: String {
     String(
-      localized: "Choose a file you exported from EnviousWispr, or a plain text list of words.",
+      localized: "Choose a file you exported from EnviousWispr, a spreadsheet saved as CSV, or a plain text list of words.",
       comment:
         "Your Words import: which files can be imported, shown in the import sheet and the file picker. EnviousWispr is the app name; keep it."
     )

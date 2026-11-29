@@ -216,6 +216,19 @@ package enum SnippetCSVParser {
   /// started on for an unterminated quote at EOF or for text after a closing quote.
   static func scan(_ text: String, onRecord: ([String], _ explicit: Bool) throws -> Void) throws
   {
+    try scanWithLines(text) { fields, explicit, _ in try onRecord(fields, explicit) }
+  }
+
+  /// `scan`, also handing each record the physical line it STARTED on (1-based), so a caller
+  /// can name the line a person sees in a text editor or a spreadsheet's row number. Words
+  /// CSV import (#1698) reports its row errors with it; snippets ignore it.
+  ///
+  /// `delimiter` is `,` except for the words importer reading a semicolon CSV, which Excel
+  /// writes in regions whose decimal mark is a comma (#1698).
+  static func scanWithLines(
+    _ text: String, delimiter: Unicode.Scalar = ",",
+    onRecord: ([String], _ explicit: Bool, _ startLine: Int) throws -> Void
+  ) throws {
     var record: [String] = []
     var field = ""
     var explicit = false
@@ -233,11 +246,12 @@ package enum SnippetCSVParser {
       endField()
       let finished = record
       let wasExplicit = explicit
+      let startedOn = recordStartLine
       record = []
       explicit = false
       // Every caller has already advanced `line` past the terminator it consumed.
       recordStartLine = line
-      try onRecord(finished, wasExplicit)
+      try onRecord(finished, wasExplicit, startedOn)
     }
     /// Consumes the LF of a CRLF so the pair counts as one break.
     func consumeLFAfterCR() {
@@ -254,7 +268,7 @@ package enum SnippetCSVParser {
         if c == "\"" && state == .fieldStart {
           explicit = true
           state = .quoted
-        } else if c == "," {
+        } else if c == delimiter {
           explicit = true
           endField()
           state = .fieldStart
@@ -292,7 +306,7 @@ package enum SnippetCSVParser {
         if c == "\"" {
           field.unicodeScalars.append("\"")
           state = .quoted
-        } else if c == "," {
+        } else if c == delimiter {
           endField()
           state = .fieldStart
         } else if c == "\r" {

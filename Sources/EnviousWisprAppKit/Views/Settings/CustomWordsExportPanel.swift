@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// The app's first save panel (#1680, PR-E1).
@@ -16,6 +17,44 @@ enum CustomWordsExportPanel {
   /// holding. Two literals would let the exporter rename the file and leave the
   /// import copy describing one that no longer exists.
   static let defaultFilename = "EnviousWispr Words.json"
+  /// The spreadsheet export's name (#1698): the same name, so the two files read as one pair.
+  static let csvFilename = "EnviousWispr Words.csv"
+
+  static func filename(for format: CustomWordsExportFormat) -> String {
+    switch format {
+    case .json: return defaultFilename
+    case .csv: return csvFilename
+    }
+  }
+
+  static func contentType(for format: CustomWordsExportFormat) -> UTType {
+    switch format {
+    case .json: return .json
+    case .csv: return .commaSeparatedText
+    }
+  }
+
+  /// The format choice's words, apart from the panel so a test can pin the English (#3142).
+  static func formatName(_ format: CustomWordsExportFormat) -> String {
+    switch format {
+    case .json:
+      return String(
+        localized: "EnviousWispr words file (.json)",
+        comment:
+          "Your Words export: file format choice in the save dialog. The complete file, for moving Macs. EnviousWispr is the app name; keep .json.")
+    case .csv:
+      return String(
+        localized: "Spreadsheet (.csv)",
+        comment:
+          "Your Words export: file format choice in the save dialog. A file to edit in Numbers or Excel; keep .csv.")
+    }
+  }
+
+  static var formatLabel: String {
+    String(
+      localized: "File format",
+      comment: "Your Words export: the label beside the file format choice in the save dialog.")
+  }
 
   /// Where the panel starts (#1696).
   ///
@@ -80,16 +119,24 @@ enum CustomWordsExportPanel {
       comment: "Your Words export: the privacy note inside the save dialog, under the count.")
   }
 
-  /// - Parameter exportableCount: the size of the proposed snapshot the file
-  ///   will be built from. The action re-derives and compares the whole payload
-  ///   after a destination is chosen, so this number is what gets written or
-  ///   nothing is.
-  static func chooseDestination(exportableCount: Int) -> URL? {
+  /// - Parameters:
+  ///   - exportableCount: the size of the proposed snapshot the file
+  ///     will be built from. The action re-derives and compares the whole payload
+  ///     after a destination is chosen, so this number is what gets written or
+  ///     nothing is.
+  ///   - formats: what this export may write, first is the starting choice. With more than
+  ///     one, the panel shows a File format choice; the bulk-delete backup passes `[.json]`
+  ///     only, because the CSV does not keep everything a backup must (#1698).
+  static func chooseDestination(
+    exportableCount: Int, formats: [CustomWordsExportFormat]
+  ) -> (URL, CustomWordsExportFormat)? {
+    guard let initial = formats.first else { return nil }
     let panel = NSSavePanel()
     panel.title = titleText
     panel.prompt = promptText
-    panel.nameFieldStringValue = defaultFilename
-    panel.allowedContentTypes = [.json]
+    panel.nameFieldStringValue = filename(for: initial)
+    panel.allowedContentTypes = [contentType(for: initial)]
+    panel.allowsOtherFileTypes = false
     panel.canCreateDirectories = true
     panel.isExtensionHidden = false
     // Downloads every time, not "last used" (#1696). Today's behaviour is
@@ -102,6 +149,57 @@ enum CustomWordsExportPanel {
     // points it, including a synced folder, and it can contain real names.
     panel.message = messageText(exportableCount: exportableCount)
 
-    return panel.runModal() == .OK ? panel.url : nil
+    // The choice lives in a box the accessory writes and this function reads after the modal,
+    // so the format returned is always the one the bytes will be built from.
+    let choice = FormatChoice(initial)
+    if formats.count > 1 {
+      let accessory = NSHostingView(
+        rootView: FormatAccessory(formats: formats, selection: initial) { format in
+          choice.format = format
+          // Keep the typed name, swap only its extension and the allowed type.
+          let base = (panel.nameFieldStringValue as NSString).deletingPathExtension
+          panel.allowedContentTypes = [contentType(for: format)]
+          panel.nameFieldStringValue =
+            base + "." + (contentType(for: format).preferredFilenameExtension ?? "")
+        })
+      accessory.setFrameSize(accessory.fittingSize)
+      panel.accessoryView = accessory
+    }
+
+    guard panel.runModal() == .OK, let url = panel.url else { return nil }
+    return (url, choice.format)
+  }
+
+  @MainActor
+  private final class FormatChoice {
+    var format: CustomWordsExportFormat
+    init(_ format: CustomWordsExportFormat) { self.format = format }
+  }
+
+  /// The File format row, built from the approved drop-down (`SettingsMenuPicker`, DESIGN.md
+  /// "Menus and drop-downs"), never the system capsule pop-up.
+  private struct FormatAccessory: View {
+    let formats: [CustomWordsExportFormat]
+    @State var selection: CustomWordsExportFormat
+    let onChange: (CustomWordsExportFormat) -> Void
+
+    var body: some View {
+      HStack(spacing: DesignSpacing.md) {
+        Text(verbatim: CustomWordsExportPanel.formatLabel)
+          .font(.stRowLabel)
+          .foregroundStyle(.stTextPrimary)
+        SettingsMenuPicker(
+          title: CustomWordsExportPanel.formatLabel, selection: $selection,
+          valueLabel: CustomWordsExportPanel.formatName(selection)
+        ) {
+          ForEach(formats, id: \.self) { format in
+            Text(verbatim: CustomWordsExportPanel.formatName(format)).tag(format)
+          }
+        }
+        .accessibilityLabel(Text(verbatim: CustomWordsExportPanel.formatLabel))
+      }
+      .padding(DesignSpacing.xl)
+      .onChange(of: selection) { _, format in onChange(format) }
+    }
   }
 }

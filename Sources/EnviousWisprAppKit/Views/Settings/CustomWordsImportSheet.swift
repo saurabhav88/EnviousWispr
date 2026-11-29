@@ -339,7 +339,7 @@ private struct ImportMethodPickerScreen: View {
           localized: "Open a file", comment: "Your Words, import words: method card title."),
         subtitle: String(
           localized:
-            "Moving Macs, or bringing your words back? Pick the \(CustomWordsExportPanel.defaultFilename) you exported, or a plain list. Words you already have are left as they are.",
+            "Moving Macs, or bringing your words back? Pick the \(CustomWordsExportPanel.defaultFilename) you exported, a spreadsheet saved as CSV, or a plain list. Words you already have are left as they are.",
           comment:
             "Your Words, import words: method card description. %@ is the export file's name; keep it as written."
         )
@@ -620,7 +620,8 @@ private struct ImportUploadScreen: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("Choose a file you exported from EnviousWispr, or a plain text list of words.")
+      // One owner for this sentence: the file picker shows the same one.
+      Text(verbatim: CustomWordsImportFilePanel.messageText)
         .settingsReadingCopy()
 
       Text("Words you already have are left exactly as they are.")

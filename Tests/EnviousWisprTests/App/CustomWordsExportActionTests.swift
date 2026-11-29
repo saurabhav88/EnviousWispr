@@ -81,12 +81,35 @@ struct CustomWordsExportActionTests {
       coordinator: coordinator,
       proposedExportWords: CustomWordsExportAction.exportableWords(
         from: coordinator.customWords),
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
 
     #expect(outcome == .refusedUnsafeLibrary)
     #expect(spy.written == nil, "an empty export must never reach the writer")
+  }
+
+  @Test("choosing the spreadsheet format writes a CSV the importer reads back (#1698)")
+  func spreadsheetFormatWritesReadableCSV() async throws {
+    let coordinator = try await coordinator(seedWords: [
+      CustomWord(canonical: "Kubernetes", aliases: ["k8s"])
+    ])
+    let spy = WriteSpy()
+
+    let outcome = await CustomWordsExportAction.run(
+      coordinator: coordinator,
+      proposedExportWords: CustomWordsExportAction.exportableWords(from: coordinator.customWords),
+      chooseDestination: { (self.tempURL(), .csv) },
+      write: { data, _ in await MainActor.run { spy.written = data } }
+    )
+
+    #expect(outcome == .exported)
+    let written = try #require(spy.written)
+    let back = try CSVWordsImportFileParser().parse(data: written)
+    #expect(back.map(\.canonical) == ["Kubernetes"] && back[0].aliases == .supplied(["k8s"]))
+    // The preflight reads with the format's own parser: CSV bytes are not a JSON export.
+    #expect(CustomWordsExportAction.refusalIfUnimportable(encoded: written, format: .csv) == nil)
+    #expect(CustomWordsExportAction.refusalIfUnimportable(encoded: written, format: .json) != nil)
   }
 
   @Test("a healthy library exports exactly the user's own words")
@@ -100,7 +123,7 @@ struct CustomWordsExportActionTests {
       coordinator: coordinator,
       proposedExportWords: CustomWordsExportAction.exportableWords(
         from: coordinator.customWords),
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
 
@@ -120,7 +143,7 @@ struct CustomWordsExportActionTests {
       coordinator: coordinator,
       proposedExportWords: CustomWordsExportAction.exportableWords(
         from: coordinator.customWords),
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { _, _ in throw Boom() }
     )
 
@@ -157,7 +180,7 @@ struct CustomWordsExportActionTests {
       coordinator: coordinator,
       proposedExportWords: CustomWordsExportAction.exportableWords(
         from: coordinator.customWords),
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
 
@@ -176,7 +199,7 @@ struct CustomWordsExportActionTests {
     let document = CustomWordsTransferDocument(words: over)
 
     let refusal = CustomWordsExportAction.refusalIfUnimportable(
-      encoded: try document.encoded())
+      encoded: try document.encoded(), format: .json)
 
     #expect(refusal != nil)
     #expect(refusal?.contains("Nothing was exported") == true)
@@ -191,7 +214,7 @@ struct CustomWordsExportActionTests {
 
     #expect(
       CustomWordsExportAction.refusalIfUnimportable(
-        encoded: try document.encoded()) == nil)
+        encoded: try document.encoded(), format: .json) == nil)
   }
 
   @Test("a word the importer would refuse blocks the export")
@@ -206,7 +229,7 @@ struct CustomWordsExportActionTests {
     ])
 
     let refusal = CustomWordsExportAction.refusalIfUnimportable(
-      encoded: try document.encoded())
+      encoded: try document.encoded(), format: .json)
 
     #expect(refusal?.contains("Nothing was exported") == true)
   }
@@ -223,7 +246,7 @@ struct CustomWordsExportActionTests {
 
     #expect(
       CustomWordsExportAction.refusalIfUnimportable(
-        encoded: try document.encoded()) == nil)
+        encoded: try document.encoded(), format: .json) == nil)
   }
 
   @Test("export refuses a library that trips the stored-surface ceiling")
@@ -244,7 +267,7 @@ struct CustomWordsExportActionTests {
     #expect(document.words.count < CustomWordsImportLimits.maximumExportedCandidates)
 
     let refusal = CustomWordsExportAction.refusalIfUnimportable(
-      encoded: try document.encoded())
+      encoded: try document.encoded(), format: .json)
 
     #expect(refusal?.contains("Nothing was exported") == true)
     // Reported as words AND alternate spellings, not as a word count the user
@@ -280,7 +303,7 @@ struct CustomWordsExportActionTests {
       }
       let exportRefuses =
         CustomWordsExportAction.refusalIfUnimportable(
-          encoded: encoded) != nil
+          encoded: encoded, format: .json) != nil
 
       #expect(importerRefuses == exportRefuses)
     }
@@ -332,7 +355,7 @@ struct CustomWordsExportActionTests {
     let document = CustomWordsTransferDocument(words: live.filter { $0.source == .user })
     #expect(
       CustomWordsExportAction.refusalIfUnimportable(
-        encoded: try document.encoded()) == nil)
+        encoded: try document.encoded(), format: .json) == nil)
   }
 
   // MARK: - #1697: the count the user is shown and the bytes on disk are one fact
@@ -364,7 +387,7 @@ struct CustomWordsExportActionTests {
     let outcome = await CustomWordsExportAction.run(
       coordinator: coordinator,
       proposedExportWords: proposed,
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
 
@@ -389,7 +412,7 @@ struct CustomWordsExportActionTests {
     let outcome = await CustomWordsExportAction.run(
       coordinator: coordinator,
       proposedExportWords: stale,
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
 
@@ -407,7 +430,7 @@ struct CustomWordsExportActionTests {
     let outcome = await CustomWordsExportAction.run(
       coordinator: coordinator,
       proposedExportWords: drifted,
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
 
@@ -432,7 +455,7 @@ struct CustomWordsExportActionTests {
     let outcome = await CustomWordsExportAction.run(
       coordinator: coordinator,
       proposedExportWords: used,
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
 
@@ -453,7 +476,7 @@ struct CustomWordsExportActionTests {
     let outcome = await CustomWordsExportAction.run(
       coordinator: coordinator,
       proposedExportWords: reversed,
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
 
@@ -472,7 +495,7 @@ struct CustomWordsExportActionTests {
       proposedExportWords: [],
       chooseDestination: {
         panelOpened = true
-        return self.tempURL()
+        return (self.tempURL(), .json)
       },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
@@ -494,7 +517,7 @@ struct CustomWordsExportActionTests {
       proposedExportWords: [],
       chooseDestination: {
         panelOpened = true
-        return self.tempURL()
+        return (self.tempURL(), .json)
       },
       write: { _, _ in }
     )
@@ -512,7 +535,7 @@ struct CustomWordsExportActionTests {
     let first = await CustomWordsExportAction.run(
       coordinator: coordinator,
       proposedExportWords: [CustomWord(canonical: "Stale")],
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
     #expect(first == .libraryChanged)
@@ -522,7 +545,7 @@ struct CustomWordsExportActionTests {
       coordinator: coordinator,
       proposedExportWords: CustomWordsExportAction.exportableWords(
         from: coordinator.customWords),
-      chooseDestination: { self.tempURL() },
+      chooseDestination: { (self.tempURL(), .json) },
       write: { data, _ in await MainActor.run { spy.written = data } }
     )
     #expect(second == .exported)

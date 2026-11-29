@@ -608,7 +608,9 @@ public struct WordCorrector: Sendable {
 
   /// #3105: a learned sound-alike, or any alias of a word the app created from
   /// an edit, may only be applied by the learned-word checker.
-  private static func isCheckerOnly(alias: String, of word: CustomWord) -> Bool {
+  /// Whether `alias` is a Self-Learning spelling (answered by the Learned Word Check) rather
+  /// than a Hard swap. The CSV export (#1698) splits a word's spellings with this same rule.
+  package static func isCheckerOnly(alias: String, of word: CustomWord) -> Bool {
     word.learnedAt != nil || word.learnedAliases.contains(alias)
   }
 

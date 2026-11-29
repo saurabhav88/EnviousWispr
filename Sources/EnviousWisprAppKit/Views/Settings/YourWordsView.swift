@@ -432,7 +432,8 @@ struct YourWordsView: View {
         coordinator: customWordsCoordinator,
         proposedExportWords: proposed,
         chooseDestination: {
-          CustomWordsExportPanel.chooseDestination(exportableCount: proposed.count)
+          CustomWordsExportPanel.chooseDestination(
+            exportableCount: proposed.count, formats: [.json, .csv])
         },
         write: { document, destination in
           try await CustomWordsExportWriter.write(document, to: destination)

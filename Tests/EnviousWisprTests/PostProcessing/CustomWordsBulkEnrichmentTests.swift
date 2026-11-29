@@ -540,6 +540,20 @@ struct CustomWordsBulkEnrichmentTests {
     #expect(snapshot.pendingEnrichmentBatchTotal == nil)
   }
 
+  // MARK: - A spreadsheet's Self-Learning spellings survive Add and reload (#1698)
+
+  @Test("a CSV Self-Learning spelling is still Self-Learning after import and reload")
+  func csvSelfLearningSurvivesCommitAndReload() async throws {
+    let (manager, _) = makeManager()
+    var live = manager.load() ?? []
+    let rows = try CSVWordsImportFileParser().parse(
+      data: Data("word,aliases,self_learning\nClaude,Cloud,clod\n".utf8))
+    _ = try await manager.commitImport(plan(baseline: live, additions: rows), to: &live)
+    let reloaded = try #require(manager.load()?.first { $0.canonical == "Claude" })
+    #expect(Set(reloaded.aliases) == ["Cloud", "clod"])
+    #expect(reloaded.learnedAliases == ["clod"])
+  }
+
   // MARK: - Learned provenance survives enrichment (#996)
 
   @Test("enrichment apply adds only generated aliases and keeps the learned marks byte for byte; cancel clears only the pending flag")

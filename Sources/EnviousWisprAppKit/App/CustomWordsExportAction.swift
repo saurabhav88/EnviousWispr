@@ -33,6 +33,14 @@ import Foundation
 /// dialog the file comes out of. One filtering authority, two time-separated
 /// snapshots: the proposed array owns both the number the user saw and the bytes
 /// written; the refreshed array only proves nothing moved.
+/// The two files Export can write (#1698). The JSON file is the complete copy (it keeps
+/// word-level Self-Learning and is the only format the pre-delete backup offers); the CSV is
+/// the one a person edits in Numbers or Excel.
+enum CustomWordsExportFormat: Equatable, CaseIterable, Sendable {
+  case json
+  case csv
+}
+
 @MainActor
 enum CustomWordsExportAction {
   enum Outcome: Equatable {
@@ -58,12 +66,13 @@ enum CustomWordsExportAction {
   ///   - proposedExportWords: the array the visible count was rendered from.
   ///     The file is built from this exact array, so the number the user saw
   ///     and the bytes on disk cannot disagree.
-  ///   - chooseDestination: returns nil when the user cancels.
+  ///   - chooseDestination: returns nil when the user cancels; otherwise where to write and
+  ///     which format the user picked. The bytes are built from that format.
   ///   - write: performs the actual file write.
   static func run(
     coordinator: CustomWordsCoordinator,
     proposedExportWords: [CustomWord],
-    chooseDestination: () -> URL?,
+    chooseDestination: () -> (URL, CustomWordsExportFormat)?,
     write: @escaping @Sendable (Data, URL) async throws -> Void
   ) async -> Outcome {
     // An empty proposal never opens a panel: a save dialog that can only make an
@@ -81,7 +90,7 @@ enum CustomWordsExportAction {
     }
 
     // 1. Ask first. Refreshing before this made cancelling mutate state.
-    guard let destination = chooseDestination() else { return .cancelled }
+    guard let (destination, format) = chooseDestination() else { return .cancelled }
 
     // 2 + 3. Adopt what is on disk, then judge whether it may be written out.
     guard await coordinator.refreshFromDiskIfPossible(), coordinator.canExportCurrentWords
@@ -124,7 +133,8 @@ enum CustomWordsExportAction {
       // the encode left a pass that mints a candidate per word and validates
       // every word and alias running on the main actor — at the ceiling that
       // is still enough to freeze the settings window (Codex review, #1683).
-      let (encoded, refusal) = try await Self.encodedAndChecked(document)
+      let (encoded, refusal) = try await Self.encodedAndChecked(
+        document, words: proposedExportWords, format: format)
       if let refusal { return .failed(message: refusal) }
       try await write(encoded, destination)
       return .exported
@@ -133,11 +143,17 @@ enum CustomWordsExportAction {
     }
   }
 
+  /// `words` is the array `document` was built from; the CSV is encoded from the words because
+  /// it needs the Self-Learning rule, which reads the whole `CustomWord`.
   @concurrent private static func encodedAndChecked(
-    _ document: CustomWordsTransferDocument
+    _ document: CustomWordsTransferDocument, words: [CustomWord], format: CustomWordsExportFormat
   ) async throws -> (Data, String?) {
-    let encoded = try document.encoded()
-    return (encoded, refusalIfUnimportable(encoded: encoded))
+    let encoded: Data
+    switch format {
+    case .json: encoded = try document.encoded()
+    case .csv: encoded = CustomWordsCSV.encoded(words: words)
+    }
+    return (encoded, refusalIfUnimportable(encoded: encoded, format: format))
   }
 
   /// Asks the IMPORTER whether it can read these bytes, rather than keeping a
@@ -150,7 +166,9 @@ enum CustomWordsExportAction {
   /// preflight no longer describes importability at all — it runs the actual
   /// import path over the actual bytes. A ceiling added to the parser from now
   /// on is enforced here the moment it exists, with nothing to keep in sync.
-  nonisolated static func refusalIfUnimportable(encoded: Data) -> String? {
+  nonisolated static func refusalIfUnimportable(
+    encoded: Data, format: CustomWordsExportFormat
+  ) -> String? {
     // The byte ceiling belongs to the READER, not the parser, so it is the one
     // check that has to be stated here. It mirrors FileImportSource.
     if encoded.count > CustomWordsImportLimits.maximumExportedFileBytes {
@@ -159,10 +177,16 @@ enum CustomWordsExportAction {
           "Your words are too large to fit in one file EnviousWispr could read back. Nothing was exported.",
         comment: "Your Words, export: refused: the word list is too large for one file.")
     }
+    // The parser the file's own extension will reach on import, so the check is the read.
+    let parser: any ImportFileParser =
+      switch format {
+      case .json: ExportedWordsFileParser()
+      case .csv: CSVWordsImportFileParser()
+      }
     do {
-      let candidates = try ExportedWordsFileParser().parse(data: encoded)
+      let candidates = try parser.parse(data: encoded)
       _ = try CustomWordsImportBatch(
-        sourceID: "exported-words",
+        sourceID: parser.identifier,
         sourceDisplayName: String(
           localized: "EnviousWispr words file",
           comment: "Your Words: the name of an exported words file."),
