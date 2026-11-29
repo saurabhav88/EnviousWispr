@@ -1,6 +1,8 @@
+import EnviousWisprCore
 import Testing
 
 @testable import EnviousWisprPipeline
+@testable import EnviousWisprServices
 
 @Suite("PasteFocusClassification")
 struct PasteFocusClassificationTests {
@@ -116,23 +118,111 @@ struct PasteFocusClassificationTests {
   }
 
   @Test(
-    "A remote client's own standard window stays non-text while the key paste is held back (#4796)",
+    "A remote client's own standard window stays non-text when Remote desktop paste is off (#1070)",
     arguments: [
       "com.citrix.receiver.icaviewer.mac", "com.utmapp.UTM", "com.parallels.desktop.console",
       "com.microsoft.rdc.macos", "com.carriez.rustdesk", "com.splashtop.stb.macosx",
+      "com.realvnc.rvncconnect", "com.omnissa.horizon.client.mac", "com.parallels.macvm",
     ])
-  func remoteClientWindowIsRemoteSession(_ bundle: String) {
+  func remoteClientWindowStaysNonTextWhenOff(_ bundle: String) {
     let c = classify(bundle, role: "AXWindow", subrole: "AXStandardWindow")
     #expect(c == .nonText)
     #expect(!c.canAttemptKeyPaste)
   }
 
-  @Test("Screen Sharing's shared screen stays non-text (#3279 is out of scope)")
-  func screenSharingStaysNonText() {
-    #expect(classify("com.apple.ScreenSharing", role: "AXSharedScreen", subrole: nil) == .nonText)
-    // A standard window stays non-text too.
+  @Test(
+    "Third-party remote client standard window classifies as remoteSession when opted in (#1070)",
+    arguments: [
+      "com.citrix.receiver.icaviewer.mac", "com.parallels.desktop.console",
+      "com.microsoft.rdc.macos", "com.carriez.rustdesk", "com.realvnc.rvncconnect",
+    ])
+  func thirdPartyRemoteWindowOptedIn(_ bundle: String) {
+    for mode in [RemoteDesktopPasteMode.controlV, .commandV] {
+      let c = classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: bundle,
+        focusRole: "AXWindow", focusSubrole: "AXStandardWindow",
+        remoteDesktopPasteMode: mode)
+      #expect(c == .remoteSession, "\(bundle) mode=\(mode)")
+      #expect(c.canAttemptKeyPaste)
+    }
+  }
+
+  @Test("Missing focus in any remote client fails closed to nonText instead of missing (#1070)")
+  func missingFocusInRemoteClientFailsClosed() {
+    for bundle in ["com.apple.ScreenSharing", "com.utmapp.UTM", "com.microsoft.rdc.macos"] {
+      for mode in RemoteDesktopPasteMode.allCases {
+        let c = classifyPasteFocus(
+          elementPresent: false, roleIsTextField: false, targetBundleID: bundle,
+          remoteDesktopPasteMode: mode, screenSharingSharedClipboard: .on)
+        #expect(c == .nonText, "\(bundle) mode=\(mode)")
+      }
+    }
+  }
+
+  @Test("UTM requires AXGroup, confirmedAbsent subrole, and non-home window id (#1070)")
+  func utmCanvasRequiresPositiveEvidence() {
+    let utm = "com.utmapp.UTM"
+    // Eligible VM display canvas
     #expect(
-      classify("com.apple.ScreenSharing", role: "AXWindow", subrole: "AXStandardWindow") == .nonText)
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: utm,
+        focusRole: "AXGroup", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        remoteDesktopPasteMode: .controlV, capturedWindowIdentifier: .value("_NS:11"))
+        == .remoteSession)
+    // Default/unreadable subrole refuses paste
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: utm,
+        focusRole: "AXGroup", focusSubrole: nil,
+        remoteDesktopPasteMode: .controlV, capturedWindowIdentifier: .value("_NS:11"))
+        == .nonText)
+    // Library window ("home"), absent/unreadable window id, off mode, or AXStandardWindow refuse
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: utm,
+        focusRole: "AXGroup", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        remoteDesktopPasteMode: .controlV, capturedWindowIdentifier: .value("home"))
+        == .nonText)
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: utm,
+        focusRole: "AXGroup", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        remoteDesktopPasteMode: .controlV, capturedWindowIdentifier: .absent)
+        == .nonText)
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: utm,
+        focusRole: "AXGroup", focusSubrole: nil, focusSubroleRead: .confirmedAbsent,
+        remoteDesktopPasteMode: .off, capturedWindowIdentifier: .value("_NS:11"))
+        == .nonText)
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: utm,
+        focusRole: "AXWindow", focusSubrole: "AXStandardWindow",
+        remoteDesktopPasteMode: .controlV, capturedWindowIdentifier: .value("_NS:11"))
+        == .nonText)
+  }
+
+  @Test("Screen Sharing classifies as remoteSession only when AXSharedScreen and Shared Clipboard is ON (#1070)")
+  func screenSharingClassification() {
+    let ss = "com.apple.ScreenSharing"
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: ss,
+        focusRole: "AXSharedScreen", screenSharingSharedClipboard: .on) == .remoteSession)
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: ss,
+        focusRole: "AXSharedScreen", screenSharingSharedClipboard: .off) == .nonText)
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: ss,
+        focusRole: "AXSharedScreen", screenSharingSharedClipboard: .unreadable) == .nonText)
+    #expect(
+      classifyPasteFocus(
+        elementPresent: true, roleIsTextField: false, targetBundleID: ss,
+        focusRole: "AXWindow", focusSubrole: "AXStandardWindow",
+        screenSharingSharedClipboard: .on) == .nonText)
   }
 
   @Test("The macOS password dialog never becomes a remote session")

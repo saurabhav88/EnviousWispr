@@ -1621,6 +1621,10 @@ extension OverlayDirector: OverlayPresenting {
       handle(.pipeline(.processing(phase: phase)), binding: .none, relay: relay)
     case .clipboardFallback:
       handle(.pipeline(.clipboardFallback), binding: .none, relay: relay)
+    case .remoteClipboardFallback:
+      handle(.pipeline(.remoteClipboardFallback), binding: .none, relay: relay)
+    case .screenSharingClipboardNotice(let verifiedOff):
+      handle(.pipeline(.screenSharingClipboardNotice(verifiedOff: verifiedOff)), binding: .none, relay: relay)
     case .warning(let reason):
       handle(.pipeline(.warning(reason: reason)), binding: .none, relay: relay)
     case .error(let reason):
@@ -1858,11 +1862,11 @@ extension OverlayDirector: OverlayPresenting {
     case .correctionLearnedSaveError(let error):
       handle(.correctionLearnedSaveError(error), binding: .none, relay: relay)
 
-    case .retainedClipboardFallback(let takeID, let isStillWanted):
+    case .retainedClipboardFallback(let takeID, let reason, let isStillWanted):
       // #3106 PR B: no buttons, so nothing to deliver; the binding exists to carry the
       // pre-render question.
       handle(
-        .retainedClipboardFallback(takeID: takeID),
+        .retainedClipboardFallback(takeID: takeID, reason: reason),
         binding: .install(deliver: { _ in }, onExpire: nil, isStillWanted: isStillWanted),
         relay: relay)
     }

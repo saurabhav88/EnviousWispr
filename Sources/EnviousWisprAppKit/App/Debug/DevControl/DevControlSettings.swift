@@ -59,7 +59,7 @@
       .quickAddModifiers, .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode,
       .copyLastModifiers, .toggleKeyCode, .toggleModifiers, .pushToTalkKeyCode,
       .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy, .restoreClipboardAfterPaste,
-      .keepDictationsOutOfClipboardHistory, .quickAddClipboardFallback, .smartInsertion,
+      .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback, .smartInsertion,
       .escapeRecoveryEnabled, .wordCorrectionEnabled, .fillerRemovalEnabled,
       .emojiFormatterEnabled, .spokenPunctuation, .casualModeEnabled, .crashRecoveryEnabled,
       .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
@@ -96,7 +96,7 @@
         .meetingUseCalendarForNames, .meetingCallDetection, .meetingCallAppsOff,
         .meetingCallNoCounts, .meetingCallFirstTipShown, .meetingLanguageMode,
         .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop, .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
-        .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory,
+        .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode,
         .quickAddClipboardFallback, .smartInsertion, .escapeRecoveryEnabled,
         .wordCorrectionEnabled, .fillerRemovalEnabled, .emojiFormatterEnabled,
         .casualModeEnabled, .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled,
@@ -188,6 +188,7 @@
       case .localPolishUnloadPolicy: return settings.localPolishUnloadPolicy.rawValue
       case .restoreClipboardAfterPaste: return settings.restoreClipboardAfterPaste
       case .keepDictationsOutOfClipboardHistory: return settings.keepDictationsOutOfClipboardHistory
+      case .remoteDesktopPasteMode: return settings.remoteDesktopPasteMode.rawValue
       case .quickAddClipboardFallback: return settings.quickAddClipboardFallback
       case .smartInsertion: return settings.smartInsertion
       case .escapeRecoveryEnabled: return settings.escapeRecoveryEnabled
@@ -397,6 +398,10 @@
         return set(Codec.bool(value)) { settings.restoreClipboardAfterPaste = $0 }
       case .keepDictationsOutOfClipboardHistory:
         return set(Codec.bool(value)) { settings.keepDictationsOutOfClipboardHistory = $0 }
+      case .remoteDesktopPasteMode:
+        return set(Codec.raw(value, RemoteDesktopPasteMode.self)) {
+          settings.remoteDesktopPasteMode = $0
+        }
       case .quickAddClipboardFallback:
         return set(Codec.bool(value)) { settings.quickAddClipboardFallback = $0 }
       case .smartInsertion:
@@ -657,7 +662,7 @@
         .vadAutoStop, .silentMicWarnings, .vadSensitivity,
         .vadEnergyGate, .onboardingState, .hasCompletedOnboarding, .pushToTalkKeyCode,
         .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy, .restoreClipboardAfterPaste,
-        .keepDictationsOutOfClipboardHistory, .quickAddClipboardFallback, .smartInsertion,
+        .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback, .smartInsertion,
         .escapeRecoveryEnabled, .wordCorrectionEnabled, .fillerRemovalEnabled,
         .emojiFormatterEnabled, .casualModeEnabled, .crashRecoveryEnabled, .shareUsageMetrics,
         .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,

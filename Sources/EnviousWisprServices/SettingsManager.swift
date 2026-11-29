@@ -84,6 +84,7 @@ public final class SettingsManager {
     case localPolishUnloadPolicy
     case restoreClipboardAfterPaste
     case keepDictationsOutOfClipboardHistory
+    case remoteDesktopPasteMode
     case quickAddClipboardFallback
     case smartInsertion
     case escapeRecoveryEnabled
@@ -182,7 +183,8 @@ public final class SettingsManager {
     "quickAddKeyCode", "quickAddModifiersRaw",
     "pasteLastKeyCode", "pasteLastModifiersRaw", "copyLastKeyCode", "copyLastModifiersRaw",
     "pushToTalkKeyCode", "pushToTalkModifiersRaw", "modelUnloadPolicy", "localPolishUnloadPolicy",
-    "restoreClipboardAfterPaste", "keepDictationsOutOfClipboardHistory", "quickAddClipboardFallback",
+    "restoreClipboardAfterPaste", "keepDictationsOutOfClipboardHistory", "remoteDesktopPasteMode",
+    "quickAddClipboardFallback",
     "smartInsertion", "escapeRecoveryEnabled",
     "wordCorrectionEnabled",
     "fillerRemovalEnabled", "emojiFormatterEnabled", "spokenPunctuationEnabled",
@@ -1325,6 +1327,16 @@ public final class SettingsManager {
     }
   }
 
+  /// Opt-in shortcut for third-party remote desktop and VM clients (#1070).
+  /// OFF by default (copy-only). Frozen per recording for dictation; read live for Undo,
+  /// Paste Last, and History Paste.
+  public var remoteDesktopPasteMode: RemoteDesktopPasteMode {
+    didSet {
+      defaults.set(remoteDesktopPasteMode.rawValue, forKey: "remoteDesktopPasteMode")
+      onChange?(.remoteDesktopPasteMode)
+    }
+  }
+
   /// Whether Quick Add may briefly use the clipboard to read a selection an app will not share
   /// (#2465).
   ///
@@ -2285,6 +2297,9 @@ public final class SettingsManager {
     keepDictationsOutOfClipboardHistory =
       defaults.object(forKey: "keepDictationsOutOfClipboardHistory") as? Bool
       ?? SettingsDefaultValues.keepDictationsOutOfClipboardHistory
+    remoteDesktopPasteMode =
+      defaults.string(forKey: "remoteDesktopPasteMode").flatMap(RemoteDesktopPasteMode.init(rawValue:))
+      ?? SettingsDefaultValues.remoteDesktopPasteMode
     quickAddClipboardFallback =
       defaults.object(forKey: "quickAddClipboardFallback") as? Bool
       ?? SettingsDefaultValues.quickAddClipboardFallback

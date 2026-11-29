@@ -89281,6 +89281,190 @@
           }
         }
       }
+    },
+    "Apple Screen Sharing pastes automatically when Shared Clipboard is turned on. Other remote desktop and virtual machine apps stay copy-only until you pick Ctrl+V or Cmd+V here, and they need guest clipboard sharing turned on (such as SPICE tools in a Linux VM). Dictations stay on your clipboard after pasting into a remote window. Paste Last and History Paste use your current choice right away." : {
+      "comment" : "Clipboard settings: explains Remote desktop paste.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bildschirmfreigabe von Apple fügt automatisch ein, wenn die geteilte Zwischenablage aktiviert ist. Andere Remote-Desktop- und VM-Apps kopieren nur in die Zwischenablage, bis du hier Strg+V oder Cmd+V wählst, und benötigen eine aktivierte Gast-Zwischenablage (z. B. SPICE-Tools in einer Linux-VM). Diktate bleiben nach dem Einfügen in ein Remote-Fenster in deiner Zwischenablage. „Letztes Diktat einfügen“ und „Einfügen aus dem Verlauf“ übernehmen deine Auswahl sofort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir Pantalla de Apple pega automáticamente cuando el portapapeles compartido está activado. Otras apps de escritorio remoto y máquinas virtuales solo copian al portapapeles hasta que elijas Ctrl+V o Cmd+V aquí, y necesitan el portapapeles compartido del invitado activado (como las herramientas SPICE en una VM Linux). Los dictados permanecen en el portapapeles tras pegar en una ventana remota. «Pegar el último dictado» y «Pegar desde el historial» usan tu elección actual de inmediato."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partage d’écran d’Apple colle automatiquement lorsque le presse-papiers partagé est activé. Les autres apps de bureau à distance et de machine virtuelle copient uniquement tant que vous ne choisissez pas Ctrl+V ou Cmd+V ici, et nécessitent le partage du presse-papiers invité (comme les outils SPICE dans une VM Linux). Les dictées restent dans votre presse-papiers après un collage dans une fenêtre distante. « Coller la dernière dictée » et « Coller depuis l’historique » utilisent immédiatement votre choix actuel."
+          }
+        }
+      }
+    },
+    "Cmd+V (Mac)" : {
+      "comment" : "Clipboard settings, Remote desktop paste option: send Cmd+V for Mac remote sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cmd+V (Mac)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cmd+V (Mac)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cmd+V (Mac)"
+          }
+        }
+      }
+    },
+    "Copied. Couldn't check Shared Clipboard in Screen Sharing" : {
+      "comment" : "Pill when pasting into Apple Screen Sharing was skipped because EnviousWispr could not verify whether Shared Clipboard is turned on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert. Geteilte Zwischenablage in der Bildschirmfreigabe konnte nicht geprüft werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. No se pudo comprobar el portapapeles compartido en Compartir Pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié. Impossible de vérifier le presse-papiers partagé dans Partage d’écran"
+          }
+        }
+      }
+    },
+    "Copied. Turn on Shared Clipboard in Screen Sharing" : {
+      "comment" : "Pill when pasting into Apple Screen Sharing was skipped because Edit > Use Shared Clipboard is turned off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert. Aktiviere die geteilte Zwischenablage in der Bildschirmfreigabe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. Activa el portapapeles compartido en Compartir Pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié. Activez le presse-papiers partagé dans Partage d’écran"
+          }
+        }
+      }
+    },
+    "Ctrl+V (Windows / Linux)" : {
+      "comment" : "Clipboard settings, Remote desktop paste option: send Ctrl+V for Windows or Linux remote sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strg+V (Windows / Linux)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V (Windows / Linux)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V (Windows / Linux)"
+          }
+        }
+      }
+    },
+    "Off (copy only)" : {
+      "comment" : "Clipboard settings, Remote desktop paste option: do not send paste shortcut in third-party remote apps.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus (nur kopieren)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado (solo copiar)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé (copier uniquement)"
+          }
+        }
+      }
+    },
+    "Paste into virtual machines and remote desktops." : {
+      "comment" : "Clipboard settings: short line under Remote desktop paste.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In virtuelle Maschinen und Remote-Desktops einfügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega en máquinas virtuales y escritorios remotos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coller dans des machines virtuelles et bureaux à distance."
+          }
+        }
+      }
+    },
+    "Remote desktop paste" : {
+      "comment" : "Clipboard settings: menu picker title for pasting into third-party remote desktop and virtual machine apps.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfügen im Remote-Desktop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pegado en escritorio remoto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collage sur bureau à distance"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

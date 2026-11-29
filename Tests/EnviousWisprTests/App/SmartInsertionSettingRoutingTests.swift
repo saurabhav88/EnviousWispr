@@ -86,6 +86,9 @@ struct SmartInsertionSettingRoutingTests {
     #expect(
       group.contains(".keepDictationsOutOfClipboardHistory"),
       "the clipboard-history switch is frozen per recording with Restore clipboard (#3672)")
+    #expect(
+      group.contains(".remoteDesktopPasteMode"),
+      "the remote desktop paste mode is frozen per recording with Restore clipboard (#1070)")
 
     // Nothing in this case may touch live state. Naming the known mutation
     // owners makes a future live-sync addition fail here rather than silently

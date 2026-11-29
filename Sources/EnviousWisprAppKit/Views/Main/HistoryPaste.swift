@@ -31,6 +31,52 @@ final class HistoryPaste {
     var manualPaste:
       @MainActor (_ text: String, _ restore: Bool, _ markTransient: Bool) ->
         ClipboardCleanup.ManualClipboardResult
+    /// #1070: live held-modifier check right before pasting. Defaults to false so unit tests
+    /// without a desktop stay deterministic.
+    var modifiersHeld: @MainActor () -> Bool = { false }
+    /// #1070 / #4792: resolve remote-desktop vs native delivery from the destination's live focus.
+    var resolveManualDelivery:
+      @MainActor (_ target: NSRunningApplication) -> (
+        plan: ManualPasteDeliveryPlan, snapshot: ManualPasteFocusSnapshot?
+      ) = { _ in (.nativePaste(restoreClipboard: true, markTransient: false), nil) }
+    /// #1070: revalidate that the sampled native field and window inside a remote client are still
+    /// focused before posting a native Cmd+V (blocks focus moving to the guest canvas mid-probe).
+    var verifyNativeInRemoteFocus:
+      @MainActor (_ target: NSRunningApplication, _ snapshot: ManualPasteFocusSnapshot) -> Bool = {
+        _, _ in true
+      }
+    /// #1070 / #4792: synchronous remote paste (keep on clipboard, verify sampled field+window,
+    /// framed Cmd+V or Ctrl+V).
+    var manualPasteRemote:
+      @MainActor (
+        _ text: String, _ modifier: PasteService.PasteKeyModifier,
+        _ snapshot: ManualPasteFocusSnapshot?, _ target: NSRunningApplication
+      ) -> ClipboardCleanup.ManualClipboardResult = { _, _, _, _ in .copied }
+    /// #1070: async Apple Screen Sharing paste (keep on clipboard, cooperative bounce, ordered
+    /// re-verification + caller rechecks, framed Cmd+V).
+    var manualPasteScreenSharing:
+      @MainActor (
+        _ text: String, _ snapshot: ManualPasteFocusSnapshot?, _ target: NSRunningApplication,
+        _ evaluateCallerState: @escaping @MainActor () -> ClipboardCleanup.AsyncManualDispatchGate
+      ) async -> (result: ClipboardCleanup.ManualClipboardResult, reason: ClipboardFallbackReason) =
+      { _, _, _, _ in (.copied, .remoteCopied) }
+    /// #1070: keep-on-clipboard copy used when remote paste is off or Screen Sharing Shared
+    /// Clipboard is off/unreadable.
+    var manualCopy: @MainActor (_ text: String) -> ClipboardCleanup.ManualClipboardResult = {
+      ClipboardCleanup.manualCopy(text: $0, on: .general)
+    }
+  }
+
+  /// Plain-English notice shown in History when Paste kept the text on the clipboard (#1070).
+  static func copiedNotice(for reason: ClipboardFallbackReason) -> String {
+    switch reason {
+    case .standard, .remoteCopied, .suppressedByNewerWrite:
+      return DictationNarrator.remoteCopiedText
+    case .screenSharingClipboardOff:
+      return DictationNarrator.screenSharingClipboardOffText
+    case .screenSharingClipboardUnreadable:
+      return DictationNarrator.screenSharingClipboardUnreadableText
+    }
   }
 
   /// The refusal for a destination that is missing or could not be confirmed, and for a clipboard
@@ -107,8 +153,8 @@ final class HistoryPaste {
 
 
   private func run(
-    id: UInt64, destination: NSRunningApplication, allowed: @MainActor () -> Bool,
-    text: @MainActor () -> String?, showHistory: @MainActor () -> Void,
+    id: UInt64, destination: NSRunningApplication, allowed: @escaping @MainActor () -> Bool,
+    text: @escaping @MainActor () -> String?, showHistory: @MainActor () -> Void,
     showNotice: @MainActor (String) -> Void, dispatched: @MainActor () -> Void
   ) async {
     /// Brings History back and says why nothing was pasted.
@@ -132,6 +178,7 @@ final class HistoryPaste {
       break
     }
     // No await from here to the write: these are the state the paste meets.
+    let readText = text
     guard allowed(), effects.accessibilityGrantedLive(), let text = text() else {
       // Nothing was written or pasted; bring History back rather than leave the app hidden
       // (cloud review of PR #3945). The row's own state now explains why Paste stood down.
@@ -143,21 +190,96 @@ final class HistoryPaste {
       refuse(Self.couldNotPaste)
       return
     }
-    let result = effects.manualPaste(text, effects.restoreClipboard(), effects.markTransient())
+    guard !effects.modifiersHeld() else {
+      refuse(Self.couldNotPaste)
+      return
+    }
+
+    let (deliveryPlan, focusSnapshot) = effects.resolveManualDelivery(destination)
+    let result: ClipboardCleanup.ManualClipboardResult
+    var copiedReason: ClipboardFallbackReason = .standard
+    var callerInvalidated = false
+
+    switch deliveryPlan {
+    case .nativePaste:
+      // #1070: if `resolveManualDelivery` queried a remote client's AX tree (slow cross-process
+      // read), revalidate the sampled field+window FIRST (so focus cannot have moved into the guest
+      // canvas), then confirm caller validity, frontmost PID, and held modifiers immediately before
+      // pasting.
+      if let snapshot = focusSnapshot {
+        guard effects.verifyNativeInRemoteFocus(destination, snapshot) else {
+          refuse(Self.couldNotPaste)
+          return
+        }
+        guard isCurrent(id) else { return }
+        guard allowed(), effects.accessibilityGrantedLive(), let currentText = readText(),
+          currentText == text
+        else {
+          if allowed() { showHistory() }
+          return
+        }
+        guard !effects.confirmation.isTerminated(destination),
+          confirmation.isFrontmost(destination),
+          !effects.modifiersHeld()
+        else {
+          refuse(Self.couldNotPaste)
+          return
+        }
+      }
+      result = effects.manualPaste(
+        text, effects.restoreClipboard(), effects.markTransient())
+    case .remotePaste(let modifier):
+      copiedReason = .remoteCopied
+      result = effects.manualPasteRemote(text, modifier, focusSnapshot, destination)
+    case .screenSharingPaste:
+      let (ssResult, ssReason) = await effects.manualPasteScreenSharing(
+        text, focusSnapshot, destination
+      ) { [self] in
+        guard self.isCurrent(id), allowed(), self.effects.accessibilityGrantedLive(),
+          !self.effects.confirmation.isTerminated(destination),
+          let currentText = readText(), currentText == text
+        else {
+          callerInvalidated = true
+          return .abortAndRestore
+        }
+        guard confirmation.isFrontmost(destination),
+          !self.effects.modifiersHeld()
+        else { return .keepCopied }
+        return .proceed
+      }
+      result = ssResult
+      copiedReason = ssReason
+    case .copyOnly(let reason):
+      copiedReason = reason
+      result = effects.manualCopy(text)
+    }
+
+    guard isCurrent(id) else { return }
+    if callerInvalidated {
+      // If the destination app quit mid-bounce, tell the user nothing was pasted (matching the
+      // pre-bounce targetGone refusal); otherwise stand down quietly without reopening History
+      // if dictation started (`!allowed()`).
+      if effects.confirmation.isTerminated(destination) {
+        if allowed() { refuse(Self.couldNotPaste) }
+      } else if allowed() {
+        showHistory()
+      }
+      return
+    }
     switch result {
     case .dispatched:
       dispatched()
+    case .copied:
+      if copiedReason == .suppressedByNewerWrite {
+        refuse(Self.couldNotPaste)
+      } else {
+        refuse(Self.copiedNotice(for: copiedReason))
+      }
     case .dispatchFailed:
       // The text is on the clipboard and no restore is scheduled.
-      refuse(
-        String(
-          localized: "Copied. Paste it yourself.",
-          comment: "History: Paste could not press Command-V; the text is on the clipboard."))
+      refuse(Self.copiedNotice(for: .standard))
     case .clipboardBusy, .writeFailed:
       refuse(Self.couldNotPaste)
-    case .copied:
-      // `manualPaste` never answers `.copied`; that is `manualCopy`'s result.
-      break
     }
   }
 }
@@ -187,11 +309,91 @@ extension HistoryPaste {
         markTransient: { [weak settings] in settings?.keepDictationsOutOfClipboardHistory ?? false
         },
         manualPaste: { text, restore, markTransient in
-          ClipboardCleanup.manualPaste(
+          ClipboardCleanup.manualPasteWithResult(
             text: text, restore: restore, markTransient: markTransient, on: .general,
             dispatch: {
-              PasteService.postPasteKeystroke(keyCode: SyntheticCopyChord.commandVKeyCode())
+              PasteService.postPasteKeystrokeResult(
+                keyCode: SyntheticCopyChord.commandVKeyCode())
             })
-        }))
+        },
+        modifiersHeld: { PasteService.userModifiersHeld() },
+        resolveManualDelivery: { [weak settings] target in
+          ManualPasteDeliveryPlan.resolveLive(
+            for: target,
+            restoreClipboard: settings?.restoreClipboardAfterPaste ?? true,
+            markTransient: settings?.keepDictationsOutOfClipboardHistory ?? false,
+            remoteDesktopPasteMode: settings?.remoteDesktopPasteMode ?? .off)
+        },
+        verifyNativeInRemoteFocus: { target, snapshot in
+          PasteService.focusedElementAndWindowMatch(
+            pid: target.processIdentifier,
+            expectedElement: snapshot.element,
+            expectedWindow: snapshot.window)
+        },
+        manualPasteRemote: { text, modifier, snapshot, target in
+          ClipboardCleanup.manualPasteWithResult(
+            text: text, restore: false, markTransient: false, on: .general,
+            beforeDispatch: {
+              // #1070: run the slow cross-process AX check FIRST, then confirm frontmost PID and
+              // held modifiers immediately before posting so an app switch during AX never gets
+              // the shortcut.
+              guard
+                PasteService.focusedElementAndWindowMatch(
+                  pid: target.processIdentifier,
+                  expectedElement: snapshot?.element,
+                  expectedWindow: snapshot?.window)
+              else { return false }
+              guard !target.isTerminated,
+                NSWorkspace.shared.frontmostApplication?.processIdentifier
+                  == target.processIdentifier
+              else { return false }
+              return !PasteService.userModifiersHeld()
+            },
+            dispatch: {
+              PasteService.postPasteKeystrokeResult(
+                keyCode: SyntheticCopyChord.pasteKeyCode(for: modifier),
+                modifier: modifier)
+            })
+        },
+        manualPasteScreenSharing: { text, snapshot, target, evaluateCallerState in
+          var finalReason: ClipboardFallbackReason = .remoteCopied
+          let result = await ClipboardCleanup.manualPasteAsync(
+            text: text, restore: false, markTransient: false, on: .general,
+            beforeDispatch: { writtenChangeCount in
+              guard await PasteService.bounceFocusForScreenSharing(targetApp: target) else {
+                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+              }
+              let state = PasteService.screenSharingSharedClipboardState(
+                pid: target.processIdentifier, bundleURL: target.bundleURL)
+              guard state == .on else {
+                finalReason =
+                  state == .off ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
+                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+              }
+              guard
+                PasteService.focusedElementAndWindowMatch(
+                  pid: target.processIdentifier,
+                  expectedElement: snapshot?.element,
+                  expectedWindow: snapshot?.window)
+              else {
+                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+              }
+              let callerGate = evaluateCallerState()
+              guard callerGate == .proceed else { return callerGate }
+              guard !target.isTerminated,
+                NSWorkspace.shared.frontmostApplication?.processIdentifier
+                  == target.processIdentifier,
+                NSPasteboard.general.changeCount == writtenChangeCount,
+                !PasteService.userModifiersHeld()
+              else { return .keepCopied }
+              return .proceed
+            },
+            dispatch: {
+              PasteService.postPasteKeystrokeResult(
+                keyCode: SyntheticCopyChord.commandVKeyCode(), modifier: .command)
+            })
+          return (result, finalReason)
+        },
+        manualCopy: { ClipboardCleanup.manualCopy(text: $0, on: .general) }))
   }
 }

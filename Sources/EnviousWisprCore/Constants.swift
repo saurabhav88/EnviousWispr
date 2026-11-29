@@ -379,6 +379,14 @@ public enum TimingConstants {
   /// nobody measured.
   public static let activationSettleBeforePasteMs: Int = 200
 
+  /// #1070: how long to let Apple Screen Sharing sync the freshly written local clipboard after
+  /// returning to frontmost (`applicationDidBecomeActive:`, measured 19-34 ms across live trials).
+  public static let screenSharingClipboardSyncSettleMs: Int = 60
+
+  /// #1070: cumulative monotonic deadline (ms) for Apple Screen Sharing's cooperative focus bounce
+  /// plus settle before pasting.
+  public static let screenSharingClipboardSyncBudgetMs: Int = 250
+
   /// Interval between activation-check polls (ms).
   public static let activationPollIntervalMs: Int = 50
 

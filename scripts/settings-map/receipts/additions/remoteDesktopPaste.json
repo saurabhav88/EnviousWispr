@@ -1,0 +1,357 @@
+{
+  "id": "remoteDesktopPaste",
+  "blocks": {
+    "ar": {
+      "title": "اللصق في سطح المكتب البعيد",
+      "words": [
+        "آلة افتراضية",
+        "جهاز افتراضي"
+      ],
+      "phrases": [
+        "كيف ألصق النص اللي أمليه في جلسة سطح مكتب بعيد",
+        "لصق النص المملى في آلة افتراضية"
+      ]
+    },
+    "bg": {
+      "title": "поставяне в отдалечен работен плот",
+      "words": [
+        "виртуална машина"
+      ],
+      "phrases": [
+        "как да поставя продиктувания текст в отдалечена сесия",
+        "как да пейстна диктовката във виртуална машина"
+      ]
+    },
+    "cs": {
+      "title": "vkládání na vzdálenou plochu",
+      "words": [
+        "virtuální stroj",
+        "virtuál"
+      ],
+      "phrases": [
+        "jak vložit nadiktovaný text na vzdálenou plochu",
+        "jak vložit nadiktovaný text do virtuálního počítače"
+      ]
+    },
+    "da": {
+      "title": "indsæt på fjernskrivebord",
+      "words": [
+        "virtuel maskine"
+      ],
+      "phrases": [
+        "hvordan indsætter jeg dikteret tekst på et fjernskrivebord",
+        "indsæt det, jeg dikterer, i en virtuel maskine"
+      ]
+    },
+    "de": {
+      "words": [
+        "virtuelle Maschine",
+        "VM",
+        "Remotedesktop"
+      ],
+      "phrases": [
+        "wie kannst du dein Diktat auf einem entfernten Rechner einfügen",
+        "wie kannst du dein Diktat in einer virtuellen Maschine einfügen"
+      ]
+    },
+    "el": {
+      "title": "επικόλληση σε απομακρυσμένη επιφάνεια εργασίας",
+      "words": [
+        "εικονική μηχανή"
+      ],
+      "phrases": [
+        "πώς επικολλώ το κείμενο που υπαγορεύω σε απομακρυσμένο υπολογιστή",
+        "επικόλληση κειμένου από υπαγόρευση σε εικονική μηχανή"
+      ]
+    },
+    "en": {
+      "words": [
+        "virtual machine",
+        "VM",
+        "remote session",
+        "RDP",
+        "UTM",
+        "Citrix"
+      ],
+      "phrases": [
+        "paste what I dictate into a remote session",
+        "how do I paste dictated text into a virtual machine",
+        "use Ctrl+V to paste my dictation in a Windows remote session"
+      ]
+    },
+    "es": {
+      "words": [
+        "máquina virtual",
+        "sesión remota"
+      ],
+      "phrases": [
+        "cómo pegar lo que dictas en una sesión de escritorio remoto",
+        "pegar mi dictado en una máquina virtual"
+      ]
+    },
+    "et": {
+      "title": "kleepimine kaugtöölauale",
+      "words": [
+        "virtuaalmasin",
+        "kaugarvuti"
+      ],
+      "phrases": [
+        "kuidas dikteeritud teksti kaugtöölauale kleepida",
+        "kleebi dikteeritud tekst virtuaalmasinasse"
+      ]
+    },
+    "fi": {
+      "title": "liittäminen etätyöpöydälle",
+      "words": [
+        "virtuaalikone",
+        "etäistunto"
+      ],
+      "phrases": [
+        "miten liitän sanelemani tekstin etätyöpöydälle",
+        "liitä saneltu teksti virtuaalikoneeseen"
+      ]
+    },
+    "fr": {
+      "words": [
+        "machine virtuelle",
+        "session distante"
+      ],
+      "phrases": [
+        "coller votre dictée dans une session de bureau à distance",
+        "comment coller du texte dicté dans une machine virtuelle"
+      ]
+    },
+    "hi": {
+      "title": "रिमोट डेस्कटॉप में पेस्ट करना",
+      "words": [
+        "वर्चुअल मशीन",
+        "वीएम"
+      ],
+      "phrases": [
+        "बोलकर लिखा टेक्स्ट रिमोट डेस्कटॉप में कैसे पेस्ट करूँ",
+        "डिक्टेशन का टेक्स्ट वर्चुअल मशीन में पेस्ट करना"
+      ]
+    },
+    "hr": {
+      "title": "lijepljenje na udaljenu radnu površinu",
+      "words": [
+        "virtualni stroj",
+        "virtualna mašina"
+      ],
+      "phrases": [
+        "kako zalijepiti diktirani tekst na udaljeno računalo",
+        "kako zalijepiti tekst iz diktata u virtualni stroj"
+      ]
+    },
+    "hu": {
+      "title": "beillesztés távoli asztalra",
+      "words": [
+        "virtuális gép",
+        "távoli munkamenet"
+      ],
+      "phrases": [
+        "hogyan illesszem be a diktált szöveget a távoli gépen",
+        "diktált szöveg beillesztése virtuális gépbe"
+      ]
+    },
+    "it": {
+      "title": "incolla su desktop remoto",
+      "words": [
+        "macchina virtuale",
+        "sessione remota"
+      ],
+      "phrases": [
+        "come faccio a incollare il testo che ho dettato in una sessione remota",
+        "incollare il testo dettato in una macchina virtuale"
+      ]
+    },
+    "ja": {
+      "title": "リモートデスクトップへの貼り付け",
+      "words": [
+        "仮想マシン",
+        "仮想PC",
+        "リモート接続先"
+      ],
+      "phrases": [
+        "音声入力した文章をリモート先に貼り付けたい",
+        "音声入力した文字を仮想マシンにペーストする"
+      ]
+    },
+    "ko": {
+      "title": "원격 데스크톱에 붙여넣기",
+      "words": [
+        "가상 머신",
+        "가상 컴퓨터"
+      ],
+      "phrases": [
+        "음성으로 입력한 텍스트를 원격 컴퓨터에 붙여넣는 법",
+        "받아쓴 내용을 가상 머신에 붙여넣기"
+      ]
+    },
+    "lt": {
+      "title": "įklijavimas nuotoliniame darbalaukyje",
+      "words": [
+        "virtualioji mašina",
+        "nuotolinis kompiuteris"
+      ],
+      "phrases": [
+        "kaip įklijuoti padiktuotą tekstą nuotoliniame kompiuteryje",
+        "įklijuoti padiktuotą tekstą virtualiojoje mašinoje"
+      ]
+    },
+    "lv": {
+      "title": "ielīmēšana attālajā darbvirsmā",
+      "words": [
+        "virtuālā mašīna",
+        "attālais dators"
+      ],
+      "phrases": [
+        "kā ielīmēt diktēto tekstu attālajā datorā",
+        "ielīmēt diktēto tekstu virtuālajā mašīnā"
+      ]
+    },
+    "mt": {
+      "title": "waħħal test fuq desktop remot",
+      "words": [
+        "magna virtwali",
+        "kompjuter remot"
+      ],
+      "phrases": [
+        "kif inwaħħal it-test li ddettajt fuq kompjuter remot",
+        "kif nagħmel paste tat-test li ddettajt f’magna virtwali"
+      ]
+    },
+    "nl": {
+      "title": "plakken op extern bureaublad",
+      "words": [
+        "virtuele machine",
+        "remote desktop"
+      ],
+      "phrases": [
+        "hoe plak ik gedicteerde tekst op een externe computer",
+        "wat ik dicteer in een virtuele machine plakken"
+      ]
+    },
+    "pl": {
+      "title": "wklejanie na pulpicie zdalnym",
+      "words": [
+        "maszyna wirtualna",
+        "sesja zdalna"
+      ],
+      "phrases": [
+        "jak wkleić podyktowany tekst na zdalnym komputerze",
+        "jak wkleić tekst z dyktowania w maszynie wirtualnej"
+      ]
+    },
+    "pt": {
+      "title": "colar no ambiente de trabalho remoto",
+      "words": [
+        "máquina virtual",
+        "área de trabalho remota"
+      ],
+      "phrases": [
+        "como colar o texto que ditei num computador remoto",
+        "colar texto ditado numa máquina virtual"
+      ]
+    },
+    "ro": {
+      "title": "lipire pe desktopul la distanță",
+      "words": [
+        "mașină virtuală",
+        "sesiune la distanță"
+      ],
+      "phrases": [
+        "cum lipesc textul dictat pe un calculator la distanță",
+        "cum lipesc ce am dictat într-o mașină virtuală"
+      ]
+    },
+    "ru": {
+      "title": "вставка на удалённом рабочем столе",
+      "words": [
+        "виртуальная машина",
+        "виртуалка"
+      ],
+      "phrases": [
+        "как вставить надиктованный текст на удалённом компьютере",
+        "как вставить надиктованный текст в виртуалку"
+      ]
+    },
+    "sk": {
+      "title": "vloženie na vzdialenú plochu",
+      "words": [
+        "virtuálny počítač",
+        "virtuálny stroj"
+      ],
+      "phrases": [
+        "ako vložiť nadiktovaný text na vzdialenú plochu",
+        "vložiť nadiktovaný text do virtuálneho počítača"
+      ]
+    },
+    "sl": {
+      "title": "lepljenje na oddaljeno namizje",
+      "words": [
+        "navidezni računalnik",
+        "virtualni računalnik"
+      ],
+      "phrases": [
+        "kako prilepim narekovano besedilo na oddaljeno namizje",
+        "kako prilepim narekovano besedilo v virtualni računalnik"
+      ]
+    },
+    "sv": {
+      "title": "klistra in på fjärrskrivbord",
+      "words": [
+        "virtuell maskin",
+        "fjärrsession"
+      ],
+      "phrases": [
+        "hur klistrar jag in dikterad text på en fjärrdator",
+        "klistra in det jag dikterar i en virtuell maskin"
+      ]
+    },
+    "tr": {
+      "title": "uzak masaüstüne yapıştırma",
+      "words": [
+        "sanal makine",
+        "uzak oturum"
+      ],
+      "phrases": [
+        "sesle yazdığım metni uzak bilgisayara nasıl yapıştırırım",
+        "dikte ettiğim metni sanal makineye nasıl yapıştırırım"
+      ]
+    },
+    "uk": {
+      "title": "вставлення на віддаленому робочому столі",
+      "words": [
+        "віртуальна машина",
+        "віддалений комп’ютер"
+      ],
+      "phrases": [
+        "як вставити надиктований текст на віддаленому комп’ютері",
+        "як вставити надиктований текст у віртуальну машину"
+      ]
+    },
+    "vi": {
+      "title": "dán vào máy tính từ xa",
+      "words": [
+        "máy ảo",
+        "phiên làm việc từ xa"
+      ],
+      "phrases": [
+        "làm sao để dán văn bản nhập bằng giọng nói vào máy tính từ xa",
+        "dán đoạn văn bản vừa đọc vào máy ảo"
+      ]
+    },
+    "zh": {
+      "title": "粘贴到远程桌面",
+      "words": [
+        "虚拟机",
+        "远程会话"
+      ],
+      "phrases": [
+        "怎么把语音输入的文字粘贴到远程电脑",
+        "怎么把听写的文字粘贴到虚拟机里"
+      ]
+    }
+  }
+}
