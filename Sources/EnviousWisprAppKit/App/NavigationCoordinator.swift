@@ -11,6 +11,7 @@ final class NavigationCoordinator {
 
   func request(_ destination: SettingsDestination) {
     pendingSharedMedia = nil
+    pendingExternalReveal = nil
     pendingDestination = destination
   }
 
@@ -23,6 +24,7 @@ final class NavigationCoordinator {
   func requestSharedMedia(_ claim: SharedMediaTransfer.Claim) -> Bool {
     guard pendingSharedMedia == nil else { return false }
     pendingDestination = nil
+    pendingExternalReveal = nil
     pendingSharedMedia = claim
     return true
   }
@@ -58,4 +60,18 @@ final class NavigationCoordinator {
   func requestReveal(_ id: SettingsMapID) { pendingReveal = id }
 
   func consumeReveal() { pendingReveal = nil }
+
+  /// #5073: an external deep-link that carries both its destination page/tab and its arrival
+  /// highlight in one guarded Settings transition (`SettingsView` routes it through
+  /// `.externalReveal`). Mutually exclusive with `pendingDestination` and `pendingSharedMedia` so
+  /// whichever external navigation arrived last wins in every order.
+  private(set) var pendingExternalReveal: SettingsMapID?
+
+  func requestExternalReveal(_ id: SettingsMapID) {
+    pendingDestination = nil
+    pendingSharedMedia = nil
+    pendingExternalReveal = id
+  }
+
+  func consumeExternalReveal() { pendingExternalReveal = nil }
 }

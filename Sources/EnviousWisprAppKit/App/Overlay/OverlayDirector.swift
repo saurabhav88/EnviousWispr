@@ -1813,6 +1813,23 @@ extension OverlayDirector: OverlayPresenting {
           },
           onExpire: nil),
         relay: relay)
+    case .remoteDesktopDiscovery(
+      let model, let isStillWanted, let onOpenSettings, let onNotNow, let onDontShowAgain):
+      // #5073: single-transition admission replacing `.processing` or taking an idle feature slot.
+      guard reducer.state.canAdmitRemoteDesktopDiscovery else { return nil }
+      handle(
+        .remoteDesktopDiscovery(model),
+        binding: .install(
+          deliver: { action in
+            switch action {
+            case .openRemoteDesktopSettings: onOpenSettings()
+            case .dismissRemoteDesktopDiscovery: onNotNow()
+            case .dontShowRemoteDesktopDiscoveryAgain: onDontShowAgain()
+            default: break
+            }
+          },
+          onExpire: nil, isStillWanted: isStillWanted),
+        relay: relay)
     // **Take, DISMISS, then forward — matching the shipped order.**
     // `EscapeRecoveryWiring` dismisses before pasting for ONE stated reason: a
     // spoken "overlay hidden" arriving after the restore is noise on top of the

@@ -370,6 +370,23 @@ struct OtherAudioHoldTests {
     #expect(rig.sink.summaries.last?.mute == .notApplied)
   }
 
+  @Test("#4773: the apply waits for the start cue to settle before lowering the output")
+  func applyWaitsForStartCueSettled() async throws {
+    let rig = Rig()
+    rig.delayGate.arm()
+    let gate = rig.delayGate
+    rig.hold.handle(
+      .recording, backend: .parakeet, mode: .mute, startDelay: 0,
+      startCueSettled: { try? await gate.waitIfArmed() })
+    let task = try #require(rig.hold.pendingApplyForTesting)
+    #expect(await rig.delayGate.entered.wait())
+    #expect(rig.volume.writes.isEmpty, "muted before the start cue settled")
+    rig.delayGate.release()
+    await awaitApplyCompletion(task)
+    #expect(rig.volume.writes == ["mute=true"])
+    rig.stop()
+  }
+
   @Test("A change during the cue delay leaves that property alone")
   func changeDuringDelay() async throws {
     let rig = Rig()

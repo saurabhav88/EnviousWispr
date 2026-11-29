@@ -37,6 +37,7 @@
     case parakeetUpgrade
     case polishDownloadComplete
     case polishSetupCard
+    case remoteDesktopDiscovery
     case escapeRecovery
     case correctionLearned
     case correctionLearnedSaveError
@@ -98,6 +99,7 @@
       case .parakeetUpgrade: return .parakeetUpgrade
       case .polishDownloadComplete: return .polishDownloadComplete
       case .polishSetupCard: return .polishSetupCard
+      case .remoteDesktopDiscovery: return .remoteDesktopDiscovery
       case .escapeRecovery: return .escapeRecovery
       case .correctionLearned: return .correctionLearned
       case .correctionLearnedSaveError: return .correctionLearnedSaveError
@@ -128,7 +130,7 @@
         .interruption,
         .cachingModel, .engineReady, .recoverySucceeded, .importStatus, .recoveryNotice,
         .languageChip, .bluetoothAwareness, .parakeetUpgrade, .polishDownloadComplete,
-        .polishSetupCard,
+        .polishSetupCard, .remoteDesktopDiscovery,
         .escapeRecovery, .correctionLearned, .correctionLearnedSaveError,
         .retainedClipboardFallback:
         return .playable
@@ -400,6 +402,18 @@
           .meetingSummaryLimit(
             provider: .egOne, isStillWanted: { true },
             onChooseEngine: { note("Choose engine pressed (preview only)") })
+        })
+      rows.append(
+        row(
+          "remoteDesktopDiscovery", .remoteDesktopDiscovery, "Cards and chips",
+          "Remote desktop discovery"
+        ) { note in
+          .remoteDesktopDiscovery(
+            model: RemoteDesktopDiscoveryCardModel(appName: "Citrix Viewer"),
+            isStillWanted: { true },
+            onOpenSettings: { note("Open Settings pressed (preview only)") },
+            onNotNow: { note("Not now pressed (preview only)") },
+            onDontShowAgain: { note("Don't show again pressed (preview only)") })
         })
       rows.append(
         row("chip.ask", .languageChip, "Cards and chips", "Language chip (ask to lock)") { note in

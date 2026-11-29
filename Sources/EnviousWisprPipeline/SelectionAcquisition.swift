@@ -972,6 +972,8 @@ public enum SelectionAcquisition {
     "com.realvnc.rvncconnect",
     "com.philandro.anydesk",
     "com.p5sys.jump.mac.viewer",
+    // #5073: Jump Desktop Web and Parsec added from 90-day clipboard-only telemetry.
+    "com.p5sys.jump.mac.viewer.web",
     "com.citrix.receiver.icaviewer.mac",
     "com.omnissa.horizon.client.mac",
     "com.nulana.remotixmac",
@@ -983,6 +985,7 @@ public enum SelectionAcquisition {
     "org.virtualbox.app.VirtualBox",
     "com.carriez.rustdesk",
     "com.splashtop.stb.macosx",
+    "tv.parsec.www",
   ]
 
   /// **Nil FAILS OPEN, deliberately, and the reason is that the alternative buys nothing.** An

@@ -375,6 +375,8 @@ enum DesignPageCaptures {
       }
     case .correctionLearnedSaveError: "correction-save-error"
     case .polishSetupCard: "polish-setup-card"
+    // #5073: reuses the shared card chrome; Live UAT captures the remote desktop discovery copy.
+    case .remoteDesktopDiscovery: "polish-setup-card"
     case .parakeetUpgrade: "parakeet-upgrade"
     // #4845: the Parakeet ready pill's layout (ColdStartNoticeView, ready icon) with other words;
     // PolishDownloadPillTests checks the words and the live UAT captures it.
