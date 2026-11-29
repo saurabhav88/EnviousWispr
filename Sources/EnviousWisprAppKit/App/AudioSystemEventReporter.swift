@@ -83,9 +83,18 @@ final class AudioSystemEventReporter {
   private struct ListenerState: @unchecked Sendable {
     var stopped = false
     var registrationEpoch: UInt64 = 0
+    var completedRegistrationEpoch: UInt64 = 0
     var registrations: [Registration] = []
     var notificationTokens: [any NSObjectProtocol] = []
   }
+
+  package typealias RetryScheduler = @Sendable (Duration, @escaping @Sendable () -> Void) -> Void
+
+  /// Bounded off-main retry delays when a CoreAudio listener `Add` fails transiently at launch or
+  /// right after `coreaudiod` restarts (#4934).
+  package static let defaultRetryDelays: [Duration] = [
+    .milliseconds(250), .milliseconds(500), .seconds(1), .seconds(2), .seconds(4),
+  ]
 
   nonisolated private static let logger = Logger(
     subsystem: "com.enviouswispr.appkit", category: "AudioSystemEventReporter")
@@ -103,6 +112,8 @@ final class AudioSystemEventReporter {
 
   private let listenerQueue: DispatchQueue
   private let nativeListeners: NativeListeners
+  private let retryDelays: [Duration]
+  private let scheduleRetry: RetryScheduler
   private let listenerState = OSAllocatedUnfairLock(initialState: ListenerState())
   #if DEBUG
     /// #4934: fired on `@MainActor` on every `handleServiceRestarted(epoch:)` entry (delivered
@@ -119,6 +130,8 @@ final class AudioSystemEventReporter {
     listenerQueue: DispatchQueue = DispatchQueue(
       label: "com.enviouswispr.appkit.audio-system-event-reporter", qos: .utility),
     nativeListeners: NativeListeners = .live,
+    retryDelays: [Duration] = AudioSystemEventReporter.defaultRetryDelays,
+    scheduleRetry: RetryScheduler? = nil,
     observeCaptureDevices: Bool = true
   ) {
     self.audioCapture = audioCapture
@@ -128,6 +141,17 @@ final class AudioSystemEventReporter {
     self.onAudioServiceRestarted = onAudioServiceRestarted
     self.listenerQueue = listenerQueue
     self.nativeListeners = nativeListeners
+    self.retryDelays = retryDelays
+    self.scheduleRetry =
+      scheduleRetry
+      ?? { delay, work in
+        let (sec, atto) = delay.components
+        let clampedSec = max(0, min(sec, Int64.max / 1_000_000_000 - 1))
+        let nanos = clampedSec * 1_000_000_000 + max(0, atto / 1_000_000_000)
+        let interval: DispatchTimeInterval =
+          nanos > Int64(Int.max) ? .seconds(Int.max) : .nanoseconds(Int(nanos))
+        listenerQueue.asyncAfter(deadline: .now() + interval, execute: work)
+      }
     reRegisterCoreAudioListeners()
     if observeCaptureDevices {
       registerCaptureDeviceObservers()
@@ -170,6 +194,16 @@ final class AudioSystemEventReporter {
 
   // MARK: - Observer registration
 
+  /// #4934: Re-attempts off-main CoreAudio listener registration on system wake when an earlier
+  /// launch or post-restart registration pass did not complete all selectors.
+  func reconcileAfterSystemWake() {
+    let incomplete = listenerState.withLock {
+      !$0.stopped && $0.completedRegistrationEpoch < $0.registrationEpoch
+    }
+    guard incomplete else { return }
+    reRegisterCoreAudioListeners()
+  }
+
   private func reRegisterCoreAudioListeners() {
     let epoch = listenerState.withLock { state -> UInt64 in
       guard !state.stopped else { return 0 }
@@ -180,6 +214,8 @@ final class AudioSystemEventReporter {
     let state = self.listenerState
     let native = self.nativeListeners
     let queue = self.listenerQueue
+    let retryDelays = self.retryDelays
+    let scheduleRetry = self.scheduleRetry
     let onSelector: @Sendable (AudioObjectPropertySelector) -> Void = { [weak self] selector in
       switch selector {
       case kAudioHardwarePropertyDefaultInputDevice:
@@ -202,15 +238,19 @@ final class AudioSystemEventReporter {
     }
     queue.async {
       Self.reRegisterOnQueue(
-        epoch: epoch, state: state, native: native, queue: queue, onSelector: onSelector)
+        epoch: epoch, attempt: 0, state: state, native: native, queue: queue,
+        retryDelays: retryDelays, scheduleRetry: scheduleRetry, onSelector: onSelector)
     }
   }
 
   private nonisolated static func reRegisterOnQueue(
     epoch: UInt64,
+    attempt: Int,
     state: OSAllocatedUnfairLock<ListenerState>,
     native: NativeListeners,
     queue: DispatchQueue,
+    retryDelays: [Duration],
+    scheduleRetry: @escaping RetryScheduler,
     onSelector: @escaping @Sendable (AudioObjectPropertySelector) -> Void
   ) {
     let previous = state.withLock { state -> [Registration]? in
@@ -230,6 +270,7 @@ final class AudioSystemEventReporter {
       }
     }
 
+    var allRegistered = true
     for selector in observedSelectors {
       let stillCurrent = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
       guard stillCurrent else { return }
@@ -240,6 +281,7 @@ final class AudioSystemEventReporter {
       }
       let status = native.add(selector, queue, block)
       if status != noErr {
+        allRegistered = false
         logger.warning(
           "AudioSystemEventReporter add listener selector=\(selector) status=\(status)")
         continue
@@ -260,6 +302,29 @@ final class AudioSystemEventReporter {
           )
         }
         return
+      }
+    }
+
+    guard allRegistered else {
+      let shouldRetry =
+        attempt < retryDelays.count
+        && state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
+      if shouldRetry {
+        let delay = retryDelays[attempt]
+        scheduleRetry(delay) {
+          queue.async {
+            Self.reRegisterOnQueue(
+              epoch: epoch, attempt: attempt + 1, state: state, native: native, queue: queue,
+              retryDelays: retryDelays, scheduleRetry: scheduleRetry, onSelector: onSelector)
+          }
+        }
+      }
+      return
+    }
+    state.withLock { state in
+      if !state.stopped, state.registrationEpoch == epoch, epoch > state.completedRegistrationEpoch
+      {
+        state.completedRegistrationEpoch = epoch
       }
     }
   }

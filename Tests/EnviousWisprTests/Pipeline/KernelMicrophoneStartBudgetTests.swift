@@ -232,7 +232,7 @@ struct KernelMicrophoneStartBudgetTests {
       var isCapturing: Bool { false }
       var isRunning: Bool { true }
       var hasCommittedUnit: Bool { true }
-      var prepareHook: (() async -> Void)?
+      var prepareHook: (() async throws -> Void)?
       var stabHook: (() async -> Bool)?
       var startCaptureHook: (() async -> Void)?
       private(set) var prepareCount = 0
@@ -245,7 +245,7 @@ struct KernelMicrophoneStartBudgetTests {
       func rebuild() {}
       func prepare() async throws -> BoundInputDevice {
         prepareCount += 1
-        if let hook = prepareHook { await hook() }
+        if let hook = prepareHook { try await hook() }
         return BoundInputDevice(deviceID: 1, deviceUID: "builtin", transportLabel: "built_in", resolutionSource: "system_default", inputChannel: 0)
       }
       func waitForFormatStabilization(maxWait: TimeInterval, pollInterval: TimeInterval) async -> Bool {
@@ -258,10 +258,10 @@ struct KernelMicrophoneStartBudgetTests {
       }
     }
 
-    @Test("sleep or ServiceRestarted during Toggle prepare, format stabilization, or activation cancels silently without reopen or warning")
+    @Test("sleep or ServiceRestarted during Toggle prepare, failed prepare, format stabilization, or activation cancels silently without reopen or warning")
     func lifecycleInvalidationCancelsSilentlyAcrossStartStabilizationAndActivation() async {
-      enum Phase { case prepare, stabilization, activation }
-      for phase in [Phase.prepare, .stabilization, .activation] {
+      enum Phase { case prepare, prepareFailure, stabilization, activation }
+      for phase in [Phase.prepare, .prepareFailure, .stabilization, .activation] {
         let clock = FakeClock()
         let engine = FakeEngine(behavior: .batchSuccess(text: "ok"), clock: clock)
         try? await engine.warmUp(modelReceipt: nil)
@@ -270,6 +270,11 @@ struct KernelMicrophoneStartBudgetTests {
         switch phase {
         case .prepare:
           source.prepareHook = { manager.tearDownWarmEngineForSystemSleep() }
+        case .prepareFailure:
+          source.prepareHook = {
+            manager.handleAudioServiceRestarted()
+            throw AudioError.microphoneNotResponding(source: "stale_open")
+          }
         case .stabilization:
           source.stabHook = {
             manager.handleAudioServiceRestarted()
@@ -297,6 +302,16 @@ struct KernelMicrophoneStartBudgetTests {
         #expect(kernel.recordingOutcome == .cancelled)
         #expect(source.prepareCount == 1)
         #expect(kernel.captureStabilizationTelemetry.rebuiltForFormat != true)
+      }
+      // PTT preWarm stale native error also normalizes to CancellationError.
+      let (pttManager, pttSource) = (AudioCaptureManager(), LifecycleStubSource())
+      pttSource.prepareHook = {
+        pttManager.handleAudioServiceRestarted()
+        throw AudioError.microphoneNotResponding(source: "stale_prewarm")
+      }
+      pttManager.installSourceFactoryForTesting { _ in pttSource }
+      await #expect(throws: CancellationError.self) {
+        try await pttManager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now))
       }
     }
   #endif

@@ -12,14 +12,20 @@ import Observation
 @MainActor @Observable
 final class AudioDeviceList {
   var availableInputDevices: [AudioInputDevice] = []
-  /// The last accepted snapshot: a successful list read, possibly partial. Nil until the first.
-  private(set) var snapshot: AudioDeviceSnapshot?
-  /// Explicit freshness of `snapshot`: routing and diagnostic UID consumers require `.current`;
-  /// `.stale` retains `snapshot` + `availableInputDevices` for UI display continuity only (#4934).
+  /// The last accepted snapshot, retained internally for UI display continuity (`microphoneFacts`,
+  /// `hasSnapshot`) and explicit freshness inspection (`snapshotState`).
+  private var latestSnapshot: AudioDeviceSnapshot?
+  /// Authoritative current snapshot: `nil` while `.missing` or display-only `.stale`, so direct
+  /// readers (Bluetooth tip checks, Auto device lookup) never act on stale device facts (#4934).
+  var snapshot: AudioDeviceSnapshot? {
+    snapshotFreshness == .current ? latestSnapshot : nil
+  }
+  /// Explicit freshness of `latestSnapshot`: routing and diagnostic UID consumers require `.current`;
+  /// `.stale` retains `latestSnapshot` + `availableInputDevices` for UI display continuity only (#4934).
   private(set) var snapshotFreshness: SnapshotFreshness = .missing
-  var hasSnapshot: Bool { snapshot != nil }
+  var hasSnapshot: Bool { latestSnapshot != nil }
   var snapshotState: DeviceSnapshotState {
-    DeviceSnapshotState(snapshot: snapshot, freshness: snapshotFreshness)
+    DeviceSnapshotState(snapshot: latestSnapshot, freshness: snapshotFreshness)
   }
 
   /// The list plus the snapshot's Auto device and transport tokens, for the picker and menu.
@@ -27,11 +33,11 @@ final class AudioDeviceList {
   /// facts the snapshot does not hold stay unavailable rather than triggering a live read.
   var microphoneFacts: MicrophoneFacts {
     var tokens: [AudioDeviceID: String] = [:]
-    for device in snapshot?.devices ?? [] {
+    for device in latestSnapshot?.devices ?? [] {
       if let label = device.transportLabel { tokens[device.id] = label }
     }
     return MicrophoneFacts(
-      devices: availableInputDevices, resolvedAutoDeviceID: snapshot?.resolvedAutoDeviceID,
+      devices: availableInputDevices, resolvedAutoDeviceID: latestSnapshot?.resolvedAutoDeviceID,
       transportTokens: tokens)
   }
 
@@ -117,7 +123,7 @@ final class AudioDeviceList {
   /// Ask for a fresh snapshot. Immediately marks cached routing facts `.stale` (even when starting
   /// from idle) while retaining display data until replacement; coalesces with a read in flight.
   func requestRefresh() {
-    snapshotFreshness = snapshot == nil ? .missing : .stale
+    snapshotFreshness = latestSnapshot == nil ? .missing : .stale
     if inFlight {
       pendingRefresh = true
       return
@@ -138,7 +144,7 @@ final class AudioDeviceList {
   /// listeners off-main, and schedules a fresh snapshot read (#4934).
   func handleAudioServiceRestarted() {
     refreshGeneration &+= 1
-    snapshot = nil
+    latestSnapshot = nil
     availableInputDevices = []
     snapshotFreshness = .missing
     if let monitor = deviceMonitor {
@@ -155,7 +161,7 @@ final class AudioDeviceList {
   /// schedules a fresh snapshot read (#4934).
   func reconcileAfterSystemWake() {
     refreshGeneration &+= 1
-    snapshotFreshness = snapshot == nil ? .missing : .stale
+    snapshotFreshness = latestSnapshot == nil ? .missing : .stale
     if completedRegistrationEpoch < requiredRegistrationEpoch, let monitor = deviceMonitor {
       let epoch = monitor.reRegisterListeners()
       if epoch > requiredRegistrationEpoch {
@@ -194,19 +200,19 @@ final class AudioDeviceList {
           apply(snapshot, displayOnly: pendingRefresh || !listenersReady)
           result = .applied
         } else {
-          snapshotFreshness = self.snapshot == nil ? .missing : .stale
+          snapshotFreshness = latestSnapshot == nil ? .missing : .stale
           result = .listReadFailed
         }
       case .timedOut:
         // No answer. The abandoned read still holds the lane; its value is never published (the
         // lane resumed this caller with `.timedOut` exactly once). Retry once the lane is free,
         // with no further device event needed.
-        snapshotFreshness = snapshot == nil ? .missing : .stale
+        snapshotFreshness = latestSnapshot == nil ? .missing : .stale
         pendingRefresh = true
         result = .timedOut
       case .busy:
         // Another lane user (a stuck read or a choice validation) holds the lane. Same retry.
-        snapshotFreshness = snapshot == nil ? .missing : .stale
+        snapshotFreshness = latestSnapshot == nil ? .missing : .stale
         pendingRefresh = true
         result = .busy
       }
@@ -227,7 +233,7 @@ final class AudioDeviceList {
   }
 
   private func apply(_ snapshot: AudioDeviceSnapshot, displayOnly: Bool) {
-    self.snapshot = snapshot
+    latestSnapshot = snapshot
     availableInputDevices = snapshot.displayDevices
     if displayOnly {
       // Either a newer device change arrived while this read was in flight, or off-main listener

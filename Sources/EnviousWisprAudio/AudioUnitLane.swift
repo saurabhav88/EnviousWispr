@@ -1039,19 +1039,12 @@ package final class AudioUnitLane: Sendable {
   private func runJob(_ job: Job, limit: Duration, _ body: @Sendable () -> Void) {
     enum EntryAction {
       case withdrawn(SideEffects)
-      case waitGrace(
-        delay: Duration,
-        headID: UInt64,
-        semaphore: DispatchSemaphore,
-        firedGraceTimer: OSAllocatedUnfairLock<Bool>,
-        wakeOnce: @Sendable () -> Void)
+      case waitGrace(delay: Duration, semaphore: DispatchSemaphore, wakeOnce: @Sendable () -> Void)
       case run(limitDeadline: ContinuousClock.Instant?)
     }
 
-    var lastGraceTimedOutHeadID: UInt64?
     var limitDeadline: ContinuousClock.Instant?
     while true {
-      let timedOutHeadID = lastGraceTimedOutHeadID
       let entry = state.withLock { state -> EntryAction in
         job.graceWake = nil
         state.retireIdleWaiters[job.id] = nil
@@ -1073,39 +1066,33 @@ package final class AudioUnitLane: Sendable {
         }
 
         if job.operation == .open, !state.retireOutstanding.isEmpty {
-          let oldestRetire = state.retireOutstanding.values.min { $0.registeredAt < $1.registeredAt }
-          let headID = state.retireRunning?.id ?? oldestRetire?.id
-          if let headID, headID != timedOutHeadID {
-            let current = now()
-            let headStart = state.retireRunningStartedAt ?? oldestRetire?.registeredAt ?? current
-            let age = current - headStart
-            if age < Self.retireGraceWindow {
-              let graceLeft = Self.retireGraceWindow - age
-              let waitDelay: Duration
-              if let callerDeadline = job.callerDeadline {
-                waitDelay = min(graceLeft, max(callerDeadline - current, .zero))
-              } else {
-                waitDelay = graceLeft
-              }
-              if waitDelay > .zero {
-                let semaphore = DispatchSemaphore(value: 0)
-                let fired = OSAllocatedUnfairLock(initialState: false)
-                let firedGraceTimer = OSAllocatedUnfairLock(initialState: false)
-                let wakeOnce: @Sendable () -> Void = {
-                  let shouldSignal = fired.withLock { already -> Bool in
-                    if already { return false }
-                    already = true
-                    return true
-                  }
-                  if shouldSignal { semaphore.signal() }
+          let current = now()
+          let oldestRegistered = state.retireOutstanding.values.map(\.registeredAt).min()
+          let headStart = state.retireRunningStartedAt ?? oldestRegistered ?? current
+          let age = current - headStart
+          if age < Self.retireGraceWindow {
+            let graceLeft = Self.retireGraceWindow - age
+            let waitDelay: Duration
+            if let callerDeadline = job.callerDeadline {
+              waitDelay = min(graceLeft, max(callerDeadline - current, .zero))
+            } else {
+              waitDelay = graceLeft
+            }
+            if waitDelay > .zero {
+              let semaphore = DispatchSemaphore(value: 0)
+              let fired = OSAllocatedUnfairLock(initialState: false)
+              let wakeOnce: @Sendable () -> Void = {
+                let shouldSignal = fired.withLock { already -> Bool in
+                  if already { return false }
+                  already = true
+                  return true
                 }
-                job.phase = .inGrace
-                job.graceWake = wakeOnce
-                state.retireIdleWaiters[job.id] = wakeOnce
-                return .waitGrace(
-                  delay: waitDelay, headID: headID, semaphore: semaphore,
-                  firedGraceTimer: firedGraceTimer, wakeOnce: wakeOnce)
+                if shouldSignal { semaphore.signal() }
               }
+              job.phase = .inGrace
+              job.graceWake = wakeOnce
+              state.retireIdleWaiters[job.id] = wakeOnce
+              return .waitGrace(delay: waitDelay, semaphore: semaphore, wakeOnce: wakeOnce)
             }
           }
         }
@@ -1117,15 +1104,9 @@ package final class AudioUnitLane: Sendable {
       case .withdrawn(let effects):
         effects.run()
         return
-      case .waitGrace(let delay, let headID, let semaphore, let firedGraceTimer, let wakeOnce):
-        schedule(delay) {
-          firedGraceTimer.withLock { $0 = true }
-          wakeOnce()
-        }
+      case .waitGrace(let delay, let semaphore, let wakeOnce):
+        schedule(delay) { wakeOnce() }
         semaphore.wait()
-        if firedGraceTimer.withLock({ $0 }) {
-          lastGraceTimedOutHeadID = headID
-        }
       case .run(let deadline):
         limitDeadline = deadline
       }

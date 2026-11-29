@@ -264,6 +264,65 @@ struct AudioEventRouterTests {
       listenerQueue.sync { postStopBlock(1, &address) }
       #expect(restartCount == 1 && deviceEventCount == 1)
     }
+
+    @Test("AudioSystemEventReporter retries transient listener Add failure off-main and recovers on wake")
+    func reporterRetriesTransientAddFailureAndRecoversOnWake() async throws {
+      let listenerQueue = DispatchQueue(label: "test.audio-system-event-reporter.retry")
+      let recorder = ReporterNativeRecorder()
+      let failRestartAdd = OSAllocatedUnfairLock(initialState: true)
+      let pendingRetries = OSAllocatedUnfairLock(initialState: [@Sendable () -> Void]())
+      let (retryScheduled, restartHandled) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
+      var restartCount = 0
+      recorder.onAdd = { selector in
+        (selector == kAudioHardwarePropertyServiceRestarted && failRestartAdd.withLock({ $0 }))
+          ? OSStatus(kAudioHardwareUnspecifiedError) : noErr
+      }
+      let reporter = AudioSystemEventReporter(
+        audioCapture: RouterTestAudioCapture(), asrManager: RouterTestASRManager(),
+        pipelineStateProvider: { .idle }, onAudioServiceRestarted: { restartCount += 1 },
+        listenerQueue: listenerQueue, nativeListeners: recorder.nativeListeners,
+        retryDelays: [.milliseconds(250)],
+        scheduleRetry: { _, work in
+          pendingRetries.withLock { $0.append(work) }
+          retryScheduled.fire()
+        },
+        observeCaptureDevices: false)
+      reporter.onServiceRestartedHandledForTesting = { _ in restartHandled.fire() }
+      defer {
+        reporter.onServiceRestartedHandledForTesting = nil
+        reporter.stop()
+      }
+      let drainRetries: () -> Int = {
+        let work = pendingRetries.withLock { items in
+          defer { items = [] }
+          return items
+        }
+        work.forEach { $0() }
+        return work.count
+      }
+      #expect(await retryScheduled.wait())
+      listenerQueue.sync {}
+      #expect(recorder.addedEntries().count == 3 && recorder.removedEntries().isEmpty)
+      failRestartAdd.withLock { $0 = false }
+      #expect(drainRetries() == 1)
+      listenerQueue.sync {}
+      #expect(recorder.removedEntries().count == 2)
+      let restartBlock = try #require(
+        recorder.addedEntries().last { $0.selector == kAudioHardwarePropertyServiceRestarted }?.block)
+      failRestartAdd.withLock { $0 = true }
+      var address = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyServiceRestarted,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+      listenerQueue.sync { restartBlock(1, &address) }
+      #expect(await restartHandled.wait())
+      listenerQueue.sync {}
+      #expect(restartCount == 1 && drainRetries() == 1)
+      listenerQueue.sync {}
+      failRestartAdd.withLock { $0 = false }
+      reporter.reconcileAfterSystemWake()
+      listenerQueue.sync {}
+      #expect(recorder.addedEntries().last?.selector == kAudioHardwarePropertyServiceRestarted)
+    }
   #endif
 
   @Test("AudioSystemEventReporter post-Add stop check removes an in-flight listener immediately and checks status")

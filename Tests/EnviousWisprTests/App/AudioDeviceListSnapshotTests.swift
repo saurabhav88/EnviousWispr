@@ -272,6 +272,7 @@ struct AudioDeviceListSnapshotTests {
     // and did NOT publish `.current` routing facts, fire Bluetooth tip reconciliation, or run
     // absence reconciliation yet.
     #expect(rig.list.snapshotState.freshness == .stale)
+    #expect(rig.list.snapshot == nil, "stale display-only facts must not expose list.snapshot")
     #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-1"])
     #expect(rig.events.all.contains("applied") == false)
     #expect(rig.reconciled.withLock { $0 }.isEmpty)
@@ -280,6 +281,7 @@ struct AudioDeviceListSnapshotTests {
     #expect(await rig.events.next("finished-applied", occurrence: 2))
     #expect(rig.reader.reads == 2)
     #expect(rig.list.snapshotState.freshness == .current)
+    #expect(rig.list.snapshot != nil)
     #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-2"])
     #expect(rig.events.all.filter { $0 == "applied" }.count == 1)
     #expect(rig.reconciled.withLock { $0 } == [["usb-2"]])
@@ -610,6 +612,7 @@ struct AudioDeviceListSnapshotTests {
     #expect(await events.next("finished-applied"))
     #expect(list.availableInputDevices.map(\.uid) == ["partial-listener-mic"])
     #expect(list.snapshotState.freshness == .stale)
+    #expect(list.snapshot == nil)
     #expect(events.all.contains("applied") == false)
     #expect(reconciled.withLock { $0 }.isEmpty)
     failDefaultOutput.withLock { $0 = false }

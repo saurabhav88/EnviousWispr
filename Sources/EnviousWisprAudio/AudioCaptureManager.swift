@@ -677,7 +677,18 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // never see the manager mid-update.
       self.forwardLatestInputResolutionAttempt()
     }
-    let bound = try await source.prepare()
+    let bound: BoundInputDevice
+    do {
+      bound = try await source.prepare()
+    } catch {
+      // #4934: if sleep, lock, wake, ServiceRestarted, or a newer start invalidated this pending
+      // open before `prepare()` failed or timed out, normalize the stale error to cancellation so
+      // neither Toggle nor PTT surfaces a false microphone error.
+      if request != resolveRequestID || lifecycleGeneration != audioLifecycleGeneration {
+        throw CancellationError()
+      }
+      throw error
+    }
     guard request == resolveRequestID else { throw CancellationError() }
     return bound
   }

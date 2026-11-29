@@ -2012,6 +2012,14 @@ final class RecordingSessionKernel {
     // The adapter ran a session this run — the terminal applies the
     // model-unload policy exactly once (PR-4 plan §3.2).
     adapterDidBeginSession = true
+    // #4934: if sleep, lock, wake, or CoreAudio restart invalidated the prepared microphone while
+    // `adapter.beginSession` was suspended, cancel silently before `beginCapturePhase()` can hit
+    // its no-source error (preserving both `adapter.cancel()` via `adapterSessionActive` and
+    // `recoveryCaptureDidNotStart` via the `handedRecoveryToAudio` defer).
+    if audioCapture.audioLifecycleGeneration != startLifecycleGeneration {
+      finishTerminal(.cancelled, sid: sid)
+      return
+    }
 
     // Install the buffer callback BEFORE `beginCapturePhase()` — a direct
     // (non-XPC) capture source snapshots `onBufferCaptured` into the active

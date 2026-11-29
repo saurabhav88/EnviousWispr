@@ -434,6 +434,7 @@ final class AppLifecycleCoordinator {
       },
       onWake: { [weak self] in
         self?.onSystemDidWake()
+        self?.audioSystemEventReporter?.reconcileAfterSystemWake()
         self?.audioCapture.reconcileAfterSystemWake()
       }
     )

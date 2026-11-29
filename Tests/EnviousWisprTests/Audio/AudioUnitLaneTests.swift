@@ -461,7 +461,8 @@ struct AudioUnitLaneTests {
   func graceExpiryUnblocksOpen() async {
     let timers = ManualTimers()
     let log = Log()
-    let lane = makeLane(timers, log)
+    let clock = ManualClock()
+    let lane = makeLane(timers, log, clock: clock)
     let gate = Gate()
     defer { gate.open() }
     let entered = Signal()
@@ -475,13 +476,14 @@ struct AudioUnitLaneTests {
 
     let open = Task {
       await lane.open(
-        "microphone_start", attempt: .init(id: 51), deadline: Self.base + .seconds(5),
+        "microphone_start", attempt: .init(id: 51), deadline: clock.now + .seconds(5),
         { _ in
           log.add("ran:open")
           return 9
         }, disposeLate: { _, _ in })
     }
     #expect(await timers.scheduled(AudioUnitLane.retireGraceWindow))
+    clock.advance(AudioUnitLane.retireGraceWindow)
     timers.fire(AudioUnitLane.retireGraceWindow)
 
     guard case .value(let v) = await open.value else {
