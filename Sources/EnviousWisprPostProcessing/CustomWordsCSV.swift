@@ -286,11 +286,11 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       CustomWordsCSV.column(forHeader: cell) != nil || CustomWordsCSV.isNoteColumn(cell)
     }
 
-    /// A later row of two or more cells that repeats the header's own text, cell for cell, is
-    /// the header again (two files joined into one). Read as data it would store `replacement`
-    /// as a word with `word` as its spelling, so it is refused with its line. Exact text, never
-    /// column-name matching, so entries such as `Word,category` or `Term,Notes` under
-    /// `term,note` stay data.
+    /// A later row of two or more cells that repeats the header's own text, cell for cell and
+    /// ignoring case, is the header again (two files joined into one, `Word,Replacement` under
+    /// `word,replacement`). Read as data it would store `Replacement` as a word with `Word` as
+    /// its spelling, so it is refused with its line. Text, never column-name matching, so
+    /// entries such as `Word,category` or `Term,Notes` under `term,note` stay data.
     private func refuseRepeatedHeader(_ cells: [String], line: Int) throws {
       // Every named header position must match and nothing else may be filled, so a real row
       // that happens to equal part of the header (`word,aliases` under
@@ -299,7 +299,7 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       let filled = cells.indices.filter { !cells[$0].isEmpty }
       let repeats =
         named.count >= 2 && filled == named
-        && named.allSatisfy { cells[$0] == headerCells[$0] }
+        && named.allSatisfy { cells[$0].lowercased() == headerCells[$0].lowercased() }
       if repeats { throw ImportFileError.csvRepeatedHeader(line: line) }
     }
 

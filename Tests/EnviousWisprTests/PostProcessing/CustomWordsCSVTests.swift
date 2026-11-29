@@ -112,7 +112,7 @@ struct CustomWordsCSVTests {
       ("word,correction,aliases\nclawed,Claude,\n", .csvUnknownColumn(name: "correction")),
       ("clawed,term\n", .csvUnknownColumn(name: "clawed")),
       ("aliases,category\nk8s,brand\n", .csvNoWordColumn),
-      ("word,replacement\na,b\nword,replacement\nc,d\n", .csvRepeatedHeader(line: 3)),
+      ("word,replacement\na,b\nWord,Replacement\nc,d\n", .csvRepeatedHeader(line: 3)),
       ("word,\nclawed,Claude\n", .csvTooManyFields(line: 2)),
       ("word,replacement,aliases\na,b,c\n", .csvReplacementConflict),
       ("word,aliases\nA,a\n,orphan\n", .csvMissingWord(line: 3)),

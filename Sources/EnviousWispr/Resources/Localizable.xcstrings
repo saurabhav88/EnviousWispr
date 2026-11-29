@@ -16394,6 +16394,29 @@
         }
       }
     },
+    "Complete copy for another Mac (.json)" : {
+      "comment" : "Your Words export: file format choice in the save dialog. The file that keeps everything, for moving Macs or a backup; keep .json.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständige Kopie für einen anderen Mac (.json)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie complète pour un autre Mac (.json)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia completa para otro Mac (.json)"
+          }
+        }
+      }
+    },
     "Configure Live Preview" : {
       "localizations" : {
         "de" : {
@@ -23523,29 +23546,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Archivo de palabras de EnviousWispr"
-          }
-        }
-      }
-    },
-    "EnviousWispr words file (.json)" : {
-      "comment" : "Your Words export: file format choice in the save dialog. The complete file, for moving Macs. EnviousWispr is the app name; keep .json.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr-Wörterdatei (.json)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fichier de mots EnviousWispr (.json)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archivo de palabras de EnviousWispr (.json)"
           }
         }
       }
@@ -53348,25 +53348,25 @@
         }
       }
     },
-    "Spreadsheet (.csv)" : {
-      "comment" : "Your Words export: file format choice in the save dialog. A file to edit in Numbers or Excel; keep .csv.",
+    "Spreadsheet to edit (.csv)" : {
+      "comment" : "Your Words export: file format choice in the save dialog. A file to edit in Numbers or Excel, which does not keep every detail; keep .csv.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tabelle (.csv)"
+            "value" : "Tabelle zum Bearbeiten (.csv)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Feuille de calcul (.csv)"
+            "value" : "Feuille de calcul à modifier (.csv)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoja de cálculo (.csv)"
+            "value" : "Hoja de cálculo para editar (.csv)"
           }
         }
       }

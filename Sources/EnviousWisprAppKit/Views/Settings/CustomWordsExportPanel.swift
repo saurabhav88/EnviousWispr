@@ -39,14 +39,14 @@ enum CustomWordsExportPanel {
     switch format {
     case .json:
       return String(
-        localized: "EnviousWispr words file (.json)",
+        localized: "Complete copy for another Mac (.json)",
         comment:
-          "Your Words export: file format choice in the save dialog. The complete file, for moving Macs. EnviousWispr is the app name; keep .json.")
+          "Your Words export: file format choice in the save dialog. The file that keeps everything, for moving Macs or a backup; keep .json.")
     case .csv:
       return String(
-        localized: "Spreadsheet (.csv)",
+        localized: "Spreadsheet to edit (.csv)",
         comment:
-          "Your Words export: file format choice in the save dialog. A file to edit in Numbers or Excel; keep .csv.")
+          "Your Words export: file format choice in the save dialog. A file to edit in Numbers or Excel, which does not keep every detail; keep .csv.")
     }
   }
 
