@@ -177,7 +177,7 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     }
     var reader = Reader()
     do {
-      let delimiter = try Self.delimiter(of: text)
+      let delimiter = Self.delimiter(of: text)
       try SnippetCSVParser.scanWithLines(text, delimiter: delimiter) { cells, explicit, line in
         try reader.read(cells, explicit: explicit, line: line)
       }
@@ -187,25 +187,31 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     return reader.candidates
   }
 
-  private struct FirstRecord: Error { let cells: [String] }
-
-  /// `;` when the first non-blank record, read with commas, is ONE cell holding a `;`: the
-  /// file Excel saves as "CSV" where the decimal mark is a comma (Germany, France, Spain...).
-  /// Read with commas it would import each whole line as one word. Otherwise `,`. A quoted
-  /// `;` (our alias lists) never triggers it, because our files always have several cells.
-  private static func delimiter(of text: String) throws -> Unicode.Scalar {
-    do {
-      try SnippetCSVParser.scanWithLines(text) { cells, _, _ in
-        if cells.contains(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) {
-          throw FirstRecord(cells: cells)
-        }
+  /// `;` when the first non-blank line has a `;` and no `,` outside quotes: the file Excel
+  /// saves as "CSV" where the decimal mark is a comma (Germany, France, Spain...). Otherwise
+  /// `,`. Either way a wrong pick cannot store wrong words: a file with two or more columns
+  /// must start with a header row of known column names, which contain neither character,
+  /// and a headerless row with more than one value is refused.
+  private static func delimiter(of text: String) -> Unicode.Scalar {
+    var inQuotes = false
+    var sawComma = false
+    var sawSemicolon = false
+    var sawContent = false
+    for scalar in text.unicodeScalars {
+      if scalar == "\"" {
+        inQuotes.toggle()
+      } else if !inQuotes, scalar == "\n" || scalar == "\r" {
+        if sawContent { break }
+      } else if !inQuotes, scalar == "," {
+        sawComma = true
+      } else if !inQuotes, scalar == ";" {
+        sawSemicolon = true
       }
-    } catch let first as FirstRecord {
-      return first.cells.count == 1 && first.cells[0].contains(";") ? ";" : ","
-    } catch SnippetImportSourceError.malformedCSV {
-      return ","  // the real scan reports it with its line
+      if !CharacterSet.whitespacesAndNewlines.contains(scalar), scalar != "\u{FEFF}" {
+        sawContent = true
+      }
     }
-    return ","
+    return sawSemicolon && !sawComma ? ";" : ","
   }
 
   /// One pass over the records. Decides header or headerless on the first non-blank record and
@@ -230,13 +236,13 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       case .undecided:
         // No guessing (code-design-rules.md RULE: parse-structured-input-dont-regex-and-iterate:
         // ambiguous input is refused). A first row naming ANY column we recognise is a header
-        // and must then be a complete, readable one; a first row naming none is the headerless
-        // two-column shape. So `correction,word` is refused (unknown column), never read as a
-        // misheard spelling and its word, and a headerless list whose first row happens to
-        // hold a column name (`clawed,term`) is refused rather than half-read.
+        // and must be a complete, readable one. A first row naming none means no header, and
+        // then every row must be a single word: a two-column file without a header cannot say
+        // which column is the right word (`canonical,alias` and Wispr Flow's
+        // `misheard,right` look the same), so it is refused with the header to add.
         if trimmed.contains(where: Self.isColumnName) {
           mode = try Self.header(trimmed)
-          namedColumns = Set(trimmed.indices.filter { !trimmed[$0].isEmpty })
+          headerCells = trimmed
           return
         }
         mode = .headerless
@@ -245,29 +251,36 @@ package struct CSVWordsImportFileParser: ImportFileParser {
         try refuseRepeatedHeader(trimmed, line: line)
         try readWithHeader(trimmed, columns: columns, line: line)
       case .headerless:
-        try refuseRepeatedHeader(trimmed, line: line)
         try readHeaderless(trimmed, line: line)
       }
     }
 
-    // The header's column positions, kept so a value under a column with no name is refused.
-    private var namedColumns = Set<Int>()
+    // The header row as written, kept to refuse a value under a column with no name and to
+    // recognise the same header repeated further down.
+    private var headerCells: [String] = []
 
     private static func isColumnName(_ cell: String) -> Bool {
       CustomWordsCSV.column(forHeader: cell) != nil || CustomWordsCSV.isNoteColumn(cell)
     }
 
-    /// A later row of two or more column names, one of them the word column, is a second header
-    /// (two files joined into one). Read as data it would store `replacement` as a word with
-    /// `word` as its spelling, so it is refused with its line. A single cell is never one: the
-    /// word "Word" (Microsoft Word) in a list must stay a word.
+    /// A later row that names, in each of its non-blank cells, the same column the header
+    /// names at that position is the header again (two files joined into one). Read as data it
+    /// would store `replacement` as a word with `word` as its spelling, so it is refused with
+    /// its line. Compared with the actual header, so a word such as "Word" with a note such as
+    /// "category" under `term,note` stays data.
     private func refuseRepeatedHeader(_ cells: [String], line: Int) throws {
-      let named = cells.filter { !$0.isEmpty }
-      if named.count >= 2, named.contains(where: { CustomWordsCSV.column(forHeader: $0) == .word }),
-        named.allSatisfy(Self.isColumnName)
-      {
-        throw ImportFileError.csvRepeatedHeader(line: line)
+      func name(_ cell: String) -> String? {
+        CustomWordsCSV.column(forHeader: cell)?.rawValue
+          ?? (CustomWordsCSV.isNoteColumn(cell) ? "note" : nil)
       }
+      let filled = cells.indices.filter { !cells[$0].isEmpty }
+      let repeats =
+        filled.count >= 2
+        && filled.allSatisfy {
+          $0 < headerCells.count && name(cells[$0]) != nil
+            && name(cells[$0]) == name(headerCells[$0])
+        }
+      if repeats { throw ImportFileError.csvRepeatedHeader(line: line) }
     }
 
     private static func header(_ cells: [String]) throws -> Mode {
@@ -294,17 +307,12 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     }
 
     private mutating func readHeaderless(_ cells: [String], line: Int) throws {
-      // Wispr Flow's shape: misheard, right. Blank trailing cells are spreadsheet padding.
-      if cells.count > 2, cells[2...].contains(where: { !$0.isEmpty }) {
+      // Blank trailing cells are spreadsheet padding; a second value needs a header row.
+      if cells.dropFirst().contains(where: { !$0.isEmpty }) {
         throw ImportFileError.csvHeaderlessTooManyColumns(line: line)
       }
-      let first = cells[0]
-      let second = cells.count > 1 ? cells[1] : ""
-      guard !first.isEmpty else { throw ImportFileError.csvMissingWord(line: line) }
-      try append(
-        second.isEmpty
-          ? CustomWordsImportCandidate(canonical: first)
-          : CustomWordsImportCandidate(canonical: second, aliases: .supplied([first])))
+      guard !cells[0].isEmpty else { throw ImportFileError.csvMissingWord(line: line) }
+      try append(CustomWordsImportCandidate(canonical: cells[0]))
     }
 
     private mutating func readWithHeader(
@@ -312,7 +320,9 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     ) throws {
       // A value beyond the header, or under a header cell left blank (a cleared column
       // name), belongs to no column: ignoring it could drop the right word.
-      if cells.indices.contains(where: { !cells[$0].isEmpty && !namedColumns.contains($0) }) {
+      if cells.indices.contains(where: {
+        !cells[$0].isEmpty && ($0 >= headerCells.count || headerCells[$0].isEmpty)
+      }) {
         throw ImportFileError.csvTooManyFields(line: line)
       }
       func cell(_ column: CustomWordsCSV.Column) -> String {

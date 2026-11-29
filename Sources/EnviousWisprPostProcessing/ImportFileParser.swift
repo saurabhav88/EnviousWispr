@@ -118,9 +118,9 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
     case .csvHeaderlessTooManyColumns(let line):
       return String(
         localized:
-          "Line \(String(line)) of that spreadsheet has more than two values. Add a first row naming the columns, such as word and aliases, then try again. Nothing was imported.",
+          "Line \(String(line)) of that spreadsheet has more than one value, but the file has no first row naming its columns. Add one, such as “word,replacement” for a misheard spelling followed by the right word, then try again. Nothing was imported.",
         comment:
-          "Your Words, import: error for a spreadsheet (CSV) file with no header row. %@ is the line number in the file. word and aliases are column names; keep them in English.")
+          "Your Words, import: error for a spreadsheet (CSV) file with no header row. %@ is the line number in the file. word,replacement is a header row to type; keep it in English exactly.")
     case .csvBadValue(let line, let column):
       return String(
         localized:

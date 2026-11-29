@@ -58,10 +58,8 @@ struct CustomWordsCSVTests {
 
   @Test("other apps' two-column files store the right word, never the misspelling")
   func rivalShapes() throws {
-    // Wispr Flow: no header, misheard then right; one value is a plain word.
-    let wispr = try parse("clawed,Claude\nKubernetes\ngithub,\n")
-    #expect(wispr.map(\.canonical) == ["Claude", "Kubernetes", "github"])
-    #expect(aliases(wispr[0]) == ["clawed"] && aliases(wispr[1]) == nil)
+    // A plain list needs no header; blank trailing cells are padding.
+    #expect(try parse("Kubernetes\ngithub,\n").map(\.canonical) == ["Kubernetes", "github"])
     // superwhisper: `word` is what was heard; a blank replacement is a plain word.
     let superwhisper = try parse("word,replacement\nすーぱーうぃすぱー,Superwhisper\n山田太郎,\n")
     #expect(superwhisper.map(\.canonical) == ["Superwhisper", "山田太郎"])
@@ -69,6 +67,8 @@ struct CustomWordsCSVTests {
     // DictaFlow, either column order; the note is never read.
     #expect(try parse("term,note\nEnvious Labs,my company\n").map(\.canonical) == ["Envious Labs"])
     #expect(try parse("note,term\nmy company,Envious Labs\n").map(\.canonical) == ["Envious Labs"])
+    // A row that only looks like column names is data unless it repeats the header in place.
+    #expect(try parse("term,note\nWord,category\n").map(\.canonical) == ["Word"])
   }
 
   @Test("our header: any order, unknown columns ignored, blank means no opinion")
@@ -94,7 +94,7 @@ struct CustomWordsCSVTests {
 
   @Test("Excel's semicolon CSV (comma-decimal regions) reads as columns, not whole lines")
   func semicolonSpreadsheet() throws {
-    let rows = try parse("word;replacement;\nclawed;Claude;\nAnand;;\n")
+    let rows = try parse("\"word\";\"replacement\";\nclawed;Claude;\nAnand;;\n")
     #expect(rows.map(\.canonical) == ["Claude", "Anand"] && aliases(rows[0]) == ["clawed"])
     #expect(try parse("word;strictness\nA;0,83\n")[0].minSimilarityOverride == .supplied(0.83))
   }
@@ -114,6 +114,8 @@ struct CustomWordsCSVTests {
       ("word,aliases\nA,a\n,orphan\n", .csvMissingWord(line: 3)),
       ("word\nA,extra\n", .csvTooManyFields(line: 2)),
       ("a,b,c\n", .csvHeaderlessTooManyColumns(line: 1)),
+      ("clawed,Claude\n", .csvHeaderlessTooManyColumns(line: 1)),
+      ("canonical,alias\nClaude,clawed\n", .csvHeaderlessTooManyColumns(line: 1)),
       ("word,priority\n\"two\nlines\",1\nB,high\n", .csvBadValue(line: 4, column: "priority")),
       ("word,strictness\nA,1.5\n", .csvBadValue(line: 2, column: "strictness")),
       ("word\n\"open\n", .csvMalformed(line: 2)),
@@ -135,7 +137,7 @@ struct CustomWordsCSVTests {
 
   @Test("a word and its misspelling on separate rows become one word, in either order")
   func replacementRowsMergeWithTheirWord() throws {
-    for text in ["Claude\nclawed,Claude\n", "clawed,Claude\nClaude\n"] {
+    for text in ["word,replacement\nClaude,\nclawed,Claude\n", "word,replacement\nclawed,Claude\nClaude,\n"] {
       let merged = try CustomWordsImportCompareEngine.coalesceDuplicates(try parse(text))
       #expect(merged.map(\.canonical) == ["Claude"] && aliases(merged[0]) == ["clawed"])
     }

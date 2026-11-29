@@ -32229,25 +32229,25 @@
         }
       }
     },
-    "Line %@ of that spreadsheet has more than two values. Add a first row naming the columns, such as word and aliases, then try again. Nothing was imported." : {
-      "comment" : "Your Words, import: error for a spreadsheet (CSV) file with no header row. %@ is the line number in the file. word and aliases are column names; keep them in English.",
+    "Line %@ of that spreadsheet has more than one value, but the file has no first row naming its columns. Add one, such as “word,replacement” for a misheard spelling followed by the right word, then try again. Nothing was imported." : {
+      "comment" : "Your Words, import: error for a spreadsheet (CSV) file with no header row. %@ is the line number in the file. word,replacement is a header row to type; keep it in English exactly.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeile %@ dieser Tabelle hat mehr als zwei Werte. Füge eine erste Zeile mit den Spaltennamen hinzu, etwa word und aliases, und versuche es dann erneut. Es wurde nichts importiert."
+            "value" : "Zeile %@ dieser Tabelle enthält mehr als einen Wert, aber die Datei hat keine erste Zeile mit Spaltennamen. Füge eine hinzu, etwa „word,replacement“ für eine falsch erkannte Schreibweise gefolgt vom richtigen Wort, und versuche es dann erneut. Es wurde nichts importiert."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La ligne %@ de cette feuille de calcul contient plus de deux valeurs. Ajoutez une première ligne avec les noms des colonnes, par exemple word et aliases, puis réessayez. Rien n’a été importé."
+            "value" : "La ligne %@ de cette feuille de calcul contient plus d’une valeur, mais le fichier n’a pas de première ligne avec les noms des colonnes. Ajoutez-en une, par exemple « word,replacement » pour une graphie mal reconnue suivie du bon mot, puis réessayez. Rien n’a été importé."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La línea %@ de esa hoja de cálculo tiene más de dos valores. Añade una primera fila con los nombres de las columnas, como word y aliases, y vuelve a intentarlo. No se ha importado nada."
+            "value" : "La línea %@ de esa hoja de cálculo tiene más de un valor, pero el archivo no tiene una primera fila con los nombres de las columnas. Añade una, como «word,replacement» para una grafía mal reconocida seguida de la palabra correcta, y vuelve a intentarlo. No se ha importado nada."
           }
         }
       }
