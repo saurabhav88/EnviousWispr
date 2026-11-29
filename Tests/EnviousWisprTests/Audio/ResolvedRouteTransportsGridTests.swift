@@ -36,7 +36,7 @@ struct ResolvedRouteTransportsGridTests {
     arguments: [CaptureSourceType.halDeviceInput],
     [
       CaptureRouteReason.btOutputAutoInput, .btOutputUserSelectedDevice, .noBTAutoInput,
-      .noBTUserSelectedDevice,
+      .noBTUserSelectedDevice, .unknownBTAutoInput, .unknownBTUserSelectedDevice,
     ])
   func totalOverGrid(source: CaptureSourceType, reason: CaptureRouteReason) {
     let r = ResolvedRouteTransports.derive(

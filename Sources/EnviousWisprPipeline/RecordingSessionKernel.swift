@@ -1801,11 +1801,19 @@ final class RecordingSessionKernel {
     }
 
     // Capture start.
+    // #4934: snapshot lifecycle generation before touching the microphone so a sleep, lock, wake,
+    // or CoreAudio ServiceRestarted during format stabilization is recognized as lifecycle
+    // invalidation (`.cancelled`), never mistaken for a retryable format mismatch.
+    let startLifecycleGeneration = audioCapture.audioLifecycleGeneration
     do {
       try await audioCapture.startEnginePhase(startDeadline: microphoneStartBudget.deadline)
     } catch {
       guard isCurrent(sid) else { return }
       if finishForUserCommandAfterStartFailure(sid) { return }
+      if error is CancellationError {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
       // #1714: this attempt was the last one, so freeze its attribution BEFORE
       // the terminal is published. Without this, every engine-start failure —
       // the exact population this issue exists to measure — would be reported
@@ -1835,6 +1843,12 @@ final class RecordingSessionKernel {
     let stabilized = await audioCapture.waitForFormatStabilization(
       maxWait: 1.5, pollInterval: 0.2)
     guard isCurrent(sid) else { return }
+    // #4934: if sleep, lock, wake, or CoreAudio restart invalidated the prepared unit while
+    // stabilization was suspended, cancel silently instead of treating it as a format mismatch.
+    if audioCapture.audioLifecycleGeneration != startLifecycleGeneration {
+      finishTerminal(.cancelled, sid: sid)
+      return
+    }
     // #1434/#1445: record the stabilization outcome for the session's
     // capture-health telemetry (read at stall-emit by the observer and merged
     // into the post-stop record at `stopCapture()`). Exactly ONE rebuild
@@ -1874,7 +1888,9 @@ final class RecordingSessionKernel {
         finishTerminal(.cancelled, sid: sid)
         return
       }
-      if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline) {
+      if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline)
+        || audioCapture.audioLifecycleGeneration != startLifecycleGeneration
+      {
         finishTerminal(.cancelled, sid: sid)
         return
       }
@@ -1888,6 +1904,10 @@ final class RecordingSessionKernel {
       } catch {
         guard isCurrent(sid) else { return }
         if finishForUserCommandAfterStartFailure(sid) { return }
+        if error is CancellationError {
+          finishTerminal(.cancelled, sid: sid)
+          return
+        }
         // #1714: the rebuild was the final attempt — freeze ITS source, not the
         // first attempt's. A retry that lands on a different device would
         // otherwise file the failure against the wrong microphone.
@@ -1916,6 +1936,10 @@ final class RecordingSessionKernel {
       let reverified = await audioCapture.waitForFormatStabilization(
         maxWait: 0.05, pollInterval: 0.05)
       guard isCurrent(sid) else { return }
+      if audioCapture.audioLifecycleGeneration != startLifecycleGeneration {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
       formatStabilizedThisSession = reverified
     }
     // #1714: the single success-path freeze, placed AFTER the optional rebuild
@@ -2013,6 +2037,11 @@ final class RecordingSessionKernel {
     } catch {
       guard isCurrent(sid) else { return }
       audioCapture.onBufferCaptured = nil
+      if finishForUserCommandAfterStartFailure(sid) { return }
+      if error is CancellationError {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
       // #1525 PR J-1: see the identical cast note at the capture-start
       // catches above.
       telemetryState.captureFailureError = error as? (any Error & StableSentryErrorIdentity)

@@ -590,6 +590,14 @@ public final class AudioDeviceMonitor: Sendable {
     var registrations: [Registration] = []
   }
 
+  package typealias RetryScheduler = @Sendable (Duration, @escaping @Sendable () -> Void) -> Void
+
+  /// Bounded off-main retry delays when a CoreAudio listener `Add` fails transiently at launch or
+  /// right after `coreaudiod` restarts (#4934).
+  package static let defaultRetryDelays: [Duration] = [
+    .milliseconds(250), .milliseconds(500), .seconds(1), .seconds(2), .seconds(4),
+  ]
+
   private static let logger = Logger(subsystem: "com.enviouswispr.audio", category: "AudioDeviceMonitor")
   private static let observedSelectors: [AudioObjectPropertySelector] = [
     kAudioHardwarePropertyDevices,
@@ -601,6 +609,8 @@ public final class AudioDeviceMonitor: Sendable {
   private let onListenersRegistered: (@Sendable (UInt64) -> Void)?
   private let listenerQueue: DispatchQueue
   private let native: NativeListeners
+  private let retryDelays: [Duration]
+  private let scheduleRetry: RetryScheduler
   private let state = OSAllocatedUnfairLock(initialState: ListenerState())
 
   /// The most recent registration epoch queued on `listenerQueue` (0 before first registration).
@@ -621,11 +631,24 @@ public final class AudioDeviceMonitor: Sendable {
     listenerQueue: DispatchQueue = DispatchQueue(
       label: "com.enviouswispr.audio.device-monitor", qos: .utility),
     native: NativeListeners = .live,
+    retryDelays: [Duration] = AudioDeviceMonitor.defaultRetryDelays,
+    scheduleRetry: RetryScheduler? = nil,
     onDevicesChanged: @escaping @Sendable () -> Void,
     onListenersRegistered: (@Sendable (UInt64) -> Void)? = nil
   ) {
     self.listenerQueue = listenerQueue
     self.native = native
+    self.retryDelays = retryDelays
+    self.scheduleRetry =
+      scheduleRetry
+      ?? { delay, work in
+        let (sec, atto) = delay.components
+        let clampedSec = max(0, min(sec, Int64.max / 1_000_000_000 - 1))
+        let nanos = clampedSec * 1_000_000_000 + max(0, atto / 1_000_000_000)
+        let interval: DispatchTimeInterval =
+          nanos > Int64(Int.max) ? .seconds(Int.max) : .nanoseconds(Int(nanos))
+        listenerQueue.asyncAfter(deadline: .now() + interval, execute: work)
+      }
     self.onDevicesChanged = onDevicesChanged
     self.onListenersRegistered = onListenersRegistered
     _ = reRegisterListeners()
@@ -649,11 +672,14 @@ public final class AudioDeviceMonitor: Sendable {
     let state = self.state
     let native = self.native
     let queue = self.listenerQueue
+    let retryDelays = self.retryDelays
+    let scheduleRetry = self.scheduleRetry
     let callback = self.onDevicesChanged
     let onRegistered = self.onListenersRegistered
     queue.async {
       Self.reRegisterOnQueue(
-        epoch: epoch, state: state, native: native, queue: queue, callback: callback,
+        epoch: epoch, attempt: 0, state: state, native: native, queue: queue,
+        retryDelays: retryDelays, scheduleRetry: scheduleRetry, callback: callback,
         onRegistered: onRegistered)
     }
     return epoch
@@ -685,9 +711,12 @@ public final class AudioDeviceMonitor: Sendable {
 
   private static func reRegisterOnQueue(
     epoch: UInt64,
+    attempt: Int,
     state: OSAllocatedUnfairLock<ListenerState>,
     native: NativeListeners,
     queue: DispatchQueue,
+    retryDelays: [Duration],
+    scheduleRetry: @escaping RetryScheduler,
     callback: @escaping @Sendable () -> Void,
     onRegistered: (@Sendable (UInt64) -> Void)?
   ) {
@@ -739,7 +768,23 @@ public final class AudioDeviceMonitor: Sendable {
       }
     }
 
-    guard allRegistered else { return }
+    guard allRegistered else {
+      let shouldRetry =
+        attempt < retryDelays.count
+        && state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
+      if shouldRetry {
+        let delay = retryDelays[attempt]
+        scheduleRetry(delay) {
+          queue.async {
+            Self.reRegisterOnQueue(
+              epoch: epoch, attempt: attempt + 1, state: state, native: native, queue: queue,
+              retryDelays: retryDelays, scheduleRetry: scheduleRetry, callback: callback,
+              onRegistered: onRegistered)
+          }
+        }
+      }
+      return
+    }
     let notify = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
     if notify {
       onRegistered?(epoch)

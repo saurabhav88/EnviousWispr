@@ -299,7 +299,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// #4934: monotonic lifecycle epoch bumped on sleep/lock, wake, audio-service restart, and
   /// termination so any in-flight resolution, pre-warm, prepare, or capture start across an await
   /// cannot commit or keep a stale unit.
-  private var audioLifecycleGeneration: UInt64 = 0
+  public private(set) var audioLifecycleGeneration: UInt64 = 0
 
   /// #4934: exact immutable ownership tuple of a prepared/reused unit used to fence BOTH
   /// activation (`beginCapturePhase`) AND stale cleanup (`preWarm` / `beginCapturePhase`).
@@ -461,6 +461,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// `beginCapturePhase` and fed the authoritative captured samples on a poll
   /// loop. nil when recovery is off / failed to arm. MainActor-confined.
   private var recoverySpoolWriter: RecoverySpoolWriter?
+  private var terminationSpoolFlushDone: DispatchSemaphore?
   /// #1807 — the SAME session's plain id, captured at writer-creation time and
   /// cleared alongside `recoverySpoolWriter`. Read at finalize time instead of
   /// re-deriving "whichever session is current" — closes the stale-completion
@@ -1448,7 +1449,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     warmEngineTeardownTask?.cancel()
     warmEngineTeardownTask = nil
     idleSince = nil
-    retirePredecessorRecoverySpool()
+    retirePredecessorRecoverySpool(trackFlushForTermination: true)
     isCapturing = false
     audioLevel = 0.0
     capturedSamples = []
@@ -1463,6 +1464,16 @@ public final class AudioCaptureManager: AudioCaptureInterface {
         source.rebuild()
       }
     }
+  }
+
+  /// #4934: Bounded synchronous drain for the dictation recovery spool queued by
+  /// `stopForTermination()`, waiting up to `deadline` for `RecoverySpoolWriter`'s `F_FULLFSYNC` +
+  /// `close()` completion. Returns `true` immediately when no spool was finalizing.
+  @discardableResult
+  public func waitForTerminationSpoolFlush(deadline: DispatchTime) -> Bool {
+    guard let done = terminationSpoolFlushDone else { return true }
+    terminationSpoolFlushDone = nil
+    return done.wait(timeout: deadline) == .success
   }
 
   /// Tear down the warm engine. Clears activeSource synchronously, then hands the source's unit
@@ -1993,7 +2004,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// `beginCapturePhase` (so nothing of the new take can reach an old writer) and
   /// the top of `startRecoverySpooling` (so a direct arm is safe on its own).
   /// Idempotent — `finalizeRecovery` no-ops once the writer is gone.
-  private func retirePredecessorRecoverySpool() {
+  private func retirePredecessorRecoverySpool(trackFlushForTermination: Bool = false) {
     // Feed the tail the poll loop had not reached yet, so a superseded spool is
     // still complete up to the moment it was superseded. `finalizeRecovery` marks
     // it `.interrupted` rather than `.cleanFinalized`: this session did not end
@@ -2004,7 +2015,15 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       writer.append(Array(capturedSamples[recoveryFedSampleCount...]))
       recoveryFedSampleCount = capturedSamples.count
     }
-    if recoverySpoolWriter != nil { finalizeRecovery(.interrupted) }
+    if recoverySpoolWriter != nil, !recoveryFinalized {
+      if trackFlushForTermination {
+        let done = DispatchSemaphore(value: 0)
+        terminationSpoolFlushDone = done
+        finalizeRecovery(.interrupted, onFlushed: { done.signal() })
+      } else {
+        finalizeRecovery(.interrupted)
+      }
+    }
     // A task can outlive its writer (the writer is cleared on every finalize
     // path); cancel unconditionally so no stale feed survives.
     recoveryFeedTask?.cancel()
@@ -2130,15 +2149,21 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     finalizeWriterAndAck(writer, reason: .cleanFinalized)
   }
 
-  /// Finalize the spool for a non-clean reason (low disk). Guarded so clean-stop
+  /// Finalize the spool for a non-clean reason (low disk or termination). Guarded so clean-stop
   /// and this cannot both write a terminal marker.
-  private func finalizeRecovery(_ reason: RecoverySpoolTerminationReason) {
-    guard !recoveryFinalized, let writer = recoverySpoolWriter else { return }
+  private func finalizeRecovery(
+    _ reason: RecoverySpoolTerminationReason,
+    onFlushed: (@Sendable () -> Void)? = nil
+  ) {
+    guard !recoveryFinalized, let writer = recoverySpoolWriter else {
+      onFlushed?()
+      return
+    }
     recoveryFinalized = true
     recoveryMinDiskGeneration = nil
     recoveryFeedTask?.cancel()
     recoveryFeedTask = nil
-    finalizeWriterAndAck(writer, reason: reason)
+    finalizeWriterAndAck(writer, reason: reason, onFlushed: onFlushed)
   }
 
   /// #1807 — shared by `stopRecoverySpooling` and `finalizeRecovery`: finalize
@@ -2149,17 +2174,24 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// error paths, matching `finalize`'s own contract: "will never write again,"
   /// not "wrote successfully."
   private func finalizeWriterAndAck(
-    _ writer: RecoverySpoolWriter, reason: RecoverySpoolTerminationReason
+    _ writer: RecoverySpoolWriter,
+    reason: RecoverySpoolTerminationReason,
+    onFlushed: (@Sendable () -> Void)? = nil
   ) {
     let sessionID = recoverySpoolWriterSessionID
     let ack = onRecoveryWriterQuiescent
     recoverySpoolWriter = nil
     recoverySpoolWriterSessionID = nil
-    guard let sessionID, let ack else {
+    guard sessionID != nil && ack != nil || onFlushed != nil else {
       writer.finalize(reason: reason)
       return
     }
-    writer.finalize(reason: reason, notifying: { ack(sessionID) })
+    writer.finalize(reason: reason) {
+      onFlushed?()
+      if let sessionID, let ack {
+        Task { @MainActor in ack(sessionID) }
+      }
+    }
   }
 
   /// True unless fresh plain fails and this recording's cached importantUsage reads below watermark.

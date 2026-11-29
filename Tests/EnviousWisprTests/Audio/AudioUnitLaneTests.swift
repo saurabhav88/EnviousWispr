@@ -494,6 +494,56 @@ struct AudioUnitLaneTests {
     await lane.drainForTesting()
   }
 
+  @Test("two consecutive healthy retirements both stay ahead of a waiting open across grace recheck")
+  func twoConsecutiveHealthyRetirementsStayAheadOfOpen() async {
+    let timers = ManualTimers()
+    let log = Log()
+    let clock = ManualClock()
+    let lane = makeLane(timers, log, clock: clock)
+    let (gate1, gate2) = (Gate(), Gate())
+    let (entered1, entered2) = (Signal(), Signal())
+    defer {
+      gate1.open()
+      gate2.open()
+    }
+    lane.retire {
+      entered1.fire()
+      gate1.block()
+      log.add("ran:retire1")
+    }
+    lane.retire {
+      entered2.fire()
+      gate2.block()
+      log.add("ran:retire2")
+    }
+    #expect(await entered1.wait())
+
+    let open = Task {
+      await lane.open(
+        "microphone_start", attempt: .init(id: 511), deadline: clock.now + .seconds(5),
+        { _ in
+          log.add("ran:open")
+          return 7
+        }, disposeLate: { _, _ in })
+    }
+    #expect(await timers.scheduled(AudioUnitLane.retireGraceWindow))
+    clock.advance(.milliseconds(700))
+    gate1.open()
+    #expect(await entered2.wait())
+    clock.advance(.milliseconds(300))
+    timers.fire(AudioUnitLane.retireGraceWindow)
+    #expect(await timers.scheduled(.milliseconds(700)))
+    #expect(log.all.contains("ran:open") == false)
+    clock.advance(.milliseconds(400))
+    gate2.open()
+    guard case .value(let v) = await open.value else {
+      Issue.record("expected open to run after both healthy retirements finished")
+      return
+    }
+    #expect(v == 7)
+    #expect(log.all.filter { $0.hasPrefix("ran:") } == ["ran:retire1", "ran:retire2", "ran:open"])
+  }
+
   @Test(
     "abandon or deadline during 1.0 s grace wakes immediately, releases slot, and runs 0 native work",
     arguments: ["abandon", "deadline"])

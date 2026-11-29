@@ -13,6 +13,8 @@ public enum CaptureRouteReason: String, Sendable {
   case btOutputUserSelectedDevice
   case noBTAutoInput
   case noBTUserSelectedDevice
+  case unknownBTAutoInput
+  case unknownBTUserSelectedDevice
 }
 
 extension CaptureRouteReason {
@@ -26,6 +28,8 @@ extension CaptureRouteReason {
       return "built_in_mic"
     case .btOutputAutoInput, .btOutputUserSelectedDevice:
       return "hal_device_input"
+    case .unknownBTAutoInput, .unknownBTUserSelectedDevice:
+      return "unknown"
     }
   }
 }
@@ -104,11 +108,11 @@ struct CaptureRouteResolver: Sendable {
       reason = .noBTUserSelectedDevice
       rationale = "No BT output: HAL device source targets \(preferredInputDeviceUID)"
     case (.unknown, true):
-      reason = .noBTAutoInput
+      reason = .unknownBTAutoInput
       rationale =
         "Output Bluetooth state unknown (snapshot \(snapshotState.freshness)): HAL device source follows system default"
     case (.unknown, false):
-      reason = .noBTUserSelectedDevice
+      reason = .unknownBTUserSelectedDevice
       rationale =
         "Output Bluetooth state unknown (snapshot \(snapshotState.freshness)): HAL device source targets \(preferredInputDeviceUID)"
     }

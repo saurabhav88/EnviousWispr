@@ -252,25 +252,39 @@ struct TerminationAudioOrderTests {
       manager.installDiskSpaceCheckForTesting { _ in true }
       manager.isCapturing = true
       manager.armRecoverySpoolingForTesting(payload: try JSONEncoder().encode(directive))
-      let writer = try #require(manager.debugRecoverySpoolWriter)
       let tailSamples = (0..<4_000).map { Float($0) / 4_000.0 }
       manager.ingestSamples(tailSamples, level: 0.2)
       let lane = AudioUnitLane(label: "test.termination.spool-barrier")
       let rig = Rig(lane: lane, folder: meetingDir)
+      let events = EventLog()
+      var spoolFlushed = false
       var barrierFinished = false
       TerminationAudioSequence.run(
         deadline: .now() + 2,
         stopDictation: {
+          events.record("stop_dictation")
           manager.stopForTermination()
           lane.retire("microphone_release") {}
         },
-        prepareMeeting: { rig.coordinator.prepareForTermination(deadline: $0) },
-        waitLane: { barrierFinished = lane.retireAndWait(deadline: $0) })
-      await withCheckedContinuation { cont in writer.finalize(reason: .cleanFinalized) { cont.resume() } }
+        prepareMeeting: {
+          events.record("prepare_meeting")
+          rig.coordinator.prepareForTermination(deadline: $0)
+        },
+        drainDictationSpool: {
+          events.record("drain_spool")
+          spoolFlushed = manager.waitForTerminationSpoolFlush(deadline: $0)
+        },
+        waitLane: {
+          events.record("lane_barrier")
+          barrierFinished = lane.retireAndWait(deadline: $0)
+        })
+      // Directly inspect disk right after `TerminationAudioSequence.run` returns — no extra wait.
       let recovered = try RecoverySpoolStore(directory: spoolDir).recover(
         recoverySessionID: sessionID, cipher: RecoverySpoolCipher(mode: .aesGcm256, keyData: key))
+      #expect(events.snapshot == ["stop_dictation", "prepare_meeting", "drain_spool", "lane_barrier"])
+      #expect(spoolFlushed && barrierFinished)
       #expect(recovered.terminationReason == .interrupted && recovered.samples.count == tailSamples.count)
-      #expect(manager.isCapturing == false && manager.capturedSamples.isEmpty && barrierFinished)
+      #expect(manager.isCapturing == false && manager.capturedSamples.isEmpty)
     }
   #endif
 }

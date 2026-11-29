@@ -39,7 +39,7 @@ final class AudioDeviceList {
   /// (`AudioDeviceSnapshot.provesAbsence`), so a partial or failed read can never make a
   /// pinned microphone look disconnected.
   var onDevicesChanged: (([AudioInputDevice]) -> Void)?
-  /// Called after every accepted snapshot is applied, complete or partial.
+  /// Called after every current (non-display-only) snapshot is applied, complete or partial.
   var onSnapshotApplied: (() -> Void)?
   /// Called when each read finishes, with its outcome, after any snapshot was applied.
   var onReadFinished: ((ReadResult) -> Void)?
@@ -150,11 +150,18 @@ final class AudioDeviceList {
     requestRefresh()
   }
 
-  /// Marks cached routing facts `.stale` after system wake (retaining UI display continuity) and
+  /// Marks cached routing facts `.stale` after system wake (retaining UI display continuity),
+  /// re-attempts off-main listener registration if a prior registration epoch failed, and
   /// schedules a fresh snapshot read (#4934).
   func reconcileAfterSystemWake() {
     refreshGeneration &+= 1
     snapshotFreshness = snapshot == nil ? .missing : .stale
+    if completedRegistrationEpoch < requiredRegistrationEpoch, let monitor = deviceMonitor {
+      let epoch = monitor.reRegisterListeners()
+      if epoch > requiredRegistrationEpoch {
+        requiredRegistrationEpoch = epoch
+      }
+    }
     requestRefresh()
   }
 
@@ -224,10 +231,10 @@ final class AudioDeviceList {
     availableInputDevices = snapshot.displayDevices
     if displayOnly {
       // Either a newer device change arrived while this read was in flight, or off-main listener
-      // registration has not finished yet: keep facts display-only (`.stale`) and defer absence
-      // reconciliation until a post-registration follow-up completes.
+      // registration has not finished yet: keep facts display-only (`.stale`) and defer Bluetooth
+      // tip (`onSnapshotApplied`) and absence (`onDevicesChanged`) reconciliation until a current
+      // post-registration snapshot is published.
       snapshotFreshness = .stale
-      onSnapshotApplied?()
       return
     }
     snapshotFreshness = .current

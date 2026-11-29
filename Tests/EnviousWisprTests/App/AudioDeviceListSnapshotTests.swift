@@ -269,9 +269,11 @@ struct AudioDeviceListSnapshotTests {
     rig.reader.open(1)
     #expect(await rig.events.next("read-2"))
     // While the coalesced follow-up is pending, read-1 updated display facts only (`.stale`)
-    // and did NOT publish `.current` routing facts or fire absence reconciliation yet.
+    // and did NOT publish `.current` routing facts, fire Bluetooth tip reconciliation, or run
+    // absence reconciliation yet.
     #expect(rig.list.snapshotState.freshness == .stale)
     #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-1"])
+    #expect(rig.events.all.contains("applied") == false)
     #expect(rig.reconciled.withLock { $0 }.isEmpty)
 
     rig.reader.open(2)
@@ -279,6 +281,7 @@ struct AudioDeviceListSnapshotTests {
     #expect(rig.reader.reads == 2)
     #expect(rig.list.snapshotState.freshness == .current)
     #expect(rig.list.availableInputDevices.map(\.uid) == ["usb-2"])
+    #expect(rig.events.all.filter { $0 == "applied" }.count == 1)
     #expect(rig.reconciled.withLock { $0 } == [["usb-2"]])
   }
 
@@ -547,20 +550,19 @@ struct AudioDeviceListSnapshotTests {
   }
 
   @Test(
-    "Failed default-output listener Add keeps snapshots display-only (.stale) and skips absence reconciliation until re-registration succeeds"
+    "Transient listener Add failure stays display-only, recovers via bounded off-main retry, and wake retries exhausted registration"
   )
-  func failedDefaultOutputListenerAddKeepsSnapshotsStaleUntilReRegistrationSucceeds() async {
+  func failedListenerAddRecoversViaBoundedRetryAndWake() async {
     let events = Events()
     let listenerQueue = DispatchQueue(label: "test.device-list.failed-add")
     let failDefaultOutput = OSAllocatedUnfairLock(initialState: true)
     let removedSelectors = OSAllocatedUnfairLock(initialState: [AudioObjectPropertySelector]())
+    let pendingRetries = OSAllocatedUnfairLock(initialState: [@Sendable () -> Void]())
     let currentDevice = OSAllocatedUnfairLock(initialState: Self.device(1, "partial-listener-mic"))
 
     let native = AudioDeviceMonitor.NativeListeners(
       add: { selector, _, _ in
-        if selector == kAudioHardwarePropertyDefaultOutputDevice,
-          failDefaultOutput.withLock({ $0 })
-        {
+        if selector == kAudioHardwarePropertyDefaultOutputDevice, failDefaultOutput.withLock({ $0 }) {
           events.send("default-output-add-failed")
           return OSStatus(kAudioHardwareUnspecifiedError)
         }
@@ -569,62 +571,72 @@ struct AudioDeviceListSnapshotTests {
       remove: { selector, _, _ in
         removedSelectors.withLock { $0.append(selector) }
         return noErr
-      }
-    )
+      })
 
     let lane = CoreAudioQueryLane(label: "test.device-list.failed-add")
     let reconciled = OSAllocatedUnfairLock(initialState: [[String]]())
     let list = AudioDeviceList(
-      lane: lane,
-      choices: MicrophoneChoiceOwner(lane: lane),
-      read: { Self.snapshot([currentDevice.withLock { $0 }]) },
-      startReading: true,
+      lane: lane, choices: MicrophoneChoiceOwner(lane: lane),
+      read: { Self.snapshot([currentDevice.withLock { $0 }]) }, startReading: true,
       monitorFactory: { onDevicesChanged, onListenersRegistered in
         AudioDeviceMonitor(
-          listenerQueue: listenerQueue,
-          native: native,
+          listenerQueue: listenerQueue, native: native, retryDelays: [.milliseconds(250)],
+          scheduleRetry: { _, work in
+            pendingRetries.withLock { $0.append(work) }
+            events.send("retry-scheduled")
+          },
           onDevicesChanged: onDevicesChanged,
           onListenersRegistered: { epoch in
             events.send("registered-\(epoch)")
             onListenersRegistered(epoch)
-          }
-        )
-      }
-    )
+          })
+      })
+    list.onSnapshotApplied = { events.send("applied") }
     list.onReadFinished = { result in events.send("finished-\(result)") }
     list.onDevicesChanged = { devices in
       reconciled.withLock { $0.append(devices.map(\.uid)) }
       events.send("reconciled")
     }
 
-    // 1. Default-output Add fails during launch; initial read succeeds for display only (`.stale`).
-    #expect(await events.next("default-output-add-failed"))
-    #expect(await events.next("finished-applied"))
-    // Drain listenerQueue to prove no `registered-1` callback was queued after the failed Add.
-    await withCheckedContinuation { continuation in
-      listenerQueue.async { continuation.resume() }
+    let drainRetries: () -> Void = {
+      let work = pendingRetries.withLock { items -> [@Sendable () -> Void] in
+        defer { items = [] }
+        return items
+      }
+      for fn in work { fn() }
     }
-    #expect(events.all.contains("registered-1") == false)
+    #expect(await events.next("default-output-add-failed"))
+    #expect(await events.next("retry-scheduled"))
+    #expect(await events.next("finished-applied"))
     #expect(list.availableInputDevices.map(\.uid) == ["partial-listener-mic"])
     #expect(list.snapshotState.freshness == .stale)
+    #expect(events.all.contains("applied") == false)
     #expect(reconciled.withLock { $0 }.isEmpty)
-
-    // 2. Allow re-registration to succeed; partial successful registrations are cleaned up and the
-    //    post-registration refresh restores `.current` and runs absence reconciliation.
     failDefaultOutput.withLock { $0 = false }
-    currentDevice.withLock { $0 = Self.device(2, "recovered-mic") }
-    list.handleAudioServiceRestarted()
-
-    #expect(await events.next("registered-2"))
+    currentDevice.withLock { $0 = Self.device(2, "retry-recovered-mic") }
+    drainRetries()
+    #expect(await events.next("registered-1"))
     #expect(await events.next("reconciled"))
     #expect(list.snapshotState.freshness == .current)
-    #expect(list.availableInputDevices.map(\.uid) == ["recovered-mic"])
-    #expect(reconciled.withLock { $0 } == [["recovered-mic"]])
+    #expect(list.availableInputDevices.map(\.uid) == ["retry-recovered-mic"])
+    #expect(events.all.filter { $0 == "applied" }.count == 1)
+    #expect(reconciled.withLock { $0 } == [["retry-recovered-mic"]])
     #expect(
       removedSelectors.withLock { $0 } == [
-        kAudioHardwarePropertyDevices,
-        kAudioHardwarePropertyDefaultInputDevice,
-      ],
-      "partial successful registrations from the failed pass must be cleaned up on re-registration")
+        kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice,
+      ])
+    failDefaultOutput.withLock { $0 = true }
+    list.handleAudioServiceRestarted()
+    #expect(await events.next("retry-scheduled", occurrence: 2))
+    drainRetries()
+    #expect(await events.next("default-output-add-failed", occurrence: 3))
+    #expect(list.snapshotState.freshness != .current)
+    failDefaultOutput.withLock { $0 = false }
+    currentDevice.withLock { $0 = Self.device(3, "wake-recovered-mic") }
+    list.reconcileAfterSystemWake()
+    #expect(await events.next("registered-3"))
+    #expect(await events.next("reconciled", occurrence: 2))
+    #expect(list.snapshotState.freshness == .current)
+    #expect(list.availableInputDevices.map(\.uid) == ["wake-recovered-mic"])
   }
 }

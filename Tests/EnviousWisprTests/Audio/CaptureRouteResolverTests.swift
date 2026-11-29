@@ -78,10 +78,12 @@ struct CaptureRouteResolverTests {
       preferredInputDeviceUID: "usb-mic",
       snapshotState: DeviceSnapshotState(snapshot: nil, freshness: .missing))
 
-    #expect(staleBT.reason == .noBTAutoInput)
+    #expect(staleBT.reason == .unknownBTAutoInput)
+    #expect(staleBT.reason.coarseAudioRouteLabel == "unknown")
     #expect(staleBT.rationale.contains("unknown"))
     #expect(staleBT.rationale.contains("stale"))
-    #expect(missing.reason == .noBTUserSelectedDevice)
+    #expect(missing.reason == .unknownBTUserSelectedDevice)
+    #expect(missing.reason.coarseAudioRouteLabel == "unknown")
     #expect(missing.rationale.contains("unknown"))
     #expect(missing.rationale.contains("missing"))
   }

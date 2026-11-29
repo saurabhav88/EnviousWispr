@@ -156,8 +156,8 @@ enum AudioUnitLaneReporting {
     return CoreAudioReadTelemetry.OpenStep(rawValue: suffix) ?? .other
   }
 
-  /// #4934: the lane's step in the event's closed vocabulary. A release job without a marker (the
-  /// quit barrier) is `unknown`.
+  /// #4934: the lane's step in the event's closed vocabulary. A release report without a step
+  /// marker is `unknown`.
   static func releaseStep(_ step: AudioUnitLane.ReleaseStep?)
     -> CoreAudioReadTelemetry.ReleaseStep
   {

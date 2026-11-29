@@ -119,6 +119,7 @@ package final class WisprBootstrapper {
   /// any unfed recovery-spool tail as `.interrupted` before meeting closes and the shared lane
   /// retirement barrier.
   private let stopAudioCaptureForTermination: @MainActor () -> Void
+  private let drainDictationSpoolForTermination: @MainActor (DispatchTime) -> Void
 
   // The nine view-facing subsystems (epic #763), injected into both Window
   // scenes' environment by the view factories.
@@ -3745,6 +3746,9 @@ package final class WisprBootstrapper {
     self.menuBarController = menuBarController
     self.appLifecycleCoordinator = appLifecycleCoordinator
     self.stopAudioCaptureForTermination = { audioCaptureManager.stopForTermination() }
+    self.drainDictationSpoolForTermination = {
+      _ = audioCaptureManager.waitForTerminationSpoolFlush(deadline: $0)
+    }
 
     // PR-C.1 of #763: the nine view-facing homes.
     self.settings = settings
@@ -4208,6 +4212,9 @@ package final class WisprBootstrapper {
         callDetection.discovery.shutDown()
         meetingCoordinator.prepareForTermination(deadline: quitDeadline)
       },
+      drainDictationSpool: { remainingDeadline in
+        drainDictationSpoolForTermination(remainingDeadline)
+      },
       waitLane: { remainingDeadline in
         AudioUnitLane.shared.retireAndWait(deadline: remainingDeadline)
       })
@@ -4485,9 +4492,10 @@ final class MeetingCoordinatorBox {
 ///
 /// Order: (1) stop dictation capture with 0 ms native wait (preserving any unfed recovery spool
 /// tail as `.interrupted`), (2) close meeting capture, echo, audio files, and durable saves
-/// (record, notes, speaker log) within the shared `deadline`, (3) wait on ONE process-wide
-/// `AudioUnitLane` retirement barrier using whatever remains of that same `deadline`, even when
-/// no meeting is active.
+/// (record, notes, speaker log) within the shared `deadline`, (3) wait briefly within the
+/// remaining `deadline` for the queued dictation recovery spool's `F_FULLFSYNC` + close, (4) wait
+/// on ONE process-wide `AudioUnitLane` retirement barrier using whatever remains of that same
+/// `deadline`, even when no meeting is active.
 @MainActor
 enum TerminationAudioSequence {
   static func continuousDeadline(
@@ -4509,10 +4517,12 @@ enum TerminationAudioSequence {
     deadline: DispatchTime = .now() + 1,
     stopDictation: () -> Void,
     prepareMeeting: (DispatchTime) -> Void,
+    drainDictationSpool: (DispatchTime) -> Void = { _ in },
     waitLane: (ContinuousClock.Instant) -> Void
   ) {
     stopDictation()
     prepareMeeting(deadline)
+    drainDictationSpool(deadline)
     waitLane(continuousDeadline(from: deadline))
   }
 }

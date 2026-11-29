@@ -1,7 +1,10 @@
+@preconcurrency import AVFoundation
 import Foundation
 import Testing
 
+@testable import EnviousWisprASR
 @testable import EnviousWisprAudio
+@testable import EnviousWisprCore
 @testable import EnviousWisprPipeline
 
 /// #4601 §3a: one press has ONE microphone-start budget. When these fail, a stuck audio driver
@@ -211,4 +214,90 @@ struct KernelMicrophoneStartBudgetTests {
     await wrapper.drainReadyWork()
     #expect(bSup.deadline == bSup.originDeadline && capture.preWarmDeadlines.isEmpty && capture.startEnginePhaseDeadlines == [bHealthy.deadline])
   }
+
+  #if DEBUG
+    @MainActor
+    private final class LifecycleStubSource: AudioInputSource {
+      var onSamples: (@Sendable ([Float], Float) -> Void)?
+      var onBufferCaptured: (@Sendable (AVAudioPCMBuffer) -> Void)?
+      var onInterrupted: ((EngineInterruptionCause) -> Void)?
+      var onLifecycleSignal: (@Sendable (String) -> Void)?
+      var onInputResolutionAttemptFinalized: ((FinalizedInputResolutionAttempt) -> Void)?
+      var onCaptureStalled: ((CaptureStallContext) -> Void)?
+      var debugZeroFillController: DebugZeroFillController?
+      var wakeDiagnostic: (firstNonZeroRoutedIndex: Int?, routedCountAtActivation: Int?) { (nil, nil) }
+      var drainedPreRollSampleCount: Int { 0 }
+      var captureGeneration: UInt64 { 1 }
+      var captureSourceType: String { "hal_device_input" }
+      var isCapturing: Bool { false }
+      var isRunning: Bool { true }
+      var hasCommittedUnit: Bool { true }
+      var prepareHook: (() async -> Void)?
+      var stabHook: (() async -> Bool)?
+      var startCaptureHook: (() async -> Void)?
+      private(set) var prepareCount = 0
+
+      func isRunningOnLane(deadline: ContinuousClock.Instant?, attempt: AudioUnitLane.Attempt?) async -> Bool { true }
+      func abandonPendingStart() {}
+      func abortPrepare() {}
+      func deactivateCapture() {}
+      func stop() async -> [Float] { [] }
+      func rebuild() {}
+      func prepare() async throws -> BoundInputDevice {
+        prepareCount += 1
+        if let hook = prepareHook { await hook() }
+        return BoundInputDevice(deviceID: 1, deviceUID: "builtin", transportLabel: "built_in", resolutionSource: "system_default", inputChannel: 0)
+      }
+      func waitForFormatStabilization(maxWait: TimeInterval, pollInterval: TimeInterval) async -> Bool {
+        if let hook = stabHook { return await hook() }
+        return true
+      }
+      func startCapture() async throws -> AsyncStream<AVAudioPCMBuffer> {
+        if let hook = startCaptureHook { await hook() }
+        return AsyncStream { $0.finish() }
+      }
+    }
+
+    @Test("sleep or ServiceRestarted during Toggle prepare, format stabilization, or activation cancels silently without reopen or warning")
+    func lifecycleInvalidationCancelsSilentlyAcrossStartStabilizationAndActivation() async {
+      enum Phase { case prepare, stabilization, activation }
+      for phase in [Phase.prepare, .stabilization, .activation] {
+        let clock = FakeClock()
+        let engine = FakeEngine(behavior: .batchSuccess(text: "ok"), clock: clock)
+        try? await engine.warmUp(modelReceipt: nil)
+        let manager = AudioCaptureManager()
+        let source = LifecycleStubSource()
+        switch phase {
+        case .prepare:
+          source.prepareHook = { manager.tearDownWarmEngineForSystemSleep() }
+        case .stabilization:
+          source.stabHook = {
+            manager.handleAudioServiceRestarted()
+            return false
+          }
+        case .activation:
+          source.startCaptureHook = { manager.tearDownWarmEngineForSystemSleep() }
+        }
+        manager.installSourceFactoryForTesting { _ in source }
+        var terminalCont: CheckedContinuation<Void, Never>?
+        let kernel = RecordingSessionKernel(
+          adapter: engine, audioCapture: manager, vad: FakeVADSignalSource(),
+          currentTick: { 0 }, sleepTicks: { _ in },
+          processText: { raw, _ in raw }, store: { _, _, _ in },
+          deliver: { _, _ in .clipboardOnly },
+          engineMutationScope: .alwaysAllowedForTesting,
+          sessionTerminalTelemetry: { _ in
+            terminalCont?.resume()
+            terminalCont = nil
+          })
+        await withCheckedContinuation { cont in
+          terminalCont = cont
+          kernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
+        }
+        #expect(kernel.recordingOutcome == .cancelled)
+        #expect(source.prepareCount == 1)
+        #expect(kernel.captureStabilizationTelemetry.rebuiltForFormat != true)
+      }
+    }
+  #endif
 }
