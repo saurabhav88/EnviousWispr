@@ -58,8 +58,10 @@ struct CustomWordsCSVTests {
 
   @Test("other apps' two-column files store the right word, never the misspelling")
   func rivalShapes() throws {
-    // A plain list needs no header; blank trailing cells are padding.
+    // A plain list needs no header; blank trailing cells are padding. A capitalised "Word"
+    // on top is Microsoft Word, not a header.
     #expect(try parse("Kubernetes\ngithub,\n").map(\.canonical) == ["Kubernetes", "github"])
+    #expect(try parse("Word\nClaude\n").map(\.canonical) == ["Word", "Claude"])
     // superwhisper: `word` is what was heard; a blank replacement is a plain word.
     let superwhisper = try parse("word,replacement\nすーぱーうぃすぱー,Superwhisper\n山田太郎,\n")
     #expect(superwhisper.map(\.canonical) == ["Superwhisper", "山田太郎"])
@@ -94,7 +96,7 @@ struct CustomWordsCSVTests {
 
   @Test("Excel's semicolon CSV (comma-decimal regions) reads as columns, not whole lines")
   func semicolonSpreadsheet() throws {
-    let rows = try parse("\"word\";\"replacement\";\nclawed;Claude;\nAnand;;\n")
+    let rows = try parse("\"\"\n\"word\";\"replacement\";\nclawed;Claude;\nAnand;;\n")
     #expect(rows.map(\.canonical) == ["Claude", "Anand"] && aliases(rows[0]) == ["clawed"])
     #expect(try parse("word;strictness\nA;0,83\n")[0].minSimilarityOverride == .supplied(0.83))
   }
@@ -113,9 +115,11 @@ struct CustomWordsCSVTests {
       ("word,replacement,aliases\na,b,c\n", .csvReplacementConflict),
       ("word,aliases\nA,a\n,orphan\n", .csvMissingWord(line: 3)),
       ("word\nA,extra\n", .csvTooManyFields(line: 2)),
-      ("a,b,c\n", .csvHeaderlessTooManyColumns(line: 1)),
-      ("clawed,Claude\n", .csvHeaderlessTooManyColumns(line: 1)),
-      ("canonical,alias\nClaude,clawed\n", .csvHeaderlessTooManyColumns(line: 1)),
+      ("a,b,c\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
+      ("clawed,Claude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
+      ("canonical,alias\nClaude,clawed\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
+      ("clawed;Claude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word;replacement")),
+      ("word" + String(repeating: ",", count: 300) + "\n", .csvTooManyFields(line: 1)),
       ("word,priority\n\"two\nlines\",1\nB,high\n", .csvBadValue(line: 4, column: "priority")),
       ("word,strictness\nA,1.5\n", .csvBadValue(line: 2, column: "strictness")),
       ("word\n\"open\n", .csvMalformed(line: 2)),

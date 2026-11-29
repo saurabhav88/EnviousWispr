@@ -175,14 +175,19 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     guard let text = PlainTextImportFileParser.decode(data) else {
       throw ImportFileError.unreadable
     }
-    var reader = Reader()
+    let delimiter = Self.delimiter(of: text)
+    var reader = Reader(delimiter: delimiter)
     do {
-      let delimiter = Self.delimiter(of: text)
-      try SnippetCSVParser.scanWithLines(text, delimiter: delimiter) { cells, explicit, line in
+      // A real row has at most our nine columns plus a few notes; the bound stops a crafted
+      // row of millions of empty cells while the scanner reads it, not after.
+      try SnippetCSVParser.scanWithLines(text, delimiter: delimiter, maximumFields: 256) {
+        cells, explicit, line in
         try reader.read(cells, explicit: explicit, line: line)
       }
     } catch SnippetImportSourceError.malformedCSV(let line) {
       throw ImportFileError.csvMalformed(line: line)
+    } catch let tooMany as SnippetCSVParser.TooManyFields {
+      throw ImportFileError.csvTooManyFields(line: tooMany.line)
     }
     return reader.candidates
   }
@@ -207,7 +212,11 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       } else if !inQuotes, scalar == ";" {
         sawSemicolon = true
       }
-      if !CharacterSet.whitespacesAndNewlines.contains(scalar), scalar != "\u{FEFF}" {
+      // Only a value counts as content: a line of empty cells (`""`, `;;`) is skipped by the
+      // reader too, so it must not decide the delimiter.
+      if !CharacterSet.whitespacesAndNewlines.contains(scalar),
+        !["\u{FEFF}", "\"", ",", ";"].contains(scalar)
+      {
         sawContent = true
       }
     }
@@ -223,7 +232,10 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       case headerless
     }
 
+    let delimiter: Unicode.Scalar
     private var mode = Mode.undecided
+
+    init(delimiter: Unicode.Scalar) { self.delimiter = delimiter }
     private(set) var candidates: [CustomWordsImportCandidate] = []
     private var storedValues = 0
 
@@ -240,7 +252,7 @@ package struct CSVWordsImportFileParser: ImportFileParser {
         // then every row must be a single word: a two-column file without a header cannot say
         // which column is the right word (`canonical,alias` and Wispr Flow's
         // `misheard,right` look the same), so it is refused with the header to add.
-        if trimmed.contains(where: Self.isColumnName) {
+        if Self.isHeaderRow(trimmed) {
           mode = try Self.header(trimmed)
           headerCells = trimmed
           return
@@ -258,6 +270,15 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     // The header row as written, kept to refuse a value under a column with no name and to
     // recognise the same header repeated further down.
     private var headerCells: [String] = []
+
+    /// A one-cell row is a header only when it is exactly `word` or `term`, as every app that
+    /// writes such a file spells it: a capitalised "Word" (Microsoft Word) at the top of a
+    /// plain list is a word. A row with several cells is a header if any names a column.
+    private static func isHeaderRow(_ cells: [String]) -> Bool {
+      let filled = cells.filter { !$0.isEmpty }
+      if filled.count == 1 { return filled[0] == "word" || filled[0] == "term" }
+      return filled.contains(where: isColumnName)
+    }
 
     private static func isColumnName(_ cell: String) -> Bool {
       CustomWordsCSV.column(forHeader: cell) != nil || CustomWordsCSV.isNoteColumn(cell)
@@ -309,7 +330,8 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     private mutating func readHeaderless(_ cells: [String], line: Int) throws {
       // Blank trailing cells are spreadsheet padding; a second value needs a header row.
       if cells.dropFirst().contains(where: { !$0.isEmpty }) {
-        throw ImportFileError.csvHeaderlessTooManyColumns(line: line)
+        throw ImportFileError.csvHeaderlessTooManyColumns(
+          line: line, header: "word" + String(delimiter) + "replacement")
       }
       guard !cells[0].isEmpty else { throw ImportFileError.csvMissingWord(line: line) }
       try append(CustomWordsImportCandidate(canonical: cells[0]))

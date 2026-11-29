@@ -638,10 +638,6 @@ private struct ImportUploadScreen: View {
         EnviousButtonLabel("Choose a file", systemImage: "folder")
       }
       .settingsButton(.filled, isEnabled: true)
-
-      Text("Spreadsheets aren't supported yet.")
-        .font(.stHelper)
-        .foregroundStyle(.stTextSecondary)
     }
   }
 }

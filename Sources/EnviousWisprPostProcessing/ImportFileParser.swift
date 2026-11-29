@@ -20,7 +20,7 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
   case csvRepeatedHeader(line: Int)
   case csvMissingWord(line: Int)
   case csvTooManyFields(line: Int)
-  case csvHeaderlessTooManyColumns(line: Int)
+  case csvHeaderlessTooManyColumns(line: Int, header: String)
   case csvBadValue(line: Int, column: String)
 
   package var errorDescription: String? {
@@ -88,7 +88,7 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
     case .csvUnknownColumn(let name):
       return String(
         localized:
-          "That spreadsheet has a “\(name)” column EnviousWispr doesn't know. If it holds the right spelling, rename it “replacement”. If it holds your own notes, rename it “notes”. Otherwise delete it, then try again. Nothing was imported.",
+          "That spreadsheet has a “\(CustomWordsImportValidationError.displayable(name))” column EnviousWispr doesn't know. If it holds the right spelling, rename it “replacement”. If it holds your own notes, rename it “notes”. Otherwise delete it, then try again. Nothing was imported.",
         comment:
           "Your Words, import: error for a spreadsheet (CSV) file. %@ is the column's name, or the first value, from the file's first row; replacement and notes are column names, keep them in English.")
     case .csvNoWordColumn:
@@ -115,12 +115,13 @@ package enum ImportFileError: LocalizedError, Sendable, Equatable {
           "Line \(String(line)) of that spreadsheet has more values than its first row has column names. Nothing was imported.",
         comment:
           "Your Words, import: error for a spreadsheet (CSV) file. %@ is the line number in the file.")
-    case .csvHeaderlessTooManyColumns(let line):
+    case .csvHeaderlessTooManyColumns(let line, let header):
+      // `header` uses the file's own separator, so typing it in keeps the file readable.
       return String(
         localized:
-          "Line \(String(line)) of that spreadsheet has more than one value, but the file has no first row naming its columns. Add one, such as “word,replacement” for a misheard spelling followed by the right word, then try again. Nothing was imported.",
+          "Line \(String(line)) of that spreadsheet has more than one value, but the file has no first row naming its columns. Add one, such as “\(header)” for a misheard spelling followed by the right word, then try again. Nothing was imported.",
         comment:
-          "Your Words, import: error for a spreadsheet (CSV) file with no header row. %@ is the line number in the file. word,replacement is a header row to type; keep it in English exactly.")
+          "Your Words, import: error for a spreadsheet (CSV) file with no header row. The first %@ is the line number; the second is a header row to type, such as word,replacement, shown as it must be typed.")
     case .csvBadValue(let line, let column):
       return String(
         localized:

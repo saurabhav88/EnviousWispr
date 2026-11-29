@@ -374,7 +374,7 @@ package enum CustomWordsImportValidationError: LocalizedError, Sendable, Equatab
 
   /// Replaces anything the policy refuses with a visible `U+XXXX` label, so a
   /// deceptive scalar cannot act on the UI that reports it.
-  static func displayable(_ value: String) -> String {
+  package static func displayable(_ value: String) -> String {
     String(
       value.unicodeScalars.map { scalar -> String in
         // Escapes the INVISIBLE as well as the disallowed. A value refused for

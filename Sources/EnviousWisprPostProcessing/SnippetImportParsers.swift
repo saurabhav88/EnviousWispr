@@ -209,6 +209,9 @@ package enum SnippetCSVParser {
 
   private enum State { case fieldStart, unquoted, quoted, quoteInQuoted }
 
+  /// A record passed `scanWithLines`'s `maximumFields`.
+  struct TooManyFields: Error, Equatable { let line: Int }
+
   /// Feeds every record to `onRecord` as it completes, so a caller can stop early. The second
   /// argument is true when the record was written EXPLICITLY (a quote or a comma appeared),
   /// which is what tells `""` or `,` apart from a physically blank line once the fields are
@@ -225,8 +228,11 @@ package enum SnippetCSVParser {
   ///
   /// `delimiter` is `,` except for the words importer reading a semicolon CSV, which Excel
   /// writes in regions whose decimal mark is a comma (#1698).
+  ///
+  /// `maximumFields` stops a record that grows past that many fields as the fields are read,
+  /// before the whole row is held in memory, throwing `tooManyFields` with its start line.
   static func scanWithLines(
-    _ text: String, delimiter: Unicode.Scalar = ",",
+    _ text: String, delimiter: Unicode.Scalar = ",", maximumFields: Int? = nil,
     onRecord: ([String], _ explicit: Bool, _ startLine: Int) throws -> Void
   ) throws {
     var record: [String] = []
@@ -238,12 +244,15 @@ package enum SnippetCSVParser {
     var scalars = text.unicodeScalars.makeIterator()
     var pending: Unicode.Scalar? = scalars.next()
 
-    func endField() {
+    func endField() throws {
       record.append(field)
       field = ""
+      if let maximumFields, record.count > maximumFields {
+        throw TooManyFields(line: recordStartLine)
+      }
     }
     func endRecord() throws {
-      endField()
+      try endField()
       let finished = record
       let wasExplicit = explicit
       let startedOn = recordStartLine
@@ -270,7 +279,7 @@ package enum SnippetCSVParser {
           state = .quoted
         } else if c == delimiter {
           explicit = true
-          endField()
+          try endField()
           state = .fieldStart
         } else if c == "\r" {
           consumeLFAfterCR()
@@ -307,7 +316,7 @@ package enum SnippetCSVParser {
           field.unicodeScalars.append("\"")
           state = .quoted
         } else if c == delimiter {
-          endField()
+          try endField()
           state = .fieldStart
         } else if c == "\r" {
           consumeLFAfterCR()
