@@ -37,12 +37,6 @@ enum RemoteDesktopDiscoveryCopy {
       comment: "Button label to open Settings.")
   }
 
-  static var notNowLabel: String {
-    String(
-      localized: "Not now",
-      comment: "Button label to dismiss a suggestion card for now.")
-  }
-
   static var dontShowAgainLabel: String {
     String(
       localized: "Don't show again",
@@ -80,7 +74,6 @@ final class RemoteDesktopDiscoveryPresenter {
 
   enum Answer {
     case openSettings
-    case notNow
     case dontShowAgain
   }
 
@@ -156,8 +149,8 @@ final class RemoteDesktopDiscoveryPresenter {
           return self.isEligibleSettingState() && !self.isPermanentlyMuted && !self.shownThisLaunch
         },
         onOpenSettings: { [weak self] in self?.answer(.openSettings, attempt: attempt) },
-        onNotNow: { [weak self] in self?.answer(.notNow, attempt: attempt) },
-        onDontShowAgain: { [weak self] in self?.answer(.dontShowAgain, attempt: attempt) }),
+        onDontShowAgain: { [weak self] in self?.answer(.dontShowAgain, attempt: attempt) },
+        onExpire: { [weak self] in self?.expire(attempt: attempt) }),
       onResult: { [weak self] result in
         guard settled == false else { return }
         settled = true
@@ -220,10 +213,14 @@ final class RemoteDesktopDiscoveryPresenter {
     switch answer {
     case .openSettings:
       openSettings()
-    case .notNow:
-      break
     case .dontShowAgain:
       defaults.set(true, forKey: Self.dismissedDefaultsKey)
+    }
+  }
+
+  private func expire(attempt: UInt64) {
+    if current?.attempt == attempt {
+      current = nil
     }
   }
 
