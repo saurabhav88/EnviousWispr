@@ -696,7 +696,7 @@ struct StuckReleaseStepTests {
   @Test(
     "a release stuck in a step other than stop is sampled as that step",
     arguments: ["listenerRemoval", "uninitialize", "dispose"])
-  func stuckStepIsSampledInEveryStep(step: String) async {
+  func stuckStepIsSampledInEveryStep(step: String) async throws {
     let timers = AudioUnitLaneTests.ManualTimers()
     let log = AudioUnitLaneTests.Log()
     let lane = AudioUnitLane(
@@ -741,9 +741,9 @@ struct StuckReleaseStepTests {
       stage: .started, native: native, listenerCount: 1)
     lane.retire(progress: progress) { resources.retire(progress: progress) }
     // Wait on the native call itself, so a wrong marker fails here at once instead of a wait.
-    #expect(await log.waitFor("entered:\(step)"), "the release reached \(step), got \(log.all)")
+    try #require(await log.waitFor("entered:\(step)"), "the release reached \(step), got \(log.all)")
     #expect(log.all.contains("\(step)@\(step)"), "marked before the call, got \(log.all)")
-    #expect(await timers.scheduled(AudioUnitLane.retireLimit))
+    try #require(await timers.scheduled(AudioUnitLane.retireLimit))
     // The limit hook runs inside `fire`, so a wrong sample is visible at once, not after a wait.
     timers.fire(AudioUnitLane.retireLimit)
     #expect(log.all.contains("timedOut:\(step)"), "got \(log.all)")
