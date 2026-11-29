@@ -872,6 +872,9 @@ public enum ClipboardCleanup {
         text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
         marked: marked, on: board, write: write, resultWhenKept: .copied)
     case .abortAndRestore:
+      // Two guards protect a newer user copy here: this check and the same change-count check
+      // inside `PasteService.restoreClipboard`. Neither is the only guard on any path, so a
+      // mutation battery removing this one alone reads as a survivor (#5063).
       if board.changeCount == changeCountAfterWrite {
         PasteService.restoreClipboard(
           snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked, on: board)
