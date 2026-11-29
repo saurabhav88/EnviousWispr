@@ -153,6 +153,11 @@ enum PolishSetupSurfaceCopy {
     case .localDownloadPaused: problem = .localEngineDownloadPaused(provider)
     case .localUpdatePaused: problem = .localEngineUpdatePaused(provider)
     case .localDownloadFailed: problem = .localEngineFailed(provider)
+    // #1454: a clipboard-only take gets no card, so its clipboard notice carries the reason. The
+    // take's tag does not say which unavailable state; the generic sentence is true for all of
+    // them (a not-ready take normally carries the runner's own notice text first).
+    case .appleUnavailable: problem = .appleUnavailable(.deviceNotEligible)
+    case .appleModelNotReady: problem = .appleModelNotReady
     default: return nil  // The runner supplies the reason for the remaining setup tags.
     }
     return banner(reason: shortReason(problem))

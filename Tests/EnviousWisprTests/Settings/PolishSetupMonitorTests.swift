@@ -418,6 +418,23 @@ struct PolishSetupMonitorTests {
       evidence: evidence, setupProblem: tag, observedAt: .now)
   }
 
+  /// #1454: a clipboard-only take gets no card, so the clipboard notice reads its reason from the
+  /// take; both Apple tags must give one, and an Apple take with no confirmed tag still gives none.
+  @Test("#1454: a clipboard-only Apple take carries its reason in the clipboard notice")
+  func appleClipboardReason() {
+    let take = PolishSetupTakeContext(
+      provider: .appleIntelligence, model: "apple", configurationRevision: 1, episode: nil)
+    func reason(_ tag: PolishSetupProblemTag?) -> String? {
+      PolishSetupSurfaceCopy.shortReason(
+        for: PolishTakeOutcome(
+          takeID: "take-1", context: take, result: .skippedSilently, evidence: .appleUnavailable,
+          setupProblem: tag, observedAt: .now))
+    }
+    #expect(reason(.appleUnavailable)?.contains("Apple Intelligence") == true)
+    #expect(reason(.appleModelNotReady)?.contains("Apple Intelligence") == true)
+    #expect(reason(nil) == nil, "an unconfirmed Apple miss must not invent a reason")
+  }
+
   @Test("#1454: Apple Intelligence unavailable gets a dictation card once per episode")
   func appleCardEligibility() throws {
     let world = World()

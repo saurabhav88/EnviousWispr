@@ -294,6 +294,22 @@ struct AIAvailabilityRecheckPolicyTests {
     #expect(script.triggers == ["missed_take", "polished_take"])
   }
 
+  /// #1454: an available report resets the epoch budget, so missed-take checks need their own
+  /// cap: a model that reads not-ready at dictation and available at the check must not start a
+  /// full check per missed take.
+  @Test("#1454: missed-take checks stop at the launch cap even when every check reads available")
+  func missedTakeChecksStopAtTheLaunchCap() async throws {
+    let script = Script()
+    script.reports = [Self.available, Self.available, Self.available, Self.available]
+    let c = try Self.coordinator(script, seed: Self.available)
+    for _ in 0..<4 {
+      c.appleIntelligencePolishMissed()
+      await Self.settle(c)
+    }
+    #expect(script.triggers == ["missed_take", "missed_take"])
+    #expect(c.missedTakeStartsThisLaunch == AIAvailabilityCoordinator.maxMissedTakeStartsPerLaunch)
+  }
+
   @Test("#1454: a missed take with no stored report still asks for a check; not eligible asks none")
   func missedTakeWithoutReportOrEligibility() async throws {
     let script = Script()

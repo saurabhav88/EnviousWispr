@@ -45,6 +45,12 @@ final class AIAvailabilityCoordinator {
   /// report never resets it; only a changed live sample or an available report does.
   private(set) var automaticStartsThisEpoch = 0
 
+  /// #1454: `missed_take` checks started in this app launch. Separate from the epoch budget,
+  /// which an available report resets: a model that keeps reading not-ready at dictation and
+  /// available at the check would otherwise start one full check per missed take.
+  private(set) var missedTakeStartsThisLaunch = 0
+  static let maxMissedTakeStartsPerLaunch = 2
+
   /// The last live availability read on activation; the first one is the baseline.
   private var lastLiveSample: AppleIntelligenceLiveAvailability?
 
@@ -176,6 +182,10 @@ final class AIAvailabilityCoordinator {
   /// through the same scheduler and shared budget as every other automatic trigger.
   func appleIntelligencePolishMissed() {
     guard repairDependencies.isRepairEligible() else { return }
+    guard missedTakeStartsThisLaunch < Self.maxMissedTakeStartsPerLaunch else {
+      Self.log("repair missed_take not scheduled: launch cap reached")
+      return
+    }
     scheduleAutomaticRepair(
       trigger: "missed_take", capturedGeneration: reportGeneration,
       capturedToken: currentRequestToken)
@@ -278,6 +288,13 @@ final class AIAvailabilityCoordinator {
       else {
         Self.log("repair \(trigger) dropped before start")
         return false
+      }
+      if trigger == "missed_take" {
+        guard self.missedTakeStartsThisLaunch < Self.maxMissedTakeStartsPerLaunch else {
+          Self.log("repair missed_take dropped before start: launch cap reached")
+          return false
+        }
+        self.missedTakeStartsThisLaunch += 1
       }
       self.automaticStartsThisEpoch += 1
       Self.log("repair \(trigger) starts automatic_starts=\(self.automaticStartsThisEpoch)")
