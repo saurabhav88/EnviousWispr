@@ -85,13 +85,19 @@ struct LiveSpeakerModelDeliveryTests {
 
     /// `flags`: the same store as an earlier rig, so this one is its next launch.
     /// `beforeProbes` runs before either launch probe can (nothing has suspended yet).
+    /// `whenProbesFinish` runs inside the end-of-probes callback itself, on the same main-actor
+    /// turn that ended them: a reading taken there sees what that turn did and nothing later.
     @MainActor static func make(
-      flags: UserDefaults? = nil, beforeProbes: @MainActor (Rig) -> Void = { _ in }
+      flags: UserDefaults? = nil, beforeProbes: @MainActor (Rig) -> Void = { _ in },
+      whenProbesFinish: @escaping @MainActor (Rig) -> Void = { _ in }
     ) async throws -> Rig {
       let rig = try Rig(flags: flags)
       beforeProbes(rig)
       let probed = BoundedWait.Signal()
-      rig.home.onSpeakerLaunchProbesFinished = { probed.fire() }
+      rig.home.onSpeakerLaunchProbesFinished = {
+        whenProbesFinish(rig)
+        probed.fire()
+      }
       defer {
         rig.home.onSpeakerLaunchProbesFinished = nil
         probed.fire()
@@ -489,14 +495,20 @@ struct LiveSpeakerModelDeliveryTests {
   @Test("the end of both launch probes makes the decision, once, and not before")
   func waitsForTheProbes() async throws {
     var reads = 0
-    let rig = try await Rig.make(beforeProbes: { rig in
-      rig.home.applySpeakerLiveStateForTests(.admitted)
-      rig.home.startMissingFinalSpeakerModel(isSetUp: {
-        reads += 1
-        return true
-      })
-      #expect(reads == 0)
-    })
+    var readsWhenProbesFinished: Int?
+    let rig = try await Rig.make(
+      beforeProbes: { rig in
+        rig.home.applySpeakerLiveStateForTests(.admitted)
+        rig.home.startMissingFinalSpeakerModel(isSetUp: {
+          reads += 1
+          return true
+        })
+        #expect(reads == 0)
+      },
+      whenProbesFinish: { _ in readsWhenProbesFinished = reads })
+    // Taken inside the end-of-probes turn, before any awaiting: a decision put off to a later
+    // main-actor turn would read 0 here and 1 only after the await below.
+    #expect(readsWhenProbesFinished == 1, "the end of the probes decides on that same turn")
     #expect(reads == 1)
     rig.home.meetingBecameIdle()
     #expect(reads == 1)
@@ -647,5 +659,31 @@ struct LiveSpeakerModelDeliveryTests {
     _ = try await BoundedWait.result(of: task)
     it.decide()
     #expect(it.home.speakerLiveDownloadTaskForTests == nil)
+  }
+
+  @Test("a remembered Cancel or Remove holds a failed Finished calls model too, not only a missing one")
+  func declineHoldsAFailedModel() async throws {
+    let failed = DeliveryState.failed(DeliveryFailure(reason: .sourceUnreachable))
+    // Control: the same failed model with nothing declined does start, so the check below can fail.
+    let open = try await AutomaticRig()
+    open.home.applySpeakerFinalStateForTests(failed)
+    open.decide()
+    try await BoundedWait.until(open.final.started)
+    try await open.rig.finishDownload()
+    #expect(open.final.starts == 1)
+
+    let first = try await AutomaticRig()
+    first.home.isMeetingActive = { false }
+    first.home.deleteSpeakerLiveModelOverrideForTests = { false }
+    #expect(first.home.removeLiveSpeakerModel() == .started)
+    #expect(first.declined)
+    let task = try #require(first.home.speakerLiveRemovalTaskForTests)
+    _ = try await BoundedWait.result(of: task)
+
+    let next = try await AutomaticRig(flags: first.rig.flags)
+    next.home.applySpeakerFinalStateForTests(failed)
+    next.decide()
+    #expect(next.home.speakerLiveDownloadTaskForTests == nil)
+    #expect(next.final.starts == 0, "a recorded decline outlasts a failed model")
   }
 }
