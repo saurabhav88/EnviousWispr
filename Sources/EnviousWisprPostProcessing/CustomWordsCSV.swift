@@ -162,7 +162,11 @@ package enum CustomWordsCSV {
       // `aliases` lists EVERY spelling in stored order, because order matters to the corrector
       // (the first spelling owns a shared no-space form); `self_learning` marks which of them
       // are Self-Learning.
-      let selfLearning = word.aliases.filter { WordCorrector.isCheckerOnly(alias: $0, of: word) }
+      // `WordCorrector.isCheckerOnly`'s rule, with the learned list looked up as a set so a
+      // word with thousands of spellings encodes in linear time.
+      let learned = Set(word.learnedAliases)
+      let selfLearning =
+        word.learnedAt != nil ? word.aliases : word.aliases.filter { learned.contains($0) }
       let cells = [
         word.canonical,
         encodeList(word.aliases),
@@ -197,10 +201,11 @@ package struct CSVWordsImportFileParser: ImportFileParser {
   package init() {}
 
   package func parse(data: Data) throws -> [CustomWordsImportCandidate] {
-    guard let text = PlainTextImportFileParser.decode(data) else {
+    guard let decoded = PlainTextImportFileParser.decode(data) else {
       throw ImportFileError.unreadable
     }
-    let delimiter = Self.delimiter(of: text)
+    let (text, declared) = Self.removingSeparatorDeclaration(decoded)
+    let delimiter = declared ?? Self.delimiter(of: text)
     var reader = Reader(delimiter: delimiter)
     do {
       // A real row has at most our nine columns plus a few notes; the bound stops a crafted
@@ -215,6 +220,18 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       throw ImportFileError.csvTooManyFields(line: tooMany.line)
     }
     return reader.candidates
+  }
+
+  /// Excel's `sep=,` / `sep=;` first line declares the separator. It is used, and blanked (its
+  /// line break kept, so later line numbers stay true) so it is never read as a word.
+  private static func removingSeparatorDeclaration(_ text: String) -> (String, Unicode.Scalar?) {
+    let firstLineEnd = text.firstIndex(where: { $0 == "\n" || $0 == "\r" }) ?? text.endIndex
+    let firstLine = text[..<firstLineEnd].trimmingCharacters(in: .whitespaces)
+      .replacingOccurrences(of: "\u{FEFF}", with: "")
+    guard firstLine.lowercased().hasPrefix("sep="), firstLine.unicodeScalars.count == 5,
+      let separator = firstLine.unicodeScalars.last, separator == "," || separator == ";"
+    else { return (text, nil) }
+    return (String(text[firstLineEnd...]), separator)
   }
 
   private struct FirstRecord: Error { let cells: [String] }
@@ -260,11 +277,12 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     mutating func read(_ cells: [String], quoted: [Bool], line: Int) throws {
       if candidates.count.isMultiple(of: 1_000) { try Task.checkCancellation() }
       let trimmed = cells.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      // A quote that opens a field after leading spaces (` "Claude, Jr."`) is not a quoted
-      // field to the scanner, so the comma inside it split the value. Refuse the row as
-      // malformed rather than store `"Claude` and `Jr."`.
+      // A quote anywhere in an UNQUOTED field (` "Claude, Jr."`, `ACME "Labs, Inc."`) is not
+      // quoting to the scanner, so a comma inside it split the value. RFC 4180 allows quotes
+      // only in quoted fields; the words import refuses the row as malformed rather than
+      // store half a name. (Snippets keep their literal-quote reading.)
       if trimmed.indices.contains(where: {
-        trimmed[$0].unicodeScalars.first == "\"" && !($0 < quoted.count && quoted[$0])
+        trimmed[$0].unicodeScalars.contains("\"") && !($0 < quoted.count && quoted[$0])
       }) {
         throw ImportFileError.csvMalformed(line: line)
       }
