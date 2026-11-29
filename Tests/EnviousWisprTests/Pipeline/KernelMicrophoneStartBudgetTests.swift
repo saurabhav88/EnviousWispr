@@ -11,8 +11,8 @@ import Testing
 @Suite("RecordingSessionKernel — #4601 microphone start budget", .tags(.productOutcome))
 struct KernelMicrophoneStartBudgetTests {
 
-  private func makeWrapper(modelLoaded: Bool = false) async -> (
-    FakeAudioCapture, KernelRecordingSession
+  private func makeWrapperWithEngine(modelLoaded: Bool = false) async -> (
+    FakeEngine, FakeAudioCapture, KernelRecordingSession
   ) {
     let clock = FakeClock()
     let engine = FakeEngine(behavior: .batchSuccess(text: "hello"), clock: clock)
@@ -21,6 +21,13 @@ struct KernelMicrophoneStartBudgetTests {
     let wrapper = KernelRecordingSession(
       engine: engine, capture: capture, vad: FakeVADSignalSource(), clock: clock,
       paste: FakePasteTarget())
+    return (engine, capture, wrapper)
+  }
+
+  private func makeWrapper(modelLoaded: Bool = false) async -> (
+    FakeAudioCapture, KernelRecordingSession
+  ) {
+    let (_, capture, wrapper) = await makeWrapperWithEngine(modelLoaded: modelLoaded)
     return (capture, wrapper)
   }
 
@@ -115,13 +122,108 @@ struct KernelMicrophoneStartBudgetTests {
       kernel.recordingOutcome == (cancel ? .cancelled : .discarded(.releasedBeforeRecording)))
   }
 
-  @Test("pre-warm spends the press's deadline")
+  @Test("pre-warm spends the press's deadline via legacy exact-deadline adapter")
   func preWarmUsesThePressDeadline() async throws {
     let (capture, wrapper) = await makeWrapper()
-    let deadline = ContinuousClock.now + .seconds(2)
+    let before = ContinuousClock.now
+    let deadline = before + .seconds(2)
 
     try await wrapper.testKernel.preWarm(microphoneStartDeadline: deadline)
+    let after = ContinuousClock.now
 
-    #expect(capture.preWarmDeadlines == [deadline])
+    let received = try #require(capture.preWarmDeadlines.first)
+    #expect(capture.preWarmDeadlines.count == 1)
+    #expect(received >= deadline)
+    #expect(received <= deadline + (after - before))
+
+    let (abandonedCapture, abandonedWrapper) = await makeWrapper()
+    abandonedCapture.startAbandoned = true
+    try await abandonedWrapper.testKernel.preWarm(microphoneStartDeadline: deadline)
+    #expect(abandonedCapture.preWarmDeadlines == [deadline])
+  }
+
+  /// #4934: `warmUpFromCache` is non-microphone work; excluding its wait shifts the shared
+  /// `PressBudget`, and PTT carries that shift into `.toggleRecording` (`start`) and rebuild.
+  @Test("cache-warm shift carries from pre-warm into start and format rebuild")
+  func cacheWarmShiftCarriesIntoStartAndRebuild() async throws {
+    let (engine, capture, wrapper) = await makeWrapperWithEngine(modelLoaded: true)
+    engine.blockWarmUpFromCache = true
+    capture.stabilizationResults = [false, true]
+    let pressOrigin = ContinuousClock.now
+    let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
+
+    let preWarmTask = Task { try await wrapper.testKernel.preWarm(microphoneStartBudget: budget) }
+    await engine.waitForWarmUpFromCacheCount(1)
+    let enteredAt = ContinuousClock.now
+    let setupOverhead = enteredAt - pressOrigin
+    try? await Task.sleep(for: setupOverhead + .milliseconds(15))  // test-fixture-timer: advance clock past setup overhead to measure excluded cache-warm wait
+    let beforeRelease = ContinuousClock.now
+    engine.releaseWarmUpFromCacheBlocker()
+    try await preWarmTask.value
+
+    let preWarmDeadline = try #require(capture.preWarmDeadlines.first)
+    #expect(preWarmDeadline >= MicrophoneStartBudget.deadline(from: beforeRelease) - setupOverhead)
+    #expect(preWarmDeadline > budget.originDeadline)
+    #expect(budget.deadline == preWarmDeadline)
+
+    wrapper.testKernel.start(config: .testDefault(), microphoneStartBudget: budget)
+    await wrapper.drainReadyWork()
+
+    #expect(capture.rebuildEngineCallCount == 1)
+    #expect(capture.startEnginePhaseDeadlines == [preWarmDeadline, preWarmDeadline])
+  }
+
+  /// #4934: an abandoned press must never extend its budget during `warmUpFromCache`.
+  @Test("abandoned press refuses the cache-warm budget shift")
+  func abandonedPressRefusesCacheWarmShift() async throws {
+    let (engine, capture, wrapper) = await makeWrapperWithEngine(modelLoaded: true)
+    capture.startAbandoned = true
+    engine.blockWarmUpFromCache = true
+    let budget = MicrophoneStartBudget.PressBudget(pressOrigin: .now)
+
+    let preWarmTask = Task { try await wrapper.testKernel.preWarm(microphoneStartBudget: budget) }
+    await engine.waitForWarmUpFromCacheCount(1)
+    try? await Task.sleep(for: .milliseconds(15))  // test-fixture-timer: confirm elapsed cache-warm time is not added when abandoned
+    engine.releaseWarmUpFromCacheBlocker()
+    try await preWarmTask.value
+
+    #expect(budget.deadline == budget.originDeadline)
+    #expect(capture.preWarmDeadlines == [budget.originDeadline])
+  }
+
+  /// #4934: cancellation or supersession during `warmUpFromCache` bails before shifting or
+  /// pre-warming capture, and a healthy subsequent start succeeds cleanly.
+  @Test("cancellation and supersession during cache warm bail cleanly before healthy next start")
+  func cancelAndSupersessionDuringCacheWarmThenHealthyStart() async throws {
+    // 1. Task cancellation during cache warm.
+    let (engine, capture, wrapper) = await makeWrapperWithEngine(modelLoaded: true)
+    engine.blockWarmUpFromCache = true
+    let cancelledBudget = MicrophoneStartBudget.PressBudget(pressOrigin: .now)
+    let cancelledTask = Task {
+      try await wrapper.testKernel.preWarm(microphoneStartBudget: cancelledBudget)
+    }
+    await engine.waitForWarmUpFromCacheCount(1)
+    cancelledTask.cancel()
+    engine.releaseWarmUpFromCacheBlocker()
+    await #expect(throws: CancellationError.self) { try await cancelledTask.value }
+    #expect(cancelledBudget.deadline == cancelledBudget.originDeadline)
+    #expect(capture.preWarmDeadlines.isEmpty)
+
+    // 2. Superseding start during cache warm.
+    engine.blockWarmUpFromCache = true
+    let supersededBudget = MicrophoneStartBudget.PressBudget(pressOrigin: .now)
+    let supersededTask = Task {
+      try await wrapper.testKernel.preWarm(microphoneStartBudget: supersededBudget)
+    }
+    await engine.waitForWarmUpFromCacheCount(2)
+    let healthyBudget = MicrophoneStartBudget.PressBudget(pressOrigin: .now)
+    wrapper.testKernel.start(config: .testDefault(), microphoneStartBudget: healthyBudget)
+    engine.releaseWarmUpFromCacheBlocker()
+    try await supersededTask.value
+    await wrapper.drainReadyWork()
+
+    #expect(supersededBudget.deadline == supersededBudget.originDeadline)
+    #expect(capture.preWarmDeadlines.isEmpty)
+    #expect(capture.startEnginePhaseDeadlines == [healthyBudget.deadline])
   }
 }

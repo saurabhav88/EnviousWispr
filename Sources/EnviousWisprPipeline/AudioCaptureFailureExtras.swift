@@ -17,7 +17,7 @@ enum AudioCaptureFailureExtras {
       isActivelyCapturing: audioCapture.isActivelyCapturing,
       inputDeviceUIDPreferred: audioCapture.preferredInputDeviceIDOverride.isEmpty
         ? nil : audioCapture.preferredInputDeviceIDOverride,
-      inputDeviceUIDSystemDefault: AudioDeviceEnumerator.defaultInputDeviceUID(),
+      inputDeviceUIDSystemDefault: audioCapture.cachedSystemDefaultInputDeviceUID,
       failureMode: failureMode,
       selectedTransport: resolvedRoute?.selected,
       effectiveTransport: resolvedRoute?.effective,

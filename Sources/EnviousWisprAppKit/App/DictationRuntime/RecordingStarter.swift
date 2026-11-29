@@ -392,10 +392,12 @@ final class RecordingStarter {
   private func start(preAdmitted: PendingDictationRequests.Admission?) async
     -> RecordingStartOutcome
   {
-    // #4601 §3a: the press's microphone-start budget begins HERE, before every preflight wait
-    // (installation read, recovery arm). A press that waited for its engine turn runs again from
+    // #4601 §3a / #4934: the press's microphone-start budget begins HERE, before every preflight
+    // wait (installation read, cache warm, recovery arm). Non-microphone preflight awaits are
+    // excluded once their guards pass. A press that waited for its engine turn runs again from
     // the top and starts its budget then: that wait was for the engine, not for the microphone.
     let pressOrigin = ContinuousClock.now
+    let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
     // Handed to `DictationLifecycleCoordinator` at the moment a session is
     // minted, and released here on every path that mints nothing. `defer` reads
     // this variable's FINAL value, so the single assignment at the hand-off
@@ -493,6 +495,11 @@ final class RecordingStarter {
     }
     // A selection change landed during the wait is honoured the same way as before it.
     if reconcileSelectedBackendIfNeeded() { return .noRecording }
+    // #4934: model-installation verification is not microphone work; exclude its wait once the
+    // post-await guards pass unless this press was already abandoned.
+    budget.excludePreflight(
+      ContinuousClock.now - installationGateEntered,
+      isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
     lastRecordingResult?.polishError = nil
     // #879 — cold-boot press safety. A press on a not-ready engine must NOT mint
     // a recording session (no audio captured → none discarded). Hand off to the
@@ -531,11 +538,11 @@ final class RecordingStarter {
           recordingElapsedProvider: { [weak active] in active?.recordingElapsedSeconds },
           isLocked: false)))
     let pttStart = ContinuousClock.now
-    // #4601 §3a: the press's ONE microphone-start budget (from `pressOrigin`); the pre-warm and
-    // the take's own start below both spend it.
-    let microphoneStartDeadline = MicrophoneStartBudget.deadline(from: pressOrigin)
+    // #4601 §3a / #4934: the press's ONE shared microphone-start budget (from `pressOrigin`);
+    // pre-warm (including its cache-warm shift) and the take's own start below share it by
+    // reference.
     do {
-      try await active.handle(event: .preWarm(microphoneStartDeadline: microphoneStartDeadline))
+      try await active.handle(event: .preWarm(microphoneStartBudget: budget))
     } catch is CancellationError {
       audioCapture.abortPreWarm()
       recordingOverlay.dismissCurrent(.announced)
@@ -594,6 +601,7 @@ final class RecordingStarter {
     }
     let preWarmMs = Self.elapsedMs(since: pttStart)
     do {
+      let armStarted = ContinuousClock.now
       let config = await makeSessionConfig(
         triggerSource: .pttHotkey, armRecovery: true, fixLearnedWords: fixLearnedWords)
       // #1063 PR1: the recovery-arm await widened the pre-session window. If PTT
@@ -630,11 +638,16 @@ final class RecordingStarter {
         recordingLockedAccess.set(false)
         return .noRecording
       }
+      // #4934: recovery-arm / session-config assembly is not microphone work; exclude its wait
+      // once the post-await guards pass unless this press was already abandoned.
+      budget.excludePreflight(
+        ContinuousClock.now - armStarted,
+        isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
       // #1171 — no engine-changed re-check here: the `beginMinting()` state-gate
       // (held since before preWarm) guarantees the coordinator did NOT switch the
       // active engine across these awaits, so `active` is still the user's choice.
       try await active.handle(
-        event: .toggleRecording(config, microphoneStartDeadline: microphoneStartDeadline))
+        event: .toggleRecording(config, microphoneStartBudget: budget))
       dispatchedStart = true
       // The session is minted, so the claim now belongs to the session rather
       // than to this call. Both start methods RETURN while the recording is
@@ -746,8 +759,9 @@ final class RecordingStarter {
   private func toggle(
     source: TriggerSource, preAdmitted: PendingDictationRequests.Admission?
   ) async {
-    // #4601 §3a: same origin rule as `start(preAdmitted:)`.
+    // #4601 §3a / #4934: same origin and shared PressBudget rule as `start(preAdmitted:)`.
     let pressOrigin = ContinuousClock.now
+    let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
     // #2648 — held from the claim below until either the mint hands it to the
     // lifecycle coordinator or this call ends without minting. Declared out here
     // because the claim happens inside the start-only gate block and the release
@@ -832,6 +846,11 @@ final class RecordingStarter {
         return
       }
       if reconcileSelectedBackendIfNeeded() { return }
+      // #4934: model-installation verification is not microphone work; exclude its wait once the
+      // post-await guards pass unless this press was already abandoned.
+      budget.excludePreflight(
+        ContinuousClock.now - installationGateEntered,
+        isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
       if active.engineReadiness != .ready {
         // #879 — same cold-boot press safety as the PTT path.
         ColdPressGuard.handle(
@@ -851,8 +870,8 @@ final class RecordingStarter {
     defer { if isStartingFromIdle { endMinting() } }
     accessibilityRefresh()
     let toggleStart = ContinuousClock.now
-    let microphoneStartDeadline = MicrophoneStartBudget.deadline(from: pressOrigin)
     do {
+      let armStarted = ContinuousClock.now
       // #1063 PR1: arm recovery ONLY when this toggle STARTS a recording. A stop
       // toggle reaches here too, but the kernel ignores the config — arming there
       // would orphan a key (Codex code-diff P2).
@@ -887,12 +906,17 @@ final class RecordingStarter {
           handleRecoveryPressRefused(backend: backend)
           return
         }
+        // #4934: recovery-arm / session-config assembly is not microphone work; exclude its wait
+        // once the post-await guards pass unless this press was already abandoned.
+        budget.excludePreflight(
+          ContinuousClock.now - armStarted,
+          isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
         // #1171 — no engine-changed re-check here: the `beginMinting()` state-gate
         // (held since before the recovery-arm await) guarantees the coordinator did
         // NOT switch the active engine, so `active` is still the user's choice.
       }
       try await active.handle(
-        event: .toggleRecording(config, microphoneStartDeadline: microphoneStartDeadline))
+        event: .toggleRecording(config, microphoneStartBudget: budget))
       dispatchedStart = true
       // Minted, so the claim belongs to the session now — same hand-off as the
       // PTT path, for the same reason: this method returns while the recording

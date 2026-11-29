@@ -1137,7 +1137,7 @@ final class KernelLifecycleTelemetrySink {
         isActivelyCapturing: audioCapture.isActivelyCapturing,
         captureSourceType: audioCapture.captureSourceType,
         inputDeviceUIDPreferred: preferredID.isEmpty ? nil : preferredID,
-        inputDeviceUIDSystemDefault: AudioDeviceEnumerator.defaultInputDeviceUID(),
+        inputDeviceUIDSystemDefault: audioCapture.cachedSystemDefaultInputDeviceUID,
         selectedTransport: resolvedRoute?.selected,
         effectiveTransport: resolvedRoute?.effective,
         routeReason: resolvedRoute?.routeReason,

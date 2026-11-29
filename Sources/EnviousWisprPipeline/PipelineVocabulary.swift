@@ -117,17 +117,18 @@ public enum RecordingWarningReason: Equatable, Sendable {
 
 /// Events the recording driver handles.
 public enum PipelineEvent: Sendable {
-  /// #4601 §3a: carries the press's microphone-start deadline (`MicrophoneStartBudget`), which the
-  /// take's own `.toggleRecording` start then carries too, so both share one budget.
-  case preWarm(microphoneStartDeadline: ContinuousClock.Instant)
+  /// #4601 §3a / #4934: carries the press's shared microphone-start budget (`PressBudget`), which
+  /// the take's own `.toggleRecording` start carries too, so pre-warm, cache-warm shifts, engine
+  /// start, and format rebuild share one budget.
+  case preWarm(microphoneStartBudget: MicrophoneStartBudget.PressBudget)
   /// Toggle recording. Carries the per-recording configuration snapshot; pipelines
   /// consume the config on start transitions and ignore it on stop transitions.
   /// Settings mutated mid-recording apply to the next recording's snapshot.
-  /// #4601 §3a: `microphoneStartDeadline` is the press's microphone-start deadline; the
+  /// #4601 §3a / #4934: `microphoneStartBudget` is the press's shared microphone-start budget; the
   /// production producer (`RecordingStarter`) always supplies it. Nil (an event built with no
   /// press, test drivers only) gives the start one budget from the kernel's start.
   case toggleRecording(
-    DictationSessionConfig, microphoneStartDeadline: ContinuousClock.Instant? = nil)
+    DictationSessionConfig, microphoneStartBudget: MicrophoneStartBudget.PressBudget? = nil)
   case requestStop
   case cancelRecording
   case reset

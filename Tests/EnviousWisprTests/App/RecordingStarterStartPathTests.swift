@@ -135,6 +135,7 @@ import Testing
     micStatus: AVAuthorizationStatus = .authorized,
     micPrompt: MicPromptStub? = nil,
     duringRecoveryArm: (@MainActor () -> Void)? = nil,
+    duringRecoveryArmAsync: (@MainActor () async -> Void)? = nil,
     onRecoveryArm: (@MainActor (ASRBackendType) -> Void)? = nil,
     onRecoveryModel: (@MainActor (LocalPolishModelID, String) -> Void)? = nil,
     withLifecycle: Bool = false
@@ -220,6 +221,7 @@ import Testing
         onRecoveryModel?(polishModel, polishWireModel)
         onRecoveryArm?(backend)
         duringRecoveryArm?()
+        await duringRecoveryArmAsync?()
         if releaseDuringRecoveryArm { await finalizer.userStop() }
         if recoveringDuringArm {
           recovering = true
@@ -1766,8 +1768,8 @@ final class TurnClock {
   /// microphone they already let go of (and can later see a failure notice for it).
   extension RecordingStarterStartPathTests {
 
-    @Test("a press's pre-warm and its take's own start share one microphone deadline")
-    func pressSharesOneDeadline() async {
+    @Test("a press's pre-warm and its take's own start share one microphone budget")
+    func pressSharesOneDeadline() async throws {
       let fx = Self.makeFixture()
       fx.asr.activeBackendType = .parakeet
       fx.asr.isModelLoaded = true
@@ -1777,43 +1779,145 @@ final class TurnClock {
 
       _ = await fx.starter.start()
       #expect(await takeStarted.wait(), "the take's own start ran")
+      let after = ContinuousClock.now
 
-      let preWarm = fx.audio.preWarmDeadlines
-      #expect(preWarm.count == 1)
-      #expect(fx.audio.startEnginePhaseDeadlines == preWarm, "the take must not renew the budget")
-      if let deadline = preWarm.first {
-        #expect(deadline >= MicrophoneStartBudget.deadline(from: before))
-        #expect(deadline <= MicrophoneStartBudget.deadline(from: .now))
-      }
+      let preWarm = try #require(fx.audio.preWarmDeadlines.first)
+      let takeStart = try #require(fx.audio.startEnginePhaseDeadlines.first)
+      #expect(fx.audio.preWarmDeadlines.count == 1)
+      #expect(fx.audio.startEnginePhaseDeadlines.count == 1)
+      #expect(preWarm >= MicrophoneStartBudget.deadline(from: before))
+      #expect(takeStart >= preWarm, "makeSessionConfig may shift the shared budget forward, never backward")
+      #expect(
+        takeStart <= MicrophoneStartBudget.deadline(from: after),
+        "the take must share the press budget rather than renewing a fresh 5 s window")
     }
 
-    @Test("time spent in the press's preflight waits comes out of its microphone budget")
-    func preflightWaitSpendsTheBudget() async {
-      let fx = Self.makeFixture()
+    @Test(
+      "model-install and recovery-arm preflight waits do not spend the microphone budget",
+      arguments: [false, true])
+    func preflightWaitsDoNotSpendTheBudget(useToggle: Bool) async throws {
+      let installEntered = AudioUnitLaneTests.Signal()
+      let installRelease = AudioUnitLaneTests.Signal()
+      let armEntered = AudioUnitLaneTests.Signal()
+      let armRelease = AudioUnitLaneTests.Signal()
+      let fx = Self.makeFixture(duringRecoveryArmAsync: {
+        armEntered.fire()
+        _ = await armRelease.wait()
+      })
       fx.asr.activeBackendType = .parakeet
       fx.asr.isModelLoaded = true
-      let entered = AudioUnitLaneTests.Signal()
-      let release = AudioUnitLaneTests.Signal()
+      let takeStarted = AudioUnitLaneTests.Signal()
+      fx.audio.onStartEnginePhase = { takeStarted.fire() }
       fx.starter.isSelectedModelInstalled = {
-        entered.fire()
-        _ = await release.wait()
+        installEntered.fire()
+        _ = await installRelease.wait()
         return true
       }
       let before = ContinuousClock.now
 
-      let start = Task { await fx.starter.start() }
-      #expect(await entered.wait(), "the press is in its installation read")
-      let preflightEnded = ContinuousClock.now
-      release.fire()
-      _ = await start.value
+      let task = Task {
+        if useToggle {
+          await fx.starter.toggle(source: .toggleHotkey)
+        } else {
+          _ = await fx.starter.start()
+        }
+      }
+      #expect(await installEntered.wait(), "the press is in its installation read")
+      let installEnteredAt = ContinuousClock.now
+      let installSetupOverhead = installEnteredAt - before
+      try? await Task.sleep(for: installSetupOverhead + .milliseconds(15))  // test-fixture-timer: advance clock past setup overhead so excluded install wait is measurable
+      let installBeforeRelease = ContinuousClock.now
+      installRelease.fire()
 
-      let deadline = fx.audio.preWarmDeadlines.first
-      #expect(deadline != nil)
-      if let deadline {
-        #expect(deadline >= MicrophoneStartBudget.deadline(from: before))
+      #expect(await armEntered.wait(), "the press is in makeSessionConfig / recovery arm")
+      let armEnteredAt = ContinuousClock.now
+      let betweenWaitOverhead = armEnteredAt - installBeforeRelease
+      try? await Task.sleep(for: installSetupOverhead + betweenWaitOverhead + .milliseconds(15))  // test-fixture-timer: advance clock so excluded makeSessionConfig wait is measurable
+      let armBeforeRelease = ContinuousClock.now
+      armRelease.fire()
+
+      await task.value
+      #expect(await takeStarted.wait(), "the take's own start ran")
+
+      let startDeadline = try #require(fx.audio.startEnginePhaseDeadlines.first)
+      if useToggle {
+        let totalNonExcludedOverhead = installSetupOverhead + betweenWaitOverhead
         #expect(
-          deadline < MicrophoneStartBudget.deadline(from: preflightEnded),
-          "the budget began at the press, not after the preflight wait")
+          startDeadline >= MicrophoneStartBudget.deadline(from: armBeforeRelease) - totalNonExcludedOverhead,
+          "toggle must exclude both installation and makeSessionConfig waits")
+        #expect(startDeadline > MicrophoneStartBudget.deadline(from: installEnteredAt))
+      } else {
+        let preWarmDeadline = try #require(fx.audio.preWarmDeadlines.first)
+        #expect(
+          preWarmDeadline >= MicrophoneStartBudget.deadline(from: installBeforeRelease) - installSetupOverhead,
+          "PTT pre-warm must exclude isSelectedModelInstalled wait")
+        #expect(
+          startDeadline - preWarmDeadline >= armBeforeRelease - armEnteredAt,
+          "PTT start must exclude makeSessionConfig wait on the same shared budget")
+      }
+    }
+
+    @Test(
+      "release, cancel, or supersession during preflight awaits starts nothing, then a healthy next start succeeds",
+      arguments: ["releaseInstall", "cancelInstall", "releaseArm", "cancelArm", "supersedeInstall"])
+    func preflightCancelAndReleaseThenHealthyStart(_ scenario: String) async {
+      let gateEntered = AudioUnitLaneTests.Signal()
+      let gateRelease = AudioUnitLaneTests.Signal()
+      let isArmScenario = scenario == "releaseArm" || scenario == "cancelArm"
+      var blockArm = isArmScenario
+      let fx = Self.makeFixture(duringRecoveryArmAsync: {
+        guard blockArm else { return }
+        gateEntered.fire()
+        _ = await gateRelease.wait()
+      })
+      fx.asr.activeBackendType = .parakeet
+      fx.asr.isModelLoaded = true
+      var blockInstall = !isArmScenario
+      fx.starter.isSelectedModelInstalled = {
+        guard blockInstall else { return true }
+        gateEntered.fire()
+        _ = await gateRelease.wait()
+        return true
+      }
+
+      if scenario == "supersedeInstall" {
+        guard let parked = await Self.parkPress(fx, { _ = await fx.starter.start() }) else {
+          Issue.record("could not park press behind meeting")
+          return
+        }
+        #expect(fx.engineLease.release(parked.meeting))
+        #expect(await gateEntered.wait(), "first press parked in \(scenario)")
+        fx.pendingRequests.cancelPending()
+        gateRelease.fire()
+        await parked.task.value
+      } else {
+        let first = Task { await fx.starter.start() }
+        #expect(await gateEntered.wait(), "first press parked in \(scenario)")
+        if scenario == "releaseInstall" || scenario == "releaseArm" {
+          await fx.finalizer.userStop()
+        } else {
+          await fx.finalizer.cancel(trigger: .shortcut)
+        }
+        gateRelease.fire()
+        let firstOutcome = await first.value
+        #expect(firstOutcome == .noRecording)
+      }
+
+      #expect(fx.audio.startEnginePhaseDeadlines.isEmpty)
+      #expect(fx.kernelDriver.state == .idle)
+      #expect(fx.engineLease.isBusy == false)
+
+      // Healthy subsequent start after the aborted preflight must proceed cleanly.
+      blockInstall = false
+      blockArm = false
+      let takeStarted = AudioUnitLaneTests.Signal()
+      fx.audio.onStartEnginePhase = { takeStarted.fire() }
+      let healthyBefore = ContinuousClock.now
+      _ = await fx.starter.start()
+      #expect(await takeStarted.wait(), "healthy follow-up press started capture")
+      #expect(fx.audio.startEnginePhaseDeadlines.count == 1)
+      if let deadline = fx.audio.startEnginePhaseDeadlines.first {
+        #expect(deadline >= MicrophoneStartBudget.deadline(from: healthyBefore))
       }
     }
 
