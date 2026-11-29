@@ -1,0 +1,6 @@
+{
+  "language": "da",
+  "title": "polsk",
+  "words": ["polsk startord", "dyktuj"],
+  "phrases": ["vis startordet til polsk tegnsætning"]
+}

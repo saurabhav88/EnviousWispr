@@ -1,0 +1,6 @@
+{
+  "language": "sl",
+  "title": "portugalščina",
+  "words": ["escreva", "portugalska sprožilna beseda"],
+  "phrases": ["kako spremenim portugalsko sprožilno besedo za ločila"]
+}

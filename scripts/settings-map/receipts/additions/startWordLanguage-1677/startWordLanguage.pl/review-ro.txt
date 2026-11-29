@@ -1,0 +1,8 @@
+{
+  "language": "ro",
+  "title": "poloneză",
+  "words": ["dyktuj"],
+  "phrases": [
+    "care e cuvântul de activare pentru punctuație în poloneză"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "language": "sl",
+  "title": "ruščina",
+  "words": [],
+  "phrases": [
+    "katero besedo rečem po rusko pred ločilom"
+  ]
+}

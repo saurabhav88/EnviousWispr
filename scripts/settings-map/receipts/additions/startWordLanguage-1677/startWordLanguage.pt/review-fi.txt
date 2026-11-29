@@ -1,0 +1,11 @@
+{
+  "language": "fi",
+  "title": "portugali",
+  "words": [
+    "portugalin aloitussana",
+    "escreva"
+  ],
+  "phrases": [
+    "näytä portugalin välimerkkien aloitussana"
+  ]
+}

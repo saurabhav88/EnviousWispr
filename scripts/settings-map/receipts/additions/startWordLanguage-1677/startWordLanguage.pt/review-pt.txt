@@ -1,0 +1,12 @@
+{
+  "language": "pt",
+  "title": "Português",
+  "words": [
+    "gatilho em português",
+    "prefixo em português",
+    "escreva"
+  ],
+  "phrases": [
+    "selecionar português para editar a palavra de ativação da pontuação"
+  ]
+}

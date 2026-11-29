@@ -25,7 +25,7 @@ enum SpokenPunctuationCopy {
 
   static let helpStartWord = String(
     localized:
-      "German, French, Spanish and Italian use a start word by default. You can change it or leave it blank. Say the start word first, then the mark. With a start word, a command word on its own stays an ordinary word.",
+      "German, French, Spanish, Italian, Polish, Russian and Portuguese use a start word by default. You can change it or leave it blank. Say the start word first, then the mark. With a start word, a command word on its own stays an ordinary word.",
     comment: "Speech engine settings, spoken punctuation help: how the start word works.")
   static let helpEnglish = String(
     localized: "English works as it does today: say the word on its own. You can also give English a start word.",

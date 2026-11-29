@@ -1,0 +1,6 @@
+{
+  "language": "es",
+  "title": "polaco",
+  "words": ["dyktuj", "activador polaco"],
+  "phrases": ["ver la palabra que digo antes de los comandos de puntuación en polaco"]
+}

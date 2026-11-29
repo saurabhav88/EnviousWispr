@@ -233,7 +233,10 @@
    "startWordLanguage.de",
    "startWordLanguage.fr",
    "startWordLanguage.es",
-   "startWordLanguage.it"
+   "startWordLanguage.it",
+   "startWordLanguage.pl",
+   "startWordLanguage.ru",
+   "startWordLanguage.pt"
   ],
   "mac-ctl-unload-model": [
    "unloadModel",

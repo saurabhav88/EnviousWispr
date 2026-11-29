@@ -1,0 +1,9 @@
+{
+  "language": "fr",
+  "title": "russe",
+  "words": ["déclencheur russe"],
+  "phrases": [
+    "quel mot dire avant une commande de ponctuation en russe",
+    "afficher le mot déclencheur de la ponctuation en russe"
+  ]
+}

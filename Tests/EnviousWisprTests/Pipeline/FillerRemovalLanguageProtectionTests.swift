@@ -142,3 +142,21 @@ extension FillerRemovalLanguageProtectionTests {
     #expect(result.text == "er ist um drei da")
   }
 }
+
+// MARK: - #2264 Icelandic
+
+/// Icelandic "er" (is) and "um" (about) are ordinary words; a genuine filler is still stripped.
+@MainActor
+extension FillerRemovalLanguageProtectionTests {
+  @Test(
+    "Icelandic \"er\" and \"um\" survive, a real filler does not",
+    arguments: [
+      ("Hann er góður og talar um veðrið", "is", "Hann er góður og talar um veðrið"),
+      ("Er hann heima?", "is", "Er hann heima?"),
+      ("Uh, hann er hér um helgina", "is", "hann er hér um helgina"),
+      ("Hann er góður og talar um veðrið", "is-IS", "Hann er góður og talar um veðrið"),
+    ])
+  func icelandic(input: String, language: String, expected: String) async throws {
+    #expect(try await process(input, language: language) == expected)
+  }
+}

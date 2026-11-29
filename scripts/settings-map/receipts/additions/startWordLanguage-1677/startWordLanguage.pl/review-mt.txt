@@ -1,0 +1,8 @@
+{
+  "language": "mt",
+  "title": "Pollakk",
+  "words": [],
+  "phrases": [
+    "kelma tal-bidu bil-Pollakk"
+  ]
+}

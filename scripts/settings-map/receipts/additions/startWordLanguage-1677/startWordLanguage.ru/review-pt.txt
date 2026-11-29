@@ -1,0 +1,6 @@
+{
+  "language": "pt",
+  "title": "russo",
+  "words": ["gatilho em russo", "prefixo em russo"],
+  "phrases": ["selecionar russo para ver a palavra de ativação da pontuação"]
+}
