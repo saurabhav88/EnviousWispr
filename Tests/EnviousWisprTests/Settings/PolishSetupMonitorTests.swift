@@ -478,6 +478,33 @@ struct PolishSetupMonitorTests {
     }
   }
 
+  /// #1454: turned off, card shown, the person turns it on, the model is now not ready. The
+  /// not-ready take's pill is suppressed by its tag, so the card must get one more showing; a
+  /// move within the same kind (or back) does not.
+  @Test("#1454: an Apple problem that changes kind gets one more card in the same episode")
+  func appleProblemKindChangeRearmsTheCard() throws {
+    let world = World()
+    world.configuration = Self.appleConfig
+    world.facts = Self.facts(
+      appleStatus: .unavailable, appleFailureReasons: [.appleIntelligenceDisabled])
+    let monitor = Self.monitor(world)
+    monitor.start()
+    defer { monitor.stop() }
+    let first = try #require(monitor.cardTicket())
+    #expect(monitor.cardPresented(first))
+    #expect(monitor.cardTicket() == nil)
+    // Same kind, different reason: no new card.
+    world.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.deviceNotEligible])
+    monitor.configurationOrEligibilityChanged()
+    #expect(monitor.cardTicket() == nil, "a move within the same Apple kind re-armed the card")
+    // Kind changes to not ready: one more card.
+    world.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.modelNotReady])
+    monitor.configurationOrEligibilityChanged()
+    let second = try #require(monitor.cardTicket(), "the not-ready state got no card")
+    #expect(monitor.cardPresented(second))
+    #expect(monitor.cardTicket() == nil)
+  }
+
   @Test("#1454: an Apple miss is confirmed only by the matching stored report; else appleMissed")
   func appleMissConfirmationAndRecheck() {
     let world = World()

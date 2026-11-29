@@ -276,6 +276,15 @@ struct PolishSetupEpisodes: Equatable {
       } else {
         // Same configuration, the problem moved (not downloaded, then downloading, then
         // paused). Still the same unfinished setup: the person's answers stand.
+        // #1454 exception: an Apple Intelligence problem that changes KIND (turned off, then
+        // not ready after the person turned it on) is news the first card did not cover, and its
+        // take's pill is suppressed by the tag; the card gets one more showing.
+        if let previous = episode?.problem.appleCardTag, let next = problem.appleCardTag,
+          previous != next
+        {
+          episode?.cardSpent = false
+          episode?.acknowledged.remove(.card)
+        }
         episode?.problem = problem
       }
     }
