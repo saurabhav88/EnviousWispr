@@ -2,6 +2,52 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "Could not replace the existing file. Your original file was kept at %@." : {
+      "comment" : "Subtitle export error when replacement failed and original file was restored aside. %@ is the file path.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die vorhandene Datei konnte nicht ersetzt werden. Deine Originaldatei blieb unter %@ erhalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de remplacer le fichier existant. Votre fichier d’origine a été conservé à l’emplacement %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo reemplazar el archivo existente. Tu archivo original se conservó en %@."
+          }
+        }
+      }
+    },
+    "Export subtitles" : {
+      "comment" : "More menu: opens subtitle format options (SRT and WebVTT).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel exportieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter les sous-titres"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar subtítulos"
+          }
+        }
+      }
+    },
     "If your microphone sends only silence while you dictate, the pill shows a notice after a few seconds, and a stronger one after 15 seconds. Dictation keeps recording either way; to stop recording when you pause, use Stop recording on silence." : {
       "comment" : "Microphone settings: explains the silent-microphone notice. Names the separate auto-stop setting by its English title; translate that title exactly as the app's own label for it.",
       "localizations" : {
@@ -25,6 +71,52 @@
         }
       }
     },
+    "Include speaker names" : {
+      "comment" : "Subtitle save panel checkbox: prefix subtitle cues with each speaker's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechernamen einfügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclure les noms des intervenants"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluir nombres de hablantes"
+          }
+        }
+      }
+    },
+    "Plain text (.txt)…" : {
+      "comment" : "Transcribe a File, Save menu: saves the transcript as a plain text file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiner Text (.txt)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte brut (.txt)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto sin formato (.txt)…"
+          }
+        }
+      }
+    },
     "Shows a notice on the pill when no sound arrives." : {
       "comment" : "Microphone settings: short line under Warn when the microphone is silent.",
       "localizations" : {
@@ -44,6 +136,259 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muestra un aviso en la píldora de grabación cuando no llega sonido."
+          }
+        }
+      }
+    },
+    "SRT (.srt) · Video editors" : {
+      "comment" : "Subtitle export submenu option for SRT video editor format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt) · Videoschnittprogramme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt) · Logiciels de montage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt) · Editores de video"
+          }
+        }
+      }
+    },
+    "SRT (.srt)…" : {
+      "comment" : "Transcribe a File, Save menu: exports timed subtitles in SRT format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt)…"
+          }
+        }
+      }
+    },
+    "Speaker names don't fit in a brief overlapping moment. Try exporting again with \"Include speaker names\" unchecked." : {
+      "comment" : "Subtitle export error when speaker prefixes prevent fitting cues in a tight overlap while exporting without speaker names works.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechernamen passen nicht in einen kurzen überlappenden Moment. Versuche den Export erneut mit deaktiviertem „Sprechernamen einfügen“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms des intervenants ne tiennent pas dans un bref chevauchement. Réessayez l’export en décochant « Inclure les noms des intervenants »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los nombres de los hablantes no caben en una breve superposición. Intenta exportar de nuevo sin marcar «Incluir nombres de hablantes»."
+          }
+        }
+      }
+    },
+    "Subtitle export is only available for imported files and EnviousMeet sessions." : {
+      "comment" : "Subtitle export error when transcript source is ineligible.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Untertitelexport ist nur für importierte Dateien und EnviousMeet-Sitzungen verfügbar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’export de sous-titres est uniquement disponible pour les fichiers importés et les sessions EnviousMeet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La exportación de subtítulos solo está disponible para archivos importados y sesiones de EnviousMeet."
+          }
+        }
+      }
+    },
+    "The destination file changed while subtitles were being prepared, so nothing was saved." : {
+      "comment" : "Subtitle export error when an existing file at the destination changed before save.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zieldatei hat sich während der Vorbereitung der Untertitel geändert, daher wurde nichts gesichert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de destination a changé pendant la préparation des sous-titres ; rien n’a donc été enregistré."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de destino cambió mientras se preparaban los subtítulos, así que no se guardó nada."
+          }
+        }
+      }
+    },
+    "There is no speech text to export." : {
+      "comment" : "Subtitle export error when no speech text is present.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es ist kein gesprochener Text zum Exportieren vorhanden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a pas de texte transcrit à exporter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay texto transcrito para exportar."
+          }
+        }
+      }
+    },
+    "This subtitle format isn't supported by macOS on this Mac." : {
+      "comment" : "Subtitle export error when UniformTypeIdentifiers refuses the file extension.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Untertitelformat wird von macOS auf diesem Mac nicht unterstützt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce format de sous-titres n’est pas pris en charge par macOS sur ce Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este formato de subtítulos no es compatible con macOS en este Mac."
+          }
+        }
+      }
+    },
+    "This transcript changed while subtitles were being prepared, so nothing was saved. Try exporting again." : {
+      "comment" : "Subtitle export error when the transcript changed while subtitles were being prepared.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Transkript hat sich während der Vorbereitung der Untertitel geändert, daher wurde nichts gesichert. Versuche, erneut zu exportieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette transcription a changé pendant la préparation des sous-titres ; rien n’a donc été enregistré. Réessayez d’exporter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta transcripción cambió mientras se preparaban los subtítulos, así que no se guardó nada. Intenta exportar de nuevo."
+          }
+        }
+      }
+    },
+    "Timing is too dense to split overlapping speakers cleanly." : {
+      "comment" : "Subtitle export error when simultaneous speech leaves too little duration to paginate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeitmarken liegen zu dicht beieinander, um gleichzeitig gesprochene Beiträge sauber zu trennen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les repères temporels sont trop rapprochés pour bien séparer les interventions simultanées."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las marcas de tiempo están demasiado juntas para separar con claridad a los hablantes simultáneos."
+          }
+        }
+      }
+    },
+    "Timing is unavailable for parts of this transcript." : {
+      "comment" : "Subtitle export error when timing data is missing or incomplete.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Teile dieses Transkripts fehlen die Zeitmarken."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des repères temporels manquent pour certaines parties de cette transcription."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay marcas de tiempo disponibles para partes de esta transcripción."
+          }
+        }
+      }
+    },
+    "Timing is unavailable for this cleaned text. Try exporting Original." : {
+      "comment" : "Subtitle export error when cleaned edits cannot be mapped back to timing spans.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen nachbearbeiteten Text fehlen die Zeitmarken. Versuche, „Original“ zu exportieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les repères temporels ne sont pas disponibles pour ce texte retouché. Essayez d’exporter « Original »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay marcas de tiempo disponibles para este texto pulido. Prueba exportar “Original”."
           }
         }
       }
@@ -34375,7 +34720,7 @@
       }
     },
     "Meeting" : {
-      "comment" : "History list: a meeting recorded with EnviousMeet whose details are not available.",
+      "comment" : "Default meeting subtitle filename stem.\nHistory list: a meeting recorded with EnviousMeet whose details are not available.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61570,7 +61915,7 @@
       }
     },
     "Transcript" : {
-      "comment" : "History detail title for a row made with Transcribe a File. Also the default file name when saving it.\nHistory meeting summary: a source link's place, the transcript.\nHistory meeting: the transcript pane's title.\nTranscribe a File, Done step: the document title when the file has no name.\nWindow menu name for a transcript opened in its own window.",
+      "comment" : "Default subtitle filename stem.\nHistory detail title for a row made with Transcribe a File. Also the default file name when saving it.\nHistory meeting summary: a source link's place, the transcript.\nHistory meeting: the transcript pane's title.\nTranscribe a File, Done step: the document title when the file has no name.\nWindow menu name for a transcript opened in its own window.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65104,6 +65449,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadiremos 1 nombre de tus contactos. Ya hay 1 nombre en tu lista."
+          }
+        }
+      }
+    },
+    "WebVTT (.vtt) · Web players" : {
+      "comment" : "Subtitle export submenu option for WebVTT web video player format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt) · Webplayer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt) · Lecteurs web"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt) · Reproductores web"
+          }
+        }
+      }
+    },
+    "WebVTT (.vtt)…" : {
+      "comment" : "Transcribe a File, Save menu: exports timed subtitles in WebVTT format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt)…"
           }
         }
       }

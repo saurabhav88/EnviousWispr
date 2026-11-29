@@ -62,12 +62,24 @@ public struct ASRWordTiming: Sendable, Codable, Equatable {
   public let range: Range<Int>
   public let startMs: Int?
   public let endMs: Int?
+  /// True only when the decoder estimated `endMs` from the following token's onset rather than
+  /// measuring the token's own duration (#5044).
+  public let endEstimatedFromNextOnset: Bool?
+  /// Onset timestamp (ms) of the final subword whose `endMs` was estimated from the next onset,
+  /// so pause clamping never truncates earlier measured subwords of a multi-subword word (#5044).
+  public let estimatedEndAnchorStartMs: Int?
 
-  public init(word: String, range: Range<Int>, startMs: Int?, endMs: Int?) {
+  public init(
+    word: String, range: Range<Int>, startMs: Int?, endMs: Int?,
+    endEstimatedFromNextOnset: Bool? = nil,
+    estimatedEndAnchorStartMs: Int? = nil
+  ) {
     self.word = word
     self.range = range
     self.startMs = startMs
     self.endMs = endMs
+    self.endEstimatedFromNextOnset = endEstimatedFromNextOnset
+    self.estimatedEndAnchorStartMs = estimatedEndAnchorStartMs
   }
 }
 

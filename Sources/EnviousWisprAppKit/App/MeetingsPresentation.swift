@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import EnviousWisprLivePreview
 import EnviousWisprPipeline
+import EnviousWisprPostProcessing
 import Foundation
 
 /// What EnviousMeet's views and the menu bar show, from `MeetingCoordinator`'s state (#3972
@@ -880,5 +881,31 @@ enum MeetingExport {
     case .nothingToDeliver:
       return .nothing
     }
+  }
+
+  /// Lightweight subtitle eligibility computed strictly against the `.visible` (`showEcho: false`)
+  /// projection so hidden echo lines and unavailable/deleted meetings never leak (#5044).
+  static func subtitleCapabilities(
+    _ row: Transcript, transcripts: TranscriptCoordinator, sidecar: TranscriptTimingSidecar?
+  ) -> SubtitleCapabilities {
+    guard let visibleTurnIDs = transcripts.meetingPresenter.visibleSubtitleTurnIDs(of: row) else {
+      return .unavailable
+    }
+    return SubtitleExporter.meetingCapabilities(
+      row, visibleTurnIDs: visibleTurnIDs, sidecar: sidecar)
+  }
+
+  /// Resolves visible turn IDs for subtitle export when the meeting is still deliverable
+  /// and carries a `.visible` (`showEcho: false`) projection.
+  static func visibleSubtitleTurnIDs(
+    for row: Transcript, meetingID: UUID, meetings: MeetingCoordinator,
+    transcripts: TranscriptCoordinator
+  ) -> Set<String>? {
+    guard !meetings.isDeletionRequested(for: meetingID),
+      let record = meetings.record(id: meetingID),
+      !record.deletionRequested, !meetings.isActive(meetingID),
+      record.transcriptID == row.id, record.committedTranscriptGeneration != nil
+    else { return nil }
+    return transcripts.meetingPresenter.visibleSubtitleTurnIDs(of: row)
   }
 }

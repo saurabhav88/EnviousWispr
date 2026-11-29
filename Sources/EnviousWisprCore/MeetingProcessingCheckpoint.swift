@@ -142,10 +142,13 @@ public struct MeetingProcessingCheckpoint: Codable, Equatable, Sendable {
     /// #4254: how the decode prepared its input. Nil for a failed piece and in payloads written
     /// before it existed: unknown, never evidence that speech detection ran.
     public let speechPreparation: MeetingSpeechPreparation?
+    /// True when the engine stretched word end times up to the next token onset (e.g. Parakeet) (#5044).
+    public let wordEndsEstimatedFromNextOnset: Bool?
 
     public init(
       startSample: Int, endSample: Int, forcedCut: Bool, text: String?, words: [Word]?,
-      segments: [SegmentTiming]? = nil, speechPreparation: MeetingSpeechPreparation? = nil
+      segments: [SegmentTiming]? = nil, speechPreparation: MeetingSpeechPreparation? = nil,
+      wordEndsEstimatedFromNextOnset: Bool? = nil
     ) {
       self.startSample = startSample
       self.endSample = endSample
@@ -154,6 +157,7 @@ public struct MeetingProcessingCheckpoint: Codable, Equatable, Sendable {
       self.words = words
       self.segments = segments
       self.speechPreparation = speechPreparation
+      self.wordEndsEstimatedFromNextOnset = wordEndsEstimatedFromNextOnset
     }
 
     /// The one failure test: the piece failed twice and carries no text.
@@ -186,13 +190,24 @@ public struct MeetingProcessingCheckpoint: Codable, Equatable, Sendable {
     public let upper: Int
     public let startMs: Int?
     public let endMs: Int?
+    /// True only when the decoder estimated `endMs` from the following token's onset (#5044).
+    public let endEstimatedFromNextOnset: Bool?
+    /// Onset timestamp (ms) of the final subword whose `endMs` was estimated from the next onset
+    /// (#5044).
+    public let estimatedEndAnchorStartMs: Int?
 
-    public init(word: String, lower: Int, upper: Int, startMs: Int?, endMs: Int?) {
+    public init(
+      word: String, lower: Int, upper: Int, startMs: Int?, endMs: Int?,
+      endEstimatedFromNextOnset: Bool? = nil,
+      estimatedEndAnchorStartMs: Int? = nil
+    ) {
       self.word = word
       self.lower = lower
       self.upper = upper
       self.startMs = startMs
       self.endMs = endMs
+      self.endEstimatedFromNextOnset = endEstimatedFromNextOnset
+      self.estimatedEndAnchorStartMs = estimatedEndAnchorStartMs
     }
   }
 

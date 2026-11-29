@@ -3,6 +3,7 @@ import EnviousWisprASR
 import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprPipeline
+import EnviousWisprPostProcessing
 import EnviousWisprServices
 import Foundation
 import Observation
@@ -348,6 +349,13 @@ final class FileImportCoordinator {
       localized: "That file couldn't be saved. Your words are still here. Try another place.",
       comment: "Transcribe a File: saving the transcript failed.")
     saveFailureDetail = String(describing: error)
+  }
+
+  /// Surfaces an actionable subtitle-export message (for example "Try exporting Original.") instead
+  /// of the generic disk-write banner (#5044).
+  func noteSubtitleSaveFailed(message: String) {
+    saveMessage = message
+    saveFailureDetail = message
   }
 
   /// The underlying failure, for the log. Never shown: the sentence above is
@@ -718,6 +726,10 @@ final class FileImportCoordinator {
   /// #4075 S1: awaited. Once submitted, a save settles with its real outcome even if this run
   /// is stopped or replaced while it waits; see `saveRawToHistory`.
   private let saveToHistory: @MainActor (Transcript) async throws -> Void
+  /// Optional combined raw + timing persistence wired by `WisprBootstrapper` so row and
+  /// sidecar settle atomically inside one History transaction (#5044).
+  private let saveToHistoryWithTiming:
+    (@MainActor (Transcript, TranscriptTimingSidecar?) async throws -> Void)?
 
   /// The SECOND write, which may only ever update. Returns false when the row is no longer
   /// in History, which means the user deleted it while the cleanup ran.
@@ -938,6 +950,8 @@ final class FileImportCoordinator {
     // run as saved, and the general test factory did exactly that. A caller that means to
     // simulate History says so at the call site.
     saveToHistory: @escaping @MainActor (Transcript) async throws -> Void,
+    saveToHistoryWithTiming:
+      (@MainActor (Transcript, TranscriptTimingSidecar?) async throws -> Void)? = nil,
     updateHistoryRow: @escaping @MainActor (Transcript) async throws -> Bool,
     mergeSpeakerFields:
       @escaping @MainActor (UUID, UUID?, TranscriptSpeakerAnalysis, [Turn]?) async throws -> Bool,
@@ -974,6 +988,7 @@ final class FileImportCoordinator {
     self.beginRun = beginRun
     self.prepareLocalPolish = prepareLocalPolish
     self.saveToHistory = saveToHistory
+    self.saveToHistoryWithTiming = saveToHistoryWithTiming
     self.updateHistoryRow = updateHistoryRow
     self.mergeSpeakerFields = mergeSpeakerFields
     self.writeExplicitRename = writeExplicitRename
@@ -1045,6 +1060,8 @@ final class FileImportCoordinator {
     retainedWordTimings = nil
     retainedWordTimingCoverage = nil
     retainedSegmentTimings = nil
+    retainedTimingSidecar = nil
+    currentImportAttemptID = nil
     // Detached from `runTask` (see `run()`), so choosing a new file while a PRIOR
     // file's speaker step is still quietly running in the background must stop it
     // itself, not rely on Stop having already done so.
@@ -1388,6 +1405,181 @@ final class FileImportCoordinator {
     TranscriptDocumentPresenter.exportButtonLabels(mode: documentView)
   }
 
+  /// Immutable snapshot frozen when the user chooses a subtitle format in Wizard Done (#5044).
+  struct SubtitleExportSnapshot: Sendable {
+    let attemptID: UUID?
+    let state: State
+    let generation: Int
+    let presentationGeneration: Int
+    let suggestedName: String?
+    let rawText: String
+    let cleanedText: String?
+    let turns: [Turn]?
+    let speakerNames: [String: String]
+    let language: String?
+    let sidecar: TranscriptTimingSidecar?
+    let mode: SubtitleTextMode
+    let mediaEndMs: Int?
+  }
+
+  /// Bumped when `TranscribeFileView` leaves the screen so an async export started before
+  /// closing Settings cannot still write a file or post an error later (#5044).
+  @ObservationIgnored private var wizardPresentationGeneration = 0
+
+  func noteWizardDismissed() {
+    wizardPresentationGeneration &+= 1
+  }
+
+  private func verifiedHistoryRow(for id: UUID) -> Transcript? {
+    guard let row = currentHistoryRow(id), row.importAttemptID == currentImportAttemptID else {
+      return nil
+    }
+    return row
+  }
+
+  private func wizardVerifiedTurnsAndNames() -> (turns: [Turn]?, speakerNames: [String: String]) {
+    _ = speakerFieldsRevision
+    let verifiedRow = historyID.flatMap { verifiedHistoryRow(for: $0) }
+    if let restored = unsavedRestoredTurns {
+      return (restored, verifiedRow?.speakerNames ?? [:])
+    }
+    guard let verifiedRow else { return (nil, [:]) }
+    return (verifiedRow.turns, verifiedRow.speakerNames ?? [:])
+  }
+
+  private func wizardSubtitleSelection(turns: [Turn]?) -> (
+    mode: SubtitleTextMode, cleanedText: String?
+  ) {
+    if let turns, !turns.isEmpty {
+      // Match `exportText` (`TranscriptDocumentPresenter.exportText`): speaker-turn documents
+      // read each turn's cleaned/original words directly and never fall back to raw just because
+      // `parts` is empty (for example after polishing the row in History).
+      return documentView == .original ? (.original, nil) : (.cleaned, nil)
+    }
+    if screenShowsRawWords { return (.original, nil) }
+    if documentView == .markedUp { return (.cleaned, markedUpKeptText) }
+    return (.cleaned, documentText)
+  }
+
+  struct SubtitleCapabilityInputs: Sendable {
+    let rawText: String
+    let cleanedText: String?
+    let turns: [Turn]?
+    let speakerNames: [String: String]
+    let language: String?
+    let sidecar: TranscriptTimingSidecar?
+    let mode: SubtitleTextMode
+  }
+
+  struct SubtitleCapabilitiesCacheKey: Equatable, Sendable {
+    let hasDocument: Bool
+    let attemptID: UUID?
+    let generation: Int
+    let stateKey: String
+    let speakerStepFinished: Bool
+    let documentView: DocumentView
+    let subtitleMode: SubtitleTextMode
+    let language: String?
+    let sidecarAttemptID: UUID?
+    let turns: [Turn]?
+    let speakerNames: [String: String]
+  }
+
+  var subtitleCapabilitiesCacheKey: SubtitleCapabilitiesCacheKey {
+    let verified = wizardVerifiedTurnsAndNames()
+    let selection = wizardSubtitleSelection(turns: verified.turns)
+    return SubtitleCapabilitiesCacheKey(
+      hasDocument: hasDocument,
+      attemptID: currentImportAttemptID,
+      generation: generation,
+      stateKey: state.stepKey,
+      speakerStepFinished: speakerStepState == .finished,
+      documentView: documentView,
+      subtitleMode: selection.mode,
+      language: engineReportedLanguage,
+      sidecarAttemptID: retainedTimingSidecar?.attemptID,
+      turns: verified.turns,
+      speakerNames: verified.speakerNames)
+  }
+
+  func makeSubtitleCapabilityInputs() -> SubtitleCapabilityInputs? {
+    guard hasDocument else { return nil }
+    let verified = wizardVerifiedTurnsAndNames()
+    let selection = wizardSubtitleSelection(turns: verified.turns)
+    return SubtitleCapabilityInputs(
+      rawText: rawTranscript, cleanedText: selection.cleanedText, turns: verified.turns,
+      speakerNames: verified.speakerNames, language: engineReportedLanguage,
+      sidecar: retainedTimingSidecar, mode: selection.mode)
+  }
+
+  /// Lightweight subtitle eligibility for tests and direct callers; Wizard Done computes via
+  /// `makeSubtitleCapabilityInputs()` off the main actor.
+  var subtitleCapabilities: SubtitleCapabilities {
+    guard let inputs = makeSubtitleCapabilityInputs() else { return .unavailable }
+    return SubtitleExporter.documentCapabilities(
+      rawText: inputs.rawText, cleanedText: inputs.cleanedText, turns: inputs.turns,
+      speakerNames: inputs.speakerNames, language: inputs.language, sidecar: inputs.sidecar,
+      mode: inputs.mode)
+  }
+
+  func makeSubtitleExportSnapshot() -> SubtitleExportSnapshot? {
+    guard hasDocument else { return nil }
+    let verified = wizardVerifiedTurnsAndNames()
+    let selection = wizardSubtitleSelection(turns: verified.turns)
+    let durationMs = file.map { Int(($0.seconds * 1000.0).rounded()) }
+    return SubtitleExportSnapshot(
+      attemptID: currentImportAttemptID,
+      state: state,
+      generation: generation,
+      presentationGeneration: wizardPresentationGeneration,
+      suggestedName: file?.name,
+      rawText: rawTranscript,
+      cleanedText: selection.cleanedText,
+      turns: verified.turns,
+      speakerNames: verified.speakerNames,
+      language: engineReportedLanguage,
+      sidecar: retainedTimingSidecar,
+      mode: selection.mode,
+      mediaEndMs: durationMs)
+  }
+
+  enum SubtitleSnapshotPublishState: Equatable, Sendable {
+    case current
+    case editedInPlace
+    case dismissedOrReplaced
+  }
+
+  func subtitleSnapshotPublishState(_ snapshot: SubtitleExportSnapshot)
+    -> SubtitleSnapshotPublishState
+  {
+    guard hasDocument,
+      currentImportAttemptID == snapshot.attemptID,
+      wizardPresentationGeneration == snapshot.presentationGeneration
+    else { return .dismissedOrReplaced }
+    let verified = wizardVerifiedTurnsAndNames()
+    let selection = wizardSubtitleSelection(turns: verified.turns)
+    let settledOnDone: Bool =
+      switch state {
+      case .finished, .stopped, .rejected: true
+      case .idle, .reading, .ready, .transcribing, .polishing: false
+      }
+    let matches =
+      settledOnDone
+      && state == snapshot.state
+      && generation == snapshot.generation
+      && rawTranscript.utf8.elementsEqual(snapshot.rawText.utf8)
+      && selection.mode == snapshot.mode
+      && selection.cleanedText == snapshot.cleanedText
+      && verified.speakerNames == snapshot.speakerNames
+      && verified.turns == snapshot.turns
+      && retainedTimingSidecar == snapshot.sidecar
+    return matches ? .current : .editedInPlace
+  }
+
+  func isCurrentSubtitleSnapshot(_ snapshot: SubtitleExportSnapshot) -> Bool {
+    subtitleSnapshotPublishState(snapshot) == .current
+  }
+
   /// What the marked-up view presents as KEPT: the cleaned passages, then every passage the
   /// cleanup never reached, unchanged. After a Stop that is more than `documentText`, which
   /// holds only the finished passages, and an export that dropped the visible tail would
@@ -1517,6 +1709,8 @@ final class FileImportCoordinator {
     retainedWordTimings = nil
     retainedWordTimingCoverage = nil
     retainedSegmentTimings = nil
+    retainedTimingSidecar = nil
+    currentImportAttemptID = nil
     speakerStepTask?.cancel()
     // And a run still in flight. Since #2851 nothing runs behind Done, so after Done this
     // is a no-op.
@@ -1887,6 +2081,11 @@ final class FileImportCoordinator {
   /// #3735 §3.10: segment timings from an engine with no word timing, retained and cleared
   /// with the word timings above, for the same reasons.
   private var retainedSegmentTimings: [ASRSegmentTiming]?
+  /// Subtitle timing sidecar captured straight from ASR before History save or speaker work,
+  /// so an open wizard exports subtitles even after raw History save failure and persists
+  /// them on Clean it again retry (#5044).
+  private(set) var retainedTimingSidecar: TranscriptTimingSidecar?
+  private var currentImportAttemptID: UUID?
 
   /// Test-facing: whether a "Try again" still has audio to run against.
   var retainsRetryInputs: Bool { !retainedAnalysisSamples.isEmpty }
@@ -1993,14 +2192,14 @@ final class FileImportCoordinator {
   var turns: [Turn]? {
     _ = speakerFieldsRevision
     guard let historyID else { return nil }
-    return unsavedRestoredTurns ?? currentHistoryRow(historyID)?.turns
+    return unsavedRestoredTurns ?? verifiedHistoryRow(for: historyID)?.turns
   }
 
   /// `speakerId -> display name` for the current document, read fresh alongside `turns`.
   var speakerNames: [String: String] {
     _ = speakerFieldsRevision
     guard let historyID else { return [:] }
-    return currentHistoryRow(historyID)?.speakerNames ?? [:]
+    return verifiedHistoryRow(for: historyID)?.speakerNames ?? [:]
   }
 
   /// One turn's original/cleaned pair, computed once per `turnDiffInput` build. Wrapped in a
@@ -2381,7 +2580,7 @@ final class FileImportCoordinator {
       // second speaker pass.
       let turns =
         pendingSpeakerResult?.turns
-        ?? historyID.flatMap { currentHistoryRow($0)?.turns }
+        ?? historyID.flatMap { verifiedHistoryRow(for: $0)?.turns }
       let cut = FileImportDocumentMath.cleanupPieces(
         turns: turns, rawText: rawTranscript,
         maximumWords: FileImportDocumentMath.partCeiling(configuration))
@@ -2470,6 +2669,11 @@ final class FileImportCoordinator {
         return
       }
       rawTranscript = result.text
+      let attemptID = UUID()
+      currentImportAttemptID = attemptID
+      let durationMs = file.map { Int(($0.seconds * 1000.0).rounded()) }
+      retainedTimingSidecar = TranscriptTimingSidecar.build(
+        from: result, attemptID: attemptID, mediaEndMs: durationMs)
       // ADDED earlier gate (#2809 addendum §3 B4): the speaker step only ever runs on words
       // already durable. `polishAll`'s own gate at its entry stays — it also protects the
       // re-polish path, which never reaches here.
@@ -2839,7 +3043,7 @@ final class FileImportCoordinator {
       emitRenameTelemetry(.failed)
       return RenameFailure(message: RenameFailure.couldNotSaveName, currentName: nil)
     }
-    guard let historyIDForWrite = pressedOn, let current = currentHistoryRow(historyIDForWrite),
+    guard let historyIDForWrite = pressedOn, let current = verifiedHistoryRow(for: historyIDForWrite),
       current.turns != nil, let analysis = current.speakerAnalysis
     else {
       emitRenameTelemetry(.failed)
@@ -3195,6 +3399,8 @@ final class FileImportCoordinator {
     // Built ONCE. Every later write is this row plus what changed, so `createdAt` and the
     // transcription engine describe the recording rather than the moment of the write.
     if originalHistoryRow == nil {
+      let attemptID = currentImportAttemptID ?? UUID()
+      currentImportAttemptID = attemptID
       originalHistoryRow = Transcript(
         text: rawTranscript,
         language: engineReportedLanguage,
@@ -3204,13 +3410,17 @@ final class FileImportCoordinator {
         // #3147 PR3: the original's link, and the attempt this transcription is.
         sourceBookmark: file.sourceBookmark,
         sourceFingerprint: file.sourceFingerprint,
-        importAttemptID: UUID())
+        importAttemptID: attemptID)
     }
     guard let row = originalHistoryRow else { return false }
     guard generationAtStart == generation, !Task.isCancelled else { return nil }
     var failure: String?
     do {
-      try await saveToHistory(row)
+      if let saveWithTiming = saveToHistoryWithTiming {
+        try await saveWithTiming(row, retainedTimingSidecar)
+      } else {
+        try await saveToHistory(row)
+      }
     } catch {
       failure = String(describing: error)
     }

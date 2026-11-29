@@ -15,6 +15,7 @@ import Foundation
 public final class TranscriptStore {
   private let directory: URL
   private let historyChanges: HistorySourceChanges?
+  private let timingReconciliationTask: Task<Bool, Never>
 
   /// Which spools are still on disk, or `nil` when that cannot be determined
   /// (#2186). Injected so the sweep's spool guard is testable and so a test
@@ -33,6 +34,13 @@ public final class TranscriptStore {
       .appendingPathComponent(AppConstants.transcriptsDir, isDirectory: true)
     liveSpoolIDs = Self.spoolIDsFromDisk
     Self.prepareDirectory(at: directory)
+    Self.prepareSharedRootLock(besides: directory)
+    let timingReconciliation = Self.scheduleTimingReconciliation(
+      in: directory, historyChanges: historyChanges)
+    self.timingReconciliationTask = timingReconciliation
+    #if DEBUG
+      timingReconciliationForTesting = Task { _ = await timingReconciliation.value }
+    #endif
     Self.scheduleMigration(in: directory)
     _ = Self.scheduleLeftoverCleanup(besides: directory)
   }
@@ -56,6 +64,12 @@ public final class TranscriptStore {
     // existing pending test already assumes.
     self.liveSpoolIDs = liveSpoolIDs
     Self.prepareDirectory(at: directory)
+    let timingReconciliation = Self.scheduleTimingReconciliation(
+      in: directory, historyChanges: historyChanges)
+    self.timingReconciliationTask = timingReconciliation
+    #if DEBUG
+      timingReconciliationForTesting = Task { _ = await timingReconciliation.value }
+    #endif
     Self.scheduleMigration(in: directory)
     // #4001 H7: off by default, because a test store's parent is the shared temporary folder;
     // a test that wants the start-up cleanup gives its store a private parent and opts in.
@@ -89,9 +103,171 @@ public final class TranscriptStore {
 
     /// See `TranscriptStore.save`.
     package func save(_ transcript: Transcript) throws {
+      _ = try save(transcript, expectedRootIdentity: nil)
+    }
+
+    /// Saves `transcript` directly, or inside the shared transcript-root `flock` lock when
+    /// `expectedRootIdentity` must be verified against concurrent `Delete All` folder replacement
+    /// (returning `false` without touching disk on mismatch) (#5044).
+    private func withWriteLock<T>(
+      shouldContinue: (@Sendable () -> Bool)? = nil,
+      _ body: () throws -> T
+    ) throws -> T {
+      let lockFD: Int32?
+      switch TranscriptStore.acquireDeleteAllLockWithRetry(
+        besides: directory, shouldContinue: shouldContinue)
+      {
+      case .acquired(let fd):
+        lockFD = fd
+      case .contended:
+        throw CocoaError(
+          .fileWriteUnknown,
+          userInfo: [
+            NSFilePathErrorKey: TranscriptStore.sharedRootLockURL(besides: directory).path
+          ])
+      case .unavailable:
+        lockFD = nil
+      }
+      defer {
+        if let lockFD { close(lockFD) }
+      }
+      return try body()
+    }
+
+    private func writeLocked(
+      _ transcript: Transcript,
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?
+    ) throws -> (saved: Bool, versions: [HistoryCatalog.SourceVersion]?) {
+      if let expectedRootIdentity,
+        TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
+      {
+        return (false, nil)
+      }
       historyChanges?.begin()
       defer { historyChanges?.finish(.transcript(transcript.id)) }
-      try TranscriptStore.write(transcript, into: directory)
+      if let expectedRootIdentity {
+        guard
+          try TranscriptStore.writePinned(
+            transcript, into: directory, expectedRootIdentity: expectedRootIdentity)
+        else {
+          return (false, nil)
+        }
+      } else {
+        try TranscriptStore.write(transcript, into: directory)
+      }
+      let versions =
+        transcript.isImported
+        ? (try? TranscriptStore.readRowProof(
+          directory: directory, pendingDirectory: pendingDirectory, id: transcript.id))
+        : nil
+      return (true, versions)
+    }
+
+    package enum RootCheckedSaveOutcome: Sendable {
+      case saved([HistoryCatalog.SourceVersion]?)
+      case staleRoot
+      case lockContended
+    }
+
+    @discardableResult
+    package func save(
+      _ transcript: Transcript,
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?
+    ) throws -> Bool {
+      switch try saveWithProof(transcript, expectedRootIdentity: expectedRootIdentity) {
+      case .saved:
+        return true
+      case .staleRoot:
+        return false
+      case .lockContended:
+        throw CocoaError(
+          .fileWriteUnknown,
+          userInfo: [
+            NSFilePathErrorKey: TranscriptStore.sharedRootLockURL(besides: directory).path
+          ])
+      }
+    }
+
+    package func saveWithProof(
+      _ transcript: Transcript,
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?,
+      allowContendedDirectoryPin: Bool = false
+    ) throws -> RootCheckedSaveOutcome {
+      guard let expectedRootIdentity else {
+        return .saved(try writeLocked(transcript, expectedRootIdentity: nil).versions)
+      }
+      let lockFD: Int32?
+      switch TranscriptStore.acquireDeleteAllLockWithRetry(besides: directory) {
+      case .acquired(let fd):
+        lockFD = fd
+      case .unavailable:
+        lockFD = nil
+      case .contended:
+        guard allowContendedDirectoryPin else { return .lockContended }
+        lockFD = nil
+      }
+      defer {
+        if let lockFD { close(lockFD) }
+      }
+      let (saved, versions) = try writeLocked(
+        transcript, expectedRootIdentity: expectedRootIdentity)
+      return saved ? .saved(versions) : .staleRoot
+    }
+
+    /// Re-reads the permanent row `id` and atomically writes `transform(liveRow)` inside the
+    /// shared transcript-root `flock` lock. Returns `nil` without touching disk when the row is
+    /// missing/unreadable, `expectedRootIdentity` no longer matches (e.g. after `Delete All`),
+    /// or `transform` declines the write (#5044).
+    package func replaceIfUnchanged(
+      id: UUID,
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,
+      canWrite: (@Sendable () -> Bool)? = nil,
+      transform: @Sendable (Transcript) throws -> Transcript?
+    ) throws -> Transcript? {
+      try replaceIfUnchangedWithProof(
+        id: id, expectedRootIdentity: expectedRootIdentity, canWrite: canWrite,
+        transform: transform)?.row
+    }
+
+    package func replaceIfUnchangedWithProof(
+      id: UUID,
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,
+      canWrite: (@Sendable () -> Bool)? = nil,
+      transform: @Sendable (Transcript) throws -> Transcript?
+    ) throws -> (row: Transcript, versions: [HistoryCatalog.SourceVersion]?)? {
+      guard canWrite?() != false else { return nil }
+      do {
+        return try withWriteLock(shouldContinue: canWrite) {
+          if let expectedRootIdentity,
+            TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
+          {
+            return nil
+          }
+          let url = directory.appendingPathComponent("\(id.uuidString).json")
+          var info = stat()
+          guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else {
+            return nil
+          }
+          let data = try Data(contentsOf: url)
+          let liveRow = try JSONDecoder().decode(Transcript.self, from: data)
+          guard liveRow.id == id, let replacement = try transform(liveRow) else {
+            return nil
+          }
+          guard canWrite?() != false else { return nil }
+          historyChanges?.begin()
+          defer { historyChanges?.finish(.transcript(id)) }
+          try TranscriptStore.write(replacement, into: directory)
+          let versions =
+            replacement.isImported
+            ? (try? TranscriptStore.readRowProof(
+              directory: directory, pendingDirectory: pendingDirectory, id: replacement.id))
+            : nil
+          return (replacement, versions)
+        }
+      } catch {
+        if canWrite?() == false { return nil }
+        throw error
+      }
     }
 
     /// See `TranscriptStore.promotePending`: judged at `now`, permanent written first.
@@ -128,9 +304,33 @@ public final class TranscriptStore {
       _ = try remove(id: id)
     }
 
+    private static func rowMayHaveSubtitleTiming(permanentURL: URL, pendingURL: URL) -> Bool {
+      var sawPresentCopy = false
+      for target in [permanentURL, pendingURL] {
+        var info = stat()
+        if lstat(target.path, &info) != 0 {
+          if errno == ENOENT { continue }
+          return true
+        }
+        sawPresentCopy = true
+        guard let data = try? Data(contentsOf: target),
+          let row = try? JSONDecoder().decode(Transcript.self, from: data)
+        else {
+          return true
+        }
+        if row.isImported || row.isMeeting, row.escapeRecoveredAt == nil {
+          return true
+        }
+      }
+      return !sawPresentCopy
+    }
+
     /// `delete(id:)`, also reporting whether either copy was there before it ran (#4075 S1).
     /// False only when both paths were confirmed absent beforehand; a path whose state cannot
     /// be read counts as present, so "nothing to delete" is never a guess.
+    /// Acquires the shared transcript-root lock and uses two-phase timing removal only when the
+    /// row may carry subtitle timing, restoring `.timings/<id>.json` if deleting either row copy
+    /// fails and avoiding `.timings/` scans for plain dictations (#5044).
     package func remove(id: UUID) throws -> Bool {
       historyChanges?.begin()
       defer { historyChanges?.finish(.transcript(id)) }
@@ -140,36 +340,276 @@ public final class TranscriptStore {
         var info = stat()
         return lstat(target.path, &info) == 0 || errno != ENOENT
       }
-      // Attempt BOTH before inspecting either, so one failure cannot leave the
-      // other copy in place.
-      var failures: [Error] = []
-      for target in [url, pendingURL] {
+      let mayHaveTiming = Self.rowMayHaveSubtitleTiming(permanentURL: url, pendingURL: pendingURL)
+
+      let lockFD: Int32?
+      let skipTimingCleanup: Bool
+      if !mayHaveTiming {
+        lockFD = nil
+        skipTimingCleanup = true
+      } else {
+        switch TranscriptStore.acquireDeleteAllLockWithRetry(besides: directory) {
+        case .acquired(let fd):
+          lockFD = fd
+          skipTimingCleanup = false
+        case .contended:
+          throw CocoaError(
+            .fileWriteUnknown,
+            userInfo: [
+              NSFilePathErrorKey: TranscriptStore.sharedRootLockURL(besides: directory).path
+            ])
+        case .unavailable(let err):
+          let hasStagedRows =
+            (try? TranscriptTimingStore.existingStagedRowDeletionURLs(
+              for: id, in: directory, pendingDirectory: pendingDirectory
+            ).isEmpty) != true
+          if TranscriptTimingStore.hasAnyRowTimingFile(for: id, in: directory) || hasStagedRows {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
+          }
+          lockFD = nil
+          skipTimingCleanup = true
+        }
+      }
+      defer {
+        if let lockFD { close(lockFD) }
+      }
+
+      let preExistingStagedRowURLs: [URL] =
+        skipTimingCleanup
+        ? []
+        : try TranscriptTimingStore.existingStagedRowDeletionURLs(
+          for: id, in: directory, pendingDirectory: pendingDirectory)
+      let existedUnderLock =
+        existed || !preExistingStagedRowURLs.isEmpty
+        || [url, pendingURL].contains { target in
+          var info = stat()
+          return lstat(target.path, &info) == 0 || errno != ENOENT
+        }
+
+      let stagedTiming: TranscriptTimingStore.StagedRowTimingRemoval? =
+        skipTimingCleanup
+        ? nil
+        : try TranscriptTimingStore.stageRowTimingForRemoval(for: id, in: directory)
+
+      if let stagedTiming, stagedTiming.hasAnyStagedFiles {
+        // Stage row copies inside `.deleting-rows/<id>/` (falling back to zero-allocation in-place
+        // dot-files inside the existing folder when mkdir fails under ENOSPC/permissions) so we
+        // can restore both row JSON and timing sidecar on commit failure or relaunch (#5044).
+        let rollbackID = UUID().uuidString
+        var movedRowFiles: [(originalURL: URL, stagedURL: URL, isPending: Bool)] = []
+        let stagedRowDirForRollback = try? TranscriptTimingStore.prepareRowDeletionStagingDir(
+          for: id, in: directory)
         do {
-          try FileManager.default.removeItem(at: target)
-        } catch let error as CocoaError where error.code == .fileNoSuchFile {
-          continue
+          let stagedRowURL =
+            stagedRowDirForRollback.map {
+              TranscriptTimingStore.stagedRowDeletionURL(
+                for: id, isPending: false, rollbackID: rollbackID, in: $0)
+            }
+            ?? TranscriptTimingStore.stagedInPlaceRowDeletionURL(
+              for: id, isPending: false, in: directory)
+          let stagedPendingURL =
+            stagedRowDirForRollback.map {
+              TranscriptTimingStore.stagedRowDeletionURL(
+                for: id, isPending: true, rollbackID: rollbackID, in: $0)
+            }
+            ?? TranscriptTimingStore.stagedInPlaceRowDeletionURL(
+              for: id, isPending: true, in: pendingDirectory)
+          let targets: [(originalURL: URL, stagedURL: URL, isPending: Bool)] = [
+            (url, stagedRowURL, false),
+            (pendingURL, stagedPendingURL, true),
+          ]
+          var failures: [Error] = []
+          for pair in targets {
+            var origInfo = stat()
+            if lstat(pair.originalURL.path, &origInfo) == 0 {
+              guard
+                TranscriptTimingStore.checkExtendedAccess(
+                  at: pair.stagedURL.deletingLastPathComponent(),
+                  flags: Int32(_RMFILE_OK | _WRITE_OK | _EXECUTE_OK)),
+                TranscriptTimingStore.checkExtendedAccess(
+                  at: pair.originalURL, flags: Int32(_DELETE_OK))
+              else {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+              }
+            }
+            do {
+              try FileManager.default.moveItem(at: pair.originalURL, to: pair.stagedURL)
+              movedRowFiles.append(pair)
+            } catch let error as CocoaError where error.code == .fileNoSuchFile {
+              continue
+            } catch {
+              failures.append(error)
+            }
+          }
+          for pair in targets {
+            var info = stat()
+            if lstat(pair.originalURL.path, &info) == 0 {
+              throw failures.first ?? CocoaError(.fileWriteUnknown)
+            }
+            if errno != ENOENT {
+              throw failures.first ?? NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
+          }
+          for pair in movedRowFiles {
+            guard
+              TranscriptTimingStore.checkExtendedAccess(
+                at: pair.stagedURL, flags: Int32(_DELETE_OK)),
+              TranscriptTimingStore.checkExtendedAccess(
+                at: pair.stagedURL.deletingLastPathComponent(), flags: Int32(_RMFILE_OK))
+            else {
+              throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+            }
+          }
+          for staleURL in preExistingStagedRowURLs {
+            var staleInfo = stat()
+            if lstat(staleURL.path, &staleInfo) == 0 {
+              guard
+                TranscriptTimingStore.checkExtendedAccess(at: staleURL, flags: Int32(_DELETE_OK)),
+                TranscriptTimingStore.checkExtendedAccess(
+                  at: staleURL.deletingLastPathComponent(), flags: Int32(_RMFILE_OK))
+              else {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+              }
+            } else if errno != ENOENT {
+              throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
+          }
+          try TranscriptTimingStore.commitStagedRowTimingRemoval(stagedTiming)
         } catch {
-          failures.append(error)
+          for pair in movedRowFiles.reversed() {
+            var currentStagedURL = pair.stagedURL
+            let restoringURL =
+              stagedRowDirForRollback.map {
+                TranscriptTimingStore.stagedRowRestorationURL(
+                  for: id, isPending: pair.isPending, rollbackID: rollbackID, in: $0)
+              }
+              ?? TranscriptTimingStore.stagedInPlaceRowRestorationURL(
+                for: id, isPending: pair.isPending,
+                in: pair.stagedURL.deletingLastPathComponent())
+            if Foundation.rename(pair.stagedURL.path, restoringURL.path) == 0 {
+              currentStagedURL = restoringURL
+            }
+            try? FileManager.default.moveItem(at: currentStagedURL, to: pair.originalURL)
+          }
+          if stagedRowDirForRollback != nil {
+            TranscriptTimingStore.cleanupRowDeletionStagingDir(for: id, in: directory)
+          }
+          TranscriptTimingStore.restoreStagedRowTiming(stagedTiming)
+          throw error
         }
+        var cleanupFailures: [Error] = []
+        for stagedCopyURL in movedRowFiles.map(\.stagedURL) + preExistingStagedRowURLs {
+          do {
+            try FileManager.default.removeItem(at: stagedCopyURL)
+          } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            continue
+          } catch {
+            cleanupFailures.append(error)
+          }
+        }
+        var remainingRowFiles: [(originalURL: URL, stagedURL: URL, isPending: Bool)] = []
+        var survivingPreExisting = false
+        var lstatErrno: Int32?
+        for pair in movedRowFiles {
+          var info = stat()
+          if lstat(pair.stagedURL.path, &info) == 0 {
+            remainingRowFiles.append(pair)
+          } else if errno != ENOENT {
+            lstatErrno = lstatErrno ?? errno
+          }
+        }
+        for staleURL in preExistingStagedRowURLs {
+          var info = stat()
+          if lstat(staleURL.path, &info) == 0 {
+            survivingPreExisting = true
+          } else if errno != ENOENT {
+            lstatErrno = lstatErrno ?? errno
+          }
+        }
+        if !remainingRowFiles.isEmpty || survivingPreExisting || lstatErrno != nil {
+          for pair in remainingRowFiles.reversed() {
+            var currentStagedURL = pair.stagedURL
+            let restoringURL =
+              stagedRowDirForRollback.map {
+                TranscriptTimingStore.stagedRowRestorationURL(
+                  for: id, isPending: pair.isPending, rollbackID: rollbackID, in: $0)
+              }
+              ?? TranscriptTimingStore.stagedInPlaceRowRestorationURL(
+                for: id, isPending: pair.isPending,
+                in: pair.stagedURL.deletingLastPathComponent())
+            if Foundation.rename(pair.stagedURL.path, restoringURL.path) == 0 {
+              currentStagedURL = restoringURL
+            }
+            try? FileManager.default.moveItem(at: currentStagedURL, to: pair.originalURL)
+          }
+          if stagedRowDirForRollback != nil {
+            TranscriptTimingStore.cleanupRowDeletionStagingDir(for: id, in: directory)
+          }
+          if let firstFailure = cleanupFailures.first {
+            throw firstFailure
+          }
+          if let lstatErrno {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(lstatErrno))
+          }
+          throw CocoaError(.fileWriteUnknown)
+        }
+        if stagedRowDirForRollback != nil || !preExistingStagedRowURLs.isEmpty {
+          TranscriptTimingStore.cleanupRowDeletionStagingDir(for: id, in: directory)
+        }
+        return existedUnderLock
       }
-      // #4075 S1: only a CONFIRMED absence clears a failure. `fileExists` reads false for a
-      // path it cannot inspect, which is not proof the copy is gone.
-      for target in [url, pendingURL] {
-        var info = stat()
-        if lstat(target.path, &info) == 0 {
-          throw failures.first ?? CocoaError(.fileWriteUnknown)
+
+      do {
+        // Attempt BOTH row paths and any prior staged copies before inspecting any of them,
+        // so one failure cannot leave another copy or `.row-restoring-*` clone behind (#5044).
+        let deleteTargets = [url, pendingURL] + preExistingStagedRowURLs
+        var failures: [Error] = []
+        for target in deleteTargets {
+          do {
+            try FileManager.default.removeItem(at: target)
+          } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            continue
+          } catch {
+            failures.append(error)
+          }
         }
-        if errno != ENOENT {
-          throw failures.first ?? NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        // #4075 S1: only a CONFIRMED absence clears a failure. `fileExists` reads false for a
+        // path it cannot inspect, which is not proof the copy is gone.
+        for target in deleteTargets {
+          var info = stat()
+          if lstat(target.path, &info) == 0 {
+            throw failures.first ?? CocoaError(.fileWriteUnknown)
+          }
+          if errno != ENOENT {
+            throw failures.first ?? NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+          }
         }
+      } catch {
+        if let stagedTiming {
+          TranscriptTimingStore.restoreStagedRowTiming(stagedTiming)
+        }
+        throw error
       }
-      return existed
+
+      if !preExistingStagedRowURLs.isEmpty {
+        TranscriptTimingStore.cleanupRowDeletionStagingDir(for: id, in: directory)
+      }
+      if let stagedTiming {
+        try TranscriptTimingStore.commitStagedRowTimingRemoval(stagedTiming)
+      }
+      return existedUnderLock
     }
   }
 
   /// The operations for this store's folders, for History's storage worker.
   package func operations() -> Operations {
-    Operations(directory: directory, pendingDirectory: pendingDirectory, historyChanges: historyChanges)
+    Operations(
+      directory: directory, pendingDirectory: pendingDirectory, historyChanges: historyChanges)
+  }
+
+  /// Non-main timing sidecar operations bound to this store's `transcripts/` root (#5044).
+  package func timingOperations() -> TranscriptTimingStore.Operations {
+    TranscriptTimingStore.Operations(transcriptDirectory: directory, historyChanges: historyChanges)
   }
 
   /// A writer that saves like `save`, then flushes to stable storage: the file with
@@ -223,18 +663,25 @@ public final class TranscriptStore {
     }
   }
 
-  package func historyRowProofReader() -> @Sendable (UUID) throws -> [HistoryCatalog.SourceVersion] {
+  private nonisolated static func readRowProof(
+    directory: URL, pendingDirectory: URL, id: UUID
+  ) throws -> [HistoryCatalog.SourceVersion] {
+    var info = stat()
+    guard lstat(directory.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
+      throw CocoaError(.fileReadUnknown)
+    }
+    let name = "\(id.uuidString).json"
+    return try [directory, pendingDirectory].map {
+      try HistoryCatalog.SourceVersion.read($0.appendingPathComponent(name))
+    }
+  }
+
+  package func historyRowProofReader() -> @Sendable (UUID) throws -> [HistoryCatalog.SourceVersion]
+  {
     let directory = directory
     let pending = pendingDirectory
     return { id in
-      var info = stat()
-      guard lstat(directory.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
-        throw CocoaError(.fileReadUnknown)
-      }
-      let name = "\(id.uuidString).json"
-      return try [directory, pending].map {
-        try HistoryCatalog.SourceVersion.read($0.appendingPathComponent(name))
-      }
+      try Self.readRowProof(directory: directory, pendingDirectory: pending, id: id)
     }
   }
 
@@ -242,7 +689,8 @@ public final class TranscriptStore {
   /// caller runs it off the main actor. Nil when no file has that id; throws when the file is
   /// there but cannot be read or decoded.
   package func historyCatalogSources(meetings: MeetingStore) -> HistoryCatalogSources {
-    HistoryCatalogSources(transcriptDirectory: directory, readTranscript: rowReader(), meetings: meetings)
+    HistoryCatalogSources(
+      transcriptDirectory: directory, readTranscript: rowReader(), meetings: meetings)
   }
 
   public func rowReader() -> @Sendable (UUID) throws -> Transcript? {
@@ -809,7 +1257,8 @@ public final class TranscriptStore {
         at: directory, includingPropertiesForKeys: nil)
     else { return nil }
     var readFailed = false
-    let candidates = try files
+    let candidates =
+      try files
       .filter { $0.pathExtension == "json" }
       .map { url -> PendingCandidate in
         try checkCancellation()
@@ -865,8 +1314,10 @@ public final class TranscriptStore {
   /// A read-only ID lookup using the same admission and identity policy as the pending list.
   nonisolated static func historyPendingRow(at url: URL, now: Date) throws -> Transcript? {
     let data = try Data(contentsOf: url)
-    return decodeCandidate(data: data, at: url, now: now, retention: AppConstants.pendingTranscriptRetention)
-      .liveTranscript
+    return decodeCandidate(
+      data: data, at: url, now: now, retention: AppConstants.pendingTranscriptRetention
+    )
+    .liveTranscript
   }
 
   private nonisolated static func decodeCandidate(
@@ -900,6 +1351,60 @@ public final class TranscriptStore {
     case .live: return .live(url: url, transcript: transcript)
     case .expired: return .expired(url: url, transcript: transcript)
     }
+  }
+
+  /// Atomically writes `transcript` inside an open FD for `directory` verified to match
+  /// `expectedRootIdentity`, unlinking from the old directory if `Delete All` replaces the path
+  /// mid-write (#5044).
+  private nonisolated static func writePinned(
+    _ transcript: Transcript,
+    into directory: URL,
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity
+  ) throws -> Bool {
+    let data = try JSONEncoder().encode(transcript)
+    let dirFD = Darwin.open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+    guard dirFD >= 0 else {
+      if errno == ENOENT { return false }
+      throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+    }
+    defer { Darwin.close(dirFD) }
+    guard TranscriptTimingStore.directoryIdentity(ofFD: dirFD) == expectedRootIdentity else {
+      return false
+    }
+    let tmpName = ".\(transcript.id.uuidString).\(UUID().uuidString).tmp"
+    let finalName = "\(transcript.id.uuidString).json"
+    let tmpFD = openat(dirFD, tmpName, O_CREAT | O_WRONLY | O_EXCL | O_CLOEXEC, 0o600)
+    guard tmpFD >= 0 else {
+      if errno == ENOENT,
+        TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
+      {
+        return false
+      }
+      throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+    }
+    do {
+      let fh = FileHandle(fileDescriptor: tmpFD, closeOnDealloc: true)
+      try fh.write(contentsOf: data)
+      try fh.close()
+      guard renameat(dirFD, tmpName, dirFD, finalName) == 0 else {
+        let code = errno
+        _ = unlinkat(dirFD, tmpName, 0)
+        if code == ENOENT,
+          TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
+        {
+          return false
+        }
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+      }
+    } catch {
+      _ = unlinkat(dirFD, tmpName, 0)
+      throw error
+    }
+    if TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity {
+      _ = unlinkat(dirFD, finalName, 0)
+      return false
+    }
+    return true
   }
 
   /// Shared 0600 temp-then-rename write used by `save` and `savePending`.
@@ -949,6 +1454,73 @@ public final class TranscriptStore {
     if fsync(fd) != 0 { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
   }
 
+  /// Exposes directory fsync to `TranscriptTimingStore` so `.timings/` and `transcripts/`
+  /// share the exact same durability barrier (#5044).
+  package nonisolated static func syncFolder(_ directory: URL) throws {
+    try syncDirectory(directory)
+  }
+
+  private struct DeleteAllNamespace {
+    let parent: URL
+    let lockURL: URL
+    let handoffPrefix: String
+    let deletingPrefix: String
+  }
+
+  /// Derives the lock file and temporary Delete All folder prefixes for `directory`: preserves the
+  /// canonical names for `transcripts` while keeping sibling test/auxiliary stores under one
+  /// parent strictly isolated under their own lock and handoff/deleting prefixes (#4075 G1, #5044).
+  private nonisolated static func deleteAllNamespace(besides directory: URL) -> DeleteAllNamespace {
+    let standardized = directory.standardizedFileURL
+    let parent = standardized.deletingLastPathComponent()
+    let folderName = standardized.lastPathComponent
+    if folderName.isEmpty || folderName == "/" || folderName == "." || folderName == ".."
+      || folderName == AppConstants.transcriptsDir
+    {
+      return DeleteAllNamespace(
+        parent: parent,
+        lockURL: parent.appendingPathComponent(AppConstants.transcriptsDeleteAllLockName),
+        handoffPrefix: AppConstants.transcriptsHandoffPrefix,
+        deletingPrefix: AppConstants.transcriptsDeletingPrefix)
+    }
+    let folderDigest = MeetingDocumentHash.sha256(folderName).prefix(16)
+    let canonicalPath = parent.resolvingSymlinksInPath()
+      .appendingPathComponent(folderName).path
+    let lockDigest = MeetingDocumentHash.sha256(canonicalPath).prefix(16)
+    return DeleteAllNamespace(
+      parent: parent,
+      lockURL: FileManager.default.temporaryDirectory.appendingPathComponent(
+        ".transcripts-delete-all-\(lockDigest).lock"),
+      handoffPrefix: ".transcripts-handoff-\(folderDigest)-",
+      deletingPrefix: ".transcripts-deleting-\(folderDigest)-")
+  }
+
+  /// Lock file URL for `directory` (#4075 G1, #5044).
+  package nonisolated static func sharedRootLockURL(besides directory: URL) -> URL {
+    deleteAllNamespace(besides: directory).lockURL
+  }
+
+  /// Executes `body` under the shared transcript-root `flock` lock (#4075 G1, #5044).
+  package nonisolated static func withSharedRootLock<T>(
+    besides directory: URL,
+    retryOnContention: Bool = false,
+    shouldContinue: (@Sendable () -> Bool)? = nil,
+    _ body: () throws -> T
+  ) throws -> T {
+    let lockURL = sharedRootLockURL(besides: directory)
+    let result =
+      retryOnContention
+      ? acquireDeleteAllLockWithRetry(besides: directory, shouldContinue: shouldContinue)
+      : acquireDeleteAllLock(besides: directory)
+    guard case .acquired(let lock) = result else {
+      throw CocoaError(
+        .fileWriteUnknown,
+        userInfo: [NSFilePathErrorKey: lockURL.path])
+    }
+    defer { close(lock) }
+    return try body()
+  }
+
   /// Create the directory at 0700, optionally drop a `.metadata_never_index`
   /// Spotlight marker, and re-enforce permissions on every call. Soft-fails on
   /// any filesystem operation — better to lose a privacy guarantee than crash.
@@ -980,8 +1552,10 @@ public final class TranscriptStore {
   private static func scheduleMigration(in directory: URL) {
     Task.detached(priority: .utility) {
       let fm = FileManager.default
-      guard let entries = try? fm.contentsOfDirectory(
-        at: directory, includingPropertiesForKeys: nil) else { return }
+      guard
+        let entries = try? fm.contentsOfDirectory(
+          at: directory, includingPropertiesForKeys: nil)
+      else { return }
       for entry in entries where entry.pathExtension == "json" {
         var info = stat()
         // Most launches have nothing to migrate. Avoid rewriting the metadata of
@@ -1283,22 +1857,21 @@ public final class TranscriptStore {
     historyChanges?.begin()
     defer { historyChanges?.finish(.all) }
     guard FileManager.default.fileExists(atPath: directory.path) else { return }
-    let parent = directory.deletingLastPathComponent()
+    let namespace = Self.deleteAllNamespace(besides: directory)
     let id = UUID().uuidString
-    let handoff = parent.appendingPathComponent(
-      AppConstants.transcriptsHandoffPrefix + id, isDirectory: true)
-    let deleting = parent.appendingPathComponent(
-      AppConstants.transcriptsDeletingPrefix + id, isDirectory: true)
+    let handoff = namespace.parent.appendingPathComponent(
+      namespace.handoffPrefix + id, isDirectory: true)
+    let deleting = namespace.parent.appendingPathComponent(
+      namespace.deletingPrefix + id, isDirectory: true)
     // Held from before the handoff exists until this returns, so start-up cleanup in a
     // cooperating app copy never finishes a handoff this Delete All is still using. Refuse
     // contention before changing folders; waiting for another process here would block the
     // main actor.
-    guard let lock = Self.takeDeleteAllLock(in: parent) else {
+    guard let lock = Self.takeDeleteAllLock(besides: directory) else {
       throw CocoaError(
         .fileWriteUnknown,
         userInfo: [
-          NSFilePathErrorKey:
-            parent.appendingPathComponent(AppConstants.transcriptsDeleteAllLockName).path
+          NSFilePathErrorKey: namespace.lockURL.path
         ])
     }
     defer { close(lock) }
@@ -1352,6 +1925,9 @@ public final class TranscriptStore {
     var permanentFileWillReadForTesting: (@Sendable () -> Void)?
     /// The start-up cleanup a store made with `cleansLeftovers` scheduled.
     private(set) var leftoverCleanupForTesting: Task<Void, Never>?
+    /// The off-main start-up staged timing removal reconciliation task (#5044).
+    // periphery:ignore - test seam
+    private(set) var timingReconciliationForTesting: Task<Void, Never>?
   #endif
 
   private func injectFault(_ step: DeleteAllStep) throws {
@@ -1401,6 +1977,29 @@ public final class TranscriptStore {
     rmdir(directory.path)
   }
 
+  /// Waits for the store's initial off-main staged timing reconciliation to complete (#5044).
+  package func waitForTimingReconciliation() async -> Bool {
+    await timingReconciliationTask.value
+  }
+
+  private nonisolated static func scheduleTimingReconciliation(
+    in directory: URL, historyChanges: HistorySourceChanges?
+  ) -> Task<Bool, Never> {
+    Task.detached(priority: .utility) {
+      for attempt in 0..<10 {
+        if TranscriptTimingStore.reconcileStagedRemovals(
+          in: directory, historyChanges: historyChanges)
+        {
+          return true
+        }
+        if attempt < 9 {
+          try? await Task.sleep(for: .milliseconds(25))
+        }
+      }
+      return false
+    }
+  }
+
   /// Removes a folder Delete All cleared for removal. A failure is logged; the next start tries
   /// again, because the folder keeps its deleting name.
   private nonisolated static func removeRetired(_ folder: URL) async {
@@ -1413,18 +2012,98 @@ public final class TranscriptStore {
     }
   }
 
+  private enum DeleteAllLockResult {
+    case acquired(Int32)
+    case contended
+    case unavailable(Int32)
+  }
+
+  /// Best-effort creation of the shared root lock file during store setup so an existing user
+  /// install has the 0-byte lock file in place before storage pressure (#5044).
+  private nonisolated static func prepareSharedRootLock(besides directory: URL) {
+    let path = sharedRootLockURL(besides: directory).path
+    let fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+    if fd >= 0 { close(fd) }
+  }
+
+  /// Acquires the shared Delete All lock without waiting, distinguishing `flock` contention from
+  /// `open`/creation failures (#4075 G1, #5044).
+  private nonisolated static func acquireDeleteAllLock(besides directory: URL)
+    -> DeleteAllLockResult
+  {
+    let path = sharedRootLockURL(besides: directory).path
+    let fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+    guard fd >= 0 else { return .unavailable(errno) }
+    guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+      let err = errno
+      close(fd)
+      return (err == EWOULDBLOCK || err == EAGAIN) ? .contended : .unavailable(err)
+    }
+    return .acquired(fd)
+  }
+
+  #if DEBUG
+    private nonisolated static let deleteAllLockContentionHooks = DeleteAllLockContentionHooks()
+
+    private final class DeleteAllLockContentionHooks: @unchecked Sendable {
+      private let lock = NSLock()
+      private var hooks: [String: @Sendable () -> Void] = [:]
+
+      func set(_ hook: (@Sendable () -> Void)?, forPath path: String) {
+        lock.lock()
+        hooks[path] = hook
+        lock.unlock()
+      }
+
+      func take(forPath path: String) -> (@Sendable () -> Void)? {
+        lock.lock()
+        let hook = hooks.removeValue(forKey: path)
+        lock.unlock()
+        return hook
+      }
+    }
+
+    package nonisolated static func setDeleteAllLockContentionHookForTesting(
+      besides directory: URL,
+      _ hook: (@Sendable () -> Void)?
+    ) {
+      let key = sharedRootLockURL(besides: directory).standardizedFileURL.path
+      deleteAllLockContentionHooks.set(hook, forPath: key)
+    }
+  #endif
+
+  /// Retries brief `flock` contention off the main thread so concurrent timing writes do not
+  /// spuriously fail single-row imported/meeting deletion (#5044).
+  private nonisolated static func acquireDeleteAllLockWithRetry(
+    besides directory: URL,
+    shouldContinue: (@Sendable () -> Bool)? = nil
+  ) -> DeleteAllLockResult {
+    let maxAttempts = Thread.isMainThread ? 1 : 25
+    guard shouldContinue?() != false else { return .contended }
+    var result = acquireDeleteAllLock(besides: directory)
+    var attempt = 1
+    #if DEBUG
+      if case .contended = result, attempt < maxAttempts {
+        let key = sharedRootLockURL(besides: directory).standardizedFileURL.path
+        deleteAllLockContentionHooks.take(forPath: key)?()
+      }
+    #endif
+    while case .contended = result, attempt < maxAttempts {
+      guard shouldContinue?() != false else { return .contended }
+      usleep(10_000)
+      guard shouldContinue?() != false else { return .contended }
+      result = acquireDeleteAllLock(besides: directory)
+      attempt += 1
+    }
+    return result
+  }
+
   /// Takes the shared Delete All lock without waiting (#4075 G1).
   /// Cooperating app copies and independent opens in this process exclude each other.
   /// Returns nil on contention or any open/locking failure. The caller closes a successful
   /// descriptor. Older app copies that do not acquire this lock are not protected.
-  private nonisolated static func takeDeleteAllLock(in parent: URL) -> Int32? {
-    let path = parent.appendingPathComponent(AppConstants.transcriptsDeleteAllLockName).path
-    let fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
-    guard fd >= 0 else { return nil }
-    guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-      close(fd)
-      return nil
-    }
+  private nonisolated static func takeDeleteAllLock(besides directory: URL) -> Int32? {
+    guard case .acquired(let fd) = acquireDeleteAllLock(besides: directory) else { return nil }
     return fd
   }
 
@@ -1438,11 +2117,11 @@ public final class TranscriptStore {
   private nonisolated static func scheduleLeftoverCleanup(besides directory: URL) -> Task<
     Void, Never
   > {
-    let parent = directory.deletingLastPathComponent()
+    let namespace = deleteAllNamespace(besides: directory)
     return Task.detached(priority: .utility) {
       let names: [String]
       do {
-        names = try FileManager.default.contentsOfDirectory(atPath: parent.path)
+        names = try FileManager.default.contentsOfDirectory(atPath: namespace.parent.path)
       } catch {
         await AppLogger.shared.log(
           "Could not look for folders left by Delete All: \(error)",
@@ -1450,13 +2129,13 @@ public final class TranscriptStore {
         return
       }
       for name in names {
-        let url = parent.appendingPathComponent(name, isDirectory: true)
-        if let id = reservedID(name, prefix: AppConstants.transcriptsHandoffPrefix),
+        let url = namespace.parent.appendingPathComponent(name, isDirectory: true)
+        if let id = reservedID(name, prefix: namespace.handoffPrefix),
           isRealFolder(url)
         {
-          let deleting = parent.appendingPathComponent(
-            AppConstants.transcriptsDeletingPrefix + id.uuidString, isDirectory: true)
-          guard let cleared = await clearForRemoval(url, to: deleting, parent: parent) else {
+          let deleting = namespace.parent.appendingPathComponent(
+            namespace.deletingPrefix + id.uuidString, isDirectory: true)
+          guard let cleared = await clearForRemoval(url, to: deleting, besides: directory) else {
             continue
           }
           await AppLogger.shared.log(
@@ -1465,7 +2144,7 @@ public final class TranscriptStore {
           await removeRetired(cleared)
           continue
         }
-        guard reservedID(name, prefix: AppConstants.transcriptsDeletingPrefix) != nil,
+        guard reservedID(name, prefix: namespace.deletingPrefix) != nil,
           isRealFolder(url)
         else { continue }
         await removeRetired(url)
@@ -1476,10 +2155,12 @@ public final class TranscriptStore {
   /// Renames a leftover handoff while holding the shared Delete All lock, excluding
   /// cooperating app copies. Returns nil when lock acquisition or the rename fails;
   /// the handoff then waits for the next start.
-  private nonisolated static func clearForRemoval(_ handoff: URL, to deleting: URL, parent: URL)
+  private nonisolated static func clearForRemoval(
+    _ handoff: URL, to deleting: URL, besides directory: URL
+  )
     async -> URL?
   {
-    guard let lock = takeDeleteAllLock(in: parent) else {
+    guard let lock = takeDeleteAllLock(besides: directory) else {
       await AppLogger.shared.log(
         "Left \(handoff.lastPathComponent) for the next start: Delete All lock unavailable",
         level: .info, category: "TranscriptStore")

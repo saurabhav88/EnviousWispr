@@ -2857,6 +2857,9 @@ package final class WisprBootstrapper {
       saveToHistory: { [transcriptCoordinator] transcript in
         try await transcriptCoordinator.saveAndShow(transcript)
       },
+      saveToHistoryWithTiming: { [transcriptCoordinator] transcript, timingSidecar in
+        try await transcriptCoordinator.saveAndShow(transcript, timingSidecar: timingSidecar)
+      },
       // The cleaned write, which may only update a row that is still there. History is
       // reachable throughout a cleanup, so a deletion between the two writes has to stand.
       updateHistoryRow: { [transcriptCoordinator] transcript in
