@@ -405,11 +405,23 @@ struct PolishSetupMonitorTests {
     #expect(monitor.cardTicket() != nil, "a ticket from before the reset spent the card")
   }
 
-  @Test("Apple Intelligence unavailable warns in Settings but never gets a dictation card")
-  func appleNeverGetsACard() {
+  private static let appleConfig = PolishSetupConfiguration(
+    provider: .appleIntelligence, model: "apple", credentialRevision: nil)
+
+  private static func appleOutcome(
+    _ monitor: PolishSetupMonitor, id: String, evidence: PolishSetupEvidence,
+    tag: PolishSetupProblemTag?
+  ) -> PolishTakeOutcome {
+    PolishTakeOutcome(
+      takeID: id, context: monitor.freezeTakeContext(),
+      result: evidence == .appleModelNotReady ? .failed : .skippedSilently,
+      evidence: evidence, setupProblem: tag, observedAt: .now)
+  }
+
+  @Test("#1454: Apple Intelligence unavailable gets a dictation card once per episode")
+  func appleCardEligibility() throws {
     let world = World()
-    world.configuration = PolishSetupConfiguration(
-      provider: .appleIntelligence, model: "apple", credentialRevision: nil)
+    world.configuration = Self.appleConfig
     world.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.unsupportedOS])
     let monitor = Self.monitor(world)
     monitor.start()
@@ -418,7 +430,78 @@ struct PolishSetupMonitorTests {
     for surface in [PolishSetupSurface.leaveDialog, .banner, .menu, .sidebarTag] {
       #expect(monitor.shows(surface), "\(surface)")
     }
+    let ticket = try #require(monitor.cardTicket())
+    #expect(monitor.cardStillApplies(ticket))
+    #expect(monitor.cardPresented(ticket))
+    // One card per episode.
     #expect(monitor.cardTicket() == nil)
+    // A repair ends the episode; a new problem is a new episode with a new ticket.
+    world.facts = Self.facts(appleStatus: .available)
+    monitor.configurationOrEligibilityChanged()
+    #expect(monitor.eligibleProblem == nil)
+    world.facts = Self.facts(
+      appleStatus: .unavailable, appleFailureReasons: [.appleIntelligenceDisabled])
+    monitor.configurationOrEligibilityChanged()
+    #expect(monitor.cardTicket() != nil)
+  }
+
+  @Test("#1454: Apple model not ready gets a card but never a banner, menu line or sidebar tag")
+  func appleModelNotReadyIsCardOnly() throws {
+    let world = World()
+    world.configuration = Self.appleConfig
+    world.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.modelNotReady])
+    let monitor = Self.monitor(world)
+    monitor.start()
+    defer { monitor.stop() }
+    #expect(monitor.eligibleProblem == .appleModelNotReady)
+    #expect(monitor.cardTicket() != nil)
+    #expect(monitor.shows(.card))
+    for surface in [PolishSetupSurface.banner, .menu, .sidebarTag] {
+      #expect(monitor.shows(surface) == false, "\(surface)")
+    }
+  }
+
+  @Test("#1454: an Apple miss is confirmed only by the matching stored report; else appleMissed")
+  func appleMissConfirmationAndRecheck() {
+    let world = World()
+    world.configuration = Self.appleConfig
+    world.facts = Self.facts(appleStatus: .available)
+    var missed = 0
+    let monitor = PolishSetupMonitor(readInputs: { world.inputs }, appleMissed: { missed += 1 })
+    world.onTransition = { [weak monitor] in monitor?.configurationOrEligibilityChanged() }
+    monitor.start()
+    defer { monitor.stop() }
+
+    // Report says available: nothing confirms the miss, so the recheck is requested.
+    let take = monitor.freezeTakeContext()
+    #expect(monitor.confirmedSetupProblem(.appleUnavailable, for: take) == nil)
+    monitor.ingest(Self.appleOutcome(monitor, id: "m1", evidence: .appleUnavailable, tag: nil))
+    #expect(missed == 1)
+
+    // A mismatching report (not ready, evidence unavailable) does not confirm either.
+    world.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.modelNotReady])
+    monitor.configurationOrEligibilityChanged()
+    #expect(monitor.confirmedSetupProblem(.appleUnavailable, for: monitor.freezeTakeContext()) == nil)
+    #expect(
+      monitor.confirmedSetupProblem(.appleModelNotReady, for: monitor.freezeTakeContext())
+        == .appleModelNotReady)
+    monitor.ingest(Self.appleOutcome(monitor, id: "m2", evidence: .appleUnavailable, tag: nil))
+    #expect(missed == 2)
+
+    // A matching report confirms: no recheck.
+    world.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.unsupportedOS])
+    monitor.configurationOrEligibilityChanged()
+    let confirmed = monitor.confirmedSetupProblem(
+      .appleUnavailable, for: monitor.freezeTakeContext())
+    #expect(confirmed == .appleUnavailable)
+    monitor.ingest(
+      Self.appleOutcome(monitor, id: "m3", evidence: .appleUnavailable, tag: confirmed))
+    #expect(missed == 2)
+
+    // Another provider's take with Apple evidence never confirms for it.
+    world.configuration = Self.ollama
+    monitor.configurationOrEligibilityChanged()
+    #expect(monitor.confirmedSetupProblem(.appleUnavailable, for: monitor.freezeTakeContext()) == nil)
   }
 
   @Test("activation asks for one off-page Ollama refresh only when it can matter")

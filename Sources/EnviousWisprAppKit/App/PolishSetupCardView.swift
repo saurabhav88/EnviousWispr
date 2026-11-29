@@ -20,9 +20,53 @@ struct PolishSetupCardModel: Hashable, Sendable {
   /// The button that closes the card.
   let dismissLabel: String
   let variant: NoticeVariant?
+  /// #1454: an optional quieter button above the dismiss button (Apple Intelligence on macOS 26:
+  /// "Pick another model" beside the primary "Open System Settings"); nil draws none.
+  let secondaryLabel: String?
 
-  init(problem: PolishSetupProblem, egOneSize: EGOneSize? = nil) {
-    if case .localEngineStoppedOutside(_, let stop) = problem {
+  /// `osMajor` is the displaying Mac's macOS major version; tests inject it (#1454).
+  init(
+    problem: PolishSetupProblem, egOneSize: EGOneSize? = nil,
+    osMajor: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+  ) {
+    if problem.appleCardTag != nil {
+      // #1454: words and buttons by reason. The stored report describes the LAST CHECK, so the
+      // switched-off line says so. macOS 27 has no master switch: never "turn it on" there.
+      let copy = PolishSetupLeaveDialogContent.Copy.self
+      let disabled = problem == .appleUnavailable(.appleIntelligenceDisabled)
+      let canEnable = disabled && osMajor == 26
+      let title: String
+      let line: String
+      if disabled {
+        title = AppleIntelligenceSetupCopy.forOSMajorVersion(osMajor).title
+      } else if problem == .appleUnavailable(.unsupportedOS) {
+        title = PolishSetupSurfaceCopy.appleNeedsNewerMacTitle
+      } else {
+        title = PolishSetupSurfaceCopy.shortReason(problem)
+      }
+      if canEnable {
+        line = String(
+          localized:
+            "At the last check, Apple Intelligence was turned off. Turn it on in System Settings, or pick another model.",
+          comment:
+            "Card after a dictation on macOS 26: Apple Intelligence was turned off at the last availability check. Apple Intelligence and System Settings are product names.")
+      } else if problem == .appleModelNotReady {
+        line = String(
+          localized: "It may still be getting ready. You can pick another model.",
+          comment:
+            "Card after a dictation: Apple Intelligence's model is not ready yet. Apple Intelligence is a product name.")
+      } else {
+        line = String(
+          localized: "Pick another model to keep using AI polish.",
+          comment:
+            "Card after a dictation: Apple Intelligence cannot polish on this Mac, so suggest picking another model.")
+      }
+      self.init(
+        title: title, line: line,
+        primaryLabel: canEnable ? copy.openSystemSettings : copy.pickAnother,
+        dismissLabel: PolishSetupSurfaceCopy.cardNotNow, variant: nil,
+        secondaryLabel: canEnable ? copy.pickAnother : nil)
+    } else if case .localEngineStoppedOutside(_, let stop) = problem {
       self.init(outsideStop: stop, variant: .first)
     } else if case .cloudNoModel(let provider) = problem {
       // #4353 D4: the title says what to do; the line is the dictation's own outcome.
@@ -68,13 +112,14 @@ struct PolishSetupCardModel: Hashable, Sendable {
 
   private init(
     title: String, line: String, primaryLabel: String?, dismissLabel: String,
-    variant: NoticeVariant?
+    variant: NoticeVariant?, secondaryLabel: String? = nil
   ) {
     self.title = title
     self.line = line
     self.primaryLabel = primaryLabel
     self.dismissLabel = dismissLabel
     self.variant = variant
+    self.secondaryLabel = secondaryLabel
   }
 
   /// The same sentence the dictation's own notice uses (`DictationNarrator`).
@@ -97,12 +142,24 @@ struct PolishSetupCardView: View {
   let model: PolishSetupCardModel
   let onFinishSetup: () -> Void
   let onNotNow: () -> Void
+  /// #1454: the secondary button's action ("Pick another model"); unused without a secondary.
+  var onChooseModel: () -> Void = {}
+
+  /// The secondary action (id 2) sits above the dismiss action (id 1).
+  private var secondaryActions: [PolishSetupCardChrome.Action] {
+    var actions: [PolishSetupCardChrome.Action] = []
+    if let label = model.secondaryLabel {
+      actions.append(.init(id: 2, title: label, perform: onChooseModel))
+    }
+    actions.append(.init(id: 1, title: model.dismissLabel, perform: onNotNow))
+    return actions
+  }
 
   var body: some View {
     PolishSetupCardChrome(
       title: model.title, line: model.line,
       primary: model.primaryLabel.map { .init(id: 0, title: $0, perform: onFinishSetup) },
-      secondary: [.init(id: 1, title: model.dismissLabel, perform: onNotNow)])
+      secondary: secondaryActions)
   }
 }
 

@@ -118,6 +118,14 @@ enum PolishSetupSurfaceCopy {
     )
   }
 
+  /// #1454: the card's title when Apple Intelligence cannot run because macOS is older than 26.
+  static var appleNeedsNewerMacTitle: String {
+    String(
+      localized: "Apple Intelligence needs macOS 26 or later",
+      comment:
+        "Card after a dictation on older macOS: title. Apple Intelligence is a product name; macOS is the system name.")
+  }
+
   static var cardNotNow: String {
     String(
       localized: "Not now",

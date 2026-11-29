@@ -323,6 +323,20 @@
         ]
       }
       var rows = samples.map { (id: $0.0, problem: $0.1, model: PolishSetupCardModel(problem: $0.1)) }
+      // #1454: the switched-off Apple card reads differently on macOS 26 (the master switch:
+      // System Settings plus Pick another model) and 27 (Pick another model only). Both rows are
+      // pinned to their OS, so the preview never depends on the Mac that draws it.
+      rows = rows.map { row in
+        guard row.id == "appleDisabled" else { return row }
+        return (id: row.id, problem: row.problem,
+          model: PolishSetupCardModel(problem: row.problem, osMajor: 26))
+      }
+      rows.append(
+        (
+          id: "appleDisabled.macOS27", problem: .appleUnavailable(.appleIntelligenceDisabled),
+          model: PolishSetupCardModel(
+            problem: .appleUnavailable(.appleIntelligenceDisabled), osMajor: 27)
+        ))
       // #3988: the repeat notice names the engine, so engine and memory level each change its
       // text: four sentences, each with Choose engine and OK.
       for provider in [LLMProvider.egOne, .s1Mini] {
@@ -452,7 +466,10 @@
             .polishSetupCard(
               model: sample.model,
               onFinishSetup: { note("\(sample.model.primaryLabel ?? "") pressed (preview only)") },
-              onNotNow: { note("\(sample.model.dismissLabel) pressed (preview only)") })
+              onNotNow: { note("\(sample.model.dismissLabel) pressed (preview only)") },
+              onChooseModel: {
+                note("\(sample.model.secondaryLabel ?? "") pressed (preview only)")
+              })
           })
       }
       rows.append(

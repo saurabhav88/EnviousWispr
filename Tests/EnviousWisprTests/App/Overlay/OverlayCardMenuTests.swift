@@ -56,6 +56,24 @@ struct OverlayCardMenuTests {
       ])
   }
 
+  @Test("#1454: a secondary button is listed in the menu before the dismiss choice")
+  func secondaryChoiceIsListed() throws {
+    let model = PolishSetupCardModel(
+      problem: .appleUnavailable(.appleIntelligenceDisabled), osMajor: 26)
+    let menu = try #require(OverlayCardMenu.make(from: Self.definition(.polishSetupCard(model))))
+    #expect(
+      menu.choices == [
+        .init(title: try #require(model.primaryLabel), action: .finishPolishSetup),
+        .init(title: try #require(model.secondaryLabel), action: .choosePolishSetupModel),
+        .init(title: model.dismissLabel, action: .dismissPolishSetup),
+      ])
+    let plain = PolishSetupCardModel(
+      problem: .appleUnavailable(.appleIntelligenceDisabled), osMajor: 27)
+    let plainMenu = try #require(
+      OverlayCardMenu.make(from: Self.definition(.polishSetupCard(plain))))
+    #expect(plainMenu.choices.map(\.action) == [.finishPolishSetup, .dismissPolishSetup])
+  }
+
   @Test("a card with no primary button offers only its dismiss choice")
   func cardWithoutPrimary() throws {
     let stop = OutsideStopContext(provider: .egOne, generation: 1, memoryPressure: .warning)

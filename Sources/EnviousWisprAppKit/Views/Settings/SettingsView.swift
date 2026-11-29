@@ -471,9 +471,7 @@ struct UnifiedWindowView: View {
     case .stay:
       break
     case .openSystemSettings:
-      if let url = URL(string: AppleIntelligenceSettings.systemSettingsURL) {
-        NSWorkspace.shared.open(url)
-      }
+      AppleIntelligenceSettings.openSystemSettings()
     case .navigate(let intent):
       leave(to: intent)
     case .restoreProvider(let provider, let intent):

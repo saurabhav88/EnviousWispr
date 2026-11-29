@@ -295,10 +295,9 @@ struct PolishSetupEpisodes: Equatable {
       // Informational problems still get their OK-only notice on leaving.
       return !episode.acknowledged.contains(.leaveDialog)
     case .card:
-      // Apple Intelligence unavailable never gets a dictation card: its pipeline skip stays
-      // silent (plan §14 Q1); the Settings-side surfaces still tell the person.
-      return problem.isActionable
-        && episode.configuration.provider != .appleIntelligence
+      // #1454: Apple Intelligence problems get a dictation card too (including not-ready, which
+      // stays off the banner, menu and sidebar); `isEligibleForDictationCard` is the one rule.
+      return problem.isEligibleForDictationCard
         && !episode.cardSpent
         && !episode.acknowledged.contains(.card)
     case .banner:
@@ -343,8 +342,7 @@ struct PolishSetupEpisodes: Equatable {
     // and its memory stay.
     return ticket.generation == generation
       && episode.token == ticket.episode
-      && episode.configuration.provider != .appleIntelligence
-      && problem.isActionable
+      && problem.isEligibleForDictationCard
   }
 }
 
@@ -364,6 +362,9 @@ final class PolishSetupMonitor {
   /// Told of every accepted take Apple Intelligence polished (#3897), with no readiness filter:
   /// `AIAvailabilityCoordinator` decides whether its stored report needs a re-check.
   @ObservationIgnored private let appleRefresh: (@MainActor () -> Void)?
+  /// #1454: told of every accepted Apple Intelligence take that missed polish with evidence the
+  /// stored report did not confirm, so `AIAvailabilityCoordinator` can re-check it (`missed_take`).
+  @ObservationIgnored private let appleMissed: (@MainActor () -> Void)?
   /// Where `polish_setup.prompt` rows go. Production sends them; tests collect them.
   @ObservationIgnored private let reportPrompt: @MainActor (PolishSetupPromptEvent) -> Void
   @ObservationIgnored private let recordCloudKeyOutcome:
@@ -421,6 +422,7 @@ final class PolishSetupMonitor {
     readInputs: @escaping @MainActor () -> PolishSetupInputs,
     ollamaRefresh: OllamaOffPageRefresh? = nil,
     appleRefresh: (@MainActor () -> Void)? = nil,
+    appleMissed: (@MainActor () -> Void)? = nil,
     reportPrompt: @escaping @MainActor (PolishSetupPromptEvent) -> Void = { $0.send() },
     recordKeyEvidence: @escaping @MainActor (LLMProvider, SavedKeyState, ContinuousClock.Instant)
       -> Void = { _, _, _ in },
@@ -438,6 +440,7 @@ final class PolishSetupMonitor {
     self.readInputs = readInputs
     self.ollamaRefresh = ollamaRefresh
     self.appleRefresh = appleRefresh
+    self.appleMissed = appleMissed
     self.reportPrompt = reportPrompt
     self.recordKeyEvidence = recordKeyEvidence
     self.recordCloudModelOutcome = recordCloudModelOutcome
@@ -616,6 +619,14 @@ final class PolishSetupMonitor {
     case .cloudModelUnavailable:
       // #4353: the provider answered this take's request that its model does not exist.
       return Self.usesCloudKey(provider) && !take.model.isEmpty ? .cloudModelUnavailable : nil
+    case .appleUnavailable, .appleModelNotReady:
+      // #1454: confirmed only by a stored report that names the matching Apple problem.
+      guard provider == .appleIntelligence,
+        case .problem(let problem) = readiness(for: provider),
+        let tag = problem.appleCardTag,
+        tag == (evidence == .appleUnavailable ? .appleUnavailable : .appleModelNotReady)
+      else { return nil }
+      return tag
     case .localEngineNotReady, .localEngineDownloadPending:
       guard case .problem(let problem) = readiness(for: provider) else { return nil }
       switch problem {
@@ -701,7 +712,8 @@ final class PolishSetupMonitor {
             observedAt: outcome.observedAt)
         }
       case .localEngineNotReady?, .localEngineDownloadPending?, .ollamaUnreachable?,
-        .ollamaModelUnavailable?, .ollamaNoModel?, .cloudNoModel?, nil:
+        .ollamaModelUnavailable?, .ollamaNoModel?, .cloudNoModel?, .appleUnavailable?,
+        .appleModelNotReady?, nil:
         break
       }
       if polished {
@@ -739,7 +751,16 @@ final class PolishSetupMonitor {
           observedAt: outcome.observedAt)
       }
     }
-    if take.provider == .appleIntelligence, polished { appleRefresh?() }
+    if take.provider == .appleIntelligence {
+      if polished {
+        appleRefresh?()
+      } else if let evidence = outcome.evidence,
+        evidence == .appleUnavailable || evidence == .appleModelNotReady,
+        confirmedSetupProblem(evidence, for: take) == nil
+      {
+        appleMissed?()
+      }
+    }
     return true
   }
 
@@ -997,7 +1018,7 @@ final class PolishSetupMonitor {
     case .ollamaModelNotInstalled: return .ollamaModelNotInstalled
     case .cloudKeyMissing, .cloudKeyRejected, .localNotDownloaded, .localDownloadPaused,
       .localUpdatePaused, .localDownloadFailed, .localStoppedOutside, .cloudNoModel,
-      .cloudModelUnavailable:
+      .cloudModelUnavailable, .appleUnavailable, .appleModelNotReady:
       return nil
     }
   }

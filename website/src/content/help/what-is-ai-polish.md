@@ -17,7 +17,7 @@ Open **Settings** > **AI Polish**. Pick an option from the list, or turn off **E
 
 ### Why is AI Polish not changing my text?
 
-Apple Intelligence polish needs macOS 26 or later. On a Mac running macOS 14 or 15, the AI step is quietly skipped and you get the cleaned-up text from immediately before it. EG-1 and S1-mini do not need macOS 26. Choose either one in **Settings** > **AI Polish** to get on-device polish on an older Mac. Very short dictations also skip the AI step, and your other clean-up settings still apply.
+Apple Intelligence polish needs macOS 26 or later. On a Mac running macOS 14 or 15, the AI step is skipped and you get the cleaned-up text from immediately before it. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **Settings** > **AI Polish**. EG-1 and S1-mini do not need macOS 26. Choose either one in **Settings** > **AI Polish** to get on-device polish on an older Mac. Very short dictations also skip the AI step, and your other clean-up settings still apply.
 
 ### What is AI Polish told not to do?
 

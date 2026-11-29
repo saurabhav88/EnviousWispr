@@ -171,6 +171,16 @@ final class AIAvailabilityCoordinator {
       capturedToken: currentRequestToken)
   }
 
+  /// #1454: an accepted Apple Intelligence take missed polish (`frameworkUnavailable` or
+  /// `modelNotReady`) and the stored report did not confirm why. Asks for an automatic re-check
+  /// through the same scheduler and shared budget as every other automatic trigger.
+  func appleIntelligencePolishMissed() {
+    guard repairDependencies.isRepairEligible() else { return }
+    scheduleAutomaticRepair(
+      trigger: "missed_take", capturedGeneration: reportGeneration,
+      capturedToken: currentRequestToken)
+  }
+
   /// Re-reads the live answer every `downloadWait` while the report says still downloading,
   /// at most `AppleAvailabilityRepair.maxDownloadWaits` times; stops as soon as the report
   /// says anything else or repair stops being eligible.
@@ -237,6 +247,9 @@ final class AIAvailabilityCoordinator {
   /// Whether the trigger's reason still holds against the current report and the newest
   /// accepted live answer, so a repair a newer sample contradicts never starts.
   private func stillWanted(_ trigger: String) -> Bool {
+    // #1454: a missed take asks for a fresh answer whatever the stored report says (it may be
+    // available, missing or degraded while polish is not working).
+    if trigger == "missed_take" { return true }
     guard let report = latestReport else { return false }
     if trigger == "app_active" || trigger == "download_wait" {
       guard let live = lastLiveSample else { return false }

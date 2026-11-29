@@ -2566,6 +2566,24 @@ struct OverlayDirectorTests {
     d.perform(.dismissPolishSetup, on: current.presentationID)
     #expect(notNow == 1)
 
+    // #1454: the secondary choice follows the same presentation-ID rule.
+    var chose = 0
+    let secondary = PillRequest.polishSetupCard(
+      model: PolishSetupCardModel(
+        problem: .appleUnavailable(.appleIntelligenceDisabled), osMajor: 26),
+      onFinishSetup: {}, onNotNow: {},
+      onChooseModel: {
+        chose += 1
+        d.dismissCurrent(.silent)
+      })
+    let replacedSecondary = try #require(d.present(secondary))
+    d.dismissCurrent(.silent)
+    let currentSecondary = try #require(d.present(secondary))
+    d.perform(.choosePolishSetupModel, on: replacedSecondary.presentationID)
+    #expect(chose == 0, "a choice from a replaced card was delivered")
+    d.perform(.choosePolishSetupModel, on: currentSecondary.presentationID)
+    #expect(chose == 1)
+
     var engineChoices = 0
     let meeting = try #require(
       d.present(

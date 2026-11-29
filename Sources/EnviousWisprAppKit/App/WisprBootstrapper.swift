@@ -3781,6 +3781,8 @@ package final class WisprBootstrapper {
         requestOnce: { [weak setup] in setup?.requestOffPageOllamaRefresh() },
         cancel: { [weak setup] in setup?.cancelOffPageOllamaRefresh() }),
       appleRefresh: { [weak aiAvailability] in aiAvailability?.appleIntelligencePolishSucceeded() },
+      // #1454: a missed Apple take the stored report did not confirm asks for a fresh check.
+      appleMissed: { [weak aiAvailability] in aiAvailability?.appleIntelligencePolishMissed() },
       // A take that found no key in the Keychain is that read's answer; no second read.
       recordKeyEvidence: { [savedKeyPresence] provider, state, readAt in
         savedKeyPresence.recordRead(state, for: provider, readAt: readAt)
@@ -3828,7 +3830,9 @@ package final class WisprBootstrapper {
         // #4353 D4: "Select a new cloud model" lands with dictation's model menu open.
         if openModelMenu { navigationCoordinator?.requestModelMenu(on: .dictation) }
         appWindowCoordinator?.showWindow()
-      })
+      },
+      // #1454: the Apple Intelligence card's macOS 26 button, the leave dialog's opener.
+      openSystemSettings: { AppleIntelligenceSettings.openSystemSettings() })
     polishSetupMonitor.onEpisodeChange = { [weak polishSetupCard] in polishSetupCard?.reconcile() }
     // #3438 chunk 4: both dictation drivers freeze each take's AI polish setup, ask the monitor
     // to confirm a setup problem, write it on the take's terminal row, and hand the concluded

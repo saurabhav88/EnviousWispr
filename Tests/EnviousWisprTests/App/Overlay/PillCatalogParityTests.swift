@@ -122,6 +122,7 @@ struct PillCatalogParityTests {
     case .openRemoteDesktopSettings: return "openRemoteDesktopSettings"
     case .dismissRemoteDesktopDiscovery: return "dismissRemoteDesktopDiscovery"
     case .dontShowRemoteDesktopDiscoveryAgain: return "dontShowRemoteDesktopDiscoveryAgain"
+    case .choosePolishSetupModel: return "choosePolishSetupModel"
     }
   }
 

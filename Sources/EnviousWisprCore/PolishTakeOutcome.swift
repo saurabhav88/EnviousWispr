@@ -52,6 +52,10 @@ public enum PolishSetupEvidence: String, Sendable, Equatable, CaseIterable {
   /// (`.classified(.modelUnavailable)`, HTTP 404, from a cloud connector). Seen at the
   /// provider's answer.
   case cloudModelUnavailable
+  /// #1454: Apple Intelligence could not polish (`LLMError.frameworkUnavailable`). Apple provider only.
+  case appleUnavailable
+  /// #1454: Apple Intelligence's model was not ready (`LLMError.modelNotReady`). Apple provider only.
+  case appleModelNotReady
 }
 
 /// A confirmed, actionable setup problem: the `polish_setup_problem` value on
@@ -74,6 +78,10 @@ public enum PolishSetupProblemTag: String, Sendable, Equatable, CaseIterable {
   /// #3988: something outside the app stopped the local engine. Informational; never a
   /// confirmed setup problem on a terminal row.
   case localStoppedOutside = "local_stopped_outside"
+  /// #1454: Apple Intelligence cannot polish on this Mac (switched off, unsupported, ineligible).
+  case appleUnavailable = "apple_unavailable"
+  /// #1454: Apple Intelligence's model is not ready yet.
+  case appleModelNotReady = "apple_model_not_ready"
 }
 
 /// What happened to the take's polish. Closed.

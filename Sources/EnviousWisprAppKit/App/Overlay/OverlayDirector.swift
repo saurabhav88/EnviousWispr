@@ -1798,7 +1798,7 @@ extension OverlayDirector: OverlayPresenting {
           },
           onExpire: nil, isStillWanted: isStillWanted),
         relay: relay)
-    case .polishSetupCard(let model, let onFinishSetup, let onNotNow):
+    case .polishSetupCard(let model, let onFinishSetup, let onNotNow, let onChooseModel):
       // #3438: the Bluetooth card's admission transaction, unchanged.
       guard featureSlotIsAvailable else { return nil }
       handle(
@@ -1808,6 +1808,7 @@ extension OverlayDirector: OverlayPresenting {
             switch action {
             case .finishPolishSetup: onFinishSetup()
             case .dismissPolishSetup: onNotNow()
+            case .choosePolishSetupModel: onChooseModel()
             default: break
             }
           },

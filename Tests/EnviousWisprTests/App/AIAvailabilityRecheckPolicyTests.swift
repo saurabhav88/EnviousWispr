@@ -276,6 +276,40 @@ struct AIAvailabilityRecheckPolicyTests {
     #expect(script.triggers.last == "manual_refresh")
   }
 
+  @Test("#1454: a missed Apple take re-checks whatever the stored report says, within the budget")
+  func missedTakeRechecksAndSharesTheBudget() async throws {
+    // An available report still contradicted by a take that could not polish: a check runs.
+    let script = Script()
+    script.reports = [Self.disabled, Self.disabled, Self.disabled]
+    let c = try Self.coordinator(script, seed: Self.available)
+    c.appleIntelligencePolishMissed()
+    await Self.settle(c)
+    #expect(script.triggers == ["missed_take"])
+    // The same two-per-epoch budget as every automatic trigger, polished_take included.
+    c.appleIntelligencePolishSucceeded()
+    await Self.settle(c)
+    c.appleIntelligencePolishMissed()
+    await Self.settle(c)
+    #expect(script.starts == 2)
+    #expect(script.triggers == ["missed_take", "polished_take"])
+  }
+
+  @Test("#1454: a missed take with no stored report still asks for a check; not eligible asks none")
+  func missedTakeWithoutReportOrEligibility() async throws {
+    let script = Script()
+    let c = try Self.coordinator(script, seed: nil)
+    c.appleIntelligencePolishMissed()
+    await Self.settle(c)
+    #expect(script.triggers == ["missed_take"])
+
+    let ineligible = Script()
+    ineligible.eligible = false
+    let d = try Self.coordinator(ineligible, seed: Self.available)
+    d.appleIntelligencePolishMissed()
+    await Self.settle(d)
+    #expect(ineligible.starts == 0)
+  }
+
   @Test("switched off to downloading is a change: it re-checks and starts a new epoch")
   func typedTransitionResetsTheBudget() async throws {
     let script = Script()
