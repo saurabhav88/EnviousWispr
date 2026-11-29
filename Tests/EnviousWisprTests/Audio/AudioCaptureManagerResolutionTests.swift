@@ -9,10 +9,8 @@ import os
 
 #if DEBUG
 
-  /// #4601 §3.5 and §5: the manager's microphone choice at record start runs its hardware reads on
-  /// the audio-unit lane and revalidates after every wait. When these fail, a stuck audio driver
-  /// freezes the app at record start, or a press the user already replaced tears down or
-  /// overwrites the microphone the newer press is using. Deadlines and clocks are the test's own.
+  /// #4601 §3.5, §5 & #4934: AudioCaptureManager zero-HAL route resolution, warm probes on the
+  /// lane, lifecycle-generation fencing across awaits, and sleep/wake/ServiceRestarted handling.
   @MainActor
   @Suite("AudioCaptureManager source resolution on the lane — #4601", .tags(.productOutcome))
   struct AudioCaptureManagerResolutionTests {
@@ -22,30 +20,6 @@ import os
 
     nonisolated private static let boundUID = "usb-interface-uid"
     nonisolated private static let boundDeviceID: AudioDeviceID = 77
-
-    /// Counts route reads; the FIRST read signals `entered` and blocks on `gate`.
-    final class FirstReadGate: Sendable {
-      let gate = Gate()
-      let entered = Signal()
-      private let calls = OSAllocatedUnfairLock(initialState: 0)
-      var callCount: Int { calls.withLock { $0 } }
-
-      func resolver() -> CaptureRouteResolver {
-        CaptureRouteResolver(
-          defaultOutputDeviceID: { [self] in
-            let call = calls.withLock { count -> Int in
-              count += 1
-              return count
-            }
-            if call == 1 {
-              entered.fire()
-              gate.block()
-            }
-            return nil
-          },
-          isBluetoothOutputDevice: { _ in false })
-      }
-    }
 
     /// Fires once the manager has minted its second resolution request.
     private static func secondRequestMinted(_ manager: AudioCaptureManager) -> Signal {
@@ -58,18 +32,17 @@ import os
       return minted
     }
 
-    private static func immediateResolver() -> CaptureRouteResolver {
-      CaptureRouteResolver(defaultOutputDeviceID: { nil }, isBluetoothOutputDevice: { _ in false })
-    }
-
     /// A warm HAL source on Auto, bound to the system default on channel 0. No `AudioUnit`
     /// exists; liveness is forced.
-    private static func warmSource(lane: AudioUnitLane) -> HALDeviceInputSource {
+    private static func warmSource(
+      lane: AudioUnitLane,
+      defaultInputProvider: @escaping @Sendable () -> AudioDeviceID? = { boundDeviceID }
+    ) -> HALDeviceInputSource {
       let source = HALDeviceInputSource()
       source.lane = lane
       source.targetDeviceUID = nil
       source.inputDeviceResolver = InputDeviceResolver(
-        defaultInputDeviceID: { boundDeviceID },
+        defaultInputDeviceID: defaultInputProvider,
         inputDeviceSnapshot: { .success(candidates: [], complete: true) },
         transportForDevice: { _ in nil })
       source.setBoundInputDeviceForTesting(
@@ -81,38 +54,62 @@ import os
       return source
     }
 
-    private static func makeManager(lane: AudioUnitLane, resolver: CaptureRouteResolver)
-      -> AudioCaptureManager
-    {
+    private static func makeManager(lane: AudioUnitLane) -> AudioCaptureManager {
       let manager = AudioCaptureManager()
       manager.lane = lane
       manager.preferredInputDeviceIDOverride = ""
       manager.inputChannelByDeviceUID = [:]
-      manager.installRouteResolverForTesting(resolver)
+      manager.deviceSnapshotProvider = {
+        DeviceSnapshotState(snapshot: nil, freshness: .missing)
+      }
       return manager
     }
 
-    // MARK: - Healthy paths
+    // MARK: - Healthy paths & zero-HAL cold route resolution (#4934)
 
-    @Test(
-      "a healthy cold start builds the microphone on the manager's lane with the start deadline")
-    func healthyColdResolution() async throws {
-      let lane = AudioUnitLane(label: "test.manager.resolve.cold")
-      let manager = Self.makeManager(lane: lane, resolver: Self.immediateResolver())
+    @Test("cold resolveSource submits zero AudioUnitLane reads even while the lane is wedged")
+    func coldResolveSubmitsZeroLaneReads() async throws {
+      let timers = AudioUnitLaneTests.ManualTimers()
+      let laneJobs = AudioUnitLaneTests.Log()
+      let lane = AudioUnitLane(
+        label: "test.manager.resolve.zero-reads",
+        schedule: { delay, fire in timers.schedule(delay, fire) },
+        now: { AudioUnitLaneTests.base },
+        hooks: .init(completed: { _, name, _ in laneJobs.add(name) }))
+      // Wedge `queue` with a stuck read so any hidden lane read during cold resolve would fail.
+      let gate = Gate()
+      defer { gate.open() }
+      let entered = Signal()
+      let stuck = Task {
+        await lane.run("probe") { () -> Int in
+          entered.fire()
+          gate.block()
+          return 0
+        }
+      }
+      #expect(await entered.wait())
+      #expect(await timers.scheduled(AudioUnitLane.readLimit))
+      timers.fire(AudioUnitLane.readLimit)
+      #expect(lane.isWedged)
+
+      let manager = Self.makeManager(lane: lane)
       let deadline = ContinuousClock.now + .seconds(5)
-
       let resolved = try await manager.resolveSourceForTesting(deadline: deadline)
 
       let hal = try #require(resolved as? HALDeviceInputSource)
       #expect(hal.lane === lane)
       #expect(hal.startDeadline == deadline)
       #expect(manager.hasActiveSourceForTesting)
+      #expect(laneJobs.all.isEmpty, "cold resolveSource must submit 0 lane reads")
+      gate.open()
+      _ = await stuck.value
+      await lane.drainForTesting()
     }
 
     @Test("a healthy warm microphone is reused after its lane checks answer")
     func healthyWarmReuse() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.warm")
-      let manager = Self.makeManager(lane: lane, resolver: Self.immediateResolver())
+      let manager = Self.makeManager(lane: lane)
       let warm = Self.warmSource(lane: lane)
       manager.installCapturedSourceForTesting(warm, sessionID: 1)
 
@@ -122,7 +119,7 @@ import os
     @Test("a warm microphone for a different device is replaced, not reused")
     func incompatibleWarmIsReplaced() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.incompatible")
-      let manager = Self.makeManager(lane: lane, resolver: Self.immediateResolver())
+      let manager = Self.makeManager(lane: lane)
       let warm = Self.warmSource(lane: lane)
       manager.installCapturedSourceForTesting(warm, sessionID: 1)
       manager.preferredInputDeviceIDOverride = "some-other-microphone"
@@ -133,51 +130,14 @@ import os
       #expect((resolved as? HALDeviceInputSource)?.targetDeviceUID == "some-other-microphone")
     }
 
-    // MARK: - A read that does not answer
+    // MARK: - Policy & attribution during in-flight starts
 
-    @Test("a route read that does not answer in time fails as microphone not responding")
-    func routeReadTimeoutIsNotResponding() async throws {
-      let timers = AudioUnitLaneTests.ManualTimers()
-      let lane = AudioUnitLane(
-        label: "test.manager.resolve.timeout",
-        schedule: { delay, fire in timers.schedule(delay, fire) },
-        now: { AudioUnitLaneTests.base })
-      let reads = FirstReadGate()
-      let manager = Self.makeManager(lane: lane, resolver: reads.resolver())
-      let deadline = AudioUnitLaneTests.base + .milliseconds(500)
-
-      let start = Task { () -> String? in
-        do {
-          _ = try await manager.resolveSourceForTesting(deadline: deadline)
-          return "resolved"
-        } catch AudioError.microphoneNotResponding(let source) {
-          return source
-        } catch {
-          return "other: \(error)"
-        }
-      }
-      #expect(await reads.entered.wait())
-      #expect(await timers.scheduled(.milliseconds(500)))
-      timers.fire(.milliseconds(500))
-
-      #expect(await start.value == "AudioCaptureManager.route.timed_out")
-      #expect(manager.hasActiveSourceForTesting == false, "no microphone may be installed")
-      reads.gate.open()
-      await lane.drainForTesting()
-      #expect(reads.gate.didExpire == false)
-    }
-
-    // MARK: - Whole-diff review r3
-
-    /// When this fails, turning Keep engine warm off while a start is still opening the
-    /// microphone drops the source that open commits into, and its unit is never released.
     @Test("turning Keep engine warm off during a start leaves the microphone it is opening")
     func warmPolicyWaitsForAStartInFlight() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.policy")
-      let reads = FirstReadGate()
-      let manager = Self.makeManager(lane: lane, resolver: reads.resolver())
-      let warm = Self.warmSource(lane: lane)
-      manager.installCapturedSourceForTesting(warm, sessionID: 1)
+      let manager = Self.makeManager(lane: lane)
+      let gated = GatedSource(step: "opening")
+      manager.installSourceFactoryForTesting { _ in gated }
 
       let start = Task { () -> Bool in
         do {
@@ -187,88 +147,55 @@ import os
           return false
         }
       }
-      #expect(await reads.entered.wait())
+      #expect(await gated.entered.wait())
       manager.warmEnginePolicy = .off
       #expect(manager.hasActiveSourceForTesting, "the opening start keeps its microphone")
-      reads.gate.open()
-      _ = await start.value
-      await lane.drainForTesting()
+      gated.release.fire()
+      #expect(await start.value)
     }
 
-    /// When this fails, a start that fails before choosing a microphone reports the previous
-    /// take's microphone choice in its failure telemetry.
     @Test("a start that fails in resolution reports no microphone choice, not the previous one")
     func failedResolutionClearsAttribution() async throws {
-      let timers = AudioUnitLaneTests.ManualTimers()
-      let lane = AudioUnitLane(
-        label: "test.manager.resolve.attribution",
-        schedule: { delay, fire in timers.schedule(delay, fire) },
-        now: { AudioUnitLaneTests.base })
-      let reads = FirstReadGate()
-      let manager = Self.makeManager(lane: lane, resolver: reads.resolver())
+      let lane = AudioUnitLane(label: "test.manager.resolve.attribution")
+      let manager = Self.makeManager(lane: lane)
       manager.setCurrentInputResolutionSourceForTesting("system_default")
 
-      let start = Task { () -> Bool in
-        do {
-          try await manager.startEnginePhase(
-            startDeadline: AudioUnitLaneTests.base + .milliseconds(500))
-          return true
-        } catch {
-          return false
-        }
+      let ok: Bool
+      do {
+        try await manager.startEnginePhase(startDeadline: ContinuousClock.now - .seconds(1))
+        ok = true
+      } catch {
+        ok = false
       }
-      #expect(await reads.entered.wait())
-      #expect(await timers.scheduled(.milliseconds(500)))
-      timers.fire(.milliseconds(500))
-      #expect(await start.value == false)
+      #expect(ok == false)
       #expect(manager.currentInputResolutionSource == nil)
-      reads.gate.open()
-      await lane.drainForTesting()
     }
 
-    // MARK: - A press the user already replaced
-
-    @Test("a replaced start gives up quietly and installs nothing; the newer start wins")
-    func supersededColdResolutionInstallsNothing() async throws {
-      let lane = AudioUnitLane(label: "test.manager.resolve.superseded")
-      let reads = FirstReadGate()
-      let manager = Self.makeManager(lane: lane, resolver: reads.resolver())
-      let minted = Self.secondRequestMinted(manager)
-
-      let older = Task { () -> String in
-        do {
-          _ = try await manager.resolveSourceForTesting()
-          return "resolved"
-        } catch is CancellationError {
-          return "cancelled"
-        } catch {
-          return "other: \(error)"
-        }
-      }
-      #expect(await reads.entered.wait())
-      // The newer start's route read queues behind the older one on the serial lane.
-      let newer = Task { (try await manager.resolveSourceForTesting()) is HALDeviceInputSource }
-      #expect(await minted.wait(), "the newer request exists before the older read is released")
-      reads.gate.open()
-
-      #expect(await older.value == "cancelled", "a replaced start is abandonment, not an error")
-      #expect(try await newer.value, "the newer start installs the production microphone source")
-      #expect(manager.hasActiveSourceForTesting)
-      #expect(reads.callCount == 2)
-      #expect(reads.gate.didExpire == false)
-    }
+    // MARK: - Supersession & abandonment
 
     @Test("a replaced start cannot tear down the warm microphone the newer start reuses")
     func supersededResolutionCannotRetireWarm() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.superseded-warm")
-      let reads = FirstReadGate()
-      let manager = Self.makeManager(lane: lane, resolver: reads.resolver())
-      let warm = Self.warmSource(lane: lane)
+      let manager = Self.makeManager(lane: lane)
+      let probeEntered = Signal()
+      let probeGate = Gate()
+      defer { probeGate.open() }
+      let probeCalls = OSAllocatedUnfairLock(initialState: 0)
+      let warm = Self.warmSource(lane: lane) {
+        let call = probeCalls.withLock { c -> Int in
+          c += 1
+          return c
+        }
+        if call == 1 {
+          probeEntered.fire()
+          probeGate.block()
+          return 999  // would mismatch if older won
+        }
+        return Self.boundDeviceID
+      }
       manager.installCapturedSourceForTesting(warm, sessionID: 1)
       let minted = Self.secondRequestMinted(manager)
 
-      // The older start snapshots a different device, so on its own it would replace `warm`.
-      manager.preferredInputDeviceIDOverride = "some-other-microphone"
       let older = Task { () -> String in
         do {
           _ = try await manager.resolveSourceForTesting()
@@ -279,28 +206,29 @@ import os
           return "other: \(error)"
         }
       }
-      #expect(await reads.entered.wait())
-      // The user goes back to Auto and presses again.
-      manager.preferredInputDeviceIDOverride = ""
+      #expect(await probeEntered.wait())
       let newer = Task { (try await manager.resolveSourceForTesting()) === warm }
       #expect(await minted.wait(), "the newer request exists before the older read is released")
-      reads.gate.open()
+      probeGate.open()
 
       #expect(await older.value == "cancelled")
       #expect(try await newer.value, "the older start must not have torn `warm` down")
-      #expect(reads.gate.didExpire == false)
+      #expect(probeGate.didExpire == false)
     }
 
-    @Test("giving up a start while its route read waits installs and prepares nothing")
-    func abortDuringRouteReadInstallsNothing() async throws {
-      let lane = AudioUnitLane(label: "test.manager.resolve.abort")
-      let reads = FirstReadGate()
-      let manager = Self.makeManager(lane: lane, resolver: reads.resolver())
-      var built = 0
-      manager.installSourceFactoryForTesting { _ in
-        built += 1
-        return GatedSource(step: "never")
+    @Test("giving up during a warm probe resumes the start at once, before the probe answers")
+    func abandonDuringWarmProbeResumesAtOnce() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.abandon-warm")
+      let manager = Self.makeManager(lane: lane)
+      let probeEntered = Signal()
+      let probeGate = Gate()
+      defer { probeGate.open() }
+      let warm = Self.warmSource(lane: lane) {
+        probeEntered.fire()
+        probeGate.block()
+        return Self.boundDeviceID
       }
+      manager.installCapturedSourceForTesting(warm, sessionID: 1)
 
       let start = Task { () -> String in
         do {
@@ -312,70 +240,19 @@ import os
           return "other: \(error)"
         }
       }
-      #expect(await reads.entered.wait())
-      manager.abortPreWarm()
-      reads.gate.open()
-
-      #expect(await start.value == "cancelled", "giving up is abandonment, not an error")
-      #expect(built == 0, "no microphone source may be built")
-      #expect(manager.hasActiveSourceForTesting == false)
-      #expect(reads.gate.didExpire == false)
-    }
-
-    @Test("a settings change during the route read does not mix into the start already running")
-    func settingsSnapshotHoldsAcrossTheWait() async throws {
-      let lane = AudioUnitLane(label: "test.manager.resolve.snapshot")
-      let reads = FirstReadGate()
-      let manager = Self.makeManager(lane: lane, resolver: reads.resolver())
-      manager.preferredInputDeviceIDOverride = "first-microphone"
-      manager.inputChannelByDeviceUID = ["first-microphone": 1]
-
-      let start = Task { () -> [String] in
-        let hal = try #require(try await manager.resolveSourceForTesting() as? HALDeviceInputSource)
-        return [hal.targetDeviceUID ?? "nil", "\(hal.inputChannelByDeviceUID)"]
-      }
-      #expect(await reads.entered.wait())
-      manager.preferredInputDeviceIDOverride = "second-microphone"
-      manager.inputChannelByDeviceUID = ["second-microphone": 0]
-      reads.gate.open()
-
-      #expect(try await start.value == ["first-microphone", "\(["first-microphone": 1])"])
-      #expect(reads.gate.didExpire == false)
-    }
-
-    // MARK: - Giving up and spent budgets (C5E)
-
-    @Test("giving up during the route read resumes the start at once, before the read answers")
-    func abandonDuringRouteReadResumesAtOnce() async throws {
-      let lane = AudioUnitLane(label: "test.manager.resolve.abandon-route")
-      let reads = FirstReadGate()
-      let manager = Self.makeManager(lane: lane, resolver: reads.resolver())
-
-      let start = Task { () -> String in
-        do {
-          try await manager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now))
-          return "prepared"
-        } catch is CancellationError {
-          return "cancelled"
-        } catch {
-          return "other: \(error)"
-        }
-      }
-      #expect(await reads.entered.wait())
+      #expect(await probeEntered.wait())
       manager.abandonPendingStart()
 
-      // The route read is still blocked here: the start must not need it to answer.
       #expect(await start.value == "cancelled")
-      #expect(manager.hasActiveSourceForTesting == false)
-      reads.gate.open()
+      probeGate.open()
       await lane.drainForTesting()
-      #expect(reads.gate.didExpire == false)
+      #expect(probeGate.didExpire == false)
     }
 
     @Test("giving up during the microphone open resumes the start at once and keeps no unit")
     func abandonDuringOpenResumesAtOnce() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.abandon-open")
-      let manager = Self.makeManager(lane: lane, resolver: Self.immediateResolver())
+      let manager = Self.makeManager(lane: lane)
       let gate = Gate()
       let entered = Signal()
       let natives = HALPrepareLifecycleTests.Natives()
@@ -415,15 +292,13 @@ import os
     @Test("a start given up before it reached the manager opens nothing; a later press does")
     func abandonedBeforeArrivalOpensNothing() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.abandon-early")
-      let manager = Self.makeManager(lane: lane, resolver: Self.immediateResolver())
+      let manager = Self.makeManager(lane: lane)
       var built = 0
       let later = GatedSource(step: "later")
       manager.installSourceFactoryForTesting { _ in
         built += 1
         return later
       }
-      // The press happened, then its release arrived while the start was still in an earlier
-      // await (the engine's cache warm-up), before it reached the manager.
       let olderDeadline = MicrophoneStartBudget.deadline(from: .now)
       manager.abandonPendingStart()
 
@@ -449,7 +324,7 @@ import os
     @Test("a start whose budget is already spent opens nothing and gets no fresh budget")
     func spentBudgetOpensNothing() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.spent")
-      let manager = Self.makeManager(lane: lane, resolver: Self.immediateResolver())
+      let manager = Self.makeManager(lane: lane)
       var built = 0
       manager.installSourceFactoryForTesting { _ in
         built += 1
@@ -465,6 +340,263 @@ import os
 
       #expect(failure == "AudioCaptureManager.route.timed_out")
       #expect(built == 0, "no microphone source may be built or opened")
+    }
+
+    // MARK: - Lifecycle-generation fencing & ownership (#4934)
+
+    @Test("successful preWarm followed by cold route replacement and capture succeeds cleanly")
+    func preWarmThenColdRouteReplacementSucceeds() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.prewarm-replace")
+      let manager = Self.makeManager(lane: lane)
+      let first = GatedSource(step: "first")
+      first.release.fire()
+      let second = GatedSource(step: "second")
+      second.release.fire()
+      var queue: [GatedSource] = [first, second]
+      manager.installSourceFactoryForTesting { _ in queue.removeFirst() }
+
+      try await manager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      // Force route mismatch by marking first not running (cold replacement).
+      first.running = false
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      _ = try await manager.beginCapturePhase()
+      #expect(manager.isCapturing)
+      _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
+    }
+
+    @Test("format rebuild retry after prepared identity succeeds cleanly")
+    func formatRebuildRetrySucceeds() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.rebuild-retry")
+      let manager = Self.makeManager(lane: lane)
+      let first = GatedSource(step: "first")
+      first.release.fire()
+      let second = GatedSource(step: "second")
+      second.release.fire()
+      var queue: [GatedSource] = [first, second]
+      manager.installSourceFactoryForTesting { _ in queue.removeFirst() }
+
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      manager.rebuildEngine()
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      _ = try await manager.beginCapturePhase()
+      #expect(manager.isCapturing)
+      _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
+    }
+
+    @Test(
+      "sleep while cold prepare is parked retires the returned unit immediately with no wake needed",
+      arguments: [false, true])
+    func sleepDuringColdPrepareRetiresOwnedUnit(usesPreWarm: Bool) async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.sleep-prepare")
+      let manager = Self.makeManager(lane: lane)
+      let entered = Signal()
+      let gate = Gate()
+      defer { gate.open() }
+      let natives = HALPrepareLifecycleTests.Natives()
+      var built: HALDeviceInputSource?
+      manager.installSourceFactoryForTesting { _ in
+        let source = HALDeviceInputSource()
+        source.openWorkForTesting = { _ in
+          entered.fire()
+          gate.block()
+          return HALPrepareLifecycleTests.opened(natives)
+        }
+        built = source
+        return source
+      }
+
+      let task = Task { () -> String in
+        do {
+          if usesPreWarm {
+            try await manager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+          } else {
+            try await manager.startEnginePhase(
+              startDeadline: MicrophoneStartBudget.deadline(from: .now))
+          }
+          return "ok"
+        } catch is CancellationError {
+          return "cancelled"
+        } catch {
+          return "other: \(error)"
+        }
+      }
+      #expect(await entered.wait())
+      // Display-only sleep: bumps audioLifecycleGeneration without tearing down in-flight start.
+      manager.tearDownWarmEngineForSystemSleep()
+      gate.open()
+
+      #expect(await task.value == "cancelled")
+      await lane.drainForTesting()
+      #expect(built?.hasCommittedUnit == false, "returned unit must be retired immediately")
+      #expect(natives.disposals == 1)
+      #expect(manager.hasActiveSourceForTesting == false)
+    }
+
+    @Test("a superseding request reusing the same warm unit is never retired by an older preWarm")
+    func supersedingWarmReuseNotRetiredByStalePreWarm() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.same-warm-fence")
+      let manager = Self.makeManager(lane: lane)
+      let natives = HALPrepareLifecycleTests.Natives()
+      let stabEntered = Signal()
+      let rateCalls = OSAllocatedUnfairLock(initialState: 0)
+      var built: HALDeviceInputSource?
+      manager.installSourceFactoryForTesting { _ in
+        let source = HALDeviceInputSource()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.nativeCalls.isRunning = { _ in true }
+        source.inputDeviceResolver = InputDeviceResolver(
+          defaultInputDeviceID: { 7 },
+          inputDeviceSnapshot: { .success(candidates: [], complete: true) },
+          transportForDevice: { _ in nil })
+        source.nativeRateReader = { _ in
+          let n = rateCalls.withLock { c -> Int in
+            c += 1
+            return c
+          }
+          if n == 1 {
+            // Signal immediately and return a disagreeing rate so `waitForFormatStabilization`
+            // suspends on its poll sleep without holding `lane.queue`.
+            stabEntered.fire()
+            return 44_100
+          }
+          return 48_000
+        }
+        built = source
+        return source
+      }
+
+      let olderPreWarm = Task { () -> String in
+        do {
+          try await manager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+          return "ok"
+        } catch is CancellationError {
+          return "cancelled"
+        } catch {
+          return "other: \(error)"
+        }
+      }
+      #expect(await stabEntered.wait())
+      let originalGen = try #require(built?.liveGeneration)
+
+      // A newer start reuses the EXACT same warm unit while olderPreWarm is parked in stabilization!
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      // Bump lifecycle generation while olderPreWarm is still in flight (startsInFlight > 0).
+      manager.tearDownWarmEngineForSystemSleep()
+      #expect(built?.liveGeneration == originalGen)
+      #expect(await olderPreWarm.value == "cancelled")
+      await lane.drainForTesting()
+      #expect(natives.disposals == 0, "stale preWarm must never retire a unit adopted by a newer request")
+      #expect(built?.liveGeneration == originalGen)
+
+      // Clean up the live unit.
+      manager.stopForTermination()
+      await lane.drainForTesting()
+      #expect(natives.disposals == 1)
+    }
+
+    @Test("a stale beginCapturePhase continuation never retires a newer request's active source")
+    func staleBeginCaptureNeverRetiresAdoptedWarmUnit() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.begin-capture-fence")
+      let manager = Self.makeManager(lane: lane)
+      let startEntered = Signal()
+      let startRelease = Signal()
+      let first = GatedSource(step: "first")
+      first.release.fire()
+      first.onStartCapture = {
+        startEntered.fire()
+        _ = await startRelease.wait()
+      }
+      let second = GatedSource(step: "second")
+      second.release.fire()
+      var queue: [GatedSource] = [first, second]
+      manager.installSourceFactoryForTesting { _ in queue.removeFirst() }
+
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      let olderBegin = Task { () -> String in
+        do {
+          _ = try await manager.beginCapturePhase()
+          return "started"
+        } catch is CancellationError {
+          return "cancelled"
+        } catch {
+          return "other: \(error)"
+        }
+      }
+      #expect(await startEntered.wait())
+
+      // A newer request replaces/adopts preparedCaptureIdentity and starts capturing.
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      _ = try await manager.beginCapturePhase()
+      // Bump lifecycle generation while live capture is running (sleep does not interrupt live
+      // capture): olderBegin sees BOTH `preparedCaptureIdentity != expected` AND a changed
+      // `audioLifecycleGeneration`, yet must exit without touching the newer request's capture.
+      manager.tearDownWarmEngineForSystemSleep()
+      startRelease.fire()
+
+      #expect(await olderBegin.value == "cancelled")
+      #expect(manager.isCapturing, "the newer request's live capture must stay active")
+      #expect(second.rebuildCallCount == 0, "stale beginCapturePhase must never retire the newer source")
+      _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
+    }
+
+    @Test("live ServiceRestarted tears down unit before interrupting while preserving activeSource for salvage")
+    func liveServiceRestartedTearsDownAndPreservesSalvage() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.service-restarted")
+      let manager = Self.makeManager(lane: lane)
+      let natives = HALPrepareLifecycleTests.Natives()
+      var built: HALDeviceInputSource?
+      manager.installSourceFactoryForTesting { _ in
+        let source = HALDeviceInputSource()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        built = source
+        return source
+      }
+
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      _ = try await manager.beginCapturePhase()
+      manager.ingestSamples([0.2, 0.3, 0.4], level: 0.3)
+
+      var cause: EngineInterruptionCause?
+      var hadUnitDuringCallback: Bool?
+      manager.onEngineInterrupted = {
+        cause = $0
+        hadUnitDuringCallback = built?.hasCommittedUnit
+      }
+
+      manager.handleAudioServiceRestarted()
+
+      #expect(cause == .engineLost)
+      #expect(hadUnitDuringCallback == false, "teardownUnit runs BEFORE onInterrupted")
+      #expect(manager.hasActiveSourceForTesting, "activeSource stays non-nil for salvage & stop metadata")
+      let result = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
+      #expect(result.samples == [0.2, 0.3, 0.4])
+      await lane.drainForTesting()
+      #expect(natives.disposals == 1)
+    }
+
+    @Test("idle sleep, wake, and ServiceRestarted tear down warm units cleanly across repeated cycles")
+    func repeatedLifecycleResetsRetireWarmUnitsCleanly() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.repeated-resets")
+      let manager = Self.makeManager(lane: lane)
+      let natives = HALPrepareLifecycleTests.Natives()
+      manager.installSourceFactoryForTesting { _ in
+        let source = HALDeviceInputSource()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        return source
+      }
+
+      for step in 0..<3 {
+        try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+        switch step {
+        case 0: manager.tearDownWarmEngineForSystemSleep()
+        case 1: manager.reconcileAfterSystemWake()
+        default: manager.handleAudioServiceRestarted()
+        }
+        await lane.drainForTesting()
+        #expect(manager.hasActiveSourceForTesting == false)
+      }
+      #expect(natives.disposals == 3)
+      #expect(lane.usedUnitSlotCountForTesting == 0)
     }
 
     // MARK: - Attribution of a replaced start
@@ -496,6 +628,7 @@ import os
       let step: String
       let entered = Signal()
       let release = Signal()
+      var onStartCapture: (() async -> Void)?
       init(step: String) { self.step = step }
 
       func prepare() async throws -> BoundInputDevice {
@@ -508,7 +641,11 @@ import os
           resolutionSource: step, inputChannel: 0)
       }
       func startCapture() async throws -> AsyncStream<AVAudioPCMBuffer> {
-        AsyncStream { $0.finish() }
+        if let hook = onStartCapture {
+          onStartCapture = nil
+          await hook()
+        }
+        return AsyncStream { $0.finish() }
       }
       func stop() async -> [Float] {
         running = false
@@ -525,15 +662,12 @@ import os
       }
     }
 
-    /// PR #4628 cloud review: when this fails, a start replaced while its own microphone open is
-    /// still pending (nothing committed yet) is dropped without giving that open up, and a late open
-    /// can leave a running microphone nobody owns.
     @Test("a start replaced before its open committed gives that open up")
     func replacedPendingOpenIsGivenUp() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.pending-replace")
-      let manager = Self.makeManager(lane: lane, resolver: Self.immediateResolver())
+      let manager = Self.makeManager(lane: lane)
       let older = GatedSource(step: "older")
-      older.running = false  // its open has not committed a unit
+      older.running = false
       let newer = GatedSource(step: "newer")
       var built: [GatedSource] = [older, newer]
       manager.installSourceFactoryForTesting { _ in built.removeFirst() }
@@ -560,7 +694,7 @@ import os
       .tags(.observabilityContract))
     func supersededAttemptEmitsOnceWithoutAdoption() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.attribution")
-      let manager = Self.makeManager(lane: lane, resolver: Self.immediateResolver())
+      let manager = Self.makeManager(lane: lane)
       let older = GatedSource(step: "older")
       let newer = GatedSource(step: "newer")
       var built: [GatedSource] = [older, newer]
@@ -579,7 +713,9 @@ import os
         }
       }
       #expect(await older.entered.wait())
-      let newerStart = Task { try await manager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now)) }
+      let newerStart = Task {
+        try await manager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      }
       #expect(await newer.entered.wait())
       #expect(older.rebuildCallCount == 1, "the newer start released the older microphone")
       #expect(older.abandonCallCount == 1, "and gave up the older start's pending open")

@@ -143,8 +143,94 @@ struct CoreAudioReadTelemetryTests {
         if let range = Range(match.range(at: 1), in: text) { names.insert(String(text[range])) }
       }
     }
-    #expect(names.count >= 8, "the scan found too few names: \(names.sorted())")
+    #expect(names.count >= 6, "the scan found too few names: \(names.sorted())")
     #expect(Set(AudioUnitLaneReporting.readForOperation.keys) == names)
+  }
+
+  @Test("Recovery details emit on recovered only, omit skipped steps, and carry zero UIDs")
+  func recoveryDetailsAndSkippedDispose() {
+    let events = capture {
+      // Timed-out rows must omit all recovery-only properties even if a detail is supplied.
+      AudioUnitLaneReporting.report(
+        name: "microphone_release", phase: .timedOut, limit: .seconds(5), after: nil, step: .stop,
+        detail: AudioUnitLane.RecoveryDetail(stopStatus: 60, skippedDispose: true))
+      // Empirical stop timeout recovery: stop_os_status + skipped_dispose=true, nil uninit/dispose omitted.
+      AudioUnitLaneReporting.report(
+        name: "microphone_release", phase: .recovered, limit: .seconds(5), after: .seconds(15),
+        step: .stop, refusedWhileStuck: 0,
+        detail: AudioUnitLane.RecoveryDetail(
+          stopStatus: 60, uninitializeStatus: nil, disposeStatus: nil, skippedDispose: true))
+      // Healthy slow release recovery: skipped_dispose false is omitted; statuses emitted.
+      AudioUnitLaneReporting.report(
+        name: "microphone_release", phase: .recovered, limit: .seconds(5), after: .seconds(6),
+        step: .dispose, refusedWhileStuck: 0,
+        detail: AudioUnitLane.RecoveryDetail(
+          stopStatus: 0, uninitializeStatus: 0, disposeStatus: 0, skippedDispose: false))
+      // Slow open failure recovery: strips prepare prefix onto closed OpenStep vocabulary.
+      AudioUnitLaneReporting.report(
+        name: "microphone_start", phase: .recovered, limit: .seconds(5), after: .seconds(7),
+        refusedWhileStuck: 1,
+        detail: AudioUnitLane.RecoveryDetail(
+          openOutcome: .failed,
+          openStep: "HALDeviceInputSource.prepare.start",
+          openStatus: -50))
+      // Unknown open step collapses to `.other` (never free text).
+      AudioUnitLaneReporting.report(
+        name: "microphone_start", phase: .recovered, limit: .seconds(5), after: .seconds(8),
+        refusedWhileStuck: 0,
+        detail: AudioUnitLane.RecoveryDetail(
+          openOutcome: .failed,
+          openStep: "HALDeviceInputSource.prepare.unmapped_device_uid_123",
+          openStatus: nil))
+    }
+
+    #expect(
+      events == [
+        CapturedTelemetryEvent(
+          name: "audio.core_audio_read_stuck",
+          stringProps: [
+            "read": "microphone_release", "phase": "timed_out", "release_step": "stop",
+          ],
+          intProps: ["bound_ms": 5000]),
+        CapturedTelemetryEvent(
+          name: "audio.core_audio_read_stuck",
+          stringProps: [
+            "read": "microphone_release", "phase": "recovered", "release_step": "stop",
+          ],
+          intProps: [
+            "bound_ms": 5000, "returned_after_ms": 15000, "refused_while_stuck": 0,
+            "stop_os_status": 60,
+          ],
+          boolProps: ["skipped_dispose": true]),
+        CapturedTelemetryEvent(
+          name: "audio.core_audio_read_stuck",
+          stringProps: [
+            "read": "microphone_release", "phase": "recovered", "release_step": "dispose",
+          ],
+          intProps: [
+            "bound_ms": 5000, "returned_after_ms": 6000, "refused_while_stuck": 0,
+            "stop_os_status": 0, "uninitialize_os_status": 0, "dispose_os_status": 0,
+          ]),
+        CapturedTelemetryEvent(
+          name: "audio.core_audio_read_stuck",
+          stringProps: [
+            "read": "microphone_start", "phase": "recovered", "open_outcome": "failed",
+            "open_step": "start",
+          ],
+          intProps: [
+            "bound_ms": 5000, "returned_after_ms": 7000, "refused_while_stuck": 1,
+            "open_os_status": -50,
+          ]),
+        CapturedTelemetryEvent(
+          name: "audio.core_audio_read_stuck",
+          stringProps: [
+            "read": "microphone_start", "phase": "recovered", "open_outcome": "failed",
+            "open_step": "other",
+          ],
+          intProps: [
+            "bound_ms": 5000, "returned_after_ms": 8000, "refused_while_stuck": 0,
+          ]),
+      ])
   }
 
   @Test("A timeout never carries returned_after_ms, and an unknown read name sends nothing")

@@ -125,4 +125,39 @@ struct ResolvedRouteTransportsGridTests {
     #expect(disconnected.selected == "unknown")
     #expect(disconnected.inputSelectionMode == "explicit")
   }
+
+  @Test("snapshot overload uses current snapshot and treats stale or missing as unknown")
+  func snapshotOverloadRespectsFreshness() {
+    let device = AudioDeviceSnapshot.Device(
+      id: 42, name: "USB Mic", uid: "usb-mic-uid", inputChannelCount: 1,
+      rawTransport: kAudioDeviceTransportTypeUSB)
+    let snapshot = AudioDeviceSnapshot(
+      listReadSucceeded: true,
+      devices: [device],
+      channelsComplete: true,
+      identitiesComplete: true,
+      resolvedAutoDeviceID: 42,
+      defaultDeviceID: 42,
+      defaultDeviceTransport: kAudioDeviceTransportTypeUSB,
+      defaultInputDeviceUID: "usb-mic-uid",
+      defaultOutputDeviceID: 99,
+      defaultOutputDeviceTransport: kAudioDeviceTransportTypeBluetooth)
+    let decision = makeDecision(.halDeviceInput, .btOutputUserSelectedDevice)
+
+    let current = ResolvedRouteTransports.derive(
+      decision: decision,
+      preferredInputDeviceIDOverride: "usb-mic-uid",
+      snapshotState: DeviceSnapshotState(snapshot: snapshot, freshness: .current))
+    let stale = ResolvedRouteTransports.derive(
+      decision: decision,
+      preferredInputDeviceIDOverride: "usb-mic-uid",
+      snapshotState: DeviceSnapshotState(snapshot: snapshot, freshness: .stale))
+
+    #expect(current.selected == "usb")
+    #expect(current.effective == "usb")
+    #expect(current.outputTransport == "bluetooth")
+    #expect(stale.selected == "unknown")
+    #expect(stale.effective == "unknown")
+    #expect(stale.outputTransport == "unknown")
+  }
 }

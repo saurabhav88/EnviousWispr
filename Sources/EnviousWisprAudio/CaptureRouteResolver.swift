@@ -66,50 +66,51 @@ public struct CaptureRouteDecision: Sendable {
   }
 }
 
-/// Decides which `AudioInputSource` to use based on output route, user input preference, and policy.
+/// Pure, zero-HAL route decision resolver backed by the cached `DeviceSnapshotState` (#4934).
 ///
-/// Ownership: source selection, device discovery, transport filtering, user preference interpretation.
-/// Does NOT create sources — returns a decision that AudioCaptureManager acts on.
-/// `Sendable` (#4601): a copy crosses to the audio-unit lane, where its reads run.
+/// Every route returns `.halDeviceInput`; the reason distinguishes Bluetooth vs non-Bluetooth
+/// output and auto vs explicit device pick for telemetry only. Live `InputDeviceResolver` inside
+/// `HALUnitNative.open` stays authoritative for capture binding.
 struct CaptureRouteResolver: Sendable {
-
-  var defaultOutputDeviceID: @Sendable () -> AudioDeviceID? =
-    AudioDeviceEnumerator.defaultOutputDeviceID
-  var isBluetoothOutputDevice: @Sendable (AudioDeviceID) -> Bool =
-    AudioDeviceEnumerator.isBluetoothDevice
-
-  /// Resolve which capture source to use. Every route now returns the HAL
-  /// device source; the reason distinguishes BT-output vs no-BT context and
-  /// auto vs explicit device pick for telemetry only.
+  /// Resolve which capture source to use from the cached snapshot state. Only `.current` snapshot
+  /// facts classify Bluetooth output; `.missing` or `.stale` snapshots treat output BT as
+  /// `.unknown` (explicitly distinguished in `rationale` from known `.nonBluetooth`).
   ///
   /// - Parameter preferredInputDeviceUID: User's explicit device choice. Empty = Auto.
-  func resolve(preferredInputDeviceUID: String) -> CaptureRouteDecision {
-    let btOutputActive: Bool
-    if let outID = defaultOutputDeviceID() {
-      btOutputActive = isBluetoothOutputDevice(outID)
-    } else {
-      btOutputActive = false
-    }
+  func resolve(
+    preferredInputDeviceUID: String,
+    snapshotState: DeviceSnapshotState = DeviceSnapshotState(snapshot: nil, freshness: .missing)
+  ) -> CaptureRouteDecision {
+    let outputBT: OutputBluetoothState =
+      snapshotState.freshness == .current
+      ? (snapshotState.snapshot?.defaultOutputBluetoothState ?? .unknown)
+      : .unknown
 
-    // The HAL device source opens the chosen input directly (nil UID follows
-    // the live system default), so it serves every output route.
     let effectiveDeviceUID = preferredInputDeviceUID.isEmpty ? nil : preferredInputDeviceUID
     let reason: CaptureRouteReason
     let rationale: String
-    switch (btOutputActive, preferredInputDeviceUID.isEmpty) {
-    case (true, true):
+    switch (outputBT, preferredInputDeviceUID.isEmpty) {
+    case (.bluetooth, true):
       reason = .btOutputAutoInput
       rationale = "BT output active, auto input: HAL device source follows system default"
-    case (true, false):
+    case (.bluetooth, false):
       reason = .btOutputUserSelectedDevice
       rationale =
         "BT output active, explicit device pick: HAL device source targets \(preferredInputDeviceUID)"
-    case (false, true):
+    case (.nonBluetooth, true):
       reason = .noBTAutoInput
       rationale = "No BT output: HAL device source follows system default"
-    case (false, false):
+    case (.nonBluetooth, false):
       reason = .noBTUserSelectedDevice
       rationale = "No BT output: HAL device source targets \(preferredInputDeviceUID)"
+    case (.unknown, true):
+      reason = .noBTAutoInput
+      rationale =
+        "Output Bluetooth state unknown (snapshot \(snapshotState.freshness)): HAL device source follows system default"
+    case (.unknown, false):
+      reason = .noBTUserSelectedDevice
+      rationale =
+        "Output Bluetooth state unknown (snapshot \(snapshotState.freshness)): HAL device source targets \(preferredInputDeviceUID)"
     }
 
     return CaptureRouteDecision(

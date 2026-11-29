@@ -409,5 +409,162 @@
       #expect(interrupted.value == false)
       await lane.drainForTesting()
     }
+
+    @Test("quit during an active running probe waits for deferred retirement before returning")
+    func quitDuringActiveProbeWaitsForDeferredRetire() async throws {
+      let timers = Timers()
+      let (source, lane, natives) = try await committedSourceCounting(timers)
+      let probeEntered = Signal()
+      let probeGate = Gate()
+      defer { probeGate.open() }
+      var calls = HALNativeCalls.live
+      calls.isRunning = { _ in
+        probeEntered.fire()
+        probeGate.block()
+        return true
+      }
+      source.nativeCalls = calls
+
+      let probe = Task { await source.isRunningOnLane(deadline: nil, attempt: nil) }
+      #expect(await probeEntered.wait())
+      // Queue retirement on MainActor (0 ms wait — deferred behind active probe via probeGate),
+      // then start the cutoff barrier off-main and prove it waits until the probe exits and the
+      // deferred retirement finishes.
+      source.stopSynchronously()
+      let quitTask = Task.detached {
+        lane.retireAndWait(deadline: AudioUnitLaneTests.base + .seconds(5))
+      }
+      await Task.yield()
+      #expect(natives.disposals == 0, "retirement stays deferred while probe holds the unit")
+      probeGate.open()
+      let finished = await quitTask.value
+      _ = await probe.value
+      #expect(finished)
+      #expect(natives.disposals == 1, "deferred retirement completed before quit returned")
+      await lane.drainForTesting()
+    }
+
+    @Test("pre-commit IOStoppedAbnormally aborts open, retires unit, and finalizes #1714 attempt")
+    func preCommitIOStoppedAbnormallyAbortsAndFinalizes() async throws {
+      let timers = Timers()
+      let lane = AudioUnitLane(
+        label: "test.hal.abnormal-stop.precommit",
+        schedule: { delay, fire in timers.schedule(delay, fire) },
+        now: { AudioUnitLaneTests.base })
+      let source = HALDeviceInputSource()
+      source.lane = lane
+      source.startDeadline = AudioUnitLaneTests.base + .seconds(5)
+      let natives = Natives()
+      var finalizedSteps: [String?] = []
+      source.onInputResolutionAttemptFinalized = { finalizedSteps.append($0.failedStep) }
+      source.openWorkForTesting = { _ in
+        let result = HALPrepareLifecycleTests.opened(natives)
+        if case .opened(let opened) = result {
+          opened.resources.abnormalStopLatch.set()
+        }
+        return result
+      }
+
+      var caughtSource: String?
+      do {
+        _ = try await source.prepare()
+      } catch AudioError.formatCreationFailed(let step, _) {
+        caughtSource = step
+      }
+
+      await lane.drainForTesting()
+      #expect(caughtSource == "HALDeviceInputSource.prepare.io_stopped_abnormally")
+      #expect(finalizedSteps == ["HALDeviceInputSource.prepare.io_stopped_abnormally"])
+      #expect(natives.disposals == 1, "pre-commit abnormal stop must retire the unit once")
+      #expect(source.liveGenerationForTesting == nil)
+      #expect(lane.usedUnitSlotCountForTesting == 0)
+    }
+
+    @Test("post-commit IOStoppedAbnormally tears down live capture before interrupting, and rebuilds idle")
+    func postCommitIOStoppedAbnormallyHandlesLiveAndIdle() async throws {
+      let timers = Timers()
+      // Idle warm unit: rebuilds silently with 0 interruptions.
+      let (idleSource, idleLane, idleNatives) = try await committedSourceCounting(timers)
+      var idleInterrupted = false
+      idleSource.onInterrupted = { _ in idleInterrupted = true }
+      let idleGen = try #require(idleSource.liveGenerationForTesting)
+      idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen + 99)
+      await Task.yield()
+      #expect(idleSource.liveGenerationForTesting == idleGen, "stale generation is ignored")
+      idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen)
+      await Task.yield()
+      await idleLane.drainForTesting()
+      #expect(idleInterrupted == false)
+      #expect(idleSource.liveGenerationForTesting == nil)
+      #expect(idleNatives.disposals == 1)
+
+      // Live capture: tears down BEFORE firing onInterrupted(.engineLost).
+      let (liveSource, liveLane, liveNatives) = try await committedSourceCounting(timers)
+      _ = try await liveSource.startCapture()
+      var observedCause: EngineInterruptionCause?
+      var liveGenDuringCallback: UInt64?
+      let interruptedSignal = Signal()
+      liveSource.onInterrupted = { cause in
+        observedCause = cause
+        liveGenDuringCallback = liveSource.liveGenerationForTesting
+        interruptedSignal.fire()
+      }
+      let liveGen = try #require(liveSource.liveGenerationForTesting)
+      liveSource.deliverIOStoppedAbnormallyForTesting(generation: liveGen)
+      #expect(await interruptedSignal.wait())
+      #expect(observedCause == .engineLost)
+      #expect(liveGenDuringCallback == nil, "teardownUnit must run BEFORE onInterrupted")
+      await liveLane.drainForTesting()
+      #expect(liveNatives.disposals == 1)
+    }
+
+    @Test("both orders of abandonPendingAttempt vs disposeLate retire once with zero leaked slots")
+    func abandonAndDisposeLateBothOrdersRetireOnce() async throws {
+      // Order 1: abandon while open is still running (before worker stages unit) -> disposeLate retires.
+      do {
+        let lane = AudioUnitLane(label: "test.hal.abandon-before-stage")
+        let source = HALDeviceInputSource()
+        source.lane = lane
+        source.startDeadline = ContinuousClock.now + .seconds(5)
+        let natives = Natives()
+        let entered = Signal()
+        let gate = Gate()
+        defer { gate.open() }
+        source.openWorkForTesting = { _ in
+          entered.fire()
+          gate.block()
+          return HALPrepareLifecycleTests.opened(natives)
+        }
+        let task = Task { try await source.prepare() }
+        #expect(await entered.wait())
+        source.abandonPendingStart()
+        gate.open()
+        _ = await task.result
+        await lane.drainForTesting()
+        #expect(natives.disposals == 1)
+        #expect(lane.usedUnitSlotCountForTesting == 0)
+      }
+
+      // Order 2: open returns value to MainActor, abandon runs before commit -> transitionOpenToRetire retires.
+      do {
+        let lane = AudioUnitLane(label: "test.hal.abandon-after-stage")
+        let source = HALDeviceInputSource()
+        source.lane = lane
+        source.startDeadline = ContinuousClock.now + .seconds(5)
+        let natives = Natives()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.afterOpenReturnedForTesting = { [weak source] in
+          source?.abandonPendingStart()
+        }
+        let result = await Task { try await source.prepare() }.result
+        guard case .failure(let error) = result, error is CancellationError else {
+          Issue.record("expected CancellationError, got \(result)")
+          return
+        }
+        await lane.drainForTesting()
+        #expect(natives.disposals == 1)
+        #expect(lane.usedUnitSlotCountForTesting == 0)
+      }
+    }
   }
 #endif

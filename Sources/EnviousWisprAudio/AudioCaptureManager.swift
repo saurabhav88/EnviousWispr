@@ -249,8 +249,22 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// classification reads the same number the live `exactZeroRun` used.
   private var cachedDrainedPreRollSampleCount: Int = 0
 
-  /// Route resolver — decides which source to use based on BT state + user preference.
+  /// Route resolver — pure zero-HAL snapshot classifier (#4934).
   private var routeResolver = CaptureRouteResolver()
+  /// #4934: cached HAL device snapshot state supplied by `AudioDeviceList` on `@MainActor`.
+  package var deviceSnapshotProvider: (@MainActor () -> DeviceSnapshotState)?
+
+  private var currentDeviceSnapshotState: DeviceSnapshotState {
+    deviceSnapshotProvider?() ?? DeviceSnapshotState(snapshot: nil, freshness: .missing)
+  }
+
+  /// #4934: cached system-default input UID when the snapshot is `.current`, nil otherwise.
+  public var cachedSystemDefaultInputDeviceUID: String? {
+    let state = currentDeviceSnapshotState
+    guard state.freshness == .current else { return nil }
+    return state.snapshot?.defaultInputDeviceUID
+  }
+
   /// #4601: where every audio-unit call of this manager's sources runs (shared with meetings).
   var lane: AudioUnitLane = .shared
   /// #4601 §5: the token of the lane read the current resolution is waiting on, so
@@ -282,6 +296,30 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// #4601 §5: the ONE manager request owner. Each `resolveSource()` mints the next value; work
   /// that resumes from an await with an older value is superseded and changes nothing.
   private var resolveRequestID: UInt64 = 0
+  /// #4934: monotonic lifecycle epoch bumped on sleep/lock, wake, audio-service restart, and
+  /// termination so any in-flight resolution, pre-warm, prepare, or capture start across an await
+  /// cannot commit or keep a stale unit.
+  private var audioLifecycleGeneration: UInt64 = 0
+
+  /// #4934: exact immutable ownership tuple of a prepared/reused unit used to fence BOTH
+  /// activation (`beginCapturePhase`) AND stale cleanup (`preWarm` / `beginCapturePhase`).
+  private struct PreparedCaptureIdentity: Equatable {
+    let requestID: UInt64
+    let captureSessionID: UInt64
+    let lifecycleGeneration: UInt64
+    let unitGeneration: UInt64?
+  }
+
+  /// #4934: explicit ownership of a freshly installed cold source before `prepare()` returns.
+  private struct PendingPrepareOwnership: Equatable {
+    let requestID: UInt64
+    let captureSessionID: UInt64
+    let sourceID: ObjectIdentifier
+    let lifecycleGeneration: UInt64
+  }
+
+  private var preparedCaptureIdentity: PreparedCaptureIdentity?
+  private var pendingPrepareOwnership: PendingPrepareOwnership?
 
   /// Idle teardown timer: shuts down the warm engine after inactivity.
   private var warmEngineTeardownTask: Task<Void, Never>?
@@ -331,7 +369,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     ResolvedRouteTransports.derive(
       decision: decision,
       preferredInputDeviceIDOverride: preferred,
-      actualBoundTransport: actualBoundTransport
+      actualBoundTransport: actualBoundTransport,
+      snapshotState: currentDeviceSnapshotState
     )
   }
 
@@ -468,14 +507,89 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     // Re-evaluate route on every recording start — BT state may have changed.
     onLifecycleSignal?("manager_resolve_source_entered")
     try requireNotAbandoned(startDeadline)
-    let (source, _, request) = try await resolveSource(deadline: startDeadline)
+    let resolved = try await resolveSource(deadline: startDeadline)
+    let source = resolved.source
     source.onLifecycleSignal = onLifecycleSignal
     onLifecycleSignal?("manager_prepare_entered")
-    // The awaited call PRODUCES the value adopted below: the ordering #1844
-    // existed to fix is now a data dependency, not a convention. #4601: it returns only while
-    // `request` is still current, and the adoption is synchronous after it.
-    adoptBoundState(try await prepareAndAttribute(source, request: request))
+    let warmIdentityBeforePrepare = resolved.reusedWarm ? preparedCaptureIdentity : nil
+    let expectedPending =
+      resolved.reusedWarm
+      ? nil
+      : PendingPrepareOwnership(
+        requestID: resolved.request,
+        captureSessionID: resolved.captureSessionID,
+        sourceID: ObjectIdentifier(source),
+        lifecycleGeneration: resolved.lifecycleGeneration)
+    let bound: BoundInputDevice
+    do {
+      // The awaited call PRODUCES the value adopted below: the ordering #1844
+      // existed to fix is now a data dependency, not a convention. #4601: it returns only while
+      // `request` is still current, and the adoption is synchronous after it.
+      bound = try await prepareAndAttribute(source, request: resolved.request)
+    } catch {
+      if let expectedPending, pendingPrepareOwnership == expectedPending {
+        pendingPrepareOwnership = nil
+      }
+      throw error
+    }
+    if resolved.reusedWarm {
+      guard let expected = warmIdentityBeforePrepare, preparedCaptureIdentity == expected else {
+        throw CancellationError()
+      }
+      if activeSource === source, audioLifecycleGeneration != expected.lifecycleGeneration {
+        (source as? HALDeviceInputSource)?.retireIfMatching(unitGeneration: expected.unitGeneration)
+        preparedCaptureIdentity = nil
+        activeSource = nil
+        clearCaptureSessionSource(ifMatching: source)
+        throw CancellationError()
+      }
+      guard activeSource === source else { throw CancellationError() }
+    } else {
+      _ = try confirmColdPrepareOwnership(
+        source: source,
+        request: resolved.request,
+        captureSessionID: resolved.captureSessionID,
+        lifecycleGeneration: resolved.lifecycleGeneration)
+    }
+    adoptBoundState(bound)
     onLifecycleSignal?("manager_prepare_completed")
+  }
+
+  /// #4934: confirms ownership of a freshly cold-prepared source before stabilization or
+  /// bound-state publication. Retires the exact returned unit if sleep/lock/wake/ServiceRestarted
+  /// advanced `audioLifecycleGeneration` while `prepare()` was parked and this attempt still owns
+  /// it; exits without retiring if a newer request already superseded or adopted the source.
+  private func confirmColdPrepareOwnership(
+    source: any AudioInputSource,
+    request: UInt64,
+    captureSessionID: UInt64,
+    lifecycleGeneration: UInt64
+  ) throws -> PreparedCaptureIdentity {
+    let returnedUnitGen = (source as? HALDeviceInputSource)?.liveGeneration
+    let expectedPending = PendingPrepareOwnership(
+      requestID: request,
+      captureSessionID: captureSessionID,
+      sourceID: ObjectIdentifier(source),
+      lifecycleGeneration: lifecycleGeneration)
+    let ownsReturnedUnit = activeSource === source && pendingPrepareOwnership == expectedPending
+    guard ownsReturnedUnit else {
+      throw CancellationError()
+    }
+    pendingPrepareOwnership = nil
+    if audioLifecycleGeneration != lifecycleGeneration {
+      (source as? HALDeviceInputSource)?.retireIfMatching(unitGeneration: returnedUnitGen)
+      preparedCaptureIdentity = nil
+      activeSource = nil
+      clearCaptureSessionSource(ifMatching: source)
+      throw CancellationError()
+    }
+    let identity = PreparedCaptureIdentity(
+      requestID: request,
+      captureSessionID: captureSessionID,
+      lifecycleGeneration: lifecycleGeneration,
+      unitGeneration: returnedUnitGen)
+    preparedCaptureIdentity = identity
+    return identity
   }
 
   // MARK: - #1714: input-resolution attribution
@@ -597,6 +711,16 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       throw AudioError.formatCreationFailed(
         source: "AudioCaptureManager.beginCapturePhase.no_active_source")
     }
+    // #4934: capture exact immutable ownership tuple BEFORE `await source.startCapture()` and
+    // verify it matches live manager & unit state before mutating samples or starting capture.
+    guard let expected = preparedCaptureIdentity,
+      expected.requestID == resolveRequestID,
+      expected.captureSessionID == captureSessionCounter,
+      expected.lifecycleGeneration == audioLifecycleGeneration,
+      expected.unitGeneration == (source as? HALDeviceInputSource)?.liveGeneration
+    else {
+      throw CancellationError()
+    }
 
     // #1579: retire any predecessor spool FIRST — before the sample reset below
     // and before the `await source.startCapture()` further down. Two reasons, and
@@ -679,6 +803,26 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     source.onLifecycleSignal = onLifecycleSignal
     onLifecycleSignal?("manager_start_capture_entered")
     let stream = try await source.startCapture()
+    // #4934: revalidate the EXACT immutable ownership tuple AFTER `await source.startCapture()`
+    // before activating capture or arming recovery spool. If a newer request adopted the source
+    // (even reusing the same warm unitGeneration), `preparedCaptureIdentity != expected` — exit
+    // immediately WITHOUT retiring the adopted unit! Only retire if THIS continuation still owns
+    // `expected` and a lifecycle event (sleep/lock/wake/ServiceRestarted) invalidated it.
+    if preparedCaptureIdentity != expected {
+      throw CancellationError()
+    }
+    if activeSource === source, audioLifecycleGeneration != expected.lifecycleGeneration {
+      (source as? HALDeviceInputSource)?.retireIfMatching(unitGeneration: expected.unitGeneration)
+      preparedCaptureIdentity = nil
+      activeSource = nil
+      clearCaptureSessionSource(ifMatching: source)
+      throw CancellationError()
+    }
+    guard activeSource === source,
+      expected.unitGeneration == (source as? HALDeviceInputSource)?.liveGeneration
+    else {
+      throw CancellationError()
+    }
     onLifecycleSignal?("manager_start_capture_completed")
     isCapturing = true
     captureSessionSource = source  // heartpath 5b: retain the object that owns this session
@@ -879,6 +1023,9 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     // #4601 §5: an open still pending on this source is given up first, so it cannot commit a unit
     // into a source that is being torn down (PR #4628 cloud review).
     source.abandonPendingStart()
+    // #4934: clear prepared & pending identities in the exact same turn the unit is rebuilt.
+    preparedCaptureIdentity = nil
+    pendingPrepareOwnership = nil
     source.rebuild()
     clearCaptureSessionSource(ifMatching: source)
     #if DEBUG
@@ -905,14 +1052,21 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     func installCapturedSourceForTesting(
       _ captured: any AudioInputSource, active: (any AudioInputSource)? = nil, sessionID: UInt64
     ) {
+      let installed = active ?? captured
       captureSessionSource = captured
-      activeSource = active ?? captured
+      activeSource = installed
       // #1810: mirror the production snapshot. `stopCapture()` caches the drain from
       // the source BEFORE any teardown path can nil `activeSource`; a seam that
       // installed a source without it would let a test read a fallback that
       // production always populates.
       cachedDrainedPreRollSampleCount = max(0, captured.drainedPreRollSampleCount)
       captureSessionCounter = sessionID
+      pendingPrepareOwnership = nil
+      preparedCaptureIdentity = PreparedCaptureIdentity(
+        requestID: resolveRequestID,
+        captureSessionID: sessionID,
+        lifecycleGeneration: audioLifecycleGeneration,
+        unitGeneration: (installed as? HALDeviceInputSource)?.liveGeneration)
     }
 
     /// Test seam (#1810): drop the active source WITHOUT touching the cached
@@ -993,13 +1147,6 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       buildSource(for: decision, channelMap: inputChannelByDeviceUID)
     }
 
-    /// #2664 test seam: replace the route resolver with one whose two hardware
-    /// reads are injected, so `resolveSource()` can run on a machine with no
-    /// audio output device. Production never calls this.
-    func installRouteResolverForTesting(_ resolver: CaptureRouteResolver) {
-      routeResolver = resolver
-    }
-
     /// #2664 test seam: run the REAL `resolveSource()` — warm-reuse decision
     /// included — and return the source it settled on, so a test can assert
     /// identity (`===` the installed warm source means reused; anything else
@@ -1078,13 +1225,19 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     startsInFlight += 1
     defer { startsInFlight -= 1 }
     try requireNotAbandoned(startDeadline)
-    let (source, reusedWarm, request) = try await resolveSource(deadline: startDeadline)
+    let resolved = try await resolveSource(deadline: startDeadline)
+    let source = resolved.source
     let resolveMs = Self.ms(ContinuousClock.now - preWarmStart)
-    guard !reusedWarm else {
+    guard !resolved.reusedWarm else {
       Self.btRouteLog(
         "COLD-START preWarm(): engine already running (warm hit) resolveSource=\(resolveMs)ms")
       return
     }
+    let expectedPending = PendingPrepareOwnership(
+      requestID: resolved.request,
+      captureSessionID: resolved.captureSessionID,
+      sourceID: ObjectIdentifier(source),
+      lifecycleGeneration: resolved.lifecycleGeneration)
     do {
       // #1844: pre-warm runs OUTSIDE any session, so it must not adopt a
       // health-check snapshot — the discarded bind is a visible decision.
@@ -1094,8 +1247,11 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // so attributing only on the recording's own prepare would report almost
       // nothing. The bind is discarded for HEALTH purposes only — the shared
       // helper still retains the attempt and exposes its source.
-      _ = try await prepareAndAttribute(source, request: request)
+      _ = try await prepareAndAttribute(source, request: resolved.request)
     } catch {
+      if pendingPrepareOwnership == expectedPending {
+        pendingPrepareOwnership = nil
+      }
       Task {
         await AppLogger.shared.log(
           "Audio pre-warm failed: \(error.localizedDescription)",
@@ -1105,9 +1261,32 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // Issue #289: propagate so callers can abort the start cleanly.
       throw error
     }
+    // #4934: confirm ownership BEFORE stabilization so a sleep/lock/wake/ServiceRestarted during
+    // cold `prepare()` retires the owned unit immediately instead of stranding it warm.
+    let identity = try confirmColdPrepareOwnership(
+      source: source,
+      request: resolved.request,
+      captureSessionID: resolved.captureSessionID,
+      lifecycleGeneration: resolved.lifecycleGeneration)
     let prepareMs = Self.ms(ContinuousClock.now - preWarmStart)
     let stabStart = ContinuousClock.now
     let stabilized = await source.waitForFormatStabilization(maxWait: 1.5, pollInterval: 0.2)
+    // #4934: revalidate exact immutable ownership AFTER stabilization. If a newer request adopted
+    // the warm unit (even with the same `unitGeneration`), `preparedCaptureIdentity != identity`
+    // and this stale pre-warm exits WITHOUT retiring the adopted unit.
+    if preparedCaptureIdentity != identity {
+      throw CancellationError()
+    }
+    if activeSource === source, audioLifecycleGeneration != identity.lifecycleGeneration {
+      (source as? HALDeviceInputSource)?.retireIfMatching(unitGeneration: identity.unitGeneration)
+      preparedCaptureIdentity = nil
+      activeSource = nil
+      clearCaptureSessionSource(ifMatching: source)
+      throw CancellationError()
+    }
+    guard activeSource === source else {
+      throw CancellationError()
+    }
     let stabMs = Self.ms(ContinuousClock.now - stabStart)
     let totalMs = Self.ms(ContinuousClock.now - preWarmStart)
     Self.btRouteLog(
@@ -1182,12 +1361,86 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     }
   }
 
+  /// #4934: System sleep, display sleep, or screen lock. Always increments
+  /// `audioLifecycleGeneration` (invalidating any pending open even on display-only sleep with no
+  /// subsequent wake) and tears down an idle warm AUHAL unit; never interrupts live capture.
+  public func tearDownWarmEngineForSystemSleep() {
+    audioLifecycleGeneration &+= 1
+    guard !isCapturing, startsInFlight == 0 else { return }
+    warmEngineTeardownTask?.cancel()
+    warmEngineTeardownTask = nil
+    performEngineTeardown()
+  }
+
+  /// #4934: System wake reconciliation. Increments `audioLifecycleGeneration` and tears down any
+  /// idle warm AUHAL unit so the next recording opens fresh against post-wake hardware.
+  public func reconcileAfterSystemWake() {
+    audioLifecycleGeneration &+= 1
+    guard !isCapturing, startsInFlight == 0 else { return }
+    warmEngineTeardownTask?.cancel()
+    warmEngineTeardownTask = nil
+    performEngineTeardown()
+  }
+
+  /// #4934: CoreAudio daemon restarted (`kAudioHardwarePropertyServiceRestarted`).
+  /// Live capture runs `teardownUnit()` BEFORE `onInterrupted?(.engineLost)` (keeping
+  /// `activeSource` non-nil so stop metadata, recovery spool finalization, and salvage survive);
+  /// idle warm units tear down immediately; in-flight starts are fenced by
+  /// `audioLifecycleGeneration`.
+  public func handleAudioServiceRestarted() {
+    audioLifecycleGeneration &+= 1
+    warmEngineTeardownTask?.cancel()
+    warmEngineTeardownTask = nil
+    if isCapturing {
+      if let halSource = activeSource as? HALDeviceInputSource {
+        halSource.handleLiveServiceRestarted()
+      } else {
+        activeSource?.rebuild()
+        isCapturing = false
+        audioLevel = 0.0
+        onEngineInterrupted?(.engineLost)
+      }
+      return
+    }
+    guard startsInFlight == 0 else { return }
+    performEngineTeardown()
+  }
+
+  /// #4934: Synchronous app-termination stop (0 ms native wait). Closes pending starts, preserves
+  /// any unfed crash-recovery spool tail with `.interrupted` via `retirePredecessorRecoverySpool()`
+  /// BEFORE clearing `capturedSamples`, and queues AUHAL teardown onto `retireQueue` for the
+  /// process-wide cutoff barrier in `WisprBootstrapper.applicationWillTerminate()`.
+  public func stopForTermination() {
+    audioLifecycleGeneration &+= 1
+    abandonPendingStart()
+    warmEngineTeardownTask?.cancel()
+    warmEngineTeardownTask = nil
+    idleSince = nil
+    retirePredecessorRecoverySpool()
+    isCapturing = false
+    audioLevel = 0.0
+    capturedSamples = []
+    preparedCaptureIdentity = nil
+    pendingPrepareOwnership = nil
+    if let source = activeSource {
+      activeSource = nil
+      clearCaptureSessionSource(ifMatching: source)
+      if let halSource = source as? HALDeviceInputSource {
+        halSource.stopSynchronously()
+      } else {
+        source.rebuild()
+      }
+    }
+  }
+
   /// Tear down the warm engine. Clears activeSource synchronously, then hands the source's unit
   /// to the audio-unit lane through the source's own extraction (#4601 §3.4: no stop task and no
   /// main-actor wait; the lane keeps this release ahead of any later open, which is what the old
   /// stop-task cancellation guarded).
   private func performEngineTeardown() {
     idleSince = nil
+    preparedCaptureIdentity = nil
+    pendingPrepareOwnership = nil
     guard let source = activeSource else { return }
     source.abandonPendingStart()  // #4601 §5: see `rebuildActiveSource`
     activeSource = nil
@@ -1271,6 +1524,9 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     if let halSource = source as? HALDeviceInputSource {
       halSource.inputChannelByDeviceUID = channelMap
       halSource.lane = lane  // #4601: one lane for every audio-unit call
+      halSource.cachedDefaultInputDeviceUID = { [weak self] in
+        self?.cachedSystemDefaultInputDeviceUID
+      }
     }
     return source
   }
@@ -1278,29 +1534,6 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// #4601 §5: throws `CancellationError` when `request` is no longer the current resolution.
   private func requireCurrent(_ request: UInt64) throws {
     guard request == resolveRequestID, !Task.isCancelled else { throw CancellationError() }
-  }
-
-  /// #4601 §3.5: the route decision, read on the audio-unit lane within `deadline`. An
-  /// unanswered read is never replaced by an invented route: a timeout or a wedged lane throws
-  /// not-responding, cancellation throws `CancellationError`.
-  private func laneRouteDecision(
-    preferred: String, deadline: ContinuousClock.Instant, request: UInt64
-  ) async throws -> CaptureRouteDecision {
-    let resolver = routeResolver
-    let outcome = await withReadAttempt { attempt in
-      await lane.run("route_resolve", deadline: deadline, attempt: attempt) {
-        resolver.resolve(preferredInputDeviceUID: preferred)
-      }
-    }
-    try requireCurrent(request)
-    switch outcome {
-    case .value(let decision): return decision
-    case .timedOut:
-      throw AudioError.microphoneNotResponding(source: "AudioCaptureManager.route.timed_out")
-    case .wedged:
-      throw AudioError.microphoneNotResponding(source: "AudioCaptureManager.route.lane_wedged")
-    case .abandoned: throw CancellationError()
-    }
   }
 
   /// Runs one lane read under a fresh abandonable token owned by this manager (§5).
@@ -1312,32 +1545,37 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     return result
   }
 
-  /// Resolve and create the appropriate capture source based on BT state and user preference.
-  /// Re-evaluates on every call — BT state may change between recordings.
-  /// #4601: every hardware read here (route, running check, warm compatibility) runs on the
-  /// audio-unit lane within the start's deadline; after each await the request is revalidated,
-  /// so a superseded resolution installs, adopts and retires nothing. Returns the source and
-  /// whether it was the reused warm one.
-  /// `deadline` is the owning start's microphone-start deadline (§3a), never renewed here.
+  /// Resolve and create the appropriate capture source based on cached BT snapshot and user
+  /// preference (#4934: 0 HAL calls for route classification; warm-reuse probes still run on
+  /// `AudioUnitLane` bounded by `deadline`). After each await both `request` and
+  /// `lifecycleGen` are revalidated so a superseded or pre-sleep/pre-restart resolution never
+  /// reuses, installs, adopts, or retires a live unit.
   private func resolveSource(deadline: ContinuousClock.Instant) async throws -> (
-    source: any AudioInputSource, reusedWarm: Bool, request: UInt64
+    source: any AudioInputSource, reusedWarm: Bool, request: UInt64, captureSessionID: UInt64,
+    lifecycleGeneration: UInt64
   ) {
     resolveRequestID &+= 1
     let request = resolveRequestID
+    let lifecycleGen = audioLifecycleGeneration
     #if DEBUG
       onResolveRequestMintedForTesting?(request)
     #endif
+    // #4934: explicit spent-budget guard before claiming or constructing a source (route
+    // classification no longer submits a lane read).
+    guard ContinuousClock.now < deadline else {
+      throw AudioError.microphoneNotResponding(source: "AudioCaptureManager.route.timed_out")
+    }
+    try requireCurrent(request)
     // Per-attempt snapshot of the inputs; later settings changes apply to the next attempt.
     let preferred = preferredInputDeviceIDOverride
     let channelMap = inputChannelByDeviceUID
     // Snapshot the prior decision for the changed-only `onRouteResolved` fire.
     let priorRouteDecision = lastRouteDecision
-    let decision = try await laneRouteDecision(
-      preferred: preferred, deadline: deadline, request: request)
+    let decision = routeResolver.resolve(
+      preferredInputDeviceUID: preferred,
+      snapshotState: currentDeviceSnapshotState)
 
-    // #1854: the route read can overlap the outgoing stop, while the old source
-    // is still its own. Finish any work it left before the new attempt claims
-    // the source. Keep cleanup and the ID change in the same synchronous turn.
+    // #1854: finish any work an outgoing stop left before the new attempt claims the source.
     if isCapturing || activeSource?.isCapturing == true || !capturedSamples.isEmpty
       || recoverySpoolWriter != nil
     {
@@ -1345,7 +1583,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       _ = stopCaptureNow(sessionID: captureSessionCounter)
     }
     captureSessionCounter &+= 1
-    // An outgoing stop can schedule idle teardown during the route read or handoff.
+    let sessionID = captureSessionCounter
+    // An outgoing stop can schedule idle teardown during the handoff.
     warmEngineTeardownTask?.cancel()
     warmEngineTeardownTask = nil
 
@@ -1355,6 +1594,17 @@ public final class AudioCaptureManager: AudioCaptureInterface {
         await existing.isRunningOnLane(deadline: deadline, attempt: attempt)
       }
       try requireCurrent(request)
+      if lifecycleGen != audioLifecycleGeneration {
+        if activeSource === existing {
+          existing.abandonPendingStart()
+          preparedCaptureIdentity = nil
+          pendingPrepareOwnership = nil
+          if existing.hasCommittedUnit { existing.rebuild() }
+          activeSource = nil
+          clearCaptureSessionSource(ifMatching: existing)
+        }
+        throw CancellationError()
+      }
       if running, activeSource === existing {
         // Non-switch consumer of `CaptureSourceType` (#1377 §6 audit point) — a
         // new candidate must be added here explicitly; the compiler cannot force
@@ -1381,36 +1631,45 @@ public final class AudioCaptureManager: AudioCaptureInterface {
               await halSource.warmBindCompatibleOnLane(deadline: deadline, attempt: attempt)
             }
             try requireCurrent(request)
+            if lifecycleGen != audioLifecycleGeneration {
+              if activeSource === existing {
+                existing.abandonPendingStart()
+                preparedCaptureIdentity = nil
+                pendingPrepareOwnership = nil
+                if existing.hasCommittedUnit { existing.rebuild() }
+                activeSource = nil
+                clearCaptureSessionSource(ifMatching: existing)
+              }
+              throw CancellationError()
+            }
             configMatch = configMatch && activeSource === existing
           }
         }
 
         if configMatch {
-          // Route and config unchanged, reuse warm source. This applies to the
-          // bench too (#1377): a candidate must be measured with the SAME warm-
-          // engine behavior a real user gets — keeping the source warm across
-          // recordings holds the Bluetooth SCO link open, so the codec switch
-          // fires once at idle teardown (correct, like WisprFlow), NOT on every
-          // record. Config changes that DO warrant a rebuild (candidate switch →
-          // different sourceType; device change; a stale forced capture-session
-          // target) are already caught by the `configMatch` checks above.
+          // Route and config unchanged, reuse warm source. Stamp ownership with THIS request's
+          // exact tuple so any older continuation observing the same `unitGeneration` yields
+          // without retiring the adopted warm unit (#4934).
+          pendingPrepareOwnership = nil
+          preparedCaptureIdentity = PreparedCaptureIdentity(
+            requestID: request,
+            captureSessionID: sessionID,
+            lifecycleGeneration: lifecycleGen,
+            unitGeneration: (existing as? HALDeviceInputSource)?.liveGeneration)
           let actualBoundTransport = (existing as? HALDeviceInputSource)?.actualBoundTransport
           adoptRouteDecision(
             decision, preferred: preferred, prior: priorRouteDecision,
             actualBoundTransport: actualBoundTransport)
           (existing as? HALDeviceInputSource)?.startDeadline = deadline
           Self.btRouteLog("Reusing warm \(Self.backendLabel(for: decision.sourceType)) source")
-          return (existing, true, request)
+          return (existing, true, request, sessionID, lifecycleGen)
         }
       }
-      // Route changed, or the warm unit could not be asked in time: release it. #4601: the
-      // release goes to the audio-unit lane and stays ordered before the new source's open, which
-      // is what the old synchronous teardown here existed to guarantee (no overlap on the same
-      // hardware).
-      // A source replaced while its own open is still pending gives that open up here, so the
-      // open cannot later commit a unit nobody owns (PR #4628 cloud review).
+      // Route changed, or the warm unit could not be asked in time: release it on `retireQueue`.
       if activeSource === existing {
         existing.abandonPendingStart()
+        preparedCaptureIdentity = nil
+        pendingPrepareOwnership = nil
         if existing.hasCommittedUnit {
           Self.btRouteLog("Route changed while warm — tearing down old source")
           existing.rebuild()
@@ -1418,6 +1677,11 @@ public final class AudioCaptureManager: AudioCaptureInterface {
         activeSource = nil
         clearCaptureSessionSource(ifMatching: existing)  // heartpath 5b
       }
+    }
+
+    // Re-check spent budget before cold source construction (in case warm probes exhausted it).
+    guard ContinuousClock.now < deadline else {
+      throw AudioError.microphoneNotResponding(source: "AudioCaptureManager.route.timed_out")
     }
 
     adoptRouteDecision(decision, preferred: preferred, prior: priorRouteDecision)
@@ -1445,8 +1709,16 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       source.debugZeroFillController = debugZeroFillController
       debugSourceIncarnation += 1  // new source installed at the activeSource authority
     #endif
+    // #4934: clear outgoing prepared identity and record explicit pending cold ownership in the
+    // exact same `@MainActor` turn as `activeSource = source`.
+    preparedCaptureIdentity = nil
+    pendingPrepareOwnership = PendingPrepareOwnership(
+      requestID: request,
+      captureSessionID: sessionID,
+      sourceID: ObjectIdentifier(source),
+      lifecycleGeneration: lifecycleGen)
     activeSource = source
-    return (source, false, request)
+    return (source, false, request, sessionID, lifecycleGen)
   }
 
   /// Builds the concrete source a route decision selects. Extracted from

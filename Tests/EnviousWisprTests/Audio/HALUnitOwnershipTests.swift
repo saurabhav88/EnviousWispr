@@ -55,11 +55,12 @@
 
       #expect(
         recorder.log == [
-          "removeListener(1)", "removeListener(2)", "stop", "uninitialize", "dispose",
+          "stop", "uninitialize", "dispose", "removeListener(1)", "removeListener(2)",
           "storageReleased",
         ])
       #expect(report.storageReleased)
       #expect(report.stop == noErr && report.uninitialize == noErr && report.dispose == noErr)
+      #expect(report.skippedDispose == false)
       #expect(resources.holdsCallbackStorage == false)
       #expect(resources.stoppedFlagIsSetForTesting)
     }
@@ -161,6 +162,120 @@
       #expect(status == 60)
       #expect(
         resources.report?.dispose == -50, "the cleanup failure is in the report, not the error")
+    }
+
+    @Test(
+      "empirical StopIO timeout return codes skip uninitialize and dispose, keep storage, and still remove listeners",
+      arguments: [OSStatus(ETIMEDOUT), HALUnitResources.machRcvTimedOut])
+    func empiricalStopTimeoutSkipsStackedDispose(timeoutStatus: OSStatus) {
+      let recorder = Recorder()
+      let progress = AudioUnitLane.ReleaseProgress()
+      let resources = HALUnitResources.makeForTesting(
+        stage: .started, native: Self.calls(recorder, stop: timeoutStatus), listenerCount: 2)
+
+      let report = resources.retire(progress: progress)
+
+      #expect(recorder.log == ["stop", "removeListener(1)", "removeListener(2)"])
+      #expect(report.stop == timeoutStatus)
+      #expect(report.uninitialize == nil)
+      #expect(report.dispose == nil)
+      #expect(report.skippedDispose)
+      #expect(report.storageReleased == false)
+      #expect(resources.holdsCallbackStorage)
+      #expect(progress.unitDisposed == false)
+      #expect(
+        progress.recoveryDetail
+          == AudioUnitLane.RecoveryDetail(
+            stopStatus: timeoutStatus, uninitializeStatus: nil, disposeStatus: nil,
+            skippedDispose: true))
+    }
+
+    @Test("hot-unplug stop errors still run uninitialize and dispose")
+    func hotUnplugStillDisposes() {
+      let recorder = Recorder()
+      let progress = AudioUnitLane.ReleaseProgress()
+      let badDevice = OSStatus(kAudioHardwareBadDeviceError)
+      let resources = HALUnitResources.makeForTesting(
+        stage: .started, native: Self.calls(recorder, stop: badDevice, dispose: noErr),
+        listenerCount: 1)
+
+      let report = resources.retire(progress: progress)
+
+      #expect(recorder.log == ["stop", "uninitialize", "dispose", "removeListener(1)"])
+      #expect(report.skippedDispose == false)
+      #expect(report.dispose == noErr)
+      #expect(report.storageReleased == false, "failed stop keeps storage even when dispose succeeds")
+      #expect(progress.unitDisposed, "unit was disposed, so slot is released")
+    }
+
+    @Test("probeGate defers retirement until an active probe exits, then blocks new probes")
+    func probeGateFencesProbeAgainstDispose() {
+      let recorder = Recorder()
+      let resources = HALUnitResources.makeForTesting(
+        stage: .started, native: Self.calls(recorder))
+      let probeEntered = DispatchSemaphore(value: 0)
+      let releaseProbe = DispatchSemaphore(value: 0)
+      let retired = DispatchSemaphore(value: 0)
+
+      Thread {
+        let running = resources.withNativeUnitForProbe { _ in
+          recorder.record("probe_begin")
+          probeEntered.signal()
+          releaseProbe.wait()
+          recorder.record("probe_end")
+          return true
+        }
+        #expect(running)
+      }.start()
+
+      #expect(probeEntered.wait(timeout: .now() + 5) == .success)
+      resources.claimRetirement {
+        resources.retire()
+        retired.signal()
+      }
+      #expect(recorder.log == ["probe_begin"], "retirement must stay deferred while probe is active")
+      // A second probe after claimRetirement must not touch native code.
+      let lateProbeRan = OSAllocatedUnfairLock(initialState: false)
+      let lateResult = resources.withNativeUnitForProbe { _ in
+        lateProbeRan.withLock { $0 = true }
+        return true
+      }
+      #expect(lateResult == false)
+      #expect(lateProbeRan.withLock { $0 } == false)
+
+      releaseProbe.signal()
+      #expect(retired.wait(timeout: .now() + 5) == .success)
+      #expect(recorder.log.prefix(3) == ["probe_begin", "probe_end", "stop"])
+    }
+
+    @Test("a stopped retiring unit draining buffered audio never marks liveness")
+    func stoppedDrainDoesNotMarkLiveness() {
+      let forwarder = PreRollForwarder()
+      let resources = HALUnitResources.makeForTesting(
+        stage: .started, native: Self.calls(Recorder()), forwarder: forwarder)
+      defer { _ = resources.retire() }
+
+      resources.markStopping()
+      resources.renderAndDrainForTesting()
+      #expect(resources.stoppedFlagIsSetForTesting)
+    }
+
+    @Test("abnormal stop latch stays independent of HALUnitResources without retaining it")
+    func abnormalStopLatchHasNoRetainCycle() {
+      weak var weakResources: HALUnitResources?
+      var capturedLatch: HALAbnormalStopLatch?
+      do {
+        let resources = HALUnitResources.makeForTesting(
+          stage: .started, native: Self.calls(Recorder()))
+        weakResources = resources
+        capturedLatch = resources.abnormalStopLatch
+        #expect(capturedLatch?.isSet() == false)
+        capturedLatch?.set()
+        #expect(resources.abnormalStopLatch.isSet())
+        _ = resources.retire()
+      }
+      #expect(weakResources == nil, "retaining the latch must not retain HALUnitResources")
+      #expect(capturedLatch?.isSet() == true)
     }
   }
 #endif
