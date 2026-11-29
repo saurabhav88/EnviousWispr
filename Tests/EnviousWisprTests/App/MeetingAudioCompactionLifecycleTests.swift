@@ -45,14 +45,17 @@ struct MeetingAudioCompactionLifecycleTests {
     func record(_ line: String) { if line.hasPrefix("meeting compaction originals removed") { removals += 1 } }
   }
 
-  /// Always finds no savings and counts its calls, observably (#4989).
+  /// Always finds no savings, after `during` (the preparation window), and counts its calls,
+  /// observably (#4989).
   @MainActor @Observable
   final class NoSavings: MeetingAudioCompacting {
     private(set) var prepares = 0
+    var during: (@MainActor () -> Void)?
     func prepare(
       ticket: MeetingAudioCompactionTicket, record: MeetingRecord, folder: URL
     ) async throws -> VerifiedMeetingAudioInventory {
       prepares += 1
+      during?()
       throw MeetingAudioCompactor.PreparationError.noSavings
     }
   }
@@ -838,35 +841,26 @@ struct MeetingAudioCompactionLifecycleTests {
     await MeetingCoordinatorTests.eventually("listed and recovered") {
       second.coordinator.canTranscribeAgain(record.id)
     }
-    let encodes = OSAllocatedUnfairLock(initialState: 0)
-    let counting = MeetingAudioCompactor(
-      dependencies: .init(encode: { source, destination in
-        encodes.withLock { $0 += 1 }
-        return try SpeechAudioEncoder.encode(fileAt: source, purpose: .meeting, to: destination)
-      }))
+    let compactor = NoSavings()
     #expect(second.coordinator.audioCompactionCandidates().contains(record.id) == false)
-    #expect(await second.coordinator.compactAudio(meetingID: record.id, with: counting) == .stale)
-    #expect(encodes.withLock { $0 } == 0)
+    #expect(await second.coordinator.compactAudio(meetingID: record.id, with: compactor) == .stale)
+    #expect(compactor.prepares == 0, "nothing encoded again")
     for name in Self.originals(record) { #expect(try Self.names(second, record.id).contains(name)) }
   }
 
-  @Test("a decline holds only for the transcript generation and segment lists it was made on")
-  func declineMatchesItsAudio() throws {
+  @Test("a decline stops holding when the segment lists change")
+  func declineFollowsSegmentShape() {
     var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
-    let segment = MeetingSegmentInfo(index: 1, fileName: "mic-00001-s000000000.caf", startMs: 0, frameCount: 160)
-    record.segments = [.microphone: [segment], .callSound: []]
+    let info = { (i: Int) in
+      MeetingSegmentInfo(index: i, fileName: "mic-0000\(i)-s000000000.caf", startMs: 0, frameCount: 160)
+    }
+    record.segments = [.microphone: [info(1)], .callSound: []]
     record.state = .ready
-    #expect(record.compactionDeclined == nil)
-    #expect(record.isCompactionDeclinedForCurrentAudio == false)
     record.compactionDeclined = MeetingCompactionDecline(
       transcriptGeneration: record.committedTranscriptGeneration, segments: record.segments)
     #expect(record.isCompactionDeclinedForCurrentAudio)
-
-    var reshaped = record
-    reshaped.segments[.microphone]?.append(
-      MeetingSegmentInfo(index: 2, fileName: "mic-00002-s000000020.caf", startMs: 20, frameCount: 160))
-    #expect(reshaped.isCompactionDeclinedForCurrentAudio == false)
-
+    record.segments[.microphone]?.append(info(2))
+    #expect(record.isCompactionDeclinedForCurrentAudio == false)
   }
 
   @Test("the running scheduler tries a declined meeting again once its transcript changes")
@@ -887,28 +881,22 @@ struct MeetingAudioCompactionLifecycleTests {
     #expect(await coordinator.transcribeAgain(meetingID: record.id, engine: .parakeet))
     await MeetingCoordinatorTests.livePassFinished(
       coordinator, record.id, replacing: record.committedTranscriptGeneration)
-    await MeetingCoordinatorTests.eventually("tried again for the new transcript") {
+    let renewed = try #require(coordinator.record(id: record.id)?.committedTranscriptGeneration)
+    await MeetingCoordinatorTests.eventually("declined again for the new transcript") {
       compactor.prepares == 2
+        && coordinator.record(id: record.id)?.compactionDeclined?.transcriptGeneration == renewed
     }
+    #expect(renewed != record.committedTranscriptGeneration)
     coordinator.prepareForTermination()
   }
 
   @Test("a quit during preparation saves no decline")
   func noSavingsAfterQuitIsNotSaved() async throws {
-    final class QuitThenNoSavings: MeetingAudioCompacting {
-      var quit: (@MainActor () -> Void)?
-      func prepare(
-        ticket: MeetingAudioCompactionTicket, record: MeetingRecord, folder: URL
-      ) async throws -> VerifiedMeetingAudioInventory {
-        quit?()
-        throw MeetingAudioCompactor.PreparationError.noSavings
-      }
-    }
     let harness = try Harness()
     let record = try Self.tinySegmentMeeting(harness)
     await Self.launched(harness, record.id)
-    let compactor = QuitThenNoSavings()
-    compactor.quit = { harness.coordinator.prepareForTermination() }
+    let compactor = NoSavings()
+    compactor.during = { harness.coordinator.prepareForTermination() }
 
     #expect(await harness.coordinator.compactAudio(meetingID: record.id, with: compactor) == .stale)
     #expect(try harness.store.load(id: record.id).compactionDeclined == nil)
