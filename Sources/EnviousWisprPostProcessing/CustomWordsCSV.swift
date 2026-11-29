@@ -27,6 +27,11 @@ package enum CustomWordsCSV {
     /// but missing from `aliases` is added too. Without this column a CSV round trip would
     /// quietly turn every Self-Learning spelling into a Hard swap.
     case selfLearning = "self_learning"
+    /// `true` when Self-Learning created the whole word from an edit (`CustomWord.learnedAt`),
+    /// which makes EVERY spelling of it Self-Learning, including case variants that
+    /// `self_learning` alone cannot keep (persistence keeps one mark per spelling key). The
+    /// date is not carried; import stamps the import time, and nothing reads the date itself.
+    case selfLearningWord = "self_learning_word"
     case replacement
     case category
     case caseSensitive = "case_sensitive"
@@ -37,8 +42,8 @@ package enum CustomWordsCSV {
 
   /// What the export writes, in this order: the columns a person edits come first.
   static let exportColumns: [Column] = [
-    .word, .aliases, .selfLearning, .category, .caseSensitive, .forceReplace, .priority,
-    .strictness,
+    .word, .aliases, .selfLearning, .selfLearningWord, .category, .caseSensitive, .forceReplace,
+    .priority, .strictness,
   ]
 
   /// A header cell, normalised so `Self Learning`, `self-learning` and `SELF_LEARNING` agree.
@@ -171,6 +176,7 @@ package enum CustomWordsCSV {
         word.canonical,
         encodeList(word.aliases),
         encodeList(selfLearning),
+        String(word.learnedAt != nil),
         word.category.rawValue,
         String(word.caseSensitive),
         String(word.forceReplace),
@@ -454,7 +460,10 @@ package struct CSVWordsImportFileParser: ImportFileParser {
           caseSensitive: try Self.boolean(
             cell(.caseSensitive), column: .caseSensitive, line: line),
           minSimilarityOverride: try Self.strictness(cell(.strictness), line: line),
-          learnedAliases: selfLearning.isEmpty ? .unspecified : .supplied(selfLearning)))
+          learnedAliases: selfLearning.isEmpty ? .unspecified : .supplied(selfLearning),
+          learnedAt: try Self.boolean(
+            cell(.selfLearningWord), column: .selfLearningWord, line: line) == .supplied(true)
+            ? .supplied(Date()) : .unspecified))
     }
 
     private mutating func append(_ candidate: CustomWordsImportCandidate) throws {

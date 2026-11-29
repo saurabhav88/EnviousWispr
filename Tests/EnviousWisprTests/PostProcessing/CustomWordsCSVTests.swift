@@ -31,7 +31,7 @@ struct CustomWordsCSVTests {
       CustomWord(canonical: "=k8s", aliases: ["@handle"]),
       CustomWord(canonical: "東京", category: .domain),
       CustomWord(canonical: "Claude", aliases: ["clod", "Cloud"], learnedAliases: ["clod"]),
-      CustomWord(canonical: "Tuist", aliases: ["twist"], learnedAt: Date(timeIntervalSince1970: 1)),
+      CustomWord(canonical: "Tuist", aliases: ["twist", "Twist"], learnedAt: Date(timeIntervalSince1970: 1)),
     ]
     let data = CustomWordsCSV.encoded(words: words)
     let text = try #require(String(data: data, encoding: .utf8))
@@ -54,6 +54,7 @@ struct CustomWordsCSVTests {
       let selfLearning = word.aliases.filter { WordCorrector.isCheckerOnly(alias: $0, of: word) }
       #expect(
         candidate.learnedAliases == (selfLearning.isEmpty ? .unspecified : .supplied(selfLearning)))
+      #expect((candidate.learnedAt != .unspecified) == (word.learnedAt != nil), "word-level Self-Learning")
     }
   }
 
