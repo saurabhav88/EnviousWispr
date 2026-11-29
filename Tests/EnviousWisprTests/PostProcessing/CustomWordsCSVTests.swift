@@ -62,6 +62,7 @@ struct CustomWordsCSVTests {
     // on top is Microsoft Word, not a header.
     #expect(try parse("Kubernetes\ngithub,\n").map(\.canonical) == ["Kubernetes", "github"])
     #expect(try parse("Word\nClaude\n").map(\.canonical) == ["Word", "Claude"])
+    #expect(try parse("word\n\"A;B\"\n").map(\.canonical) == ["A;B"], "quoted: one field")
     // superwhisper: `word` is what was heard; a blank replacement is a plain word.
     let superwhisper = try parse("word,replacement\nすーぱーうぃすぱー,Superwhisper\n山田太郎,\n")
     #expect(superwhisper.map(\.canonical) == ["Superwhisper", "山田太郎"])
@@ -121,6 +122,7 @@ struct CustomWordsCSVTests {
       ("canonical,alias\nClaude,clawed\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
       ("clawed;Claude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word;replacement")),
       ("Claude\nclawed;Cloud\n", .csvHeaderlessTooManyColumns(line: 2, header: "word;replacement")),
+      ("Acme;\nClaude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word;replacement")),
       ("word" + String(repeating: ",", count: 300) + "\n", .csvTooManyFields(line: 1)),
       ("word,priority\n\"two\nlines\",1\nB,high\n", .csvBadValue(line: 4, column: "priority")),
       ("word,strictness\nA,1.5\n", .csvBadValue(line: 2, column: "strictness")),

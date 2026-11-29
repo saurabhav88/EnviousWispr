@@ -201,38 +201,28 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     return reader.candidates
   }
 
-  /// `;` when the first non-blank line has a `;` and no `,` outside quotes: the file Excel
-  /// saves as "CSV" where the decimal mark is a comma (Germany, France, Spain...). Otherwise
-  /// `,`. Either way a wrong pick cannot store wrong words: a file with two or more columns
-  /// must start with a header row of known column names, which contain neither character,
-  /// and a headerless row with more than one value is refused.
+  private struct FirstRecord: Error { let cells: [String] }
+
+  /// `;` only when the first non-blank record, read with `;`, is a header: two or more cells,
+  /// one of them a column name (the file Excel saves as "CSV" where the decimal mark is a
+  /// comma). Otherwise `,`. The header is the only evidence that settles it: a headerless line
+  /// such as `Acme;` reads validly both ways, so it never switches the file to `;`.
   private static func delimiter(of text: String) -> Unicode.Scalar {
-    var inQuotes = false
-    var sawComma = false
-    var sawSemicolon = false
-    var sawContent = false
-    for scalar in text.unicodeScalars {
-      if scalar == "\"" {
-        inQuotes.toggle()
-      } else if !inQuotes, scalar == "\n" || scalar == "\r" {
-        if sawContent { break }
-        // A skipped line (`,,` or `;;`) is no evidence about the real first line.
-        sawComma = false
-        sawSemicolon = false
-      } else if !inQuotes, scalar == "," {
-        sawComma = true
-      } else if !inQuotes, scalar == ";" {
-        sawSemicolon = true
+    do {
+      try SnippetCSVParser.scanWithLines(text, delimiter: ";", maximumFields: 256) {
+        cells, _, _ in
+        let trimmed = cells.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if trimmed.contains(where: { !$0.isEmpty }) { throw FirstRecord(cells: trimmed) }
       }
-      // Only a value counts as content: a line of empty cells (`""`, `;;`) is skipped by the
-      // reader too, so it must not decide the delimiter.
-      if !CharacterSet.whitespacesAndNewlines.contains(scalar),
-        !["\u{FEFF}", "\"", ",", ";"].contains(scalar)
-      {
-        sawContent = true
+    } catch let first as FirstRecord {
+      let namesAColumn = first.cells.contains {
+        CustomWordsCSV.column(forHeader: $0) != nil || CustomWordsCSV.isNoteColumn($0)
       }
+      return first.cells.count > 1 && namesAColumn ? ";" : ","
+    } catch {
+      return ","  // the real scan reports a malformed or oversized record with its line
     }
-    return sawSemicolon && !sawComma ? ";" : ","
+    return ","
   }
 
   /// One pass over the records. Decides header or headerless on the first non-blank record and
@@ -270,12 +260,12 @@ package struct CSVWordsImportFileParser: ImportFileParser {
           return
         }
         mode = .headerless
-        try readHeaderless(trimmed, line: line)
+        try readHeaderless(trimmed, explicit: explicit, line: line)
       case .header(let columns):
         try refuseRepeatedHeader(trimmed, line: line)
-        try readWithHeader(trimmed, columns: columns, line: line)
+        try readWithHeader(trimmed, columns: columns, explicit: explicit, line: line)
       case .headerless:
-        try readHeaderless(trimmed, line: line)
+        try readHeaderless(trimmed, explicit: explicit, line: line)
       }
     }
 
@@ -336,29 +326,30 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       return .header(columns)
     }
 
-    private mutating func readHeaderless(_ cells: [String], line: Int) throws {
+    private mutating func readHeaderless(_ cells: [String], explicit: Bool, line: Int) throws {
       // Blank trailing cells are spreadsheet padding; a second value needs a header row.
       if cells.dropFirst().contains(where: { !$0.isEmpty }) {
         throw ImportFileError.csvHeaderlessTooManyColumns(
           line: line, header: "word" + String(delimiter) + "replacement")
       }
       guard !cells[0].isEmpty else { throw ImportFileError.csvMissingWord(line: line) }
-      try refuseHiddenSemicolonColumns(cells[0], line: line)
+      try refuseHiddenSemicolonColumns(cells[0], explicit: explicit, line: line)
       try append(CustomWordsImportCandidate(canonical: cells[0]))
     }
 
-    /// In a comma file whose rows are single values, a `;` most likely separates columns that
-    /// the first line, a single word, could not reveal (`Claude` then `clawed;Cloud`). Taking
-    /// `clawed;Cloud` as one word would merge them, so the row is refused with the semicolon
-    /// header to add.
-    private func refuseHiddenSemicolonColumns(_ value: String, line: Int) throws {
-      if delimiter == ",", value.contains(";") {
+    /// In a comma file whose rows are single values, an unquoted `;` most likely separates
+    /// columns that the first line could not reveal (`Claude` then `clawed;Cloud`, or `Acme;`).
+    /// Taking it as one word could merge two columns, so the row is refused with the semicolon
+    /// header to add. A quoted value (`"A;B"`, a record the scanner marks explicit) is one
+    /// field by construction and stays.
+    private func refuseHiddenSemicolonColumns(_ value: String, explicit: Bool, line: Int) throws {
+      if delimiter == ",", !explicit, value.contains(";") {
         throw ImportFileError.csvHeaderlessTooManyColumns(line: line, header: "word;replacement")
       }
     }
 
     private mutating func readWithHeader(
-      _ cells: [String], columns: [CustomWordsCSV.Column: Int], line: Int
+      _ cells: [String], columns: [CustomWordsCSV.Column: Int], explicit: Bool, line: Int
     ) throws {
       // A value beyond the header, or under a header cell left blank (a cleared column
       // name), belongs to no column: ignoring it could drop the right word.
@@ -372,7 +363,9 @@ package struct CSVWordsImportFileParser: ImportFileParser {
         return cells[index]
       }
       let word = cell(.word)
-      if columns.count == 1 { try refuseHiddenSemicolonColumns(word, line: line) }
+      if columns.count == 1 {
+        try refuseHiddenSemicolonColumns(word, explicit: explicit, line: line)
+      }
       guard !word.isEmpty else {
         // Only unknown columns filled in (a note on its own) is not a word row.
         if columns.values.contains(where: { $0 < cells.count && !cells[$0].isEmpty }) {
