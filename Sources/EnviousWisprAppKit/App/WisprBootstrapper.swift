@@ -2304,6 +2304,13 @@ package final class WisprBootstrapper {
             model, selected: settings.polishModelID(for: settings.llmProvider),
             installState: runtime?.installState
           ) { runtime?.startDownload() }
+        },
+        // #5047: the menu repeats the persistent overlay card the host is showing.
+        overlayCard: { [recordingOverlay] in
+          OverlayCardMenu.make(from: recordingOverlay.visiblePresentation)
+        },
+        performOverlayCardAction: { [recordingOverlay] id, action in
+          recordingOverlay.perform(action, on: id)
         }
       )
     )

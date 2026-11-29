@@ -164,10 +164,10 @@ enum PillCatalog {
       return .medium(CorrectionLearnedPillCopy.saveError(error))
     }
     if case .polishSetupCard(let model) = request {
-      return .medium(model.announcement)
+      return .medium("\(model.announcement) \(OverlayCardMenu.menuHint)")
     }
     if case .meetingSummaryLimit(let provider) = request {
-      return .medium(MeetingSummaryLimitCopy.cardAnnouncement(provider))
+      return .medium("\(MeetingSummaryLimitCopy.cardAnnouncement(provider)) \(OverlayCardMenu.menuHint)")
     }
     if case .parakeetUpgrade(let model) = request {
       return .medium(DictationNarrator.parakeetUpgradeAnnouncement(for: model.phase))
@@ -199,9 +199,11 @@ enum PillCatalog {
     case .recording, .clipboardFallback, .accessibilityToast, .error, .advisory,
       .interruption, .engineReady, .recoverySucceeded, .recoveringLastRecording:
       return .high(text)
-    case .hidden, .processing, .warning, .passiveChip, .cachingModel,
-      .bluetoothAwareness, .escapeRecovery:
+    case .hidden, .processing, .warning, .passiveChip, .cachingModel, .escapeRecovery:
       return .medium(text)
+    case .bluetoothAwareness:
+      // #5047: a persistent card also tells VoiceOver where its choices are.
+      return .medium("\(text) \(OverlayCardMenu.menuHint)")
     }
   }
 

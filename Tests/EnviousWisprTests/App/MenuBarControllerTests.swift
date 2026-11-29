@@ -142,6 +142,48 @@ struct MenuBarControllerTests {
     #expect(item(menu, id: MenuBarItemID.installUpdate)?.title == "Update ready: Install v2.1.4")
   }
 
+  /// #5047: a persistent overlay card on screen is answerable from the menu, between Setup Required
+  /// and Update ready, and the polish slot's in-place tick leaves it intact.
+  @Test("renderMenu: a persistent overlay card's choices sit at the top and answer that card")
+  func renderMenuOverlayCardSection() {
+    let spy = ActionSpy()
+    let controller = makeController(spy: spy)
+    let menu = NSMenu()
+    let id = PresentationID(rawValue: UUID())
+    var state = fixture(
+      pipelineState: .idle, onboardingComplete: false, updateAvailable: true, installEnabled: true,
+      polishSetupWarning: Self.openAIKeyMissing)
+    state.overlayCard = OverlayCardMenu(
+      presentation: id, title: "Card title",
+      choices: [
+        .init(title: "First", action: .finishPolishSetup),
+        .init(title: "Second", action: .dismissPolishSetup),
+      ])
+    spy.polishSetupWarning = Self.openAIKeyMissing
+    controller.renderMenu(into: menu, state: state)
+
+    let setup = menu.items.firstIndex { $0.identifier == MenuBarItemID.continueSetup }
+    let header = menu.items.firstIndex { $0.title == "Card title" }
+    let update = menu.items.firstIndex { $0.identifier == MenuBarItemID.installUpdate }
+    #expect(setup.map { $0 + 2 } == header, "the card section is not right after Setup Required")
+    #expect(header.map { menu.items[$0].isSectionHeader } == true)
+    let choices = menu.items.filter { $0.identifier == MenuBarItemID.overlayCardChoice }
+    #expect(choices.map(\.title) == ["First", "Second"])
+    #expect(header.map { $0 + 4 } == update, "Update ready does not follow the card's separator")
+
+    controller.refreshPolishSlot(in: menu)
+    #expect(
+      menu.items.filter { $0.identifier == MenuBarItemID.overlayCardChoice }.count == 2,
+      "the polish tick disturbed the card section")
+
+    perform(choices.last)
+    #expect(spy.fired == ["overlayCard:\(id.rawValue.uuidString):dismissPolishSetup"])
+
+    state.overlayCard = nil
+    controller.renderMenu(into: menu, state: state)
+    #expect(menu.items.contains { $0.identifier == MenuBarItemID.overlayCardChoice } == false)
+  }
+
   @Test("iconState: update cue never overrides recording")
   func iconStateUpdateIgnoredWhileRecording() {
     let s = fixture(pipelineState: .recording, updateAvailable: true)
@@ -1771,7 +1813,11 @@ struct MenuBarControllerTests {
         },
         polishDownload: { spy.polishDownload },
         openAIPolishForDownload: { spy.fired.append("openAIPolishForDownload") },
-        resumePolishDownload: { spy.resumed.append($0) }
+        resumePolishDownload: { spy.resumed.append($0) },
+        overlayCard: { nil },
+        performOverlayCardAction: { id, action in
+          spy.fired.append("overlayCard:\(id.rawValue.uuidString):\(action)")
+        }
       )
     )
     return controller

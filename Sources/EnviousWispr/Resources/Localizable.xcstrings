@@ -29774,6 +29774,29 @@
         }
       }
     },
+    "Its choices are also in the EnviousWispr menu bar menu." : {
+      "comment" : "VoiceOver, after a card in the floating pill is read out: the card's buttons can also be chosen from the app's menu bar menu.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Optionen findest du auch im EnviousWispr-Menü in der Menüleiste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También encontrarás las opciones de esta tarjeta en el menú de EnviousWispr, en la barra de menús."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous trouverez aussi les options de cette carte dans le menu EnviousWispr de la barre des menus."
+          }
+        }
+      }
+    },
     "Its notes, transcript, summary and recording are removed from this Mac. This can't be undone." : {
       "comment" : "History meeting card: confirmation message before deleting the whole meeting.\nHistory meeting page: confirmation message before deleting the whole meeting.",
       "localizations" : {
