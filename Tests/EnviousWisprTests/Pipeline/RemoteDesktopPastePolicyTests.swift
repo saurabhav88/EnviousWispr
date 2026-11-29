@@ -296,8 +296,33 @@ struct RemoteDesktopPastePolicyTests {
       #expect(handbackAppKit == 1)
     }
 
-    // 2. Initial AX activation consumes the full budget and makes EnviousWispr frontmost:
-    //    must skip AppKit self-activation, return false, AND hand focus back.
+    // 2a. Initial AX activation consumes the full budget while Screen Sharing stays frontmost:
+    //     proves the budget guard alone skips `activateSelfAppKit` even when target still owns focus.
+    do {
+      var clock = ContinuousClock.now
+      let frontmost: pid_t? = targetPID
+      var appKitSelfCalls = 0
+      var handbackYields = 0
+      let ok = await PasteService.bounceFocusForScreenSharing(
+        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 10, settleMs: 2,
+        now: { clock },
+        sleep: { _ in Issue.record("sleep must not run once deadline elapsed") },
+        frontmostPID: { frontmost },
+        isTargetTerminated: { false },
+        activateSelfAX: { _ in
+          clock = clock.advanced(by: .milliseconds(15))
+        },
+        activateSelfAppKit: { appKitSelfCalls += 1 },
+        yieldToTarget: { handbackYields += 1 },
+        activateTargetAX: { _ in },
+        activateTargetAppKit: {})
+      #expect(!ok)
+      #expect(appKitSelfCalls == 0)
+      #expect(handbackYields == 0)
+    }
+
+    // 2b. Initial AX activation consumes the full budget AND makes EnviousWispr frontmost:
+    //     must return false AND hand focus back via `defer`.
     do {
       var clock = ContinuousClock.now
       var frontmost: pid_t? = targetPID
@@ -322,26 +347,32 @@ struct RemoteDesktopPastePolicyTests {
       #expect(handbackYields == 1)
     }
 
-    // 3. Task cancellation during Step 1 while EnviousWispr is frontmost still hands focus back.
+    // 3. Real Task cancellation during Step 1 while fake sleep returns normally still hands focus
+    //    back when EnviousWispr owns activation.
     do {
       var clock = ContinuousClock.now
       var frontmost: pid_t? = targetPID
       var handbackYields = 0
-      let ok = await PasteService.bounceFocusForScreenSharing(
-        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 50, settleMs: 2,
-        now: { clock },
-        sleep: { _ in
-          clock = clock.advanced(by: .milliseconds(5))
-          frontmost = ownPID
-          throw CancellationError()
-        },
-        frontmostPID: { frontmost },
-        isTargetTerminated: { false },
-        activateSelfAX: { _ in },
-        activateSelfAppKit: {},
-        yieldToTarget: { handbackYields += 1 },
-        activateTargetAX: { _ in },
-        activateTargetAppKit: {})
+      var cancelBox: (@MainActor () -> Void)?
+      let child = Task { @MainActor in
+        await PasteService.bounceFocusForScreenSharing(
+          targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 50, settleMs: 2,
+          now: { clock },
+          sleep: { _ in
+            clock = clock.advanced(by: .milliseconds(5))
+            frontmost = ownPID
+            cancelBox?()
+          },
+          frontmostPID: { frontmost },
+          isTargetTerminated: { false },
+          activateSelfAX: { _ in },
+          activateSelfAppKit: {},
+          yieldToTarget: { handbackYields += 1 },
+          activateTargetAX: { _ in },
+          activateTargetAppKit: {})
+      }
+      cancelBox = { child.cancel() }
+      let ok = await child.value
       #expect(!ok)
       #expect(handbackYields == 1)
     }
@@ -394,7 +425,30 @@ struct RemoteDesktopPastePolicyTests {
       #expect(handbackYields == 0)
     }
 
-    // 6. Happy path: activates self, yields once back to Screen Sharing, settles within budget.
+    // 6. Deferred retry when Step 2 handback leaves EnviousWispr frontmost through Step 3 timeout:
+    //    must return false AND trigger the deferred handback retry (`handbackYields == 2`).
+    do {
+      var clock = ContinuousClock.now
+      var frontmost: pid_t? = targetPID
+      var handbackYields = 0
+      let ok = await PasteService.bounceFocusForScreenSharing(
+        targetPID: targetPID, ownPID: ownPID, totalBudgetMs: 20, settleMs: 5,
+        now: { clock },
+        sleep: { duration in
+          clock = clock.advanced(by: duration)
+        },
+        frontmostPID: { frontmost },
+        isTargetTerminated: { false },
+        activateSelfAX: { _ in frontmost = ownPID },
+        activateSelfAppKit: {},
+        yieldToTarget: { handbackYields += 1 },
+        activateTargetAX: { _ in },
+        activateTargetAppKit: {})
+      #expect(!ok)
+      #expect(handbackYields == 2)
+    }
+
+    // 7. Happy path: activates self, yields once back to Screen Sharing, settles within budget.
     do {
       var clock = ContinuousClock.now
       var frontmost: pid_t? = targetPID
