@@ -505,6 +505,27 @@ struct PolishSetupMonitorTests {
     #expect(monitor.cardTicket() == nil)
   }
 
+  /// #1454: off (card shown), not ready (card shown), off again: the off card does not return.
+  @Test("#1454: an Apple kind that returns in the same episode does not show its card twice")
+  func returningAppleKindStaysQuiet() throws {
+    let world = World()
+    world.configuration = Self.appleConfig
+    world.facts = Self.facts(
+      appleStatus: .unavailable, appleFailureReasons: [.appleIntelligenceDisabled])
+    let monitor = Self.monitor(world)
+    monitor.start()
+    defer { monitor.stop() }
+    func set(_ reason: AIFailureReason) {
+      world.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [reason])
+      monitor.configurationOrEligibilityChanged()
+    }
+    #expect(monitor.cardPresented(try #require(monitor.cardTicket())))
+    set(.modelNotReady)
+    #expect(monitor.cardPresented(try #require(monitor.cardTicket())))
+    set(.appleIntelligenceDisabled)
+    #expect(monitor.cardTicket() == nil, "the off card showed twice in one episode")
+  }
+
   /// #1454: a card admitted for the old kind but drawn only after the kind changed must not spend
   /// the new kind's showing.
   @Test("#1454: a ticket from before an Apple kind change cannot spend the new card")

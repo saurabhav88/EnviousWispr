@@ -244,6 +244,9 @@ struct PolishSetupEpisodes: Equatable {
     var problem: PolishSetupProblem
     var acknowledged: Set<PolishSetupSurface> = []
     var cardSpent = false
+    /// #1454: the Apple Intelligence kinds a card already covered in this episode, so a kind
+    /// that returns (off, not ready, off again) does not show its card twice.
+    var appleKindsCarded: Set<PolishSetupProblemTag> = []
   }
 
   private(set) var episode: Episode?
@@ -282,11 +285,16 @@ struct PolishSetupEpisodes: Equatable {
         if let previous = episode?.problem.appleCardTag, let next = problem.appleCardTag,
           previous != next
         {
-          episode?.cardSpent = false
-          episode?.acknowledged.remove(.card)
           // A ticket issued for the old kind (a card admitted but not yet drawn) must not spend
           // the new kind's showing with the old words.
           generation &+= 1
+          if episode?.appleKindsCarded.contains(next) == false {
+            episode?.cardSpent = false
+            episode?.acknowledged.remove(.card)
+          } else {
+            // This kind already had its card in this episode: stay quiet, as for any spent card.
+            episode?.cardSpent = true
+          }
         }
         episode?.problem = problem
       }
@@ -322,7 +330,11 @@ struct PolishSetupEpisodes: Equatable {
   mutating func acknowledge(_ surface: PolishSetupSurface, in token: PolishSetupEpisodeToken) {
     guard episode?.token == token else { return }
     switch surface {
-    case .leaveDialog, .card, .banner: episode?.acknowledged.insert(surface)
+    case .leaveDialog, .card, .banner:
+      episode?.acknowledged.insert(surface)
+      if surface == .card, let kind = episode?.problem.appleCardTag {
+        episode?.appleKindsCarded.insert(kind)
+      }
     // These have no dismissal; an acknowledgement is ignored rather than invented.
     case .menu, .sidebarTag: return
     }
@@ -342,6 +354,7 @@ struct PolishSetupEpisodes: Equatable {
     guard ticket.generation == generation, episode?.token == ticket.episode, shows(.card)
     else { return false }
     episode?.cardSpent = true
+    if let kind = episode?.problem.appleCardTag { episode?.appleKindsCarded.insert(kind) }
     return true
   }
 
