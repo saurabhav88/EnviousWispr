@@ -1,0 +1,6 @@
+{
+  "language": "fr",
+  "title": "polonais",
+  "words": ["Dyktuj", "déclencheur polonais"],
+  "phrases": ["afficher le mot déclencheur de ponctuation pour le polonais"]
+}

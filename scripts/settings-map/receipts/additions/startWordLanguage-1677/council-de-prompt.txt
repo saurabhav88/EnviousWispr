@@ -1,0 +1,14 @@
+You are reviewing German Settings-search vocabulary for a macOS dictation app (EnviousWispr). Each block lists short "words" and everyday "phrases" a German user might type into the app's Settings search to find one place. Use du-form, no dashes, no question marks, lowercase except nouns. The interface title is supplied separately and is not part of the block.
+
+Context: Diktat > Sprach-Engine has a switch "Gesprochene Satzzeichen". Its Startwort row has a language picker; choosing a language shows that language's start word (the word said before a punctuation command, e.g. "Diktiere Punkt"). Choosing an option does NOT change the dictation language or the app language.
+
+1. Place: the picker option „Polnisch“ (default start word „Dyktuj“).
+   Block: {"words": ["Dyktuj"], "phrases": ["zeig mir das polnische Startwort für Satzzeichen", "wie lautet das Startwort für Satzzeichen auf Polnisch?"]}
+
+2. Place: the picker option „Russisch“ (default start word „Вставить“).
+   Block: {"words": [], "phrases": ["zeig mir das russische Startwort für Satzzeichen", "Startwort auf Russisch"]}
+
+3. Place: the picker option „Portugiesisch“ (default start word „Escreva“).
+   Block: {"words": ["Escreva"], "phrases": ["zeig mir das portugiesische Startwort für Satzzeichen", "ändere das portugiesische Startwort für Satzzeichen"]}
+
+For each numbered place answer with the corrected block as one JSON object on one line (same shape), then one short sentence if you changed something. If it is right, repeat it unchanged.

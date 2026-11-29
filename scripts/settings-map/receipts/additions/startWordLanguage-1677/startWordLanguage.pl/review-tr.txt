@@ -1,0 +1,6 @@
+{
+  "language": "tr",
+  "title": "Lehçe",
+  "words": ["Lehçe başlangıç kelimesi"],
+  "phrases": ["Lehçe noktalama komutlarından önce hangi kelimeyi söylemeliyim"]
+}

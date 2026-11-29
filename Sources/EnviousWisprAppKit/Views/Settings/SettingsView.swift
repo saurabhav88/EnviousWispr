@@ -138,12 +138,14 @@ struct UnifiedWindowView: View {
       guard let id else { return }
       navigationCoordinator.consumeReveal()
       guard let request = SettingsSearchRequest(entryID: id.rawValue) else { return }
-      if id == .meetingSummaryEngineChange {
-        navigate(.externalReveal(request))
-        return
-      }
       guard request.destination.page == navigationState.selectedPage else { return }
       navigationState.apply(request)
+    }
+    .onChange(of: navigationCoordinator.pendingExternalReveal, initial: true) { _, id in
+      guard let id else { return }
+      navigationCoordinator.consumeExternalReveal()
+      guard let request = SettingsSearchRequest(entryID: id.rawValue) else { return }
+      navigate(.externalReveal(request))
     }
     .onPreferenceChange(PolishSetupUnsavedKeyDraftKey.self) { hasUnsavedKeyDraft = $0 }
     // #4473 (founder 2026-11-11): the leave question is the app's own card over the window,
@@ -469,9 +471,7 @@ struct UnifiedWindowView: View {
     case .stay:
       break
     case .openSystemSettings:
-      if let url = URL(string: AppleIntelligenceSettings.systemSettingsURL) {
-        NSWorkspace.shared.open(url)
-      }
+      AppleIntelligenceSettings.openSystemSettings()
     case .navigate(let intent):
       leave(to: intent)
     case .restoreProvider(let provider, let intent):

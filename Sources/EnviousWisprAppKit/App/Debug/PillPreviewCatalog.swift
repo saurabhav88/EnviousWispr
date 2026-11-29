@@ -19,8 +19,11 @@
     case recording
     case processing
     case clipboardFallback
+    case remoteClipboardFallback
+    case screenSharingClipboardNotice
     case warning
     case error
+    case meetingSummaryLimit
     case advisory
     case interruption
     case cachingModel
@@ -34,6 +37,7 @@
     case parakeetUpgrade
     case polishDownloadComplete
     case polishSetupCard
+    case remoteDesktopDiscovery
     case escapeRecovery
     case correctionLearned
     case correctionLearnedSaveError
@@ -77,8 +81,11 @@
       case .recording: return .recording
       case .processing: return .processing
       case .clipboardFallback: return .clipboardFallback
+      case .remoteClipboardFallback: return .remoteClipboardFallback
+      case .screenSharingClipboardNotice: return .screenSharingClipboardNotice
       case .warning: return .warning
-      case .error, .meetingSummaryLimit: return .error
+      case .error: return .error
+      case .meetingSummaryLimit: return .meetingSummaryLimit
       case .advisory: return .advisory
       case .interruption: return .interruption
       case .cachingModel: return .cachingModel
@@ -92,6 +99,7 @@
       case .parakeetUpgrade: return .parakeetUpgrade
       case .polishDownloadComplete: return .polishDownloadComplete
       case .polishSetupCard: return .polishSetupCard
+      case .remoteDesktopDiscovery: return .remoteDesktopDiscovery
       case .escapeRecovery: return .escapeRecovery
       case .correctionLearned: return .correctionLearned
       case .correctionLearnedSaveError: return .correctionLearnedSaveError
@@ -116,10 +124,13 @@
             reason:
               "Showing it uses up the once-per-session Accessibility prompt, and its Grant button asks macOS for permission."
           ))
-      case .processing, .clipboardFallback, .warning, .error, .advisory, .interruption,
+      case .processing, .clipboardFallback, .remoteClipboardFallback,
+        .screenSharingClipboardNotice, .warning, .error,
+        .meetingSummaryLimit, .advisory,
+        .interruption,
         .cachingModel, .engineReady, .recoverySucceeded, .importStatus, .recoveryNotice,
         .languageChip, .bluetoothAwareness, .parakeetUpgrade, .polishDownloadComplete,
-        .polishSetupCard,
+        .polishSetupCard, .remoteDesktopDiscovery,
         .escapeRecovery, .correctionLearned, .correctionLearnedSaveError,
         .retainedClipboardFallback:
         return .playable
@@ -312,6 +323,20 @@
         ]
       }
       var rows = samples.map { (id: $0.0, problem: $0.1, model: PolishSetupCardModel(problem: $0.1)) }
+      // #1454: the switched-off Apple card reads differently on macOS 26 (the master switch:
+      // System Settings plus Pick another model) and 27 (Pick another model only). Both rows are
+      // pinned to their OS, so the preview never depends on the Mac that draws it.
+      rows = rows.map { row in
+        guard row.id == "appleDisabled" else { return row }
+        return (id: row.id, problem: row.problem,
+          model: PolishSetupCardModel(problem: row.problem, osMajor: 26))
+      }
+      rows.append(
+        (
+          id: "appleDisabled.macOS27", problem: .appleUnavailable(.appleIntelligenceDisabled),
+          model: PolishSetupCardModel(
+            problem: .appleUnavailable(.appleIntelligenceDisabled), osMajor: 27)
+        ))
       // #3988: the repeat notice names the engine, so engine and memory level each change its
       // text: four sentences, each with Choose engine and OK.
       for provider in [LLMProvider.egOne, .s1Mini] {
@@ -386,6 +411,25 @@
 
       // Cards and chips.
       rows.append(
+        row("meetingSummaryLimit", .meetingSummaryLimit, "Cards and chips", "Meeting summary limit") {
+          note in
+          .meetingSummaryLimit(
+            provider: .egOne, isStillWanted: { true },
+            onChooseEngine: { note("Choose engine pressed (preview only)") })
+        })
+      rows.append(
+        row(
+          "remoteDesktopDiscovery", .remoteDesktopDiscovery, "Cards and chips",
+          "Remote desktop discovery"
+        ) { note in
+          .remoteDesktopDiscovery(
+            model: RemoteDesktopDiscoveryCardModel(appName: "Citrix Viewer"),
+            isStillWanted: { true },
+            onOpenSettings: { note("Open Settings pressed (preview only)") },
+            onDontShowAgain: { note("Don't show again pressed (preview only)") },
+            onExpire: { note("Preview ended") })
+        })
+      rows.append(
         row("chip.ask", .languageChip, "Cards and chips", "Language chip (ask to lock)") { note in
           .languageChip(
             payload: LanguageChipPayload(
@@ -422,7 +466,10 @@
             .polishSetupCard(
               model: sample.model,
               onFinishSetup: { note("\(sample.model.primaryLabel ?? "") pressed (preview only)") },
-              onNotNow: { note("\(sample.model.dismissLabel) pressed (preview only)") })
+              onNotNow: { note("\(sample.model.dismissLabel) pressed (preview only)") },
+              onChooseModel: {
+                note("\(sample.model.secondaryLabel ?? "") pressed (preview only)")
+              })
           })
       }
       rows.append(
@@ -442,6 +489,21 @@
         row("clipboardFallback", .clipboardFallback, "Notices", "Copied to clipboard") { _ in
           .clipboardFallback
         })
+      rows.append(
+        row(
+          "remoteClipboardFallback", .remoteClipboardFallback, "Notices",
+          "Copied to clipboard (remote desktop)"
+        ) { _ in .remoteClipboardFallback })
+      rows.append(
+        row(
+          "screenSharingClipboardOff", .screenSharingClipboardNotice, "Notices",
+          "Screen Sharing: Shared Clipboard off"
+        ) { _ in .screenSharingClipboardNotice(verifiedOff: true) })
+      rows.append(
+        row(
+          "screenSharingClipboardUnreadable", .screenSharingClipboardNotice, "Notices",
+          "Screen Sharing: Shared Clipboard unreadable"
+        ) { _ in .screenSharingClipboardNotice(verifiedOff: false) })
       rows.append(
         row(
           "retainedClipboard", .retainedClipboardFallback, "Notices",

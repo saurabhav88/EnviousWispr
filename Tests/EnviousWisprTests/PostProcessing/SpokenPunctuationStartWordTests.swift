@@ -27,7 +27,10 @@ struct SpokenPunctuationStartWordTests {
 
   @Test(
     "Every shipped default start word passes its own validator",
-    arguments: [("de", "Diktiere"), ("fr", "Place"), ("es", "Añade"), ("it", "Metti")])
+    arguments: [
+      ("de", "Diktiere"), ("fr", "Place"), ("es", "Añade"), ("it", "Metti"), ("pl", "Dyktuj"),
+      ("ru", "Вставить"), ("pt", "Escreva"),
+    ])
   func defaultsAreAccepted(language: String, word: String) {
     #expect(SpokenPunctuationRules.defaultStartWord(for: language) == word)
     #expect(Self.validate(word, language) == .accepted(word))

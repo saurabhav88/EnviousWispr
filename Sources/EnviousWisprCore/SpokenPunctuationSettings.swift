@@ -44,7 +44,7 @@ public struct SpokenPunctuationSettings: Sendable, Equatable {
 /// it, has no single right reading, so the field keeps the last valid value instead of guessing.
 ///
 /// What this CANNOT do is tell a good start word from a bad one. We cannot enumerate the ordinary words
-/// of four languages, so a valid word such as "der" is accepted and will turn "der Punkt" into a
+/// of every table language, so a valid word such as "der" is accepted and will turn "der Punkt" into a
 /// command. The settings row warns about that; this function does not pretend to close it.
 public enum SpokenPunctuationStartWord {
 

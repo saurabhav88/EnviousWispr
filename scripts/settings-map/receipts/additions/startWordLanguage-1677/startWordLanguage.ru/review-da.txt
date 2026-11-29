@@ -1,0 +1,6 @@
+{
+  "language": "da",
+  "title": "Russisk",
+  "words": ["russisk startord"],
+  "phrases": ["vis startordet til russiske tegnkommandoer"]
+}

@@ -52,6 +52,7 @@ struct PillCatalogParityTests {
     switch content {
     case .recording: return "recording"
     case .notice: return "notice"
+    case .meetingSummaryLimit: return "meetingSummaryLimit"
     case .languageChip: return "languageChip"
     case .bluetoothAwareness: return "bluetoothAwareness"
     case .escapeRecovery: return "escapeRecovery"
@@ -61,6 +62,8 @@ struct PillCatalogParityTests {
     case .retainedClipboardFallback: return "retainedClipboardFallback"
     // #3438: a feature card the catalog mints; it has no frozen pre-migration row.
     case .polishSetupCard: return "polishSetupCard"
+    // #5073: a feature card the catalog mints; it has no frozen pre-migration row.
+    case .remoteDesktopDiscovery: return "remoteDesktopDiscovery"
     // #3546 A3: a feature pill the catalog mints; it has no frozen pre-migration row.
     case .parakeetUpgrade: return "parakeetUpgrade"
     // #4845: a feature pill the catalog mints; it has no frozen pre-migration row.
@@ -104,6 +107,7 @@ struct PillCatalogParityTests {
     case .openMicrophoneSettings: return "openMicrophoneSettings"
     case .openMicrophoneHelp: return "openMicrophoneHelp"
     case .chooseMeetingSummaryEngine: return "chooseMeetingSummaryEngine"
+    case .dismissMeetingSummaryLimit: return "dismissMeetingSummaryLimit"
     case .discardRecovery: return "discardRecovery"
     case .pasteEscapeRecovery: return "pasteEscapeRecovery"
     case .lockLanguage: return "lockLanguage"
@@ -115,6 +119,9 @@ struct PillCatalogParityTests {
     case .dismissLearnedCorrection: return "dismissLearnedCorrection"
     case .finishPolishSetup: return "finishPolishSetup"
     case .dismissPolishSetup: return "dismissPolishSetup"
+    case .openRemoteDesktopSettings: return "openRemoteDesktopSettings"
+    case .dontShowRemoteDesktopDiscoveryAgain: return "dontShowRemoteDesktopDiscoveryAgain"
+    case .choosePolishSetupModel: return "choosePolishSetupModel"
     }
   }
 

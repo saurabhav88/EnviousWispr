@@ -902,6 +902,13 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// the history-save-failed pill on this.
   public var lastHistorySaved: Bool { outcome.historySaved }
 
+  /// #5073: non-nil when the last dictation copied only because a recognized third-party remote
+  /// desktop app was targeted while `remoteDesktopPasteMode == .off`. Empty string when the app's
+  /// localized name was unavailable.
+  public var lastRemoteDesktopDiscoveryAppName: String? {
+    outcome.pasteResult?.remoteDesktopDiscoveryAppName
+  }
+
   /// #1167: the privacy-safe history-save-failed pill sentence, or `nil` on a successful save.
   /// A whole translated sentence (#3142); the pill shows it as is.
   public var lastHistorySaveReason: String? {

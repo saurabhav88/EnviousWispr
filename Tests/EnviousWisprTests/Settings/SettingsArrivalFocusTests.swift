@@ -351,7 +351,7 @@ struct SettingsArrivalFocusTests {
     (
       "dictation.clipboard",
       [.automaticDictationPaste, .autoCopyToClipboard, .restoreClipboard, .keepOutOfClipboardHistory,
-       .smartInsertion, .quickAddClipboardFallback],
+       .remoteDesktopPaste, .smartInsertion, .quickAddClipboardFallback],
       [.sectionClipboard, .sectionQuickAddClipboard]
     ),
     (

@@ -36,12 +36,19 @@ final class PolishSetupCardPresenter {
     case ok
     /// #3988: the repeat notice's button: opens AI Polish to pick another engine.
     case chooseEngine
+    /// #1454: the Apple Intelligence card's primary on macOS 26: opens System Settings.
+    case openSystemSettings
   }
 
   private let overlay: any OverlayPresenting
   private let monitor: PolishSetupMonitor
   /// Opens AI Polish; `openModelMenu` also asks dictation's model menu to open (#4353 D4).
   private let openAIPolish: @MainActor (_ openModelMenu: Bool) -> Void
+  /// #1454: opens the Apple Intelligence page in System Settings (the leave dialog's opener).
+  private let openSystemSettings: @MainActor () -> Void
+  /// The displaying Mac's macOS major version, read by the Apple Intelligence card's words;
+  /// tests inject it.
+  private let osMajor: Int
   private let log: @MainActor (String) -> Void
 
   /// Admitted, waiting for its first render.
@@ -54,11 +61,15 @@ final class PolishSetupCardPresenter {
   init(
     overlay: any OverlayPresenting, monitor: PolishSetupMonitor,
     openAIPolish: @escaping @MainActor (_ openModelMenu: Bool) -> Void,
+    openSystemSettings: @escaping @MainActor () -> Void,
+    osMajor: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
     log: @escaping @MainActor (String) -> Void = PolishSetupCardPresenter.appLog
   ) {
     self.overlay = overlay
     self.monitor = monitor
     self.openAIPolish = openAIPolish
+    self.openSystemSettings = openSystemSettings
+    self.osMajor = osMajor
     self.log = log
   }
 
@@ -115,20 +126,37 @@ final class PolishSetupCardPresenter {
         log("card not offered: not eligible (answered, spent, or nothing to show)")
         return
       }
+      // #1454: an Apple card describes the take's own confirmed tag; a report that moved between
+      // reasons since ingestion (not ready to unavailable) raises nothing.
+      if let tag = subject.problem.appleCardTag, outcome.setupProblem != tag {
+        log("card not offered: the Apple Intelligence reason changed since this take")
+        return
+      }
       card = Card(
         takeID: takeID, ticket: .setup(ticket), subject: subject,
-        model: PolishSetupCardModel(problem: subject.problem, egOneSize: subject.egOneSize))
+        model: PolishSetupCardModel(
+          problem: subject.problem, egOneSize: subject.egOneSize, osMajor: osMajor))
     }
     attempts &+= 1
     let attempt = attempts
     var settledSynchronously = false
     let dismissAnswer: Answer = card.model.variant == nil ? .notNow : .ok
-    let primaryAnswer: Answer = card.model.variant == nil ? .finishSetup : .chooseEngine
+    // #1454: an Apple card's primary opens System Settings when it has a secondary (macOS 26
+    // switched off), else it picks another model; the secondary always picks another model.
+    let primaryAnswer: Answer
+    if card.model.secondaryLabel != nil {
+      primaryAnswer = .openSystemSettings
+    } else if card.model.variant != nil || card.subject.problem.appleCardTag != nil {
+      primaryAnswer = .chooseEngine
+    } else {
+      primaryAnswer = .finishSetup
+    }
     let admitted = overlay.present(
       .polishSetupCard(
         model: card.model,
         onFinishSetup: { [weak self] in self?.answer(primaryAnswer, attempt: attempt) },
-        onNotNow: { [weak self] in self?.answer(dismissAnswer, attempt: attempt) }),
+        onNotNow: { [weak self] in self?.answer(dismissAnswer, attempt: attempt) },
+        onChooseModel: { [weak self] in self?.answer(.chooseEngine, attempt: attempt) }),
       onResult: { [weak self] result in
         // One result per request: a repeated answer from the host settles nothing again.
         guard settledSynchronously == false else { return }
@@ -180,8 +208,13 @@ final class PolishSetupCardPresenter {
     case (.ok, .outsideStop): reported = .ok
     case (.chooseEngine, .outsideStop(let notice)) where notice.variant == .escalated:
       reported = .chooseEngine
+    case (.chooseEngine, .setup) where shown.card.subject.problem.appleCardTag != nil:
+      reported = .chooseEngine
+    case (.openSystemSettings, .setup) where shown.card.model.secondaryLabel != nil:
+      reported = .openSystemSettings
     case (.finishSetup, .outsideStop), (.notNow, .outsideStop), (.ok, .setup),
-      (.chooseEngine, .setup), (.chooseEngine, .outsideStop):
+      (.chooseEngine, .setup), (.chooseEngine, .outsideStop), (.openSystemSettings, .setup),
+      (.openSystemSettings, .outsideStop):
       return
     }
     current = nil
@@ -191,9 +224,14 @@ final class PolishSetupCardPresenter {
       variant: shown.card.model.variant)
     switch shown.card.ticket {
     case .setup(let ticket):
-      if answer == .finishSetup {
+      switch answer {
+      case .finishSetup:
         openAIPolish(shown.card.subject.problem.opensModelMenu)
-      } else {
+      case .chooseEngine:
+        openAIPolish(false)
+      case .openSystemSettings:
+        openSystemSettings()
+      case .notNow, .ok:
         // Only the card, only for the episode it showed.
         monitor.acknowledge(.card, in: ticket.episode)
       }

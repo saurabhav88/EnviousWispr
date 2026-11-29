@@ -175,6 +175,11 @@ final class DictationLifecycleCoordinator {
   /// legacy/test construction unchanged.
   var onEngineRelevantStateChange: () -> Void = {}
 
+  /// #5073: offers the once-per-launch remote desktop discovery card instead of the compact
+  /// fallback pill when eligible. Off-cap `var` closures; default no-ops keep tests unchanged.
+  var offerRemoteDesktopDiscovery: (@MainActor (String) -> Bool)?
+  var onRecordingStartedForRemoteDesktopDiscovery: (@MainActor () -> Void)?
+
   /// Per-pipeline side-effect executors. Lazy so the closures can capture
   /// `self` after all stored properties are initialized.
   private lazy var parakeetStateHandler: PipelineStateChangeHandler =
@@ -351,6 +356,10 @@ final class DictationLifecycleCoordinator {
       recordingOverlay.present(.processing(phase: phase))
     case .clipboardFallback:
       recordingOverlay.present(.clipboardFallback)
+    case .remoteClipboardFallback:
+      recordingOverlay.present(.remoteClipboardFallback)
+    case .screenSharingClipboardNotice(let verifiedOff):
+      recordingOverlay.present(.screenSharingClipboardNotice(verifiedOff: verifiedOff))
     case .accessibilityToast:
       // Carries a once-per-session showing policy the director owns.
       recordingOverlay.present(.accessibilityNotice)
@@ -405,6 +414,10 @@ final class DictationLifecycleCoordinator {
   // MARK: - Per-pipeline state-change handling
 
   private func handleParakeet(newState: PipelineState) {
+    // #4773: first, before any other `.recording` work (status refresh, the
+    // other-audio hold's device reads), so a queued Settings preview chime
+    // cannot become ready and play into the live recording meanwhile.
+    if newState == .recording { recordingSoundCue.noteRecordingEntered() }
     onPipelineStateChange?(newState)
     // #1171 — every transition refreshes engine status; the terminal ones apply a
     // switch deferred while this recording was active (coordinator-owned).
@@ -414,7 +427,9 @@ final class DictationLifecycleCoordinator {
     // synchronously, so the stop cue renders at the restored level.
     otherAudioHold?.handle(
       newState, backend: .parakeet, mode: settings.otherAudioWhileDictating,
-      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0)
+      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0,
+      startCueSettled: settings.playRecordingSounds
+        ? recordingSoundCue.startCueSettled(for: .parakeet) : nil)
     // #1342: capture-overlap tradeoff documented on `RecordingSoundCue`.
     recordingSoundCue.handle(
       newState, backend: .parakeet,
@@ -433,6 +448,7 @@ final class DictationLifecycleCoordinator {
       // recording start. Reset matrix locked in PR7 plan: cancel does NOT
       // clear (prior error stays cleared by next start). Sunset PR11.
       lastRecordingResult.polishError = nil
+      onRecordingStartedForRemoteDesktopDiscovery?()
     case .loadingModel, .transcribing, .polishing:
       recordingLockedAccess.set(false)
     // #1891: an advisory is a concluded terminal — same teardown as any ending.
@@ -490,13 +506,17 @@ final class DictationLifecycleCoordinator {
   /// shared (the previous WhisperKit-specific dispatcher only differed in
   /// matching `.complete` plus the now-extinct `.ready`).
   private func handleWhisper(newState: PipelineState) {
+    // #4773: see `handleParakeet` — drop queued preview chimes first.
+    if newState == .recording { recordingSoundCue.noteRecordingEntered() }
     onPipelineStateChange?(newState)
     // #1171 — see `handleParakeet`: refresh status + apply a deferred switch on terminal.
     onEngineRelevantStateChange()
     // #1413: see `handleParakeet` — hold before cue.
     otherAudioHold?.handle(
       newState, backend: .whisper, mode: settings.otherAudioWhileDictating,
-      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0)
+      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0,
+      startCueSettled: settings.playRecordingSounds
+        ? recordingSoundCue.startCueSettled(for: .whisper) : nil)
     recordingSoundCue.handle(
       newState, backend: .whisper,
       enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing)
@@ -507,6 +527,7 @@ final class DictationLifecycleCoordinator {
     switch newState {
     case .recording:
       lastRecordingResult.polishError = nil
+      onRecordingStartedForRemoteDesktopDiscovery?()
     case .loadingModel, .transcribing, .polishing:
       recordingLockedAccess.set(false)
     // #1891: an advisory is a concluded terminal — same teardown as any ending.
@@ -583,7 +604,8 @@ final class DictationLifecycleCoordinator {
       autoPasteToActiveApp: driver.state.allowsAutoPaste && settings.automaticDictationPasteEnabled,
       restoreClipboardAfterPaste: settings.restoreClipboardAfterPaste,
       keepDictationsOutOfClipboardHistory: settings.keepDictationsOutOfClipboardHistory,
-      copyOnlyByPreference: !settings.automaticDictationPasteEnabled)
+      copyOnlyByPreference: !settings.automaticDictationPasteEnabled,
+      remoteDesktopPasteMode: settings.remoteDesktopPasteMode)
   }
 
   /// #285 — resolve which backend owns the shared audio capture right now.
@@ -749,6 +771,9 @@ final class DictationLifecycleCoordinator {
               }
               return driver.concludedModelAttribution(forTakeID: takeID)
             })
+        },
+        presentRemoteDesktopDiscovery: { [weak self] appName in
+          self?.offerRemoteDesktopDiscovery?(appName) ?? false
         }))
   }
 }

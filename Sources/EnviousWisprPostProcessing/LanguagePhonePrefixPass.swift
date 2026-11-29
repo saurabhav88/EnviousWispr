@@ -42,6 +42,11 @@ import Foundation
 // only completely: opening punctuation before the trigger or sign and closing punctuation after
 // the last digit are carried into the replacement unchanged.
 //
+// AMOUNT GUARD (#3503): a standalone spoken trigger before a space, dot or comma thousands-grouped
+// run (`plus 79 161 234 567 głosów`) is refused even when the digits form a valid number, unless
+// the valid number's calling code is exactly the run's first group (`plus 48 501 234 567`). The
+// guard does not apply to a written sign, a glued trigger, or slash or hyphen grouping.
+//
 // FALLBACK (spoken anchors only): when the metadata rejects the digits but the trigger word
 // stands alone, the run's first group is exactly an assigned calling code and the run has 7 to 15
 // digits, the pass replaces only the trigger word and its separator with the sign and keeps every
@@ -100,8 +105,10 @@ struct LanguagePhonePrefixPass: Sendable {
     case alreadyWellFormed
     /// The metadata rejects the digits.
     case notAValidNumber(LanguagePhoneMetadata.Invalid)
-    /// The metadata rejects the digits and they are grouped in thousands (`1.000.000`,
-    /// `2 500 000`): an amount, so the sign-only fallback does not apply.
+    /// The digits are grouped in thousands (`1.000.000`, `2 500 000`) and either the metadata
+    /// rejects them, or a standalone spoken plus precedes them and the valid reading is not the
+    /// run's own first group (`plus 79 161 234 567` reads as +7): an amount, so neither the
+    /// regrouping nor the sign-only fallback applies.
     case thousandsGroupedAmount
     /// The metadata could not be loaded; no number is validated.
     case metadataUnavailable(String)
@@ -512,7 +519,19 @@ struct LanguagePhonePrefixPass: Sendable {
 
     let formatted: String
     switch metadata.international(digits: digits) {
-    case .valid(let number): formatted = number.formatted
+    case .valid(let number):
+      // A standalone spoken plus before an amount-style thousands run whose valid reading is not
+      // the run's own first group (`plus 79 161 234 567` reads as +7, a count of votes) is an
+      // amount. A real calling code starts the run (`plus 48 501 234 567`); written signs, glued
+      // triggers and slash or hyphen grouping keep the valid reading (#3503).
+      if anchor.kind == .spoken,
+        !separators.contains(where: { $0 == .slash || $0 == .hyphen }),
+        number.countryCode != String(digits.prefix(firstGroup)),
+        Self.isThousandsGrouped(snapshot.substring(runStart..<runEnd))
+      {
+        return (.refused(.thousandsGroupedAmount), 0)
+      }
+      formatted = number.formatted
     case .unavailable(let reason): return (.refused(.metadataUnavailable(reason)), 0)
     case .invalid(let reason):
       if Self.isThousandsGrouped(snapshot.substring(runStart..<runEnd)) {
@@ -541,7 +560,8 @@ struct LanguagePhonePrefixPass: Sendable {
   /// True when a run is written as a thousands-grouped amount: one to three digits, then two or
   /// more groups of exactly three (`1.000.000`, `2 500 000`, `12,345,678`). Numbers dictated as
   /// telephone numbers are grouped by the engine in pairs or calling-code-first and carry a
-  /// shorter or longer group; an invalid number in this shape is a quantity or a price.
+  /// shorter or longer group; an invalid number in this shape is a quantity or a price, and a
+  /// valid one after a standalone spoken plus is too unless the run starts with its calling code.
   static func isThousandsGrouped(_ run: String?) -> Bool {
     guard let run else { return false }
     let groups = run.split(whereSeparator: { !("0"..."9").contains($0) }).map(\.count)

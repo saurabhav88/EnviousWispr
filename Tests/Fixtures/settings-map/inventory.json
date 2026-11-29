@@ -866,6 +866,57 @@
    }
   },
   {
+   "id": "startWordLanguage.pl",
+   "kind": "choice",
+   "destination": {
+    "page": "dictation",
+    "tab": "engine"
+   },
+   "disposition": "mapped",
+   "parent": "startWordLanguage",
+   "target": "spokenPunctuation",
+   "fallbacks": [],
+   "dynamicTitle": true,
+   "seedParent": "startWordLanguage",
+   "description": {
+    "kind": "runtime"
+   }
+  },
+  {
+   "id": "startWordLanguage.ru",
+   "kind": "choice",
+   "destination": {
+    "page": "dictation",
+    "tab": "engine"
+   },
+   "disposition": "mapped",
+   "parent": "startWordLanguage",
+   "target": "spokenPunctuation",
+   "fallbacks": [],
+   "dynamicTitle": true,
+   "seedParent": "startWordLanguage",
+   "description": {
+    "kind": "runtime"
+   }
+  },
+  {
+   "id": "startWordLanguage.pt",
+   "kind": "choice",
+   "destination": {
+    "page": "dictation",
+    "tab": "engine"
+   },
+   "disposition": "mapped",
+   "parent": "startWordLanguage",
+   "target": "spokenPunctuation",
+   "fallbacks": [],
+   "dynamicTitle": true,
+   "seedParent": "startWordLanguage",
+   "description": {
+    "kind": "runtime"
+   }
+  },
+  {
    "id": "startWordField",
    "kind": "setting",
    "destination": {
@@ -2102,6 +2153,24 @@
    "description": {
     "kind": "static",
     "english": "For apps like Raycast and Maccy."
+   }
+  },
+  {
+   "id": "remoteDesktopPaste",
+   "kind": "setting",
+   "destination": {
+    "page": "dictation",
+    "tab": "clipboard"
+   },
+   "disposition": "mapped",
+   "parent": "section.clipboard",
+   "target": "remoteDesktopPaste",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Paste into virtual machines and remote desktops."
    }
   },
   {

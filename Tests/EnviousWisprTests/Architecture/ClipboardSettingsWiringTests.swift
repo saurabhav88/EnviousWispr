@@ -130,7 +130,7 @@ struct ClipboardSettingsWiringTests {
       sectionNote: quickAdd ? "" : note)
   }
 
-  @Test("six rows, each with its own copy, icon, setting and an unlabeled fixed-size switch")
+  @Test("seven rows: six toggles plus the Remote desktop paste menu picker (#3385, #1070)")
   func sixRowsWiredToTheirOwnSettings() throws {
     let rows = Self.rows(in: try Self.tree())
     let expected = [
@@ -160,6 +160,11 @@ struct ClipboardSettingsWiringTests {
         row.modifierArguments.insert(["!settings.restoreClipboardAfterPaste"], at: 3)
         return row
       }(),
+      Row(
+        icon: "\"display\"", title: ".id(.remoteDesktopPaste)", short: "",
+        help: "Copy.remoteDesktopPasteHelp", toggles: 0, toggleTitle: "", binding: "",
+        modifiers: [], modifierArguments: [], accessibilityLabel: "",
+        sectionHeading: Self.clipboardHeading, sectionNote: Self.note),
       Self.expectedRow(
         "text.cursor", "smartInsertion", map: "smartInsertion", binding: "$settings.smartInsertion"),
       Self.expectedRow(
@@ -169,7 +174,7 @@ struct ClipboardSettingsWiringTests {
     ]
     #expect(rows.count == expected.count, "\(rows.count) rows: \(rows)")
     #expect(
-      Self.allToggleBindings(in: try Self.tree()) == expected.map(\.binding),
+      Self.allToggleBindings(in: try Self.tree()) == expected.filter { $0.toggles == 1 }.map(\.binding),
       "a row lost its switch, or a switch appears outside the rows")
     for (row, want) in zip(rows, expected) {
       #expect(row == want, "got \(row)\nwant \(want)")
@@ -183,6 +188,7 @@ struct ClipboardSettingsWiringTests {
       (.autoCopyToClipboard, DictationSettingsCopy.Clipboard.autoCopyShort),
       (.restoreClipboard, DictationSettingsCopy.Clipboard.restoreShort),
       (.keepOutOfClipboardHistory, DictationSettingsCopy.Clipboard.keepOutOfHistoryShort),
+      (.remoteDesktopPaste, DictationSettingsCopy.Clipboard.remoteDesktopPasteShort),
       (.smartInsertion, DictationSettingsCopy.Clipboard.smartInsertionShort),
       (.quickAddClipboardFallback, DictationSettingsCopy.Clipboard.quickAddShort),
     ]

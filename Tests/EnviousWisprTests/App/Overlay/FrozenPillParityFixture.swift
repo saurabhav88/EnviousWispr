@@ -300,7 +300,7 @@ enum FrozenPillParity {
       width: .fixed(320), fixedHeight: nil, expiry: .untilReplaced,
       announcement: FrozenAnnouncement(
         text:
-          "Bluetooth microphone detected. Wait a moment before speaking on a cold start.",
+          "Bluetooth microphone detected. Wait a moment before speaking on a cold start. Its choices are also in the EnviousWispr menu bar menu.",
         isHighPriority: false)),
 
     FrozenRow(
@@ -309,7 +309,7 @@ enum FrozenPillParity {
       width: .fixed(320), fixedHeight: nil, expiry: .untilReplaced,
       announcement: FrozenAnnouncement(
         text:
-          "Bluetooth microphone detected. Wait a moment before speaking on a cold start.",
+          "Bluetooth microphone detected. Wait a moment before speaking on a cold start. Its choices are also in the EnviousWispr menu bar menu.",
         isHighPriority: false)),
 
     // Announcement text re-frozen 2026-09-11 (#2807): the founder renamed the cancelled

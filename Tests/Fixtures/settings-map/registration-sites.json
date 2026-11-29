@@ -21,6 +21,7 @@
  "ClipboardSettingsView.swift | SettingsRow | map .id(.automaticDictationPaste)",
  "ClipboardSettingsView.swift | SettingsRow | map .id(.keepOutOfClipboardHistory)",
  "ClipboardSettingsView.swift | SettingsRow | map .id(.quickAddClipboardFallback)",
+ "ClipboardSettingsView.swift | SettingsRow | map .id(.remoteDesktopPaste)",
  "ClipboardSettingsView.swift | SettingsRow | map .id(.restoreClipboard)",
  "ClipboardSettingsView.swift | SettingsRow | map .id(.smartInsertion)",
  "ClipboardSettingsView.swift | SettingsSectionHeading | map .id(.sectionClipboard)",

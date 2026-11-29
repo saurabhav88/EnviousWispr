@@ -21,10 +21,16 @@ package enum HeldTextDeliveryOutcome: Equatable, Sendable {
 package struct HeldTextDeliveryResult: Equatable, Sendable {
   package let outcome: HeldTextDeliveryOutcome
   package let fallbackClipboardChangeCount: Int?
+  package let clipboardFallbackReason: ClipboardFallbackReason
 
-  package init(outcome: HeldTextDeliveryOutcome, fallbackClipboardChangeCount: Int?) {
+  package init(
+    outcome: HeldTextDeliveryOutcome,
+    fallbackClipboardChangeCount: Int?,
+    clipboardFallbackReason: ClipboardFallbackReason = .standard
+  ) {
     self.outcome = outcome
     self.fallbackClipboardChangeCount = fallbackClipboardChangeCount
+    self.clipboardFallbackReason = clipboardFallbackReason
   }
 }
 
@@ -37,16 +43,19 @@ package struct HeldDeliverySettings: Equatable, Sendable {
   package let restoreClipboardAfterPaste: Bool
   package let keepDictationsOutOfClipboardHistory: Bool
   package let copyOnlyByPreference: Bool
+  package let remoteDesktopPasteMode: RemoteDesktopPasteMode
 
   package init(
     smartInsertion: Bool, autoPasteToActiveApp: Bool, restoreClipboardAfterPaste: Bool,
-    keepDictationsOutOfClipboardHistory: Bool, copyOnlyByPreference: Bool = false
+    keepDictationsOutOfClipboardHistory: Bool, copyOnlyByPreference: Bool = false,
+    remoteDesktopPasteMode: RemoteDesktopPasteMode = .off
   ) {
     self.smartInsertion = smartInsertion
     self.autoPasteToActiveApp = autoPasteToActiveApp
     self.restoreClipboardAfterPaste = restoreClipboardAfterPaste
     self.keepDictationsOutOfClipboardHistory = keepDictationsOutOfClipboardHistory
     self.copyOnlyByPreference = copyOnlyByPreference
+    self.remoteDesktopPasteMode = remoteDesktopPasteMode
   }
 }
 
@@ -106,7 +115,12 @@ package enum HeldTextDelivery {
       guard ClipboardCleanup.boardHolds(text, pasteboard) else {
         return HeldTextDeliveryResult(outcome: .copyFailed, fallbackClipboardChangeCount: nil)
       }
-      return HeldTextDeliveryResult(outcome: .clipboardOnly, fallbackClipboardChangeCount: receipt)
+      let fallbackReason: ClipboardFallbackReason =
+        SelectionAcquisition.isKeystrokeForwarding(targetApp?.bundleIdentifier)
+        ? .remoteCopied : .standard
+      return HeldTextDeliveryResult(
+        outcome: .clipboardOnly, fallbackClipboardChangeCount: receipt,
+        clipboardFallbackReason: fallbackReason)
     }
 
     let computation = await KernelFinalizationWiring.computeInsertion(
@@ -117,6 +131,7 @@ package enum HeldTextDelivery {
       computation: computation, targetApp: targetApp, recordedWindow: targetWindow,
       capturedFieldWindow: targetFieldWindow, takeID: takeID, restoreClipboardAfterPaste: settings.restoreClipboardAfterPaste,
       keepDictationsOutOfClipboardHistory: settings.keepDictationsOutOfClipboardHistory,
+      remoteDesktopPasteMode: settings.remoteDesktopPasteMode,
       origin: .escapeRecoveryUndo)
 
     let caret = computation.caret
@@ -143,7 +158,8 @@ package enum HeldTextDelivery {
     }
     return HeldTextDeliveryResult(
       outcome: Self.outcome(of: result.outcome),
-      fallbackClipboardChangeCount: result.fallbackClipboardChangeCount)
+      fallbackClipboardChangeCount: result.fallbackClipboardChangeCount,
+      clipboardFallbackReason: result.clipboardFallbackReason)
   }
 
   /// Only `.delivered` maps to pasted; Accessibility denial is named separately. Every other

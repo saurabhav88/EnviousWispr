@@ -825,6 +825,9 @@ internal final class TextProcessingRunner {
       stamp = seen?.requestEndedAt
     case .localEngineNotReady?, .localEngineDownloadPending?:
       stamp = seen?.requestEndedAt
+    case .appleUnavailable?, .appleModelNotReady?:
+      // #1454: the Apple path stamps `requestEndedAt` around its polish call.
+      stamp = seen?.requestEndedAt
     case nil:
       stamp = result == .polished ? seen?.requestEndedAt : nil
     }
@@ -833,7 +836,8 @@ internal final class TextProcessingRunner {
 
   /// #3438: what a polish error says about the setup, from its TYPE only (never a message).
   /// Nil for every error that is not about setup: timeouts, length limits, server errors,
-  /// crashes, output rejection, a missing Apple Intelligence.
+  /// crashes, output rejection. Apple Intelligence's `frameworkUnavailable` and `modelNotReady` are
+  /// evidence only for the Apple provider (#1454); for any other provider they are nil.
   ///
   /// `provider` and `model` are the step's entry snapshot. They are read for ONE question, through
   /// the shared `meansCloudModelUnavailable`: whether a cloud request's failure means the chosen
@@ -860,6 +864,8 @@ internal final class TextProcessingRunner {
     case .localPolishNotReady(.providerUnreachable): return .ollamaUnreachable
     case .localPolishNotReady(.modelUnavailable): return .ollamaModelUnavailable
     case .localPolishNotReady(.noModelSelected): return .ollamaNoModel
+    case .frameworkUnavailable where provider == .appleIntelligence: return .appleUnavailable
+    case .modelNotReady where provider == .appleIntelligence: return .appleModelNotReady
     default: return nil
     }
   }

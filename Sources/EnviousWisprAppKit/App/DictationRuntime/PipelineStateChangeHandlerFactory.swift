@@ -51,6 +51,8 @@ enum PipelineStateChangeHandlerFactory {
     /// Nil transcript for the terminals that have no row.
     var reportEscapeRecoveryCompleted:
       @MainActor (EscapeRecoveryTerminalOutcome, Transcript?) -> Void = { _, _ in }
+    /// #5073: offers the once-per-launch remote desktop paste discovery card when eligible.
+    var presentRemoteDesktopDiscovery: @MainActor (String) -> Bool = { _ in false }
   }
 
   static func make(backendLabel: String, deps: Deps) -> PipelineStateChangeHandler {
@@ -124,6 +126,9 @@ enum PipelineStateChangeHandlerFactory {
       presentEscapeRecoveryPill: { payload in deps.presentEscapeRecoveryPill(payload) },
       reportEscapeRecoveryCompleted: { outcome, transcript in
         deps.reportEscapeRecoveryCompleted(outcome, transcript)
+      },
+      presentRemoteDesktopDiscovery: { appName in
+        deps.presentRemoteDesktopDiscovery(appName)
       }
     )
   }

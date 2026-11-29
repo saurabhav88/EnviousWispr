@@ -1,0 +1,6 @@
+{
+  "language": "ro",
+  "title": "portugheză",
+  "words": ["punctuație în portugheză", "escreva"],
+  "phrases": ["ce cuvânt spun înainte de semnele de punctuație în portugheză"]
+}

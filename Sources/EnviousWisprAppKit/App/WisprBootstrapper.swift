@@ -169,6 +169,9 @@ package final class WisprBootstrapper {
   /// #3438: the AI polish setup warnings as ONE slot (the `learnFromEdits` shape): which cloud
   /// keys are saved, and which warnings may show.
   let polishSetup: PolishSetupWiring
+  /// #5073: once-per-launch discovery card when dictating into a remote desktop app while
+  /// `remoteDesktopPasteMode == .off`.
+  let remoteDesktopDiscovery: RemoteDesktopDiscoveryPresenter
   let vocabularyPackManager: VocabularyPackManager
 
   /// Quick Add (#2381), as ONE slot rather than four.
@@ -1510,6 +1513,7 @@ package final class WisprBootstrapper {
     // summary engine's), built further down. Their configuration and eligibility move here,
     // synchronously, never only by later observation.
     let polishSetupMonitorHolder = PolishSetupMonitorHolder()
+    let remoteDesktopDiscoveryHolder = RemoteDesktopDiscoveryPresenterHolder()
     let menuBarControllerHolder = MenuBarControllerHolder()
     // #3289 §8b: the same late binding for the idle-memory observer, built further down; a usage
     // metrics change restarts its idle stretch.
@@ -1522,7 +1526,8 @@ package final class WisprBootstrapper {
         weak settingsSync, weak settings, weak settingsChangeTelemetry,
         bluetoothAwarenessPresenterHolder, weak egOneCoordinator = egOneUpgrade?.coordinator,
         weak learnFromEdits, weak appWindowCoordinator, polishSetupMonitorHolder,
-        menuBarControllerHolder, meetingBox, weak kernelDriver, asrManager
+        remoteDesktopDiscoveryHolder, menuBarControllerHolder, meetingBox, weak kernelDriver,
+        asrManager
       ] key
       in
       guard let settingsSync, let settings else { return }
@@ -1537,6 +1542,11 @@ package final class WisprBootstrapper {
       }
       // #3438, #4321: dictation's and the summary engine's setup monitors.
       polishSetupMonitorHolder.settingChanged(key)
+      // #5073: withdraw the remote desktop discovery card immediately if auto-paste is enabled or
+      // global automatic pasting is turned off.
+      if key == .remoteDesktopPasteMode || key == .automaticDictationPasteEnabled {
+        remoteDesktopDiscoveryHolder.presenter?.reconcile()
+      }
       // #1173: emit coalesced settings.changed deltas (fire-and-forget, never
       // throws/awaits into the setter path).
       settingsChangeTelemetry?.handle(key)
@@ -2194,6 +2204,7 @@ package final class WisprBootstrapper {
       liveRecordingState: liveRecordingState,
       settings: settings,
       application: presentationEffects.application,
+      overlay: recordingOverlay,
       openPermissions: openPermissionsWindow)
     let historyPaste = HistoryPaste.live(
       settings: settings, permissions: permissions, application: presentationEffects.application)
@@ -2304,6 +2315,13 @@ package final class WisprBootstrapper {
             model, selected: settings.polishModelID(for: settings.llmProvider),
             installState: runtime?.installState
           ) { runtime?.startDownload() }
+        },
+        // #5047: the menu repeats the persistent overlay card the host is showing.
+        overlayCard: { [recordingOverlay] in
+          OverlayCardMenu.make(from: recordingOverlay.visiblePresentation)
+        },
+        performOverlayCardAction: { [recordingOverlay] id, action in
+          recordingOverlay.perform(action, on: id)
         }
       )
     )
@@ -3766,6 +3784,8 @@ package final class WisprBootstrapper {
         requestOnce: { [weak setup] in setup?.requestOffPageOllamaRefresh() },
         cancel: { [weak setup] in setup?.cancelOffPageOllamaRefresh() }),
       appleRefresh: { [weak aiAvailability] in aiAvailability?.appleIntelligencePolishSucceeded() },
+      // #1454: a missed Apple take the stored report did not confirm asks for a fresh check.
+      appleMissed: { [weak aiAvailability] in aiAvailability?.appleIntelligencePolishMissed() },
       // A take that found no key in the Keychain is that read's answer; no second read.
       recordKeyEvidence: { [savedKeyPresence] provider, state, readAt in
         savedKeyPresence.recordRead(state, for: provider, readAt: readAt)
@@ -3813,7 +3833,9 @@ package final class WisprBootstrapper {
         // #4353 D4: "Select a new cloud model" lands with dictation's model menu open.
         if openModelMenu { navigationCoordinator?.requestModelMenu(on: .dictation) }
         appWindowCoordinator?.showWindow()
-      })
+      },
+      // #1454: the Apple Intelligence card's macOS 26 button, the leave dialog's opener.
+      openSystemSettings: { AppleIntelligenceSettings.openSystemSettings() })
     polishSetupMonitor.onEpisodeChange = { [weak polishSetupCard] in polishSetupCard?.reconcile() }
     // #3438 chunk 4: both dictation drivers freeze each take's AI polish setup, ask the monitor
     // to confirm a setup problem, write it on the take's terminal row, and hand the concluded
@@ -3848,6 +3870,31 @@ package final class WisprBootstrapper {
       savedKeyPresence: savedKeyPresence, monitor: polishSetupMonitor, card: polishSetupCard,
       summary: SummarySetupMonitorHolder(monitor: summarySetupMonitor),
       egOneSizeCatalog: egOneSizeCatalog)
+    let remoteDesktopDiscovery = RemoteDesktopDiscoveryPresenter(
+      overlay: recordingOverlay,
+      isEligibleSettingState: { [weak settings] in
+        guard let settings else { return false }
+        return settings.remoteDesktopPasteMode == .off && settings.automaticDictationPasteEnabled
+      },
+      openSettings: { [weak navigationCoordinator, weak appWindowCoordinator] in
+        navigationCoordinator?.requestExternalReveal(.remoteDesktopPaste)
+        appWindowCoordinator?.showWindow()
+      })
+    remoteDesktopDiscoveryHolder.presenter = remoteDesktopDiscovery
+    dictationLifecycleCoordinator.offerRemoteDesktopDiscovery = {
+      [weak remoteDesktopDiscovery, weak recordingOverlay] appName in
+      guard let presenter = remoteDesktopDiscovery else { return false }
+      return presenter.offer(
+        appName: appName,
+        fallbackToCompactNotice: { [weak recordingOverlay] in
+          recordingOverlay?.present(.remoteClipboardFallback)
+        })
+    }
+    dictationLifecycleCoordinator.onRecordingStartedForRemoteDesktopDiscovery = {
+      [weak remoteDesktopDiscovery] in
+      remoteDesktopDiscovery?.stop()
+    }
+    self.remoteDesktopDiscovery = remoteDesktopDiscovery
     self.vocabularyPackManager = vocabularyPackManager
     // #2381. Built from three collaborators this root already holds; it adds no new dependency of
     // its own and reaches nothing the root did not already have.
@@ -4192,6 +4239,8 @@ package final class WisprBootstrapper {
     recordingRetention?.stop()
     // #3438, #4321: stop observing before the owners they read are torn down.
     polishSetup.stop()
+    // #5073: drop any pending or shown remote desktop discovery card before teardown.
+    remoteDesktopDiscovery.stop()
     // #3269: best effort; the process may exit first, and every outbox write is atomic anyway.
     Task { await FeedbackReporter.stopDelivery() }
     // #1271: kill the EG-1 child SYNCHRONOUSLY — `Process` children survive

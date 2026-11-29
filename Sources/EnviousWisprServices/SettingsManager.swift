@@ -84,6 +84,7 @@ public final class SettingsManager {
     case localPolishUnloadPolicy
     case restoreClipboardAfterPaste
     case keepDictationsOutOfClipboardHistory
+    case remoteDesktopPasteMode
     case quickAddClipboardFallback
     case smartInsertion
     case escapeRecoveryEnabled
@@ -182,7 +183,8 @@ public final class SettingsManager {
     "quickAddKeyCode", "quickAddModifiersRaw",
     "pasteLastKeyCode", "pasteLastModifiersRaw", "copyLastKeyCode", "copyLastModifiersRaw",
     "pushToTalkKeyCode", "pushToTalkModifiersRaw", "modelUnloadPolicy", "localPolishUnloadPolicy",
-    "restoreClipboardAfterPaste", "keepDictationsOutOfClipboardHistory", "quickAddClipboardFallback",
+    "restoreClipboardAfterPaste", "keepDictationsOutOfClipboardHistory", "remoteDesktopPasteMode",
+    "quickAddClipboardFallback",
     "smartInsertion", "escapeRecoveryEnabled",
     "wordCorrectionEnabled",
     "fillerRemovalEnabled", "emojiFormatterEnabled", "spokenPunctuationEnabled",
@@ -1110,6 +1112,19 @@ public final class SettingsManager {
 
   public var onboardingState: OnboardingState {
     didSet {
+      // #5076: the fresh-install default (`defaultPolishProvider`) is EG-1 only until onboarding
+      // is complete, and a Setup pick equal to it writes nothing (`llmProvider` is set in init,
+      // where `didSet` does not run). Without this write, the next launch reads the canonical
+      // Apple Intelligence default instead of the engine the person kept in Setup. Only a first
+      // completion: a Diagnostics restart must not turn an existing user's default into a choice.
+      // Written BEFORE any completion key, so a quit between the two writes cannot leave a
+      // completed install with no stored engine (it would then read Apple Intelligence).
+      if onboardingState == .completed,
+        !defaults.bool(forKey: Self.onboardingEverCompletedKey),
+        defaults.object(forKey: "llmProvider") == nil
+      {
+        defaults.set(llmProvider.rawValue, forKey: "llmProvider")
+      }
       defaults.set(onboardingState.rawValue, forKey: "onboardingState")
       // Keep legacy key in sync so any existing observers see the right value.
       defaults.set(onboardingState == .completed, forKey: "hasCompletedOnboarding")
@@ -1162,7 +1177,9 @@ public final class SettingsManager {
   /// that cannot run Apple Intelligence is not left without AI polish (#1454: 109 users). Every
   /// other case keeps the canonical default: an install that completed onboarding before this
   /// release with no stored key, and an unreadable stored value (the key exists). Nothing is
-  /// written, so the value still reads as a default rather than a choice.
+  /// written here, so the value reads as a default while Setup runs; the first onboarding
+  /// completion stores it (`onboardingState`, #5076), because once onboarding is complete this
+  /// function no longer returns the fresh-install answer.
   static func defaultPolishProvider(
     providerKeyAbsent: Bool, everCompletedOnboarding: Bool, onboardingStateRaw: String?
   ) -> LLMProvider {
@@ -1322,6 +1339,16 @@ public final class SettingsManager {
       defaults.set(
         keepDictationsOutOfClipboardHistory, forKey: "keepDictationsOutOfClipboardHistory")
       onChange?(.keepDictationsOutOfClipboardHistory)
+    }
+  }
+
+  /// Opt-in shortcut for third-party remote desktop and VM clients (#1070).
+  /// OFF by default (copy-only). Frozen per recording for dictation; read live for Undo,
+  /// Paste Last, and History Paste.
+  public var remoteDesktopPasteMode: RemoteDesktopPasteMode {
+    didSet {
+      defaults.set(remoteDesktopPasteMode.rawValue, forKey: "remoteDesktopPasteMode")
+      onChange?(.remoteDesktopPasteMode)
     }
   }
 
@@ -2285,6 +2312,9 @@ public final class SettingsManager {
     keepDictationsOutOfClipboardHistory =
       defaults.object(forKey: "keepDictationsOutOfClipboardHistory") as? Bool
       ?? SettingsDefaultValues.keepDictationsOutOfClipboardHistory
+    remoteDesktopPasteMode =
+      defaults.string(forKey: "remoteDesktopPasteMode").flatMap(RemoteDesktopPasteMode.init(rawValue:))
+      ?? SettingsDefaultValues.remoteDesktopPasteMode
     quickAddClipboardFallback =
       defaults.object(forKey: "quickAddClipboardFallback") as? Bool
       ?? SettingsDefaultValues.quickAddClipboardFallback

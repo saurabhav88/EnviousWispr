@@ -958,23 +958,34 @@ public enum SelectionAcquisition {
   /// #1070: RustDesk and Splashtop's viewer were added from production telemetry (2026-11-21: 8 and
   /// 1 clipboard-only takes in 30 days). The paste cascade's remote-session key paste that also read
   /// this list is held back (#4796, founder 2026-11-25); the synthetic-Copy refusal keeps them.
+  /// #1070: Apple Screen Sharing and UTM bundle IDs, owned once here alongside the full remote
+  /// desktop / virtual-machine client list.
+  public nonisolated static let screenSharingBundleIdentifier = "com.apple.ScreenSharing"
+  public nonisolated static let utmBundleIdentifier = "com.utmapp.UTM"
+
   /// `nonisolated`: an immutable `Set<String>`, safe to read from any isolation.
   nonisolated static let keystrokeForwardingBundleIdentifiers: Set<String> = [
-    "com.apple.ScreenSharing",
+    screenSharingBundleIdentifier,
     "com.microsoft.rdc.macos",
     "com.teamviewer.TeamViewer",
     "com.realvnc.vncviewer",
+    "com.realvnc.rvncconnect",
     "com.philandro.anydesk",
     "com.p5sys.jump.mac.viewer",
+    // #5073: Jump Desktop Web and Parsec added from 90-day clipboard-only telemetry.
+    "com.p5sys.jump.mac.viewer.web",
     "com.citrix.receiver.icaviewer.mac",
+    "com.omnissa.horizon.client.mac",
     "com.nulana.remotixmac",
     "com.splashtop.MacBusiness",
     "com.parallels.desktop.console",
+    "com.parallels.macvm",
     "com.vmware.fusion",
-    "com.utmapp.UTM",
+    utmBundleIdentifier,
     "org.virtualbox.app.VirtualBox",
     "com.carriez.rustdesk",
     "com.splashtop.stb.macosx",
+    "tv.parsec.www",
   ]
 
   /// **Nil FAILS OPEN, deliberately, and the reason is that the alternative buys nothing.** An
@@ -982,9 +993,17 @@ public enum SelectionAcquisition {
   /// fallback in every unbundled binary in exchange for no protection at all: every remote-desktop
   /// and virtual-machine client ships bundled. Stated rather than left to a reader to notice,
   /// because "nil means not forwarding" is exactly the collapse the type doc enumerates.
-  nonisolated static func isKeystrokeForwarding(_ bundleIdentifier: String?) -> Bool {
+  public nonisolated static func isKeystrokeForwarding(_ bundleIdentifier: String?) -> Bool {
     guard let bundleIdentifier else { return false }
     return keystrokeForwardingBundleIdentifiers.contains(bundleIdentifier)
+  }
+
+  public nonisolated static func isScreenSharing(_ bundleIdentifier: String?) -> Bool {
+    bundleIdentifier == screenSharingBundleIdentifier
+  }
+
+  public nonisolated static func isThirdPartyRemoteDesktop(_ bundleIdentifier: String?) -> Bool {
+    isKeystrokeForwarding(bundleIdentifier) && !isScreenSharing(bundleIdentifier)
   }
 
   // MARK: - The live half

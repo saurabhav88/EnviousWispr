@@ -146,6 +146,15 @@ final class OverlayDirector {
         return
       }
       onEnded()
+
+    case .remoteDesktopDiscoveryExpired(let presentation):
+      guard let binding = activeBinding, binding.id == presentation,
+        let onExpire = binding.onExpire
+      else {
+        assertionFailure("remoteDesktopDiscoveryExpired reached a presentation with no typed owner")
+        return
+      }
+      onExpire()
     }
   }
 
@@ -272,6 +281,14 @@ final class OverlayDirector {
   /// fresh presentation. The host needs that distinction to decide whether to
   /// re-anchor or preserve the live frame, and it is the CALLER's fact.
   private var presentedID: PresentationID?
+
+  /// The occupant the host has ACCEPTED (#5047), which `presentedID` is not:
+  /// `presentedID` is written before `host.present` runs, so a read from inside
+  /// that call would see an attempt as a success. Written only at the success
+  /// exit of `performRender`, and only while the render still owns the reducer
+  /// slot (a nested replacement inside `host.present` must not be overwritten by
+  /// the outer render's late return). Cleared wherever `presentedID` is cleared.
+  private var acceptedPresentationID: PresentationID?
 
   /// How the FIRST render reaches the next run loop — the seam
   /// `OverlayFirstRenderGate` schedules through.
@@ -435,13 +452,18 @@ final class OverlayDirector {
   // still owns its presentation is `isCurrent(_:)`.
 
   /// The production announcement, lifted verbatim from the sixteen identical
-  /// `NSAccessibility.post` calls the panel makes — same element, same
-  /// notification, same user-info keys. The only per-case value was the
-  /// priority, which the plan now carries.
+  /// `NSAccessibility.post` calls the panel makes — same notification, same
+  /// user-info keys. The only per-case value was the priority, which the plan now
+  /// carries. The element moved from the main window to the application in #5047
+  /// (comment below).
   static func postAnnouncement(_ announcement: OverlayAnnouncement) {
     let priority: NSAccessibilityPriorityLevel = announcement.isHighPriority ? .high : .medium
+    // #5047: posted on the application, not `NSApp.mainWindow`. This is a menu
+    // bar app whose windows are usually closed; with no main window the
+    // announcement was not delivered at all (probe 2026-11-28: an AX observer on
+    // the app received the `NSApp` form and not the `mainWindow` form).
     NSAccessibility.post(
-      element: NSApp.mainWindow as Any,
+      element: NSApp as Any,
       notification: .announcementRequested,
       userInfo: [
         .announcement: announcement.text,
@@ -1177,6 +1199,7 @@ final class OverlayDirector {
       let detached = pendingFirstAcceptance?.relays ?? []
       pendingFirstAcceptance = nil
       presentedID = nil
+      acceptedPresentationID = nil
       pointerInsidePill = false
       host.hide()
       // **A dismissal still announces "Recording complete" and still owes
@@ -1511,9 +1534,13 @@ final class OverlayDirector {
       // leaving it would show the NEW content in the OUTGOING pill's frame.
       // Clear the claim AND take the window down.
       presentedID = nil
+      acceptedPresentationID = nil
       pointerInsidePill = false
       host.hide()
       return false
+    }
+    if reducer.state.current?.id == presentation.id {
+      acceptedPresentationID = presentation.id
     }
     return true
   }
@@ -1621,6 +1648,10 @@ extension OverlayDirector: OverlayPresenting {
       handle(.pipeline(.processing(phase: phase)), binding: .none, relay: relay)
     case .clipboardFallback:
       handle(.pipeline(.clipboardFallback), binding: .none, relay: relay)
+    case .remoteClipboardFallback:
+      handle(.pipeline(.remoteClipboardFallback), binding: .none, relay: relay)
+    case .screenSharingClipboardNotice(let verifiedOff):
+      handle(.pipeline(.screenSharingClipboardNotice(verifiedOff: verifiedOff)), binding: .none, relay: relay)
     case .warning(let reason):
       handle(.pipeline(.warning(reason: reason)), binding: .none, relay: relay)
     case .error(let reason):
@@ -1762,13 +1793,21 @@ extension OverlayDirector: OverlayPresenting {
         .meetingSummaryLimit(provider),
         binding: .install(
           deliver: { [weak self] action in
-            guard case .chooseMeetingSummaryEngine = action else { return }
-            self?.dismissSilently()
-            onChooseEngine()
+            // #5043: both answers leave silently; only Choose engine navigates, after the card
+            // has gone.
+            switch action {
+            case .chooseMeetingSummaryEngine:
+              self?.dismissSilently()
+              onChooseEngine()
+            case .dismissMeetingSummaryLimit:
+              self?.dismissSilently()
+            default:
+              break
+            }
           },
           onExpire: nil, isStillWanted: isStillWanted),
         relay: relay)
-    case .polishSetupCard(let model, let onFinishSetup, let onNotNow):
+    case .polishSetupCard(let model, let onFinishSetup, let onNotNow, let onChooseModel):
       // #3438: the Bluetooth card's admission transaction, unchanged.
       guard featureSlotIsAvailable else { return nil }
       handle(
@@ -1778,10 +1817,28 @@ extension OverlayDirector: OverlayPresenting {
             switch action {
             case .finishPolishSetup: onFinishSetup()
             case .dismissPolishSetup: onNotNow()
+            // #1454: only a card that draws the secondary button may answer through it.
+            case .choosePolishSetupModel where model.secondaryLabel != nil: onChooseModel()
             default: break
             }
           },
           onExpire: nil),
+        relay: relay)
+    case .remoteDesktopDiscovery(
+      let model, let isStillWanted, let onOpenSettings, let onDontShowAgain, let onExpire):
+      // #5073: single-transition admission replacing `.processing` or taking an idle feature slot.
+      guard reducer.state.canAdmitRemoteDesktopDiscovery else { return nil }
+      handle(
+        .remoteDesktopDiscovery(model),
+        binding: .install(
+          deliver: { action in
+            switch action {
+            case .openRemoteDesktopSettings: onOpenSettings()
+            case .dontShowRemoteDesktopDiscoveryAgain: onDontShowAgain()
+            default: break
+            }
+          },
+          onExpire: onExpire, isStillWanted: isStillWanted),
         relay: relay)
     // **Take, DISMISS, then forward — matching the shipped order.**
     // `EscapeRecoveryWiring` dismisses before pasting for ONE stated reason: a
@@ -1850,11 +1907,11 @@ extension OverlayDirector: OverlayPresenting {
     case .correctionLearnedSaveError(let error):
       handle(.correctionLearnedSaveError(error), binding: .none, relay: relay)
 
-    case .retainedClipboardFallback(let takeID, let isStillWanted):
+    case .retainedClipboardFallback(let takeID, let reason, let isStillWanted):
       // #3106 PR B: no buttons, so nothing to deliver; the binding exists to carry the
       // pre-render question.
       handle(
-        .retainedClipboardFallback(takeID: takeID),
+        .retainedClipboardFallback(takeID: takeID, reason: reason),
         binding: .install(deliver: { _ in }, onExpire: nil, isStillWanted: isStillWanted),
         relay: relay)
     }
@@ -2019,6 +2076,29 @@ extension OverlayDirector: OverlayPresenting {
 
   func isCurrent(_ receipt: PillReceipt) -> Bool {
     reducer.state.current?.id == receipt.presentationID
+  }
+
+  /// The presentation the host has accepted and shows now (#5047): nil while a
+  /// first render is queued, while `host.present` is running, after a refusal and
+  /// once hidden. The menu bar mirrors persistent cards from this, never from
+  /// `renderModel`, which publishes before the host's verdict.
+  var visiblePresentation: PillDefinition? {
+    guard let current = reducer.state.current, current.id == acceptedPresentationID else {
+      return nil
+    }
+    return current
+  }
+
+  /// A card choice made somewhere other than the card itself (#5047: the menu bar
+  /// menu). Delivered through the same path as a click on the card, and only
+  /// when `id` is still the visible card AND `action` is one of that card's
+  /// current choices: the reducer delivers any action for a current id without
+  /// checking content, so a menu sampled earlier must not deliver a stale choice.
+  func perform(_ action: PillAction, on id: PresentationID) {
+    guard let visible = visiblePresentation, visible.id == id,
+      OverlayCardMenu.make(from: visible)?.choices.contains(where: { $0.action == action }) == true
+    else { return }
+    handle(.action(id, action), binding: .none)
   }
 
   /// A completed startup can report after its spinner's dwell, provided nothing took over.

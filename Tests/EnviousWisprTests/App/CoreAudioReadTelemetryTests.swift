@@ -127,6 +127,38 @@ struct CoreAudioReadTelemetryTests {
       ])
   }
 
+  /// #4934: every lane step maps to its own value in the event vocabulary; a swap changes the
+  /// dashboard's answer to "which native call hung".
+  @Test("Every release step maps to its own event vocabulary value")
+  func everyReleaseStepMapsToItsOwnValue() {
+    // The right-hand strings are the literal `release_step` values the dashboard receives.
+    let labels: [(AudioUnitLane.ReleaseStep?, String)] = [
+      (nil, "unknown"),
+      (.notStarted, "not_started"),
+      (.listenerRemoval, "listener_removal"),
+      (.stop, "stop"),
+      (.uninitialize, "uninitialize"),
+      (.dispose, "dispose"),
+      (.cleanup, "cleanup"),
+    ]
+    // Through the real report path, so the emitted row is what is checked, not the lookup alone.
+    let sent = capture {
+      for (input, _) in labels {
+        AudioUnitLaneReporting.report(
+          name: "microphone_release", phase: .timedOut, limit: .seconds(5), after: nil, step: input)
+      }
+    }
+    #expect(sent.map { $0.stringProps["release_step"] } == labels.map { Optional($0.1) })
+    let table = labels.map { ($0.0, AudioUnitLaneReporting.releaseStep($0.0)) }
+    #expect(
+      table.compactMap { $0.1.rawValue }.count == Set(table.map { $0.1.rawValue }).count,
+      "each input has its own distinct output")
+    #expect(
+      Set(table.map { $0.1 }.map(\.rawValue))
+        == Set(CoreAudioReadTelemetry.ReleaseStep.allCases.map(\.rawValue)),
+      "the table covers the whole vocabulary")
+  }
+
   /// Every job name the lane is given in the shipped code has a row in the mapping, so a stuck
   /// job is never silently dropped. Reads the two submitting files' literal names; the lane's
   /// own default release name is listed by hand.

@@ -56,6 +56,30 @@ struct SetupAdviceConsumerTests {
     }
   }
 
+  /// #5076: 45 of 163 people who kept EG-1 in Setup (v2.6.1, 2026-11-19 to 11-29) were polishing
+  /// on Apple Intelligence after their next launch, because the kept default was never stored.
+  @Test("the engine kept in Setup survives the next launch")
+  func keptSetupEngineSurvivesRelaunch() {
+    let suite = Self.freshSuite()
+    let firstRun = SettingsManager(defaults: suite)
+    #expect(firstRun.llmProvider == .egOne)
+    firstRun.onboardingState = .completed
+    #expect(suite.string(forKey: "llmProvider") == LLMProvider.egOne.rawValue)
+    #expect(SettingsManager(defaults: suite).llmProvider == .egOne, "relaunch lost the Setup pick")
+  }
+
+  /// #5076 boundary: an install that already finished onboarding once (a Diagnostics restart)
+  /// keeps reading its default; re-completing must not turn that default into a stored choice.
+  @Test("re-completing onboarding does not store an existing install's default")
+  func recompletionDoesNotStoreTheDefault() {
+    let suite = Self.freshSuite()
+    suite.set(true, forKey: SettingsManager.onboardingEverCompletedKey)
+    let settings = SettingsManager(defaults: suite)
+    #expect(settings.llmProvider == .appleIntelligence)
+    settings.onboardingState = .completed
+    #expect(suite.object(forKey: "llmProvider") == nil)
+  }
+
   @Test("an unreadable stored provider keeps the canonical default, not the fresh-install one")
   func unreadableStoredValueIsNotFresh() {
     let suite = Self.freshSuite()

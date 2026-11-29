@@ -1,0 +1,6 @@
+{
+  "language": "hu",
+  "title": "lengyel",
+  "words": ["lengyel kezdőszó", "Dyktuj"],
+  "phrases": ["mi a lengyel írásjelparancsok kezdőszava", "szeretném módosítani a lengyel írásjelparancsok kezdőszavát"]
+}

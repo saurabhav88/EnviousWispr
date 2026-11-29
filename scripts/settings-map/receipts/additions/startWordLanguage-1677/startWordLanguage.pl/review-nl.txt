@@ -1,0 +1,6 @@
+{
+  "language": "nl",
+  "title": "Pools",
+  "words": ["Dyktuj"],
+  "phrases": ["wijzig het Poolse startwoord voor leestekens"]
+}

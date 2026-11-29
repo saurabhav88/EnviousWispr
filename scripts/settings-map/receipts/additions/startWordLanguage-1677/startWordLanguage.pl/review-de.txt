@@ -1,0 +1,8 @@
+{
+  "language": "de",
+  "words": ["Dyktuj"],
+  "phrases": [
+    "zeig mir das polnische Startwort für Satzzeichen",
+    "wie lautet das Startwort für Satzzeichen auf Polnisch?"
+  ]
+}

@@ -1,0 +1,301 @@
+{
+ "id": "startWordLanguage.pl",
+ "blocks": {
+  "ar": {
+   "title": "البولندية",
+   "words": [],
+   "phrases": [
+    "ما كلمة تفعيل الترقيم بالبولندية؟"
+   ]
+  },
+  "bg": {
+   "title": "Полски",
+   "words": [],
+   "phrases": [
+    "каква е командната дума за пунктуация на полски"
+   ]
+  },
+  "cs": {
+   "title": "Polština",
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "jak změnit úvodní slovo pro diktovanou interpunkci v polštině"
+   ]
+  },
+  "da": {
+   "title": "Polsk",
+   "words": [
+    "polsk startord",
+    "dyktuj"
+   ],
+   "phrases": [
+    "vis startordet til polsk tegnsætning"
+   ]
+  },
+  "de": {
+   "words": [
+    "Dyktuj"
+   ],
+   "phrases": [
+    "zeig mir das polnische Startwort für Satzzeichen",
+    "wie lautet das Startwort für Satzzeichen auf Polnisch"
+   ]
+  },
+  "el": {
+   "title": "Πολωνικά",
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "ποια λέξη λέω πριν από τις εντολές στίξης στα πολωνικά"
+   ]
+  },
+  "en": {
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "show the Polish start word for spoken punctuation"
+   ]
+  },
+  "es": {
+   "words": [
+    "dyktuj",
+    "activador polaco"
+   ],
+   "phrases": [
+    "ver la palabra que digo antes de los comandos de puntuación en polaco"
+   ]
+  },
+  "et": {
+   "title": "Poola",
+   "words": [
+    "poola algussõna",
+    "poolakeelne algussõna"
+   ],
+   "phrases": [
+    "muuda kirjavahemärkide poolakeelset algussõna"
+   ]
+  },
+  "fi": {
+   "title": "Puola",
+   "words": [
+    "puolan aloitussana",
+    "dyktuj"
+   ],
+   "phrases": [
+    "näytä puolan välimerkkien aloitussana"
+   ]
+  },
+  "fr": {
+   "words": [
+    "Dyktuj",
+    "déclencheur polonais"
+   ],
+   "phrases": [
+    "afficher le mot déclencheur de ponctuation pour le polonais"
+   ]
+  },
+  "hi": {
+   "title": "पोलिश",
+   "words": [
+    "पोलिश ट्रिगर",
+    "dyktuj"
+   ],
+   "phrases": [
+    "पोलिश में विराम चिह्न से पहले बोलने वाला शब्द कैसे बदलें"
+   ]
+  },
+  "hr": {
+   "title": "Poljski",
+   "words": [
+    "poljska početna riječ",
+    "Dyktuj"
+   ],
+   "phrases": [
+    "koja je poljska početna riječ za interpunkciju"
+   ]
+  },
+  "hu": {
+   "title": "Lengyel",
+   "words": [
+    "lengyel kezdőszó",
+    "Dyktuj"
+   ],
+   "phrases": [
+    "mi a lengyel írásjelparancsok kezdőszava",
+    "szeretném módosítani a lengyel írásjelparancsok kezdőszavát"
+   ]
+  },
+  "it": {
+   "title": "Polacco",
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "qual è la parola di attivazione della punteggiatura in polacco"
+   ]
+  },
+  "ja": {
+   "title": "ポーランド語",
+   "words": [
+    "ポーランド語の合図",
+    "Dyktuj"
+   ],
+   "phrases": [
+    "ポーランド語で句読点を入力するときの合図を変えたい"
+   ]
+  },
+  "ko": {
+   "title": "폴란드어",
+   "words": [
+    "폴란드어 시작 단어",
+    "Dyktuj"
+   ],
+   "phrases": [
+    "폴란드어 문장 부호 시작 단어 확인하기"
+   ]
+  },
+  "lt": {
+   "title": "Lenkų",
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "koks žodis sakomas prieš lenkišką skyrybos komandą",
+    "pakeisti žodį prieš lenkišką skyrybos komandą"
+   ]
+  },
+  "lv": {
+   "title": "Poļu",
+   "words": [
+    "poļu ievadvārds",
+    "dyktuj"
+   ],
+   "phrases": [
+    "kur atrast poļu pieturzīmju ievadvārdu"
+   ]
+  },
+  "mt": {
+   "title": "Pollakk",
+   "words": [],
+   "phrases": [
+    "kelma tal-bidu bil-Pollakk"
+   ]
+  },
+  "nl": {
+   "title": "Pools",
+   "words": [
+    "Dyktuj"
+   ],
+   "phrases": [
+    "wijzig het Poolse startwoord voor leestekens"
+   ]
+  },
+  "pl": {
+   "title": "Polski",
+   "words": [],
+   "phrases": [
+    "jak zmienić słowo „dyktuj” przy dyktowaniu interpunkcji po polsku"
+   ]
+  },
+  "pt": {
+   "title": "Polonês",
+   "words": [
+    "gatilho em polonês",
+    "Dyktuj"
+   ],
+   "phrases": [
+    "selecionar polonês para editar a palavra de ativação da pontuação"
+   ]
+  },
+  "ro": {
+   "title": "Poloneză",
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "care e cuvântul de activare pentru punctuație în poloneză"
+   ]
+  },
+  "ru": {
+   "title": "Польский",
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "как изменить слово перед знаками препинания для польского языка"
+   ]
+  },
+  "sk": {
+   "title": "Poľština",
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "úvodné slovo pre interpunkciu v poľštine"
+   ]
+  },
+  "sl": {
+   "title": "Poljščina",
+   "words": [
+    "Dyktuj",
+    "poljska sprožilna beseda"
+   ],
+   "phrases": [
+    "kje vidim poljsko sprožilno besedo za ločila"
+   ]
+  },
+  "sv": {
+   "title": "Polska",
+   "words": [
+    "polskt startord",
+    "dyktuj"
+   ],
+   "phrases": [
+    "visa det polska startordet för skiljetecken"
+   ]
+  },
+  "tr": {
+   "title": "Lehçe",
+   "words": [
+    "Lehçe başlangıç kelimesi"
+   ],
+   "phrases": [
+    "Lehçe noktalama komutlarından önce hangi kelimeyi söylemeliyim"
+   ]
+  },
+  "uk": {
+   "title": "Польська",
+   "words": [
+    "dyktuj"
+   ],
+   "phrases": [
+    "як змінити слово перед розділовими знаками для польської мови"
+   ]
+  },
+  "vi": {
+   "title": "Tiếng Ba Lan",
+   "words": [
+    "Dyktuj"
+   ],
+   "phrases": [
+    "đổi từ mở đầu lệnh dấu câu tiếng Ba Lan"
+   ]
+  },
+  "zh": {
+   "title": "波兰语",
+   "words": [
+    "波兰语标点触发词",
+    "波兰语标点前缀",
+    "Dyktuj"
+   ],
+   "phrases": [
+    "波兰语的标点触发词是什么",
+    "怎么修改波兰语的标点触发词"
+   ]
+  }
+ }
+}

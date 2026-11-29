@@ -4,7 +4,8 @@ import Testing
 @testable import EnviousWisprCore
 @testable import EnviousWisprPostProcessing
 
-/// #2450: spoken punctuation in German, French, Spanish and Italian, behind a start word.
+/// #2450: spoken punctuation in German, French, Spanish and Italian, behind a start word; #1677 adds
+/// Polish, Russian and Portuguese.
 ///
 /// **Product Outcome.** When these fail a user either loses a command they asked for or, worse, loses a
 /// word they said. The start word exists so the second cannot happen with a shipped default, and
@@ -135,6 +136,42 @@ struct MultilingualSpokenPunctuationTests {
     ])
   func italian(input: String, expected: String) {
     #expect(Self.text(input, "it") == expected)
+  }
+
+  /// #1677: each new language's eight commands and one symbol behind its default start word, plus
+  /// the accusative forms Polish and Russian use after an imperative and the longest-first overlaps.
+  @Test(
+    "Polish, Russian and Portuguese commands convert after their default start word",
+    arguments: [
+      ("pl", "koniec Dyktuj kropka dalej Dyktuj kropkę i", "koniec. Dalej. I"),
+      ("pl", "raz Dyktuj przecinek dwa Dyktuj średnik trzy Dyktuj dwukropek cztery", "raz, dwa; trzy: cztery"),
+      ("pl", "jak Dyktuj znak zapytania super Dyktuj wykrzyknik", "jak? Super!"),
+      ("pl", "a Dyktuj nowy wiersz b Dyktuj nową linię c Dyktuj nowy akapit d", "a\nB\nC\n\nD"),
+      ("pl", "raz Dyktuj otwórz nawias dwa Dyktuj zamknij nawias", "raz (dwa)"),
+      ("ru", "конец Вставить точка дальше Вставить точку и", "конец. Дальше. И"),
+      ("ru", "раз Вставить запятая два Вставить запятую три Вставить двоеточие четыре", "раз, два, три: четыре"),
+      ("ru", "раз Вставить точка с запятой два Вставить точку с запятой три", "раз; два; три"),
+      ("ru", "как Вставить вопросительный знак отлично Вставить восклицательный знак", "как? Отлично!"),
+      ("ru", "а Вставить новая строка б Вставить новую строку в Вставить новый абзац г", "а\nБ\nВ\n\nГ"),
+      ("ru", "раз Вставить открыть скобку два Вставить закрыть скобку", "раз (два)"),
+      ("pt", "acabou Escreva ponto final depois Escreva ponto fim", "acabou. Depois. Fim"),
+      ("pt", "um Escreva vírgula dois Escreva ponto e vírgula três Escreva dois pontos quatro", "um, dois; três: quatro"),
+      ("pt", "tudo bem Escreva ponto de interrogação que bom Escreva ponto de exclamação", "tudo bem? Que bom!"),
+      ("pt", "a Escreva nova linha b Escreva novo parágrafo c", "a\nB\n\nC"),
+      ("pt", "ele disse Escreva abrir aspas sim Escreva fechar aspas", "ele disse \u{201C}sim\u{201D}"),
+      ("pt", "um Escreva abrir parênteses dois Escreva fechar parênteses", "um (dois)"),
+    ])
+  func polishRussianPortuguese(language: String, input: String, expected: String) {
+    #expect(Self.text(input, language) == expected)
+  }
+
+  @Test("Each new default start word is no spoken form and no form's first word, symbols included")
+  func newDefaultsCollideWithNoForm() throws {
+    for (language, word) in [("pl", "dyktuj"), ("ru", "вставить"), ("pt", "escreva")] {
+      let forms = try #require(SpokenPunctuationRules.rules(for: language)).flatMap(\.spokenForms)
+      let firstWords = forms.map { $0.lowercased().split(separator: " ").first.map(String.init) }
+      #expect(forms.allSatisfy { $0.lowercased() != word } && !firstWords.contains(word), "\(language)")
+    }
   }
 
   // MARK: - Ordinary use is never converted
@@ -380,7 +417,7 @@ struct MultilingualSpokenPunctuationTests {
 
   @Test(
     "A language with no table, English included, is never given another table",
-    arguments: ["en", "nl", "pl", "xx", ""])
+    arguments: ["en", "nl", "ja", "xx", ""])
   func unsupportedLanguage(language: String) {
     let input = "alpha Diktiere Punkt beta period comma"
     let result = Self.apply(input, language, start: "Diktiere")
@@ -449,13 +486,17 @@ struct MultilingualSpokenPunctuationTests {
 
   // MARK: - The tables themselves
 
-  @Test("Only de, fr, es and it have tables; nil, never empty, for the rest")
+  @Test("Only de, fr, es, it, pl, ru and pt have tables; nil, never empty, for the rest")
   func tableCoverage() {
-    #expect(SpokenPunctuationRules.supportedLanguages == ["de", "fr", "es", "it"])
+    #expect(SpokenPunctuationRules.supportedLanguages == ["de", "fr", "es", "it", "pl", "ru", "pt"])
     for language in SpokenPunctuationRules.supportedLanguages {
       #expect(SpokenPunctuationRules.rules(for: language)?.isEmpty == false)
     }
-    for language in ["en", "nl", "pl", "xx", ""] {
+    for (tag, word) in [("pl-PL", "Dyktuj"), ("RU", "Вставить"), ("pt_BR", "Escreva"), ("pt-PT", "Escreva")] {
+      #expect(SpokenPunctuationRules.defaultStartWord(for: tag) == word, "tag: \(tag)")
+      #expect(SpokenPunctuationRules.rules(for: tag)?.isEmpty == false, "tag: \(tag)")
+    }
+    for language in ["en", "nl", "ja", "xx", ""] {
       #expect(SpokenPunctuationRules.rules(for: language) == nil, "language: \(language)")
       #expect(
         SpokenPunctuationRules.defaultStartWord(for: language) == nil, "language: \(language)")
@@ -473,16 +514,17 @@ struct MultilingualSpokenPunctuationTests {
   @Test("Every language covers all eight legacy commands and its declared symbols exactly once")
   func everyLanguageCoversEveryCommand() throws {
     let legacy = Set(SpokenPunctuationCommand.allCases.filter { $0.role != .symbol })
-    // #3738 D7: the four start-word languages carry parentheses, quotes, hyphen and ellipsis (Apple's
+    // #3738 D7: every start-word language carries parentheses, quotes, hyphen and ellipsis (Apple's
     // localized forms); English carries every symbol.
-    let fourLanguageSymbols: Set<SpokenPunctuationCommand> = [
+    let startWordLanguageSymbols: Set<SpokenPunctuationCommand> = [
       .openParenthesis, .closeParenthesis, .openQuote, .closeQuote, .hyphen, .ellipsis,
     ]
     for language in SpokenPunctuationRules.supportedLanguages {
       let rules = try #require(SpokenPunctuationRules.rules(for: language))
       let commands = rules.map(\.command)
-      #expect(Set(commands) == legacy.union(fourLanguageSymbols), "language: \(language)")
-      #expect(commands.count == legacy.count + fourLanguageSymbols.count, "language: \(language)")
+      #expect(Set(commands) == legacy.union(startWordLanguageSymbols), "language: \(language)")
+      #expect(
+        commands.count == legacy.count + startWordLanguageSymbols.count, "language: \(language)")
     }
     let english = try #require(SpokenPunctuationRules.startWordRules(for: "en")).map(\.command)
     #expect(Set(english) == Set(SpokenPunctuationCommand.allCases))
@@ -534,10 +576,11 @@ struct MultilingualSpokenPunctuationTests {
 
   // MARK: - English with a start word (the optional mode)
 
-  @Test("English is offered a start word but is not one of the four required-start-word languages")
+  @Test("English is offered a start word but is not one of the required-start-word languages")
   func englishIsAnOptionNotATable() {
-    #expect(SpokenPunctuationRules.startWordLanguages == ["en", "de", "fr", "es", "it"])
-    #expect(SpokenPunctuationRules.rules(for: "en") == nil, "the four-language table lookup stays nil")
+    #expect(
+      SpokenPunctuationRules.startWordLanguages == ["en", "de", "fr", "es", "it", "pl", "ru", "pt"])
+    #expect(SpokenPunctuationRules.rules(for: "en") == nil, "the language table lookup stays nil")
     #expect(SpokenPunctuationRules.startWordRules(for: "en")?.isEmpty == false)
     #expect(SpokenPunctuationRules.startWordDefault(for: "en") == "", "English default is no start word")
     #expect(SpokenPunctuationRules.startWordDefault(for: "de") == "Diktiere")

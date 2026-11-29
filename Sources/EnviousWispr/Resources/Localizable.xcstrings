@@ -9979,6 +9979,29 @@
         }
       }
     },
+    "Apple Intelligence needs macOS 26 or later" : {
+      "comment" : "Card after a dictation on older macOS: title. Apple Intelligence is a product name; macOS is the system name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence benötigt macOS 26 oder neuer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence nécessite macOS 26 ou version ultérieure"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence requiere macOS 26 o posterior"
+          }
+        }
+      }
+    },
     "Apple Intelligence needs macOS 26 or later and a supported Mac. The on-device model must be available; the status above says what this Mac reported at the last check." : {
       "comment" : "AI Polish, Why use Apple Intelligence: when it is not available.",
       "localizations" : {
@@ -10665,6 +10688,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al menos %@ en total"
+          }
+        }
+      }
+    },
+    "At the last check, Apple Intelligence was turned off. Turn it on in System Settings, or pick another model." : {
+      "comment" : "Card after a dictation on macOS 26: Apple Intelligence was turned off at the last availability check. Apple Intelligence and System Settings are product names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der letzten Prüfung war Apple Intelligence deaktiviert. Schalte es in den Systemeinstellungen ein oder wähle ein anderes Modell."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de la dernière vérification, Apple Intelligence était désactivé. Activez-le dans Réglages Système ou choisissez un autre modèle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la última comprobación, Apple Intelligence estaba desactivado. Actívalo en Ajustes del Sistema o elige otro modelo."
           }
         }
       }
@@ -14953,6 +14999,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir motor"
+          }
+        }
+      }
+    },
+    "Choose engine…" : {
+      "comment" : "Meeting summary limit card: opens Summaries so the user can choose another engine.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine wählen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un moteur…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir motor…"
           }
         }
       }
@@ -26944,25 +27013,25 @@
         }
       }
     },
-    "German, French, Spanish and Italian use a start word by default. You can change it or leave it blank. Say the start word first, then the mark. With a start word, a command word on its own stays an ordinary word." : {
+    "German, French, Spanish, Italian, Polish, Russian and Portuguese use a start word by default. You can change it or leave it blank. Say the start word first, then the mark. With a start word, a command word on its own stays an ordinary word." : {
       "comment" : "Speech engine settings, spoken punctuation help: how the start word works.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deutsch, Französisch, Spanisch und Italienisch nutzen standardmäßig ein Startwort. Du kannst es ändern oder leer lassen. Sag zuerst das Startwort und dann das Zeichen. Mit Startwort bleibt ein Befehlswort allein ein gewöhnliches Wort."
+            "value" : "Deutsch, Französisch, Spanisch, Italienisch, Polnisch, Russisch und Portugiesisch nutzen standardmäßig ein Startwort. Du kannst es ändern oder leer lassen. Sag zuerst das Startwort und dann das Zeichen. Mit Startwort bleibt ein Befehlswort allein ein gewöhnliches Wort."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’allemand, le français, l’espagnol et l’italien utilisent un mot de début par défaut. Vous pouvez le modifier ou le laisser vide. Dites d’abord le mot de début, puis le signe. Avec un mot de début, un mot de commande utilisé seul reste un mot ordinaire."
+            "value" : "L’allemand, le français, l’espagnol, l’italien, le polonais, le russe et le portugais utilisent un mot de début par défaut. Vous pouvez le modifier ou le laisser vide. Dites d’abord le mot de début, puis le signe. Avec un mot de début, un mot de commande utilisé seul reste un mot ordinaire."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El alemán, el francés, el español y el italiano usan una palabra de inicio de forma predeterminada. Puedes cambiarla o dejarla en blanco. Di primero la palabra de inicio y luego el nombre del signo. Si has configurado una palabra de inicio, los comandos que digas sin ella se transcriben como palabras normales."
+            "value" : "El alemán, el francés, el español, el italiano, el polaco, el ruso y el portugués usan una palabra de inicio de forma predeterminada. Puedes cambiarla o dejarla en blanco. Di primero la palabra de inicio y luego el nombre del signo. Si has configurado una palabra de inicio, los comandos que digas sin ella se transcriben como palabras normales."
           }
         }
       }
@@ -28175,6 +28244,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selecciona una palabra"
+          }
+        }
+      }
+    },
+    "Highlights" : {
+      "comment" : "Meeting summary heading when the local model could not write a summary and the app saved key transcript lines instead.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlights"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points clés"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momentos destacados"
           }
         }
       }
@@ -29891,6 +29983,29 @@
         }
       }
     },
+    "It may still be getting ready. You can pick another model." : {
+      "comment" : "Card after a dictation: Apple Intelligence's model is not ready yet. Apple Intelligence is a product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird möglicherweise noch vorbereitet. Du kannst ein anderes Modell wählen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il est peut-être encore en préparation. Vous pouvez choisir un autre modèle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que aún se esté preparando. Puedes elegir otro modelo."
+          }
+        }
+      }
+    },
     "It pastes your words into the app you are using." : {
       "localizations" : {
         "de" : {
@@ -30069,6 +30184,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Italiano"
+          }
+        }
+      }
+    },
+    "Its choices are also in the EnviousWispr menu bar menu." : {
+      "comment" : "VoiceOver, after a card in the floating pill is read out: the card's buttons can also be chosen from the app's menu bar menu.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Optionen findest du auch im EnviousWispr-Menü in der Menüleiste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También encontrarás las opciones de esta tarjeta en el menú de EnviousWispr, en la barra de menús."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous trouverez aussi les options de cette carte dans le menu EnviousWispr de la barre des menus."
           }
         }
       }
@@ -31104,6 +31242,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se conservó la grabación recuperada"
+          }
+        }
+      }
+    },
+    "Key moments from the transcript. This model could not write a full summary of this meeting." : {
+      "comment" : "Meeting summary: the line under the Highlights heading, explaining the lines below are quoted from the transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wichtige Momente aus dem Transkript. Dieses Modell konnte keine vollständige Zusammenfassung dieses Meetings schreiben."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moments clés de la transcription. Ce modèle n’a pas pu rédiger de résumé complet de cette réunion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momentos clave de la transcripción. Este modelo no ha podido escribir un resumen completo de esta reunión."
           }
         }
       }
@@ -39018,7 +39179,7 @@
       }
     },
     "Not now" : {
-      "comment" : "Card after a dictation: closes the card and leaves the setup for later.\nEnviousMeet setup: skips a permission for now.\nEnviousMeet: decline this recording offer; a later microphone-use opportunity may ask again after the cooldown.",
+      "comment" : "Card after a dictation: closes the card and leaves the setup for later.\nEnviousMeet setup: skips a permission for now.\nEnviousMeet: decline this recording offer; a later microphone-use opportunity may ask again after the cooldown.\nMeeting summary limit card: closes the card and keeps the selected engine.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41125,7 +41286,7 @@
       }
     },
     "Open Settings" : {
-      "comment" : "EnviousMeet setup: opens System Settings for a permission.\nPill button: opens the macOS microphone privacy settings.",
+      "comment" : "Button label to open Settings.\nEnviousMeet setup: opens System Settings for a permission.\nPill button: opens the macOS microphone privacy settings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43241,6 +43402,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir otro modelo"
+          }
+        }
+      }
+    },
+    "Pick another model to keep using AI polish." : {
+      "comment" : "Card after a dictation: Apple Intelligence cannot polish on this Mac, so suggest picking another model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein anderes Modell, um die KI-Nachbearbeitung weiter zu nutzen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un autre modèle pour continuer à utiliser la retouche IA."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige otro modelo para seguir usando el Pulido con IA."
           }
         }
       }
@@ -62046,6 +62230,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intentar de nuevo"
+          }
+        }
+      }
+    },
+    "Try another engine?" : {
+      "comment" : "Title of the card shown when a meeting summary hits an engine limit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Engine ausprobieren?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer un autre moteur ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Probar otro motor?"
           }
         }
       }
@@ -89577,6 +89784,282 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "« %@ » peut être appris à nouveau."
+          }
+        }
+      }
+    },
+    "Apple Screen Sharing pastes automatically when Shared Clipboard is turned on. Other remote desktop and virtual machine apps stay copy-only until you pick Ctrl+V or Cmd+V here, and they need guest clipboard sharing turned on (such as SPICE tools in a Linux VM). Dictations stay on your clipboard after pasting into a remote window. Paste Last and History Paste use your current choice right away." : {
+      "comment" : "Clipboard settings: explains Remote desktop paste.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bildschirmfreigabe von Apple fügt automatisch ein, wenn die geteilte Zwischenablage aktiviert ist. Andere Remote-Desktop- und VM-Apps kopieren nur in die Zwischenablage, bis du hier Strg+V oder Cmd+V wählst, und benötigen eine aktivierte Gast-Zwischenablage (z. B. SPICE-Tools in einer Linux-VM). Diktate bleiben nach dem Einfügen in ein Remote-Fenster in deiner Zwischenablage. „Letztes Diktat einfügen“ und „Einfügen aus dem Verlauf“ übernehmen deine Auswahl sofort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir Pantalla de Apple pega automáticamente cuando el portapapeles compartido está activado. Otras apps de escritorio remoto y máquinas virtuales solo copian al portapapeles hasta que elijas Ctrl+V o Cmd+V aquí, y necesitan el portapapeles compartido del invitado activado (como las herramientas SPICE en una VM Linux). Los dictados permanecen en el portapapeles tras pegar en una ventana remota. «Pegar el último dictado» y «Pegar desde el historial» usan tu elección actual de inmediato."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partage d’écran d’Apple colle automatiquement lorsque le presse-papiers partagé est activé. Les autres apps de bureau à distance et de machine virtuelle copient uniquement tant que vous ne choisissez pas Ctrl+V ou Cmd+V ici, et nécessitent le partage du presse-papiers invité (comme les outils SPICE dans une VM Linux). Les dictées restent dans votre presse-papiers après un collage dans une fenêtre distante. « Coller la dernière dictée » et « Coller depuis l’historique » utilisent immédiatement votre choix actuel."
+          }
+        }
+      }
+    },
+    "Cmd+V (Mac)" : {
+      "comment" : "Clipboard settings, Remote desktop paste option: send Cmd+V for Mac remote sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cmd+V (Mac)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cmd+V (Mac)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cmd+V (Mac)"
+          }
+        }
+      }
+    },
+    "Copied. Couldn't check Shared Clipboard in Screen Sharing" : {
+      "comment" : "Pill when pasting into Apple Screen Sharing was skipped because EnviousWispr could not verify whether Shared Clipboard is turned on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert. Geteilte Zwischenablage in der Bildschirmfreigabe konnte nicht geprüft werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. No se pudo comprobar el portapapeles compartido en Compartir Pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié. Impossible de vérifier le presse-papiers partagé dans Partage d’écran"
+          }
+        }
+      }
+    },
+    "Copied. Turn on Shared Clipboard in Screen Sharing" : {
+      "comment" : "Pill when pasting into Apple Screen Sharing was skipped because Edit > Use Shared Clipboard is turned off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert. Aktiviere die geteilte Zwischenablage in der Bildschirmfreigabe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. Activa el portapapeles compartido en Compartir Pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié. Activez le presse-papiers partagé dans Partage d’écran"
+          }
+        }
+      }
+    },
+    "Ctrl+V (Windows / Linux)" : {
+      "comment" : "Clipboard settings, Remote desktop paste option: send Ctrl+V for Windows or Linux remote sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strg+V (Windows / Linux)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V (Windows / Linux)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V (Windows / Linux)"
+          }
+        }
+      }
+    },
+    "Off (copy only)" : {
+      "comment" : "Clipboard settings, Remote desktop paste option: do not send paste shortcut in third-party remote apps.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus (nur kopieren)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado (solo copiar)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé (copier uniquement)"
+          }
+        }
+      }
+    },
+    "Paste into virtual machines and remote desktops." : {
+      "comment" : "Clipboard settings: short line under Remote desktop paste.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In virtuelle Maschinen und Remote-Desktops einfügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega en máquinas virtuales y escritorios remotos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coller dans des machines virtuelles et bureaux à distance."
+          }
+        }
+      }
+    },
+    "Remote desktop paste" : {
+      "comment" : "Clipboard settings: menu picker title for pasting into third-party remote desktop and virtual machine apps.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfügen im Remote-Desktop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pegado en escritorio remoto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collage sur bureau à distance"
+          }
+        }
+      }
+    },
+    "Copied for %@" : {
+      "comment" : "Remote desktop paste discovery card: title when EnviousWispr copied text for a recognized remote desktop or virtual machine app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ kopiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado para %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié pour %@"
+          }
+        }
+      }
+    },
+    "Copied for remote desktop" : {
+      "comment" : "Remote desktop paste discovery card: fallback title when the remote desktop app name is unavailable.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Remote-Desktop kopiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado para escritorio remoto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié pour le bureau à distance"
+          }
+        }
+      }
+    },
+    "Don't show again" : {
+      "comment" : "Remote desktop paste discovery card: button label to permanently mute the discovery card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No volver a mostrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus afficher"
+          }
+        }
+      }
+    },
+    "EnviousWispr copies instead of pasting in remote desktop apps by default. You can try experimental auto-paste in Settings." : {
+      "comment" : "Remote desktop paste discovery card: body explaining that copying is the default in remote desktop apps and auto-paste is available as an experimental option in Settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr kopiert in Remote-Desktop-Apps standardmäßig, statt einzufügen. Du kannst das experimentelle automatische Einfügen in den Einstellungen ausprobieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De forma predeterminada, EnviousWispr copia en lugar de pegar en apps de escritorio remoto. Puedes probar el pegado automático experimental en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par défaut, EnviousWispr copie au lieu de coller dans les apps de bureau à distance. Vous pouvez essayer le collage automatique expérimental dans Réglages."
           }
         }
       }

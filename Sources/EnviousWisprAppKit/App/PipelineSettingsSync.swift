@@ -461,7 +461,7 @@ final class PipelineSettingsSync {
     case .autoCopyToClipboard, .automaticDictationPasteEnabled, .vadAutoStop, .silentMicWarnings,
       .vadSilenceTimeout,
       .vadSensitivity, .vadEnergyGate, .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory,
-      .smartInsertion, .languageMode, .englishSpelling, .useStreamingASR:
+      .remoteDesktopPasteMode, .smartInsertion, .languageMode, .englishSpelling, .useStreamingASR:
       break  // Frozen per recording; see `DictationSessionConfig`.
     case .egOneSize:
       // #4473: the size new work freezes changed. The selected local model follows it like a

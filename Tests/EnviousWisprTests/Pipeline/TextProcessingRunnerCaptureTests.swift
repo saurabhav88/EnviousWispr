@@ -1125,6 +1125,62 @@ struct TextProcessingRunnerCaptureTests {
     #expect(plain.polishTakeOutcome == nil, "no probe, no outcome")
   }
 
+  /// #1454: Apple Intelligence's two availability errors are evidence for the Apple provider
+  /// only. `frameworkUnavailable` stays a silent skip with no notice (no failure pill is added);
+  /// `modelNotReady` stays a surfaced failure.
+  @Test("#1454: Apple availability errors give Apple-only evidence and keep the silent contract")
+  func appleAvailabilityEvidencePreservesFallback() async throws {
+    let appleProbe = PolishSetupTakeContext(
+      provider: .appleIntelligence, model: "apple", configurationRevision: 7, episode: 3)
+    func run(
+      provider: LLMProvider, _ makeError: @escaping @Sendable () -> any Error
+    ) async throws -> (TextProcessingRunResult, ProbeLog) {
+      let log = ProbeLog()
+      let probe = PolishSetupTakeProbe(
+        takeID: "take-A", context: appleProbe,
+        classify: { log.classified.append($0); return log.answer },
+        recordTerminalProblem: { log.recorded.append(($0, $1)) },
+        now: { log.observedAt })
+      let result = try await makeRunner(CaptureSpy()).run(
+        rawText: Self.longTranscript, evidence: .locked("en"), targetAppName: nil,
+        steps: [makeStep(provider: provider, model: "apple", throwing: makeError)],
+        polishSetup: probe, takeID: "take-A")
+      return (result, log)
+    }
+
+    let (unavailable, unavailableLog) = try await run(provider: .appleIntelligence) {
+      LLMError.frameworkUnavailable("pre-26")
+    }
+    let silent = try #require(unavailable.polishTakeOutcome)
+    #expect(silent.evidence == .appleUnavailable)
+    #expect(silent.result == .skippedSilently)
+    #expect(unavailable.polishNotice == nil, "the silent skip adds no notice")
+    #expect(unavailableLog.classified == [.appleUnavailable])
+    #expect(unavailable.context.text == Self.longTranscript, "the text ships unpolished")
+
+    let (notReady, _) = try await run(provider: .appleIntelligence) {
+      LLMError.modelNotReady(.downloadingOrRestricted)
+    }
+    let failed = try #require(notReady.polishTakeOutcome)
+    #expect(failed.evidence == .appleModelNotReady)
+    #expect(failed.result == .failed)
+
+    // The same errors from any other provider are not Apple evidence.
+    for error in [
+      LLMError.frameworkUnavailable("pre-26"), LLMError.modelNotReady(.downloadingOrRestricted),
+    ] {
+      for provider in [LLMProvider.openAI, .ollama, .egOne] {
+        #expect(
+          TextProcessingRunner.setupEvidence(from: error, provider: provider, model: "m") == nil,
+          "\(provider)")
+      }
+    }
+    #expect(
+      TextProcessingRunner.setupEvidence(
+        from: LLMError.frameworkUnavailable("x"), provider: .appleIntelligence, model: "apple")
+        == .appleUnavailable)
+  }
+
   @Test("a confirmed problem is written on the take's terminal row at classification; unconfirmed is not")
   func confirmedProblemIsRecorded() async throws {
     let log = ProbeLog()

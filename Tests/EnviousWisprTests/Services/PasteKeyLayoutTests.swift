@@ -56,16 +56,41 @@ struct PasteKeyLayoutTests {
     #expect(logged.withLock { $0 } == 1)
   }
 
-  @Test("both posted key events carry the given key, Command and our marker")
+  @Test("pasteEvents builds all four framed events with device-left flags, empty key-up flags, and marker (#1070)")
   func commandVEventsCarryTheKey() throws {
     let source = try #require(CGEventSource(stateID: .combinedSessionState))
-    let (down, up) = try #require(PasteService.commandVEvents(keyCode: 47, source: source))
-    for (event, isDown) in [(down, true), (up, false)] {
-      #expect(event.getIntegerValueField(.keyboardEventKeycode) == 47)
-      #expect(event.type == (isDown ? .keyDown : .keyUp))
-      #expect(event.flags.contains(.maskCommand))
+    let cmd = try #require(PasteService.pasteEvents(keyCode: 47, modifier: .command, source: source))
+    #expect(cmd.modifierDown.type == .flagsChanged)
+    #expect(cmd.modifierDown.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_Command))
+    #expect(cmd.modifierDown.flags.rawValue == (CGEventFlags.maskCommand.rawValue | 0x00000008))
+    #expect(cmd.keyDown.type == .keyDown)
+    #expect(cmd.keyDown.getIntegerValueField(.keyboardEventKeycode) == 47)
+    #expect(cmd.keyDown.flags.rawValue == (CGEventFlags.maskCommand.rawValue | 0x00000008))
+    #expect(cmd.keyUp.type == .keyUp)
+    #expect(cmd.keyUp.getIntegerValueField(.keyboardEventKeycode) == 47)
+    #expect(cmd.keyUp.flags.isEmpty)
+    #expect(cmd.modifierUp.type == .flagsChanged)
+    #expect(cmd.modifierUp.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_Command))
+    #expect(cmd.modifierUp.flags.isEmpty)
+    for event in [cmd.modifierDown, cmd.keyDown, cmd.keyUp, cmd.modifierUp] {
       #expect(
         event.getIntegerValueField(.eventSourceUserData) == SyntheticKeyboardEventMarker.userData)
     }
+
+    let ctrl = try #require(PasteService.pasteEvents(keyCode: 9, modifier: .control, source: source))
+    #expect(ctrl.modifierDown.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_Control))
+    #expect(ctrl.modifierDown.flags.rawValue == (CGEventFlags.maskControl.rawValue | 0x00000001))
+    #expect(ctrl.keyDown.flags.rawValue == (CGEventFlags.maskControl.rawValue | 0x00000001))
+    #expect(ctrl.keyUp.flags.isEmpty)
+    #expect(ctrl.modifierUp.flags.isEmpty)
+  }
+
+  @Test("Ctrl+V resolves unmodified v on Dvorak - QWERTY Command instead of Command-layer QWERTY (#1070)")
+  func controlVUnmodifiedLayoutLookup() throws {
+    let data = try layoutData("com.apple.keylayout.DVORAK-QWERTYCMD")
+    let kbType = UInt32(LMGetKbdType())
+    #expect(SyntheticCopyChord.keyCode(for: "v", layoutData: data, keyboardType: kbType) == 9)
+    #expect(
+      SyntheticCopyChord.unmodifiedKeyCode(for: "v", layoutData: data, keyboardType: kbType) == 47)
   }
 }

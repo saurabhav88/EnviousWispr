@@ -405,7 +405,10 @@ struct PasteCascadeLandingContractTests {
     }
     guard
       let binding = writer.ancestor(PatternBindingSyntax.self),
-      binding.initializer?.value.as(FunctionCallExprSyntax.self)?.id == writer.id,
+      let initValue = binding.initializer?.value,
+      let unwrappedCall =
+        (initValue.as(AwaitExprSyntax.self)?.expression ?? initValue).as(FunctionCallExprSyntax.self),
+      unwrappedCall.id == writer.id,
       let list = binding.ancestor(CodeBlockItemListSyntax.self)
     else { return nil }
     let name = binding.pattern.trimmedDescription

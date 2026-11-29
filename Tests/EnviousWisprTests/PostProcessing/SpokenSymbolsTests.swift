@@ -341,6 +341,23 @@ struct SpokenSymbolsTests {
         == "Il a dit \u{00AB}\u{00A0}bonjour\u{00A0}\u{00BB}")
   }
 
+  /// #1677: Russian guillemets sit tight, also before a mark; a literal `«` in a French take keeps the
+  /// no-break space it has always been given before a mark, and none before a break.
+  @Test("Russian and Polish quotes, and a literal French guillemet next to a command")
+  func russianPolishAndLiteralGuillemets() {
+    let ru = { (text: String) in self.startWord(text, "ru", "Вставить") }
+    #expect(
+      ru("Он сказал Вставить кавычки открываются да Вставить кавычки закрываются")
+        == "Он сказал \u{00AB}да\u{00BB}")
+    #expect(ru("Он сказал Вставить кавычки открываются Вставить точку") == "Он сказал \u{00AB}.")
+    #expect(
+      startWord("Powiedział Dyktuj otwórz cudzysłów tak Dyktuj zamknij cudzysłów", "pl", "Dyktuj")
+        == "Powiedział \u{201E}tak\u{201D}")
+    let fr = { (text: String) in self.startWord(text, "fr", "Place") }
+    #expect(fr("Il dit \u{00AB} Place virgule") == "Il dit \u{00AB}\u{00A0},")
+    #expect(fr("Il dit \u{00AB} Place nouvelle ligne oui") == "Il dit \u{00AB}\nOui")
+  }
+
   @Test(
     "English start word: symbols need the start word, and the English table matches the bare route")
   func englishStartWord() {

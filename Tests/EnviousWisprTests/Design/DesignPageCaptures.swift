@@ -347,12 +347,14 @@ enum DesignPageCaptures {
       case .transcribing, .transcribingMaxDurationReached: "processing-transcribing"
       case .polishing: "processing-polishing"
       }
-    case .clipboardFallback: "clipboard-fallback"
+    case .clipboardFallback, .remoteClipboardFallback: "clipboard-fallback"
+    // #1070: uses the shared multiline advisory NotificationOverlayView chrome; Live UAT captures Screen Sharing copy.
+    case .screenSharingClipboardNotice: "advisory-zero-signal"
     case .accessibilityToast: "accessibility-toast"
     case .warning: "warning-polish-failed"
     case .error: "error-capture"
-    // Reuses the actionable microphone notification layout; the live UAT captures this copy.
-    case .meetingSummaryLimit: nil
+    // #5043: the AI Polish picture shows the shared card chrome; Live UAT captures the meeting copy.
+    case .meetingSummaryLimit: "polish-setup-card"
     case .advisory: "advisory-zero-signal"
     case .interruption: "interruption-device-removed"
     case .passiveChip: "language-chip"
@@ -373,6 +375,8 @@ enum DesignPageCaptures {
       }
     case .correctionLearnedSaveError: "correction-save-error"
     case .polishSetupCard: "polish-setup-card"
+    // #5073: reuses the shared card chrome; Live UAT captures the remote desktop discovery copy.
+    case .remoteDesktopDiscovery: "polish-setup-card"
     case .parakeetUpgrade: "parakeet-upgrade"
     // #4845: the Parakeet ready pill's layout (ColdStartNoticeView, ready icon) with other words;
     // PolishDownloadPillTests checks the words and the live UAT captures it.

@@ -1,0 +1,8 @@
+{
+  "language": "mt",
+  "title": "Portugiż",
+  "words": ["Escreva"],
+  "phrases": [
+    "ibdel il-kelma tal-bidu għall-punteġġjatura bil-Portugiż"
+  ]
+}

@@ -46,6 +46,8 @@ enum PillAction: Equatable, Sendable {
   /// settings `openMicrophoneSettings` opens.
   case openMicrophoneHelp
   case chooseMeetingSummaryEngine
+  /// #5043: Not now on the meeting summary limit card.
+  case dismissMeetingSummaryLimit
   /// discardRecoveryHandler.
   case discardRecovery
   /// onEscapeRecoveryPaste, which takes the `CancelUndoPayload`.
@@ -83,6 +85,13 @@ enum PillAction: Equatable, Sendable {
   /// #3438: the AI polish setup card's "Not now". Distinct from Finish setup: the two are
   /// different answers, reported apart (`polish_setup.prompt` card rows).
   case dismissPolishSetup
+  /// #5073: the remote desktop paste discovery card's "Open Settings".
+  case openRemoteDesktopSettings
+  /// #5073: the remote desktop paste discovery card's "Don't show again".
+  case dontShowRemoteDesktopDiscoveryAgain
+  /// #1454: the AI polish setup card's secondary button ("Pick another model" on the Apple
+  /// Intelligence card on macOS 26). Also the menu-bar choice for it.
+  case choosePolishSetupModel
 }
 
 // MARK: - What the director must tell a feature owner
@@ -113,6 +122,9 @@ enum PillEffect: Equatable, Sendable {
   /// Emitted at most once per presentation identity. A result phase leaving
   /// is not reported: there was no Undo left to offer.
   case correctionLearnedEnded(pillID: UUID, presentation: PresentationID)
+  /// #5087: the 3-second remote desktop discovery card expired naturally, so its presenter
+  /// clears its `current` receipt immediately without waiting for the next reconcile.
+  case remoteDesktopDiscoveryExpired(presentation: PresentationID)
 }
 
 // MARK: - The typed request
@@ -164,6 +176,8 @@ enum PillRequest {
   case recording(RecordingPillInput)
   case processing(phase: ProcessingPhase)
   case clipboardFallback
+  case remoteClipboardFallback
+  case screenSharingClipboardNotice(verifiedOff: Bool)
   case warning(reason: RecordingWarningReason)
   case error(reason: TerminalNoticeReason)
   /// #2664: `hint` is presentation-only (the device name for a multi-input
@@ -210,7 +224,17 @@ enum PillRequest {
   case polishSetupCard(
     model: PolishSetupCardModel,
     onFinishSetup: () -> Void,
-    onNotNow: () -> Void
+    onNotNow: () -> Void,
+    onChooseModel: () -> Void = {}
+  )
+  /// #5073/#5087: the once-per-launch card shown when dictating into a recognized third-party
+  /// remote desktop app while `remoteDesktopPasteMode == .off`. Auto-dismisses after 3 seconds.
+  case remoteDesktopDiscovery(
+    model: RemoteDesktopDiscoveryCardModel,
+    isStillWanted: @MainActor () -> Bool,
+    onOpenSettings: () -> Void,
+    onDontShowAgain: () -> Void,
+    onExpire: () -> Void
   )
   case escapeRecovery(
     payload: CancelUndoPayload,
@@ -234,7 +258,8 @@ enum PillRequest {
   /// words the cleanup kept. Admitted only on an idle, EMPTY slot. `isStillWanted` is read
   /// immediately before a deferred first render: false (a newer take, or the user copied) rolls
   /// it back unrendered and unannounced.
-  case retainedClipboardFallback(takeID: String, isStillWanted: () -> Bool)
+  case retainedClipboardFallback(
+    takeID: String, reason: ClipboardFallbackReason = .standard, isStillWanted: () -> Bool)
 }
 
 // MARK: - What a caller gets back, and what it may change afterwards

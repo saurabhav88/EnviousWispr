@@ -446,10 +446,14 @@ enum OverlayContent: Equatable, Sendable {
   case recording(
     audioLevel: Float, isLocked: Bool, notice: InPanelNotice?, design: RecordingPillDesign)
   case notice(NoticeModel)
+  /// #5043: the card after a meeting summary hits an engine limit, drawn by `PolishSetupCardChrome`.
+  case meetingSummaryLimit(LLMProvider)
   case languageChip(payload: LanguageChipPayload)
   case bluetoothAwareness
   /// #3438: the AI polish setup card.
   case polishSetupCard(PolishSetupCardModel)
+  /// #5073: the remote desktop paste discovery card.
+  case remoteDesktopDiscovery(RemoteDesktopDiscoveryCardModel)
   /// #3546 A3: the Parakeet Ultra upgrade's pills (downloading, installing, ready).
   case parakeetUpgrade(ParakeetUpgradePillModel)
   /// #4845 LIFE-5: the AI polish download completion pill.
@@ -480,14 +484,15 @@ enum OverlayContent: Equatable, Sendable {
   var reChecksOwnerBeforeRender: Bool {
     if case .correctionLearned(let model) = self, case .learned = model.phase { return true }
     if case .retainedClipboardFallback = self { return true }
-    if case .notice(let notice) = self, notice.action?.action == .chooseMeetingSummaryEngine {
-      return true
-    }
+    if case .meetingSummaryLimit = self { return true }
     // #3546 A3: a Cancel can stop the download, or the switch can settle, before the first
     // render; the upgrade pill would then announce something no longer true.
     if case .parakeetUpgrade = self { return true }
     // #4845: the model can stop being the one dictation uses before the first render.
     if case .polishDownloadComplete = self { return true }
+    // #5073: eligibility can flip before a deferred first render; refuse unrendered/unannounced
+    // and distinguish host refusal / pre-render ineligibility from explicit dismissal.
+    if case .remoteDesktopDiscovery = self { return true }
     return false
   }
 }
