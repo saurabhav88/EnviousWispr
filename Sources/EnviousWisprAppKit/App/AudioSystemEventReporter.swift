@@ -104,6 +104,11 @@ final class AudioSystemEventReporter {
   private let listenerQueue: DispatchQueue
   private let nativeListeners: NativeListeners
   private let listenerState = OSAllocatedUnfairLock(initialState: ListenerState())
+  #if DEBUG
+    /// #4934: fired on `@MainActor` on every `handleServiceRestarted(epoch:)` entry (delivered
+    /// or dropped as stale/stopped) so tests synchronize without sleep/yield.
+    var onServiceRestartedHandledForTesting: (@MainActor (_ delivered: Bool) -> Void)?
+  #endif
 
   init(
     audioCapture: any AudioCaptureInterface,
@@ -299,7 +304,12 @@ final class AudioSystemEventReporter {
   // MARK: - Emission & restart handling
 
   private func handleServiceRestarted(epoch: UInt64) {
-    guard listenerState.withLock({ !$0.stopped && $0.registrationEpoch == epoch }) else { return }
+    guard listenerState.withLock({ !$0.stopped && $0.registrationEpoch == epoch }) else {
+      #if DEBUG
+        onServiceRestartedHandledForTesting?(false)
+      #endif
+      return
+    }
 
     let route = audioCapture.currentAudioRoute
     let backend = asrManager.activeBackendType.rawValue
@@ -320,6 +330,9 @@ final class AudioSystemEventReporter {
 
     reRegisterCoreAudioListeners()
     onAudioServiceRestarted()
+    #if DEBUG
+      onServiceRestartedHandledForTesting?(true)
+    #endif
   }
 
   private func emit(event: String, context: [String: String], requiredEpoch: UInt64? = nil) {

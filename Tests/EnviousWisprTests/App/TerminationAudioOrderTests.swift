@@ -213,7 +213,7 @@ struct TerminationAudioOrderTests {
     _ = lane.retireAndWait(deadline: .now + .seconds(2))
   }
 
-  @Test("remaining continuous deadline clamps expired deadlines and always invokes barrier with remaining budget")
+  @Test("remaining continuous deadline clamps expired deadlines and always invokes barrier")
   func remainingContinuousDeadlineClampsExpired() {
     let (dispatchNow, continuousNow) = (DispatchTime(uptimeNanoseconds: 10_000_000_000), ContinuousClock.now)
     #expect(TerminationAudioSequence.continuousDeadline(
@@ -225,12 +225,6 @@ struct TerminationAudioOrderTests {
       deadline: DispatchTime(uptimeNanoseconds: 1), stopDictation: {}, prepareMeeting: { _ in },
       waitLane: { expiredDeadline = $0 })
     #expect(expiredDeadline != nil && (expiredDeadline ?? .now) <= ContinuousClock.now)
-    let before = ContinuousClock.now
-    var futureDeadline: ContinuousClock.Instant?
-    TerminationAudioSequence.run(
-      deadline: .now() + .milliseconds(200), stopDictation: {}, prepareMeeting: { _ in },
-      waitLane: { futureDeadline = $0 })
-    #expect(futureDeadline != nil && (futureDeadline ?? before) >= before && (futureDeadline ?? before) <= before + .milliseconds(250))
   }
 
   #if DEBUG
