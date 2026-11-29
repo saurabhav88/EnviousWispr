@@ -2840,8 +2840,9 @@ final class MeetingCoordinator {
   /// not compacted, owned by no other work (recording, a pass, a deletion, Delete audio, a close,
   /// an unsettled commit) and with no record write still on its way.
   /// `forDecline` is for saving a no-savings decline (#4989): it also admits a running Save audio
-  /// (the decline changes the record, never a file the export reads) and a record write still on
-  /// its way (the decline is built on the live copy and written after it, in order).
+  /// (the decline changes the record, never a file the export reads). A record write still on its
+  /// way still refuses: the decline is built on the live copy, so saving it then could make a
+  /// change that is about to fail (a rename) durable after all.
   private func isCompactionEligible(_ meetingID: UUID, forDecline: Bool = false) -> Bool {
     guard launched, launchTask == nil, !quitting, let record = live[meetingID],
       record.isWritableByThisBuild, record.state == .ready, record.audioKept,
@@ -2849,8 +2850,7 @@ final class MeetingCoordinator {
       !record.isCompactionDeclinedForCurrentAudio,
       !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
       !unresolvedReceipts.contains(meetingID), unpublishedReceipts[meetingID] == nil,
-      forDecline || !persistence.hasUnansweredWrites(meetingID),
-      forDecline || !isExportingAudio(meetingID)
+      !persistence.hasUnansweredWrites(meetingID), forDecline || !isExportingAudio(meetingID)
     else { return false }
     return true
   }
@@ -3013,8 +3013,8 @@ final class MeetingCoordinator {
   /// #4989: saves that `ticket`'s meeting would save no bytes, so a relaunch does not encode it
   /// again. Holds the claim until the save answers, and saves only while the claim, the full
   /// eligibility and the claimed generation and segments still hold (a quit, deletion or new pass
-  /// meanwhile makes it `.stale`). A running Save audio or a record write still on its way does
-  /// not stop it (`isCompactionEligible(forDecline:)`). `.failed` when the save failed: logged without a user notice
+  /// meanwhile makes it `.stale`, and so does a record write still on its way, an accepted rare
+  /// extra encode). A running Save audio does not stop it (`isCompactionEligible(forDecline:)`). `.failed` when the save failed: logged without a user notice
   /// (no user action failed), the scheduler parks the meeting for this session and the next
   /// launch tries once more.
   private func recordCompactionDeclined(_ ticket: MeetingAudioCompactionTicket) async
