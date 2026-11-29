@@ -325,7 +325,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         # Routing runs only outside CI and with no EW_/TEST_RUNNER_ setting it cannot forward
         # (remote-lane.py env-check); the hosted runner sets CI and TEST_RUNNER_CI.
         env = {k: v for k, v in self.env.items()
-               if k != 'CI' and not k.startswith(('EW_', 'TEST_RUNNER_'))}
+               if k != 'CI' and (k == 'EW_TEST_RUN_LOG' or not k.startswith(('EW_', 'TEST_RUNNER_')))}
         for filters, decided in ((['EnviousWisprASRTests/Free'], 'no'),
                                  (['EnviousWisprASRTests/Free/run()'], 'no'),
                                  (['EnviousWisprASRTests/Free', 'EnviousWisprTests/Mic'], 'yes'),

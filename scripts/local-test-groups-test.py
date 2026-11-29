@@ -101,7 +101,7 @@ for bundle, suite_names in groups:
         if name == 'retry':
             failing = os.environ.get('RETRY_RESULT') == 'Failed'
         result = 'Failed' if failing else 'Passed'
-        children = [] if (name == 'retry' and os.environ.get('RETRY_DROP_ROWS')) else [{'nodeType': 'Arguments', 'name': 'input: 1', 'result': result}]
+        children = [] if ((name == 'retry' and os.environ.get('RETRY_DROP_ROWS')) or os.environ.get('NO_ROWS')) else [{'nodeType': 'Arguments', 'name': 'input: 1', 'result': result}]
         if failing: children.append({'nodeType': 'Failure Message', 'name': os.environ.get('FAIL_MESSAGE', 'Expectation failed: (a → 1) == (b → 2)')})
         cases.append({'nodeType': 'Test Case', 'name': 'a real case', 'nodeIdentifier': suite + '/caseOne()', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + identity, 'result': result, 'children': children})
     bundles.append({'nodeType': 'Unit test bundle', 'name': bundle, 'children': cases})
@@ -142,7 +142,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                         FIXTURE_ROOT=str(self.root), CI="")
         for key in ("HOLD_GROUP", "FAIL_GROUP", "FAIL_VERDICT", "MISSING_SUITE", "LEAK_SOURCE",
                     "FAIL_MERGE", "DROP_MERGED_CASE", "FAIL_SUITES", "FAIL_MESSAGE", "RETRY_RESULT",
-                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
+                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "NO_ROWS", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
                     "EXPECTED_GROUPS", "TEST_RUNNER_EW_WRITE_TEST_INVENTORY_BASELINE",
                     "TEST_RUNNER_EW_REAL_BOUNDARY", "EW_LOCAL_TEST_WORKERS"):
             self.env.pop(key, None)
@@ -310,7 +310,8 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                               capture_output=True, text=True)
 
     def test_one_assertion_failure_that_passes_on_retry_is_accepted_and_named(self):
-        result = self.run_groups(FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", EW_TEST_RUN_ID="run-1")
+        result = self.run_groups(FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", EW_TEST_RUN_ID="run-1",
+                                 NO_ROWS="1")
         self.assertIn("==> FLAKY: EnviousWisprTests/StatefulTests/caseOne() failed, then passed", result.stdout)
         record = self.retry_record()
         self.assertEqual((record["run_id"], record["accepted"], record["completion_proven"]), ("run-1", True, True))
@@ -346,11 +347,31 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
         self.assertIn("is not this lane's", self.judge(EW_LANE_RETRY_EVIDENCE=str(tampered), EW_TEST_RUN_ID="run-1").stderr)
 
     def test_a_case_that_fails_its_retry_fails_the_run(self):
-        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_RESULT="Failed")
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_RESULT="Failed", NO_ROWS="1")
         record = self.retry_record()
         self.assertFalse(record["accepted"])
         self.assertIn("failed again", record["reason"])
         self.assertFalse((self.logs / "combined.log").exists())
+
+    def test_a_parameterized_case_that_passes_its_retry_is_diagnostic_only(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests")
+        record = self.retry_record()
+        self.assertEqual(record["cases"][0]["retry_result"], "Passed")  # it ran and is recorded
+        self.assertFalse(record["accepted"])
+        self.assertIn("rows cannot be proven complete", record["reason"])
+
+    def test_a_silent_retry_is_stopped_as_hung(self):
+        marker = self.root / "hung-marker"
+        marker.write_text("")
+        result = self.run_groups(rc=5, timeout=40, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
+                                 HOLD_GROUP="retry", EW_NO_OUTPUT_LIMIT_SECS="2", EW_HUNG_MARKER=str(marker))
+        self.assertIn("==> HUNG: no output for 2 s in Debug retry", result.stdout)
+        self.assertIn("the retry hung", self.retry_record()["reason"])
+        grandchild = self.root / "grandchild.pid"
+        if grandchild.exists():
+            state = subprocess.run(["ps", "-o", "stat=", "-p", grandchild.read_text().strip()],
+                                   capture_output=True, text=True).stdout.strip()
+            self.assertTrue(not state or state.startswith("Z"), f"the retry's process survived: {state}")
 
     def test_a_retry_that_drops_parameter_rows_is_refused(self):
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_DROP_ROWS="1")
@@ -365,7 +386,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
 
     def test_a_retry_whose_xcodebuild_fails_is_refused(self):
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests",
-                        XCODEBUILD_RC_GROUP="retry", XCODEBUILD_RC="70")
+                        XCODEBUILD_RC_GROUP="retry", XCODEBUILD_RC="70", NO_ROWS="1")
         self.assertIn("exited", self.retry_record()["reason"])
 
     def test_a_retry_that_runs_other_cases_is_refused(self):
@@ -373,7 +394,8 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
         self.assertIn("beyond or short", self.retry_record()["reason"])
 
     def test_a_truncated_group_makes_the_retry_diagnostic_only(self):
-        result = self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", ENUM_EXTRA="source")
+        result = self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", ENUM_EXTRA="source",
+                                 NO_ROWS="1")
         record = self.retry_record()
         self.assertFalse(record["completion_proven"])
         self.assertFalse(record["accepted"])

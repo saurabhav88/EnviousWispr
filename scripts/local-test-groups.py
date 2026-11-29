@@ -452,7 +452,7 @@ def rows_signature(rows):
     return sorted((row[0], row[1]) for row in rows if row[0] == "Arguments")
 
 
-def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled):
+def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, watch, card, limit):
     """#5106: the one isolated retry. Returns the record also written to retry.json."""
     record = {"run_id": os.environ.get("EW_TEST_RUN_ID") or None, "cap": RETRY_CAP,
               "eligible": False, "reason": None, "completion": {}, "completion_proven": False,
@@ -472,6 +472,11 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled):
 
     if any(kind != "failed" for kind, _ in outcomes.values()):
         return finish("a group hung")
+    # lib/xcode-test-run.sh returns 1 for a test failure; a signal or any other exit is never retried.
+    stopped = sorted(name for name, (_, rc) in outcomes.items() if rc != 1)
+    if stopped:
+        return finish(f"the {', '.join(stopped)} group did not exit normally "
+                      f"({', '.join(str(outcomes[n][1]) for n in stopped)})")
     for name in outcomes:
         try:
             lines = (group_dir / (name + "-driver.log")).read_text(errors="replace").splitlines()
@@ -527,22 +532,35 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled):
                str(root / "scripts/lib/xcode-test-run.sh"), opts.products, opts.scheme,
                str(prefix), "Debug retry", "", "-parallel-testing-enabled", "NO",
                *("-only-testing:" + identity for identity in sorted(failing))]
-    # Under the same no-output watchdog as every other step (a silent retry is a hang,
-    # exit 5), and stopped with its whole process group if this run is cancelled.
-    command = [sys.executable, str(root / "scripts/lib/output-watchdog.py"), "run", "--phase", "Debug retry",
-               "--", *command]
+    # Timed and owned like a group: its own session and silence clock (a silent retry is a
+    # hang, exit 5), its output forwarded on a remote run so the dispatcher sees it alive,
+    # and its whole process group stopped here before this run ends or is cancelled.
     print("==> retry: running " + ", ".join(sorted(failing)) + " once more, isolated", flush=True)
+    forward = os.environ.get("EW_FORWARD_WORKER_OUTPUT") == "1"
+    clock = watch.SilenceClock("Debug retry")
+    hung = None
     with (group_dir / "retry-driver.log").open("wb") as handle:
-        proc = subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=handle,
+        proc = subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, start_new_session=True)
+        thread = threading.Thread(target=pump, args=(proc.stdout, handle, clock, card, forward), daemon=True)
+        thread.start()
         try:
-            while proc.poll() is None:
+            while observed_exit(proc) is None:
                 if cancelled:
                     raise InterruptedError(f"interrupted by signal {cancelled[0]}")
-                time.sleep(0.1)
+                if clock.silent_for() >= limit:
+                    hung = clock.diagnostic(limit)
+                    break
+                time.sleep(0.05)
         finally:
-            if proc.poll() is None:
-                stop_children([proc])
+            stop_children([proc])  # TERM, then KILL after the grace period; reaps the leader
+            thread.join(timeout=TERMINATION_GRACE_SECONDS)
+            proc.stdout.close()
+    if hung:
+        watch.record_hung(hung)
+        print(f"==> HUNG: {hung}", flush=True)
+        finish(f"the retry hung: {hung}")
+        raise Hung(f"Debug retry did not finish: {hung}")
     rc = proc.returncode
     if rc != 0:
         record["retry_exit"] = rc
@@ -570,6 +588,9 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled):
         return finish("a retried case failed again, or did not run every parameter row again")
     if rc != 0:
         return finish(f"the retry exited {rc}")
+    if any(case["rows"] for case in record["cases"]):
+        # Xcode lists cases, not parameter rows, so nothing proves the original ran every row.
+        return finish("a parameterized case failed; its rows cannot be proven complete, so the retry is diagnostic only")
     for case in record["cases"]:
         print(f"==> FLAKY: {case['identity']} failed, then passed on one isolated retry "
               f"(first failure: {case['messages'][0]})", flush=True)
@@ -726,11 +747,13 @@ def run_groups(opts):
             hung = [detail for kind, detail in outcomes.values() if kind == "hung"]
             names = ", ".join(sorted(outcomes))
             if hung:
-                attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled)  # records why not
+                attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled,
+                              watch, card, limit)  # records why not
                 raise Hung(f"{names} did not all finish; first hang: {hung[0]}")
             if cancelled:
                 raise InterruptedError(f"interrupted by signal {cancelled[0]}")
-            if not attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled)["accepted"]:
+            if not attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled,
+                                 watch, card, limit)["accepted"]:
                 raise RuntimeError(f"failed group(s): {names}")
             print("==> Debug groups: every failure passed on its retry; the original results are kept "
                   "and lib/lane-verdict.py judges them with retry.json", flush=True)
