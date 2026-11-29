@@ -436,12 +436,14 @@ enum DictationNarrator {
         localized: "Processing transcription",
         comment:
           "VoiceOver announcement from the recording overlay: speech is being turned into text.")
-    case .clipboardFallback:
+    case .clipboardFallback, .remoteClipboardFallback:
       return String(
         localized: "Text copied to clipboard",
         comment:
           "VoiceOver announcement from the recording overlay: the text was copied instead of pasted."
       )
+    case .screenSharingClipboardNotice(let verifiedOff):
+      return screenSharingClipboardNoticeText(verifiedOff: verifiedOff)
     case .accessibilityToast:
       return String(
         localized: "Accessibility permission needed for auto-paste",
@@ -609,6 +611,24 @@ enum DictationNarrator {
   static let clipboardFallbackText = String(
     localized: "Copied. Press \u{2318}V to paste",
     comment: "Pill when the text was copied instead of pasted. ⌘V is the paste shortcut.")
+  /// Shortcut-neutral copied notice shared by History Paste and remote desktop copy-only fallbacks
+  /// so Windows and Linux guests are never told to press Command-V (#1070).
+  static let remoteCopiedText = String(
+    localized: "Copied. Paste it yourself.",
+    comment: "History: Paste could not press Command-V; the text is on the clipboard.")
+  static let screenSharingClipboardOffText = String(
+    localized: "Copied. Turn on Shared Clipboard in Screen Sharing",
+    comment:
+      "Pill when pasting into Apple Screen Sharing was skipped because Edit > Use Shared Clipboard is turned off."
+  )
+  static let screenSharingClipboardUnreadableText = String(
+    localized: "Copied. Couldn't check Shared Clipboard in Screen Sharing",
+    comment:
+      "Pill when pasting into Apple Screen Sharing was skipped because EnviousWispr could not verify whether Shared Clipboard is turned on."
+  )
+  static func screenSharingClipboardNoticeText(verifiedOff: Bool) -> String {
+    verifiedOff ? screenSharingClipboardOffText : screenSharingClipboardUnreadableText
+  }
   static let accessibilityToastText = String(
     localized: "Auto-paste needs Accessibility",
     comment: "Pill: macOS Accessibility permission is needed to paste.")

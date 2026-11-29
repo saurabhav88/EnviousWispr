@@ -261,6 +261,7 @@ struct HistoryPasteTests {
     let (a, _) = try Self.twoOtherApps()
     let expected: [(ClipboardCleanup.ManualClipboardResult, String?, Int)] = [
       (.dispatched, nil, 1),
+      (.copied, "Copied. Paste it yourself.", 0),
       (.dispatchFailed, "Copied. Paste it yourself.", 0),
       (.clipboardBusy, HistoryPaste.couldNotPaste, 0),
       (.writeFailed, HistoryPaste.couldNotPaste, 0),
@@ -388,5 +389,39 @@ struct HistoryPasteTests {
     #expect(desk.pastes.count == 1, "only the new paste writes")
     #expect(desk.dispatched == 1)
     #expect(paste.isPending == false)
+  }
+
+  @Test("focus moving away during remote focus resolution refuses before pasting (#1070)")
+  func nativeInRemoteRechecksFrontmostAfterProbe() async throws {
+    let (remoteApp, otherApp) = try Self.twoOtherApps()
+    let desk = Desk()
+    desk.frontmost = remoteApp
+    let snapshot = ManualPasteFocusSnapshot(
+      element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
+      windowIdentifier: .unreadable)
+    let paste = HistoryPaste(
+      effects: .init(
+        hide: { desk.hides += 1 },
+        accessibilityGrantedLive: { true },
+        confirmation: .init(
+          frontmost: { desk.frontmost },
+          isTerminated: { _ in false },
+          activate: { _ in true },
+          sleep: { _ in },
+          now: { desk.clock }),
+        restoreClipboard: { true },
+        markTransient: { false },
+        manualPaste: { text, _, _ in
+          desk.pastes.append(text)
+          return .dispatched
+        },
+        resolveManualDelivery: { _ in
+          desk.frontmost = otherApp
+          return (.nativePaste(restoreClipboard: true, markTransient: false), snapshot)
+        }))
+    await press(paste, desk, to: remoteApp)?.value
+    #expect(desk.pastes.isEmpty)
+    #expect(desk.dispatched == 0)
+    #expect(desk.notices == [HistoryPaste.couldNotPaste])
   }
 }

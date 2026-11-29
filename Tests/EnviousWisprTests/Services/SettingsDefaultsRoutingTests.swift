@@ -197,6 +197,26 @@ struct SettingsDefaultsRoutingTests {
     #expect(seen == [.keepDictationsOutOfClipboardHistory])
   }
 
+  @Test("#1070: Remote desktop paste defaults to off, persists valid choices, falls back on unknown values, notifies once, and is unified")
+  func remoteDesktopPasteModeDefaultsOffAndPersists() {
+    let suite = Self.freshSuite()
+    let settings = SettingsManager(defaults: suite)
+    #expect(settings.remoteDesktopPasteMode == .off)
+    #expect(suite.object(forKey: "remoteDesktopPasteMode") == nil)
+
+    var seen: [SettingsManager.SettingKey] = []
+    settings.onChange = { seen.append($0) }
+    settings.remoteDesktopPasteMode = .controlV
+    #expect(seen == [.remoteDesktopPasteMode])
+    #expect(suite.string(forKey: "remoteDesktopPasteMode") == "control_v")
+    #expect(SettingsManager(defaults: suite).remoteDesktopPasteMode == .controlV)
+
+    suite.set("unknown_future_mode", forKey: "remoteDesktopPasteMode")
+    #expect(SettingsManager(defaults: suite).remoteDesktopPasteMode == .off)
+    #expect(
+      SettingsManager.unifiedDefaultsKeys.filter { $0 == "remoteDesktopPasteMode" }.count == 1)
+  }
+
   @Test("Smart insertion persists OFF and belongs to unified defaults")
   func smartInsertionPersistsOff() {
     // The default alone proves nothing about an explicit choice surviving.

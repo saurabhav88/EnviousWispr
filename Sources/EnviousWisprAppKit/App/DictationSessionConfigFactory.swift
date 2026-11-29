@@ -55,6 +55,7 @@ enum DictationSessionConfigFactory {
       copyOnlyByPreference: copyOnlyByPreference,
       restoreClipboardAfterPaste: settings.restoreClipboardAfterPaste,
       keepDictationsOutOfClipboardHistory: settings.keepDictationsOutOfClipboardHistory,
+      remoteDesktopPasteMode: settings.remoteDesktopPasteMode,
       smartInsertion: settings.smartInsertion,
       vadAutoStop: settings.vadAutoStop,
       vadSilenceTimeout: settings.vadSilenceTimeout,

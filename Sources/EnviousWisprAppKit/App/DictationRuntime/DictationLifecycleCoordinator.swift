@@ -351,6 +351,10 @@ final class DictationLifecycleCoordinator {
       recordingOverlay.present(.processing(phase: phase))
     case .clipboardFallback:
       recordingOverlay.present(.clipboardFallback)
+    case .remoteClipboardFallback:
+      recordingOverlay.present(.remoteClipboardFallback)
+    case .screenSharingClipboardNotice(let verifiedOff):
+      recordingOverlay.present(.screenSharingClipboardNotice(verifiedOff: verifiedOff))
     case .accessibilityToast:
       // Carries a once-per-session showing policy the director owns.
       recordingOverlay.present(.accessibilityNotice)
@@ -583,7 +587,8 @@ final class DictationLifecycleCoordinator {
       autoPasteToActiveApp: driver.state.allowsAutoPaste && settings.automaticDictationPasteEnabled,
       restoreClipboardAfterPaste: settings.restoreClipboardAfterPaste,
       keepDictationsOutOfClipboardHistory: settings.keepDictationsOutOfClipboardHistory,
-      copyOnlyByPreference: !settings.automaticDictationPasteEnabled)
+      copyOnlyByPreference: !settings.automaticDictationPasteEnabled,
+      remoteDesktopPasteMode: settings.remoteDesktopPasteMode)
   }
 
   /// #285 — resolve which backend owns the shared audio capture right now.

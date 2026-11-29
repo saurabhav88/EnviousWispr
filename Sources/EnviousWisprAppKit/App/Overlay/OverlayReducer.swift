@@ -77,7 +77,7 @@ enum OverlayEvent: Equatable {
   case correctionLearnedSaveError(LearnedCorrectionSaveError)
   /// #3106 PR B: the late clipboard-fallback notice for a take whose paste went nowhere. Admitted
   /// ONLY on an idle pipeline with an EMPTY slot; it never replaces anything.
-  case retainedClipboardFallback(takeID: String)
+  case retainedClipboardFallback(takeID: String, reason: ClipboardFallbackReason = .standard)
 }
 
 /// What the director should do to the single armed expiry.
@@ -331,8 +331,8 @@ struct OverlayReducer {
       return reduceCorrectionLearnedClose(pillID: pillID)
     case .correctionLearnedSaveError(let error):
       return reduceCorrectionLearnedSaveError(error)
-    case .retainedClipboardFallback(let takeID):
-      return reduceRetainedClipboardFallback(takeID: takeID)
+    case .retainedClipboardFallback(let takeID, let reason):
+      return reduceRetainedClipboardFallback(takeID: takeID, reason: reason)
     }
   }
 
@@ -895,9 +895,26 @@ struct OverlayReducer {
   /// would let this replace a notice or the Escape Recovery offer, and a notice about an older
   /// paste must never displace anything. The copy, width, dwell and sentence are the catalog's
   /// clipboard-fallback entry, unchanged; only the content case differs.
-  private mutating func reduceRetainedClipboardFallback(takeID: String) -> OverlayPlan {
-    guard state.pipelineIntent == .hidden, state.current == nil else { return .noChange }
-    let entry = PillCatalog.entry(for: .clipboardFallback, id: makeID())
+  private mutating func reduceRetainedClipboardFallback(
+    takeID: String, reason: ClipboardFallbackReason
+  ) -> OverlayPlan {
+    guard reason != .suppressedByNewerWrite,
+      state.pipelineIntent == .hidden, state.current == nil
+    else { return .noChange }
+    let catalogRequest: PillCatalogRequest
+    switch reason {
+    case .standard:
+      catalogRequest = .clipboardFallback
+    case .remoteCopied:
+      catalogRequest = .remoteClipboardFallback
+    case .screenSharingClipboardOff:
+      catalogRequest = .screenSharingClipboardNotice(verifiedOff: true)
+    case .screenSharingClipboardUnreadable:
+      catalogRequest = .screenSharingClipboardNotice(verifiedOff: false)
+    case .suppressedByNewerWrite:
+      return .noChange
+    }
+    let entry = PillCatalog.entry(for: catalogRequest, id: makeID())
     guard let base = entry.definition, case .notice(let notice) = base.content else {
       assertionFailure("the clipboard fallback resolved to no notice")
       return .noChange
@@ -1193,9 +1210,11 @@ struct OverlayReducer {
     -> PillDefinition?
   {
     switch intent {
-    case .hidden, .processing, .clipboardFallback, .accessibilityToast, .warning,
-      .error, .advisory, .interruption, .passiveChip, .cachingModel, .engineReady,
-      .recoveringLastRecording, .recoverySucceeded, .bluetoothAwareness, .escapeRecovery:
+    case .hidden, .processing, .clipboardFallback, .remoteClipboardFallback,
+      .screenSharingClipboardNotice,
+      .accessibilityToast, .warning, .error, .advisory, .interruption, .passiveChip, .cachingModel,
+      .engineReady, .recoveringLastRecording, .recoverySucceeded, .bluetoothAwareness,
+      .escapeRecovery:
       guard var request = PillCatalogRequest(nonRecording: intent) else {
         // Unreachable: the initialiser refuses `.recording` only, and that arm
         // returns above without reaching here.

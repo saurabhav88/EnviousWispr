@@ -40,6 +40,14 @@ struct ClipboardSettingsCopyTests {
       Copy.keepOutOfHistoryHelp,
       "Clipboard manager apps such as Raycast, Maccy, Paste, Pastebot, Clipy and Flycut save everything you copy. When this is on, they skip the text EnviousWispr puts on your clipboard while it pastes, and the clipboard it puts back. Other apps, such as Alfred, may still save it. This does not change your Mac clipboard, Cmd+C or Cmd+V. If EnviousWispr leaves a dictation on your clipboard after a missed paste, these apps can save it. Needs Restore clipboard after paste to be on."
     ),
+    "remoteDesktopPasteTitle": (Copy.remoteDesktopPasteTitle, "Remote desktop paste"),
+    "remoteDesktopPasteShort": (
+      Copy.remoteDesktopPasteShort, "Paste into virtual machines and remote desktops."
+    ),
+    "remoteDesktopPasteHelp": (
+      Copy.remoteDesktopPasteHelp,
+      "Apple Screen Sharing pastes automatically when Shared Clipboard is turned on. Other remote desktop and virtual machine apps stay copy-only until you pick Ctrl+V or Cmd+V here, and they need guest clipboard sharing turned on (such as SPICE tools in a Linux VM). Dictations stay on your clipboard after pasting into a remote window. Paste Last and History Paste use your current choice right away."
+    ),
     "smartInsertionTitle": (Copy.smartInsertionTitle, "Smart insertion"),
     "smartInsertionShort": (
       Copy.smartInsertionShort, "Fits text to the spacing and capitals around your cursor."
@@ -68,8 +76,8 @@ struct ClipboardSettingsCopyTests {
   @Test("each switch's short line fits under its title")
   func shortLinesFit() {
     for short in [
-      Copy.autoCopyShort, Copy.restoreShort, Copy.keepOutOfHistoryShort, Copy.smartInsertionShort,
-      Copy.quickAddShort,
+      Copy.autoCopyShort, Copy.restoreShort, Copy.keepOutOfHistoryShort,
+      Copy.remoteDesktopPasteShort, Copy.smartInsertionShort, Copy.quickAddShort,
     ] {
       let line = String(localized: short)
       #expect(!line.isEmpty && line.count <= 60, "\(line) is \(line.count) characters")

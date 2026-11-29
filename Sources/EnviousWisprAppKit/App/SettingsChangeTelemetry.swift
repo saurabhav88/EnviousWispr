@@ -43,6 +43,7 @@ enum SettingsProjection {
     case localPolishUnloadPolicy = "local_polish_unload_policy"
     case restoreClipboard = "restore_clipboard"
     case keepDictationsOutOfClipboardHistory = "keep_dictations_out_of_clipboard_history"
+    case remoteDesktopPasteMode = "remote_desktop_paste_mode"
     /// Quick Add's clipboard fallback (#2465). Instrumented from the start rather than added later,
     /// because the question this setting exists to answer is whether users reach for it — and a
     /// toggle nobody measured cannot answer it.
@@ -203,6 +204,7 @@ enum SettingsProjection {
     case .localPolishUnloadPolicy: return [.localPolishUnloadPolicy]
     case .restoreClipboardAfterPaste: return [.restoreClipboard]
     case .keepDictationsOutOfClipboardHistory: return [.keepDictationsOutOfClipboardHistory]
+    case .remoteDesktopPasteMode: return [.remoteDesktopPasteMode]
     case .quickAddClipboardFallback: return [.quickAddClipboardFallback]
     case .smartInsertion: return [.smartInsertion]
     case .escapeRecoveryEnabled: return [.escapeRecovery]
@@ -337,6 +339,8 @@ enum SettingsProjection {
     case .restoreClipboard: return onOff(settings.restoreClipboardAfterPaste)
     case .keepDictationsOutOfClipboardHistory:
       return onOff(settings.keepDictationsOutOfClipboardHistory)
+    case .remoteDesktopPasteMode:
+      return settings.remoteDesktopPasteMode.rawValue
     case .quickAddClipboardFallback: return onOff(settings.quickAddClipboardFallback)
     case .smartInsertion: return onOff(settings.smartInsertion)
     case .escapeRecovery: return onOff(settings.escapeRecoveryEnabled)

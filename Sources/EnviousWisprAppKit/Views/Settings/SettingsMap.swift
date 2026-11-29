@@ -607,6 +607,12 @@ enum SettingsMap {
       parent: .sectionClipboard, destination: .dictation(.clipboard), dictionaryTab: nil,
       visibility: .always, target: .keepOutOfClipboardHistory, fallbacks: []),
     SettingsMapNode(
+      id: .remoteDesktopPaste, structure: .item, item: .setting,
+      title: .resource(DictationSettingsCopy.Clipboard.remoteDesktopPasteTitle),
+      description: .resource(DictationSettingsCopy.Clipboard.remoteDesktopPasteShort),
+      parent: .sectionClipboard, destination: .dictation(.clipboard), dictionaryTab: nil,
+      visibility: .always, target: .remoteDesktopPaste, fallbacks: []),
+    SettingsMapNode(
       id: .smartInsertion, structure: .item, item: .setting,
       title: .resource(DictationSettingsCopy.Clipboard.smartInsertionTitle),
       description: .resource(DictationSettingsCopy.Clipboard.smartInsertionShort),

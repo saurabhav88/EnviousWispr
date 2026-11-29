@@ -335,6 +335,9 @@
   "mac-ctl-keep-out-of-clipboard-history": [
    "keepOutOfClipboardHistory"
   ],
+  "mac-ctl-remote-desktop-paste": [
+   "remoteDesktopPaste"
+  ],
   "mac-ctl-smart-insertion": [
    "smartInsertion"
   ],
@@ -1003,6 +1006,11 @@
    "kind": "control",
    "parent": "mac-sec-mic-input",
    "label": "Warn when the microphone is silent"
+  },
+  "mac-ctl-remote-desktop-paste": {
+   "kind": "control",
+   "parent": "mac-sec-clipboard",
+   "label": "Remote desktop paste: Off (copy only) / Ctrl+V (Windows / Linux) / Cmd+V (Mac)"
   }
  }
 }
