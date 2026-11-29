@@ -4,12 +4,8 @@ import Testing
 
 @testable import EnviousWisprAppKit
 
-/// #5047. The menu bar copy of a persistent overlay card.
-///
-/// **Product Outcome.** When these fail, a keyboard-only or VoiceOver user sees a
-/// card's choices missing from the menu bar menu, sees choices that do not match
-/// the card's buttons, or sees a menu section for a pill that has no lasting
-/// choices.
+/// #5047. Product Outcome: when these fail, a keyboard-only or VoiceOver user finds a card's
+/// choices missing from the menu bar menu, or different from the card's own buttons.
 @Suite(.tags(.productOutcome))
 struct OverlayCardMenuTests {
 

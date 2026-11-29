@@ -142,8 +142,7 @@ struct MenuBarControllerTests {
     #expect(item(menu, id: MenuBarItemID.installUpdate)?.title == "Update ready: Install v2.1.4")
   }
 
-  /// #5047: a persistent overlay card on screen is answerable from the menu, between Setup Required
-  /// and Update ready, and the polish slot's in-place tick leaves it intact.
+  /// #5047: between Setup Required and Update ready; the polish slot tick leaves it intact.
   @Test("renderMenu: a persistent overlay card's choices sit at the top and answer that card")
   func renderMenuOverlayCardSection() {
     let spy = ActionSpy()
@@ -174,8 +173,6 @@ struct MenuBarControllerTests {
     perform(choices.last)
     #expect(spy.fired == ["overlayCard:\(id.rawValue.uuidString):dismissPolishSetup"])
 
-    // With setup complete the AI polish line is in its slot; the open-menu tick swaps that slot in
-    // place and leaves the card section alone.
     var ready = fixture(pipelineState: .idle, polishSetupWarning: Self.openAIKeyMissing)
     ready.overlayCard = state.overlayCard
     controller.renderMenu(into: menu, state: ready)

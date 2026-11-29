@@ -2489,10 +2489,8 @@ struct OverlayDirectorTests {
     #expect(late.clock.armedSeconds == [12, 3], "the late result armed a dwell")
   }
 
-  // MARK: - #5047 menu bar mirror
+  // MARK: - #5047 menu bar mirror: only a host-accepted card is answerable, once, by its choices
 
-  /// **The menu must never offer a card the host has not accepted.** A queued first render, a call
-  /// still inside `host.present`, a refusal and a dismissal all leave nothing to answer.
   @Test("the visible card is the one the host accepted, never an attempt")
   func visiblePresentationFollowsTheHostVerdict() throws {
     let host = RefusingWindowlessHost()
@@ -2514,8 +2512,6 @@ struct OverlayDirectorTests {
     #expect(d.visiblePresentation == nil, "a refused card was offered")
   }
 
-  /// A card replaced from inside the host's own `present` call stays the visible one: the outer
-  /// render's late success must not overwrite it.
   @Test("a nested replacement stays visible after the outer render returns")
   func nestedReplacementStaysVisible() throws {
     let host = RefusingWindowlessHost()
@@ -2532,8 +2528,6 @@ struct OverlayDirectorTests {
     #expect(d.visiblePresentation?.content == .bluetoothAwareness)
   }
 
-  /// A menu choice reaches the card's own handler once, and only when it is still that card's
-  /// choice on that card.
   @Test("a menu choice reaches the card once, and only a current choice on the current card")
   func performDeliversOnlyCurrentChoices() throws {
     let (d, _, _) = Self.pressableDirector()
@@ -2558,8 +2552,6 @@ struct OverlayDirectorTests {
     #expect(acknowledged == 1, "the choice did not arrive exactly once")
     #expect(d.visiblePresentation == nil)
 
-    // The other two cards reach their own handlers; a choice sampled from a card that has since
-    // been replaced by another of the same kind reaches nobody.
     var notNow = 0
     let polish = PillRequest.polishSetupCard(
       model: PolishSetupCardModel(problem: .cloudNoModel(.claude)), onFinishSetup: {},
