@@ -470,7 +470,7 @@ final class QuickAddWiring {
     case .refused(let message):
       model.noteWriteFailure(message)
       speak(model)
-    case .created(let canonical):
+    case .created(let canonical, _):
       // **Composed from the WORD THAT WAS WRITTEN, never from the selection.** Selecting a word that
       // is already spelled correctly and authoring it is an ordinary thing to do: `draftWord`
       // correctly declines to store a word as an alias of itself, so nothing is attached — and
@@ -542,8 +542,9 @@ final class QuickAddWiring {
       return false
     }
 
-    /// The word is in the library and it was not there before.
-    case created(canonical: String)
+    /// The word is in the library and it was not there before. `saveKind` is the kind the receipt
+    /// confirmed on its spelling, nil when it was created with none (#5075).
+    case created(canonical: String, saveKind: QuickAddPanelModel.SaveKind?)
     /// The canonical was already there and already carried every spelling the user kept.
     case alreadyComplete(canonical: String)
     /// The canonical was already there and there was no spelling to attach, so nothing was written
@@ -585,8 +586,8 @@ final class QuickAddWiring {
   {
     let result = Self.newWordResult(await customWords.addReportingCreation(word), draft: word)
     switch result {
-    case .created:
-      coordinator.didCreateNew(model, usedSearch: usedSearch)
+    case .created(_, let saveKind):
+      coordinator.didCreateNew(model, usedSearch: usedSearch, saveKind: saveKind)
     case .alreadyComplete, .alreadyPresent:
       // NOT `didCreateNew`. Nothing was created, so counting one puts a write that did not happen in
       // the numerator of every rate computed off this funnel — and `alreadySaved` already means
@@ -627,13 +628,14 @@ final class QuickAddWiring {
       // The kind the person chose rides on the draft; the stored word must carry exactly it, by
       // the same check the accept route confirms with. A word created with no spelling has none
       // to confirm.
-      if let asked = word.aliases.first,
-        QuickAddPanelModel.SaveKind.stored(asked, on: stored)
-          != (word.learnedAliases.isEmpty ? .hardSwap : .selfLearning)
-      {
-        return .refused(QuickAddPanelCopy.newWordNotSaved)
+      var confirmed: QuickAddPanelModel.SaveKind?
+      if let asked = word.aliases.first {
+        confirmed = QuickAddPanelModel.SaveKind.stored(asked, on: stored)
+        guard confirmed == (word.learnedAliases.isEmpty ? .hardSwap : .selfLearning) else {
+          return .refused(QuickAddPanelCopy.newWordNotSaved)
+        }
       }
-      return .created(canonical: stored.canonical)
+      return .created(canonical: stored.canonical, saveKind: confirmed)
     case .alreadyThere(let stored):
       // Blank rows are ordinary trimming, not a lost edit — the editor leaves them behind. A
       // NON-blank spelling that vanished is the lie worth catching, and it outranks everything

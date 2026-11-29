@@ -38,7 +38,7 @@ struct QuickAddCoordinatorTests {
 
     var outcomes: [QuickAddOutcome] {
       events.compactMap {
-        if case .resolved(let outcome, _, _, _, _) = $0 { return outcome }
+        if case .resolved(let outcome, _, _, _, _, _) = $0 { return outcome }
         return nil
       }
     }
@@ -46,7 +46,14 @@ struct QuickAddCoordinatorTests {
     /// about what the ranking showed — so it has to be asserted separately from the outcome.
     var targetKinds: [QuickAddTargetKind] {
       events.compactMap {
-        if case .resolved(_, _, _, let kind, _) = $0 { return kind }
+        if case .resolved(_, _, _, let kind, _, _) = $0 { return kind }
+        return nil
+      }
+    }
+    /// The `saveKind` of every resolution (#5075), nil entries included.
+    var saveKinds: [QuickAddPanelModel.SaveKind?] {
+      events.compactMap {
+        if case .resolved(_, _, _, _, _, let saveKind) = $0 { return .some(saveKind) }
         return nil
       }
     }
@@ -826,7 +833,7 @@ struct QuickAddCoordinatorTests {
     coordinator.cancel(from: model)
 
     #expect(recorder.saved.isEmpty)
-    #expect(recorder.outcomes == [.cancelled])
+    #expect(recorder.outcomes == [.cancelled] && recorder.saveKinds == [nil])
   }
 
   @Test("Every door is reported, and the set is closed")
@@ -924,9 +931,9 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator))
 
     coordinator.createNew(from: model)
-    coordinator.didCreateNew(model, usedSearch: false)
+    coordinator.didCreateNew(model, usedSearch: false, saveKind: .hardSwap)
 
-    #expect(recorder.outcomes == [.createdNew])
+    #expect(recorder.outcomes == [.createdNew] && recorder.saveKinds == [.hardSwap])
   }
 
   @Test("A panel that could not be shown leaves no open event behind")
@@ -995,7 +1002,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator))
     coordinator.createNew(from: model)
 
-    coordinator.didCreateNew(model, usedSearch: false)
+    coordinator.didCreateNew(model, usedSearch: false, saveKind: nil)
 
     #expect(recorder.outcomes == [.createdNew])
   }
@@ -1088,10 +1095,10 @@ struct QuickAddCoordinatorTests {
     // The paired positive, and without it the fix reads as "refuse every blank-alias save", which
     // would break creating a word by hand from a panel that could not read a selection — the one
     // route that state has.
-    #expect(outcome(.created(word("Qwen"))) == .created(canonical: "Qwen"))
+    #expect(outcome(.created(word("Qwen"))) == .created(canonical: "Qwen", saveKind: nil))
     #expect(
       outcome(.created(word("Qwen", aliases: ["codecs"])), kept: ["codecs"])
-        == .created(canonical: "Qwen"))
+        == .created(canonical: "Qwen", saveKind: .hardSwap))
   }
 
   @Test("A spelling already on an EXISTING canonical is already-saved; a restored built-in is refused")
@@ -1220,6 +1227,7 @@ struct QuickAddCoordinatorTests {
     let target = try #require(model.ranking.candidates.first)
     #expect(await coordinator.accept(target, kind: .selfLearning, from: model) == .saved(word: "Codex"))
     #expect(recorder.saved.first?.learnedAliases == ["codecs"] && recorder.savedKinds == [.selfLearning])
+    #expect(recorder.saveKinds == [.selfLearning])
   }
 
   @Test("a Hard swap onto a word the app created meanwhile saves Self-Learning quietly; one already covered writes nothing")
@@ -1232,6 +1240,7 @@ struct QuickAddCoordinatorTests {
     recorder.userWords = [codex]
     #expect(await coordinator.accept(target, kind: .hardSwap, from: model) == .saved(word: "Codex"))
     #expect(recorder.savedKinds == [.selfLearning] && recorder.outcomes == [.accepted])
+    #expect(recorder.saveKinds == [.selfLearning])
 
     // Covered already: with Hard swap picked and another row highlighted, the first click only
     // highlights it; Return then asks the live word first and writes nothing.

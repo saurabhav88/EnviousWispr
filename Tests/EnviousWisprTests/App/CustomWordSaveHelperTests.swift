@@ -179,7 +179,7 @@ struct CustomWordSaveHelperTests {
     let coordinator = Self.isolatedCoordinator()
     let new = CustomWord(canonical: "Saira", aliases: ["sarah"], learnedAliases: ["sarah"])
     let created = await coordinator.addReportingCreation(new)
-    #expect(QuickAddWiring.newWordResult(created, draft: new) == .created(canonical: "Saira"))
+    #expect(QuickAddWiring.newWordResult(created, draft: new) == .created(canonical: "Saira", saveKind: .selfLearning))
     let builtin = try #require(coordinator.customWords.first { $0.source == .builtin && !$0.aliases.isEmpty })
     _ = await coordinator.remove(id: builtin.id)
     let again = CustomWord(canonical: builtin.canonical, aliases: [builtin.aliases[0]])

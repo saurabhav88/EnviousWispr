@@ -40,7 +40,10 @@ enum QuickAddEvent: Equatable, Sendable {
     usedSearch: Bool,
     candidateRank: Int?,
     targetKind: QuickAddTargetKind?,
-    elapsedMilliseconds: Int)
+    elapsedMilliseconds: Int,
+    /// The kind the write stored, read from that write's own result (#5075). Nil on every outcome
+    /// that stored no spelling.
+    saveKind: QuickAddPanelModel.SaveKind?)
 
   /// Something failed in a way support would need to see. Never user content.
   case failed(stage: String, reason: String)
@@ -369,7 +372,7 @@ final class QuickAddCoordinator {
         $0.caseInsensitiveCompare(model.spellingToWrite) == .orderedSame
       })
     else {
-      finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind)
+      finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind, saveKind: nil)
       return .alreadyHad(word: word.canonical)
     }
     // The kind captured at Return, re-checked against the LIVE word (#5075). The panel judged the
@@ -380,13 +383,14 @@ final class QuickAddCoordinator {
     word.aliases.append(model.spellingToWrite)
     if storedKind == .selfLearning { word.learnedAliases.append(model.spellingToWrite) }
 
+    let confirmedKind: QuickAddPanelModel.SaveKind
     switch await environment.saveWord(word, model.spellingToWrite, storedKind) {
-    case .saved:
-      break
+    case .saved(let confirmed):
+      confirmedKind = confirmed
     case .alreadyHad:
       // The locked write found the spelling already stored, in a form the check above did not
       // fold together: nothing was written, and that is the already-saved outcome.
-      finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind)
+      finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind, saveKind: nil)
       return .alreadyHad(word: word.canonical)
     case .refused(let message):
       // `reason` stays a fixed token, never the message: the message is authored for a human and
@@ -402,7 +406,7 @@ final class QuickAddCoordinator {
     }
     finish(
       model, usedSearch ? .acceptedAfterSearch : .accepted,
-      usedSearch: usedSearch, rank: rank, kind: kind)
+      usedSearch: usedSearch, rank: rank, kind: kind, saveKind: confirmedKind)
     return .saved(word: word.canonical)
   }
 
@@ -427,8 +431,13 @@ final class QuickAddCoordinator {
   /// Takes `usedSearch` rather than a model because the panel may already be gone — the sheet
   /// outlives it in at least one ordering — and an `if let model` at the call site made a CONFIRMED
   /// save emit nothing at all, which is the funnel hole this whole split exists to close.
-  func didCreateNew(_ model: QuickAddPanelModel, usedSearch: Bool) {
-    finish(model, .createdNew, usedSearch: usedSearch, rank: nil, kind: nil)
+  ///
+  /// `saveKind` is the kind the add's receipt confirmed on the stored word, nil when the word was
+  /// created with no spelling (#5075).
+  func didCreateNew(
+    _ model: QuickAddPanelModel, usedSearch: Bool, saveKind: QuickAddPanelModel.SaveKind?
+  ) {
+    finish(model, .createdNew, usedSearch: usedSearch, rank: nil, kind: nil, saveKind: saveKind)
   }
 
   /// Nothing was written and nothing needed to be.
@@ -442,12 +451,12 @@ final class QuickAddCoordinator {
   /// for this — it already means "the word carried this spelling, so there was nothing to write",
   /// and it is the same fact arriving through the other doors.
   func didFindAlreadySaved(_ model: QuickAddPanelModel, usedSearch: Bool) {
-    finish(model, .alreadySaved, usedSearch: usedSearch, rank: nil, kind: nil)
+    finish(model, .alreadySaved, usedSearch: usedSearch, rank: nil, kind: nil, saveKind: nil)
   }
 
   /// Escape, clicking away, or the panel closing.
   func cancel(from model: QuickAddPanelModel) {
-    finish(model, .cancelled, usedSearch: model.isSearching, rank: nil, kind: nil)
+    finish(model, .cancelled, usedSearch: model.isSearching, rank: nil, kind: nil, saveKind: nil)
   }
 
   // MARK: - Internals
@@ -462,7 +471,7 @@ final class QuickAddCoordinator {
 
   private func finish(
     _ model: QuickAddPanelModel, _ outcome: QuickAddOutcome, usedSearch: Bool, rank: Int?,
-    kind: QuickAddTargetKind?
+    kind: QuickAddTargetKind?, saveKind: QuickAddPanelModel.SaveKind?
   ) {
     // **A SECOND RESOLUTION IS REFUSED, LOUDLY, rather than substituted for.** The old
     // `startedAt ?? environment.now()` invented a start time for an invocation that had already
@@ -477,7 +486,7 @@ final class QuickAddCoordinator {
     environment.emit(
       .resolved(
         outcome: outcome, usedSearch: usedSearch, candidateRank: rank, targetKind: kind,
-        elapsedMilliseconds: elapsed(since: started)))
+        elapsedMilliseconds: elapsed(since: started), saveKind: saveKind))
   }
 
   private func elapsed(since start: Date) -> Int {
