@@ -1,0 +1,8 @@
+{
+  "language": "de",
+  "words": [],
+  "phrases": [
+    "zeig mir das russische Startwort für Satzzeichen",
+    "Startwort auf Russisch"
+  ]
+}

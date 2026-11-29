@@ -1,0 +1,13 @@
+{
+  "language": "fr",
+  "title": "Portugais",
+  "words": [
+    "déclencheur portugais",
+    "préfixe portugais",
+    "Escreva"
+  ],
+  "phrases": [
+    "voir le mot à dire avant un signe de ponctuation en portugais",
+    "changer le mot déclencheur de la ponctuation en portugais"
+  ]
+}

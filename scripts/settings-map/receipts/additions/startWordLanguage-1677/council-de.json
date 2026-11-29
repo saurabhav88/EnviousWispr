@@ -1,0 +1,38 @@
+{
+  "run_id": "run-1795904191-77a49525",
+  "run_dir": "/Users/m4pro_sv/.local/state/council/runs/run-1795904191-77a49525",
+  "providers": {
+    "openai": {
+      "content": "{\"words\":[\"dyktuj\"],\"phrases\":[\"zeig mir das polnische Startwort f\u00fcr Satzzeichen\",\"wie lautet das Startwort f\u00fcr Satzzeichen auf Polnisch\"]}\nSuchwort kleingeschrieben und Fragezeichen entfernt.\n\n{\"words\":[\"\u0432\u0441\u0442\u0430\u0432\u0438\u0442\u044c\"],\"phrases\":[\"zeig mir das russische Startwort f\u00fcr Satzzeichen\",\"Startwort auf Russisch\"]}\nRussisches Startwort als Suchwort erg\u00e4nzt.\n\n{\"words\":[\"escreva\"],\"phrases\":[\"zeig mir das portugiesische Startwort f\u00fcr Satzzeichen\",\"Startwort f\u00fcr Satzzeichen auf Portugiesisch\"]}\nSuchwort kleingeschrieben und die zweite Formulierung angepasst, weil die Auswahl das Startwort nur anzeigt.",
+      "latest_response_id": "resp_07689ded1ffbe86c006b0b52c000a8819088ed2315a4e06023",
+      "model": "gpt-6-2-sol",
+      "provider": "openai",
+      "session": "ew-1677-start-word-vocab-de-2026-11-28-gpt",
+      "status": "ok",
+      "usage": {
+        "completion_tokens": 345,
+        "cost_usd": 0.00176,
+        "latency_ms": 3132,
+        "prompt_tokens": 380,
+        "reasoning_tokens": 195,
+        "total_tokens": 725
+      }
+    },
+    "gemini": {
+      "content": "1.\n{\"words\": [\"Dyktuj\"], \"phrases\": [\"zeig mir das polnische Startwort f\u00fcr Satzzeichen\", \"wie lautet das Startwort f\u00fcr Satzzeichen auf Polnisch\"]}\nDas Fragezeichen am Ende der zweiten Phrase wurde entfernt.\n\n2.\n{\"words\": [], \"phrases\": [\"zeig mir das russische Startwort f\u00fcr Satzzeichen\", \"Startwort auf Russisch\"]}\n\n3.\n{\"words\": [\"Escreva\"], \"phrases\": [\"zeig mir das portugiesische Startwort f\u00fcr Satzzeichen\", \"\u00e4ndere das portugiesische Startwort f\u00fcr Satzzeichen\"]}",
+      "latest_interaction_id": "v1_Chd2MUlMYTc3eE9veW81Tm9QaUp5TnVRcxIXdjFJTGE3N3hPb3lvNU5vUGlKeU51UXM",
+      "model": "gemini-4-hydrogen",
+      "provider": "gemini",
+      "session": "ew-1677-start-word-vocab-de-2026-11-28-gemini",
+      "status": "ok",
+      "usage": {
+        "prompt_tokens": 406,
+        "completion_tokens": 130,
+        "reasoning_tokens": 2097,
+        "total_tokens": 2633,
+        "cost_usd": 0.0173115,
+        "latency_ms": 11788
+      }
+    }
+  }
+}

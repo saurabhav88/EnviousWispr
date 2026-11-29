@@ -60,7 +60,8 @@ struct SpokenPunctuationStartWordEditorTests {
     #expect(editor.language == "de")
   }
 
-  @Test("Save is live only while the field holds a word that is not stored yet, and saving stores it")
+  @Test(
+    "Save is live only while the field holds a word that is not stored yet, and saving stores it")
   func saveButtonState() {
     let settings = Self.freshSettings()
     let editor = SpokenPunctuationStartWordEditor(settings: settings)
@@ -76,7 +77,8 @@ struct SpokenPunctuationStartWordEditorTests {
     #expect(editor.isCustomised == false)
   }
 
-  @Test("Reset also clears an unsaved draft and a refusal message when the stored word is the default")
+  @Test(
+    "Reset also clears an unsaved draft and a refusal message when the stored word is the default")
   func resetClearsDraftAndRejection() {
     let editor = SpokenPunctuationStartWordEditor(settings: Self.freshSettings())
     #expect(editor.canReset == false)
@@ -99,18 +101,21 @@ struct SpokenPunctuationStartWordEditorTests {
   @Test("It shows the default word and a command built from the rules for every language")
   func defaultsAndExamples() throws {
     let expected = [
-      "en": "", "de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti",
+      "en": "", "de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti", "pl": "Dyktuj",
+      "ru": "Вставить", "pt": "Escreva",
+    ]
+    // Literal examples, not read from the tables: after the verb, "kropkę" and "точку".
+    let examples = [
+      "en": "period", "de": "Diktiere Punkt", "fr": "Place point", "es": "Añade punto",
+      "it": "Metti punto", "pl": "Dyktuj kropkę", "ru": "Вставить точку",
+      "pt": "Escreva ponto final",
     ]
     for code in SpokenPunctuationStartWordEditor.languages {
       let editor = SpokenPunctuationStartWordEditor(settings: Self.freshSettings())
       editor.selectLanguage(code)
       #expect(editor.effectiveWord == expected[code])
       #expect(editor.draft == expected[code])
-      let form = try #require(
-        SpokenPunctuationRules.startWordRules(for: code)?.first { $0.command == .period }?
-          .spokenForms.first)
-      let word = try #require(expected[code])
-      #expect(editor.exampleCommand == (word.isEmpty ? form : "\(word) \(form)"))
+      #expect(editor.exampleCommand == examples[code])
       #expect(editor.isCustomised == false)
     }
   }
@@ -362,7 +367,9 @@ struct SpokenPunctuationStartWordEditorTests {
     #expect(editor.startWord(for: "fr") == "Sprich")
     #expect(editor.startWord(for: "it") == "")
     #expect(editor.startWord(for: "de") == "Diktiere", "another language is untouched")
-    #expect(SpokenPunctuationLanguagePicker.startWordLine("") == SpokenPunctuationCopy.noStartWordPlaceholder)
+    #expect(
+      SpokenPunctuationLanguagePicker.startWordLine("")
+        == SpokenPunctuationCopy.noStartWordPlaceholder)
     #expect(SpokenPunctuationLanguagePicker.startWordLine("Sprich") == "Sprich")
   }
 

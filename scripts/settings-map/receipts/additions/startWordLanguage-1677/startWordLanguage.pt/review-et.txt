@@ -1,0 +1,6 @@
+{
+  "language": "et",
+  "title": "Portugali",
+  "words": ["portugalikeelne algussõna", "escreva"],
+  "phrases": ["kuidas muuta portugalikeelset kirjavahemärkide algussõna"]
+}

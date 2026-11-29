@@ -676,7 +676,7 @@ extension InverseTextNormalizationStep {
   /// #3624: the language the take's ITN route and punctuation plan use. Returns the TEXT's language
   /// instead of the engine's label only when all of these hold; otherwise `language` unchanged:
   /// Spoken punctuation is on; the label came from the engine (never a lock, never the text rung);
-  /// the text's confident language is one of the four spoken-punctuation languages and a different
+  /// the text's confident language is one of the spoken-punctuation languages and a different
   /// base from the label's; that language's validated, non-empty start word is followed by one of its
   /// command forms in the text (the existing matcher decides, accent-sensitive). Pure and static so a
   /// test drives the whole table.

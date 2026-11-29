@@ -186,7 +186,13 @@ struct SpokenPunctuationHelpArticleParityTests {
   /// Heading, language code and the language's own name, in the order the article lists them.
   private static let languages: [(heading: String, code: String)] = [
     ("#### German", "de"), ("#### French", "fr"), ("#### Spanish", "es"), ("#### Italian", "it"),
+    ("#### Polish", "pl"), ("#### Russian", "ru"), ("#### Portuguese", "pt"),
   ]
+
+  @Test("The article covers exactly the languages the engine supports, so a new one cannot skip it")
+  func articleLanguagesAreTheSupportedOnes() {
+    #expect(Self.languages.map(\.code) == SpokenPunctuationRules.supportedLanguages)
+  }
 
   /// Every form of every command, each behind the default start word, with the text it inserts. This
   /// is the full population the cleanup pass accepts for a language, so a form missing from the

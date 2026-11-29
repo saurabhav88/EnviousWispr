@@ -1,0 +1,6 @@
+{
+  "language": "vi",
+  "title": "tiếng Ba Lan",
+  "words": ["Dyktuj"],
+  "phrases": ["đổi từ mở đầu lệnh dấu câu tiếng Ba Lan"]
+}

@@ -1,0 +1,6 @@
+{
+  "language": "et",
+  "title": "poola",
+  "words": ["poola algussõna", "poolakeelne algussõna"],
+  "phrases": ["muuda kirjavahemärkide poolakeelset algussõna"]
+}

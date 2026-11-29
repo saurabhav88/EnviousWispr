@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-336 nodes, 307 searchable, 9824 vocabulary blocks.
+339 nodes, 310 searchable, 9920 vocabulary blocks.
 
-Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21ba40d3e504`, uiCatalogSHA256 `531da49cd3c352b994944f92d2c71304b53f883592ae08ecdd191bda1ef39510`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `be8c74f8bb8765c6c8625fa7f9c2ff2e84ebe08aae4fd1ca66ee38af808ee608`
+Fingerprints: mapSHA256 `abd42c711dc607e7e870126f6eb584c9701d1a1c7e24177448cff5f804c07960`, uiCatalogSHA256 `6c819d24351824942164fa6ccbfe116c6c7530ec945e02b04e81967920aba2ee`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `3b9f0d5d4b169ded6dae054efeb729b7bf8fb5f82d406903dee931924911b0a8`
 
 ## Structure
 
@@ -165,6 +165,9 @@ Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21b
             - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-fr) `startWordLanguage.fr` (choice)
             - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-es) `startWordLanguage.es` (choice)
             - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-it) `startWordLanguage.it` (choice)
+            - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-pl) `startWordLanguage.pl` (choice)
+            - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-ru) `startWordLanguage.ru` (choice)
+            - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-pt) `startWordLanguage.pt` (choice)
           - [Start word for / Startwort für / Palabra de inicio para / Mot de début pour](#node-startWordField) `startWordField` (setting)
             - [Save word / Wort sichern / Guardar palabra / Enregistrer le mot](#node-startWord-save) `startWord.save` (action)
             - [Reset / Zurücksetzen / Restablecer / Réinitialiser](#node-startWord-reset) `startWord.reset` (action)
@@ -6190,6 +6193,75 @@ Fingerprints: mapSHA256 `63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21b
 | Search (de) | phrases: wähle Italienisch für das Startwort vor Satzzeichen; zeig mir das Auslösewort für italienische Satzzeichen |
 | Search (es) | words: activador italiano, prefijo italiano<br>phrases: ver la palabra de activación de puntuación en italiano |
 | Search (fr) | words: déclencheur italien, préfixe italien<br>phrases: afficher le mot déclencheur de ponctuation pour l’italien |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-startWordLanguage-pl"></a>
+
+### (named at runtime by `startWordLanguage`) (`startWordLanguage.pl`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`startWordLanguage`](#node-startWordLanguage) |
+| Title source | resolver `startWordLanguage` in [SettingsMap.title(of:)](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift) |
+| Description | composed at display time from live state (not exported) |
+| Destination | `dictation` › `engine` |
+| Dictionary tab | none |
+| Shown when | `spokenPunctuationOn` |
+| Arrival target | [`spokenPunctuation`](#node-spokenPunctuation) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: dyktuj<br>phrases: show the Polish start word for spoken punctuation |
+| Search (de) | words: Dyktuj<br>phrases: zeig mir das polnische Startwort für Satzzeichen; wie lautet das Startwort für Satzzeichen auf Polnisch |
+| Search (es) | words: dyktuj, activador polaco<br>phrases: ver la palabra que digo antes de los comandos de puntuación en polaco |
+| Search (fr) | words: Dyktuj, déclencheur polonais<br>phrases: afficher le mot déclencheur de ponctuation pour le polonais |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-startWordLanguage-ru"></a>
+
+### (named at runtime by `startWordLanguage`) (`startWordLanguage.ru`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`startWordLanguage`](#node-startWordLanguage) |
+| Title source | resolver `startWordLanguage` in [SettingsMap.title(of:)](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift) |
+| Description | composed at display time from live state (not exported) |
+| Destination | `dictation` › `engine` |
+| Dictionary tab | none |
+| Shown when | `spokenPunctuationOn` |
+| Arrival target | [`spokenPunctuation`](#node-spokenPunctuation) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: Russian start word for punctuation; what word do I say in Russian before a punctuation command |
+| Search (de) | words: Вставить<br>phrases: zeig mir das russische Startwort für Satzzeichen; Startwort auf Russisch |
+| Search (es) | phrases: palabra de inicio para la puntuación en ruso; qué palabra decir antes de un comando de puntuación en ruso |
+| Search (fr) | words: déclencheur russe<br>phrases: quel mot dire avant une commande de ponctuation en russe; afficher le mot déclencheur de la ponctuation en russe |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-startWordLanguage-pt"></a>
+
+### (named at runtime by `startWordLanguage`) (`startWordLanguage.pt`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`startWordLanguage`](#node-startWordLanguage) |
+| Title source | resolver `startWordLanguage` in [SettingsMap.title(of:)](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift) |
+| Description | composed at display time from live state (not exported) |
+| Destination | `dictation` › `engine` |
+| Dictionary tab | none |
+| Shown when | `spokenPunctuationOn` |
+| Arrival target | [`spokenPunctuation`](#node-spokenPunctuation) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: Escreva<br>phrases: show the Portuguese start word for spoken punctuation; change the Portuguese start word for spoken punctuation |
+| Search (de) | words: Escreva<br>phrases: zeig mir das portugiesische Startwort für Satzzeichen; ändere das portugiesische Startwort für Satzzeichen |
+| Search (es) | words: prefijo de puntuación en portugués, escreva<br>phrases: cambiar la palabra que digo antes de un signo de puntuación en portugués |
+| Search (fr) | words: déclencheur portugais, préfixe portugais, Escreva<br>phrases: voir le mot à dire avant un signe de ponctuation en portugais; changer le mot déclencheur de la ponctuation en portugais |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingLiveWords-apple"></a>

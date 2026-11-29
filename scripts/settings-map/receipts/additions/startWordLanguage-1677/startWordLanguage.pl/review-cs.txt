@@ -1,0 +1,6 @@
+{
+  "language": "cs",
+  "title": "polština",
+  "words": ["dyktuj"],
+  "phrases": ["jak změnit úvodní slovo pro diktovanou interpunkci v polštině"]
+}

@@ -1,0 +1,10 @@
+{
+  "language": "da",
+  "title": "Portugisisk",
+  "words": [
+    "portugisisk startord"
+  ],
+  "phrases": [
+    "se startordet til portugisisk tegnsætning"
+  ]
+}

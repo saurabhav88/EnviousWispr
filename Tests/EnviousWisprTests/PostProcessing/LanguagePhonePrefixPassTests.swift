@@ -537,6 +537,13 @@ struct LanguagePhonePrefixPassTests {
     #expect(try converted("Es sind plus 49 176 9087654 heute") == "Es sind +49 176 9087654 heute")
   }
 
+  @Test("a spoken plus before a thousands-grouped count refuses as an amount (#3503)")
+  func groupedCountAfterSpokenPlus() throws {
+    let text = "Es sind plus 79 161 234 567 Besucher."
+    #expect(try refusals(text) == [.thousandsGroupedAmount])
+    #expect(bytes(try converted(text)) == bytes(text))
+  }
+
   @Test("closing punctuation cannot hide a competing unit")
   func bracketedUnitTail() throws {
     for text in ["Es sind (plus 3,5) Grad draußen", "Es sind (plus 3,5) Prozent mehr"] {

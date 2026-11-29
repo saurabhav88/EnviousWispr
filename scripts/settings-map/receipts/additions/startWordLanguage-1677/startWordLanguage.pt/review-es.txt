@@ -1,0 +1,6 @@
+{
+  "language": "es",
+  "title": "portugués",
+  "words": ["prefijo de puntuación en portugués", "escreva"],
+  "phrases": ["cambiar la palabra que digo antes de un signo de puntuación en portugués"]
+}

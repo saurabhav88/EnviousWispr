@@ -275,14 +275,20 @@ struct SpokenPunctuationSettingsPersistenceTests {
   // MARK: - Effective words come from one owner
 
   @Test(
-    "Effective words are the override else the default, for exactly the five Start word languages")
+    "Effective words are the override else the default, for exactly the eight Start word languages")
   func effectiveWords() {
     #expect(
       SpokenPunctuationRules.effectiveStartWords(overrides: [:])
-        == ["en": "", "de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti"])
+        == [
+          "en": "", "de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti", "pl": "Dyktuj",
+          "ru": "Вставить", "pt": "Escreva",
+        ])
     #expect(
       SpokenPunctuationRules.effectiveStartWords(overrides: ["de": "Sprich", "nl": "Dikteer"])
-        == ["en": "", "de": "Sprich", "fr": "Place", "es": "Añade", "it": "Metti"])
+        == [
+          "en": "", "de": "Sprich", "fr": "Place", "es": "Añade", "it": "Metti", "pl": "Dyktuj",
+          "ru": "Вставить", "pt": "Escreva",
+        ])
   }
 
   @Test("A snapshot keeps an effective word even when it equals today's default")

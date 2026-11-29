@@ -1,0 +1,6 @@
+{
+  "language": "lv",
+  "title": "krievu",
+  "words": ["krievu ievadvārds"],
+  "phrases": ["kāds vārds krieviski jāsaka pirms pieturzīmes"]
+}
