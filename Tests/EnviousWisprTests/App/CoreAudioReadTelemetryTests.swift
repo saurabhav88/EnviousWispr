@@ -131,20 +131,22 @@ struct CoreAudioReadTelemetryTests {
   /// dashboard's answer to "which native call hung".
   @Test("Every release step maps to its own event vocabulary value")
   func everyReleaseStepMapsToItsOwnValue() {
-    let table: [(AudioUnitLane.ReleaseStep?, CoreAudioReadTelemetry.ReleaseStep)] = [
-      (nil, .unknown),
-      (.notStarted, .notStarted),
-      (.listenerRemoval, .listenerRemoval),
-      (.stop, .stop),
-      (.uninitialize, .uninitialize),
-      (.dispose, .dispose),
-      (.cleanup, .cleanup),
+    // The right-hand strings are the literal `release_step` values the dashboard receives.
+    let labels: [(AudioUnitLane.ReleaseStep?, String)] = [
+      (nil, "unknown"),
+      (.notStarted, "not_started"),
+      (.listenerRemoval, "listener_removal"),
+      (.stop, "stop"),
+      (.uninitialize, "uninitialize"),
+      (.dispose, "dispose"),
+      (.cleanup, "cleanup"),
     ]
-    for (input, expected) in table {
+    for (input, label) in labels {
       #expect(
-        AudioUnitLaneReporting.releaseStep(input) == expected,
-        "\(input.map { "\($0)" } ?? "nil") must map to \(expected)")
+        AudioUnitLaneReporting.releaseStep(input).rawValue == label,
+        "\(input.map { "\($0)" } ?? "nil") must be sent as \(label)")
     }
+    let table = labels.map { ($0.0, AudioUnitLaneReporting.releaseStep($0.0)) }
     #expect(
       table.compactMap { $0.1.rawValue }.count == Set(table.map { $0.1.rawValue }).count,
       "each input has its own distinct output")

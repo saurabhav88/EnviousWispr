@@ -263,6 +263,13 @@ struct PasteFocusClassificationTests {
           focusRole: "AXWindow", focusSubrole: subrole, remoteDesktopPasteMode: mode)
         #expect(c == .nonText, "mode=\(mode) subrole=\(subrole ?? "nil")")
       }
+      // A sheet is its own role, not a window subrole: it stays local too.
+      for subrole in ["AXStandardWindow", nil] {
+        let c = classifyPasteFocus(
+          elementPresent: true, roleIsTextField: false, targetBundleID: citrix,
+          focusRole: "AXSheet", focusSubrole: subrole, remoteDesktopPasteMode: mode)
+        #expect(c == .nonText, "AXSheet mode=\(mode) subrole=\(subrole ?? "nil")")
+      }
       // Control: the standard window itself is the one shape that opts in.
       #expect(
         classifyPasteFocus(

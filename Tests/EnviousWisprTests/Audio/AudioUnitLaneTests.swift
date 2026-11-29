@@ -709,6 +709,7 @@ struct StuckReleaseStepTests {
         },
         operationRecovered: { _, _, _, _, sampled, refused in
           log.add("recovered:\(sampled.map { "\($0)" } ?? "nil"):\(refused)")
+          log.add("recovered")
         }))
     let progress = AudioUnitLane.ReleaseProgress()
     let gate = AudioUnitLaneTests.Gate()
@@ -740,10 +741,12 @@ struct StuckReleaseStepTests {
     lane.retire(progress: progress) { resources.retire(progress: progress) }
     #expect(await log.waitFor("\(step)@\(step)"), "the release is blocked in \(step), got \(log.all)")
     #expect(await timers.scheduled(AudioUnitLane.retireLimit))
+    // The limit hook runs inside `fire`, so a wrong sample is visible at once, not after a wait.
     timers.fire(AudioUnitLane.retireLimit)
-    #expect(await log.waitFor("timedOut:\(step)"), "got \(log.all)")
+    #expect(log.all.contains("timedOut:\(step)"), "got \(log.all)")
     gate.open()
-    #expect(await log.waitFor("recovered:\(step):0"), "got \(log.all)")
+    #expect(await log.waitFor("recovered"), "got \(log.all)")
+    #expect(log.all.contains("recovered:\(step):0"), "got \(log.all)")
     #expect(progress.current == .cleanup)
   }
 }
