@@ -329,6 +329,21 @@ struct KernelMicrophoneStartBudgetTests {
       wManager.tearDownWarmEngineForSystemSleep()
       wClock.advance(by: 2)
       #expect(await wDone.wait() && wKernel.recordingOutcome == .cancelled && wSource.prepareCount == 0)
+      // Failed or wedged warmUp after sleep/wake also cancels silently instead of failing model load.
+      for triggerWedge in [false, true] {
+        let (fClock, fDone) = (FakeClock(), AudioUnitLaneTests.Signal())
+        let fEngine = FakeEngine(behavior: .wedgeOnLoad, clock: fClock)
+        let fKernel = RecordingSessionKernel(
+          adapter: fEngine, audioCapture: wManager, vad: FakeVADSignalSource(),
+          currentTick: { fClock.now }, sleepTicks: { await fClock.sleep(ticks: $0) },
+          processText: { raw, _ in raw }, store: { _, _, _ in }, deliver: { _, _ in .clipboardOnly },
+          engineMutationScope: .alwaysAllowedForTesting, sessionTerminalTelemetry: { _ in fDone.fire() })
+        fKernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
+        await fClock.waitForRegistrations(1)
+        wManager.tearDownWarmEngineForSystemSleep()
+        if triggerWedge { fClock.advance(by: 2) } else { await fEngine.recoverFromWedge() }
+        #expect(await fDone.wait() && fKernel.recordingOutcome == .cancelled && wSource.prepareCount == 0)
+      }
       // Sleep/wake arriving after `start(...)` acceptance but BEFORE `runForwardPath` runs also cancels silently.
       let qDone = AudioUnitLaneTests.Signal()
       let qEngine = FakeEngine(behavior: .batchSuccess(text: "ok"), clock: wClock)

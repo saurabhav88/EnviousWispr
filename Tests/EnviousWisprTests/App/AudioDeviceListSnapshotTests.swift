@@ -166,6 +166,18 @@ struct AudioDeviceListSnapshotTests {
     let reader: FakeReader
     let list: AudioDeviceList
     let reconciled = OSAllocatedUnfairLock(initialState: [[String]]())
+    private final class RetryBox {
+      var pending: [@MainActor () -> Void] = []
+    }
+    private let retryBox = RetryBox()
+
+    @discardableResult
+    func drainListReadRetries() -> Int {
+      let work = retryBox.pending
+      retryBox.pending = []
+      work.forEach { $0() }
+      return work.count
+    }
 
     /// Call at the end of every test (in `defer`): releases all gates, and fails the test if
     /// any gated read was released by its fallback rather than by the test.
@@ -183,12 +195,18 @@ struct AudioDeviceListSnapshotTests {
         now: { ContinuousClock.now })
       reader = FakeReader(script, events: events)
       let reader = reader
+      let events = events
+      let retryBox = retryBox
       list = AudioDeviceList(
         lane: lane, choices: MicrophoneChoiceOwner(lane: lane), read: { reader.read() },
         outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.output"),
         readOutputTelemetry: { .unknown },
+        listReadRetryDelays: [.milliseconds(250), .milliseconds(500)],
+        scheduleListReadRetry: { _, work in
+          retryBox.pending.append(work)
+          events.send("list-retry-scheduled")
+        },
         startReading: false)
-      let events = events
       let reconciled = reconciled
       list.onSnapshotApplied = { events.send("applied") }
       list.onDevicesChanged = { devices in
@@ -760,5 +778,40 @@ struct AudioDeviceListSnapshotTests {
     #expect(await events.next("output-bt"))
     #expect(list.snapshotState.freshness == .current && list.snapshot?.defaultOutputBluetoothState == .bluetooth)
     #expect(inputReads.withLock { $0 } == readsBeforeSpeakerSwitch, "output change must not run input lane read")
+  }
+
+  @Test("Transient listReadFailed keeps previous display list stale and recovers via bounded retry without another device event")
+  func transientListReadFailureRecoversViaBoundedRetry() async {
+    let rig = Rig([
+      .init(snapshot: Self.snapshot([Self.device(1, "usb-1")]), gated: false),
+      .init(snapshot: Self.snapshot([], listRead: false, channelsComplete: false), gated: false),
+      .init(snapshot: Self.snapshot([], listRead: false, channelsComplete: false), gated: false),
+      .init(snapshot: Self.snapshot([Self.device(2, "usb-2")]), gated: false),
+      .init(snapshot: Self.snapshot([], listRead: false, channelsComplete: false), gated: false),
+      .init(snapshot: Self.snapshot([], listRead: false, channelsComplete: false), gated: false),
+      .init(snapshot: Self.snapshot([], listRead: false, channelsComplete: false), gated: false),
+    ])
+    defer { rig.finish() }
+    rig.list.requestRefresh()
+    #expect(await rig.events.next("finished-applied"))
+    rig.list.requestRefresh()
+    #expect(await rig.events.next("finished-listReadFailed"))
+    #expect(await rig.events.next("list-retry-scheduled"))
+    #expect(rig.list.snapshotState.freshness == .stale && rig.list.availableInputDevices.map(\.uid) == ["usb-1"])
+    #expect(rig.drainListReadRetries() == 1)
+    #expect(await rig.events.next("finished-listReadFailed", occurrence: 2))
+    #expect(await rig.events.next("list-retry-scheduled", occurrence: 2))
+    #expect(rig.drainListReadRetries() == 1)
+    #expect(await rig.events.next("finished-applied", occurrence: 2))
+    #expect(rig.list.snapshotState.freshness == .current && rig.list.availableInputDevices.map(\.uid) == ["usb-2"])
+    #expect(rig.reconciled.withLock { $0 } == [["usb-1"], ["usb-2"]])
+    // Retry budget is reset on success and strictly bounded to 2 retries when failures persist.
+    rig.list.requestRefresh()
+    #expect(await rig.events.next("finished-listReadFailed", occurrence: 3))
+    #expect(rig.drainListReadRetries() == 1)
+    #expect(await rig.events.next("finished-listReadFailed", occurrence: 4))
+    #expect(rig.drainListReadRetries() == 1)
+    #expect(await rig.events.next("finished-listReadFailed", occurrence: 5))
+    #expect(rig.drainListReadRetries() == 0, "retry budget must stop after configured delays")
   }
 }

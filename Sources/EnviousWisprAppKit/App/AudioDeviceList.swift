@@ -66,16 +66,27 @@ final class AudioDeviceList {
   /// and only exposed here so the pickers reach it without another environment object.
   let choices: MicrophoneChoiceOwner
 
+  /// Bounded delays for retrying transient `.listReadFailed` snapshots when CoreAudio recovers
+  /// without emitting another device-change notification (#4934).
+  static let defaultListReadRetryDelays: [Duration] = [
+    .milliseconds(250), .milliseconds(500), .seconds(1), .seconds(2), .seconds(4),
+  ]
+
   @ObservationIgnored private let read: @Sendable () -> AudioDeviceSnapshot
   /// Dedicated lane for output-only telemetry (`defaultOutputDeviceID` + transport) so a stalled
   /// output query never blocks input-device inventory or `MicrophoneChoiceValidation` (#4934).
   @ObservationIgnored private let outputTelemetryLane: CoreAudioQueryLane
   @ObservationIgnored
   private let readOutputTelemetry: @Sendable () -> AudioDeviceSnapshotReader.OutputTelemetry
+  @ObservationIgnored private let listReadRetryDelays: [Duration]
+  @ObservationIgnored
+  private let scheduleListReadRetry: @MainActor (Duration, @escaping @MainActor () -> Void) -> Void
   @ObservationIgnored private var deviceMonitor: AudioDeviceMonitor?
   /// One read in flight at a time; requests during it coalesce into one pending refresh.
   @ObservationIgnored private var inFlight = false
   @ObservationIgnored private var pendingRefresh = false
+  @ObservationIgnored private var listReadRetryAttempt = 0
+  @ObservationIgnored private var listReadRetryGeneration: UInt64 = 0
   /// Independent coalescing state for output-only telemetry on `outputTelemetryLane` (#4934).
   @ObservationIgnored private var outputInFlight = false
   @ObservationIgnored private var outputPendingRefresh = false
@@ -115,6 +126,8 @@ final class AudioDeviceList {
     readOutputTelemetry: @escaping @Sendable () -> AudioDeviceSnapshotReader.OutputTelemetry = {
       AudioDeviceSnapshotReader.readOutputTelemetry()
     },
+    listReadRetryDelays: [Duration] = AudioDeviceList.defaultListReadRetryDelays,
+    scheduleListReadRetry: (@MainActor (Duration, @escaping @MainActor () -> Void) -> Void)? = nil,
     startReading: Bool = true,
     monitorFactory: (
       (
@@ -130,6 +143,15 @@ final class AudioDeviceList {
     self.read = read
     self.outputTelemetryLane = outputTelemetryLane
     self.readOutputTelemetry = readOutputTelemetry
+    self.listReadRetryDelays = listReadRetryDelays
+    self.scheduleListReadRetry =
+      scheduleListReadRetry
+      ?? { delay, work in
+        Task { @MainActor in
+          try? await Task.sleep(for: delay)
+          work()
+        }
+      }
     guard startReading else { return }
     let onDevicesChanged: @Sendable () -> Void = { [weak self] in
       Task { @MainActor in self?.requestRefresh() }
@@ -159,6 +181,12 @@ final class AudioDeviceList {
   /// Ask for a fresh snapshot. Immediately marks cached routing facts `.stale` (even when starting
   /// from idle) while retaining display data until replacement; coalesces with a read in flight.
   func requestRefresh() {
+    startRefresh(resetRetryBudget: true)
+  }
+
+  private func startRefresh(resetRetryBudget: Bool) {
+    listReadRetryGeneration &+= 1
+    if resetRetryBudget { listReadRetryAttempt = 0 }
     snapshotFreshness = latestSnapshot == nil ? .missing : .stale
     if inFlight {
       pendingRefresh = true
@@ -181,6 +209,11 @@ final class AudioDeviceList {
     if outputListenerReady {
       requestOutputTelemetryRefresh(outputEpoch: outputEpoch)
     }
+  }
+
+  private func performListReadRetry(retryGeneration: UInt64) {
+    guard retryGeneration == listReadRetryGeneration, !inFlight else { return }
+    startRefresh(resetRetryBudget: false)
   }
 
   /// Invalidates all cached device facts after `coreaudiod` restarts, re-registers CoreAudio
@@ -319,8 +352,11 @@ final class AudioDeviceList {
     } else {
       switch outcome {
       case .value(let snapshot):
-        // A list-read failure proves nothing: keep the previous display facts and mark stale.
+        // A list-read failure proves nothing: keep the previous display facts, mark stale, and
+        // schedule a bounded retry in case CoreAudio recovers without another device event (#4934).
         if snapshot.listReadSucceeded {
+          listReadRetryAttempt = 0
+          listReadRetryGeneration &+= 1
           let listenersReady = completedRegistrationEpoch >= requiredRegistrationEpoch
           let merged =
             outputListenerReady && latestOutputTelemetryEpoch == outputTelemetryEpoch
@@ -331,6 +367,15 @@ final class AudioDeviceList {
         } else {
           snapshotFreshness = latestSnapshot == nil ? .missing : .stale
           result = .listReadFailed
+          if !pendingRefresh, listReadRetryAttempt < listReadRetryDelays.count {
+            let delay = listReadRetryDelays[listReadRetryAttempt]
+            listReadRetryAttempt += 1
+            listReadRetryGeneration &+= 1
+            let retryGen = listReadRetryGeneration
+            scheduleListReadRetry(delay) { [weak self] in
+              self?.performListReadRetry(retryGeneration: retryGen)
+            }
+          }
         }
       case .timedOut:
         // No answer. The abandoned read still holds the lane; its value is never published (the

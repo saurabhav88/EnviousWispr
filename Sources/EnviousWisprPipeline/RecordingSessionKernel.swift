@@ -1771,6 +1771,13 @@ final class RecordingSessionKernel {
       let warmResult = await warmUp(sid, modelReceipt: modelReceipt)
       guard isCurrent(sid) else { return }
       noteTakeModelAfterWarmUp(modelReceipt)
+      // #4934: check lifecycle invalidation BEFORE handling `warmResult` so a `.loadFailed` or
+      // `.wedged` result from a sleep/lock/wake/CoreAudio-restart-invalidated press cancels
+      // quietly instead of showing a capture/model failure for an obsolete press.
+      if audioCapture.audioLifecycleGeneration != startLifecycleGeneration {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
       switch warmResult {
       case .ready:
         coldWarmUpElapsed = monotonicNow() - warmUpStarted
