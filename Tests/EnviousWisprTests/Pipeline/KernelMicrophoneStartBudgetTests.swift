@@ -150,7 +150,7 @@ struct KernelMicrophoneStartBudgetTests {
       let (c1, w1, e1, b1, exp1) = await shifted(true)
       e1.blockWarmUpFromCache = true
       let t1 = Task { try await w1.testKernel.preWarm(microphoneStartBudget: b1) }
-      await e1.waitForWarmUpFromCacheCount(1)
+      try #require(await BoundedTestSignal.awaitBounded { await e1.waitForWarmUpFromCacheCount(1) })
       now = now.advanced(by: .seconds(1))
       c1.startAbandoned = true
       e1.releaseWarmUpFromCacheBlocker()
@@ -199,7 +199,8 @@ struct KernelMicrophoneStartBudgetTests {
     engine.blockWarmUpFromCache = true
     let bCancel = MicrophoneStartBudget.PressBudget(pressOrigin: .now)
     let tCancel = Task { try await wrapper.testKernel.preWarm(microphoneStartBudget: bCancel) }
-    await engine.waitForWarmUpFromCacheCount(1)
+    try #require(
+      await BoundedTestSignal.awaitBounded { await engine.waitForWarmUpFromCacheCount(1) })
     tCancel.cancel()
     engine.releaseWarmUpFromCacheBlocker()
     await #expect(throws: CancellationError.self) { try await tCancel.value }
@@ -207,7 +208,8 @@ struct KernelMicrophoneStartBudgetTests {
     engine.blockWarmUpFromCache = true
     let (bSup, bHealthy) = (MicrophoneStartBudget.PressBudget(pressOrigin: .now), MicrophoneStartBudget.PressBudget(pressOrigin: .now))
     let tSup = Task { try await wrapper.testKernel.preWarm(microphoneStartBudget: bSup) }
-    await engine.waitForWarmUpFromCacheCount(2)
+    try #require(
+      await BoundedTestSignal.awaitBounded { await engine.waitForWarmUpFromCacheCount(2) })
     wrapper.testKernel.start(config: .testDefault(), microphoneStartBudget: bHealthy)
     engine.releaseWarmUpFromCacheBlocker()
     try await tSup.value
@@ -318,23 +320,14 @@ struct KernelMicrophoneStartBudgetTests {
         currentTick: { 0 }, sleepTicks: { _ in }, processText: { raw, _ in raw },
         store: { _, _, _ in }, deliver: { _, _ in .clipboardOnly },
         engineMutationScope: .alwaysAllowedForTesting, sessionTerminalTelemetry: { _ in wDone.fire() })
-      func awaitBounded(_ work: @escaping @MainActor () async -> Void) async -> Bool {
-        let ready = AudioUnitLaneTests.Signal()
-        let task = Task { @MainActor in
-          await work()
-          ready.fire()
-        }
-        let ok = await ready.wait()
-        if !ok { task.cancel() }
-        return ok
-      }
       let cacheTask = Task { try await wKernel.preWarm(microphoneStartBudget: .init(pressOrigin: .now)) }
-      try #require(await awaitBounded { await wEngine.waitForWarmUpFromCacheCount(1) })
+      try #require(
+        await BoundedTestSignal.awaitBounded { await wEngine.waitForWarmUpFromCacheCount(1) })
       wManager.tearDownWarmEngineForSystemSleep()
       wEngine.releaseWarmUpFromCacheBlocker()
       await #expect(throws: CancellationError.self) { try await cacheTask.value }
       wKernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
-      try #require(await awaitBounded { await wClock.waitForRegistrations(1) })
+      try #require(await BoundedTestSignal.awaitBounded { await wClock.waitForRegistrations(1) })
       #expect(wEngine.warmUpCallCount == 1)
       wManager.tearDownWarmEngineForSystemSleep()
       wClock.advance(by: 2)
@@ -349,7 +342,7 @@ struct KernelMicrophoneStartBudgetTests {
           processText: { raw, _ in raw }, store: { _, _, _ in }, deliver: { _, _ in .clipboardOnly },
           engineMutationScope: .alwaysAllowedForTesting, sessionTerminalTelemetry: { _ in fDone.fire() })
         fKernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
-        try #require(await awaitBounded { await fClock.waitForRegistrations(1) })
+        try #require(await BoundedTestSignal.awaitBounded { await fClock.waitForRegistrations(1) })
         wManager.tearDownWarmEngineForSystemSleep()
         if triggerWedge { fClock.advance(by: 2) } else { await fEngine.recoverFromWedge() }
         #expect(await fDone.wait() && fKernel.recordingOutcome == .cancelled && wSource.prepareCount == 0)

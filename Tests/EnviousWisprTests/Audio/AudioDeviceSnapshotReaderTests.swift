@@ -314,6 +314,7 @@ struct AudioDeviceSnapshotReaderTests {
     let callbackQueue = DispatchQueue(label: "test.audio-device-monitor.callbacks")
 
     let initialRegistered = DispatchSemaphore(value: 0)
+    let initialOutputRegistered = DispatchSemaphore(value: 0)
     let enteredRacedAdd = DispatchSemaphore(value: 0)
     let releaseRacedAdd = DispatchSemaphore(value: 0)
     let liveCallbackFired = DispatchSemaphore(value: 0)
@@ -399,9 +400,13 @@ struct AudioDeviceSnapshotReaderTests {
       },
       onListenersRegistered: { _ in
         initialRegistered.signal()
+      },
+      onOutputListenersRegistered: { _ in
+        initialOutputRegistered.signal()
       }
     )
     #expect(initialRegistered.wait(timeout: .now() + 5) == .success)
+    #expect(initialOutputRegistered.wait(timeout: .now() + 5) == .success)
 
     var dummyAddress = AudioObjectPropertyAddress(
       mSelector: kAudioHardwarePropertyDevices,

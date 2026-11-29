@@ -21,6 +21,17 @@ final class BoundedTestSignal: Sendable {
     for await value in stream.stream { return value }
     return false
   }
+  @MainActor
+  static func awaitBounded(_ work: @escaping @MainActor () async -> Void) async -> Bool {
+    let ready = BoundedTestSignal()
+    let task = Task { @MainActor in
+      await work()
+      ready.fire()
+    }
+    let ok = await ready.wait()
+    if !ok { task.cancel() }
+    return ok
+  }
 }
 
 #if DEBUG

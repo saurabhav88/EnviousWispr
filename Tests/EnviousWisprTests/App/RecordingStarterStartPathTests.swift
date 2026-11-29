@@ -1856,7 +1856,8 @@ final class TurnClock {
       clock.advance(milliseconds: 600)
       installRelease.fire()
       if !useToggle {
-        await engine.waitForWarmUpFromCacheCount(1)
+        try #require(
+          await BoundedTestSignal.awaitBounded { await engine.waitForWarmUpFromCacheCount(1) })
         clock.advance(milliseconds: 900)
         engine.releaseWarmUpFromCacheBlocker()
       }

@@ -442,7 +442,8 @@ import os
       let lane = AudioUnitLane(label: "test.manager.resolve.same-warm-fence")
       let manager = Self.makeManager(lane: lane)
       let natives = HALPrepareLifecycleTests.Natives()
-      let stabEntered = Signal()
+      let (stabSleepEntered, stabSleepRelease) = (Signal(), Signal())
+      defer { stabSleepRelease.fire() }
       let rateCalls = OSAllocatedUnfairLock(initialState: 0)
       var built: HALDeviceInputSource?
       manager.installSourceFactoryForTesting { _ in
@@ -458,13 +459,11 @@ import os
             c += 1
             return c
           }
-          if n == 1 {
-            // Signal immediately and return a disagreeing rate so `waitForFormatStabilization`
-            // suspends on its poll sleep without holding `lane.queue`.
-            stabEntered.fire()
-            return 44_100
-          }
-          return 48_000
+          return n == 1 ? 44_100 : 48_000
+        }
+        source.stabilizationSleepForTesting = { _ in
+          stabSleepEntered.fire()
+          _ = await stabSleepRelease.wait()
         }
         built = source
         return source
@@ -480,14 +479,15 @@ import os
           return "other: \(error)"
         }
       }
-      #expect(await stabEntered.wait())
+      try #require(await stabSleepEntered.wait())
       let originalGen = try #require(built?.liveGeneration)
 
-      // A newer start reuses the EXACT same warm unit and begins live capture while olderPreWarm is parked in stabilization!
+      // A newer start reuses the EXACT same warm unit and begins live capture while olderPreWarm is deterministically held in stabilization sleep.
       try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
       _ = try await manager.beginCapturePhase()
-      // Bump lifecycle generation while live capture owns the adopted unit and olderPreWarm is still finishing.
+      // Bump lifecycle generation while live capture owns the adopted unit, THEN release olderPreWarm's sleep.
       manager.tearDownWarmEngineForSystemSleep()
+      stabSleepRelease.fire()
       #expect(built?.liveGeneration == originalGen)
       #expect(await olderPreWarm.value == "cancelled")
       await lane.drainForTesting()

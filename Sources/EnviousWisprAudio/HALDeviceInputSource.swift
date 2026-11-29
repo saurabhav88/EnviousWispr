@@ -1011,6 +1011,12 @@ final class HALDeviceInputSource: AudioInputSource {
   ///
   /// No bound device / no live unit → true (nothing to stabilize; matches the
   /// manager's no-active-source short-circuit).
+  #if DEBUG
+    /// #4934: injectable poll sleep seam for `waitForFormatStabilization` so tests can hold a
+    /// pre-warm stabilization wait off the audio lane until a racing adoption/sleep completes.
+    var stabilizationSleepForTesting: (@MainActor (Duration) async -> Void)?
+  #endif
+
   func waitForFormatStabilization(maxWait: TimeInterval, pollInterval: TimeInterval) async -> Bool {
     guard let deviceID = boundDeviceID, let context = renderContext,
       let generation = liveResources?.generation
@@ -1043,7 +1049,16 @@ final class HALDeviceInputSource: AudioInputSource {
       },
       sleep: { [weak self] delay in
         guard let self, self.liveResources?.generation == generation else { return }
-        let task = Task<Void, Never> { try? await Task.sleep(for: delay) }
+        let task: Task<Void, Never>
+        #if DEBUG
+          if let customSleep = self.stabilizationSleepForTesting {
+            task = Task<Void, Never> { @MainActor in await customSleep(delay) }
+          } else {
+            task = Task<Void, Never> { try? await Task.sleep(for: delay) }
+          }
+        #else
+          task = Task<Void, Never> { try? await Task.sleep(for: delay) }
+        #endif
         self.stabilizationSleepTask = task
         await task.value
         if self.stabilizationSleepTask == task { self.stabilizationSleepTask = nil }
