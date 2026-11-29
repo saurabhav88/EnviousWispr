@@ -1119,6 +1119,8 @@ public final class SettingsManager {
       // which a Diagnostics restart flips false). Lets onboarding telemetry label
       // `source` as first_run vs diagnostics_restart in the SHARED settings store.
       if onboardingState == .completed {
+        // #5076: read BEFORE the flag below is set; only a first completion stores the engine.
+        let firstCompletion = !defaults.bool(forKey: Self.onboardingEverCompletedKey)
         defaults.set(true, forKey: Self.onboardingEverCompletedKey)
         // #4528: a finished Setup never resumes; deleting the checkpoint here means a leftover
         // `done` checkpoint can only mean interrupted completion (OnboardingRestore).
@@ -1126,6 +1128,14 @@ public final class SettingsManager {
         // #4287: a fresh install maps its summary engine from the polish engine it just
         // picked; a no-op once a choice is stored.
         migrateMeetingSummaryEngineIfNeeded()
+        // #5076: the fresh-install default (`defaultPolishProvider`) is EG-1 only until onboarding
+        // is complete, and a Setup pick equal to it writes nothing (`llmProvider` is set in init,
+        // where `didSet` does not run). Without this write, the next launch reads the canonical
+        // Apple Intelligence default instead of the engine the person kept in Setup. Only a first
+        // completion: a Diagnostics restart must not turn an existing user's default into a choice.
+        if firstCompletion, defaults.object(forKey: "llmProvider") == nil {
+          defaults.set(llmProvider.rawValue, forKey: "llmProvider")
+        }
       }
       onChange?(.onboardingState)
     }
@@ -1164,7 +1174,9 @@ public final class SettingsManager {
   /// that cannot run Apple Intelligence is not left without AI polish (#1454: 109 users). Every
   /// other case keeps the canonical default: an install that completed onboarding before this
   /// release with no stored key, and an unreadable stored value (the key exists). Nothing is
-  /// written, so the value still reads as a default rather than a choice.
+  /// written here, so the value reads as a default while Setup runs; the first onboarding
+  /// completion stores it (`onboardingState`, #5076), because once onboarding is complete this
+  /// function no longer returns the fresh-install answer.
   static func defaultPolishProvider(
     providerKeyAbsent: Bool, everCompletedOnboarding: Bool, onboardingStateRaw: String?
   ) -> LLMProvider {
