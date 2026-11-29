@@ -67,10 +67,22 @@ final class AudioDeviceList {
   let choices: MicrophoneChoiceOwner
 
   @ObservationIgnored private let read: @Sendable () -> AudioDeviceSnapshot
+  /// Dedicated lane for output-only telemetry (`defaultOutputDeviceID` + transport) so a stalled
+  /// output query never blocks input-device inventory or `MicrophoneChoiceValidation` (#4934).
+  @ObservationIgnored private let outputTelemetryLane: CoreAudioQueryLane
+  @ObservationIgnored
+  private let readOutputTelemetry: @Sendable () -> AudioDeviceSnapshotReader.OutputTelemetry
   @ObservationIgnored private var deviceMonitor: AudioDeviceMonitor?
   /// One read in flight at a time; requests during it coalesce into one pending refresh.
   @ObservationIgnored private var inFlight = false
   @ObservationIgnored private var pendingRefresh = false
+  /// Independent coalescing state for output-only telemetry on `outputTelemetryLane` (#4934).
+  @ObservationIgnored private var outputInFlight = false
+  @ObservationIgnored private var outputPendingRefresh = false
+  @ObservationIgnored private var outputAwaitingLane = false
+  @ObservationIgnored
+  private var latestOutputTelemetry: AudioDeviceSnapshotReader.OutputTelemetry = .unknown
+  @ObservationIgnored private var latestOutputTelemetryGeneration: UInt64 = 0
   /// Monotonic generation bumped on explicit invalidations (service restart / system wake /
   /// listener registration completion) and each newly launched read — NEVER bumped while coalescing
   /// into an in-flight read (#4934).
@@ -93,6 +105,11 @@ final class AudioDeviceList {
     lane: CoreAudioQueryLane = CoreAudioQueryLane(),
     choices: MicrophoneChoiceOwner,
     read: @escaping @Sendable () -> AudioDeviceSnapshot = { AudioDeviceSnapshotReader.read() },
+    outputTelemetryLane: CoreAudioQueryLane = CoreAudioQueryLane(
+      label: "com.enviouswispr.coreaudio-output-telemetry"),
+    readOutputTelemetry: @escaping @Sendable () -> AudioDeviceSnapshotReader.OutputTelemetry = {
+      AudioDeviceSnapshotReader.readOutputTelemetry()
+    },
     startReading: Bool = true,
     monitorFactory: (
       (
@@ -104,6 +121,8 @@ final class AudioDeviceList {
     self.lane = lane
     self.choices = choices
     self.read = read
+    self.outputTelemetryLane = outputTelemetryLane
+    self.readOutputTelemetry = readOutputTelemetry
     guard startReading else { return }
     let onDevicesChanged: @Sendable () -> Void = { [weak self] in
       Task { @MainActor in self?.requestRefresh() }
@@ -132,12 +151,15 @@ final class AudioDeviceList {
     pendingRefresh = false
     refreshGeneration &+= 1
     let generation = refreshGeneration
+    latestOutputTelemetry = .unknown
+    latestOutputTelemetryGeneration = 0
     let lane = lane
     let read = read
     Task { [weak self] in
       let outcome = await lane.bounded("device_snapshot", read)
       self?.finish(outcome, generation: generation)
     }
+    requestOutputTelemetryRefresh(generation: generation)
   }
 
   /// Invalidates all cached device facts after `coreaudiod` restarts, re-registers CoreAudio
@@ -145,6 +167,8 @@ final class AudioDeviceList {
   func handleAudioServiceRestarted() {
     refreshGeneration &+= 1
     latestSnapshot = nil
+    latestOutputTelemetry = .unknown
+    latestOutputTelemetryGeneration = 0
     availableInputDevices = []
     snapshotFreshness = .missing
     if let monitor = deviceMonitor {
@@ -161,6 +185,8 @@ final class AudioDeviceList {
   /// schedules a fresh snapshot read (#4934).
   func reconcileAfterSystemWake() {
     refreshGeneration &+= 1
+    latestOutputTelemetry = .unknown
+    latestOutputTelemetryGeneration = 0
     snapshotFreshness = latestSnapshot == nil ? .missing : .stale
     if completedRegistrationEpoch < requiredRegistrationEpoch, let monitor = deviceMonitor {
       monitor.retryMissingListeners()
@@ -175,7 +201,61 @@ final class AudioDeviceList {
     // Any read that began before off-main listener registration completed may have missed a device
     // change during the gap: supersede it and take a generation-fenced post-registration read.
     refreshGeneration &+= 1
+    latestOutputTelemetry = .unknown
+    latestOutputTelemetryGeneration = 0
     requestRefresh()
+  }
+
+  private func requestOutputTelemetryRefresh(generation: UInt64) {
+    if outputInFlight {
+      outputPendingRefresh = true
+      return
+    }
+    outputInFlight = true
+    outputPendingRefresh = false
+    let outputLane = outputTelemetryLane
+    let readOutput = readOutputTelemetry
+    Task { [weak self] in
+      let outcome = await outputLane.bounded("output_telemetry", readOutput)
+      self?.finishOutputTelemetry(outcome, generation: generation)
+    }
+  }
+
+  private func finishOutputTelemetry(
+    _ outcome: CoreAudioQueryLane.Outcome<AudioDeviceSnapshotReader.OutputTelemetry>,
+    generation: UInt64
+  ) {
+    outputInFlight = false
+    if generation == refreshGeneration {
+      switch outcome {
+      case .value(let telemetry):
+        latestOutputTelemetry = telemetry
+        latestOutputTelemetryGeneration = generation
+        if let existing = latestSnapshot,
+          existing.defaultOutputDeviceID != telemetry.defaultOutputDeviceID
+            || existing.defaultOutputDeviceTransport != telemetry.defaultOutputDeviceTransport
+        {
+          latestSnapshot = existing.withOutputTelemetry(telemetry)
+          if snapshotFreshness == .current {
+            onSnapshotApplied?()
+          }
+        }
+      case .timedOut, .busy:
+        // Output telemetry is best-effort: never mark input inventory stale or touch input `lane`.
+        outputPendingRefresh = true
+      }
+    }
+    guard outputPendingRefresh, !outputAwaitingLane else { return }
+    outputAwaitingLane = true
+    outputTelemetryLane.whenAvailable { [weak self] in
+      Task { @MainActor in self?.outputLaneBecameAvailable() }
+    }
+  }
+
+  private func outputLaneBecameAvailable() {
+    outputAwaitingLane = false
+    guard outputPendingRefresh, !outputInFlight else { return }
+    requestOutputTelemetryRefresh(generation: refreshGeneration)
   }
 
   private func finish(
@@ -194,7 +274,11 @@ final class AudioDeviceList {
         // A list-read failure proves nothing: keep the previous display facts and mark stale.
         if snapshot.listReadSucceeded {
           let listenersReady = completedRegistrationEpoch >= requiredRegistrationEpoch
-          apply(snapshot, displayOnly: pendingRefresh || !listenersReady)
+          let merged =
+            latestOutputTelemetryGeneration == generation
+            ? snapshot.withOutputTelemetry(latestOutputTelemetry)
+            : snapshot
+          apply(merged, displayOnly: pendingRefresh || !listenersReady)
           result = .applied
         } else {
           snapshotFreshness = latestSnapshot == nil ? .missing : .stale

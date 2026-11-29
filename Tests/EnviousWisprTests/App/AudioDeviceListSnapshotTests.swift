@@ -185,6 +185,8 @@ struct AudioDeviceListSnapshotTests {
       let reader = reader
       list = AudioDeviceList(
         lane: lane, choices: MicrophoneChoiceOwner(lane: lane), read: { reader.read() },
+        outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.output"),
+        readOutputTelemetry: { .unknown },
         startReading: false)
       let events = events
       let reconciled = reconciled
@@ -488,6 +490,8 @@ struct AudioDeviceListSnapshotTests {
         events.send("read-\(dev.uid ?? "")")
         return Self.snapshot([dev])
       },
+      outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.gap.output"),
+      readOutputTelemetry: { .unknown },
       startReading: true,
       monitorFactory: { onDevicesChanged, onListenersRegistered in
         AudioDeviceMonitor(
@@ -558,7 +562,10 @@ struct AudioDeviceListSnapshotTests {
     let reconciled = OSAllocatedUnfairLock(initialState: [[String]]())
     let list = AudioDeviceList(
       lane: lane, choices: MicrophoneChoiceOwner(lane: lane),
-      read: { Self.snapshot([currentDevice.withLock { $0 }]) }, startReading: true,
+      read: { Self.snapshot([currentDevice.withLock { $0 }]) },
+      outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.failed-add.output"),
+      readOutputTelemetry: { .unknown },
+      startReading: true,
       monitorFactory: { onDevicesChanged, onListenersRegistered in
         AudioDeviceMonitor(
           listenerQueue: listenerQueue, native: native, retryDelays: [.milliseconds(250)],
@@ -617,5 +624,52 @@ struct AudioDeviceListSnapshotTests {
     #expect(await events.next("reconciled", occurrence: 2))
     #expect(list.snapshotState.freshness == .current && list.availableInputDevices.map(\.uid) == ["wake-recovered-mic"])
     #expect(removedSelectors.withLock { $0 }.count == 3)
+  }
+
+  @Test("Hung output telemetry publishes current input inventory as unknown output and leaves the input lane free")
+  func hungOutputTelemetryLeavesInputInventoryAndChoiceLaneUnblocked() async {
+    let events = Events()
+    let outputDeadlines = ManualDeadlines(events: events)
+    let inputLane = CoreAudioQueryLane(label: "test.device-list.input-isolated")
+    let outputLane = CoreAudioQueryLane(
+      label: "test.device-list.output-hung",
+      scheduleDeadline: { outputDeadlines.schedule($0, $1) },
+      now: { ContinuousClock.now })
+    let outputGate = DispatchSemaphore(value: 0)
+    defer { outputGate.signal() }
+    let outputCall = OSAllocatedUnfairLock(initialState: 0)
+    let list = AudioDeviceList(
+      lane: inputLane, choices: MicrophoneChoiceOwner(lane: inputLane),
+      read: { Self.snapshot([Self.device(1, "usb-1")]) },
+      outputTelemetryLane: outputLane,
+      readOutputTelemetry: {
+        let n = outputCall.withLock { c -> Int in
+          c += 1
+          return c
+        }
+        events.send("output-read-\(n)")
+        if n == 1 { _ = outputGate.wait(timeout: .now() + 10) }
+        return .init(defaultOutputDeviceID: 4, defaultOutputDeviceTransport: kAudioDeviceTransportTypeBluetooth)
+      },
+      startReading: false)
+    list.onReadFinished = { events.send("finished-\($0)") }
+    list.onSnapshotApplied = { events.send("applied") }
+    list.requestRefresh()
+    #expect(await events.next("finished-applied"))
+    #expect(await events.next("output-read-1"))
+    #expect(await events.next("deadline-registered"))
+    outputDeadlines.fireAll()
+    #expect(list.snapshotState.freshness == .current)
+    #expect(list.availableInputDevices.map(\.uid) == ["usb-1"])
+    #expect(list.snapshot?.defaultOutputBluetoothState == .unknown)
+    let choiceOutcome = await inputLane.bounded("choice_validation") { true }
+    guard case .value(true) = choiceOutcome else {
+      Issue.record("expected input lane to stay unblocked while output telemetry is hung")
+      return
+    }
+    outputGate.signal()
+    #expect(await events.next("output-read-2"))
+    #expect(await events.next("applied", occurrence: 2))
+    #expect(list.snapshot?.defaultOutputBluetoothState == .bluetooth)
   }
 }

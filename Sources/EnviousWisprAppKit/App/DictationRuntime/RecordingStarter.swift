@@ -471,7 +471,16 @@ final class RecordingStarter {
       case .granted(let token):
         unmintedEngineToken = token
       case .refused(by: .meeting):
+        // #4934: preserve lifecycle generation across `waitForTurn()` so sleep, lock, wake, or
+        // CoreAudio restart while waiting for a meeting releases the granted token unused instead
+        // of starting a recording without a new press.
+        let queuedLifecycleGeneration = audioCapture.audioLifecycleGeneration
         guard let admission = await pendingRequests.waitForTurn() else {
+          return .noRecording
+        }
+        if audioCapture.audioLifecycleGeneration != queuedLifecycleGeneration {
+          pendingRequests.finishStarting(admission.ticket, minted: false)
+          engineAdmission.release(admission.token)
           return .noRecording
         }
         return await start(preAdmitted: admission)
@@ -838,7 +847,13 @@ final class RecordingStarter {
         case .granted(let token):
           claimedEngineToken = token
         case .refused(by: .meeting):
+          let queuedLifecycleGeneration = audioCapture.audioLifecycleGeneration
           guard let admission = await pendingRequests.waitForTurn() else { return }
+          if audioCapture.audioLifecycleGeneration != queuedLifecycleGeneration {
+            pendingRequests.finishStarting(admission.ticket, minted: false)
+            engineAdmission.release(admission.token)
+            return
+          }
           await toggle(source: source, preAdmitted: admission)
           return
         case .refused(let holder):

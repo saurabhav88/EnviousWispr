@@ -1948,6 +1948,35 @@ final class TurnClock {
       #expect(fx.kernelDriver.state == .idle && fx.engineLease.isBusy == false)
     }
 
+    @Test(
+      "PTT and Toggle cancel cleanly and release the engine token unused if audio lifecycle resets during waitForTurn()",
+      arguments: [false, true])
+    func startOrToggleCancelsWhenAudioLifecycleResetsDuringWaitForTurn(useToggle: Bool) async {
+      let manager = AudioCaptureManager()
+      let source = KernelMicrophoneStartBudgetTests.LifecycleStubSource()
+      manager.installSourceFactoryForTesting { _ in source }
+      let fx = Self.makeFixture(audioOverride: manager)
+      fx.asr.activeBackendType = .parakeet
+      fx.asr.isModelLoaded = true
+      guard
+        let parked = await Self.parkPress(fx, {
+          if useToggle {
+            await fx.starter.toggle(source: .toolbar)
+          } else {
+            _ = await fx.starter.start()
+          }
+        })
+      else {
+        Issue.record("could not park press behind meeting")
+        return
+      }
+      manager.tearDownWarmEngineForSystemSleep()
+      let released = fx.engineLease.release(parked.meeting)
+      #expect(released)
+      await parked.task.value
+      #expect(source.prepareCount == 0 && fx.kernelDriver.state == .idle && fx.engineLease.isBusy == false)
+    }
+
     @Test("a later press gets its own fresh deadline")
     func laterPressGetsAFreshDeadline() async {
       let fx = Self.makeFixture()

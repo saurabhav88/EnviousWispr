@@ -980,6 +980,24 @@ package struct AudioDeviceSnapshot: Sendable, Equatable {
   private static func isBluetooth(_ raw: UInt32?) -> Bool {
     raw == kAudioDeviceTransportTypeBluetooth || raw == kAudioDeviceTransportTypeBluetoothLE
   }
+
+  /// Returns a copy with output-only telemetry fields populated from the dedicated output-telemetry
+  /// lane, leaving all input inventory and auto-resolution fields intact (#4934).
+  package func withOutputTelemetry(_ telemetry: AudioDeviceSnapshotReader.OutputTelemetry)
+    -> AudioDeviceSnapshot
+  {
+    AudioDeviceSnapshot(
+      listReadSucceeded: listReadSucceeded,
+      devices: devices,
+      channelsComplete: channelsComplete,
+      identitiesComplete: identitiesComplete,
+      resolvedAutoDeviceID: resolvedAutoDeviceID,
+      defaultDeviceID: defaultDeviceID,
+      defaultDeviceTransport: defaultDeviceTransport,
+      defaultInputDeviceUID: defaultInputDeviceUID,
+      defaultOutputDeviceID: telemetry.defaultOutputDeviceID,
+      defaultOutputDeviceTransport: telemetry.defaultOutputDeviceTransport)
+  }
 }
 
 /// Builds an `AudioDeviceSnapshot` from ONE pass of Core Audio reads (#4021).
@@ -989,7 +1007,52 @@ package struct AudioDeviceSnapshot: Sendable, Equatable {
 /// channel counts, nil-preserving UIDs and transports together. The resolver runs once over
 /// facts frozen here, so it never re-reads the device list, the default or a transport.
 package enum AudioDeviceSnapshotReader {
-  /// The Core Audio property reads, injectable so tests touch no real hardware.
+  /// Output-only telemetry facts read off a dedicated `CoreAudioQueryLane` so a stalled output
+  /// query never blocks input-device inventory or `MicrophoneChoiceValidation` (#4934).
+  package struct OutputTelemetry: Sendable, Equatable {
+    package let defaultOutputDeviceID: AudioDeviceID?
+    package let defaultOutputDeviceTransport: UInt32?
+
+    package init(
+      defaultOutputDeviceID: AudioDeviceID? = nil,
+      defaultOutputDeviceTransport: UInt32? = nil
+    ) {
+      self.defaultOutputDeviceID = defaultOutputDeviceID
+      self.defaultOutputDeviceTransport = defaultOutputDeviceTransport
+    }
+
+    package static let unknown = OutputTelemetry()
+  }
+
+  /// Core Audio reads for output-only telemetry, injectable so tests touch no real hardware.
+  package struct OutputPropertyReads: Sendable {
+    package var defaultOutputDeviceID: @Sendable () -> AudioDeviceID?
+    package var transport: @Sendable (AudioDeviceID) -> UInt32?
+
+    package init(
+      defaultOutputDeviceID: @escaping @Sendable () -> AudioDeviceID?,
+      transport: @escaping @Sendable (AudioDeviceID) -> UInt32?
+    ) {
+      self.defaultOutputDeviceID = defaultOutputDeviceID
+      self.transport = transport
+    }
+
+    package static let live = AudioDeviceEnumerator.liveOutputTelemetryReads
+  }
+
+  /// Blocking Core Audio read of default output ID + transport ONLY; run strictly on a dedicated
+  /// output-telemetry `CoreAudioQueryLane`, never on the input-selection lane (#4934).
+  package static func readOutputTelemetry(
+    _ reads: OutputPropertyReads = .live
+  ) -> OutputTelemetry {
+    let defaultOutputID = reads.defaultOutputDeviceID()
+    let defaultOutputTransport = defaultOutputID.flatMap { reads.transport($0) }
+    return OutputTelemetry(
+      defaultOutputDeviceID: defaultOutputID,
+      defaultOutputDeviceTransport: defaultOutputTransport)
+  }
+
+  /// The Core Audio input property reads, injectable so tests touch no real hardware.
   package struct PropertyReads: Sendable {
     package var systemDeviceIDs: @Sendable () -> [AudioDeviceID]?
     package var inputChannelCount: @Sendable (AudioDeviceID) -> Int?
@@ -997,7 +1060,6 @@ package enum AudioDeviceSnapshotReader {
     package var uid: @Sendable (AudioDeviceID) -> String?
     package var transport: @Sendable (AudioDeviceID) -> UInt32?
     package var defaultInputDeviceID: @Sendable () -> AudioDeviceID?
-    package var defaultOutputDeviceID: @Sendable () -> AudioDeviceID?
 
     package init(
       systemDeviceIDs: @escaping @Sendable () -> [AudioDeviceID]?,
@@ -1005,8 +1067,7 @@ package enum AudioDeviceSnapshotReader {
       name: @escaping @Sendable (AudioDeviceID) -> String?,
       uid: @escaping @Sendable (AudioDeviceID) -> String?,
       transport: @escaping @Sendable (AudioDeviceID) -> UInt32?,
-      defaultInputDeviceID: @escaping @Sendable () -> AudioDeviceID?,
-      defaultOutputDeviceID: @escaping @Sendable () -> AudioDeviceID? = { nil }
+      defaultInputDeviceID: @escaping @Sendable () -> AudioDeviceID?
     ) {
       self.systemDeviceIDs = systemDeviceIDs
       self.inputChannelCount = inputChannelCount
@@ -1014,19 +1075,18 @@ package enum AudioDeviceSnapshotReader {
       self.uid = uid
       self.transport = transport
       self.defaultInputDeviceID = defaultInputDeviceID
-      self.defaultOutputDeviceID = defaultOutputDeviceID
     }
 
     package static let live = AudioDeviceEnumerator.liveSnapshotReads
   }
 
-  /// Blocking Core Audio reads: call only on `CoreAudioQueryLane`, never on the main actor.
+  /// Blocking Core Audio input-only reads: call only on the input `CoreAudioQueryLane`, never on
+  /// the main actor. Output telemetry is read separately on its own lane (#4934).
   package static func read(_ reads: PropertyReads = .live) -> AudioDeviceSnapshot {
     let defaultID = reads.defaultInputDeviceID()
-    let defaultOutputID = reads.defaultOutputDeviceID()
 
     // Memoize every transport and UID read with present keys even when nil (`updateValue`),
-    // so a shared input/output ID or unreadable default is never re-read in one pass (#4934).
+    // so an unreadable default input is never re-read in one pass (#4934).
     var transportMemo: [AudioDeviceID: UInt32?] = [:]
     var uidMemo: [AudioDeviceID: String?] = [:]
     func readTransportOnce(_ id: AudioDeviceID) -> UInt32? {
@@ -1045,15 +1105,13 @@ package enum AudioDeviceSnapshotReader {
     guard let ids = reads.systemDeviceIDs() else {
       let defaultTransport = defaultID.flatMap { readTransportOnce($0) }
       let defaultInputUID = defaultID.flatMap { readUIDOnce($0) }
-      let defaultOutputTransport = defaultOutputID.flatMap { readTransportOnce($0) }
       return AudioDeviceSnapshot(
         listReadSucceeded: false, devices: [], channelsComplete: false, identitiesComplete: false,
         resolvedAutoDeviceID: resolveAuto(
           defaultID: defaultID, defaultTransport: defaultTransport, inventory: .readFailed,
           transports: transportMemo.compactMapValues { $0 }),
         defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport,
-        defaultInputDeviceUID: defaultInputUID, defaultOutputDeviceID: defaultOutputID,
-        defaultOutputDeviceTransport: defaultOutputTransport)
+        defaultInputDeviceUID: defaultInputUID)
     }
 
     var devices: [AudioDeviceSnapshot.Device] = []
@@ -1076,11 +1134,10 @@ package enum AudioDeviceSnapshotReader {
           rawTransport: rawTransport))
     }
 
-    // The default input or output may not be a listed input (or its read may have been skipped):
+    // The default input may not be a listed input (or its read may have been skipped):
     // reuse memoized reads or read once here so no hidden re-reads occur.
     let defaultTransport = defaultID.flatMap { readTransportOnce($0) }
     let defaultInputUID = defaultID.flatMap { readUIDOnce($0) }
-    let defaultOutputTransport = defaultOutputID.flatMap { readTransportOnce($0) }
 
     // Capture resolution keys candidates by UID with the same `?? ""` as `inputDeviceSnapshot()`.
     let candidates = devices.map {
@@ -1094,8 +1151,7 @@ package enum AudioDeviceSnapshotReader {
         inventory: .success(candidates: candidates, complete: channelsComplete),
         transports: transportMemo.compactMapValues { $0 }),
       defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport,
-      defaultInputDeviceUID: defaultInputUID, defaultOutputDeviceID: defaultOutputID,
-      defaultOutputDeviceTransport: defaultOutputTransport)
+      defaultInputDeviceUID: defaultInputUID)
   }
 
   /// One `InputDeviceResolver` pass for Auto over frozen inputs only: the resolver stays the
@@ -1114,15 +1170,20 @@ package enum AudioDeviceSnapshotReader {
 }
 
 extension AudioDeviceEnumerator {
-  /// Live reads for `AudioDeviceSnapshotReader`, built from this enumerator's existing single
-  /// owners of each property read (declared here so it can reach the private helpers).
+  /// Live input reads for `AudioDeviceSnapshotReader`, built from this enumerator's existing
+  /// single owners of each property read (declared here so it can reach the private helpers).
   static let liveSnapshotReads = AudioDeviceSnapshotReader.PropertyReads(
     systemDeviceIDs: { systemDeviceIDs() },
     inputChannelCount: { inputChannelCountRaw(for: $0) },
     name: { stringProperty(for: $0, selector: kAudioDevicePropertyDeviceNameCFString) },
     uid: { stringProperty(for: $0, selector: kAudioDevicePropertyDeviceUID) },
     transport: { transportTypeRaw(for: $0) },
-    defaultInputDeviceID: { defaultInputDeviceID() },
-    defaultOutputDeviceID: { defaultOutputDeviceID() }
+    defaultInputDeviceID: { defaultInputDeviceID() }
+  )
+
+  /// Live output-only telemetry reads for the dedicated output-telemetry lane (#4934).
+  static let liveOutputTelemetryReads = AudioDeviceSnapshotReader.OutputPropertyReads(
+    defaultOutputDeviceID: { defaultOutputDeviceID() },
+    transport: { transportTypeRaw(for: $0) }
   )
 }
