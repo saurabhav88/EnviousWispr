@@ -469,6 +469,9 @@ package final class AudioUnitLane: Sendable {
 
   // MARK: - Caller operations
 
+  /// The lane's current monotonic instant (injectable in tests so deadline-bounded reads stay deterministic).
+  package func currentNow() -> ContinuousClock.Instant { now() }
+
   /// A pure read on `queue`. Consumes 0 unit slots; a late value is dropped.
   package func run<Value: Sendable>(
     _ name: String, deadline: ContinuousClock.Instant? = nil, attempt: Attempt? = nil,

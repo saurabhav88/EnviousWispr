@@ -558,6 +558,11 @@ final class HALDeviceInputSource: AudioInputSource {
     /// #4934 test oracle: fired on `@MainActor` after `handleIOStoppedAbnormally` completes
     /// (whether ignored for stale generation, rebuilt idle, or torn down + interrupted live).
     var abnormalStopHandledObserverForTesting: (@MainActor () -> Void)?
+    /// #4934 test seam: deterministically triggers the no-buffer stall watchdog for the active session.
+    func fireCaptureStallWatchdogForTesting() {
+      captureStallWatchdogFired(
+        armedSession: captureGeneration, armedAtNs: DispatchTime.now().uptimeNanoseconds)
+    }
     var liveGenerationForTesting: UInt64? { liveResources?.generation }
   #endif
   /// #1434: set (MainActor) when a format-change notification fired while
@@ -908,6 +913,10 @@ final class HALDeviceInputSource: AudioInputSource {
   private func captureStallWatchdogFired(armedSession: UInt64, armedAtNs: UInt64) {
     guard captureGeneration == armedSession else { return }
     guard isCapturing else { return }
+    // #4934: once CoreAudio has latched an abnormal I/O stop on this unit, let the interruption
+    // classifier own the exit (`.deviceRemoved` / `.engineLost`) instead of committing a `.noBuffers`
+    // stall that skips interruption salvage of usable pre-roll.
+    guard !(liveResources?.abnormalStopLatch.isSet() ?? false) else { return }
     guard !(renderContext?.liveness.wasReceived() ?? false) else { return }
 
     let ctx = CaptureStallContext(
@@ -1340,6 +1349,10 @@ final class HALDeviceInputSource: AudioInputSource {
       deviceID: deviceID, generation: generation, abnormalStop: false, reportVanishObserver: true)
   }
 
+  /// #4934: Maximum budget for a live interruption's `device_liveness` lane check (shorter than
+  /// the 800 ms no-buffer watchdog so a stuck driver falls back to `.engineLost` promptly).
+  static let liveInterruptionLivenessBudget: Duration = .milliseconds(500)
+
   /// #4934: Single bounded interruption classifier shared by `DeviceIsAlive` and
   /// `IOStoppedAbnormally` on live capture. Deduplicates per unit `generation` so concurrent
   /// unplug + abnormal-stop callbacks share ONE bounded `device_liveness` lane read, preserve
@@ -1369,6 +1382,7 @@ final class HALDeviceInputSource: AudioInputSource {
     abnormalStopObservedForCheck = abnormalStop
     pendingLivenessRecheckForCheck = false
     let session = captureGeneration
+    let checkStart = lane.currentNow()
     defer {
       if interruptionCheckGeneration == generation {
         interruptionCheckGeneration = nil
@@ -1379,9 +1393,16 @@ final class HALDeviceInputSource: AudioInputSource {
     var rechecksRemaining = 1
     while true {
       pendingLivenessRecheckForCheck = false
-      // #4601 §3.5: the liveness read runs on the lane; a timed-out or refused read is
-      // `.unverified` (#1408: only a verified removal earns `.deviceRemoved`).
-      let read = await lane.run("device_liveness") { [livenessReader] in livenessReader(deviceID) }
+      // #4601 §3.5 / #4934: bound the liveness read on the lane with a short absolute deadline
+      // (shared across any abnormal-stop recheck so a stuck driver falls back to `.engineLost`
+      // within 500 ms; plain `DeviceIsAlive` rechecks get a fresh 500 ms per notification).
+      let readDeadline =
+        abnormalStopObservedForCheck
+        ? (checkStart + Self.liveInterruptionLivenessBudget)
+        : (lane.currentNow() + Self.liveInterruptionLivenessBudget)
+      let read = await lane.run("device_liveness", deadline: readDeadline) { [livenessReader] in
+        livenessReader(deviceID)
+      }
       let liveness: DeviceLiveness =
         if case .value(let answer) = read { answer } else { .unverified }
       let sawAbnormalStop =

@@ -71,6 +71,9 @@ final class AudioDeviceList {
   static let defaultListReadRetryDelays: [Duration] = [
     .milliseconds(250), .milliseconds(500), .seconds(1), .seconds(2), .seconds(4),
   ]
+  /// Minimum interval between refresh-triggered retries of incomplete CoreAudio listener
+  /// registrations after the monitor's initial bounded retry schedule is exhausted (#4934).
+  static let missingListenerRetryInterval: Duration = .seconds(5)
 
   @ObservationIgnored private let read: @Sendable () -> AudioDeviceSnapshot
   /// Dedicated lane for output-only telemetry (`defaultOutputDeviceID` + transport) so a stalled
@@ -81,6 +84,8 @@ final class AudioDeviceList {
   @ObservationIgnored private let listReadRetryDelays: [Duration]
   @ObservationIgnored
   private let scheduleListReadRetry: @MainActor (Duration, @escaping @MainActor () -> Void) -> Void
+  @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
+  @ObservationIgnored private var lastMissingListenerRetryAt: ContinuousClock.Instant?
   @ObservationIgnored private var deviceMonitor: AudioDeviceMonitor?
   /// One read in flight at a time; requests during it coalesce into one pending refresh.
   @ObservationIgnored private var inFlight = false
@@ -130,6 +135,7 @@ final class AudioDeviceList {
     },
     listReadRetryDelays: [Duration] = AudioDeviceList.defaultListReadRetryDelays,
     scheduleListReadRetry: (@MainActor (Duration, @escaping @MainActor () -> Void) -> Void)? = nil,
+    now: @escaping @MainActor () -> ContinuousClock.Instant = { .now },
     startReading: Bool = true,
     monitorFactory: (
       (
@@ -146,6 +152,7 @@ final class AudioDeviceList {
     self.outputTelemetryLane = outputTelemetryLane
     self.readOutputTelemetry = readOutputTelemetry
     self.listReadRetryDelays = listReadRetryDelays
+    self.now = now
     self.scheduleListReadRetry =
       scheduleListReadRetry
       ?? { delay, work in
@@ -232,6 +239,7 @@ final class AudioDeviceList {
     availableInputDevices = []
     snapshotFreshness = .missing
     if let monitor = deviceMonitor {
+      lastMissingListenerRetryAt = nil
       let epoch = monitor.reRegisterListeners()
       if epoch > requiredRegistrationEpoch {
         requiredRegistrationEpoch = epoch
@@ -253,15 +261,35 @@ final class AudioDeviceList {
       || completedOutputRegistrationEpoch < requiredRegistrationEpoch),
       let monitor = deviceMonitor
     {
+      lastMissingListenerRetryAt = now()
       monitor.retryMissingListeners()
     }
     requestRefresh()
+  }
+
+  /// #4934: Rate-limited same-epoch retry of ONLY missing CoreAudio listeners when CoreAudio
+  /// recovers after initial bounded retries were exhausted (keeping working listeners installed).
+  private func retryMissingListenersIfDue() {
+    guard
+      completedRegistrationEpoch < requiredRegistrationEpoch
+        || completedOutputRegistrationEpoch < requiredRegistrationEpoch,
+      let monitor = deviceMonitor
+    else { return }
+    let current = now()
+    if let last = lastMissingListenerRetryAt,
+      current - last < Self.missingListenerRetryInterval
+    {
+      return
+    }
+    lastMissingListenerRetryAt = current
+    monitor.retryMissingListeners()
   }
 
   private func listenerRegistrationCompleted(epoch: UInt64) {
     guard epoch > completedRegistrationEpoch else { return }
     completedRegistrationEpoch = epoch
     guard completedRegistrationEpoch >= requiredRegistrationEpoch else { return }
+    if outputListenerReady { lastMissingListenerRetryAt = nil }
     // Any input read that began before off-main input listener registration completed may have
     // missed a device change during the gap: supersede it and take a post-registration read.
     refreshGeneration &+= 1
@@ -388,6 +416,7 @@ final class AudioDeviceList {
           listReadRetryAttempt = 0
           listReadRetryGeneration &+= 1
           let listenersReady = completedRegistrationEpoch >= requiredRegistrationEpoch
+          if !listenersReady { retryMissingListenersIfDue() }
           let merged =
             outputListenerReady && latestOutputTelemetryEpoch == outputTelemetryEpoch
             ? snapshot.withOutputTelemetry(latestOutputTelemetry)

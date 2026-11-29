@@ -490,46 +490,38 @@
     @Test("post-commit IOStoppedAbnormally tears down live capture before interrupting, and rebuilds idle")
     func postCommitIOStoppedAbnormallyHandlesLiveAndIdle() async throws {
       let timers = Timers()
-      // Idle warm unit: stale generation ignored, current generation rebuilds silently with 0 interruptions.
       let (idleSource, idleLane, idleNatives) = try await committedSourceCounting(timers)
       var idleInterrupted = false
       idleSource.onInterrupted = { _ in idleInterrupted = true }
       let idleGen = try #require(idleSource.liveGenerationForTesting)
-      let staleHandled = Signal()
+      let (staleHandled, currentHandled) = (Signal(), Signal())
       idleSource.abnormalStopHandledObserverForTesting = { staleHandled.fire() }
       idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen + 99)
-      #expect(await staleHandled.wait(), "stale abnormal-stop callback must finish handling")
-      #expect(idleSource.liveGenerationForTesting == idleGen, "stale generation is ignored")
-      let currentHandled = Signal()
+      #expect(await staleHandled.wait() && idleSource.liveGenerationForTesting == idleGen)
       idleSource.abnormalStopHandledObserverForTesting = { currentHandled.fire() }
       idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen)
-      #expect(await currentHandled.wait(), "current abnormal-stop callback must finish handling")
-      #expect(await idleLane.drainForTesting())
-      #expect(idleInterrupted == false)
-      #expect(idleSource.liveGenerationForTesting == nil)
-      #expect(idleNatives.disposals == 1)
+      #expect(await currentHandled.wait())
+      #expect(
+        await idleLane.drainForTesting() && !idleInterrupted
+          && idleSource.liveGenerationForTesting == nil && idleNatives.disposals == 1)
 
-      // Live capture on an alive device: tears down BEFORE firing onInterrupted(.engineLost).
       let (liveSource, liveLane, liveNatives) = try await committedSourceCounting(timers)
       liveSource.livenessReader = { _ in .alive }
       _ = try await liveSource.startCapture()
-      var observedCause: EngineInterruptionCause?
-      var liveGenDuringCallback: UInt64?
+      var (observedCause, liveGenDuringCallback): (EngineInterruptionCause?, UInt64?) = (nil, nil)
       let interruptedSignal = Signal()
       liveSource.onInterrupted = { cause in
         observedCause = cause
         liveGenDuringCallback = liveSource.liveGenerationForTesting
         interruptedSignal.fire()
       }
-      let liveGen = try #require(liveSource.liveGenerationForTesting)
-      liveSource.deliverIOStoppedAbnormallyForTesting(generation: liveGen)
+      liveSource.deliverIOStoppedAbnormallyForTesting(
+        generation: try #require(liveSource.liveGenerationForTesting))
       #expect(await interruptedSignal.wait())
-      #expect(observedCause == .engineLost)
-      #expect(liveGenDuringCallback == nil, "teardownUnit must run BEFORE onInterrupted")
-      #expect(await liveLane.drainForTesting())
-      #expect(liveNatives.disposals == 1)
+      #expect(
+        await liveLane.drainForTesting() && observedCause == .engineLost
+          && liveGenDuringCallback == nil && liveNatives.disposals == 1)
 
-      // Simultaneous unplug + abnormal stop: preserves verified `.deviceRemoved` with 1 interruption.
       let (unplugSource, unplugLane, unplugNatives) = try await committedSourceCounting(timers)
       let (livenessEntered, livenessGate, abnormalMerged, unplugInterrupted) = (
         Signal(), Gate(), Signal(), Signal()
@@ -555,11 +547,10 @@
       #expect(unplugCauses.isEmpty && unplugSource.liveGenerationForTesting == unplugGen)
       livenessGate.open()
       #expect(await unplugInterrupted.wait())
-      #expect(await unplugLane.drainForTesting())
-      #expect(unplugCauses == [.deviceRemoved] && unplugNatives.disposals == 1)
+      #expect(
+        await unplugLane.drainForTesting() && unplugCauses == [.deviceRemoved]
+          && unplugNatives.disposals == 1)
 
-      // Second DeviceIsAlive during an `.alive` read triggers one recheck and emits `.deviceRemoved`,
-      // even when IOStoppedAbnormally also overlapped during the first read.
       for withAbnormalStop in [false, true] {
         let (recheckSrc, recheckLane, recheckNatives) = try await committedSourceCounting(timers)
         let (r1Entered, r1Gate, coalesced, abMerged, recheckDone) = (
@@ -598,11 +589,48 @@
         }
         r1Gate.open()
         #expect(await recheckDone.wait())
-        #expect(await recheckLane.drainForTesting())
         #expect(
-          recheckCauses == [.deviceRemoved] && reads.withLock { $0 } == 2
-            && recheckNatives.disposals == 1)
+          await recheckLane.drainForTesting() && recheckCauses == [.deviceRemoved]
+            && reads.withLock { $0 } == 2 && recheckNatives.disposals == 1)
       }
+      let (slowTimers, slowGate, slowEntered, slowDone) = (Timers(), Gate(), Signal(), Signal())
+      defer { slowGate.open() }
+      let slowLane = AudioUnitLane(
+        label: "test.hal.abnormal-stop.slow", schedule: { slowTimers.schedule($0, $1) },
+        now: { AudioUnitLaneTests.base })
+      let (slowSrc, slowNatives) = (HALDeviceInputSource(), Natives())
+      let latchBox = OSAllocatedUnfairLock<HALAbnormalStopLatch?>(initialState: nil)
+      slowSrc.lane = slowLane
+      slowSrc.startDeadline = AudioUnitLaneTests.base + .seconds(5)
+      slowSrc.openWorkForTesting = { _ in
+        let res = HALPrepareLifecycleTests.opened(slowNatives)
+        if case .opened(let opened) = res { latchBox.withLock { $0 = opened.resources.abnormalStopLatch } }
+        return res
+      }
+      _ = try await slowSrc.prepare()
+      slowSrc.livenessReader = { _ in
+        slowEntered.fire()
+        slowGate.block()
+        return .alive
+      }
+      var (stallFired, slowCause) = (false, Optional<EngineInterruptionCause>.none)
+      slowSrc.onCaptureStalled = { _ in stallFired = true }
+      slowSrc.onInterrupted = {
+        slowCause = $0
+        slowDone.fire()
+      }
+      _ = try await slowSrc.startCapture()
+      let slowGen = try #require(slowSrc.liveGenerationForTesting)
+      latchBox.withLock { $0 }?.set()
+      slowSrc.deliverIOStoppedAbnormallyForTesting(generation: slowGen)
+      try #require(await slowEntered.wait())
+      slowSrc.fireCaptureStallWatchdogForTesting()
+      #expect(!stallFired)
+      try #require(await slowTimers.scheduled(HALDeviceInputSource.liveInterruptionLivenessBudget))
+      slowTimers.fire(HALDeviceInputSource.liveInterruptionLivenessBudget)
+      try #require(await slowDone.wait())
+      slowGate.open()
+      #expect(await slowLane.drainForTesting() && slowCause == .engineLost && slowNatives.disposals == 1)
     }
 
     @Test("both orders of abandonPendingAttempt vs disposeLate retire once with zero leaked slots")
