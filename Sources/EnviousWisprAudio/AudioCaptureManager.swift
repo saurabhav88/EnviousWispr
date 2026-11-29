@@ -550,11 +550,14 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       throw error
     }
     if resolved.reusedWarm {
+      let returnedUnitGen = (source as? HALDeviceInputSource)?.liveGeneration
       guard let expected = warmIdentityBeforePrepare, preparedCaptureIdentity == expected else {
         throw CancellationError()
       }
       if activeSource === source, audioLifecycleGeneration != expected.lifecycleGeneration {
-        (source as? HALDeviceInputSource)?.retireIfMatching(unitGeneration: expected.unitGeneration)
+        // #4934: retire the ACTUAL unit `prepare()` returned (which may be a newly cold-opened
+        // replacement if the warm unit died between `resolveSource` and `prepare()`).
+        (source as? HALDeviceInputSource)?.retireIfMatching(unitGeneration: returnedUnitGen)
         preparedCaptureIdentity = nil
         activeSource = nil
         clearCaptureSessionSource(ifMatching: source)
@@ -565,6 +568,13 @@ public final class AudioCaptureManager: AudioCaptureInterface {
         captureSessionCounter == expected.captureSessionID
       else {
         throw CancellationError()
+      }
+      if returnedUnitGen != expected.unitGeneration {
+        preparedCaptureIdentity = PreparedCaptureIdentity(
+          requestID: expected.requestID,
+          captureSessionID: expected.captureSessionID,
+          lifecycleGeneration: expected.lifecycleGeneration,
+          unitGeneration: returnedUnitGen)
       }
     } else {
       _ = try confirmColdPrepareOwnership(
@@ -764,6 +774,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     if let halSource = source as? HALDeviceInputSource,
       expected.unitGeneration != halSource.liveGeneration
     {
+      // #4934: never drop a live unit unretired if generation diverged unexpectedly.
+      halSource.retireIfMatching(unitGeneration: halSource.liveGeneration)
       preparedCaptureIdentity = nil
       activeSource = nil
       clearCaptureSessionSource(ifMatching: source)
@@ -897,6 +909,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     if let halSource = source as? HALDeviceInputSource,
       expected.unitGeneration != halSource.liveGeneration
     {
+      // #4934: never drop a live unit unretired if generation diverged unexpectedly.
+      halSource.retireIfMatching(unitGeneration: halSource.liveGeneration)
       preparedCaptureIdentity = nil
       activeSource = nil
       clearCaptureSessionSource(ifMatching: source)

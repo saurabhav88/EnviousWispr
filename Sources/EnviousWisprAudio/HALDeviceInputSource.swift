@@ -565,6 +565,11 @@ final class HALDeviceInputSource: AudioInputSource {
   /// Log-and-telemetry only in v1 — never interrupts the recording. Reset
   /// per session in `startCapture()`.
   private var formatDivergenceObserved = false
+  /// #4934: Generation currently undergoing a bounded `device_liveness` interruption check so
+  /// simultaneous `DeviceIsAlive` and `IOStoppedAbnormally` callbacks share ONE lane read and
+  /// preserve verified `.deviceRemoved` without emitting duplicate interruptions.
+  private var interruptionCheckGeneration: UInt64?
+  private var abnormalStopObservedForCheck = false
   /// #1434 test seam: injectable native-rate reader (mirrors this file's other
   /// injected readers). Defaults to the real HAL property query.
   /// #4601: the device-alive read (#1408 three-valued), injectable for tests; run on the lane.
@@ -1264,15 +1269,16 @@ final class HALDeviceInputSource: AudioInputSource {
       ioStoppedAbnormally: { [weak self] deviceID, generation in
         Task { @MainActor [weak self] in
           guard let self else { return }
-          self.handleIOStoppedAbnormally(deviceID: deviceID, generation: generation)
+          await self.handleIOStoppedAbnormally(deviceID: deviceID, generation: generation)
         }
       })
   }
 
   /// #4934: post-commit handler for `kAudioDevicePropertyIOStoppedAbnormally`.
-  /// Live capture runs `teardownUnit()` BEFORE `onInterrupted?(.engineLost)` (matching
-  /// `handleDeviceMayHaveVanished`); idle warm units rebuild immediately on `retireQueue`.
-  private func handleIOStoppedAbnormally(deviceID: AudioDeviceID, generation: UInt64) {
+  /// Live capture routes through the shared bounded `classifyLiveInterruption` path so a
+  /// simultaneous unplug (`DeviceIsAlive` == 0) preserves `.deviceRemoved` while alive/unverified
+  /// devices still tear down and emit `.engineLost`; idle warm units rebuild immediately.
+  private func handleIOStoppedAbnormally(deviceID: AudioDeviceID, generation: UInt64) async {
     defer {
       #if DEBUG
         abnormalStopHandledObserverForTesting?()
@@ -1282,12 +1288,12 @@ final class HALDeviceInputSource: AudioInputSource {
     AudioCaptureManager.btRouteLog(
       "HALDeviceInputSource: device \(deviceID) IO stopped abnormally (capturing=\(isCapturing))"
     )
-    if isCapturing {
-      teardownUnit()
-      onInterrupted?(.engineLost)
-    } else {
+    guard isCapturing else {
       rebuild()
+      return
     }
+    await classifyLiveInterruption(
+      deviceID: deviceID, generation: generation, abnormalStop: true, reportVanishObserver: false)
   }
 
   // MARK: - Private: disconnect handling
@@ -1329,49 +1335,78 @@ final class HALDeviceInputSource: AudioInputSource {
   }
 
   private func handleDeviceMayHaveVanished(deviceID: AudioDeviceID, generation: UInt64) async {
-    guard isCapturing, !isRecovering else { return }
+    await classifyLiveInterruption(
+      deviceID: deviceID, generation: generation, abnormalStop: false, reportVanishObserver: true)
+  }
+
+  /// #4934: Single bounded interruption classifier shared by `DeviceIsAlive` and
+  /// `IOStoppedAbnormally` on live capture. Deduplicates per unit `generation` so concurrent
+  /// unplug + abnormal-stop callbacks share ONE bounded `device_liveness` lane read, preserve
+  /// verified `.deviceRemoved` when CoreAudio confirms removal, fall back to `.engineLost`
+  /// otherwise, and fire `onInterrupted` at most once (always after `teardownUnit()`).
+  private func classifyLiveInterruption(
+    deviceID: AudioDeviceID,
+    generation: UInt64,
+    abnormalStop: Bool,
+    reportVanishObserver: Bool
+  ) async {
+    guard isCapturing, !isRecovering, liveResources?.generation == generation else { return }
+    if interruptionCheckGeneration == generation {
+      if abnormalStop { abnormalStopObservedForCheck = true }
+      #if DEBUG
+        if reportVanishObserver { vanishHandledObserverForTesting?(false) }
+      #endif
+      return
+    }
+    interruptionCheckGeneration = generation
+    abnormalStopObservedForCheck = abnormalStop
     let session = captureGeneration
     // #4601 §3.5: the liveness read runs on the lane; a timed-out or refused read is
     // `.unverified` (#1408: only a verified removal earns `.deviceRemoved`).
     let read = await lane.run("device_liveness") { [livenessReader] in livenessReader(deviceID) }
     let liveness: DeviceLiveness =
       if case .value(let answer) = read { answer } else { .unverified }
+    let sawAbnormalStop =
+      interruptionCheckGeneration == generation && abnormalStopObservedForCheck
+    if interruptionCheckGeneration == generation {
+      interruptionCheckGeneration = nil
+      abnormalStopObservedForCheck = false
+    }
     // Revalidate after the await: a stale result must never tear down a replacement unit or end
-    // a newer take.
-    guard liveResources?.generation == generation, captureGeneration == session, isCapturing,
-      !isRecovering
-    else {
+    // a newer take. If capture deactivated cleanly while an abnormal stop was classifying, still
+    // retire the dead warm unit so the next take never reuses it.
+    guard liveResources?.generation == generation else {
       #if DEBUG
-        vanishHandledObserverForTesting?(false)
+        if reportVanishObserver { vanishHandledObserverForTesting?(false) }
       #endif
       return
     }
-    guard liveness != .alive else {
+    guard captureGeneration == session, isCapturing, !isRecovering else {
+      if sawAbnormalStop, !isCapturing { rebuild() }
       #if DEBUG
-        vanishHandledObserverForTesting?(false)
+        if reportVanishObserver { vanishHandledObserverForTesting?(false) }
+      #endif
+      return
+    }
+    guard liveness != .alive || sawAbnormalStop else {
+      #if DEBUG
+        if reportVanishObserver { vanishHandledObserverForTesting?(false) }
       #endif
       return
     }
 
-    // #1408: `.removed` is Core Audio confirming the device is gone, and earns
-    // the "Microphone disconnected" notice. `.unverified` means the read itself
-    // failed for a reason that says nothing about the device — the capture is
-    // still broken, so tear down and salvage exactly the same way, but report
-    // the honest cause so we never badge a mic that never left.
+    // #1408 / #4934: `.removed` is Core Audio confirming the device is gone, and earns the
+    // "Microphone disconnected" notice even if `IOStoppedAbnormally` also fired on the unplug.
+    // `.unverified` or `.alive` (when abnormal stop fired) still tears down and salvages
+    // identically, reporting the honest `.engineLost` cause.
     let cause: EngineInterruptionCause = liveness == .removed ? .deviceRemoved : .engineLost
     AudioCaptureManager.btRouteLog(
-      "HALDeviceInputSource: device \(deviceID) \(liveness == .removed ? "went away" : "liveness unverified") — interrupting (\(cause.rawValue))"
+      "HALDeviceInputSource: device \(deviceID) \(liveness == .removed ? "went away" : (sawAbnormalStop ? "IO stopped abnormally" : "liveness unverified")) — interrupting (\(cause.rawValue))"
     )
-    // Tear down BEFORE firing onInterrupted (teardown-then-onInterrupted
-    // order). Without this, `isRunning`
-    // still reports true (we never called AudioOutputUnitStop), so the
-    // manager's warm-reuse check would try to resume capture on a HAL unit
-    // bound to a device that no longer exists on the NEXT recording instead
-    // of rebuilding fresh (cloud review P2).
     teardownUnit()
     onInterrupted?(cause)
     #if DEBUG
-      vanishHandledObserverForTesting?(true)
+      if reportVanishObserver { vanishHandledObserverForTesting?(true) }
     #endif
   }
 
@@ -1568,6 +1603,8 @@ extension HALDeviceInputSource {
 
   private func teardownUnit() {
     cancelPendingStabilization()
+    interruptionCheckGeneration = nil
+    abnormalStopObservedForCheck = false
     // #1523: snapshot the live stop-metadata BEFORE any state is cleared, so the
     // device-vanish salvage (which tears the unit down before the manager reads
     // `captureStopMetadata`) still has rate/counters/channel-count. Only cache a

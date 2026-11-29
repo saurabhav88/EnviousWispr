@@ -707,6 +707,7 @@ import os
       manager.installSourceFactoryForTesting { _ in
         let source = HALDeviceInputSource()
         source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.livenessReader = { _ in .alive }
         built = source
         return source
       }
@@ -986,6 +987,7 @@ import os
       manager.installSourceFactoryForTesting { _ in
         let source = HALDeviceInputSource()
         source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.livenessReader = { _ in .alive }
         built = source
         return source
       }
@@ -1049,6 +1051,7 @@ import os
       manager.installSourceFactoryForTesting { _ in
         let source = HALDeviceInputSource()
         source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.livenessReader = { _ in .alive }
         built = source
         return source
       }
@@ -1068,6 +1071,65 @@ import os
       #expect(result.metadata?.inputChannel == 0)
       #expect(result.metadata?.nativeRateHz == 48_000)
       #expect(natives.disposals == 1)
+    }
+
+    @Test("warm reuse falling back to cold open in prepare() adopts replacement unit and retires it on sleep")
+    func warmReuseFallbackToColdOpenTracksReplacementUnit() async throws {
+      for sleepDuringFallback in [false, true] {
+        let lane = AudioUnitLane(label: "test.manager.resolve.warm-fallback.\(sleepDuringFallback)")
+        let manager = Self.makeManager(lane: lane)
+        manager.warmEnginePolicy = .always
+        let natives = HALPrepareLifecycleTests.Natives()
+        let openCount = OSAllocatedUnfairLock(initialState: 0)
+        var built: HALDeviceInputSource?
+        manager.installSourceFactoryForTesting { _ in
+          let source = HALDeviceInputSource()
+          source.nativeCalls.isRunning = { _ in true }
+          source.inputDeviceResolver = InputDeviceResolver(
+            defaultInputDeviceID: { 7 },
+            inputDeviceSnapshot: { .success(candidates: [], complete: true) },
+            transportForDevice: { _ in nil })
+          source.openWorkForTesting = { _ in
+            openCount.withLock { $0 += 1 }
+            return HALPrepareLifecycleTests.opened(natives)
+          }
+          built = source
+          return source
+        }
+        try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+        _ = try await manager.beginCapturePhase()
+        _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
+        let builtSource = try #require(built)
+        let firstGen = try #require(builtSource.liveGeneration)
+        // Kill the warm unit right after resolveSource() chooses warm reuse and before prepare() runs.
+        manager.onLifecycleSignal = { signal in
+          guard signal == "manager_prepare_entered" else { return }
+          MainActor.assumeIsolated {
+            builtSource.retireIfMatching(unitGeneration: firstGen)
+          }
+        }
+        if sleepDuringFallback {
+          manager.onFinalizedInputResolutionAttempt = { _ in
+            manager.tearDownWarmEngineForSystemSleep()
+          }
+        }
+        if sleepDuringFallback {
+          await #expect(throws: CancellationError.self) {
+            try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+          }
+          await lane.drainForTesting()
+          #expect(!manager.hasActiveSourceForTesting && openCount.withLock { $0 } == 2 && natives.disposals == 2)
+        } else {
+          try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+          let replacementGen = try #require(built?.liveGeneration)
+          #expect(replacementGen != firstGen && openCount.withLock { $0 } == 2)
+          _ = try await manager.beginCapturePhase()
+          #expect(manager.isCapturing)
+          manager.stopForTermination()
+          await lane.drainForTesting()
+          #expect(natives.disposals == 2)
+        }
+      }
     }
 
     @Test("sleep during PTT preWarm stabilization retires the idle unit and withdraws the native_rate probe promptly")

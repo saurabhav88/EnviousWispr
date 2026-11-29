@@ -509,8 +509,9 @@
       #expect(idleSource.liveGenerationForTesting == nil)
       #expect(idleNatives.disposals == 1)
 
-      // Live capture: tears down BEFORE firing onInterrupted(.engineLost).
+      // Live capture on an alive device: tears down BEFORE firing onInterrupted(.engineLost).
       let (liveSource, liveLane, liveNatives) = try await committedSourceCounting(timers)
+      liveSource.livenessReader = { _ in .alive }
       _ = try await liveSource.startCapture()
       var observedCause: EngineInterruptionCause?
       var liveGenDuringCallback: UInt64?
@@ -527,6 +528,35 @@
       #expect(liveGenDuringCallback == nil, "teardownUnit must run BEFORE onInterrupted")
       await liveLane.drainForTesting()
       #expect(liveNatives.disposals == 1)
+
+      // Simultaneous unplug + abnormal stop: preserves verified `.deviceRemoved` with 1 interruption.
+      let (unplugSource, unplugLane, unplugNatives) = try await committedSourceCounting(timers)
+      let (livenessEntered, livenessGate, abnormalMerged, unplugInterrupted) = (
+        Signal(), Gate(), Signal(), Signal()
+      )
+      defer { livenessGate.open() }
+      unplugSource.livenessReader = { _ in
+        livenessEntered.fire()
+        livenessGate.block()
+        return .removed
+      }
+      var unplugCauses: [EngineInterruptionCause] = []
+      unplugSource.onInterrupted = { cause in
+        unplugCauses.append(cause)
+        unplugInterrupted.fire()
+      }
+      unplugSource.abnormalStopHandledObserverForTesting = { abnormalMerged.fire() }
+      _ = try await unplugSource.startCapture()
+      let unplugGen = try #require(unplugSource.liveGenerationForTesting)
+      unplugSource.deliverListenerForTesting(generation: unplugGen)
+      try #require(await livenessEntered.wait())
+      unplugSource.deliverIOStoppedAbnormallyForTesting(generation: unplugGen)
+      try #require(await abnormalMerged.wait())
+      #expect(unplugCauses.isEmpty && unplugSource.liveGenerationForTesting == unplugGen)
+      livenessGate.open()
+      #expect(await unplugInterrupted.wait())
+      await unplugLane.drainForTesting()
+      #expect(unplugCauses == [.deviceRemoved] && unplugNatives.disposals == 1)
     }
 
     @Test("both orders of abandonPendingAttempt vs disposeLate retire once with zero leaked slots")
