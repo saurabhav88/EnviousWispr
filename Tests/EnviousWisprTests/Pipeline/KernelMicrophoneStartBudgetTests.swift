@@ -329,6 +329,18 @@ struct KernelMicrophoneStartBudgetTests {
       wManager.tearDownWarmEngineForSystemSleep()
       wClock.advance(by: 2)
       #expect(await wDone.wait() && wKernel.recordingOutcome == .cancelled && wSource.prepareCount == 0)
+      // Sleep/wake arriving after `start(...)` acceptance but BEFORE `runForwardPath` runs also cancels silently.
+      let qDone = AudioUnitLaneTests.Signal()
+      let qEngine = FakeEngine(behavior: .batchSuccess(text: "ok"), clock: wClock)
+      try? await qEngine.warmUp(modelReceipt: nil)
+      let qKernel = RecordingSessionKernel(
+        adapter: qEngine, audioCapture: wManager, vad: FakeVADSignalSource(),
+        currentTick: { 0 }, sleepTicks: { _ in }, processText: { raw, _ in raw },
+        store: { _, _, _ in }, deliver: { _, _ in .clipboardOnly },
+        engineMutationScope: .alwaysAllowedForTesting, sessionTerminalTelemetry: { _ in qDone.fire() })
+      qKernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
+      wManager.reconcileAfterSystemWake()
+      #expect(await qDone.wait() && qKernel.recordingOutcome == .cancelled && wSource.prepareCount == 0)
     }
   #endif
 }

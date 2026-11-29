@@ -1389,6 +1389,15 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     warmEngineTeardownTask?.cancel()
     warmEngineTeardownTask = nil
 
+    // #4934: if sleep, lock, wake, or CoreAudio restart arrived while this take was live, retire
+    // the pre-event unit immediately instead of retaining it warm under Keep Engine Warm.
+    if let identity = preparedCaptureIdentity,
+      identity.lifecycleGeneration != audioLifecycleGeneration
+    {
+      performEngineTeardown()
+      return
+    }
+
     switch warmEnginePolicy {
     case .off:
       performEngineTeardown()
@@ -1521,6 +1530,13 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     warmEngineTeardownTask?.cancel()
     warmEngineTeardownTask = nil
 
+    if let identity = preparedCaptureIdentity,
+      identity.lifecycleGeneration != audioLifecycleGeneration
+    {
+      performEngineTeardown()
+      return
+    }
+
     switch warmEnginePolicy {
     case .off:
       performEngineTeardown()
@@ -1651,20 +1667,27 @@ public final class AudioCaptureManager: AudioCaptureInterface {
 
     // If a source is already running (warm engine), check route compatibility
     if let existing = activeSource {
-      let running = await withReadAttempt { attempt in
-        await existing.isRunningOnLane(deadline: deadline, attempt: attempt)
-      }
-      try requireCurrent(request)
-      if lifecycleGen != audioLifecycleGeneration {
-        if activeSource === existing {
-          existing.abandonPendingStart()
-          preparedCaptureIdentity = nil
-          pendingPrepareOwnership = nil
-          if existing.hasCommittedUnit { existing.rebuild() }
-          activeSource = nil
-          clearCaptureSessionSource(ifMatching: existing)
+      // #4934: never warm-reuse a unit prepared under an earlier lifecycle generation (or without
+      // a confirmed prepared identity); skip warm probes and retire it so the next press opens fresh.
+      let running: Bool
+      if preparedCaptureIdentity?.lifecycleGeneration == lifecycleGen {
+        running = await withReadAttempt { attempt in
+          await existing.isRunningOnLane(deadline: deadline, attempt: attempt)
         }
-        throw CancellationError()
+        try requireCurrent(request)
+        if lifecycleGen != audioLifecycleGeneration {
+          if activeSource === existing {
+            existing.abandonPendingStart()
+            preparedCaptureIdentity = nil
+            pendingPrepareOwnership = nil
+            if existing.hasCommittedUnit { existing.rebuild() }
+            activeSource = nil
+            clearCaptureSessionSource(ifMatching: existing)
+          }
+          throw CancellationError()
+        }
+      } else {
+        running = false
       }
       if running, activeSource === existing {
         // Non-switch consumer of `CaptureSourceType` (#1377 §6 audit point) — a

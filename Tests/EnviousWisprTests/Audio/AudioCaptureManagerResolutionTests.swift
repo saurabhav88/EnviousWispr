@@ -930,6 +930,34 @@ import os
         route.routeReason == CaptureRouteReason.unknownBTAutoInput.rawValue
           && route.outputTransport == "unknown" && route.effective == "stub")
     }
+
+    @Test("pre-wake live take retires immediately on stop under Keep Engine Warm and next press opens fresh")
+    func preWakeLiveTakeRetiresOnStopAndNeverWarmReuses() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.prewake-live")
+      let manager = Self.makeManager(lane: lane)
+      manager.warmEnginePolicy = .seconds30
+      let (n1, n2) = (HALPrepareLifecycleTests.Natives(), HALPrepareLifecycleTests.Natives())
+      var opened = 0
+      manager.installSourceFactoryForTesting { _ in
+        opened += 1
+        let natives = opened == 1 ? n1 : n2
+        let source = HALDeviceInputSource()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.nativeCalls.isRunning = { _ in true }
+        return source
+      }
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      _ = try await manager.beginCapturePhase()
+      manager.reconcileAfterSystemWake()
+      #expect(manager.isCapturing && n1.disposals == 0, "live take stays running across wake")
+      _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
+      await lane.drainForTesting()
+      #expect(!manager.hasActiveSourceForTesting && n1.disposals == 1, "pre-wake unit retired on stop")
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      #expect(opened == 2, "next press opens fresh post-wake unit")
+      manager.stopForTermination()
+      await lane.drainForTesting()
+    }
   }
 
 #endif

@@ -1210,8 +1210,15 @@ final class RecordingSessionKernel {
     // Per-session data, handed to this session's forward path only: a later session's
     // budget can never reach this one.
     let budget = microphoneStartBudget ?? MicrophoneStartBudget.PressBudget()
+    // #4934: snapshot lifecycle generation synchronously at acceptance BEFORE `spawn` so a sleep,
+    // lock, wake, or CoreAudio restart landing before `runForwardPath` starts still cancels this
+    // take silently without opening the microphone.
+    let startLifecycleGeneration = audioCapture.audioLifecycleGeneration
     spawn(sid) { [weak self] in
-      await self?.runForwardPath(sid, microphoneStartBudget: budget)
+      await self?.runForwardPath(
+        sid,
+        microphoneStartBudget: budget,
+        startLifecycleGeneration: startLifecycleGeneration)
     }
   }
 
@@ -1681,7 +1688,9 @@ final class RecordingSessionKernel {
   // MARK: Forward path
 
   private func runForwardPath(
-    _ sid: SessionID, microphoneStartBudget: MicrophoneStartBudget.PressBudget
+    _ sid: SessionID,
+    microphoneStartBudget: MicrophoneStartBudget.PressBudget,
+    startLifecycleGeneration: UInt64
   ) async {
     guard let config = sessionConfig else {
       // `start(config:)` always sets `sessionConfig` before spawning this —
@@ -1742,10 +1751,13 @@ final class RecordingSessionKernel {
       return
     }
 
-    // #4934: snapshot lifecycle generation BEFORE cold model warm-up so sleep, lock, wake, or
-    // CoreAudio ServiceRestarted during warm-up, format stabilization, or adapter setup cancels
-    // silently without opening or reopening the microphone.
-    let startLifecycleGeneration = audioCapture.audioLifecycleGeneration
+    // #4934: compare against the lifecycle generation captured synchronously in `start(...)` so
+    // sleep, lock, wake, or CoreAudio ServiceRestarted before `runForwardPath` begins (as well as
+    // during warm-up, stabilization, or adapter setup) cancels silently without touching the mic.
+    if audioCapture.audioLifecycleGeneration != startLifecycleGeneration {
+      finishTerminal(.cancelled, sid: sid)
+      return
+    }
 
     // Warm-up (skipped if the adapter is already ready — the warm path).
     var coldWarmUpElapsed: Duration?
