@@ -2584,6 +2584,16 @@ struct OverlayDirectorTests {
     d.perform(.choosePolishSetupModel, on: currentSecondary.presentationID)
     #expect(chose == 1)
 
+    // #1454: a current card WITHOUT a secondary button never answers through it.
+    var strayChoices = 0
+    let noSecondary = PillRequest.polishSetupCard(
+      model: PolishSetupCardModel(problem: .cloudNoModel(.claude)), onFinishSetup: {},
+      onNotNow: { d.dismissCurrent(.silent) }, onChooseModel: { strayChoices += 1 })
+    let plainCard = try #require(d.present(noSecondary))
+    d.perform(.choosePolishSetupModel, on: plainCard.presentationID)
+    #expect(strayChoices == 0, "a card with no secondary button delivered its choice")
+    d.perform(.dismissPolishSetup, on: plainCard.presentationID)
+
     var engineChoices = 0
     let meeting = try #require(
       d.present(

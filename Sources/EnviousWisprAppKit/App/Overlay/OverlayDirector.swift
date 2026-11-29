@@ -1808,7 +1808,8 @@ extension OverlayDirector: OverlayPresenting {
             switch action {
             case .finishPolishSetup: onFinishSetup()
             case .dismissPolishSetup: onNotNow()
-            case .choosePolishSetupModel: onChooseModel()
+            // #1454: only a card that draws the secondary button may answer through it.
+            case .choosePolishSetupModel where model.secondaryLabel != nil: onChooseModel()
             default: break
             }
           },
