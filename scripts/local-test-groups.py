@@ -59,6 +59,51 @@ RETRY_CAP = 2
 ASSERTION_MESSAGE = re.compile(
     r"^(Expectation failed|Confirmation was confirmed|Issue recorded|XCTAssert\w* failed|XCTFail\b)")
 ENUMERATE_SECONDS = 300
+# Run-level markers in a group's test output or result that rule a retry out.
+CRASH_MARKER = re.compile(r"Test crashed with signal|Crash: |Testing was canceled|Restarting after unexpected exit"
+                          r"|unexpectedly exited|Fatal error")
+
+
+def is_parameterized(identity):
+    """A Swift Testing function that takes arguments: `name(value:)`, `name(_:)`."""
+    function = identity.rsplit("/", 1)[-1]
+    return "(" in function and ":" in function[function.index("("):]
+
+
+def unaccepted_messages(payload, accepted):
+    """Every failure message in a result outside an accepted case, run-level issues included."""
+    found = []
+
+    def walk(node, inside_accepted=False):
+        if not isinstance(node, dict):
+            return
+        if node.get("nodeType") == "Test Case":
+            inside_accepted = node.get("result") in accepted
+        if node.get("nodeType") == "Failure Message" and not inside_accepted and node.get("name"):
+            found.append(str(node["name"]))
+        for child in node.get("children") or []:
+            walk(child, inside_accepted)
+
+    for root in payload.get("testNodes") or []:
+        walk(root)
+    return found
+
+
+def run_cancellable(command, cancelled, timeout, **kwargs):
+    """subprocess.run that stops its own session at once when this run is cancelled."""
+    proc = subprocess.Popen(command, start_new_session=True, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+    deadline = time.monotonic() + timeout
+    try:
+        while observed_exit(proc) is None:
+            if cancelled:
+                raise InterruptedError(f"interrupted by signal {cancelled[0]}")
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"{command[0]} took over {timeout} s")
+            time.sleep(0.05)
+    finally:
+        stop_children([proc])
+    return proc.returncode
 
 
 class Hung(RuntimeError):
@@ -414,18 +459,19 @@ def xctestrun(products, scheme):
     return runs[0]
 
 
-def enumerated_cases(products, scheme, selection, output):
+def enumerated_cases(products, scheme, selection, output, cancelled=()):
     """The case identities `xcodebuild -enumerate-tests` lists for one selection.
 
     #5106 chunk 1 (Xcode 27.2): this set equals a complete group's result
     inventory (all four groups of a full run and the merge, 17298 of 17298) and
     exposes a readable truncated result (628 of 2838 after SIGINT)."""
-    subprocess.run(
+    rc = run_cancellable(
         ["xcodebuild", "test-without-building", "-xctestrun", str(xctestrun(products, scheme)),
          "-destination", "platform=macOS,arch=arm64", "-enumerate-tests",
          "-test-enumeration-format", "json", "-test-enumeration-style", "flat",
-         "-test-enumeration-output-path", str(output), *selection],
-        check=True, capture_output=True, text=True, timeout=ENUMERATE_SECONDS)
+         "-test-enumeration-output-path", str(output), *selection], cancelled, ENUMERATE_SECONDS)
+    if rc != 0:
+        raise ValueError(f"xcodebuild -enumerate-tests exited {rc}")
     payload = json.loads(Path(output).read_text())
     if payload.get("errors"):
         raise ValueError(f"enumeration reported errors: {payload['errors'][:3]}")
@@ -477,6 +523,14 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, 
     if stopped:
         return finish(f"the {', '.join(stopped)} group did not exit normally "
                       f"({', '.join(str(outcomes[n][1]) for n in stopped)})")
+    for name, _, _ in groups:
+        try:
+            text = (group_dir / (name + "-driver.log")).read_text(errors="replace")
+        except OSError as error:
+            return finish(f"the {name} group's driver log is unreadable ({error})")
+        marker = CRASH_MARKER.search(text)
+        if marker:
+            return finish(f"the {name} group's output reports {marker.group(0)!r}")
     for name in outcomes:
         try:
             lines = (group_dir / (name + "-driver.log")).read_text(errors="replace").splitlines()
@@ -495,6 +549,9 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, 
                 check=True, capture_output=True, text=True)
             payload = json.loads(result.stdout)
             inventories[name] = inventory(payload)
+            for message in unaccepted_messages(payload, accepted):
+                if not ASSERTION_MESSAGE.match(message) or CRASH_MARKER.search(message):
+                    return finish(f"the {name} group's result reports {message[:120]!r}")
             for identity, detail in failure_details(payload, accepted).items():
                 failing[identity] = dict(detail, group=name, rows=rows_signature(inventories[name][identity][1]))
     except Exception as error:
@@ -510,12 +567,16 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, 
     record["eligible"] = True
     try:
         for name, _, suites in groups:
+            if cancelled:
+                raise InterruptedError(f"interrupted by signal {cancelled[0]}")
             expected = enumerated_cases(opts.products, opts.scheme, group_selection(name, suites, selected),
-                                        group_dir / (name + "-enumerated.json"))
+                                        group_dir / (name + "-enumerated.json"), cancelled)
             actual = set(inventories[name])
             record["completion"][name] = {"enumerated": len(expected), "inventory": len(actual),
                                           "missing": sorted(expected - actual)[:5],
                                           "extra": sorted(actual - expected)[:5]}
+    except InterruptedError:
+        raise
     except Exception as error:
         return finish(f"group completeness could not be checked ({error})")
     record["completion_proven"] = all(not c["missing"] and not c["extra"]
@@ -536,6 +597,8 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, 
     # hang, exit 5), its output forwarded on a remote run so the dispatcher sees it alive,
     # and its whole process group stopped here before this run ends or is cancelled.
     print("==> retry: running " + ", ".join(sorted(failing)) + " once more, isolated", flush=True)
+    if cancelled:
+        raise InterruptedError(f"interrupted by signal {cancelled[0]}")
     forward = os.environ.get("EW_FORWARD_WORKER_OUTPUT") == "1"
     clock = watch.SilenceClock("Debug retry")
     hung = None
@@ -588,7 +651,7 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, 
         return finish("a retried case failed again, or did not run every parameter row again")
     if rc != 0:
         return finish(f"the retry exited {rc}")
-    if any(case["rows"] for case in record["cases"]):
+    if any(case["rows"] or is_parameterized(case["identity"]) for case in record["cases"]):
         # Xcode lists cases, not parameter rows, so nothing proves the original ran every row.
         return finish("a parameterized case failed; its rows cannot be proven complete, so the retry is diagnostic only")
     for case in record["cases"]:

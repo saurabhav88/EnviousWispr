@@ -40,6 +40,7 @@ from pathlib import Path
 args = sys.argv[1:]
 assert args[0] == 'test-without-building', args
 root = Path(os.environ['FIXTURE_ROOT'])
+FUNC = os.environ.get('CASE_FUNCTION', 'caseOne()')
 def selected_suites(name):
     only = [a.split(':', 1)[1].split('/')[1] for a in args if a.startswith('-only-testing:')]
     if only:
@@ -49,7 +50,7 @@ def selected_suites(name):
 if '-enumerate-tests' in args:  # #5106: the listing a complete group must match
     out = Path(args[args.index('-test-enumeration-output-path') + 1])
     serial = not any(a.startswith('-only-testing:') for a in args)
-    found = [b + '/' + s + '/caseOne()' for b, suites in selected_suites('serial' if serial else 'x') for s in suites]
+    found = [b + '/' + s + '/' + FUNC for b, suites in selected_suites('serial' if serial else 'x') for s in suites]
     group = 'serial' if serial else ('source' if 'DesktopEffectIsolationFreezeTests' in ' '.join(args) else 'worker')
     if os.environ.get('ENUM_EXTRA') == group: found.append('EnviousWisprTests/NeverRan/caseOne()')
     (root / ('enumerate-' + group + '.args.json')).write_text(json.dumps(args))
@@ -95,7 +96,7 @@ bundles = []
 for bundle, suite_names in groups:
     cases = []
     for suite in suite_names:
-        identity = bundle + '/' + suite + '/caseOne()'
+        identity = bundle + '/' + suite + '/' + FUNC
         failing = name in os.environ.get('FAIL_VERDICT', '').split(',') and (
             not os.environ.get('FAIL_SUITES') or suite in os.environ['FAIL_SUITES'].split(','))
         if name == 'retry':
@@ -103,16 +104,18 @@ for bundle, suite_names in groups:
         result = 'Failed' if failing else 'Passed'
         children = [] if ((name == 'retry' and os.environ.get('RETRY_DROP_ROWS')) or os.environ.get('NO_ROWS')) else [{'nodeType': 'Arguments', 'name': 'input: 1', 'result': result}]
         if failing: children.append({'nodeType': 'Failure Message', 'name': os.environ.get('FAIL_MESSAGE', 'Expectation failed: (a → 1) == (b → 2)')})
-        cases.append({'nodeType': 'Test Case', 'name': 'a real case', 'nodeIdentifier': suite + '/caseOne()', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + identity, 'result': result, 'children': children})
+        cases.append({'nodeType': 'Test Case', 'name': 'a real case', 'nodeIdentifier': suite + '/' + FUNC, 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + identity, 'result': result, 'children': children})
+    if os.environ.get('BUNDLE_ISSUE') == name: cases.append({'nodeType': 'Failure Message', 'name': os.environ.get('BUNDLE_ISSUE_TEXT', 'Test crashed with signal trap.')})
     bundles.append({'nodeType': 'Unit test bundle', 'name': bundle, 'children': cases})
 if os.environ.get('DUPLICATE_IDENTITY') and name == 'source': bundles[0]['children'].append(dict(bundles[0]['children'][0]))
 bundle = Path(args[args.index('-resultBundlePath') + 1]); bundle.mkdir()
 (bundle / 'result.json').write_text(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': bundles}]}))
-print('Test run with ' + str(sum(len(b['children']) for b in bundles)) + ' tests passed.')
+if os.environ.get('PRINT_MARKER') == name: print('Restarting after unexpected exit, crash, or test timeout')
+print('Test run with ' + str(sum(len([c for c in b['children'] if c['nodeType'] == 'Test Case']) for b in bundles)) + ' tests passed.')
 (root / (name + '.finished')).write_text('finished')
 if os.environ.get('XCODEBUILD_RC_GROUP') == name: sys.exit(int(os.environ['XCODEBUILD_RC']))
 # Like xcodebuild: exit 65 when tests ran to their end and some failed.
-if any(c['result'] == 'Failed' for b in bundles for c in b['children']): sys.exit(65)
+if any(c.get('result') == 'Failed' for b in bundles for c in b['children']): sys.exit(65)
 ''')
         self.executable("xcrun", r'''#!/usr/bin/env python3
 import json, os, sys
@@ -142,7 +145,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                         FIXTURE_ROOT=str(self.root), CI="")
         for key in ("HOLD_GROUP", "FAIL_GROUP", "FAIL_VERDICT", "MISSING_SUITE", "LEAK_SOURCE",
                     "FAIL_MERGE", "DROP_MERGED_CASE", "FAIL_SUITES", "FAIL_MESSAGE", "RETRY_RESULT",
-                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "NO_ROWS", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
+                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "NO_ROWS", "CASE_FUNCTION", "BUNDLE_ISSUE", "BUNDLE_ISSUE_TEXT", "PRINT_MARKER", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
                     "EXPECTED_GROUPS", "TEST_RUNNER_EW_WRITE_TEST_INVENTORY_BASELINE",
                     "TEST_RUNNER_EW_REAL_BOUNDARY", "EW_LOCAL_TEST_WORKERS"):
             self.env.pop(key, None)
@@ -373,6 +376,22 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                                    capture_output=True, text=True).stdout.strip()
             self.assertTrue(not state or state.startswith("Z"), f"the retry's process survived: {state}")
 
+    def test_a_parameterized_function_with_no_reported_rows_is_diagnostic_only(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
+                        CASE_FUNCTION="caseOne(value:)")
+        self.assertIn("rows cannot be proven complete", self.retry_record()["reason"])
+
+    def test_a_crash_marker_in_any_group_output_rules_out_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", PRINT_MARKER="source")
+        self.assertIn("output reports", self.retry_record()["reason"])
+        self.assertFalse((self.root / "retry-args.json").exists())
+
+    def test_a_run_level_issue_in_any_result_rules_out_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", BUNDLE_ISSUE="source",
+                        BUNDLE_ISSUE_TEXT="Something else went wrong")
+        self.assertIn("result reports", self.retry_record()["reason"])
+        self.assertFalse((self.root / "retry-args.json").exists())
+
     def test_a_retry_that_drops_parameter_rows_is_refused(self):
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_DROP_ROWS="1")
         self.assertIn("every parameter row", self.retry_record()["reason"])
@@ -406,7 +425,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
     def test_a_crash_is_never_retried(self):
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests",
                         FAIL_MESSAGE="Test crashed with signal trap.")
-        self.assertIn("did not fail on an assertion", self.retry_record()["reason"])
+        self.assertIn("Test crashed with signal", self.retry_record()["reason"])
         self.assertFalse((self.root / "retry-args.json").exists())
 
     def test_more_than_two_failures_are_never_retried(self):
