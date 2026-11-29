@@ -729,6 +729,55 @@ struct AudioUnitLaneTests {
     #expect(retired.withLock { $0 })
   }
 
+  @Test("single-lock terminalProgress freezes atomically on timeout/abandonment so later publications are ignored")
+  func terminalProgressFreezesAtomicallyAtWinningDecision() async {
+    let timers = ManualTimers()
+    let log = Log()
+    let lane = makeLane(timers, log)
+    let entered = Signal()
+    let gate = Gate()
+    defer { gate.open() }
+    let progress = HALUnitNative.Progress()
+    let preResolution = InputDeviceResolution(
+      outcome: .selected(7, source: .systemDefault), defaultPresent: true,
+      enumerationOutcome: .notAttempted, inputDeviceCount: 1, eligibleDeviceCount: 1,
+      selectedTransport: "built_in")
+    let lateResolution = InputDeviceResolution(
+      outcome: .selected(99, source: .pinnedUID), defaultPresent: true,
+      enumerationOutcome: .notAttempted, inputDeviceCount: 2, eligibleDeviceCount: 2,
+      selectedTransport: "usb")
+
+    let attempt = AudioUnitLane.Attempt(id: 77)
+    let openTask = Task {
+      await lane.open(
+        "microphone_start", attempt: attempt, deadline: Self.base + .seconds(2),
+        terminalProgress: progress,
+        { _ in
+          progress.publish(resolution: preResolution)
+          entered.fire()
+          gate.block()
+          // Runs AFTER the winning terminal decision froze `progress`: both writes must be ignored.
+          progress.publish(resolution: lateResolution)
+          progress.publish(bind: .succeeded)
+          return 1
+        }, disposeLate: { _, _ in })
+    }
+    #expect(await entered.wait())
+    #expect(await timers.scheduled(.seconds(2)))
+    timers.fire(.seconds(2))
+    guard case .timedOut = await openTask.value else {
+      Issue.record("expected .timedOut")
+      return
+    }
+    gate.open()
+    await lane.drainForTesting()
+
+    let snapshot = progress.terminal(failedStep: "HALDeviceInputSource.prepare.timed_out")
+    #expect(snapshot.resolution?.selectedDeviceID == 7, "pre-freeze resolution must be preserved")
+    #expect(snapshot.resolution?.selectedTransport == "built_in")
+    #expect(snapshot.bindOutcome == nil, "post-freeze bind publication must be ignored")
+  }
+
   @Test("waiting for a release at quit is bounded by its deadline")
   func retireAndWaitIsBounded() {
     let lane = AudioUnitLane(label: "test.audio.unit-lane.quit")

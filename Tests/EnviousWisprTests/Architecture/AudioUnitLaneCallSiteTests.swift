@@ -83,8 +83,8 @@ struct AudioUnitLaneCallSiteTests {
     "run", "open", "retire", "retireAndWait", "transitionOpenToRetire",
   ]
   /// The closure arguments the lane runs on its worker: the unlabelled job and `disposeLate`.
-  /// `onTerminal` is excluded: it can run synchronously in the caller when an attempt is
-  /// cancelled, off the worker.
+  /// `deferVia` is excluded: it runs synchronously in the caller when registering retirement,
+  /// off the worker.
   static let laneWorkerLabels: Set<String> = ["", "disposeLate"]
 
   struct Site: CustomStringConvertible {

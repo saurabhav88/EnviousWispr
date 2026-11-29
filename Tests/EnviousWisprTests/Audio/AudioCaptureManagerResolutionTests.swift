@@ -608,6 +608,99 @@ import os
       _ = await manager.stopCapture(sessionID: manager.currentCaptureSessionID)
     }
 
+    @Test("beginCapturePhase retires an invalidated unit when a newer probing request abandons before adoption")
+    func beginCaptureRetiresInvalidatedUnitWhenNewerAbandonsBeforeAdoption() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.begin-cleanup-after-abandon")
+      let manager = Self.makeManager(lane: lane)
+      let startEntered = Signal()
+      let startRelease = Signal()
+      let probeEntered = Signal()
+      let probeRelease = Signal()
+      let first = GatedSource(step: "first")
+      first.release.fire()
+      first.onStartCapture = {
+        startEntered.fire()
+        _ = await startRelease.wait()
+      }
+      first.onIsRunningOnLane = {
+        probeEntered.fire()
+        _ = await probeRelease.wait()
+        return true
+      }
+      manager.installSourceFactoryForTesting { _ in first }
+
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      let olderBegin = Task { () -> String in
+        do {
+          _ = try await manager.beginCapturePhase()
+          return "started"
+        } catch is CancellationError {
+          return "cancelled"
+        } catch {
+          return "other: \(error)"
+        }
+      }
+      #expect(await startEntered.wait())
+
+      // Newer start enters `resolveSource`, advances `resolveRequestID` & `captureSessionCounter`,
+      // and parks inside `isRunningOnLane` BEFORE adopting or replacing `preparedCaptureIdentity`.
+      let newerStart = Task { () -> String in
+        do {
+          try await manager.startEnginePhase(
+            startDeadline: MicrophoneStartBudget.deadline(from: .now))
+          return "ok"
+        } catch is CancellationError {
+          return "cancelled"
+        } catch {
+          return "other: \(error)"
+        }
+      }
+      #expect(await probeEntered.wait())
+
+      // Sleep invalidates lifecycle while `startsInFlight == 1` (teardown deferred), then the newer
+      // request is abandoned BEFORE adopting `first` (so `preparedCaptureIdentity` is still `first`'s).
+      manager.tearDownWarmEngineForSystemSleep()
+      manager.abandonPendingStart()
+      probeRelease.fire()
+      #expect(await newerStart.value == "cancelled")
+
+      // Older `beginCapturePhase` returns now: nobody adopted `first`, and lifecycle invalidated it,
+      // so the separate cleanup predicate MUST retire `first` and clear `activeSource`!
+      startRelease.fire()
+      #expect(await olderBegin.value == "cancelled")
+      #expect(manager.isCapturing == false)
+      #expect(first.rebuildCallCount == 1, "invalidated unadopted unit must be retired on return")
+      #expect(manager.hasActiveSourceForTesting == false)
+    }
+
+    @Test("a retired and detached HALDeviceInputSource deallocates cleanly with no callback retain cycle")
+    func detachedSourceDeallocatesAfterTeardown() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.dealloc")
+      let manager = Self.makeManager(lane: lane)
+      let natives = HALPrepareLifecycleTests.Natives()
+      weak var weakSource: HALDeviceInputSource?
+
+      do {
+        manager.installSourceFactoryForTesting { _ in
+          let source = HALDeviceInputSource()
+          source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+          weakSource = source
+          return source
+        }
+        try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+        #expect(weakSource != nil)
+        // Clear factory, then detach & retire through the manager.
+        manager.installSourceFactoryForTesting(nil)
+        manager.stopForTermination()
+        await lane.drainForTesting()
+      }
+
+      #expect(natives.disposals == 1)
+      #expect(
+        weakSource == nil,
+        "onInputResolutionAttemptFinalized and other closures must not retain HALDeviceInputSource")
+    }
+
     @Test("live ServiceRestarted tears down unit before interrupting while preserving activeSource for salvage")
     func liveServiceRestartedTearsDownAndPreservesSalvage() async throws {
       let lane = AudioUnitLane(label: "test.manager.resolve.service-restarted")

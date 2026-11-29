@@ -264,16 +264,6 @@ package final class AudioUnitLane: Sendable {
     }
   }
 
-  /// Concrete one-shot latch frozen atomically at the first terminal decision of an `.open` job
-  /// (#4934), replacing any caller-supplied closure inside `AudioUnitLane.state.withLock`. Leaf
-  /// lock only: `freeze()` never calls out to external code and cannot re-enter the lane lock.
-  package final class TerminalFreeze: Sendable {
-    private let frozen = OSAllocatedUnfairLock(initialState: false)
-    package init() {}
-    package func freeze() { frozen.withLock { $0 = true } }
-    package var isFrozen: Bool { frozen.withLock { $0 } }
-  }
-
   /// One `.open` or `.read` job on `queue`. Mutable fields are touched ONLY under `state.withLock`.
   private final class Job: @unchecked Sendable {
     enum Phase { case queued, inGrace, running, finished }
@@ -297,9 +287,10 @@ package final class AudioUnitLane: Sendable {
     var deliverTimedOut: (@Sendable () -> Void)?
     var deliverAbandoned: (@Sendable () -> Void)?
     var deliverWedged: (@Sendable (WedgeReason) -> Void)?
-    /// Concrete leaf latch frozen once at the first terminal decision under `state.withLock`
-    /// before the caller is resumed (zero arbitrary callbacks under the lane lock).
-    var terminalFreeze: TerminalFreeze?
+    /// Concrete single-lock prepare progress frozen once at the winning terminal decision under
+    /// `state.withLock` (strict lock order: `AudioUnitLane.state` -> `HALUnitNative.Progress.state`;
+    /// leaf lock, zero external call-outs, zero split-lock race with fact publication).
+    var terminalProgress: HALUnitNative.Progress?
     private var claimed = false
 
     init(id: UInt64, name: String, operation: Operation, attempt: UInt64?) {
@@ -481,7 +472,7 @@ package final class AudioUnitLane: Sendable {
   ) async -> Outcome<Value> {
     await submitAwaiting(
       name, operation: .read(name), attempt: attempt, deadline: deadline, limit: Self.readLimit,
-      terminalFreeze: nil, recoveryDetail: { _ in nil }, work: { _ in read() },
+      terminalProgress: nil, recoveryDetail: { _ in nil }, work: { _ in read() },
       disposeLate: { _, _ in })
   }
 
@@ -489,14 +480,14 @@ package final class AudioUnitLane: Sendable {
   /// lane-owned `OpenLease` passed to both `work(lease)` and `disposeLate(lease, value)`.
   package func open<Value: Sendable>(
     _ name: String, attempt: Attempt, deadline: ContinuousClock.Instant?,
-    terminalFreeze: TerminalFreeze? = nil,
+    terminalProgress: HALUnitNative.Progress? = nil,
     recoveryDetail: @escaping @Sendable (Value) -> RecoveryDetail? = { _ in nil },
     _ work: @escaping @Sendable (OpenLease) -> Value,
     disposeLate: @escaping @Sendable (OpenLease, Value) -> Void
   ) async -> Outcome<Value> {
     await submitAwaiting(
       name, operation: .open, attempt: attempt, deadline: deadline, limit: Self.openLimit,
-      terminalFreeze: terminalFreeze, recoveryDetail: recoveryDetail,
+      terminalProgress: terminalProgress, recoveryDetail: recoveryDetail,
       work: { lease in
         guard let lease else { preconditionFailure("open job missing OpenLease") }
         return work(lease)
@@ -831,7 +822,7 @@ package final class AudioUnitLane: Sendable {
   ) {
     job.callerGone = true
     if let deliver, job.claim() {
-      job.terminalFreeze?.freeze()
+      job.terminalProgress?.freeze()
       effects.append(deliver)
     }
     switch job.phase {
@@ -870,13 +861,13 @@ package final class AudioUnitLane: Sendable {
 
   private func submitAwaiting<Value: Sendable>(
     _ name: String, operation: Operation, attempt: Attempt?, deadline: ContinuousClock.Instant?,
-    limit: Duration, terminalFreeze: TerminalFreeze?,
+    limit: Duration, terminalProgress: HALUnitNative.Progress?,
     recoveryDetail: @escaping @Sendable (Value) -> RecoveryDetail?,
     work: @escaping @Sendable (OpenLease?) -> Value,
     disposeLate: @escaping @Sendable (OpenLease?, Value) -> Void
   ) async -> Outcome<Value> {
     let job = makeJob(name, operation, attempt?.id)
-    job.terminalFreeze = terminalFreeze
+    job.terminalProgress = terminalProgress
     return await withTaskCancellationHandler {
       await withCheckedContinuation { (continuation: CheckedContinuation<Outcome<Value>, Never>) in
         // Admission, capacity reservation, duplicate-attempt check and queue insertion are ONE

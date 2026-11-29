@@ -1371,9 +1371,10 @@ extension HALDeviceInputSource {
     #endif
     let outcome = await lane.open(
       "microphone_start", attempt: attempt, deadline: deadline,
-      // #4934: concrete leaf latch frozen at the FIRST terminal decision under the lane lock
-      // (zero arbitrary caller closures invoked under `AudioUnitLane.state.withLock`).
-      terminalFreeze: progress.terminalFreeze,
+      // #4934: single-lock prepare progress frozen atomically at the winning terminal decision
+      // under `AudioUnitLane.state.withLock` (strict lock order: lane state -> progress leaf lock;
+      // zero external call-outs, zero split-lock race with fact publication).
+      terminalProgress: progress,
       recoveryDetail: { Self.openRecoveryDetail(for: $0) },
       { [lane] lease in
         var leasedRequest = snapshot
@@ -1685,7 +1686,7 @@ private func halRenderProc(
 /// `OpenRequest` carries `InputDeviceResolver` (plain closure fields), so it is
 /// not `Sendable`; the chunk that moves `open` onto the audio-unit lane owns the
 /// checked `Sendable` migration.
-enum HALUnitNative {
+package enum HALUnitNative {
   static let listenerQueue = DispatchQueue(
     label: "com.enviouswispr.audio.hal-device-listener"
   )
@@ -1724,27 +1725,31 @@ enum HALUnitNative {
   /// #4601 §3.8: the open's resolution and bind facts as soon as they exist, so a start that
   /// ends early (timed out, abandoned) freezes only what was really observed. Written on the
   /// lane, read on the main actor at the terminal decision; no hardware read fills a gap.
-  final class Progress: Sendable {
+  /// Single-lock prepare progress (#4601 §3.8, #4934): `frozen`, `resolution`, and `bind` all
+  /// live under ONE leaf `OSAllocatedUnfairLock` so `AudioUnitLane` freezing on the winning
+  /// terminal decision and worker publication are strictly atomic with zero external call-outs.
+  package final class Progress: Sendable {
     private struct Facts {
       var resolution: InputDeviceResolution?
       var bind: InputBindOutcome?
+      var frozen = false
     }
     private let state = OSAllocatedUnfairLock(initialState: Facts())
-    /// Leaf latch frozen atomically by `AudioUnitLane` at the winning terminal decision (#4934).
-    let terminalFreeze = AudioUnitLane.TerminalFreeze()
+
+    package init() {}
 
     func publish(resolution: InputDeviceResolution) {
       state.withLock {
-        if !terminalFreeze.isFrozen { $0.resolution = resolution }
+        if !$0.frozen { $0.resolution = resolution }
       }
     }
     func publish(bind: InputBindOutcome) {
       state.withLock {
-        if !terminalFreeze.isFrozen { $0.bind = bind }
+        if !$0.frozen { $0.bind = bind }
       }
     }
-    /// Called at the first terminal decision: later publications are ignored.
-    func freeze() { terminalFreeze.freeze() }
+    /// Non-calling-out leaf freeze invoked by `AudioUnitLane` at the winning terminal decision.
+    package func freeze() { state.withLock { $0.frozen = true } }
     /// A terminal snapshot of what was published before the freeze, failed at `step`.
     func terminal(failedStep: String) -> FinalizedInputResolutionAttempt {
       let facts = state.withLock { $0 }

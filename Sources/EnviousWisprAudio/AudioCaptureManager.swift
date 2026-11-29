@@ -544,7 +544,12 @@ public final class AudioCaptureManager: AudioCaptureInterface {
         clearCaptureSessionSource(ifMatching: source)
         throw CancellationError()
       }
-      guard activeSource === source else { throw CancellationError() }
+      guard activeSource === source,
+        resolveRequestID == expected.requestID,
+        captureSessionCounter == expected.captureSessionID
+      else {
+        throw CancellationError()
+      }
     } else {
       _ = try confirmColdPrepareOwnership(
         source: source,
@@ -650,12 +655,14 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     guard lifecycleGeneration == audioLifecycleGeneration else { throw CancellationError() }
     latestInputResolutionAttempt = nil
     currentInputResolutionSource = nil
+    let sourceID = ObjectIdentifier(source)
     source.onInputResolutionAttemptFinalized = { [weak self] attempt in
       guard let self else { return }
+      // Capture `sourceID` by value (never strong `source`) to avoid a retain cycle on `source`.
       let stillCurrentOwner =
         request == self.resolveRequestID
         && lifecycleGeneration == self.audioLifecycleGeneration
-        && self.activeSource === source
+        && self.activeSource.map({ ObjectIdentifier($0) }) == sourceID
       guard stillCurrentOwner else {
         // Superseded or lifecycle-invalidated: report its own row once, adopt nothing.
         self.onFinalizedInputResolutionAttempt?(InputResolutionAttemptTelemetry(attempt))
@@ -810,26 +817,33 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     source.onLifecycleSignal = onLifecycleSignal
     onLifecycleSignal?("manager_start_capture_entered")
     let stream = try await source.startCapture()
-    // #4934: revalidate the EXACT immutable ownership tuple against BOTH `preparedCaptureIdentity`
-    // AND live manager counters (`resolveRequestID`, `captureSessionCounter`) AFTER
-    // `await source.startCapture()`. If a newer request has already started resolving (even while
-    // parked in a warm probe before overwriting `preparedCaptureIdentity`), `stillOwnsExpected`
-    // is false — exit immediately WITHOUT retiring the unit or publishing capture/spool state.
-    // Only retire if THIS continuation still owns `expected` and a lifecycle event invalidated it.
-    let stillOwnsExpected =
-      preparedCaptureIdentity == expected
-      && resolveRequestID == expected.requestID
-      && captureSessionCounter == expected.captureSessionID
-      && activeSource === source
-    if stillOwnsExpected, audioLifecycleGeneration != expected.lifecycleGeneration {
-      (source as? HALDeviceInputSource)?.retireIfMatching(unitGeneration: expected.unitGeneration)
+    // #4934: separate lifecycle cleanup vs activation predicates after `await source.startCapture()`:
+    // 1) Lifecycle cleanup: ONLY if nobody else adopted the unit (`preparedCaptureIdentity == expected`
+    //    and `activeSource === source`) AND a lifecycle event invalidated it, retire the exact unit
+    //    generation — even if a newer request had bumped counters while probing and abandoned before
+    //    adopting. If a newer request adopted the unit (`preparedCaptureIdentity != expected`), never
+    //    retire it!
+    if preparedCaptureIdentity == expected, activeSource === source,
+      audioLifecycleGeneration != expected.lifecycleGeneration
+    {
+      if let halSource = source as? HALDeviceInputSource {
+        halSource.retireIfMatching(unitGeneration: expected.unitGeneration)
+      } else {
+        source.rebuild()
+      }
       preparedCaptureIdentity = nil
       activeSource = nil
       clearCaptureSessionSource(ifMatching: source)
       throw CancellationError()
     }
-    guard stillOwnsExpected,
+    // 2) Activation: requires BOTH unchanged `preparedCaptureIdentity == expected` AND matching live
+    //    counters (`resolveRequestID`, `captureSessionCounter`), unchanged `audioLifecycleGeneration`,
+    //    same `activeSource`, and matching `unitGeneration`.
+    guard preparedCaptureIdentity == expected,
+      resolveRequestID == expected.requestID,
+      captureSessionCounter == expected.captureSessionID,
       audioLifecycleGeneration == expected.lifecycleGeneration,
+      activeSource === source,
       expected.unitGeneration == (source as? HALDeviceInputSource)?.liveGeneration
     else {
       throw CancellationError()
@@ -1299,7 +1313,10 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       clearCaptureSessionSource(ifMatching: source)
       throw CancellationError()
     }
-    guard activeSource === source else {
+    guard activeSource === source,
+      resolveRequestID == identity.requestID,
+      captureSessionCounter == identity.captureSessionID
+    else {
       throw CancellationError()
     }
     let stabMs = Self.ms(ContinuousClock.now - stabStart)

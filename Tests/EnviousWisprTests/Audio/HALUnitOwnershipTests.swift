@@ -248,7 +248,7 @@
       #expect(recorder.log.prefix(3) == ["probe_begin", "probe_end", "stop"])
     }
 
-    @Test("a stopped retiring unit draining buffered audio never marks liveness, and liveness is per-unit")
+    @Test("a stopped retiring unit draining buffered audio never marks liveness past the post-route guard, and liveness is per-unit")
     func stoppedDrainDoesNotMarkLiveness() {
       // Positive control: an unstopped unit draining routed audio marks its own liveness flag.
       let activeForwarder = PreRollForwarder()
@@ -259,17 +259,24 @@
       activeUnit.renderAndDrainForTesting()
       #expect(activeUnit.livenessWasReceivedForTesting, "control: active unit marks its own liveness")
 
-      // Stopped retiring unit: draining buffered audio must NOT mark its liveness flag.
+      // Stopped mid-drain: enter `drainAndForward`'s loop while unstopped, pop and convert a real
+      // chunk, flip `stopped` inside `debugBeforeRoute` (BEFORE `.routed` returns), and prove the
+      // post-route `!stopped.isSet()` guard suppresses `liveness.markReceived()`.
       let stoppedForwarder = PreRollForwarder()
       let stoppedUnit = HALUnitResources.makeForTesting(
         stage: .started, native: Self.calls(Recorder()), forwarder: stoppedForwarder)
       defer { _ = stoppedUnit.retire() }
-      stoppedUnit.markStopping()
+      let beforeRouteFired = OSAllocatedUnfairLock(initialState: false)
+      stoppedUnit.setBeforeRouteForTesting {
+        beforeRouteFired.withLock { $0 = true }
+        stoppedUnit.markStopping()
+      }
       stoppedUnit.renderAndDrainForTesting()
+      #expect(beforeRouteFired.withLock { $0 }, "drain must enter the loop and reach the pre-route seam")
       #expect(stoppedUnit.stoppedFlagIsSetForTesting)
       #expect(
         stoppedUnit.livenessWasReceivedForTesting == false,
-        "a stopped retiring unit must never mark liveness")
+        "post-route guard must prevent a stopped retiring unit from marking liveness")
 
       // Fresh replacement unit has its own isolated liveness flag (unaffected by activeUnit).
       let freshUnit = HALUnitResources.makeForTesting(
