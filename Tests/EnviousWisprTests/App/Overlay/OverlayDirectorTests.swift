@@ -325,6 +325,35 @@ struct OverlayDirectorTests {
   ///
   /// Both halves are asserted. The "nothing yet" half alone is satisfied by a
   /// director that never arms at all.
+  /// #1454: a raw overlay action (the path a click takes, bypassing the menu's listed-choice check)
+  /// for the secondary button, sent to a CURRENT card that draws no secondary button, must not reach
+  /// the card's choose-model callback. The director's own guard is the only thing stopping it.
+  @Test("#1454: a card with no secondary button never answers a raw secondary action")
+  func cardWithoutSecondaryIgnoresRawSecondaryAction() throws {
+    let host = RefusingWindowlessHost()
+    let d = OverlayDirector(
+      host: host,
+      scheduler: .manual { _ in },
+      announce: { _ in },
+      livePreview: .disabled,
+      grantAccessibility: {}, openMicrophoneSettings: {}, openMicrophoneHelp: {},
+      advisoryHint: { _ in nil },
+      selections: { .shipped },
+      firstRenderSchedule: { $0() })
+    var chose = 0
+    var dismissed = 0
+    let plain = try #require(
+      d.present(
+        .polishSetupCard(
+          model: PolishSetupCardModel(problem: .cloudNoModel(.claude)), onFinishSetup: {},
+          onNotNow: { dismissed += 1 }, onChooseModel: { chose += 1 })))
+    try host.press(.choosePolishSetupModel, over: plain)
+    #expect(chose == 0, "a card with no secondary button delivered the secondary choice")
+    // Control: the same raw path does deliver an action this card does draw.
+    try host.press(.dismissPolishSetup, over: plain)
+    #expect(dismissed == 1, "the raw press path delivered nothing, so the first check proved nothing")
+  }
+
   @Test("a deferred timed pill arms no clock and publishes no dwell until it lands")
   func aDeferredPillArmsNothingUntilItIsOnScreen() throws {
     let host = RefusingWindowlessHost()
@@ -2584,15 +2613,6 @@ struct OverlayDirectorTests {
     d.perform(.choosePolishSetupModel, on: currentSecondary.presentationID)
     #expect(chose == 1)
 
-    // #1454: a current card WITHOUT a secondary button never answers through it.
-    var strayChoices = 0
-    let noSecondary = PillRequest.polishSetupCard(
-      model: PolishSetupCardModel(problem: .cloudNoModel(.claude)), onFinishSetup: {},
-      onNotNow: { d.dismissCurrent(.silent) }, onChooseModel: { strayChoices += 1 })
-    let plainCard = try #require(d.present(noSecondary))
-    d.perform(.choosePolishSetupModel, on: plainCard.presentationID)
-    #expect(strayChoices == 0, "a card with no secondary button delivered its choice")
-    d.perform(.dismissPolishSetup, on: plainCard.presentationID)
 
     var engineChoices = 0
     let meeting = try #require(
