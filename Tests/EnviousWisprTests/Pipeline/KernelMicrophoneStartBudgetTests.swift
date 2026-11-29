@@ -259,7 +259,7 @@ struct KernelMicrophoneStartBudgetTests {
     }
 
     @Test("sleep or ServiceRestarted during Toggle prepare, failed prepare, format stabilization, or activation cancels silently without reopen or warning")
-    func lifecycleInvalidationCancelsSilentlyAcrossStartStabilizationAndActivation() async {
+    func lifecycleInvalidationCancelsSilentlyAcrossStartStabilizationAndActivation() async throws {
       enum Phase { case prepare, prepareFailure, stabilization, activation }
       for phase in [Phase.prepare, .prepareFailure, .stabilization, .activation] {
         let clock = FakeClock()
@@ -318,13 +318,23 @@ struct KernelMicrophoneStartBudgetTests {
         currentTick: { 0 }, sleepTicks: { _ in }, processText: { raw, _ in raw },
         store: { _, _, _ in }, deliver: { _, _ in .clipboardOnly },
         engineMutationScope: .alwaysAllowedForTesting, sessionTerminalTelemetry: { _ in wDone.fire() })
+      func awaitBounded(_ work: @escaping @MainActor () async -> Void) async -> Bool {
+        let ready = AudioUnitLaneTests.Signal()
+        let task = Task { @MainActor in
+          await work()
+          ready.fire()
+        }
+        let ok = await ready.wait()
+        if !ok { task.cancel() }
+        return ok
+      }
       let cacheTask = Task { try await wKernel.preWarm(microphoneStartBudget: .init(pressOrigin: .now)) }
-      await wEngine.waitForWarmUpFromCacheCount(1)
+      try #require(await awaitBounded { await wEngine.waitForWarmUpFromCacheCount(1) })
       wManager.tearDownWarmEngineForSystemSleep()
       wEngine.releaseWarmUpFromCacheBlocker()
       await #expect(throws: CancellationError.self) { try await cacheTask.value }
       wKernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
-      await wClock.waitForRegistrations(1)
+      try #require(await awaitBounded { await wClock.waitForRegistrations(1) })
       #expect(wEngine.warmUpCallCount == 1)
       wManager.tearDownWarmEngineForSystemSleep()
       wClock.advance(by: 2)
@@ -339,7 +349,7 @@ struct KernelMicrophoneStartBudgetTests {
           processText: { raw, _ in raw }, store: { _, _, _ in }, deliver: { _, _ in .clipboardOnly },
           engineMutationScope: .alwaysAllowedForTesting, sessionTerminalTelemetry: { _ in fDone.fire() })
         fKernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
-        await fClock.waitForRegistrations(1)
+        try #require(await awaitBounded { await fClock.waitForRegistrations(1) })
         wManager.tearDownWarmEngineForSystemSleep()
         if triggerWedge { fClock.advance(by: 2) } else { await fEngine.recoverFromWedge() }
         #expect(await fDone.wait() && fKernel.recordingOutcome == .cancelled && wSource.prepareCount == 0)

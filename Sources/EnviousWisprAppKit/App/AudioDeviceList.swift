@@ -95,6 +95,8 @@ final class AudioDeviceList {
   private var latestOutputTelemetry: AudioDeviceSnapshotReader.OutputTelemetry = .unknown
   @ObservationIgnored private var latestOutputTelemetryEpoch: UInt64 = 0
   @ObservationIgnored private var outputTelemetryEpoch: UInt64 = 0
+  @ObservationIgnored private var outputReadRetryAttempt = 0
+  @ObservationIgnored private var outputReadRetryGeneration: UInt64 = 0
   /// Monotonic generation bumped on explicit invalidations (service restart / system wake /
   /// input listener registration completion) and each newly launched input read — NEVER bumped
   /// while coalescing into an in-flight read (#4934).
@@ -196,18 +198,21 @@ final class AudioDeviceList {
     pendingRefresh = false
     refreshGeneration &+= 1
     let generation = refreshGeneration
-    outputTelemetryEpoch &+= 1
-    let outputEpoch = outputTelemetryEpoch
-    latestOutputTelemetry = .unknown
-    latestOutputTelemetryEpoch = 0
     let lane = lane
     let read = read
     Task { [weak self] in
       let outcome = await lane.bounded("device_snapshot", read)
       self?.finish(outcome, generation: generation)
     }
-    if outputListenerReady {
-      requestOutputTelemetryRefresh(outputEpoch: outputEpoch)
+    if resetRetryBudget {
+      outputTelemetryEpoch &+= 1
+      outputReadRetryAttempt = 0
+      outputReadRetryGeneration &+= 1
+      latestOutputTelemetry = .unknown
+      latestOutputTelemetryEpoch = 0
+      if outputListenerReady {
+        requestOutputTelemetryRefresh(outputEpoch: outputTelemetryEpoch)
+      }
     }
   }
 
@@ -268,6 +273,8 @@ final class AudioDeviceList {
   func requestOutputTelemetryRefresh() {
     guard outputListenerReady else { return }
     outputTelemetryEpoch &+= 1
+    outputReadRetryAttempt = 0
+    outputReadRetryGeneration &+= 1
     latestOutputTelemetry = .unknown
     latestOutputTelemetryEpoch = 0
     if let existing = latestSnapshot,
@@ -276,6 +283,15 @@ final class AudioDeviceList {
       latestSnapshot = existing.withOutputTelemetry(.unknown)
     }
     requestOutputTelemetryRefresh(outputEpoch: outputTelemetryEpoch)
+  }
+
+  private func performOutputTelemetryRetry(outputEpoch: UInt64, retryGeneration: UInt64) {
+    guard outputEpoch == outputTelemetryEpoch,
+      retryGeneration == outputReadRetryGeneration,
+      outputListenerReady,
+      !outputInFlight
+    else { return }
+    requestOutputTelemetryRefresh(outputEpoch: outputEpoch)
   }
 
   private func outputListenerRegistrationCompleted(epoch: UInt64) {
@@ -319,6 +335,20 @@ final class AudioDeviceList {
           latestSnapshot = existing.withOutputTelemetry(telemetry)
           if snapshotFreshness == .current {
             onSnapshotApplied?()
+          }
+        }
+        // #4934: retry transient incomplete output reads (missing device ID or transport) with
+        // the same bounded backoff on `outputTelemetryLane` without marking input facts stale.
+        if telemetry.defaultOutputDeviceID != nil && telemetry.defaultOutputDeviceTransport != nil {
+          outputReadRetryAttempt = 0
+          outputReadRetryGeneration &+= 1
+        } else if !outputPendingRefresh, outputReadRetryAttempt < listReadRetryDelays.count {
+          let delay = listReadRetryDelays[outputReadRetryAttempt]
+          outputReadRetryAttempt += 1
+          outputReadRetryGeneration &+= 1
+          let retryGen = outputReadRetryGeneration
+          scheduleListReadRetry(delay) { [weak self] in
+            self?.performOutputTelemetryRetry(outputEpoch: outputEpoch, retryGeneration: retryGen)
           }
         }
       case .timedOut, .busy:

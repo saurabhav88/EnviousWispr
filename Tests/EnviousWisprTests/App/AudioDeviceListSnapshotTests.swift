@@ -200,7 +200,9 @@ struct AudioDeviceListSnapshotTests {
       list = AudioDeviceList(
         lane: lane, choices: MicrophoneChoiceOwner(lane: lane), read: { reader.read() },
         outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.output"),
-        readOutputTelemetry: { .unknown },
+        readOutputTelemetry: {
+          .init(defaultOutputDeviceID: 1, defaultOutputDeviceTransport: kAudioDeviceTransportTypeBuiltIn)
+        },
         listReadRetryDelays: [.milliseconds(250), .milliseconds(500)],
         scheduleListReadRetry: { _, work in
           retryBox.pending.append(work)
@@ -733,6 +735,8 @@ struct AudioDeviceListSnapshotTests {
       remove: { _, _, _ in noErr })
 
     let lane = CoreAudioQueryLane(label: "test.device-list.blocked-output.lane")
+    let failFirstOutputRead = OSAllocatedUnfairLock(initialState: true)
+    var pendingOutputRetries: [@MainActor () -> Void] = []
     let list = AudioDeviceList(
       lane: lane, choices: MicrophoneChoiceOwner(lane: lane),
       read: {
@@ -741,7 +745,19 @@ struct AudioDeviceListSnapshotTests {
       },
       outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.blocked-output.telemetry"),
       readOutputTelemetry: {
-        .init(defaultOutputDeviceID: 4, defaultOutputDeviceTransport: outputTransport.withLock { $0 })
+        let shouldFail = failFirstOutputRead.withLock { flag in
+          let current = flag
+          flag = false
+          return current
+        }
+        if shouldFail { return .unknown }
+        return .init(
+          defaultOutputDeviceID: 4, defaultOutputDeviceTransport: outputTransport.withLock { $0 })
+      },
+      listReadRetryDelays: [.milliseconds(10), .milliseconds(20)],
+      scheduleListReadRetry: { _, work in
+        pendingOutputRetries.append(work)
+        events.send("output-retry-scheduled")
       },
       startReading: true,
       monitorFactory: {
@@ -766,6 +782,12 @@ struct AudioDeviceListSnapshotTests {
     let readsBeforeSpeakerSwitch = inputReads.withLock { $0 }
     releaseOutputAdd.signal()
     #expect(await events.next("output-ready"))
+    // Transient incomplete output read schedules bounded retry without marking input stale.
+    #expect(await events.next("output-retry-scheduled"))
+    #expect(list.snapshotState.freshness == .current && pendingOutputRetries.count == 1)
+    let retries = pendingOutputRetries
+    pendingOutputRetries = []
+    for retry in retries { retry() }
     #expect(await events.next("output-builtin"))
     outputTransport.withLock { $0 = kAudioDeviceTransportTypeBluetooth }
     let box = try #require(outputBlock.withLock { $0 })
