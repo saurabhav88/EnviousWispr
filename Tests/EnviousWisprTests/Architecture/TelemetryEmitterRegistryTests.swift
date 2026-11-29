@@ -309,8 +309,10 @@ struct TelemetryEmitterRegistryTests {
   /// #4934: `coreAudioReadStuck` gained `releaseStep:`, `refusedWhileStuck:`, native
   /// `stop/uninitialize/disposeOSStatus`, `skippedDispose:`, and `openOutcome/Step/OSStatus:`
   /// (same single site, event, and cadence; closed strings/Int/Bool only, no device names or UIDs).
+  /// #5075: `quickAddResolved` gained `saveKind:` (existing `quick_add.resolved` site, same
+  /// once-per-panel cadence): optional fixed token `save_kind`; registry row unchanged.
   static let sitesFingerprint =
-    "c26107b232ccfa9340be1ab61962fc3c7b5aa93696a7d416a9dacfc488bbe85c"
+    "2ed2146dc623ba89f0caaf70ad6e273a35a2440f010604debfe876e74618744a"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105.
   static let ungradedFingerprint =

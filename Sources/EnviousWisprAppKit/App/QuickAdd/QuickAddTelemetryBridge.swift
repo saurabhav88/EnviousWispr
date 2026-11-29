@@ -84,13 +84,21 @@ enum QuickAddTelemetryBridge {
             + "preselect=\(preselected ? "yes" : "no")")
 
       case .resolved(
-        let outcome, let usedSearch, let candidateRank, let targetKind, let elapsed):
+        let outcome, let usedSearch, let candidateRank, let targetKind, let elapsed, let saveKind):
+        // Fixed tokens only (#5075): the kind the write confirmed, never anything the user typed.
+        let saveToken: String? =
+          switch saveKind {
+          case .selfLearning: "self_learning"
+          case .hardSwap: "hard_swap"
+          case nil: nil
+          }
         TelemetryService.shared.quickAddResolved(
           outcome: outcome.rawValue,
           usedSearch: usedSearch,
           candidateRank: candidateRank,
           targetKind: targetKind?.rawValue,
-          elapsedMilliseconds: elapsed)
+          elapsedMilliseconds: elapsed,
+          saveKind: saveToken)
         SentryBreadcrumb.add(
           stage: "quick_add",
           message: "quick_add resolved",

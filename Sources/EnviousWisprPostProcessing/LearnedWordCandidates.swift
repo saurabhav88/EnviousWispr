@@ -61,6 +61,28 @@ public enum LearnedWordCandidates: Sendable {
     }
   }
 
+  /// Whether the checker would ever be asked about `spelling` once it is saved as a learned
+  /// spelling of `canonical` in `vocabulary` (#5075). Runs the real search over the spelling
+  /// alone, with the same learned words and known spellings the step passes, so its answers
+  /// follow the #3105 rule: a spelling that is, or contains, one of the user's own words is
+  /// settled and never asked about, which makes a Self-Learning save of it a no-op.
+  package static func checkerWouldAsk(
+    about spelling: String, for canonical: String, in vocabulary: [CustomWord]
+  ) -> Bool {
+    let text = spelling.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { return false }
+    let learned =
+      learnedWords(from: vocabulary)
+      + [LearnedWord(canonical: canonical, observedMisspellings: [text])]
+    let known = vocabulary.filter { $0.source != .pack }.map(\.canonical) + [canonical]
+    // A question on the WHOLE spelling: a shorter learned spelling of the same word inside it
+    // ("axons" in "GitHub axons") can be asked while the phrase itself is settled. No question
+    // limit: the per-dictation budget is not the settled rule, and many words sharing one
+    // spelling must not make it look settled.
+    return search(for: text, learned: learned, maxSpots: .max, knownSpellings: known).questions
+      .contains { $0.word == canonical && String($0.sentence[$0.range]) == text }
+  }
+
   /// One question per place a misspelling the user has actually fixed before appears
   /// again (founder 2026-09-25: known aliases only). No sound-alike search: the checker
   /// cannot hear the audio, so a correctly heard word that merely sounds like a learned

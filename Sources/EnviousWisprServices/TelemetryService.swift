@@ -1438,15 +1438,19 @@ public final class TelemetryService {
   ///
   /// `candidate_rank` is the POSITION the user accepted, which is what says whether the ranking is
   /// earning its place: rank 0 is the guess landing, anything else is the user correcting it.
+  ///
+  /// `save_kind` (#5075) is `self_learning` or `hard_swap`, sent only when the write stored a
+  /// spelling and confirmed its kind; absent otherwise.
   public func quickAddResolved(
     outcome: String, usedSearch: Bool, candidateRank: Int?, targetKind: String?,
-    elapsedMilliseconds: Int
+    elapsedMilliseconds: Int, saveKind: String?
   ) {
     var props: [String: Any] = [
       "outcome": outcome, "used_search": usedSearch, "elapsed_ms": elapsedMilliseconds,
       "target_kind": targetKind ?? "none",
     ]
     if let candidateRank { props["candidate_rank"] = candidateRank }
+    if let saveKind { props["save_kind"] = saveKind }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(

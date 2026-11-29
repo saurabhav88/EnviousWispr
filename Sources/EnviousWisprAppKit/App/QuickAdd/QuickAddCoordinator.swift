@@ -40,7 +40,10 @@ enum QuickAddEvent: Equatable, Sendable {
     usedSearch: Bool,
     candidateRank: Int?,
     targetKind: QuickAddTargetKind?,
-    elapsedMilliseconds: Int)
+    elapsedMilliseconds: Int,
+    /// The kind the write stored, read from that write's own result (#5075). Nil on every outcome
+    /// that stored no spelling.
+    saveKind: QuickAddPanelModel.SaveKind?)
 
   /// Something failed in a way support would need to see. Never user content.
   case failed(stage: String, reason: String)
@@ -65,6 +68,16 @@ enum QuickAddOutcome: String, Equatable, Sendable, CaseIterable {
   case cancelled
   /// The word already carried this spelling, so there was nothing to write.
   case alreadySaved = "already_saved"
+}
+
+/// What one Quick Add write did, read from that write's own transaction (#5075).
+enum QuickAddSaveResult: Equatable, Sendable {
+  /// The spelling is stored, as this kind.
+  case saved(confirmedKind: QuickAddPanelModel.SaveKind)
+  /// The word already had the spelling, so nothing was written and its kind is unchanged.
+  case alreadyHad
+  /// Nothing the person asked for was stored. Carries the user-facing reason.
+  case refused(String)
 }
 
 /// What kind of library entry the user accepted onto.
@@ -94,13 +107,15 @@ final class QuickAddCoordinator {
     var refreshWords: @MainActor () async -> Bool
     var userWords: () -> [CustomWord]
     var packTerms: () -> [CustomWord]
-    /// Persist a word and CONFIRM the spelling is on it afterwards. Returns nil only when both
-    /// happened, or a user-facing message.
+    /// "Fix words it learned", read once per panel when it opens (#5075, founder decision 3).
+    var selfLearningOn: @MainActor () -> Bool
+    /// Persist a word and CONFIRM the spelling is on it afterwards, as the kind asked for.
     ///
     /// The spelling is a separate parameter rather than read off `word.aliases.last`, because the
     /// postcondition would then depend on the caller having appended last — a fact no signature
     /// states and one edit could change without anything failing.
-    var saveWord: @MainActor (CustomWord, String) async -> String?
+    var saveWord:
+      @MainActor (CustomWord, String, QuickAddPanelModel.SaveKind) async -> QuickAddSaveResult
     /// Move the panel to its compose stage, where the user authors the word by hand.
     ///
     /// **Takes no spelling, and that is the whole shape of the #2391 fix.** It used to present a
@@ -196,18 +211,27 @@ final class QuickAddCoordinator {
       refusal = reason
     }
 
+    // Each rank or search reads the user words ONCE and hands the panel that read with its rows
+    // (#5075), so the panel judges a row's Self-Learning or Hard swap choice by the word the row
+    // came from, never by a later read.
     let model = QuickAddPanelModel(
       heard: heard,
       refusal: refusal,
+      selfLearningOn: environment.selfLearningOn(),
       rankHeard: { [ranker, environment] heardString in
-        ranker.rank(
-          heard: heardString, userWords: environment.userWords(),
-          packTerms: environment.packTerms())
+        let words = environment.userWords()
+        return .init(
+          ranking: ranker.rank(
+            heard: heardString, userWords: words, packTerms: environment.packTerms()),
+          userWords: words)
       },
       searchLibrary: { [ranker, environment] query, heardString in
-        ranker.search(
-          query: query, heard: heardString, userWords: environment.userWords(),
-          packTerms: environment.packTerms())
+        let words = environment.userWords()
+        return .init(
+          ranking: ranker.search(
+            query: query, heard: heardString, userWords: words,
+            packTerms: environment.packTerms()),
+          userWords: words)
       })
 
     // HELD, not emitted. `opened` names an event the user can see, so it fires when a panel is
@@ -287,9 +311,10 @@ final class QuickAddCoordinator {
   /// regardless is a panel reporting success for a word that was never saved. The sibling path
   /// through Create already had this shape; this one did not.
   @discardableResult
-  func accept(_ candidate: QuickAddRanker.Candidate, from model: QuickAddPanelModel) async
-    -> AcceptResult
-  {
+  func accept(
+    _ candidate: QuickAddRanker.Candidate, kind requestedKind: QuickAddPanelModel.SaveKind,
+    from model: QuickAddPanelModel
+  ) async -> AcceptResult {
     let usedSearch = model.isSearching
     let rank = model.ranking.candidates.firstIndex { $0.id == candidate.id }
 
@@ -305,7 +330,8 @@ final class QuickAddCoordinator {
     // reporting it there is a metric asserting the opposite of what happened.
     var word: CustomWord
     let kind: QuickAddTargetKind
-    switch CustomWordSaveHelper.quickAddTarget(for: candidate, in: environment.userWords()) {
+    let library = environment.userWords()
+    switch CustomWordSaveHelper.quickAddTarget(for: candidate, in: library) {
     case .override(let converted):
       word = converted
       kind = .packTerm
@@ -347,12 +373,31 @@ final class QuickAddCoordinator {
         $0.caseInsensitiveCompare(model.spellingToWrite) == .orderedSame
       })
     else {
-      finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind)
+      finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind, saveKind: nil)
       return .alreadyHad(word: word.canonical)
     }
+    // The kind captured at Return, re-checked against the LIVE word and library (#5075). The panel
+    // judged the row by the word it was ranked from, so this differs only when the library changed
+    // between then and now: a hard swap asked for on a word the app has since created is stored as
+    // Self-Learning, and a Self-Learning save the checker could never act on is stored as a hard
+    // swap, quietly in both cases, since no other kind works there.
+    let storedKind = QuickAddPanelModel.SaveKind.storable(
+      requestedKind, on: word,
+      checkerCanAct: LearnedWordCandidates.checkerWouldAsk(
+        about: model.spellingToWrite, for: word.canonical, in: library))
     word.aliases.append(model.spellingToWrite)
+    if storedKind == .selfLearning { word.learnedAliases.append(model.spellingToWrite) }
 
-    if let message = await environment.saveWord(word, model.spellingToWrite) {
+    let confirmedKind: QuickAddPanelModel.SaveKind
+    switch await environment.saveWord(word, model.spellingToWrite, storedKind) {
+    case .saved(let confirmed):
+      confirmedKind = confirmed
+    case .alreadyHad:
+      // The locked write found the spelling already stored, in a form the check above did not
+      // fold together: nothing was written, and that is the already-saved outcome.
+      finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind, saveKind: nil)
+      return .alreadyHad(word: word.canonical)
+    case .refused(let message):
       // `reason` stays a fixed token, never the message: the message is authored for a human and
       // can quote what they selected, which is the one thing telemetry may not carry.
       environment.emit(.failed(stage: "save", reason: "refused"))
@@ -366,7 +411,7 @@ final class QuickAddCoordinator {
     }
     finish(
       model, usedSearch ? .acceptedAfterSearch : .accepted,
-      usedSearch: usedSearch, rank: rank, kind: kind)
+      usedSearch: usedSearch, rank: rank, kind: kind, saveKind: confirmedKind)
     return .saved(word: word.canonical)
   }
 
@@ -391,8 +436,13 @@ final class QuickAddCoordinator {
   /// Takes `usedSearch` rather than a model because the panel may already be gone — the sheet
   /// outlives it in at least one ordering — and an `if let model` at the call site made a CONFIRMED
   /// save emit nothing at all, which is the funnel hole this whole split exists to close.
-  func didCreateNew(_ model: QuickAddPanelModel, usedSearch: Bool) {
-    finish(model, .createdNew, usedSearch: usedSearch, rank: nil, kind: nil)
+  ///
+  /// `saveKind` is the kind the add's receipt confirmed on the stored word, nil when the word was
+  /// created with no spelling (#5075).
+  func didCreateNew(
+    _ model: QuickAddPanelModel, usedSearch: Bool, saveKind: QuickAddPanelModel.SaveKind?
+  ) {
+    finish(model, .createdNew, usedSearch: usedSearch, rank: nil, kind: nil, saveKind: saveKind)
   }
 
   /// Nothing was written and nothing needed to be.
@@ -406,12 +456,12 @@ final class QuickAddCoordinator {
   /// for this — it already means "the word carried this spelling, so there was nothing to write",
   /// and it is the same fact arriving through the other doors.
   func didFindAlreadySaved(_ model: QuickAddPanelModel, usedSearch: Bool) {
-    finish(model, .alreadySaved, usedSearch: usedSearch, rank: nil, kind: nil)
+    finish(model, .alreadySaved, usedSearch: usedSearch, rank: nil, kind: nil, saveKind: nil)
   }
 
   /// Escape, clicking away, or the panel closing.
   func cancel(from model: QuickAddPanelModel) {
-    finish(model, .cancelled, usedSearch: model.isSearching, rank: nil, kind: nil)
+    finish(model, .cancelled, usedSearch: model.isSearching, rank: nil, kind: nil, saveKind: nil)
   }
 
   // MARK: - Internals
@@ -426,7 +476,7 @@ final class QuickAddCoordinator {
 
   private func finish(
     _ model: QuickAddPanelModel, _ outcome: QuickAddOutcome, usedSearch: Bool, rank: Int?,
-    kind: QuickAddTargetKind?
+    kind: QuickAddTargetKind?, saveKind: QuickAddPanelModel.SaveKind?
   ) {
     // **A SECOND RESOLUTION IS REFUSED, LOUDLY, rather than substituted for.** The old
     // `startedAt ?? environment.now()` invented a start time for an invocation that had already
@@ -441,7 +491,7 @@ final class QuickAddCoordinator {
     environment.emit(
       .resolved(
         outcome: outcome, usedSearch: usedSearch, candidateRank: rank, targetKind: kind,
-        elapsedMilliseconds: elapsed(since: started)))
+        elapsedMilliseconds: elapsed(since: started), saveKind: saveKind))
   }
 
   private func elapsed(since start: Date) -> Int {

@@ -75,6 +75,17 @@ public struct CustomWord: Codable, Identifiable, Sendable, Hashable {
   /// that ships with checker aliases was not learned from anyone (#3339).
   public var isAutoLearned: Bool { source != .builtin && hasCheckerAliases }
 
+  /// #3105: a learned sound-alike, or any alias of a word the app created from
+  /// an edit, may only be applied by the learned-word checker.
+  public func isCheckerOnly(alias: String) -> Bool {
+    learnedAt != nil || learnedAliases.contains(alias)
+  }
+
+  /// Whether a spelling added to this word can be a hard swap (#5075). Every alias of a word
+  /// the app created from an edit is checker-only (`isCheckerOnly(alias:)`), so a spelling
+  /// added to it is always checked first, whatever the person asked for.
+  public var acceptsHardSwap: Bool { learnedAt == nil }
+
   public init(
     id: UUID = UUID(),
     canonical: String,

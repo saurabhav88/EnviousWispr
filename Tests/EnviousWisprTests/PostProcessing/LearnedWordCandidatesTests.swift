@@ -36,6 +36,31 @@ struct LearnedWordCandidatesTests {
         .contains { String(text[$0.range]) == "home" && $0.word == "Tuist" })
   }
 
+  @Test("#5075: a spelling that is, or holds, one of the user's words would never be asked about")
+  func checkerWouldAskFollowsTheSettledRule() {
+    let library = [CustomWord(canonical: "GitHub"), CustomWord(canonical: "GitHub Actions")]
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: "get up", for: "GitHub", in: library))
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub axons", for: "GitHub Actions", in: library)
+        == false)
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub", for: "GitHub Actions", in: library) == false)
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: " ", for: "GitHub", in: library) == false)
+    // A shorter learned spelling inside the phrase is asked, but the phrase itself is not.
+    let withAxons = [
+      library[0], CustomWord(canonical: "GitHub Actions", aliases: ["axons"], learnedAliases: ["axons"]),
+    ]
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub axons", for: "GitHub Actions", in: withAxons)
+        == false)
+    // The per-dictation question limit is not the settled rule: many words sharing a spelling
+    // must not make it look settled.
+    let crowded = (1...16).map {
+      CustomWord(canonical: "A\($0)", aliases: ["marmot"], learnedAliases: ["marmot"])
+    }
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: "marmot", for: "Zword", in: crowded))
+  }
+
   @Test("text already spelled as one of the user's words is never asked about")
   func settledSpellingsAreNotAsked() {
     // Founder live test 2026-09-25: a correct dictionary word was swapped for a learned

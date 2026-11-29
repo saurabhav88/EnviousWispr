@@ -1,6 +1,14 @@
 import EnviousWisprCore
 import Foundation
 
+extension CustomWordEditRequest {
+  /// The library's rule for which spellings are one alias (trimmed, lowercased), for a caller
+  /// outside this module that confirms a stored spelling the way the store matches it (#5075).
+  package static func persistenceKey(_ spelling: String) -> String {
+    CustomWordsMutationPolicy.importPersistenceKey(spelling)
+  }
+}
+
 /// Ordinary authoring policy for the dictionary (#4086): what Add, Add-many,
 /// Delete, Delete-many, Edit, Edit-many and the learn/Undo built-in moves do to
 /// the on-disk file, plus the storable-value and persisted-provenance rules every
@@ -298,6 +306,18 @@ enum CustomWordsMutationPolicy {
     if !request.unmarkedAliases.isEmpty {
       let unmarked = Set(request.unmarkedAliases.map(Self.importPersistenceKey))
       out.learnedAliases.removeAll { unmarked.contains(Self.importPersistenceKey($0)) }
+    }
+    // #5075: a requested mark lands only on a spelling this request ADDED. One the word
+    // already had, in any spelling the persistence key folds together, keeps the kind it
+    // was saved with, so the edit stays unchanged and Quick Add reports it as already saved.
+    if !request.markedAliases.isEmpty {
+      let key = Self.importPersistenceKey
+      let before = Set(current.aliases.map(key))
+      for marked in request.markedAliases where !before.contains(key(marked)) {
+        if let stored = out.aliases.first(where: { key($0) == key(marked) }) {
+          out.learnedAliases.append(stored)
+        }
+      }
     }
     return sanitizeForPersistence(out).ownedByUser()
   }

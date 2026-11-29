@@ -46,19 +46,22 @@ struct QuickAddPanelModelTests {
     heard: String = "codecs",
     refusal: SelectionReader.Refusal? = nil,
     heardRanking: QuickAddRanker.Ranking,
-    searchRanking: QuickAddRanker.Ranking = .empty
+    searchRanking: QuickAddRanker.Ranking = .empty,
+    selfLearningOn: Bool = true,
+    userWords: [CustomWord] = []
   ) -> (QuickAddPanelModel, Calls) {
     let calls = Calls()
     let model = QuickAddPanelModel(
       heard: heard,
       refusal: refusal,
+      selfLearningOn: selfLearningOn,
       rankHeard: { heardString in
         calls.heard.append(heardString)
-        return heardRanking
+        return .init(ranking: heardRanking, userWords: userWords)
       },
       searchLibrary: { query, heardString in
         calls.searches.append((query, heardString))
-        return searchRanking
+        return .init(ranking: searchRanking, userWords: userWords)
       })
     return (model, calls)
   }
@@ -276,7 +279,7 @@ struct QuickAddPanelModelTests {
       heard: heard, refusal: refusal, heardRanking: heardRanking, searchRanking: heardRanking)
     if !query.isEmpty { model.updateQuery(query) }
     return QuickAddPanelView(
-      model: model, onAccept: { _ in }, onCreateNew: {}, onCreate: { _ in }, onCancel: {})
+      model: model, onAccept: { _, _ in }, onCreateNew: {}, onCreate: { _ in }, onCancel: {})
   }
 
   private func headerState(
@@ -549,7 +552,7 @@ struct QuickAddPanelModelTests {
   }
 
   /// **The state with no readable selection, which is the one Create exists for.** A blank alias
-  /// here is what made `QuickAddWiring.newWordOutcome`'s postcondition vacuous — `kept` was empty,
+  /// here is what made `QuickAddWiring.newWordResult`'s postcondition vacuous — `kept` was empty,
   /// `missing.isEmpty` was trivially true, and a duplicate canonical took the success path having
   /// written nothing.
   @Test("With no selection the word is created carrying no spellings, not one blank one")
@@ -693,5 +696,84 @@ struct QuickAddPanelModelTests {
 
     #expect(model.stage == .picking)
     #expect(model.notice == nil)
+  }
+
+  // MARK: - Self-Learning or Hard swap (#5075)
+
+  private func row(_ word: CustomWord) -> QuickAddRanker.Candidate {
+    QuickAddRanker.Candidate(word: word, score: 0.9, alreadyHasHeardSpelling: false)
+  }
+
+  @Test("the choice starts on Self-Learning, or on Hard swap with Self-Learning locked when the switch is off")
+  func choiceStartsFromTheSwitch() {
+    #expect(makeModel(heardRanking: .empty).0.preferredKind == .selfLearning)
+    let (off, _) = makeModel(heardRanking: .empty, selfLearningOn: false)
+    off.setPreferredKind(.selfLearning)
+    #expect(off.preferredKind == .hardSwap)
+  }
+
+  @Test("a word Self-Learning made greys Hard swap; a click on it first only highlights; moving off restores the pick")
+  func appMadeWordGreysHardSwap() {
+    let cloud = CustomWord(canonical: "Cloud")
+    let claude = CustomWord(canonical: "Claude", learnedAt: Date(timeIntervalSince1970: 1))
+    let rows = [row(cloud), row(claude)]
+    let (model, _) = makeModel(
+      heardRanking: .init(candidates: rows, preselectedID: rows[0].id), userWords: [cloud, claude])
+    model.setPreferredKind(.hardSwap)
+    model.noteSaving(true)
+    #expect(model.clickOutcome(for: rows[1]) == .save(.selfLearning) && model.displayedKind == .hardSwap)
+    model.noteSaving(false)
+    #expect(model.clickOutcome(for: rows[1]) == .highlightOnly)
+    #expect(model.displayedKind == .selfLearning && model.hardSwapDisabledForHighlight)
+    #expect(model.clickOutcome(for: rows[1]) == .save(.selfLearning))
+    model.moveHighlight(by: -1)
+    #expect(model.displayedKind == .hardSwap && model.clickOutcome(for: rows[0]) == .save(.hardSwap))
+  }
+
+  @Test("a search judges its rows by its own library read, and a pack row by the user word it lands on")
+  func searchAndPackRowsUseTheirOwnRead() {
+    let learned = CustomWord(canonical: "Claude", learnedAt: Date(timeIntervalSince1970: 1))
+    let pack = row(CustomWord(canonical: "Claude", source: .pack))
+    let model = QuickAddPanelModel(
+      heard: "clod", selfLearningOn: true,
+      rankHeard: { _ in .init(ranking: .empty, userWords: []) },
+      searchLibrary: { _, _ in
+        .init(ranking: .init(candidates: [pack], preselectedID: pack.id), userWords: [learned])
+      })
+    model.setPreferredKind(.hardSwap)
+    model.updateQuery("cla")
+    #expect(model.displayedKind == .selfLearning && model.hardSwapDisabledForHighlight)
+  }
+
+  @Test("a composed word carries the Self-Learning mark only when Self-Learning is chosen")
+  func composedWordCarriesTheChosenKind() {
+    let (model, _) = makeModel(heard: "get up", heardRanking: .empty)
+    model.beginComposing()
+    model.updateDraft("GitHub")
+    #expect(model.draftWord?.learnedAliases == ["get up"] && model.draftWord?.learnedAt == nil)
+    model.setPreferredKind(.hardSwap)
+    #expect(model.draftWord?.learnedAliases == [])
+  }
+
+  @Test("Self-Learning is greyed where the word check would never act, in both stages; the save is Hard swap")
+  func selfLearningGreyedWhereTheCheckerCannotAct() {
+    let github = CustomWord(canonical: "GitHub")
+    let actions = CustomWord(canonical: "GitHub Actions")
+    let rows = [row(actions), row(github)]
+    let (model, _) = makeModel(
+      heard: "GitHub axons", heardRanking: .init(candidates: rows, preselectedID: rows[0].id),
+      userWords: [github, actions])
+    #expect(model.selfLearningBlocked && model.displayedKind == .hardSwap)
+    #expect(model.preferredKind == .selfLearning && model.effectiveKind(for: rows[0]) == .hardSwap)
+    model.beginComposing()
+    model.updateDraft("GitHub Actions")
+    #expect(model.selfLearningBlocked && model.draftWord?.learnedAliases == [])
+    let (control, _) = makeModel(heardRanking: .init(candidates: [row(actions)], preselectedID: nil))
+    #expect(control.selfLearningBlocked == false)
+    // No selection: nothing to store, so the pick is shown as it is.
+    let (blank, _) = makeModel(heard: "", heardRanking: .empty)
+    blank.beginComposing()
+    blank.updateDraft("GitHub")
+    #expect(blank.selfLearningBlocked == false && blank.displayedKind == .selfLearning)
   }
 }
