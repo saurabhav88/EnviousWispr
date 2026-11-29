@@ -159,5 +159,18 @@ struct ResolvedRouteTransportsGridTests {
     #expect(stale.selected == "unknown")
     #expect(stale.effective == "unknown")
     #expect(stale.outputTransport == "unknown")
+
+    let combo = AudioDeviceSnapshot.Device(
+      id: 42, name: "Combo Headset", uid: "combo-uid", inputChannelCount: 1, rawTransport: nil)
+    let comboSnapshot = AudioDeviceSnapshot(
+      listReadSucceeded: true, devices: [combo], channelsComplete: true, identitiesComplete: true,
+      resolvedAutoDeviceID: 42, defaultDeviceID: 42, defaultDeviceTransport: nil,
+      defaultInputDeviceUID: "combo-uid", defaultOutputDeviceID: 42,
+      defaultOutputDeviceTransport: kAudioDeviceTransportTypeBluetooth)
+    let comboDerived = ResolvedRouteTransports.derive(
+      decision: decision, preferredInputDeviceIDOverride: "combo-uid",
+      snapshotState: DeviceSnapshotState(snapshot: comboSnapshot, freshness: .current))
+    #expect(comboDerived.outputTransport == "bluetooth")
+    #expect(comboDerived.selected == "unknown" && comboDerived.effective == "unknown")
   }
 }

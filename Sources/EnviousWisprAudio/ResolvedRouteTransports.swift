@@ -143,12 +143,12 @@ public struct ResolvedRouteTransports: Sendable, Equatable {
         preferredInputDeviceIDOverride: preferredInputDeviceIDOverride,
         actualBoundTransport: actualBoundTransport)
     }
-    return derive(
+    let derived = derive(
       decision: decision,
       preferredInputDeviceIDOverride: preferredInputDeviceIDOverride,
       actualBoundTransport: actualBoundTransport,
       defaultInputDeviceID: { snapshot.defaultDeviceID },
-      defaultOutputDeviceID: { snapshot.defaultOutputDeviceID },
+      defaultOutputDeviceID: { nil },
       transportLabelForDevice: { deviceID in
         if let listed = snapshot.devices.first(where: { $0.id == deviceID }) {
           return listed.transportLabel
@@ -157,12 +157,20 @@ public struct ResolvedRouteTransports: Sendable, Equatable {
           return AudioDeviceEnumerator.transportLabel(
             forTransportType: snapshot.defaultDeviceTransport)
         }
-        if deviceID == snapshot.defaultOutputDeviceID {
-          return snapshot.defaultOutputTransportLabel
-        }
         return nil
       },
       transportLabelForUID: { snapshot.transportLabel(forUID: $0) }
+    )
+    // #4934: read output transport directly from the dedicated output-telemetry reading so a combo
+    // headset sharing input+output AudioDeviceID with nil input transport never disagrees with route.
+    return ResolvedRouteTransports(
+      selected: derived.selected,
+      effective: derived.effective,
+      routeReason: derived.routeReason,
+      routeFallbackReason: derived.routeFallbackReason,
+      inputSelectionMode: derived.inputSelectionMode,
+      outputTransport: snapshot.defaultOutputTransportLabel ?? "unknown",
+      routeResolutionSource: derived.routeResolutionSource
     )
   }
 }

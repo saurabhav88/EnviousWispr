@@ -587,6 +587,8 @@ public final class AudioDeviceMonitor: Sendable {
   private struct ListenerState: @unchecked Sendable {
     var stopped = false
     var registrationEpoch: UInt64 = 0
+    var notifiedInputEpoch: UInt64 = 0
+    var notifiedOutputEpoch: UInt64 = 0
     var registrations: [Registration] = []
   }
 
@@ -599,14 +601,19 @@ public final class AudioDeviceMonitor: Sendable {
   ]
 
   private static let logger = Logger(subsystem: "com.enviouswispr.audio", category: "AudioDeviceMonitor")
-  private static let observedSelectors: [AudioObjectPropertySelector] = [
+  private static let inputSelectors: [AudioObjectPropertySelector] = [
     kAudioHardwarePropertyDevices,
     kAudioHardwarePropertyDefaultInputDevice,
+  ]
+  private static let outputSelectors: [AudioObjectPropertySelector] = [
     kAudioHardwarePropertyDefaultOutputDevice,
   ]
+  private static let observedSelectors: [AudioObjectPropertySelector] =
+    inputSelectors + outputSelectors
 
   private let onDevicesChanged: @Sendable () -> Void
   private let onListenersRegistered: (@Sendable (UInt64) -> Void)?
+  private let onOutputListenersRegistered: (@Sendable (UInt64) -> Void)?
   private let listenerQueue: DispatchQueue
   private let native: NativeListeners
   private let retryDelays: [Duration]
@@ -623,7 +630,8 @@ public final class AudioDeviceMonitor: Sendable {
       listenerQueue: DispatchQueue(label: "com.enviouswispr.audio.device-monitor", qos: .utility),
       native: .live,
       onDevicesChanged: onDevicesChanged,
-      onListenersRegistered: nil
+      onListenersRegistered: nil,
+      onOutputListenersRegistered: nil
     )
   }
 
@@ -634,7 +642,8 @@ public final class AudioDeviceMonitor: Sendable {
     retryDelays: [Duration] = AudioDeviceMonitor.defaultRetryDelays,
     scheduleRetry: RetryScheduler? = nil,
     onDevicesChanged: @escaping @Sendable () -> Void,
-    onListenersRegistered: (@Sendable (UInt64) -> Void)? = nil
+    onListenersRegistered: (@Sendable (UInt64) -> Void)? = nil,
+    onOutputListenersRegistered: (@Sendable (UInt64) -> Void)? = nil
   ) {
     self.listenerQueue = listenerQueue
     self.native = native
@@ -651,6 +660,7 @@ public final class AudioDeviceMonitor: Sendable {
       }
     self.onDevicesChanged = onDevicesChanged
     self.onListenersRegistered = onListenersRegistered
+    self.onOutputListenersRegistered = onOutputListenersRegistered
     _ = reRegisterListeners()
   }
 
@@ -692,11 +702,12 @@ public final class AudioDeviceMonitor: Sendable {
     let scheduleRetry = self.scheduleRetry
     let callback = self.onDevicesChanged
     let onRegistered = self.onListenersRegistered
+    let onOutputRegistered = self.onOutputListenersRegistered
     queue.async {
       Self.reRegisterOnQueue(
         epoch: epoch, attempt: 0, replaceExisting: replaceExisting, state: state, native: native,
         queue: queue, retryDelays: retryDelays, scheduleRetry: scheduleRetry, callback: callback,
-        onRegistered: onRegistered)
+        onRegistered: onRegistered, onOutputRegistered: onOutputRegistered)
     }
   }
 
@@ -734,7 +745,8 @@ public final class AudioDeviceMonitor: Sendable {
     retryDelays: [Duration],
     scheduleRetry: @escaping RetryScheduler,
     callback: @escaping @Sendable () -> Void,
-    onRegistered: (@Sendable (UInt64) -> Void)?
+    onRegistered: (@Sendable (UInt64) -> Void)?,
+    onOutputRegistered: (@Sendable (UInt64) -> Void)?
   ) {
     // On a new registration epoch (`replaceExisting && attempt == 0`), replace all prior listeners;
     // on partial retries (`attempt > 0`) or wake recovery within the SAME epoch, preserve
@@ -761,7 +773,6 @@ public final class AudioDeviceMonitor: Sendable {
       }
     }
 
-    var allRegistered = true
     for selector in plan.selectorsToAdd {
       let stillCurrent = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
       guard stillCurrent else { return }
@@ -771,7 +782,6 @@ public final class AudioDeviceMonitor: Sendable {
       }
       let status = native.add(selector, queue, block)
       if status != noErr {
-        allRegistered = false
         logger.warning("AudioDeviceMonitor add listener selector=\(selector) status=\(status)")
         continue
       }
@@ -792,7 +802,25 @@ public final class AudioDeviceMonitor: Sendable {
       }
     }
 
-    guard allRegistered else {
+    // #4934: report input listener readiness independently from default-output listener readiness
+    // so an output-listener failure never blocks input inventory or microphone reconciliation.
+    let completion = state.withLock {
+      state -> (notifyInput: Bool, notifyOutput: Bool, missingAny: Bool) in
+      guard !state.stopped, state.registrationEpoch == epoch else {
+        return (false, false, false)
+      }
+      let installed = Set(state.registrations.map(\.selector))
+      let inputsReady = inputSelectors.allSatisfy { installed.contains($0) }
+      let outputsReady = outputSelectors.allSatisfy { installed.contains($0) }
+      let notifyInput = inputsReady && state.notifiedInputEpoch < epoch
+      if notifyInput { state.notifiedInputEpoch = epoch }
+      let notifyOutput = outputsReady && state.notifiedOutputEpoch < epoch
+      if notifyOutput { state.notifiedOutputEpoch = epoch }
+      return (notifyInput, notifyOutput, !(inputsReady && outputsReady))
+    }
+    if completion.notifyInput { onRegistered?(epoch) }
+    if completion.notifyOutput { onOutputRegistered?(epoch) }
+    guard !completion.missingAny else {
       let shouldRetry =
         attempt < retryDelays.count
         && state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
@@ -803,15 +831,12 @@ public final class AudioDeviceMonitor: Sendable {
             Self.reRegisterOnQueue(
               epoch: epoch, attempt: attempt + 1, replaceExisting: false, state: state,
               native: native, queue: queue, retryDelays: retryDelays, scheduleRetry: scheduleRetry,
-              callback: callback, onRegistered: onRegistered)
+              callback: callback, onRegistered: onRegistered,
+              onOutputRegistered: onOutputRegistered)
           }
         }
       }
       return
-    }
-    let notify = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
-    if notify {
-      onRegistered?(epoch)
     }
   }
 }
