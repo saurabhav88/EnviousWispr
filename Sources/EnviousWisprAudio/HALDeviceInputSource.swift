@@ -1393,13 +1393,14 @@ final class HALDeviceInputSource: AudioInputSource {
     var rechecksRemaining = 1
     while true {
       pendingLivenessRecheckForCheck = false
-      // #4601 §3.5 / #4934: bound the liveness read on the lane with a short absolute deadline
-      // (shared across any abnormal-stop recheck so a stuck driver falls back to `.engineLost`
-      // within 500 ms; plain `DeviceIsAlive` rechecks get a fresh 500 ms per notification).
+      // #4601 §3.5 / #4934: once abnormal stop is observed, bound the liveness check against the
+      // 500 ms absolute budget (shared across any recheck so a stuck driver falls back to
+      // `.engineLost` before the 800 ms watchdog); plain `DeviceIsAlive` reads keep the lane's
+      // full default read limit so a slow-but-working microphone is never torn down prematurely.
       let readDeadline =
         abnormalStopObservedForCheck
         ? (checkStart + Self.liveInterruptionLivenessBudget)
-        : (lane.currentNow() + Self.liveInterruptionLivenessBudget)
+        : nil
       let read = await lane.run("device_liveness", deadline: readDeadline) { [livenessReader] in
         livenessReader(deviceID)
       }

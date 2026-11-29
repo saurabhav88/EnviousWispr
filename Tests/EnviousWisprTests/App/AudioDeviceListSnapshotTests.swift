@@ -197,13 +197,13 @@ struct AudioDeviceListSnapshotTests {
       let reader = reader
       let events = events
       let retryBox = retryBox
+      let rigOutput = AudioDeviceSnapshotReader.OutputTelemetry(
+        defaultOutputDeviceID: 1, defaultOutputDeviceTransport: kAudioDeviceTransportTypeBuiltIn)
       list = AudioDeviceList(
-        lane: lane, choices: MicrophoneChoiceOwner(lane: lane), read: { reader.read() },
+        lane: lane, choices: MicrophoneChoiceOwner(lane: lane),
+        read: { reader.read().withOutputTelemetry(rigOutput) },
         outputTelemetryLane: CoreAudioQueryLane(label: "test.device-list.output"),
-        readOutputTelemetry: {
-          .init(defaultOutputDeviceID: 1, defaultOutputDeviceTransport: kAudioDeviceTransportTypeBuiltIn)
-        },
-        listReadRetryDelays: [.milliseconds(250), .milliseconds(500)],
+        readOutputTelemetry: { rigOutput }, listReadRetryDelays: [.milliseconds(250), .milliseconds(500)],
         scheduleListReadRetry: { _, work in
           retryBox.pending.append(work)
           events.send("list-retry-scheduled")
@@ -636,10 +636,10 @@ struct AudioDeviceListSnapshotTests {
     #expect(await events.next("reconciled", occurrence: 2))
     #expect(
       list.snapshotState.freshness == .current && list.snapshot?.defaultOutputBluetoothState == .unknown
-        && removedSelectors.withLock { $0 } == [
+        && removedSelectors.withLock { $0 }.sorted() == [
           kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice,
           kAudioHardwarePropertyDefaultOutputDevice,
-        ])
+        ].sorted())
     drainRetries()
     #expect(await events.next("default-output-add-failed", occurrence: 3))
     failDefaultOutput.withLock { $0 = false }
@@ -819,21 +819,20 @@ struct AudioDeviceListSnapshotTests {
 
   @Test("Exhausted missing input listener recovers via rate-limited retry on later refresh without dropping working listeners")
   func exhaustedMissingInputListenerRecoversOnLaterRefresh() async {
-    let (events, failDevices, addAttempts, removed) = (
-      Events(), OSAllocatedUnfairLock(initialState: true), OSAllocatedUnfairLock(initialState: 0),
+    let (events, addAttempts, removed) = (
+      Events(), OSAllocatedUnfairLock(initialState: 0),
       OSAllocatedUnfairLock(initialState: [AudioObjectPropertySelector]())
     )
     let native = AudioDeviceMonitor.NativeListeners(
       add: { selector, _, _ in
-        if selector == kAudioHardwarePropertyDevices {
-          let n = addAttempts.withLock { c -> Int in
-            c += 1
-            return c
-          }
-          events.send("devices-add-\(n)")
-          if failDevices.withLock({ $0 }) { return OSStatus(kAudioHardwareUnspecifiedError) }
+        guard selector == kAudioHardwarePropertyDevices else { return noErr }
+        let n = addAttempts.withLock { c -> Int in
+          c += 1
+          return c
         }
-        return noErr
+        let status: OSStatus = n <= 2 ? OSStatus(kAudioHardwareUnspecifiedError) : noErr
+        events.send("devices-add-\(n)")
+        return status
       },
       remove: { selector, _, _ in
         removed.withLock { $0.append(selector) }
@@ -860,11 +859,11 @@ struct AudioDeviceListSnapshotTests {
           onOutputListenersRegistered: onOutReg)
       })
     list.onReadFinished = { events.send("finished-\($0)") }
+    list.onSnapshotApplied = { if list.snapshotState.freshness == .current { events.send("current") } }
     #expect(await events.next("devices-add-1"))
     #expect(await events.next("finished-applied"))
     #expect(await events.next("devices-add-2"))
     #expect(list.snapshotState.freshness == .stale && list.availableInputDevices.map(\.uid) == ["usb-1"])
-    failDevices.withLock { $0 = false }
     list.requestRefresh()
     #expect(await events.next("finished-applied", occurrence: 2))
     #expect(addAttempts.withLock { $0 } == 2 && list.snapshotState.freshness == .stale)
@@ -872,7 +871,7 @@ struct AudioDeviceListSnapshotTests {
     list.requestRefresh()
     #expect(await events.next("devices-add-3"))
     #expect(await events.next("input-reg-1"))
-    #expect(await events.next("finished-applied", occurrence: 4))
+    #expect(await events.next("current"))
     #expect(list.snapshotState.freshness == .current && removed.withLock { $0 }.isEmpty)
   }
 }
