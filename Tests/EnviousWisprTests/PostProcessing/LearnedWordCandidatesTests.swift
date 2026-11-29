@@ -53,6 +53,12 @@ struct LearnedWordCandidatesTests {
     #expect(
       LearnedWordCandidates.checkerWouldAsk(about: "GitHub axons", for: "GitHub Actions", in: withAxons)
         == false)
+    // The per-dictation question limit is not the settled rule: many words sharing a spelling
+    // must not make it look settled.
+    let crowded = (1...16).map {
+      CustomWord(canonical: "A\($0)", aliases: ["marmot"], learnedAliases: ["marmot"])
+    }
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: "marmot", for: "Zword", in: crowded))
   }
 
   @Test("text already spelled as one of the user's words is never asked about")

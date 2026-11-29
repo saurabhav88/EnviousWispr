@@ -76,8 +76,10 @@ public enum LearnedWordCandidates: Sendable {
       + [LearnedWord(canonical: canonical, observedMisspellings: [text])]
     let known = vocabulary.filter { $0.source != .pack }.map(\.canonical) + [canonical]
     // A question on the WHOLE spelling: a shorter learned spelling of the same word inside it
-    // ("axons" in "GitHub axons") can be asked while the phrase itself is settled.
-    return search(for: text, learned: learned, knownSpellings: known).questions
+    // ("axons" in "GitHub axons") can be asked while the phrase itself is settled. No question
+    // limit: the per-dictation budget is not the settled rule, and many words sharing one
+    // spelling must not make it look settled.
+    return search(for: text, learned: learned, maxSpots: .max, knownSpellings: known).questions
       .contains { $0.word == canonical && String($0.sentence[$0.range]) == text }
   }
 
