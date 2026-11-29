@@ -153,8 +153,6 @@ import Testing
     func delayedCleanupLeavesSuccessorReady(usesPreWarm: Bool) async throws {
       let manager = AudioCaptureManager()
       manager.warmEnginePolicy = .off
-      manager.installRouteResolverForTesting(
-        CaptureRouteResolver(defaultOutputDeviceID: { nil }, isBluetoothOutputDevice: { _ in false }))
 
       let predecessor = StubSource()
       _ = try await predecessor.startCapture()

@@ -63,7 +63,7 @@
 
       #expect(finished)
       #expect(natives.disposals == 1, "released before quit returned")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("quit stops waiting at its deadline and the queued release still runs later")
@@ -85,7 +85,7 @@
       #expect(finished == false)
       #expect(natives.disposals == 0, "storage kept: the release has not run")
       gate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1, "the queued release ran once the lane was free")
     }
 
@@ -116,7 +116,7 @@
 
       #expect(await source.isRunningOnLane(deadline: nil, attempt: nil))
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a wedged lane answers not running without asking the unit")
@@ -137,7 +137,7 @@
       #expect(asked.withLock { $0 } == false)
       gate.open()
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a running answer for a unit released meanwhile counts as not running")
@@ -160,7 +160,7 @@
       source.rebuild()
       gate.open()
       #expect(await probe.value == false)
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a probe that reaches the lane after the unit's release does not query it")
@@ -179,7 +179,7 @@
 
       #expect(await source.isRunningOnLane(deadline: nil, attempt: nil) == false)
       #expect(asked.withLock { $0 } == false, "a disposed unit is never queried")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("quit during an open that already handed over its unit retires it within the deadline")
@@ -208,7 +208,7 @@
       #expect(quitFinished.value == true, "quit saw the release finish")
       #expect(natives.disposals == 1, "retired exactly once, before quit returned")
       #expect(source.liveGenerationForTesting == nil)
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("quit during a stuck open returns at its deadline; the open's unit is retired once later")
@@ -241,7 +241,7 @@
         return
       }
       gate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1)
       #expect(source.liveGenerationForTesting == nil)
     }
@@ -319,7 +319,7 @@
       }
       #expect(quitFinished.value == true)
       #expect(disposalsAtQuit.value == 1, "retired before quit returned")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1, "and only once")
     }
 
@@ -341,7 +341,7 @@
       #expect(read.withLock { $0 } == false)
       gate.open()
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test(
@@ -370,7 +370,7 @@
       #expect(cause.value == (how == "removed" ? .deviceRemoved : .engineLost))
       #expect(source.liveGenerationForTesting == nil, "teardown came before the interruption")
       gate?.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a device-alive answer that arrives after the take ended interrupts nothing")
@@ -407,7 +407,279 @@
 
       #expect(outcome.value == false)
       #expect(interrupted.value == false)
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
+    }
+
+    @Test("quit during an active running probe waits for deferred retirement before returning")
+    func quitDuringActiveProbeWaitsForDeferredRetire() async throws {
+      let timers = Timers()
+      let (source, lane, natives) = try await committedSourceCounting(timers)
+      let probeEntered = Signal()
+      let probeGate = Gate()
+      defer { probeGate.open() }
+      var calls = HALNativeCalls.live
+      calls.isRunning = { _ in
+        probeEntered.fire()
+        probeGate.block()
+        return true
+      }
+      source.nativeCalls = calls
+
+      let probe = Task { await source.isRunningOnLane(deadline: nil, attempt: nil) }
+      #expect(await probeEntered.wait())
+      // Queue retirement on MainActor (0 ms wait — deferred behind active probe via probeGate),
+      // then start the cutoff barrier off-main and wait on the subject-fired enrollment signal
+      // before releasing the probe.
+      source.stopSynchronously()
+      let barrierEnrolled = Signal()
+      let barrierCompleted = OSAllocatedUnfairLock(initialState: false)
+      lane.setOnQuitBarrierEnrolledForTesting { barrierEnrolled.fire() }
+      defer { lane.setOnQuitBarrierEnrolledForTesting(nil) }
+      let quitTask = Task.detached {
+        let ok = lane.retireAndWait(deadline: AudioUnitLaneTests.base + .seconds(5))
+        barrierCompleted.withLock { $0 = true }
+        return ok
+      }
+      #expect(await barrierEnrolled.wait(), "barrier must snapshot deferred retire before probe exits")
+      #expect(barrierCompleted.withLock { $0 } == false, "barrier stays pending while probe holds unit")
+      #expect(natives.disposals == 0, "retirement stays deferred while probe holds the unit")
+      probeGate.open()
+      let finished = await quitTask.value
+      _ = await probe.value
+      #expect(finished)
+      #expect(natives.disposals == 1, "deferred retirement completed before quit returned")
+      #expect(await lane.drainForTesting())
+    }
+
+    @Test("pre-commit IOStoppedAbnormally aborts open, retires unit, and finalizes #1714 attempt")
+    func preCommitIOStoppedAbnormallyAbortsAndFinalizes() async throws {
+      let timers = Timers()
+      let lane = AudioUnitLane(
+        label: "test.hal.abnormal-stop.precommit",
+        schedule: { delay, fire in timers.schedule(delay, fire) },
+        now: { AudioUnitLaneTests.base })
+      let source = HALDeviceInputSource()
+      source.lane = lane
+      source.startDeadline = AudioUnitLaneTests.base + .seconds(5)
+      let natives = Natives()
+      var finalizedSteps: [String?] = []
+      source.onInputResolutionAttemptFinalized = { finalizedSteps.append($0.failedStep) }
+      source.openWorkForTesting = { _ in
+        let result = HALPrepareLifecycleTests.opened(natives)
+        if case .opened(let opened) = result {
+          opened.resources.abnormalStopLatch.set()
+        }
+        return result
+      }
+
+      var caughtSource: String?
+      do {
+        _ = try await source.prepare()
+      } catch AudioError.formatCreationFailed(let step, _) {
+        caughtSource = step
+      }
+
+      #expect(await lane.drainForTesting())
+      #expect(caughtSource == "HALDeviceInputSource.prepare.io_stopped_abnormally")
+      #expect(finalizedSteps == ["HALDeviceInputSource.prepare.io_stopped_abnormally"])
+      #expect(natives.disposals == 1, "pre-commit abnormal stop must retire the unit once")
+      #expect(source.liveGenerationForTesting == nil)
+      #expect(lane.usedUnitSlotCountForTesting == 0)
+    }
+
+    @Test("post-commit IOStoppedAbnormally tears down live capture before interrupting, and rebuilds idle")
+    func postCommitIOStoppedAbnormallyHandlesLiveAndIdle() async throws {
+      let timers = Timers()
+      let (idleSource, idleLane, idleNatives) = try await committedSourceCounting(timers)
+      var idleInterrupted = false
+      idleSource.onInterrupted = { _ in idleInterrupted = true }
+      let idleGen = try #require(idleSource.liveGenerationForTesting)
+      let (staleHandled, currentHandled) = (Signal(), Signal())
+      idleSource.abnormalStopHandledObserverForTesting = { staleHandled.fire() }
+      idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen + 99)
+      #expect(await staleHandled.wait() && idleSource.liveGenerationForTesting == idleGen)
+      idleSource.abnormalStopHandledObserverForTesting = { currentHandled.fire() }
+      idleSource.deliverIOStoppedAbnormallyForTesting(generation: idleGen)
+      #expect(await currentHandled.wait())
+      #expect(
+        await idleLane.drainForTesting() && !idleInterrupted
+          && idleSource.liveGenerationForTesting == nil && idleNatives.disposals == 1)
+
+      let (liveSource, liveLane, liveNatives) = try await committedSourceCounting(timers)
+      liveSource.livenessReader = { _ in .alive }
+      _ = try await liveSource.startCapture()
+      var (observedCause, liveGenDuringCallback): (EngineInterruptionCause?, UInt64?) = (nil, nil)
+      let interruptedSignal = Signal()
+      liveSource.onInterrupted = { cause in
+        observedCause = cause
+        liveGenDuringCallback = liveSource.liveGenerationForTesting
+        interruptedSignal.fire()
+      }
+      liveSource.deliverIOStoppedAbnormallyForTesting(
+        generation: try #require(liveSource.liveGenerationForTesting))
+      #expect(await interruptedSignal.wait())
+      #expect(
+        await liveLane.drainForTesting() && observedCause == .engineLost
+          && liveGenDuringCallback == nil && liveNatives.disposals == 1)
+
+      let (unplugSource, unplugLane, unplugNatives) = try await committedSourceCounting(timers)
+      let (livenessEntered, livenessGate, abnormalMerged, unplugInterrupted) = (
+        Signal(), Gate(), Signal(), Signal()
+      )
+      defer { livenessGate.open() }
+      unplugSource.livenessReader = { _ in
+        livenessEntered.fire()
+        livenessGate.block()
+        return .removed
+      }
+      var unplugCauses: [EngineInterruptionCause] = []
+      unplugSource.onInterrupted = { cause in
+        unplugCauses.append(cause)
+        unplugInterrupted.fire()
+      }
+      unplugSource.abnormalStopHandledObserverForTesting = { abnormalMerged.fire() }
+      _ = try await unplugSource.startCapture()
+      let unplugGen = try #require(unplugSource.liveGenerationForTesting)
+      unplugSource.deliverListenerForTesting(generation: unplugGen)
+      try #require(await livenessEntered.wait())
+      unplugSource.deliverIOStoppedAbnormallyForTesting(generation: unplugGen)
+      try #require(await abnormalMerged.wait())
+      #expect(unplugCauses.isEmpty && unplugSource.liveGenerationForTesting == unplugGen)
+      livenessGate.open()
+      #expect(await unplugInterrupted.wait())
+      #expect(
+        await unplugLane.drainForTesting() && unplugCauses == [.deviceRemoved]
+          && unplugNatives.disposals == 1)
+
+      for withAbnormalStop in [false, true] {
+        let (recheckSrc, recheckLane, recheckNatives) = try await committedSourceCounting(timers)
+        let (r1Entered, r1Gate, coalesced, abMerged, recheckDone) = (
+          Signal(), Gate(), Signal(), Signal(), Signal()
+        )
+        defer { r1Gate.open() }
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        recheckSrc.livenessReader = { _ in
+          let n = reads.withLock { c -> Int in
+            c += 1
+            return c
+          }
+          if n == 1 {
+            r1Entered.fire()
+            r1Gate.block()
+            return .alive
+          }
+          return .removed
+        }
+        var recheckCauses: [EngineInterruptionCause] = []
+        recheckSrc.onInterrupted = {
+          recheckCauses.append($0)
+          recheckDone.fire()
+        }
+        recheckSrc.vanishHandledObserverForTesting = { if !$0 { coalesced.fire() } }
+        recheckSrc.abnormalStopHandledObserverForTesting = { abMerged.fire() }
+        _ = try await recheckSrc.startCapture()
+        let recheckGen = try #require(recheckSrc.liveGenerationForTesting)
+        recheckSrc.deliverListenerForTesting(generation: recheckGen)
+        try #require(await r1Entered.wait())
+        recheckSrc.deliverListenerForTesting(generation: recheckGen)
+        try #require(await coalesced.wait())
+        if withAbnormalStop {
+          recheckSrc.deliverIOStoppedAbnormallyForTesting(generation: recheckGen)
+          try #require(await abMerged.wait())
+        }
+        r1Gate.open()
+        #expect(await recheckDone.wait())
+        #expect(
+          await recheckLane.drainForTesting() && recheckCauses == [.deviceRemoved]
+            && reads.withLock { $0 } == 2 && recheckNatives.disposals == 1)
+      }
+      let (slowTimers, slowGate, slowEntered, slowDone) = (Timers(), Gate(), Signal(), Signal())
+      defer { slowGate.open() }
+      let slowLane = AudioUnitLane(
+        label: "test.hal.abnormal-stop.slow", schedule: { slowTimers.schedule($0, $1) },
+        now: { AudioUnitLaneTests.base })
+      let (slowSrc, slowNatives) = (HALDeviceInputSource(), Natives())
+      let latchBox = OSAllocatedUnfairLock<HALAbnormalStopLatch?>(initialState: nil)
+      slowSrc.lane = slowLane
+      slowSrc.startDeadline = AudioUnitLaneTests.base + .seconds(5)
+      slowSrc.openWorkForTesting = { _ in
+        let res = HALPrepareLifecycleTests.opened(slowNatives)
+        if case .opened(let opened) = res { latchBox.withLock { $0 = opened.resources.abnormalStopLatch } }
+        return res
+      }
+      _ = try await slowSrc.prepare()
+      slowSrc.livenessReader = { _ in
+        slowEntered.fire()
+        slowGate.block()
+        return .alive
+      }
+      var (stallFired, slowCause) = (false, Optional<EngineInterruptionCause>.none)
+      slowSrc.onCaptureStalled = { _ in stallFired = true }
+      slowSrc.onInterrupted = {
+        slowCause = $0
+        slowDone.fire()
+      }
+      _ = try await slowSrc.startCapture()
+      let slowGen = try #require(slowSrc.liveGenerationForTesting)
+      latchBox.withLock { $0 }?.set()
+      slowSrc.deliverIOStoppedAbnormallyForTesting(generation: slowGen)
+      try #require(await slowEntered.wait())
+      slowSrc.fireCaptureStallWatchdogForTesting()
+      #expect(!stallFired)
+      try #require(await slowTimers.scheduled(HALDeviceInputSource.liveInterruptionLivenessBudget))
+      slowTimers.fire(HALDeviceInputSource.liveInterruptionLivenessBudget)
+      try #require(await slowDone.wait())
+      slowGate.open()
+      #expect(await slowLane.drainForTesting() && slowCause == .engineLost && slowNatives.disposals == 1)
+    }
+
+    @Test("both orders of abandonPendingAttempt vs disposeLate retire once with zero leaked slots")
+    func abandonAndDisposeLateBothOrdersRetireOnce() async throws {
+      // Order 1: abandon while open is still running (before worker stages unit) -> disposeLate retires.
+      do {
+        let lane = AudioUnitLane(label: "test.hal.abandon-before-stage")
+        let source = HALDeviceInputSource()
+        source.lane = lane
+        source.startDeadline = ContinuousClock.now + .seconds(5)
+        let natives = Natives()
+        let entered = Signal()
+        let gate = Gate()
+        defer { gate.open() }
+        source.openWorkForTesting = { _ in
+          entered.fire()
+          gate.block()
+          return HALPrepareLifecycleTests.opened(natives)
+        }
+        let task = Task { try await source.prepare() }
+        #expect(await entered.wait())
+        source.abandonPendingStart()
+        gate.open()
+        _ = await task.result
+        #expect(await lane.drainForTesting())
+        #expect(natives.disposals == 1)
+        #expect(lane.usedUnitSlotCountForTesting == 0)
+      }
+
+      // Order 2: open returns value to MainActor, abandon runs before commit -> transitionOpenToRetire retires.
+      do {
+        let lane = AudioUnitLane(label: "test.hal.abandon-after-stage")
+        let source = HALDeviceInputSource()
+        source.lane = lane
+        source.startDeadline = ContinuousClock.now + .seconds(5)
+        let natives = Natives()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        source.afterOpenReturnedForTesting = { [weak source] in
+          source?.abandonPendingStart()
+        }
+        let result = await Task { try await source.prepare() }.result
+        guard case .failure(let error) = result, error is CancellationError else {
+          Issue.record("expected CancellationError, got \(result)")
+          return
+        }
+        #expect(await lane.drainForTesting())
+        #expect(natives.disposals == 1)
+        #expect(lane.usedUnitSlotCountForTesting == 0)
+      }
     }
   }
 #endif

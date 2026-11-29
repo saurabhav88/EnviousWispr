@@ -56,17 +56,17 @@ public struct ResolvedRouteTransports: Sendable, Equatable {
 
   /// Derive the observed transports from a resolver decision plus the user's
   /// device selection. Total over the `CaptureSourceType × CaptureRouteReason`
-  /// grid. The transport lookups reflect live CoreAudio device state, which the
-  /// resolver decision was itself computed against a moment earlier.
+  /// grid. Pure: closure defaults return `nil` (zero live CoreAudio reads on
+  /// `@MainActor`, #4934); production capture callers pass cached snapshot facts
+  /// via the `package` `DeviceSnapshotState` overload below.
   public static func derive(
     decision: CaptureRouteDecision,
     preferredInputDeviceIDOverride: String,
     actualBoundTransport: String? = nil,
-    defaultInputDeviceID: () -> AudioDeviceID? = AudioDeviceEnumerator.defaultInputDeviceID,
-    defaultOutputDeviceID: () -> AudioDeviceID? = AudioDeviceEnumerator.defaultOutputDeviceID,
-    transportLabelForDevice: (AudioDeviceID) -> String? = AudioDeviceEnumerator.transportLabel(
-      for:),
-    transportLabelForUID: (String) -> String? = AudioDeviceEnumerator.transportLabel(forUID:)
+    defaultInputDeviceID: () -> AudioDeviceID? = { nil },
+    defaultOutputDeviceID: () -> AudioDeviceID? = { nil },
+    transportLabelForDevice: (AudioDeviceID) -> String? = { _ in nil },
+    transportLabelForUID: (String) -> String? = { _ in nil }
   ) -> ResolvedRouteTransports {
     // The user's EXPLICIT pick is the settings mic picker, which binds to
     // `preferredInputDeviceIDOverride` ("Auto" = empty) — AND the route resolver
@@ -125,6 +125,52 @@ public struct ResolvedRouteTransports: Sendable, Equatable {
       inputSelectionMode: selectionMode,
       outputTransport: outputTransport,
       routeResolutionSource: usedActualBoundTransport ? "helper_reported" : "app_derived"
+    )
+  }
+
+  /// Snapshot-backed derivation (#4934): uses `snapshotState.snapshot` ONLY when
+  /// `snapshotState.freshness == .current` (never live CoreAudio on `@MainActor`);
+  /// missing or stale snapshots yield `"unknown"` unless `actualBoundTransport` is provided.
+  package static func derive(
+    decision: CaptureRouteDecision,
+    preferredInputDeviceIDOverride: String,
+    actualBoundTransport: String? = nil,
+    snapshotState: DeviceSnapshotState
+  ) -> ResolvedRouteTransports {
+    guard snapshotState.freshness == .current, let snapshot = snapshotState.snapshot else {
+      return derive(
+        decision: decision,
+        preferredInputDeviceIDOverride: preferredInputDeviceIDOverride,
+        actualBoundTransport: actualBoundTransport)
+    }
+    let derived = derive(
+      decision: decision,
+      preferredInputDeviceIDOverride: preferredInputDeviceIDOverride,
+      actualBoundTransport: actualBoundTransport,
+      defaultInputDeviceID: { snapshot.defaultDeviceID },
+      defaultOutputDeviceID: { nil },
+      transportLabelForDevice: { deviceID in
+        if let listed = snapshot.devices.first(where: { $0.id == deviceID }) {
+          return listed.transportLabel
+        }
+        if deviceID == snapshot.defaultDeviceID {
+          return AudioDeviceEnumerator.transportLabel(
+            forTransportType: snapshot.defaultDeviceTransport)
+        }
+        return nil
+      },
+      transportLabelForUID: { snapshot.transportLabel(forUID: $0) }
+    )
+    // #4934: read output transport directly from the dedicated output-telemetry reading so a combo
+    // headset sharing input+output AudioDeviceID with nil input transport never disagrees with route.
+    return ResolvedRouteTransports(
+      selected: derived.selected,
+      effective: derived.effective,
+      routeReason: derived.routeReason,
+      routeFallbackReason: derived.routeFallbackReason,
+      inputSelectionMode: derived.inputSelectionMode,
+      outputTransport: snapshot.defaultOutputTransportLabel ?? "unknown",
+      routeResolutionSource: derived.routeResolutionSource
     )
   }
 }

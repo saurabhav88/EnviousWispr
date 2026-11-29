@@ -31,24 +31,13 @@ extension BluetoothAwarenessPresenter {
         // pure, unit-tested `computeEffectiveInputIsBluetooth`; only the device-fact
         // lookups live here (plan §3 — the capture router stays authoritative
         // for the physical device).
-        guard let settings else { return false }
+        // #4934: return nil (unknown) when no current snapshot is available so a transient
+        // refresh never dismisses an already-visible Bluetooth tip as `.routeChanged`.
+        guard let settings, let snapshot = audioDeviceList?.snapshot else { return nil }
         return BluetoothAwarenessPresenter.computeEffectiveInputIsBluetooth(
           preferredOverride: settings.preferredInputDeviceIDOverride,
-          autoInputIsBluetooth: {
-            // The device Auto would actually OPEN, not the system default. Since
-            // #2022 a virtual or aggregate default loses to a real microphone,
-            // and if that fallback IS a headset then reading the default here
-            // would answer "not Bluetooth" and withhold the whole awareness card
-            // from a user who is on Bluetooth (cloud review).
-            // #4021: answered from the last accepted device snapshot (read off the
-            // main actor); before the first snapshot there is no answer, so no card.
-            audioDeviceList?.snapshot?.autoInputIsBluetooth
-          },
-          uidIsBluetooth: { uid in
-            // Nil only for an unlisted UID (falls back to Auto); a listed device with
-            // an unreadable transport answers false, as before (#4021 chunk 2).
-            audioDeviceList?.snapshot?.uidIsBluetooth(uid)
-          })
+          autoInputIsBluetooth: { snapshot.autoInputIsBluetooth },
+          uidIsBluetooth: { snapshot.uidIsBluetooth($0) })
       },
       // Fail closed (not idle → no card) if the state is somehow unavailable.
       dictationIsIdle: { [weak liveRecordingState] in

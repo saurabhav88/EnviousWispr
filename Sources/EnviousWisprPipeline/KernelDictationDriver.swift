@@ -1354,7 +1354,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
 
   public func handle(event: PipelineEvent) async throws {
     switch event {
-    case .preWarm(let microphoneStartDeadline):
+    case .preWarm(let microphoneStartBudget):
       // PR-4.5 #1 + Codex r4: capture pre-warm is awaited end-to-end so the
       // PTT-flow caller (`RecordingStarter.start()` awaits `handle(.preWarm)`
       // and then immediately sends `.toggleRecording`) does not see the
@@ -1362,8 +1362,8 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
       //
       // PR-4b.4 of #827: rethrow on `audioCapture.preWarm()` failure so the
       // starter's catch{} branch fires the "Microphone unavailable" overlay.
-      try await kernel.preWarm(microphoneStartDeadline: microphoneStartDeadline)
-    case .toggleRecording(let config, let microphoneStartDeadline):
+      try await kernel.preWarm(microphoneStartBudget: microphoneStartBudget)
+    case .toggleRecording(let config, let microphoneStartBudget):
       switch kernel.state {
       case .idle:
         // Start: clear the prior session's surfaces, capture finalization
@@ -1456,7 +1456,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         // launch + foreground; this is the per-session refresh that
         // covers long-idle paths between recordings.
         steps.llmPolish.preWarm()
-        kernel.start(config: config, microphoneStartDeadline: microphoneStartDeadline)
+        kernel.start(config: config, microphoneStartBudget: microphoneStartBudget)
       case .live:
         kernel.requestStop()
       case .arming:

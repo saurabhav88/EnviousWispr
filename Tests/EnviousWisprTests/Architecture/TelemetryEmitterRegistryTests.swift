@@ -306,10 +306,11 @@ struct TelemetryEmitterRegistryTests {
   /// release (founder 2026-11-25); its registry row went with it.
   /// #4937: `livePreviewOutcome` gained `error:` and `unclaimed:` (existing `live_preview.outcome`
   /// site, same cadence): closed `error_domain`, Int `error_code`, Bool; registry row unchanged.
-  /// #4934: `coreAudioReadStuck` gained `releaseStep:` and `refusedWhileStuck:`, which changes
-  /// the enclosing-function identity of that same single site; same event, same cadence.
+  /// #4934: `coreAudioReadStuck` gained `releaseStep:`, `refusedWhileStuck:`, native
+  /// `stop/uninitialize/disposeOSStatus`, `skippedDispose:`, and `openOutcome/Step/OSStatus:`
+  /// (same single site, event, and cadence; closed strings/Int/Bool only, no device names or UIDs).
   static let sitesFingerprint =
-    "dffc5b2b67826dc2127f1799ed61a6d4016ba2f094da141c64cae9aa41a073aa"
+    "c26107b232ccfa9340be1ab61962fc3c7b5aa93696a7d416a9dacfc488bbe85c"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105.
   static let ungradedFingerprint =

@@ -36,10 +36,10 @@ import Testing
     // The ladder itself — this is the code that decides whether the default wins.
     "Sources/EnviousWisprAudio/InputDeviceResolver.swift":
       "the selection ladder, which consumes the default as an input",
-    // Route telemetry's PRE-BIND estimate, used only when the actual bound
-    // transport is unavailable; it prefers `actualBoundTransport` when present.
+    // Route telemetry's pure `derive` helper accepts an injected `defaultInputDeviceID` closure
+    // (defaulting to `{ nil }`, zero live HAL reads).
     "Sources/EnviousWisprAudio/ResolvedRouteTransports.swift":
-      "pre-bind route estimate, superseded by the actual bound transport",
+      "injected closure parameter with pure nil default (no live CoreAudio read)",
     // DEBUG UAT seam that forces the no-default condition.
     "Sources/EnviousWisprAudio/AudioCaptureManager.swift":
       "DEBUG seam injecting a nil default to exercise the fallback",

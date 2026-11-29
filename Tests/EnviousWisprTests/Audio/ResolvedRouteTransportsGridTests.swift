@@ -36,7 +36,7 @@ struct ResolvedRouteTransportsGridTests {
     arguments: [CaptureSourceType.halDeviceInput],
     [
       CaptureRouteReason.btOutputAutoInput, .btOutputUserSelectedDevice, .noBTAutoInput,
-      .noBTUserSelectedDevice,
+      .noBTUserSelectedDevice, .unknownBTAutoInput, .unknownBTUserSelectedDevice,
     ])
   func totalOverGrid(source: CaptureSourceType, reason: CaptureRouteReason) {
     let r = ResolvedRouteTransports.derive(
@@ -124,5 +124,53 @@ struct ResolvedRouteTransportsGridTests {
     // The user's pick is unavailable, so `selected` stays unknown.
     #expect(disconnected.selected == "unknown")
     #expect(disconnected.inputSelectionMode == "explicit")
+  }
+
+  @Test("snapshot overload uses current snapshot and treats stale or missing as unknown")
+  func snapshotOverloadRespectsFreshness() {
+    let device = AudioDeviceSnapshot.Device(
+      id: 42, name: "USB Mic", uid: "usb-mic-uid", inputChannelCount: 1,
+      rawTransport: kAudioDeviceTransportTypeUSB)
+    let snapshot = AudioDeviceSnapshot(
+      listReadSucceeded: true,
+      devices: [device],
+      channelsComplete: true,
+      identitiesComplete: true,
+      resolvedAutoDeviceID: 42,
+      defaultDeviceID: 42,
+      defaultDeviceTransport: kAudioDeviceTransportTypeUSB,
+      defaultInputDeviceUID: "usb-mic-uid",
+      defaultOutputDeviceID: 99,
+      defaultOutputDeviceTransport: kAudioDeviceTransportTypeBluetooth)
+    let decision = makeDecision(.halDeviceInput, .btOutputUserSelectedDevice)
+
+    let current = ResolvedRouteTransports.derive(
+      decision: decision,
+      preferredInputDeviceIDOverride: "usb-mic-uid",
+      snapshotState: DeviceSnapshotState(snapshot: snapshot, freshness: .current))
+    let stale = ResolvedRouteTransports.derive(
+      decision: decision,
+      preferredInputDeviceIDOverride: "usb-mic-uid",
+      snapshotState: DeviceSnapshotState(snapshot: snapshot, freshness: .stale))
+
+    #expect(current.selected == "usb")
+    #expect(current.effective == "usb")
+    #expect(current.outputTransport == "bluetooth")
+    #expect(stale.selected == "unknown")
+    #expect(stale.effective == "unknown")
+    #expect(stale.outputTransport == "unknown")
+
+    let combo = AudioDeviceSnapshot.Device(
+      id: 42, name: "Combo Headset", uid: "combo-uid", inputChannelCount: 1, rawTransport: nil)
+    let comboSnapshot = AudioDeviceSnapshot(
+      listReadSucceeded: true, devices: [combo], channelsComplete: true, identitiesComplete: true,
+      resolvedAutoDeviceID: 42, defaultDeviceID: 42, defaultDeviceTransport: nil,
+      defaultInputDeviceUID: "combo-uid", defaultOutputDeviceID: 42,
+      defaultOutputDeviceTransport: kAudioDeviceTransportTypeBluetooth)
+    let comboDerived = ResolvedRouteTransports.derive(
+      decision: decision, preferredInputDeviceIDOverride: "combo-uid",
+      snapshotState: DeviceSnapshotState(snapshot: comboSnapshot, freshness: .current))
+    #expect(comboDerived.outputTransport == "bluetooth")
+    #expect(comboDerived.selected == "unknown" && comboDerived.effective == "unknown")
   }
 }

@@ -765,6 +765,42 @@ private func emitEquals(
     )
     #expect(result == false)
   }
+
+  @Test("Unknown route (nil snapshot) neither shows a new card nor dismisses a visible card as route_changed")
+  func unknownRoutePreservesVisibleCardAndDoesNotShowNewCard() {
+    let h = Harness()
+    var routeState: Bool? = nil
+    let presenter = BluetoothAwarenessPresenter(
+      overlay: h,
+      effectiveInputIsBluetooth: { routeState },
+      dictationIsIdle: { h.isIdle },
+      onboardingCompleted: { h.onboardingDone },
+      tipsEnabled: { h.tipsOn },
+      openMicrophoneSettings: { h.openSettingsCount += 1 },
+      emit: { action, reason in h.emitted.append((action, reason)) }
+    )
+    // Unknown route while idle: no card shown and no setting-suppression telemetry emitted.
+    h.tipsOn = false
+    presenter.reconcile(trigger: .launch)
+    #expect(h.cardIsShowing == false && h.emitted.isEmpty)
+
+    // Confirmed Bluetooth shows the card.
+    h.tipsOn = true
+    routeState = true
+    presenter.reconcile(trigger: .deviceChanged)
+    #expect(h.cardIsShowing && emitEquals(h.lastEmit, .shown, nil))
+
+    // Transient unknown route (refresh pending): visible card stays up with NO `.routeChanged`.
+    routeState = nil
+    presenter.reconcile(trigger: .settingChanged)
+    presenter.reconcile(trigger: .deviceChanged)
+    #expect(h.cardIsShowing && h.hideCount == 0 && h.emitted.count == 1)
+
+    // Confirmed non-Bluetooth dismisses with `.routeChanged`.
+    routeState = false
+    presenter.reconcile(trigger: .deviceChanged)
+    #expect(h.cardIsShowing == false && emitEquals(h.lastEmit, .dismissed, .routeChanged))
+  }
 }
 
 // MARK: - Copy freeze (§11 copy test) + brand dash rule

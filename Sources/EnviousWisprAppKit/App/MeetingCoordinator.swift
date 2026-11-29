@@ -30,6 +30,13 @@ protocol MeetingRecording: AnyObject {
   func setMicrophoneMuted(_ muted: Bool)
   /// #4248: the microphone writer's counters, for the silenced share (`MeetingRecorder`).
   var microphoneHealth: MeetingTrackWriter.Health? { get }
+  /// #4934: CoreAudio daemon restarted; cancels any pending open/reopen and routes through
+  /// microphone loss.
+  func handleAudioServiceRestarted()
+}
+
+extension MeetingRecording {
+  func handleAudioServiceRestarted() {}
 }
 
 extension MeetingRecorder: MeetingRecording {}
@@ -3135,6 +3142,15 @@ final class MeetingCoordinator {
     case .retirementSyncFailed?: return "retirement_sync_failed"
     case nil: return String(describing: type(of: error))
     }
+  }
+
+  // MARK: - Audio service restart (#4934)
+
+  /// Routes `kAudioHardwarePropertyServiceRestarted` to the active meeting recorder (if any) so
+  /// any opening microphone or pending reopen is cancelled and microphone loss triggers reopen.
+  func handleAudioServiceRestarted() {
+    guard !quitting else { return }
+    recorder?.handleAudioServiceRestarted()
   }
 
   // MARK: - Quit (R18)

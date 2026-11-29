@@ -106,7 +106,9 @@ final class BluetoothAwarenessPresenter {
   /// The middle one was the problem: it made this type a second authority on
   /// what was on screen, and every dismissal had to consult it first.
   private let overlay: any OverlayPresenting
-  private let effectiveInputIsBluetooth: @MainActor () -> Bool
+  /// Tri-state Bluetooth classification for the configured input: `true` = confirmed Bluetooth,
+  /// `false` = confirmed non-Bluetooth, `nil` = unknown (e.g., snapshot refresh pending, #4934).
+  private let effectiveInputIsBluetooth: @MainActor () -> Bool?
   private let dictationIsIdle: @MainActor () -> Bool
   private let onboardingCompleted: @MainActor () -> Bool
   private let tipsEnabled: @MainActor () -> Bool
@@ -115,7 +117,7 @@ final class BluetoothAwarenessPresenter {
 
   init(
     overlay: any OverlayPresenting,
-    effectiveInputIsBluetooth: @escaping @MainActor () -> Bool,
+    effectiveInputIsBluetooth: @escaping @MainActor () -> Bool?,
     dictationIsIdle: @escaping @MainActor () -> Bool,
     onboardingCompleted: @escaping @MainActor () -> Bool,
     tipsEnabled: @escaping @MainActor () -> Bool,
@@ -152,7 +154,7 @@ final class BluetoothAwarenessPresenter {
         breadcrumb(trigger, "dismissed", reason: DismissReason.settingDisabled.rawValue)
         return
       }
-      if !effectiveInputIsBluetooth() {
+      if effectiveInputIsBluetooth() == false {
         overlay.dismissIfCurrent(receipt)
         currentReceipt = nil
         emit(.dismissed, .routeChanged)
@@ -191,7 +193,7 @@ final class BluetoothAwarenessPresenter {
       let invalidation: DismissReason?
       if !tipsEnabled() {
         invalidation = .settingDisabled
-      } else if !effectiveInputIsBluetooth() {
+      } else if effectiveInputIsBluetooth() == false {
         invalidation = .routeChanged
       } else if !dictationIsIdle() {
         invalidation = .recordStarted
@@ -213,7 +215,7 @@ final class BluetoothAwarenessPresenter {
     // onboarding, idle, slot free) — not every opted-out user with a built-in or
     // wired mic who would never see it (Codex r2 P2: gating suppression behind the
     // same eligibility keeps the opt-out metric meaningful).
-    guard !hasShownThisLaunch, onboardingCompleted(), effectiveInputIsBluetooth(),
+    guard !hasShownThisLaunch, onboardingCompleted(), effectiveInputIsBluetooth() == true,
       dictationIsIdle()
     else { return }
 

@@ -106,7 +106,7 @@
       #expect(attempts.all.first?.prepareOutcome == .succeeded)
       #expect(natives.disposals == 0)
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a native failure keeps its own error, step and status")
@@ -175,7 +175,7 @@
       #expect(attempts.all.first?.bindOutcome == nil, "unpublished facts stay unknown")
 
       gate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1)
       #expect(source.liveGenerationForTesting == nil)
       #expect(attempts.all.count == 1, "a late completion never re-reports")
@@ -245,7 +245,7 @@
       #expect(attempts.all.first?.failedStep == "HALDeviceInputSource.prepare.abandoned")
 
       gate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1)
       #expect(source.liveGenerationForTesting == nil)
     }
@@ -262,7 +262,7 @@
         Issue.record("expected CancellationError, got \(result)")
         return
       }
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1)
       #expect(source.liveGenerationForTesting == nil)
       #expect(attempts.all.count == 1)
@@ -313,7 +313,7 @@
       #expect(attempts.all.first?.failedStep == "HALDeviceInputSource.prepare.abandoned")
       gate.open()
       _ = await stuck?.value
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a start cancelled before the lane admits it runs no native work")
@@ -331,7 +331,7 @@
         Issue.record("expected CancellationError, got \(result)")
         return
       }
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(ran.withLock { $0 } == false)
       #expect(attempts.all.count == 1)
     }
@@ -367,7 +367,7 @@
       #expect(attempts.all.first?.failedStep == "HALDeviceInputSource.prepare.timed_out")
       #expect(attempts.all.first?.resolution == nil, "published after the decision")
       #expect(attempts.all.first?.bindOutcome == nil, "published after the decision")
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("a newer attempt abandons the older; the older's late success never commits")
@@ -403,7 +403,7 @@
       }
       gate.open()
       let bound = try await newer.value
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
 
       #expect(bound.deviceID == 7)
       #expect(oldNatives.disposals == 1, "the older unit is retired by the lane")
@@ -411,7 +411,7 @@
       #expect(source.liveGenerationForTesting != nil)
       #expect(attempts.all.count == 2, "each attempt reports exactly once")
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
 
     @Test("release stops delivery even for a chunk already on its way to the forwarder")
@@ -471,7 +471,7 @@
       #expect(await drained.wait())
       #expect(forwarded.withLock { $0 } == healthy, "the in-flight chunk was not delivered")
       laneGate.open()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
       #expect(natives.disposals == 1)
     }
 
@@ -497,7 +497,7 @@
 
       #expect(seen.values.sorted { !$0 && $1 } == [false, true])
       source.rebuild()
-      await lane.drainForTesting()
+      #expect(await lane.drainForTesting())
     }
   }
 #endif

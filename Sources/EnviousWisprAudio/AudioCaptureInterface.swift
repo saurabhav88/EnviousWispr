@@ -19,6 +19,38 @@ public enum MicrophoneStartBudget {
   public static func deadline(from origin: ContinuousClock.Instant) -> ContinuousClock.Instant {
     origin + duration
   }
+
+  /// One press-scoped microphone-start budget shared by reference across preflight, pre-warm,
+  /// engine start, and format rebuild (#4934). Non-microphone preflight awaits shift `deadline`
+  /// forward while `originDeadline` stays pinned to `pressOrigin` for abandonment checks.
+  @MainActor
+  public final class PressBudget {
+    public let pressOrigin: ContinuousClock.Instant
+    public private(set) var deadline: ContinuousClock.Instant
+
+    public init(pressOrigin: ContinuousClock.Instant = .now) {
+      self.pressOrigin = pressOrigin
+      self.deadline = MicrophoneStartBudget.deadline(from: pressOrigin)
+    }
+
+    /// Exact-deadline adapter for legacy `Instant`-based kernel start and pre-warm callers/tests.
+    public init(exactDeadline: ContinuousClock.Instant) {
+      self.pressOrigin = exactDeadline - MicrophoneStartBudget.duration
+      self.deadline = exactDeadline
+    }
+
+    /// Unshifted deadline derived from `pressOrigin`, used for `isStartAbandoned(startDeadline:)`.
+    public var originDeadline: ContinuousClock.Instant {
+      MicrophoneStartBudget.deadline(from: pressOrigin)
+    }
+
+    /// Excludes non-microphone preflight wait `elapsed` from the microphone budget unless this
+    /// press has already been abandoned.
+    public func excludePreflight(_ elapsed: Duration, isAbandoned: Bool) {
+      guard !isAbandoned, elapsed > .zero else { return }
+      deadline += elapsed
+    }
+  }
 }
 
 /// Abstraction over audio capture — enables swapping between in-process and XPC implementations.
@@ -229,6 +261,36 @@ public protocol AudioCaptureInterface: AnyObject {
   func releaseUnstartedCapture()
   func waitForFormatStabilization(maxWait: TimeInterval, pollInterval: TimeInterval) async -> Bool
 
+  /// #4934: cached system-default input UID from the off-main `AudioDeviceSnapshot` when
+  /// `freshness == .current`, or `nil` when missing/stale (zero synchronous CoreAudio reads on
+  /// `@MainActor`). Defaulted below so test conformers stay untouched.
+  var cachedSystemDefaultInputDeviceUID: String? { get }
+
+  /// #4934: retire any idle warm AUHAL unit and bump lifecycle generation on system sleep, display
+  /// sleep, or screen lock without interrupting active capture. Defaulted to no-op.
+  func tearDownWarmEngineForSystemSleep()
+
+  /// #4934: bump lifecycle generation and retire any idle warm AUHAL unit on system wake.
+  func reconcileAfterSystemWake()
+
+  /// #4934: handle `kAudioHardwarePropertyServiceRestarted` (retire idle warm unit, fence
+  /// pending starts, or tear down + interrupt active capture once).
+  func handleAudioServiceRestarted()
+
+  /// #4934: monotonic lifecycle generation incremented on system sleep, display sleep, screen lock,
+  /// system wake, `ServiceRestarted`, and termination so callers awaiting format stabilization can
+  /// distinguish lifecycle invalidation from a retryable format mismatch. Defaulted to 0.
+  var audioLifecycleGeneration: UInt64 { get }
+
+  /// #4934: synchronous 0-ms-wait termination stop (abandon pending start, finalize active
+  /// recovery spool as `.interrupted` with unfed tail before clearing samples, queue teardown).
+  func stopForTermination()
+
+  /// #4934: bounded synchronous drain for any dictation recovery spool finalized by
+  /// `stopForTermination()`, run inside the shared quit deadline AFTER meeting durable saves.
+  @discardableResult
+  func waitForTerminationSpoolFlush(deadline: DispatchTime) -> Bool
+
   // VAD (Step 5)
   func configureVAD(autoStop: Bool, silenceTimeout: Double, sensitivity: Float, energyGate: Bool)
   func getSamplesSnapshot(fromIndex: Int) async -> (samples: [Float], totalCount: Int)
@@ -289,6 +351,17 @@ extension AudioCaptureInterface {
   /// SOURCE that drains one and reports nothing is the failure that member exists to
   /// prevent.
   public var drainedPreRollSampleCount: Int { 0 }
+
+  /// #4934: fail-closed defaults so test conformers (including frozen `FakeAudioCapture`) compile
+  /// untouched. `AudioCaptureManager` overrides each with its live implementation.
+  public var cachedSystemDefaultInputDeviceUID: String? { nil }
+  public var audioLifecycleGeneration: UInt64 { 0 }
+  public func tearDownWarmEngineForSystemSleep() {}
+  public func reconcileAfterSystemWake() {}
+  public func handleAudioServiceRestarted() {}
+  public func stopForTermination() {}
+  @discardableResult
+  public func waitForTerminationSpoolFlush(deadline: DispatchTime) -> Bool { true }
 }
 
 /// #4841: one reading of the live exact-zero run. `sampleCount` is the length

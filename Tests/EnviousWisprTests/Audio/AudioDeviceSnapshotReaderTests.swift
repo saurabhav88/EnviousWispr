@@ -22,12 +22,19 @@ struct AudioDeviceSnapshotReaderTests {
     let list: [AudioDeviceID]?
     let devices: [AudioDeviceID: FakeDevice]
     let defaultID: AudioDeviceID?
+    let defaultOutputID: AudioDeviceID?
     private let counts = OSAllocatedUnfairLock(initialState: [String: Int]())
 
-    init(list: [AudioDeviceID]?, devices: [AudioDeviceID: FakeDevice], defaultID: AudioDeviceID?) {
+    init(
+      list: [AudioDeviceID]?,
+      devices: [AudioDeviceID: FakeDevice],
+      defaultID: AudioDeviceID?,
+      defaultOutputID: AudioDeviceID? = nil
+    ) {
       self.list = list
       self.devices = devices
       self.defaultID = defaultID
+      self.defaultOutputID = defaultOutputID
     }
 
     func count(_ key: String) -> Int { counts.withLock { $0[key, default: 0] } }
@@ -58,6 +65,18 @@ struct AudioDeviceSnapshotReaderTests {
         defaultInputDeviceID: {
           self.bump("default")
           return self.defaultID
+        })
+    }
+
+    var outputReads: AudioDeviceSnapshotReader.OutputPropertyReads {
+      .init(
+        defaultOutputDeviceID: {
+          self.bump("defaultOutput")
+          return self.defaultOutputID
+        },
+        transport: {
+          self.bump("outputTransport-\($0)")
+          return self.devices[$0]?.transport
         })
     }
   }
@@ -187,19 +206,243 @@ struct AudioDeviceSnapshotReaderTests {
     #expect(autoUnreadable.autoInputIsBluetooth == false)
   }
 
-  @Test("One pass: the list and default are read once and each device property at most once")
+  @Test("One pass: input reads touch no output properties and output telemetry merges cleanly")
   func noHiddenReReads() {
     let hal = FakeHAL(
-      list: [5, 1, 4], devices: [5: Self.virtual, 1: Self.builtIn, 4: Self.headset], defaultID: 5)
-    let snapshot = AudioDeviceSnapshotReader.read(hal.reads)
+      list: [5, 1, 4], devices: [5: Self.virtual, 1: Self.builtIn, 4: Self.headset], defaultID: 5,
+      defaultOutputID: 4)
+    let inputOnly = AudioDeviceSnapshotReader.read(hal.reads)
+    #expect(hal.count("defaultOutput") == 0, "input pass must never read default output")
+    #expect(inputOnly.defaultOutputBluetoothState == .unknown)
+    let snapshot = inputOnly.withOutputTelemetry(
+      AudioDeviceSnapshotReader.readOutputTelemetry(hal.outputReads))
     #expect(snapshot.resolvedAutoDeviceID == 1)
+    #expect(snapshot.defaultInputDeviceUID == "virtual-1")
+    #expect(snapshot.defaultOutputDeviceID == 4)
+    #expect(snapshot.defaultOutputBluetoothState == .bluetooth)
     #expect(hal.count("list") == 1)
     #expect(hal.count("default") == 1)
+    #expect(hal.count("defaultOutput") == 1)
+    #expect(hal.count("outputTransport-4") == 1)
     for id: AudioDeviceID in [5, 1, 4] {
       #expect(hal.count("channels-\(id)") == 1)
       #expect(hal.count("uid-\(id)") == 1)
       #expect(hal.count("transport-\(id)") == 1)
       #expect(hal.count("name-\(id)") == 1)
     }
+  }
+
+  @Test(
+    "Unreadable transport memoizes nil and never re-reads; failed list populates default input and merged output facts"
+  )
+  func sharedUnreadableTransportAndFailedListDefaults() {
+    var unreadableCombo = FakeDevice(
+      channels: 1, name: "Combo", uid: "combo-1", transport: nil)
+    let hal = FakeHAL(
+      list: [7, 1], devices: [7: unreadableCombo, 1: Self.builtIn], defaultID: 7,
+      defaultOutputID: 7)
+    let snapshot = AudioDeviceSnapshotReader.read(hal.reads).withOutputTelemetry(
+      AudioDeviceSnapshotReader.readOutputTelemetry(hal.outputReads))
+
+    #expect(snapshot.defaultInputDeviceUID == "combo-1")
+    #expect(snapshot.defaultOutputDeviceID == 7)
+    #expect(snapshot.defaultOutputDeviceTransport == nil)
+    #expect(snapshot.defaultOutputBluetoothState == .unknown)
+    #expect(snapshot.resolvedAutoDeviceID == 7)
+    #expect(hal.count("transport-7") == 1, "unreadable nil transport must be memoized once")
+    #expect(hal.count("uid-7") == 1, "UID read must be memoized once")
+
+    unreadableCombo.transport = kAudioDeviceTransportTypeBuiltIn
+    let failedList = FakeHAL(
+      list: nil, devices: [7: unreadableCombo, 9: Self.headset], defaultID: 7, defaultOutputID: 9)
+    let failedSnapshot = AudioDeviceSnapshotReader.read(failedList.reads).withOutputTelemetry(
+      AudioDeviceSnapshotReader.readOutputTelemetry(failedList.outputReads))
+    #expect(failedSnapshot.listReadSucceeded == false)
+    #expect(failedSnapshot.defaultInputDeviceUID == nil)
+    #expect(failedSnapshot.defaultOutputDeviceID == 9)
+    #expect(failedSnapshot.defaultOutputDeviceTransport == kAudioDeviceTransportTypeBluetooth)
+    #expect(failedSnapshot.defaultOutputBluetoothState == .bluetooth)
+    #expect(failedList.count("transport-7") == 1)
+    #expect(failedList.count("outputTransport-9") == 1)
+    #expect(failedList.count("uid-7") == 0, "diagnostic defaultInputUID must not read UID on failed list")
+
+    let skippedDefault = FakeDevice(
+      channels: nil, name: "Broken Default", uid: "broken-uid", transport: kAudioDeviceTransportTypeBuiltIn)
+    let skippedHal = FakeHAL(
+      list: [1, 8], devices: [1: Self.builtIn, 8: skippedDefault], defaultID: 8, defaultOutputID: nil)
+    let skippedSnap = AudioDeviceSnapshotReader.read(skippedHal.reads)
+    #expect(skippedSnap.devices.map(\.id) == [1] && skippedSnap.defaultInputDeviceUID == nil)
+    #expect(skippedHal.count("uid-8") == 0, "unenumerated default input must not trigger diagnostic UID read")
+  }
+
+  @Test("OutputBluetoothState distinguishes bluetooth, nonBluetooth, and unknown (including kAudioDeviceTransportTypeUnknown)")
+  func outputBluetoothStateTriState() {
+    let speakers = FakeDevice(
+      channels: 0, name: "Speakers", uid: "spk-1", transport: kAudioDeviceTransportTypeBuiltIn)
+    let nonBTHal = FakeHAL(
+      list: [1, 10], devices: [1: Self.builtIn, 10: speakers], defaultID: 1, defaultOutputID: 10)
+    let nonBT = AudioDeviceSnapshotReader.read(nonBTHal.reads).withOutputTelemetry(
+      AudioDeviceSnapshotReader.readOutputTelemetry(nonBTHal.outputReads))
+    #expect(nonBT.defaultOutputBluetoothState == .nonBluetooth)
+    #expect(nonBT.defaultOutputTransportLabel == "built_in")
+
+    let explicitUnknown = FakeDevice(
+      channels: 0, name: "Unknown Out", uid: "unk-1", transport: kAudioDeviceTransportTypeUnknown)
+    let unknownHal = FakeHAL(
+      list: [1, 11], devices: [1: Self.builtIn, 11: explicitUnknown], defaultID: 1,
+      defaultOutputID: 11)
+    let unknownTransport = AudioDeviceSnapshotReader.read(unknownHal.reads).withOutputTelemetry(
+      AudioDeviceSnapshotReader.readOutputTelemetry(unknownHal.outputReads))
+    #expect(unknownTransport.defaultOutputDeviceTransport == kAudioDeviceTransportTypeUnknown)
+    #expect(unknownTransport.defaultOutputTransportLabel == "unknown")
+    #expect(unknownTransport.defaultOutputBluetoothState == .unknown)
+
+    let missingHal = FakeHAL(list: [1], devices: [1: Self.builtIn], defaultID: 1, defaultOutputID: nil)
+    let missingOutput = AudioDeviceSnapshotReader.read(missingHal.reads).withOutputTelemetry(
+      AudioDeviceSnapshotReader.readOutputTelemetry(missingHal.outputReads))
+    #expect(missingOutput.defaultOutputBluetoothState == .unknown)
+    #expect(missingOutput.defaultOutputTransportLabel == nil)
+  }
+
+  @Test(
+    "AudioDeviceMonitor executes Add/Remove off-main on the injected queue with exact tuples, delivers live callbacks, reconciles stop() racing Add, and suppresses post-stop callbacks"
+  )
+  func monitorStopReconcilesPostAddAndSuppressesCallbacks() throws {
+    let queueKey = DispatchSpecificKey<String>()
+    let queue = DispatchQueue(label: "test.audio-device-monitor")
+    queue.setSpecific(key: queueKey, value: "monitor-queue")
+    let callbackQueue = DispatchQueue(label: "test.audio-device-monitor.callbacks")
+
+    let initialRegistered = DispatchSemaphore(value: 0)
+    let initialOutputRegistered = DispatchSemaphore(value: 0)
+    let enteredRacedAdd = DispatchSemaphore(value: 0)
+    let releaseRacedAdd = DispatchSemaphore(value: 0)
+    let liveCallbackFired = DispatchSemaphore(value: 0)
+    defer { releaseRacedAdd.signal() }
+
+    /// Immutable CoreAudio listener block box used only inside this test's lock-guarded recorder.
+    struct BlockBox: @unchecked Sendable {
+      let block: AudioDeviceMonitor.ListenerBlock
+      var identity: ObjectIdentifier { ObjectIdentifier(block as AnyObject) }
+    }
+
+    struct Record: Sendable, Hashable {
+      let selector: AudioObjectPropertySelector
+      let queueID: ObjectIdentifier
+      let blockID: ObjectIdentifier
+      let onExpectedQueue: Bool
+      let offMain: Bool
+    }
+
+    final class Recorder: Sendable {
+      struct State: Sendable {
+        var added: [Record] = []
+        var removed: [Record] = []
+        var blocks: [BlockBox] = []
+        var callbacks = 0
+        var gateRacedAdd = false
+        var gateExpired = false
+      }
+      let lock = OSAllocatedUnfairLock(initialState: State())
+    }
+    let recorder = Recorder()
+    let expectedCallbackQueueID = ObjectIdentifier(callbackQueue)
+
+    let native = AudioDeviceMonitor.NativeListeners(
+      add: { selector, passedQueue, block in
+        let box = BlockBox(block: block)
+        let record = Record(
+          selector: selector,
+          queueID: ObjectIdentifier(passedQueue),
+          blockID: box.identity,
+          onExpectedQueue: DispatchQueue.getSpecific(key: queueKey) == "monitor-queue",
+          offMain: Thread.isMainThread == false
+        )
+        let shouldGate = recorder.lock.withLock { state -> Bool in
+          state.added.append(record)
+          state.blocks.append(box)
+          if state.gateRacedAdd {
+            state.gateRacedAdd = false
+            return true
+          }
+          return false
+        }
+        if shouldGate {
+          enteredRacedAdd.signal()
+          if releaseRacedAdd.wait(timeout: .now() + 5) == .timedOut {
+            recorder.lock.withLock { $0.gateExpired = true }
+          }
+        }
+        return noErr
+      },
+      remove: { selector, passedQueue, block in
+        let box = BlockBox(block: block)
+        let record = Record(
+          selector: selector,
+          queueID: ObjectIdentifier(passedQueue),
+          blockID: box.identity,
+          onExpectedQueue: DispatchQueue.getSpecific(key: queueKey) == "monitor-queue",
+          offMain: Thread.isMainThread == false
+        )
+        recorder.lock.withLock { $0.removed.append(record) }
+        return noErr
+      }
+    )
+
+    let monitor = AudioDeviceMonitor(
+      listenerQueue: queue,
+      outputListenerQueue: queue,
+      callbackQueue: callbackQueue,
+      native: native,
+      onDevicesChanged: {
+        recorder.lock.withLock { $0.callbacks += 1 }
+        liveCallbackFired.signal()
+      },
+      onListenersRegistered: { _ in
+        initialRegistered.signal()
+      },
+      onOutputListenersRegistered: { _ in
+        initialOutputRegistered.signal()
+      }
+    )
+    #expect(initialRegistered.wait(timeout: .now() + 5) == .success)
+    #expect(initialOutputRegistered.wait(timeout: .now() + 5) == .success)
+
+    var dummyAddress = AudioObjectPropertyAddress(
+      mSelector: kAudioHardwarePropertyDevices,
+      mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain
+    )
+    // 1. Prove a live callback reaches the counter before stop().
+    let initialBlock = try #require(recorder.lock.withLock { $0.blocks.first })
+    initialBlock.block(1, &dummyAddress)
+    #expect(liveCallbackFired.wait(timeout: .now() + 5) == .success)
+    #expect(recorder.lock.withLock { $0.callbacks } == 1)
+
+    // 2. Trigger reRegisterListeners() and gate its first Add, then race stop() against that Add.
+    recorder.lock.withLock { $0.gateRacedAdd = true }
+    _ = monitor.reRegisterListeners()
+    #expect(enteredRacedAdd.wait(timeout: .now() + 5) == .success)
+    monitor.stop()
+    releaseRacedAdd.signal()
+    queue.sync {}
+
+    let state = recorder.lock.withLock { $0 }
+    #expect(state.gateExpired == false, "test gate must be released by test, never timeout")
+    // 3 initial Adds + 1 raced Add = 4 total Adds; remaining 2 selectors skipped after stop().
+    #expect(state.added.count == 4)
+    #expect(
+      state.removed.count == state.added.count && Set(state.removed) == Set(state.added),
+      "every Add tuple is removed with identical (selector, queue, block)")
+    for record in state.added + state.removed {
+      #expect(record.queueID == expectedCallbackQueueID && record.queueID != ObjectIdentifier(queue))
+      #expect(record.onExpectedQueue)
+      #expect(record.offMain)
+    }
+
+    // 3. A late callback delivered after stop() is suppressed (counter stays at 1).
+    let racedBlock = try #require(state.blocks.last)
+    racedBlock.block(1, &dummyAddress)
+    #expect(recorder.lock.withLock { $0.callbacks } == 1)
   }
 }

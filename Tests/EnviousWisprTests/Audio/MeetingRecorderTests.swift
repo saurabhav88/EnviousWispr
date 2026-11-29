@@ -93,13 +93,6 @@ struct MeetingRecorderTests {
     }
 
     func stopNow() { stopCount += 1 }
-
-    /// #4601: the quit deadlines this microphone was stopped with.
-    var quitDeadlines: [DispatchTime] = []
-    func stopNow(deadline: DispatchTime) {
-      stopCount += 1
-      quitDeadlines.append(deadline)
-    }
   }
 
   final class FakeCallSound: MeetingCallSoundSource, @unchecked Sendable {
@@ -329,6 +322,25 @@ struct MeetingRecorderTests {
     #expect(rig.segments.of(.callSound).reduce(0) { $0 + $1.frameCount } == 0)
   }
 
+  @Test("ServiceRestarted while call sound starts releases the committed meeting mic immediately and preserves failure reason")
+  func serviceRestartWhileCallSoundStartsReleasesCommittedMicImmediately() async throws {
+    let hold = DispatchSemaphore(value: 0)
+    defer { hold.signal() }
+    let rig = try rig(callStartHold: hold)
+    let start = Task { @MainActor in try await rig.recorder.start() }
+    await MeetingCoordinatorTests.eventually("tap created") { !rig.calls().isEmpty }
+    let mic = try #require(rig.microphones.first)
+    #expect(mic.stopCount == 0)
+    rig.recorder.handleAudioServiceRestarted()
+    #expect(mic.stopCount == 1)
+    speak(mic, rig.clock, seconds: 0.5)
+    hold.signal()
+    await #expect(throws: MeetingRecorder.RecorderError.microphoneUnavailable("audio_service_restarted")) {
+      _ = try await start.value
+    }
+    #expect(mic.stopCount == 1 && rig.segments.of(.microphone).reduce(0) { $0 + $1.frameCount } == 0)
+  }
+
   @Test("start then stop records both tracks to finished files and reports both finalized")
   func startStopRecordsBothTracks() async throws {
     let r = try rig()
@@ -394,17 +406,22 @@ struct MeetingRecorderTests {
     #expect(try FileManager.default.contentsOfDirectory(atPath: r.folder.path).isEmpty)
   }
 
-  @Test("a quit passes its own deadline, unchanged, to the microphone's release")
-  func quitPassesItsDeadlineToTheMicrophone() async throws {
+  @Test("a quit stops the committed microphone without waiting and closes both files")
+  func quitStopsCommittedMicrophoneAndClosesFiles() async throws {
     let r = try rig()
     _ = try await r.recorder.start()
-    let deadline = DispatchTime.now() + 2
-    _ = r.recorder.stopForQuit(deadline: deadline)
-    #expect(r.microphones[0].quitDeadlines == [deadline])
+    speak(r.microphones[0], r.clock, seconds: 0.5)
+    let call = [Float](repeating: 0.2, count: 8_000)
+    call.withUnsafeBufferPointer { r.calls()[0].handler($0, r.recorder.anchor, false) }
+    let report = r.recorder.stopForQuit(deadline: .now() + 2)
     #expect(r.microphones[0].stopCount == 1)
+    #expect(r.calls()[0].stopCount == 1)
+    #expect(report.microphone == .finalized)
+    #expect(report.callSound == .finalized)
+    #expect(report.echoSummary?.eligibleSamples == 8_000)
   }
 
-  @Test("a quit while the microphone is opening stops it with the quit deadline, once")
+  @Test("a quit while the microphone is opening stops it immediately, once")
   func quitDuringOpenStopsTheOpeningMicrophone() async throws {
     let r = try rig()
     let gate = Gate()
@@ -412,12 +429,30 @@ struct MeetingRecorderTests {
     let start = Task { try await r.recorder.start() }
     defer { gate.open() }
     #expect(await gate.waitUntilParked(), "the fake was never entered")
-    let deadline = DispatchTime.now() + 2
-    _ = r.recorder.stopForQuit(deadline: deadline)
-    #expect(r.microphones[0].quitDeadlines == [deadline], "the opening microphone was reached")
+    let report = r.recorder.stopForQuit(deadline: .now() + 2)
+    #expect(r.microphones[0].stopCount == 1, "the opening microphone was reached immediately")
+    #expect(report.microphone == .finalized)
     gate.open()
     await #expect(throws: (any Error).self) { _ = try await start.value }
     #expect(r.microphones[0].stopCount == 1, "stopped once, not again by the late open")
+  }
+
+  @Test("service restart while opening cancels the opening microphone and fails start cleanly")
+  func serviceRestartDuringOpenCancelsAndFailsStart() async throws {
+    let r = try rig()
+    let gate = Gate()
+    r.microphones[0].openGate = gate
+    r.microphones[0].openError = CancellationError()
+    defer { gate.open() }
+    let start = Task { try await r.recorder.start() }
+    #expect(await gate.waitUntilParked(), "the fake was never entered")
+    r.recorder.handleAudioServiceRestarted()
+    #expect(r.microphones[0].stopCount == 1, "opening microphone stopped immediately on restart")
+    gate.open()
+    await #expect(throws: MeetingRecorder.RecorderError.microphoneUnavailable("audio_service_restarted")) {
+      _ = try await start.value
+    }
+    #expect(r.microphones[0].stopCount == 1 && r.calls().isEmpty && r.failures().isEmpty)
   }
 
   @Test("a stop while the microphone is opening ends the start and the late open is released")
@@ -698,6 +733,33 @@ struct MeetingRecorderTests {
     r.reopenGate.open()
     await reopen?.value
     #expect(r.microphones[1].openTargets.isEmpty)
+  }
+
+  @Test("service restart while running or reopening cancels pending open/reopen and reopens on default")
+  func serviceRestartDuringRunningAndReopenCancelsAndReopens() async throws {
+    let r = try rig(microphones: 3, callSound: false)
+    let reopenOpenGate = Gate()
+    r.microphones[1].openGate = reopenOpenGate
+    r.microphones[1].openError = CancellationError()
+    defer {
+      r.reopenGate.open()
+      reopenOpenGate.open()
+    }
+    _ = try await r.recorder.start()
+    r.recorder.handleAudioServiceRestarted()
+    #expect(r.microphones[0].stopCount == 1)
+    #expect(await r.reopenGate.waitUntilParked())
+    r.reopenGate.open()
+    #expect(await reopenOpenGate.waitUntilParked())
+    let supersededReopen = r.recorder.reopenTaskForTesting
+    r.recorder.handleAudioServiceRestarted()
+    #expect(r.microphones[1].stopCount == 1)
+    reopenOpenGate.open()
+    await supersededReopen?.value
+    await r.recorder.reopenTaskForTesting?.value
+    #expect(r.microphones[1].stopCount == 1 && r.microphones[2].openTargets == [nil])
+    #expect(r.recorder.microphoneSourceHealth.reopens == 1 && r.recorder.microphoneSourceHealth.reopenFailures == 0 && r.failures().isEmpty)
+    await r.recorder.stop()
   }
   #endif
 

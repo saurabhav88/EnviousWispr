@@ -78,8 +78,10 @@ struct SentryScopeWriterFreezeTests {
   /// (Screen Sharing Shared Clipboard off/unreadable, or held user modifiers) falls back to
   /// clipboard-only: fixed stage `paste`, fixed message `paste.outcome=clipboard_only_pre_post_abort`,
   /// data = the existing closed paste metadata dictionary `extra`. No transcript text or paths.
+  /// #4934: `AudioSystemEventReporter.handleServiceRestarted` adds one metadata-only breadcrumb
+  /// (`audio.device` / `coreAudio.serviceRestarted`, closed `transport` and `backend` strings).
   static let inventoryFingerprint =
-    "9ab61c5000eac5e303df28ee7297fced70a22ef82abece6189ba6918d8e081c5"
+    "0e5fce7cb71e1bdfe309bf32f2071e0ad81195130a2269b95cb921d11c8e91e4"
 
   struct Site: Hashable, Comparable {
     let file: String
