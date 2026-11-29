@@ -190,8 +190,8 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       // A real row has at most our nine columns plus a few notes; the bound stops a crafted
       // row of millions of empty cells while the scanner reads it, not after.
       try SnippetCSVParser.scanWithLines(text, delimiter: delimiter, maximumFields: 256) {
-        cells, explicit, line in
-        try reader.read(cells, explicit: explicit, line: line)
+        cells, _, line, quoted in
+        try reader.read(cells, quoted: quoted, line: line)
       }
     } catch SnippetImportSourceError.malformedCSV(let line) {
       throw ImportFileError.csvMalformed(line: line)
@@ -210,7 +210,7 @@ package struct CSVWordsImportFileParser: ImportFileParser {
   private static func delimiter(of text: String) -> Unicode.Scalar {
     do {
       try SnippetCSVParser.scanWithLines(text, delimiter: ";", maximumFields: 256) {
-        cells, _, _ in
+        cells, _, _, _ in
         let trimmed = cells.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         if trimmed.contains(where: { !$0.isEmpty }) { throw FirstRecord(cells: trimmed) }
       }
@@ -241,9 +241,17 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     private(set) var candidates: [CustomWordsImportCandidate] = []
     private var storedValues = 0
 
-    mutating func read(_ cells: [String], explicit: Bool, line: Int) throws {
+    mutating func read(_ cells: [String], quoted: [Bool], line: Int) throws {
       if candidates.count.isMultiple(of: 1_000) { try Task.checkCancellation() }
       let trimmed = cells.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      // A quote that opens a field after leading spaces (` "Claude, Jr."`) is not a quoted
+      // field to the scanner, so the comma inside it split the value. Refuse the row as
+      // malformed rather than store `"Claude` and `Jr."`.
+      if trimmed.indices.contains(where: {
+        trimmed[$0].hasPrefix("\"") && !($0 < quoted.count && quoted[$0])
+      }) {
+        throw ImportFileError.csvMalformed(line: line)
+      }
       // A blank line, or a row of empty cells a spreadsheet wrote, is nothing.
       if trimmed.allSatisfy(\.isEmpty) { return }
       switch mode {
@@ -260,12 +268,12 @@ package struct CSVWordsImportFileParser: ImportFileParser {
           return
         }
         mode = .headerless
-        try readHeaderless(trimmed, explicit: explicit, line: line)
+        try readHeaderless(trimmed, quoted: quoted, line: line)
       case .header(let columns):
         try refuseRepeatedHeader(trimmed, line: line)
-        try readWithHeader(trimmed, columns: columns, explicit: explicit, line: line)
+        try readWithHeader(trimmed, columns: columns, quoted: quoted, line: line)
       case .headerless:
-        try readHeaderless(trimmed, explicit: explicit, line: line)
+        try readHeaderless(trimmed, quoted: quoted, line: line)
       }
     }
 
@@ -326,30 +334,30 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       return .header(columns)
     }
 
-    private mutating func readHeaderless(_ cells: [String], explicit: Bool, line: Int) throws {
+    private mutating func readHeaderless(_ cells: [String], quoted: [Bool], line: Int) throws {
       // Blank trailing cells are spreadsheet padding; a second value needs a header row.
       if cells.dropFirst().contains(where: { !$0.isEmpty }) {
         throw ImportFileError.csvHeaderlessTooManyColumns(
           line: line, header: "word" + String(delimiter) + "replacement")
       }
       guard !cells[0].isEmpty else { throw ImportFileError.csvMissingWord(line: line) }
-      try refuseHiddenSemicolonColumns(cells[0], explicit: explicit, line: line)
+      try refuseHiddenSemicolonColumns(cells[0], quoted: quoted.first ?? false, line: line)
       try append(CustomWordsImportCandidate(canonical: cells[0]))
     }
 
     /// In a comma file whose rows are single values, an unquoted `;` most likely separates
     /// columns that the first line could not reveal (`Claude` then `clawed;Cloud`, or `Acme;`).
     /// Taking it as one word could merge two columns, so the row is refused with the semicolon
-    /// header to add. A quoted value (`"A;B"`, a record the scanner marks explicit) is one
-    /// field by construction and stays.
-    private func refuseHiddenSemicolonColumns(_ value: String, explicit: Bool, line: Int) throws {
-      if delimiter == ",", !explicit, value.contains(";") {
+    /// header to add. A quoted value (`"A;B"`) is one field by construction and stays; padding
+    /// cells beside it (`clawed;Claude,`) do not count as quoting.
+    private func refuseHiddenSemicolonColumns(_ value: String, quoted: Bool, line: Int) throws {
+      if delimiter == ",", !quoted, value.contains(";") {
         throw ImportFileError.csvHeaderlessTooManyColumns(line: line, header: "word;replacement")
       }
     }
 
     private mutating func readWithHeader(
-      _ cells: [String], columns: [CustomWordsCSV.Column: Int], explicit: Bool, line: Int
+      _ cells: [String], columns: [CustomWordsCSV.Column: Int], quoted: [Bool], line: Int
     ) throws {
       // A value beyond the header, or under a header cell left blank (a cleared column
       // name), belongs to no column: ignoring it could drop the right word.
@@ -364,7 +372,9 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       }
       let word = cell(.word)
       if columns.count == 1 {
-        try refuseHiddenSemicolonColumns(word, explicit: explicit, line: line)
+        let wordIndex = columns[.word] ?? 0
+        try refuseHiddenSemicolonColumns(
+          word, quoted: wordIndex < quoted.count && quoted[wordIndex], line: line)
       }
       guard !word.isEmpty else {
         // Only unknown columns filled in (a note on its own) is not a word row.

@@ -219,7 +219,7 @@ package enum SnippetCSVParser {
   /// started on for an unterminated quote at EOF or for text after a closing quote.
   static func scan(_ text: String, onRecord: ([String], _ explicit: Bool) throws -> Void) throws
   {
-    try scanWithLines(text) { fields, explicit, _ in try onRecord(fields, explicit) }
+    try scanWithLines(text) { fields, explicit, _, _ in try onRecord(fields, explicit) }
   }
 
   /// `scan`, also handing each record the physical line it STARTED on (1-based), so a caller
@@ -231,11 +231,15 @@ package enum SnippetCSVParser {
   ///
   /// `maximumFields` stops a record that grows past that many fields as the fields are read,
   /// before the whole row is held in memory, throwing `tooManyFields` with its start line.
+  /// `quoted` says, per field, whether that field opened with a quote, which is what tells a
+  /// quoted `"A;B"` apart from the same text typed bare.
   static func scanWithLines(
     _ text: String, delimiter: Unicode.Scalar = ",", maximumFields: Int? = nil,
-    onRecord: ([String], _ explicit: Bool, _ startLine: Int) throws -> Void
+    onRecord: ([String], _ explicit: Bool, _ startLine: Int, _ quoted: [Bool]) throws -> Void
   ) throws {
     var record: [String] = []
+    var quotedFields: [Bool] = []
+    var fieldQuoted = false
     var field = ""
     var explicit = false
     var state = State.fieldStart
@@ -246,7 +250,9 @@ package enum SnippetCSVParser {
 
     func endField() throws {
       record.append(field)
+      quotedFields.append(fieldQuoted)
       field = ""
+      fieldQuoted = false
       if let maximumFields, record.count > maximumFields {
         throw TooManyFields(line: recordStartLine)
       }
@@ -254,13 +260,15 @@ package enum SnippetCSVParser {
     func endRecord() throws {
       try endField()
       let finished = record
+      let finishedQuoted = quotedFields
       let wasExplicit = explicit
       let startedOn = recordStartLine
       record = []
+      quotedFields = []
       explicit = false
       // Every caller has already advanced `line` past the terminator it consumed.
       recordStartLine = line
-      try onRecord(finished, wasExplicit, startedOn)
+      try onRecord(finished, wasExplicit, startedOn, finishedQuoted)
     }
     /// Consumes the LF of a CRLF so the pair counts as one break.
     func consumeLFAfterCR() {
@@ -276,6 +284,7 @@ package enum SnippetCSVParser {
       case .fieldStart, .unquoted:
         if c == "\"" && state == .fieldStart {
           explicit = true
+          fieldQuoted = true
           state = .quoted
         } else if c == delimiter {
           explicit = true

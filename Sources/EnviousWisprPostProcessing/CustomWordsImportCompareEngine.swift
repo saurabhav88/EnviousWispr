@@ -265,6 +265,13 @@ package actor CustomWordsImportCompareEngine {
   ) throws -> [CustomWordsImportCandidate] {
     var order: [String] = []
     var byKey: [String: CustomWordsImportCandidate] = [:]
+    // The normalization keys already in each merged list, kept per canonical so a merge
+    // appends in time proportional to the INCOMING list. Recomputing them from the merged
+    // list on every duplicate made many rows for one word quadratic: a CSV of misheard
+    // spellings that all name one right word (#1698) took 258 ms at 1,600 rows.
+    var aliasKeys: [String: Set<String>] = [:]
+    var suggestedKeys: [String: Set<String>] = [:]
+    var learnedKeys: [String: Set<String>] = [:]
 
     for candidate in candidates {
       try Task.checkCancellation()
@@ -280,10 +287,11 @@ package actor CustomWordsImportCompareEngine {
       } else if case .supplied(let existing) = merged.aliases,
         case .supplied(let incoming) = candidate.aliases
       {
-        merged.aliases = .supplied(unionByNormalizationKey(existing, incoming))
+        merged.aliases = .supplied(
+          appendingByNormalizationKey(existing, incoming, seen: &aliasKeys[key]))
       }
-      merged.suggestedAliases = unionByNormalizationKey(
-        merged.suggestedAliases, candidate.suggestedAliases)
+      merged.suggestedAliases = appendingByNormalizationKey(
+        merged.suggestedAliases, candidate.suggestedAliases, seen: &suggestedKeys[key])
       if case .unspecified = merged.category { merged.category = candidate.category }
       if case .unspecified = merged.priority { merged.priority = candidate.priority }
       if case .unspecified = merged.forceReplace { merged.forceReplace = candidate.forceReplace }
@@ -298,7 +306,8 @@ package actor CustomWordsImportCompareEngine {
       } else if case .supplied(let existing) = merged.learnedAliases,
         case .supplied(let incoming) = candidate.learnedAliases
       {
-        merged.learnedAliases = .supplied(unionByNormalizationKey(existing, incoming))
+        merged.learnedAliases = .supplied(
+          appendingByNormalizationKey(existing, incoming, seen: &learnedKeys[key]))
       }
       if case .unspecified = merged.learnedAt { merged.learnedAt = candidate.learnedAt }
       byKey[key] = merged
@@ -306,14 +315,32 @@ package actor CustomWordsImportCompareEngine {
     return order.compactMap { byKey[$0] }
   }
 
-  private static func unionByNormalizationKey(_ first: [String], _ second: [String]) -> [String] {
-    var seen = Set<String>()
-    var result: [String] = []
-    for alias in first + second {
+  /// `first` followed by the new spellings of `second`, deduplicated by normalization key
+  /// (first spelling wins, empty keys dropped). `seen` caches `first`'s keys between calls for
+  /// the same canonical: nil means not built yet, and it is built from `first` once.
+  private static func appendingByNormalizationKey(
+    _ first: [String], _ second: [String], seen: inout Set<String>?
+  ) -> [String] {
+    var keys: Set<String>
+    var result: [String]
+    if let cached = seen {
+      keys = cached
+      result = first
+    } else {
+      keys = []
+      result = []
+      for alias in first {
+        let key = persistenceKey(alias)
+        guard !key.isEmpty, keys.insert(key).inserted else { continue }
+        result.append(alias)
+      }
+    }
+    for alias in second {
       let key = persistenceKey(alias)
-      guard !key.isEmpty, seen.insert(key).inserted else { continue }
+      guard !key.isEmpty, keys.insert(key).inserted else { continue }
       result.append(alias)
     }
+    seen = keys
     return result
   }
 
