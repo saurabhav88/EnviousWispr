@@ -24,6 +24,7 @@ struct QuickAddCoordinatorTests {
     var events: [QuickAddEvent] = []
     var saved: [CustomWord] = []
     var savedSpellings: [String] = []
+    var savedKinds: [QuickAddPanelModel.SaveKind] = []
     /// How many times the panel was asked to move to its compose stage. A COUNT, not the heard
     /// spelling: the coordinator stopped handing one over when the sheet was replaced by a stage of
     /// the panel, and the model that already holds it is the only thing that assembles the word.
@@ -225,14 +226,16 @@ struct QuickAddCoordinatorTests {
       },
       userWords: { recorder.userWords },
       packTerms: { packTerms },
-      saveWord: { candidate, spelling in
-        if let saveFailure { return saveFailure }
+      selfLearningOn: { true },
+      saveWord: { candidate, spelling, kind in
+        if let saveFailure { return .refused(saveFailure) }
         recorder.saved.append(candidate)
+        recorder.savedKinds.append(kind)
         // Recorded so a test can assert the coordinator hands over the SELECTION, never the query.
         // The postcondition the real one checks lives in the wiring; what is checkable here is that
         // the spelling it would check is the right string.
         recorder.savedSpellings.append(spelling)
-        return nil
+        return .saved(confirmedKind: kind)
       },
       beginNewWord: { recorder.beganNewWord += 1 },
       emit: { recorder.events.append($0) },
@@ -274,10 +277,11 @@ struct QuickAddCoordinatorTests {
         refreshWords: { true },
         userWords: { recorder.userWords },
         packTerms: { [] },
-        saveWord: { candidate, _ in
+        selfLearningOn: { true },
+        saveWord: { candidate, _, kind in
           await gate.pass()
           recorder.saved.append(candidate)
-          return nil
+          return .saved(confirmedKind: kind)
         },
         beginNewWord: {},
         emit: { recorder.events.append($0) },
@@ -288,7 +292,7 @@ struct QuickAddCoordinatorTests {
     let first = try #require(await beginAndShow(coordinator))
     let target = try #require(first.ranking.candidates.first)
 
-    let save = Task { await coordinator.accept(target, from: first) }
+    let save = Task { await coordinator.accept(target, kind: .hardSwap, from: first) }
     #expect(await settleUntilObserved { gate.waiting })
     let second = try #require(await beginAndShow(coordinator))
     gate.open()
@@ -320,7 +324,7 @@ struct QuickAddCoordinatorTests {
     let (saving, savingRecorder) = makeCoordinator(userWords: [word("Codex")])
     let saved = try #require(await beginAndShow(saving))
     let savedTarget = try #require(saved.ranking.candidates.first)
-    #expect(await saving.accept(savedTarget, from: saved) == .saved(word: "Codex"))
+    #expect(await saving.accept(savedTarget, kind: .hardSwap, from: saved) == .saved(word: "Codex"))
     #expect(QuickAddWiring.saveCompletion(panelOpen: false, refused: false) == .nothing)
     #expect(savingRecorder.outcomes == [.accepted])
 
@@ -330,7 +334,7 @@ struct QuickAddCoordinatorTests {
       userWords: [word("Codex")], saveFailure: "disk full")
     let refused = try #require(await beginAndShow(failing))
     let refusedTarget = try #require(refused.ranking.candidates.first)
-    #expect(await failing.accept(refusedTarget, from: refused) == .refused("disk full"))
+    #expect(await failing.accept(refusedTarget, kind: .hardSwap, from: refused) == .refused("disk full"))
     #expect(failingRecorder.outcomes.isEmpty, "a refusal ended the invocation by itself")
     #expect(QuickAddWiring.saveCompletion(panelOpen: false, refused: true) == .resolveCancelled)
     failing.cancel(from: refused)
@@ -428,7 +432,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator))
     let target = try #require(model.ranking.candidates.first)
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     #expect(recorder.saved.count == 1)
     #expect(recorder.saved.first?.canonical == "Codex")
@@ -447,7 +451,7 @@ struct QuickAddCoordinatorTests {
     let target = try #require(model.ranking.candidates.first)
     #expect(target.isPackTerm)
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     let saved = try #require(recorder.saved.first)
     #expect(saved.source == .user, "written as a pack term, it would have gone nowhere")
@@ -462,7 +466,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator))
     let target = try #require(model.ranking.candidates.first)
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     #expect(recorder.saved.isEmpty, "writing again adds a duplicate and reports success")
     #expect(recorder.outcomes == [.alreadySaved], "a distinct outcome: nothing went wrong")
@@ -485,7 +489,7 @@ struct QuickAddCoordinatorTests {
     edited.aliases = []
     recorder.userWords = [edited]
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     let saved = try #require(recorder.saved.first)
     #expect(saved.aliases.contains("codecs"), "it is not there any more, so it gets written")
@@ -510,7 +514,7 @@ struct QuickAddCoordinatorTests {
     edited.category = .domain
     recorder.userWords = [edited]
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     let saved = try #require(recorder.saved.first)
     #expect(saved.id == opened.id, "still the same entry")
@@ -536,7 +540,7 @@ struct QuickAddCoordinatorTests {
     override.aliases = ["kodek"]
     recorder.userWords = [override]
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     let saved = try #require(recorder.saved.first)
     #expect(saved.canonical == "Codec", "their edit to the override survived")
@@ -567,7 +571,7 @@ struct QuickAddCoordinatorTests {
     model.updateQuery("Codec")
     let packRow = try #require(model.ranking.candidates.first { $0.isPackTerm })
 
-    await coordinator.accept(packRow, from: model)
+    await coordinator.accept(packRow, kind: .hardSwap, from: model)
 
     let saved = try #require(recorder.saved.first)
     #expect(saved.id == mine.id, "written to the entry that can actually take it")
@@ -587,7 +591,7 @@ struct QuickAddCoordinatorTests {
 
     recorder.userWords = []
 
-    let result = await coordinator.accept(target, from: model)
+    let result = await coordinator.accept(target, kind: .hardSwap, from: model)
 
     #expect(result == .refused(QuickAddPanelCopy.wordNoLongerExists))
     #expect(recorder.saved.isEmpty, "nothing may be written for a word that is gone")
@@ -615,7 +619,7 @@ struct QuickAddCoordinatorTests {
     edited.aliases = ["codeks", "Codecs"]
     recorder.userWords = [edited]
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     #expect(recorder.saved.isEmpty, "storing it twice would report success for a duplicate")
     #expect(recorder.outcomes == [.alreadySaved], "one outcome, two sources, same answer")
@@ -630,7 +634,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator))
     let target = try #require(model.ranking.candidates.first)
 
-    let result = await coordinator.accept(target, from: model)
+    let result = await coordinator.accept(target, kind: .hardSwap, from: model)
 
     // The RETURNED message is the assertion that matters, and the first version of this test did
     // not make it. It asserted the TELEMETRY outcome, which is a fact about a dashboard; what the
@@ -655,7 +659,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator))
     let target = try #require(model.ranking.candidates.first)
 
-    _ = await coordinator.accept(target, from: model)
+    _ = await coordinator.accept(target, kind: .hardSwap, from: model)
     coordinator.cancel(from: model)
 
     #expect(recorder.outcomes == [.cancelled])
@@ -698,7 +702,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator))
     let target = try #require(model.ranking.candidates.first)
 
-    #expect(await coordinator.accept(target, from: model) == .saved(word: "Codex"))
+    #expect(await coordinator.accept(target, kind: .hardSwap, from: model) == .saved(word: "Codex"))
     #expect(recorder.outcomes == [.accepted])
   }
 
@@ -712,7 +716,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator))
     let target = try #require(model.ranking.candidates.first)
 
-    #expect(await coordinator.accept(target, from: model) == .alreadyHad(word: "Codex"))
+    #expect(await coordinator.accept(target, kind: .hardSwap, from: model) == .alreadyHad(word: "Codex"))
     #expect(recorder.outcomes == [.alreadySaved])
   }
 
@@ -729,7 +733,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator, acquired: .text("Codex")))
     let target = try #require(model.ranking.candidates.first)
 
-    #expect(await coordinator.accept(target, from: model) == .alreadyHad(word: "Codex"))
+    #expect(await coordinator.accept(target, kind: .hardSwap, from: model) == .alreadyHad(word: "Codex"))
     #expect(recorder.outcomes == [.alreadySaved])
     #expect(
       recorder.saved.isEmpty,
@@ -743,7 +747,7 @@ struct QuickAddCoordinatorTests {
     let model = try #require(await beginAndShow(coordinator, acquired: .text("codex")))
     let target = try #require(model.ranking.candidates.first)
 
-    #expect(await coordinator.accept(target, from: model) == .alreadyHad(word: "Codex"))
+    #expect(await coordinator.accept(target, kind: .hardSwap, from: model) == .alreadyHad(word: "Codex"))
   }
 
   /// **The staleness the confirmation could reintroduce, in the direction that matters.** The row
@@ -762,7 +766,7 @@ struct QuickAddCoordinatorTests {
       CustomWord(id: target.word.id, canonical: "Codex", aliases: [])
     ]
 
-    #expect(await coordinator.accept(target, from: model) == .saved(word: "Codex"))
+    #expect(await coordinator.accept(target, kind: .hardSwap, from: model) == .saved(word: "Codex"))
     #expect(recorder.outcomes == [.accepted])
   }
 
@@ -776,7 +780,7 @@ struct QuickAddCoordinatorTests {
     model.updateQuery("claude")
     let target = try #require(model.ranking.candidates.first)
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     #expect(recorder.outcomes == [.acceptedAfterSearch])
   }
@@ -789,7 +793,7 @@ struct QuickAddCoordinatorTests {
     model.updateQuery("claude")
     let target = try #require(model.ranking.candidates.first)
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     #expect(recorder.saved.first?.aliases.contains("codecs") == true)
     #expect(
@@ -1006,12 +1010,18 @@ struct QuickAddCoordinatorTests {
     model.updateQuery("kub")
     let target = try #require(model.ranking.candidates.first)
 
-    await coordinator.accept(target, from: model)
+    await coordinator.accept(target, kind: .hardSwap, from: model)
 
     #expect(recorder.savedSpellings == ["codecs"])
     #expect(recorder.saved.first?.aliases.contains("codecs") == true)
   }
-  // MARK: - Did the create actually produce a word (#2381, cloud review)
+  // MARK: - Did the create actually produce a word (#2381, cloud review; receipt-based since #5075)
+
+  private func outcome(_ creation: CustomWordsCoordinator.QuickAddCreation, kept: [String] = [])
+    -> QuickAddWiring.NewWordSaveResult
+  {
+    QuickAddWiring.newWordResult(creation, draft: word("Qwen", aliases: kept))
+  }
 
   @Test("A no-spelling save onto an existing canonical is its own outcome, not a refusal")
   func noSpellingOntoExistingCanonicalIsAlreadyPresent() {
@@ -1030,9 +1040,7 @@ struct QuickAddCoordinatorTests {
     // **It did NOT become `.alreadyComplete`, and the case below is why.** Renaming the cell is a
     // claim about the panel; merging it is a claim about the postcondition, and only the first is
     // true.
-    #expect(
-      QuickAddWiring.newWordOutcome(
-        keptSpellings: [], missingSpellings: [], canonicalExistedBefore: true) == .alreadyPresent)
+    #expect(outcome(.alreadyThere(word("Qwen"))) == .alreadyPresent(canonical: "Qwen"))
   }
 
   /// **The distinction round three drew, restated as the thing that must not collapse.** The
@@ -1041,13 +1049,9 @@ struct QuickAddCoordinatorTests {
   /// already was once. A guard on #2403 mutates one into the other, and this is the test it fires.
   @Test("The two already-there cells stay distinct, because only one has a spelling to confirm")
   func theTwoAlreadyThereCellsAreDistinct() {
-    #expect(
-      QuickAddWiring.newWordOutcome(
-        keptSpellings: [], missingSpellings: [], canonicalExistedBefore: true) == .alreadyPresent)
-    #expect(
-      QuickAddWiring.newWordOutcome(
-        keptSpellings: ["codecs"], missingSpellings: [],
-        canonicalExistedBefore: true) == .alreadyComplete)
+    let existing = word("Qwen", aliases: ["codecs"])
+    #expect(outcome(.alreadyThere(existing)) == .alreadyPresent(canonical: "Qwen"))
+    #expect(outcome(.alreadyThere(existing), kept: ["codecs"]) == .alreadyComplete(canonical: "Qwen"))
   }
 
   /// **The argument that CLOSES the class, so it is a test rather than a paragraph.**
@@ -1057,60 +1061,41 @@ struct QuickAddCoordinatorTests {
   /// any: its ranking is empty and its search field disabled by construction. So the enumeration is
   /// only closed if no panel-keeping outcome is REACHABLE from that state.
   ///
-  /// `.refused` is the only panel-keeping outcome, and it needs a missing spelling. With no heard
-  /// word `QuickAddPanelModel.draftWord` attaches no alias, so `keptSpellings` is empty, so
-  /// `missingSpellings` is empty, so `.refused` cannot arise. That chain is three files long and
-  /// entirely invisible from either end — which is exactly the kind of claim that decays into a
-  /// comment nobody rechecks.
+  /// `.refused` keeps the panel open, and from a written word it needs a missing spelling. With no
+  /// heard word `QuickAddPanelModel.draftWord` attaches no alias, so nothing can be missing. (A
+  /// restored built-in or a store refusal is refused whatever was typed; neither is reachable by
+  /// what the selection was.)
   @Test("A no-selection panel cannot reach an outcome that keeps it open")
   func aRefusalPanelCannotReachAPanelKeepingOutcome() {
-    // What `draftWord` produces with no heard spelling: a word carrying no aliases.
-    let authored = CustomWord(canonical: "Qwen", aliases: [])
-    let kept = authored.aliases
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
-    #expect(kept.isEmpty, "no heard spelling means nothing to keep")
-
-    // Every canonical-existed value, since that is the only other axis.
-    for existedBefore in [true, false] {
-      let outcome = QuickAddWiring.newWordOutcome(
-        keptSpellings: kept, missingSpellings: [], canonicalExistedBefore: existedBefore)
-      #expect(outcome != .refused, "a state with no way forward must not keep the panel open")
+    for written in [CustomWordsCoordinator.QuickAddCreation.created(word("Qwen")), .alreadyThere(word("Qwen"))] {
+      #expect(outcome(written).isRefused == false, "a state with no way forward must not keep the panel open")
     }
   }
 
   /// The paired NEGATIVE, and it is what stops the change above collapsing the enum: `.refused` is
   /// still reachable, and it is reachable for the one reason that outranks everything — a spelling
   /// the user typed that is not on the word afterwards is a lost edit, whatever else is true.
-  @Test("A missing spelling is still refused, whatever else holds")
+  /// Asserted on both written cells, because a guard that only ever sees one value of the thing it
+  /// is said to outrank has not been shown to outrank it.
+  @Test("A missing spelling is still refused, however the word was written")
   func aMissingSpellingIsStillRefused() {
-    for existedBefore in [true, false] {
-      #expect(
-        QuickAddWiring.newWordOutcome(
-          keptSpellings: ["codecs"], missingSpellings: ["codecs"],
-          canonicalExistedBefore: existedBefore) == .refused)
-    }
+    #expect(outcome(.alreadyThere(word("Qwen")), kept: ["codecs"]).isRefused)
+    #expect(outcome(.created(word("Qwen")), kept: ["codecs"]).isRefused)
   }
 
-  @Test("A blank-alias save of a genuinely new canonical IS a creation")
-  func blankAliasOntoNewCanonicalIsACreation() {
+  @Test("A word this add created IS a creation, with or without a spelling")
+  func aCreatedWordIsACreation() {
     // The paired positive, and without it the fix reads as "refuse every blank-alias save", which
     // would break creating a word by hand from a panel that could not read a selection — the one
     // route that state has.
+    #expect(outcome(.created(word("Qwen"))) == .created(canonical: "Qwen"))
     #expect(
-      QuickAddWiring.newWordOutcome(
-        keptSpellings: [], missingSpellings: [], canonicalExistedBefore: false) == .created)
+      outcome(.created(word("Qwen", aliases: ["codecs"])), kept: ["codecs"])
+        == .created(canonical: "Qwen"))
   }
 
-  @Test("A spelling landing on a NEW canonical is a creation")
-  func aLandedSpellingOnANewCanonicalIsACreation() {
-    #expect(
-      QuickAddWiring.newWordOutcome(
-        keptSpellings: ["codecs"], missingSpellings: [], canonicalExistedBefore: false) == .created)
-  }
-
-  @Test("A spelling already on an EXISTING canonical is already-saved, never a creation")
-  func aSpellingAlreadyOnAnExistingCanonicalIsAlreadySaved() {
+  @Test("A spelling already on an EXISTING canonical is already-saved; a restored built-in is refused")
+  func existingAndRestoredAreNeverCreations() {
     // REWRITTEN in round five, and the previous version is why. It asserted this as a success, on a
     // comment reading "adding a spelling to a word you already have is the feature's main path, not
     // a duplicate". That is true of the ACCEPT route and false here: through Create New, `add`
@@ -1121,24 +1106,9 @@ struct QuickAddCoordinatorTests {
     // Bool: the end state the user asked for already holds, so refusing would hand them a message
     // telling them to go and add a spelling the word already has.
     #expect(
-      QuickAddWiring.newWordOutcome(
-        keptSpellings: ["codecs"], missingSpellings: [], canonicalExistedBefore: true)
-        == .alreadyComplete)
-  }
-
-  @Test("A spelling that vanished is refused however new the canonical is")
-  func aMissingSpellingIsAlwaysRefused() {
-    // Outranks both other questions: if the user typed a spelling and it is not on the word, no
-    // amount of the canonical being new makes that a save. Asserted BOTH ways, because a guard that
-    // only ever sees one value of the thing it is said to outrank has not been shown to outrank it.
-    #expect(
-      QuickAddWiring.newWordOutcome(
-        keptSpellings: ["codecs"], missingSpellings: ["codecs"], canonicalExistedBefore: false)
-        == .refused)
-    #expect(
-      QuickAddWiring.newWordOutcome(
-        keptSpellings: ["codecs"], missingSpellings: ["codecs"], canonicalExistedBefore: true)
-        == .refused)
+      outcome(.alreadyThere(word("Qwen", aliases: ["codecs"])), kept: ["codecs"])
+        == .alreadyComplete(canonical: "Qwen"))
+    #expect(outcome(.restored, kept: ["codecs"]).isRefused)
   }
 
   // MARK: - Whether a second press starts a fresh capture (#2391 §1)
@@ -1229,7 +1199,9 @@ struct QuickAddCoordinatorTests {
   @Test("A word created with no alias attached is not confirmed as a spelling that was added")
   func aSelfNamedCreationDoesNotClaimAnAdd() {
     let model = QuickAddPanelModel(
-      heard: "Claude", refusal: nil, rankHeard: { _ in .empty }, searchLibrary: { _, _ in .empty })
+      heard: "Claude", refusal: nil, selfLearningOn: true,
+      rankHeard: { _ in .init(ranking: .empty, userWords: []) },
+      searchLibrary: { _, _ in .init(ranking: .empty, userWords: []) })
     model.beginComposing()
     model.updateDraft("Claude")
     let authored = model.draftWord
@@ -1237,5 +1209,43 @@ struct QuickAddCoordinatorTests {
     #expect(authored?.aliases.isEmpty == true, "a word is not an alias of itself")
     // The selection is NON-empty, which is exactly what the old rule read.
     #expect(!model.spellingToWrite.isEmpty)
+  }
+
+  // MARK: - Self-Learning or Hard swap (#5075)
+
+  @Test("a Self-Learning accept hands the save the spelling marked, as Self-Learning")
+  func selfLearningAcceptMarksTheSpelling() async throws {
+    let (coordinator, recorder) = makeCoordinator(userWords: [word("Codex")])
+    let model = try #require(await beginAndShow(coordinator))
+    let target = try #require(model.ranking.candidates.first)
+    #expect(await coordinator.accept(target, kind: .selfLearning, from: model) == .saved(word: "Codex"))
+    #expect(recorder.saved.first?.learnedAliases == ["codecs"] && recorder.savedKinds == [.selfLearning])
+  }
+
+  @Test("a Hard swap onto a word the app created meanwhile saves Self-Learning quietly; one already covered writes nothing")
+  func hardSwapOntoAnAppMadeWord() async throws {
+    var codex = word("Codex")
+    let (coordinator, recorder) = makeCoordinator(userWords: [codex])
+    let model = try #require(await beginAndShow(coordinator))
+    let target = try #require(model.ranking.candidates.first)
+    codex.learnedAt = Date(timeIntervalSince1970: 1)
+    recorder.userWords = [codex]
+    #expect(await coordinator.accept(target, kind: .hardSwap, from: model) == .saved(word: "Codex"))
+    #expect(recorder.savedKinds == [.selfLearning] && recorder.outcomes == [.accepted])
+
+    // Covered already: with Hard swap picked and another row highlighted, the first click only
+    // highlights it; Return then asks the live word first and writes nothing.
+    codex.aliases = ["codecs"]
+    let (covered, coveredRecorder) = makeCoordinator(userWords: [codex, word("Codec")])
+    let shown = try #require(await beginAndShow(covered))
+    shown.moveHighlight(by: 1)
+    shown.setPreferredKind(.hardSwap)
+    let row = try #require(shown.ranking.candidates.first { $0.word.id == codex.id })
+    #expect(shown.clickOutcome(for: row) == .highlightOnly)
+    let returned = try #require(shown.acceptTarget)
+    #expect(
+      await covered.accept(returned, kind: shown.effectiveKind(for: returned), from: shown)
+        == .alreadyHad(word: "Codex"))
+    #expect(coveredRecorder.saved.isEmpty)
   }
 }

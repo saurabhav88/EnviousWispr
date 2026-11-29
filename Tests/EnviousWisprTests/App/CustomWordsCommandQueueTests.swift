@@ -797,7 +797,9 @@ import Testing
     }
     panelWord.aliases.append("k8s")
 
-    #expect(await f.words.saveConfirmingSpelling(panelWord, carrying: "k8s") == nil)
+    #expect(
+      await f.words.saveConfirmingSpelling(panelWord, carrying: "k8s", kind: .hardSwap)
+        == .saved(confirmedKind: .hardSwap))
 
     let disk = try #require(onDisk(f.url).first { $0.id == original.id })
     #expect(disk.category == .brand && disk.aliases == ["cube", "kube", "k8s"])

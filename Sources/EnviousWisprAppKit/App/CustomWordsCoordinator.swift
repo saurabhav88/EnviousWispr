@@ -386,35 +386,94 @@ final class CustomWordsCoordinator {
   /// for a word another instance removed while this panel was open. The panel would then
   /// close on a spelling that was never stored.
   ///
-  /// Every one of those has one observable: is the spelling on the word now. So that is
-  /// what this asks, instead of asking three questions about how the write was routed.
-  ///
   /// `add` when the word is new to the user library; otherwise an edit that only appends
   /// the spelling to the word as it is now (#4086), so nothing else on `word`, which the
   /// panel copied earlier, can overwrite a change saved meanwhile. A converted pack term is
   /// NEW here even though its id is the pack's, which is why the decision is by membership
   /// rather than by `source`.
-  func saveConfirmingSpelling(_ word: CustomWord, carrying spelling: String) async -> String? {
-    await command(
-      customWords.contains { $0.id == word.id } ? .update : .add, closing: Self.quittingMessage
+  ///
+  /// #5075: every answer is read from THIS write's own transaction (the locked edit outcome, or the
+  /// committed add receipt naming the word's own id), never from the published list, and the kind
+  /// is confirmed from the stored word's explicit mark: Self-Learning needs the spelling in
+  /// `learnedAliases`; a hard swap needs it absent there AND a word that can take one.
+  func saveConfirmingSpelling(
+    _ word: CustomWord, carrying spelling: String, kind: QuickAddPanelModel.SaveKind
+  ) async -> QuickAddSaveResult {
+    let isEdit = customWords.contains { $0.id == word.id }
+    return await command(
+      isEdit ? .update : .add, closing: .refused(Self.quittingMessage)
     ) { [self] number in
+      let key = CustomWordEditRequest.persistenceKey
+      // A function, not a value: `notSaved` records a refusal during Quit, so it runs only on one.
+      @MainActor func refused() -> QuickAddSaveResult { .refused(notSaved(QuickAddPanelCopy.newWordNotSaved)) }
+      let stored: CustomWord
       do {
-        if customWords.contains(where: { $0.id == word.id }) {
+        if isEdit {
           let edit = try await editWithinCommand(
-            CustomWordEditRequest(appending: spelling, to: word), number)
-          if edit.outcome == .targetGone { return notSaved(QuickAddPanelCopy.wordNoLongerExists) }
+            CustomWordEditRequest(appending: spelling, to: word, learned: kind == .selfLearning),
+            number)
+          switch edit.outcome {
+          case .saved(_, let after):
+            stored = after
+          case .unchanged(let current)
+          where current.aliases.contains(where: { key($0) == key(spelling) }):
+            // The word already had this spelling: the merge kept its kind and wrote nothing.
+            return .alreadyHad
+          case .targetGone:
+            return .refused(notSaved(QuickAddPanelCopy.wordNoLongerExists))
+          case .unchanged, .conflict:
+            return refused()
+          }
         } else {
-          try await addWithinCommand(word, number)
+          // A converted pack term. Committed is not enough on an add: the stored word must be the
+          // one this add wrote, under the id it was given.
+          guard let receipt = try await addWithinCommand(word, number), receipt.committed,
+            let added = receipt.value.first(where: { $0.id == word.id })
+          else { return refused() }
+          stored = added
         }
       } catch {
-        return note(error)
+        return .refused(note(error))
       }
-      let wanted = spelling.trimmingCharacters(in: .whitespacesAndNewlines)
-      let landed = customWords.contains { stored in
-        stored.canonical.caseInsensitiveCompare(word.canonical) == .orderedSame
-          && stored.aliases.contains { $0.caseInsensitiveCompare(wanted) == .orderedSame }
+      guard QuickAddPanelModel.SaveKind.stored(spelling, on: stored) == kind else { return refused() }
+      return .saved(confirmedKind: kind)
+    }
+  }
+
+  /// What Quick Add's compose save did (#5075), read from the add's own receipt under the lock.
+  enum QuickAddCreation: Equatable, Sendable {
+    /// The add committed and stored the draft under its own id: this add created the word.
+    case created(CustomWord)
+    /// The add wrote nothing because the canonical was already there; the word as the lock read it.
+    case alreadyThere(CustomWord)
+    /// The add committed under another id: the name was a deleted built-in, which `add` restores
+    /// under the BUILT-IN's id with its own spellings. Not the word the person typed.
+    case restored
+    /// The add was refused. Carries the user-facing reason.
+    case refused(String)
+  }
+
+  /// Quick Add's compose save (#5075): the same add command as `add`, answering from its receipt.
+  func addReportingCreation(_ word: CustomWord) async -> QuickAddCreation {
+    await command(.add, closing: .refused(Self.quittingMessage)) { [self] number in
+      let canonical = word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)
+      do {
+        guard let receipt = try await addWithinCommand(word, number) else {
+          return .refused(notSaved(QuickAddPanelCopy.newWordNotSaved))
+        }
+        if receipt.committed {
+          guard let stored = receipt.value.first(where: { $0.id == word.id }) else { return .restored }
+          return .created(stored)
+        }
+        guard
+          let existing = receipt.value.first(where: {
+            $0.canonical.caseInsensitiveCompare(canonical) == .orderedSame
+          })
+        else { return .refused(notSaved(QuickAddPanelCopy.newWordNotSaved)) }
+        return .alreadyThere(existing)
+      } catch {
+        return .refused(note(error))
       }
-      return landed ? nil : notSaved(QuickAddPanelCopy.newWordNotSaved)
     }
   }
 

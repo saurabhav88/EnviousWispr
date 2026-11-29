@@ -79,8 +79,9 @@ final class QuickAddWiring {
         refreshWords: { await customWords.refreshFromDiskIfPossible() },
         userWords: { customWords.customWords },
         packTerms: { packManager.enabledPackTerms() },
-        saveWord: { word, spelling in
-          await customWords.saveConfirmingSpelling(word, carrying: spelling)
+        selfLearningOn: { settings.fixLearnedWords },
+        saveWord: { word, spelling, kind in
+          await customWords.saveConfirmingSpelling(word, carrying: spelling, kind: kind)
         },
         beginNewWord: {},
         emit: QuickAddTelemetryBridge.handler))
@@ -255,7 +256,7 @@ final class QuickAddWiring {
   /// user's side is the shortcut not firing, on the second word they try to add in a row. Adding two
   /// words in a row is the ordinary way to use this feature, so the window is not rare.
   ///
-  /// Split out for the same reason `newWordOutcome` was: the version inline could not be tested, and
+  /// Split out for the same reason `newWordResult` was: the version inline could not be tested, and
   /// the state it gets wrong is one no test could reach. Two Bools, because those are the only two
   /// facts the decision turns on and naming them is what makes the case above statable at all.
   /// What a finished Quick Add save does next (#4086). The save outlives its panel, so the
@@ -301,7 +302,9 @@ final class QuickAddWiring {
     let shown = panelHost.present(
       QuickAddPanelView(
         model: model,
-        onAccept: { [weak self] candidate in self?.accept(candidate, model: model) },
+        onAccept: { [weak self] candidate, kind in
+          self?.accept(candidate, kind: kind, model: model)
+        },
         onCreateNew: { [weak self] in self?.createNew(model: model) },
         onCreate: { [weak self] word in self?.createWord(word, model: model) },
         onCancel: { [weak self] in self?.cancel(model: model) }))
@@ -340,7 +343,10 @@ final class QuickAddWiring {
   ///
   /// The save is a dictionary command (#4086) and the panel stays usable while it runs. A
   /// second Return while one save is in flight does nothing.
-  private func accept(_ candidate: QuickAddRanker.Candidate, model: QuickAddPanelModel) {
+  private func accept(
+    _ candidate: QuickAddRanker.Candidate, kind: QuickAddPanelModel.SaveKind,
+    model: QuickAddPanelModel
+  ) {
     let id = ObjectIdentifier(model)
     guard !saving.contains(id) else { return }
     saving.insert(id)
@@ -349,7 +355,7 @@ final class QuickAddWiring {
       defer { model.noteSaving(false) }
       guard let self else { return }
       defer { self.saving.remove(id) }
-      await self.finishAccept(candidate, model: model)
+      await self.finishAccept(candidate, kind: kind, model: model)
     }
   }
 
@@ -357,15 +363,17 @@ final class QuickAddWiring {
   /// running for a closed panel does not block the next one.
   private var saving: Set<ObjectIdentifier> = []
 
-  private func finishAccept(_ candidate: QuickAddRanker.Candidate, model: QuickAddPanelModel) async
-  {
+  private func finishAccept(
+    _ candidate: QuickAddRanker.Candidate, kind: QuickAddPanelModel.SaveKind,
+    model: QuickAddPanelModel
+  ) async {
     // One dictionary command (#4086): resolving the row's word, the already-has check and the
     // write all see the library after every earlier save, so a word deleted or changed by a
     // save still queued is never judged from the list as it was.
     let result = await customWords.performAction(
       closing: .refused(CustomWordsCoordinator.quittingMessage)
     ) { [self] in
-      let result = await coordinator.accept(candidate, from: model)
+      let result = await coordinator.accept(candidate, kind: kind, from: model)
       if case .refused(let message) = result { _ = customWords.notSaved(message) }
       return result
     }
@@ -526,8 +534,9 @@ final class QuickAddWiring {
   ///
   /// So this asserts the OUTCOME rather than the call's return value — the word is there and it
   /// carries the spellings the user kept — which is the one check that covers both branches and any
-  /// third one nobody has found yet.
-  private enum NewWordSaveResult: Equatable, Sendable {
+  /// third one nobody has found yet. Since #5075 that outcome is read from the add's own receipt
+  /// (`newWordResult`), never from the published list.
+  enum NewWordSaveResult: Equatable, Sendable {
     var isRefused: Bool {
       if case .refused = self { return true }
       return false
@@ -537,7 +546,16 @@ final class QuickAddWiring {
     case created(canonical: String)
     /// The canonical was already there and already carried every spelling the user kept.
     case alreadyComplete(canonical: String)
-    /// The canonical was already there and there was no spelling to attach.
+    /// The canonical was already there and there was no spelling to attach, so nothing was written
+    /// and nothing needed to be — and unlike `refused`, there is nothing the user can DO about it.
+    ///
+    /// **Its own case rather than either neighbour, and both alternatives were tried.** It was
+    /// `refused`, which is honest about the write and wrong about the panel: only the invocation
+    /// that opened WITHOUT a readable selection can reach this cell, and that panel's ranking is
+    /// empty and its search field disabled, so the refusal's copy sent the user to a list that
+    /// cannot exist. Folding it into `alreadyComplete` fixes that and retires a distinction a review
+    /// round established — that cell has no spelling to confirm, so `alreadyComplete`'s
+    /// postcondition is vacuous there, which is the whole reason it was split out.
     case alreadyPresent(canonical: String)
     /// Nothing was written and the user did not get what they asked for.
     case refused(String)
@@ -565,131 +583,79 @@ final class QuickAddWiring {
   ) async
     -> NewWordSaveResult
   {
-    // Snapshotted BEFORE the write, because it is the only way to tell "created" from "was already
-    // there". See the vacuity note on the guard below.
-    let canonicalExistedBefore = customWords.customWords.contains {
-      $0.canonical.caseInsensitiveCompare(
-        word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame
-    }
-    if let message = await customWords.add(word) { return .refused(message) }
-    // Compare against the TRIMMED canonical, because that is what `add` stores. Comparing the raw
-    // one reports a correct save as a failure whenever the user typed a leading space.
-    let canonical = word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard
-      let stored = customWords.customWords.first(where: {
-        $0.canonical.caseInsensitiveCompare(canonical) == .orderedSame
-      })
-    else {
-      return .refused(QuickAddPanelCopy.newWordNotSaved)
-    }
-    // Blank rows are ordinary trimming, not a lost edit — the editor leaves them behind. A NON-blank
-    // spelling that vanished is the lie worth catching.
-    let kept = word.aliases
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
-    let missing = kept.filter { alias in
-      !stored.aliases.contains { $0.caseInsensitiveCompare(alias) == .orderedSame }
-    }
-    guard missing.isEmpty else {
-      return .refused(QuickAddPanelCopy.newWordAlreadyExists(canonical: stored.canonical))
-    }
-    // **AND THE GUARD ABOVE IS VACUOUS WHEN THERE IS NOTHING TO CONFIRM.** Quick Add opened without
-    // a readable selection has no heard spelling, so the sheet starts with one BLANK alias, `kept`
-    // is empty, and `missing.isEmpty` is trivially true. A canonical that already existed then took
-    // the success path: `add` silently no-ops on a duplicate, the word the user typed was never
-    // created, and the panel closed saying nothing.
-    //
-    // Seventh instance of this feature's one class, and it arrived INSIDE the fix for the fifth —
-    // the postcondition was written for the case where a spelling exists to look for, and the state
-    // with no spelling is exactly the state it cannot see. So the existence question is asked
-    // separately: with nothing to confirm, "was this canonical already here before I wrote" is the
-    // only evidence available.
-    switch Self.newWordOutcome(
-      keptSpellings: kept, missingSpellings: missing,
-      canonicalExistedBefore: canonicalExistedBefore)
-    {
+    let result = Self.newWordResult(await customWords.addReportingCreation(word), draft: word)
+    switch result {
     case .created:
       coordinator.didCreateNew(model, usedSearch: usedSearch)
-      return .created(canonical: stored.canonical)
-    case .alreadyComplete:
+    case .alreadyComplete, .alreadyPresent:
       // NOT `didCreateNew`. Nothing was created, so counting one puts a write that did not happen in
       // the numerator of every rate computed off this funnel — and `alreadySaved` already means
       // exactly this, on the accept route, for exactly this reason.
       coordinator.didFindAlreadySaved(model, usedSearch: usedSearch)
-      return .alreadyComplete(canonical: stored.canonical)
-    case .alreadyPresent:
-      coordinator.didFindAlreadySaved(model, usedSearch: usedSearch)
-      return .alreadyPresent(canonical: stored.canonical)
     case .refused:
-      return .refused(QuickAddPanelCopy.newWordAlreadyExists(canonical: stored.canonical))
+      break
     }
+    return result
   }
 
-  /// Whether the sheet's save actually produced the word the user asked for.
+  /// Whether the compose save produced the word the user asked for, read from the add's own
+  /// receipt (#5075).
   ///
-  /// **Split out because the version inline could not be tested, and it was wrong in exactly the
-  /// state no test could reach.** The postcondition asks "did the spellings the user kept land on
-  /// the word", which is the right question whenever there ARE spellings. Quick Add opened without a
-  /// readable selection has none — the sheet starts with one blank alias — so the check passed
-  /// trivially, and a canonical that already existed took the success path while `add` silently
-  /// no-oped. Nothing was created and the panel closed saying nothing.
+  /// **The receipt, not the list.** The old version snapshotted the list before the write and read
+  /// it again after, to tell "created" from "was already there". The store already knows under its
+  /// lock: an uncommitted add means the canonical was there (`add` writes nothing for a duplicate),
+  /// a commit under the draft's own id means this add created it, and a commit under any other id
+  /// is a deleted built-in restored under the built-in's id, which keeps its own spellings and is
+  /// not the word the person typed, even when a shipped spelling matches theirs.
   ///
-  /// So there are two questions, not one, and which applies depends on whether there is anything to
-  /// confirm. With spellings: did they land. Without: was this canonical already here before the
-  /// write, because that is then the only evidence available.
-  ///
-  /// **AND A BOOL WAS THE WRONG RETURN TYPE, which round five found.** The first version answered
-  /// true for "the canonical already existed and already carried the spelling", on the stated
-  /// reasoning that adding a spelling to a word you already have is the feature's main path. That
-  /// reasoning is about the ACCEPT route and is false here: through Create New, an existing
-  /// canonical means `CustomWordsManager.add` silently wrote NOTHING, always. So the panel reported
-  /// a creation, and the funnel counted a `created_new`, for a write that did not happen.
-  ///
-  /// The desired end state was nonetheless already true, which is why the answer is not `false`
-  /// either — refusing would hand the user a message telling them to go and add a spelling the word
-  /// already has. Three states, and the third is the one a Bool cannot hold: this is the same
-  /// three-valued shape as `CustomWordSaveHelper.quickAddTarget`, which is what `validation-discipline`
-  /// means by an unhandled input still landing somewhere, usually in the permissive branch.
-  package enum NewWordOutcome: Equatable {
-    /// The write produced the word the user asked for.
-    case created
-    /// The canonical was already there and already carried every spelling the user kept. Nothing was
-    /// written and nothing needed to be: report it as already saved rather than as a creation.
-    case alreadyComplete
-    /// Nothing was written and the user did not get what they asked for. Say so, keep the panel up.
-    case refused
-    /// The canonical was already there and there was no spelling to attach, so nothing was written
-    /// and nothing needed to be — and unlike `refused`, there is nothing the user can DO about it.
-    ///
-    /// **Its own case rather than either neighbour, and both alternatives were tried.** It was
-    /// `refused`, which is honest about the write and wrong about the panel: only the invocation
-    /// that opened WITHOUT a readable selection can reach this cell, and that panel's ranking is
-    /// empty and its search field disabled, so the refusal's copy sent the user to a list that
-    /// cannot exist. Folding it into `alreadyComplete` fixes that and retires a distinction a review
-    /// round established — that cell has no spelling to confirm, so `alreadyComplete`'s
-    /// postcondition is vacuous there, which is the whole reason it was split out.
-    ///
-    /// Reports as `alreadySaved` like `alreadyComplete` does: nothing was created either way, so the
-    /// funnel does not care, and inventing a fifth outcome for it would put a distinction in the
-    /// telemetry that nobody asked a question about.
-    case alreadyPresent
-  }
-
-  package static func newWordOutcome(
-    keptSpellings: [String], missingSpellings: [String], canonicalExistedBefore: Bool
-  ) -> NewWordOutcome {
-    // Outranks everything below: a spelling the user typed that is not on the word is a lost edit,
-    // whatever else is true.
-    guard missingSpellings.isEmpty else { return .refused }
-    // Through this route `add` no-ops on a duplicate canonical, so a canonical that was NOT there
-    // before is the only evidence a creation happened.
-    guard canonicalExistedBefore else { return .created }
-    // It was already there, and nothing the user kept is missing, so the end state they asked for
-    // holds either way. The two differ in whether there was a spelling to confirm, and that is the
-    // distinction round three drew — kept, because `alreadyComplete`'s postcondition is vacuous
-    // without one. What changed is only its NAME for the no-spelling half: `refused` was honest
-    // about the write and wrong about the panel. See the case docs above.
-    return keptSpellings.isEmpty ? .alreadyPresent : .alreadyComplete
+  /// **A Bool was the wrong return type before, and still is**: an existing canonical that already
+  /// carries every spelling the user kept is not a creation (nothing was written, so the funnel must
+  /// not count a `created_new`) and not a refusal either (refusing would tell the user to add a
+  /// spelling the word already has). Hence the already-there cells below.
+  static func newWordResult(
+    _ creation: CustomWordsCoordinator.QuickAddCreation, draft word: CustomWord
+  ) -> NewWordSaveResult {
+    // Compare against the TRIMMED canonical, because that is what `add` stores. Comparing the raw
+    // one reports a correct save as a failure whenever the user typed a leading space.
+    let canonical = word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)
+    switch creation {
+    case .refused(let message):
+      return .refused(message)
+    case .restored:
+      return .refused(QuickAddPanelCopy.newWordAlreadyExists(canonical: canonical))
+    case .created(let stored):
+      // The kind the person chose rides on the draft; the stored word must carry exactly it, by
+      // the same check the accept route confirms with. A word created with no spelling has none
+      // to confirm.
+      if let asked = word.aliases.first,
+        QuickAddPanelModel.SaveKind.stored(asked, on: stored)
+          != (word.learnedAliases.isEmpty ? .hardSwap : .selfLearning)
+      {
+        return .refused(QuickAddPanelCopy.newWordNotSaved)
+      }
+      return .created(canonical: stored.canonical)
+    case .alreadyThere(let stored):
+      // Blank rows are ordinary trimming, not a lost edit — the editor leaves them behind. A
+      // NON-blank spelling that vanished is the lie worth catching, and it outranks everything
+      // below: a spelling the user typed that is not on the word is a lost edit, whatever else is
+      // true.
+      let kept = word.aliases
+        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty }
+      let missing = kept.filter { alias in
+        !stored.aliases.contains { $0.caseInsensitiveCompare(alias) == .orderedSame }
+      }
+      guard missing.isEmpty else {
+        return .refused(QuickAddPanelCopy.newWordAlreadyExists(canonical: stored.canonical))
+      }
+      // **The guard above is vacuous when there is nothing to confirm**, which is why the
+      // no-spelling cell is its own outcome: Quick Add opened without a readable selection has no
+      // heard spelling, `kept` is empty, and `alreadyComplete`'s postcondition would confirm
+      // nothing. See `NewWordSaveResult.alreadyPresent`.
+      return kept.isEmpty
+        ? .alreadyPresent(canonical: stored.canonical)
+        : .alreadyComplete(canonical: stored.canonical)
+    }
   }
 
   private func dismiss() {

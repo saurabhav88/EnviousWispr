@@ -464,8 +464,8 @@ struct QuickAddPanelView: View {
 
   @Bindable var model: QuickAddPanelModel
 
-  /// Accept a candidate: add the heard spelling to that word.
-  let onAccept: (QuickAddRanker.Candidate) -> Void
+  /// Accept a candidate: add the heard spelling to that word, as the kind captured at commit.
+  let onAccept: (QuickAddRanker.Candidate, QuickAddPanelModel.SaveKind) -> Void
   /// Move to the compose stage. The word itself is built by the model, not here.
   let onCreateNew: () -> Void
   /// Commit the authored word. Handed the word rather than the typed text, so the view cannot
@@ -716,7 +716,7 @@ struct QuickAddPanelView: View {
       // than a dead key.
       .onSubmit {
         guard let target = model.acceptTarget else { return }
-        onAccept(target)
+        onAccept(target, model.effectiveKind(for: target))
       }
     }
     .padding(.horizontal, 12)
@@ -754,7 +754,11 @@ struct QuickAddPanelView: View {
   /// five lines rather than the ten that a wrapped per-row subtitle costs.
   private func row(for candidate: QuickAddRanker.Candidate, isHighlighted: Bool) -> some View {
     Button {
-      onAccept(candidate)
+      switch model.clickOutcome(for: candidate) {
+      case .save(let kind): onAccept(candidate, kind)
+      // Only highlighted (#5075): give the field its focus back, so Return saves next.
+      case .highlightOnly: searchFocused = true
+      }
     } label: {
       HStack(spacing: 10) {
         Text(candidate.word.canonical)
