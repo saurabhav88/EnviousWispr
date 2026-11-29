@@ -30,6 +30,9 @@ struct OverlayCardMenu: Equatable {
       if let primary = model.primaryLabel {
         choices.append(Choice(title: primary, action: .finishPolishSetup))
       }
+      if let secondary = model.secondaryLabel {
+        choices.append(Choice(title: secondary, action: .choosePolishSetupModel))
+      }
       choices.append(Choice(title: model.dismissLabel, action: .dismissPolishSetup))
       return OverlayCardMenu(presentation: definition.id, title: model.title, choices: choices)
     case .remoteDesktopDiscovery(let model):

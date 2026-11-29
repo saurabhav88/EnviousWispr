@@ -9634,6 +9634,29 @@
         }
       }
     },
+    "Apple Intelligence needs macOS 26 or later" : {
+      "comment" : "Card after a dictation on older macOS: title. Apple Intelligence is a product name; macOS is the system name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence benötigt macOS 26 oder neuer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence nécessite macOS 26 ou version ultérieure"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence requiere macOS 26 o posterior"
+          }
+        }
+      }
+    },
     "Apple Intelligence needs macOS 26 or later and a supported Mac. The on-device model must be available; the status above says what this Mac reported at the last check." : {
       "comment" : "AI Polish, Why use Apple Intelligence: when it is not available.",
       "localizations" : {
@@ -10320,6 +10343,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al menos %@ en total"
+          }
+        }
+      }
+    },
+    "At the last check, Apple Intelligence was turned off. Turn it on in System Settings, or pick another model." : {
+      "comment" : "Card after a dictation on macOS 26: Apple Intelligence was turned off at the last availability check. Apple Intelligence and System Settings are product names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der letzten Prüfung war Apple Intelligence deaktiviert. Schalte es in den Systemeinstellungen ein oder wähle ein anderes Modell."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de la dernière vérification, Apple Intelligence était désactivé. Activez-le dans Réglages Système ou choisissez un autre modèle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la última comprobación, Apple Intelligence estaba desactivado. Actívalo en Ajustes del Sistema o elige otro modelo."
           }
         }
       }
@@ -29638,6 +29684,29 @@
         }
       }
     },
+    "It may still be getting ready. You can pick another model." : {
+      "comment" : "Card after a dictation: Apple Intelligence's model is not ready yet. Apple Intelligence is a product name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird möglicherweise noch vorbereitet. Du kannst ein anderes Modell wählen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il est peut-être encore en préparation. Vous pouvez choisir un autre modèle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que aún se esté preparando. Puedes elegir otro modelo."
+          }
+        }
+      }
+    },
     "It pastes your words into the app you are using." : {
       "localizations" : {
         "de" : {
@@ -43190,6 +43259,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir otro modelo"
+          }
+        }
+      }
+    },
+    "Pick another model to keep using AI polish." : {
+      "comment" : "Card after a dictation: Apple Intelligence cannot polish on this Mac, so suggest picking another model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein anderes Modell, um die KI-Nachbearbeitung weiter zu nutzen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un autre modèle pour continuer à utiliser la retouche IA."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige otro modelo para seguir usando el Pulido con IA."
           }
         }
       }

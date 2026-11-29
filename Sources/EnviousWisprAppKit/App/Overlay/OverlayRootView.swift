@@ -207,7 +207,8 @@ struct OverlayRootView: View {
       PolishSetupCardView(
         model: model,
         onFinishSetup: { press(.finishPolishSetup, on: presentation) },
-        onNotNow: { press(.dismissPolishSetup, on: presentation) })
+        onNotNow: { press(.dismissPolishSetup, on: presentation) },
+        onChooseModel: { press(.choosePolishSetupModel, on: presentation) })
 
     case .remoteDesktopDiscovery(let model):
       // #5073: reuses the shared 320pt card chrome with Open Settings, Not now, and Don't show again.

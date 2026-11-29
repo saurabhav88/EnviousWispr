@@ -91,6 +91,9 @@ enum PillAction: Equatable, Sendable {
   case dismissRemoteDesktopDiscovery
   /// #5073: the remote desktop paste discovery card's "Don't show again".
   case dontShowRemoteDesktopDiscoveryAgain
+  /// #1454: the AI polish setup card's secondary button ("Pick another model" on the Apple
+  /// Intelligence card on macOS 26). Also the menu-bar choice for it.
+  case choosePolishSetupModel
 }
 
 // MARK: - What the director must tell a feature owner
@@ -220,7 +223,8 @@ enum PillRequest {
   case polishSetupCard(
     model: PolishSetupCardModel,
     onFinishSetup: () -> Void,
-    onNotNow: () -> Void
+    onNotNow: () -> Void,
+    onChooseModel: () -> Void = {}
   )
   /// #5073: the once-per-launch card shown when dictating into a recognized third-party remote
   /// desktop app while `remoteDesktopPasteMode == .off`.
