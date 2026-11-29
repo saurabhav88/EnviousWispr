@@ -35,6 +35,8 @@ struct QuickAddCoordinatorTests {
     /// between opening the panel and accepting a row — which is the whole shape of the staleness
     /// this suite has to reach, and is not reproducible against a frozen array.
     var userWords: [CustomWord] = []
+    /// What the fake write reports as stored; nil echoes the kind it was asked to store (#5075).
+    var confirmedKind: QuickAddPanelModel.SaveKind?
 
     var outcomes: [QuickAddOutcome] {
       events.compactMap {
@@ -242,7 +244,7 @@ struct QuickAddCoordinatorTests {
         // The postcondition the real one checks lives in the wiring; what is checkable here is that
         // the spelling it would check is the right string.
         recorder.savedSpellings.append(spelling)
-        return .saved(confirmedKind: kind)
+        return .saved(confirmedKind: recorder.confirmedKind ?? kind)
       },
       beginNewWord: { recorder.beganNewWord += 1 },
       emit: { recorder.events.append($0) },
@@ -1070,9 +1072,9 @@ struct QuickAddCoordinatorTests {
   ///
   /// `.refused` keeps the panel open, and from a written word it needs a missing spelling. With no
   /// heard word `QuickAddPanelModel.draftWord` attaches no alias, so nothing can be missing. (A
-  /// restored built-in or a store refusal is refused whatever was typed; neither is reachable by
-  /// what the selection was.)
-  @Test("A no-selection panel cannot reach an outcome that keeps it open")
+  /// restored built-in or a store refusal is refused whatever was typed, so it does keep the panel
+  /// open; neither depends on the selection, and neither is covered here.)
+  @Test("A no-selection panel's successful writes never keep it open")
   func aRefusalPanelCannotReachAPanelKeepingOutcome() {
     for written in [CustomWordsCoordinator.QuickAddCreation.created(word("Qwen")), .alreadyThere(word("Qwen"))] {
       #expect(outcome(written).isRefused == false, "a state with no way forward must not keep the panel open")
@@ -1228,6 +1230,16 @@ struct QuickAddCoordinatorTests {
     #expect(await coordinator.accept(target, kind: .selfLearning, from: model) == .saved(word: "Codex"))
     #expect(recorder.saved.first?.learnedAliases == ["codecs"] && recorder.savedKinds == [.selfLearning])
     #expect(recorder.saveKinds == [.selfLearning])
+  }
+
+  @Test("telemetry reports the kind the write confirmed, not the kind it was asked to store")
+  func telemetryReportsTheConfirmedKind() async throws {
+    let (coordinator, recorder) = makeCoordinator(userWords: [word("Codex")])
+    recorder.confirmedKind = .selfLearning
+    let model = try #require(await beginAndShow(coordinator))
+    let target = try #require(model.ranking.candidates.first)
+    _ = await coordinator.accept(target, kind: .hardSwap, from: model)
+    #expect(recorder.savedKinds == [.hardSwap] && recorder.saveKinds == [.selfLearning])
   }
 
   @Test("a Hard swap onto a word the app created meanwhile saves Self-Learning quietly; one already covered writes nothing")

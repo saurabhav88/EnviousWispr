@@ -720,6 +720,9 @@ struct QuickAddPanelModelTests {
     let (model, _) = makeModel(
       heardRanking: .init(candidates: rows, preselectedID: rows[0].id), userWords: [cloud, claude])
     model.setPreferredKind(.hardSwap)
+    model.noteSaving(true)
+    #expect(model.clickOutcome(for: rows[1]) == .save(.selfLearning) && model.displayedKind == .hardSwap)
+    model.noteSaving(false)
     #expect(model.clickOutcome(for: rows[1]) == .highlightOnly)
     #expect(model.displayedKind == .selfLearning && model.hardSwapDisabledForHighlight)
     #expect(model.clickOutcome(for: rows[1]) == .save(.selfLearning))

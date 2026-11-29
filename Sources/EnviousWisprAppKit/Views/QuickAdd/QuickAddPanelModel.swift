@@ -384,7 +384,11 @@ final class QuickAddPanelModel {
   /// is no exception; the next Return asks the live library first and says there is nothing to add.
   func clickOutcome(for candidate: QuickAddRanker.Candidate) -> ClickOutcome {
     let kind = effectiveKind(for: candidate)
-    guard candidate.id != ranking.preselectedID, kind != displayedKind else { return .save(kind) }
+    // While a save runs the highlight stays on the row being saved; the click goes to the save
+    // path, which ignores a second save.
+    guard !isSaving, candidate.id != ranking.preselectedID, kind != displayedKind else {
+      return .save(kind)
+    }
     ranking = QuickAddRanker.Ranking(candidates: ranking.candidates, preselectedID: candidate.id)
     return .highlightOnly
   }
