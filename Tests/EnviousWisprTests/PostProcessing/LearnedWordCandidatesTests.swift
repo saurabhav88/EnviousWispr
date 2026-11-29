@@ -36,6 +36,18 @@ struct LearnedWordCandidatesTests {
         .contains { String(text[$0.range]) == "home" && $0.word == "Tuist" })
   }
 
+  @Test("#5075: a spelling that is, or holds, one of the user's words would never be asked about")
+  func checkerWouldAskFollowsTheSettledRule() {
+    let library = [CustomWord(canonical: "GitHub"), CustomWord(canonical: "GitHub Actions")]
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: "get up", for: "GitHub", in: library))
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub axons", for: "GitHub Actions", in: library)
+        == false)
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub", for: "GitHub Actions", in: library) == false)
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: " ", for: "GitHub", in: library) == false)
+  }
+
   @Test("text already spelled as one of the user's words is never asked about")
   func settledSpellingsAreNotAsked() {
     // Founder live test 2026-09-25: a correct dictionary word was swapped for a learned

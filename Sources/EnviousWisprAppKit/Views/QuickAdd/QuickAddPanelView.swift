@@ -565,7 +565,9 @@ struct QuickAddPanelView: View {
         },
         isDisabled: { kind in
           model.isSaving
-            || (kind == .selfLearning ? !model.selfLearningOn : model.hardSwapDisabledForHighlight)
+            || (kind == .selfLearning
+              ? !model.selfLearningOn || model.selfLearningBlocked
+              : model.hardSwapDisabledForHighlight)
         })
       if !model.selfLearningOn {
         Text(QuickAddPanelCopy.selfLearningOff)

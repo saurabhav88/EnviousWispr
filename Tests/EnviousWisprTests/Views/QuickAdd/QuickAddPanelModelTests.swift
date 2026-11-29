@@ -754,4 +754,21 @@ struct QuickAddPanelModelTests {
     model.setPreferredKind(.hardSwap)
     #expect(model.draftWord?.learnedAliases == [])
   }
+
+  @Test("Self-Learning is greyed where the word check would never act, in both stages; the save is Hard swap")
+  func selfLearningGreyedWhereTheCheckerCannotAct() {
+    let github = CustomWord(canonical: "GitHub")
+    let actions = CustomWord(canonical: "GitHub Actions")
+    let rows = [row(actions), row(github)]
+    let (model, _) = makeModel(
+      heard: "GitHub axons", heardRanking: .init(candidates: rows, preselectedID: rows[0].id),
+      userWords: [github, actions])
+    #expect(model.selfLearningBlocked && model.displayedKind == .hardSwap)
+    #expect(model.preferredKind == .selfLearning && model.effectiveKind(for: rows[0]) == .hardSwap)
+    model.beginComposing()
+    model.updateDraft("GitHub Actions")
+    #expect(model.selfLearningBlocked && model.draftWord?.learnedAliases == [])
+    let (control, _) = makeModel(heardRanking: .init(candidates: [row(actions)], preselectedID: nil))
+    #expect(control.selfLearningBlocked == false)
+  }
 }

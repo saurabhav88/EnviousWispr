@@ -330,7 +330,8 @@ final class QuickAddCoordinator {
     // reporting it there is a metric asserting the opposite of what happened.
     var word: CustomWord
     let kind: QuickAddTargetKind
-    switch CustomWordSaveHelper.quickAddTarget(for: candidate, in: environment.userWords()) {
+    let library = environment.userWords()
+    switch CustomWordSaveHelper.quickAddTarget(for: candidate, in: library) {
     case .override(let converted):
       word = converted
       kind = .packTerm
@@ -375,11 +376,15 @@ final class QuickAddCoordinator {
       finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind, saveKind: nil)
       return .alreadyHad(word: word.canonical)
     }
-    // The kind captured at Return, re-checked against the LIVE word (#5075). The panel judged the
-    // row by the word it was ranked from, so this differs only when the library changed between
-    // then and now: a hard swap asked for on a word the app has since created is stored as
-    // Self-Learning, quietly (founder Q8), since no other kind can be stored there.
-    let storedKind = QuickAddPanelModel.SaveKind.storable(requestedKind, on: word)
+    // The kind captured at Return, re-checked against the LIVE word and library (#5075). The panel
+    // judged the row by the word it was ranked from, so this differs only when the library changed
+    // between then and now: a hard swap asked for on a word the app has since created is stored as
+    // Self-Learning, and a Self-Learning save the checker could never act on is stored as a hard
+    // swap, quietly in both cases, since no other kind works there.
+    let storedKind = QuickAddPanelModel.SaveKind.storable(
+      requestedKind, on: word,
+      checkerCanAct: LearnedWordCandidates.checkerWouldAsk(
+        about: model.spellingToWrite, for: word.canonical, in: library))
     word.aliases.append(model.spellingToWrite)
     if storedKind == .selfLearning { word.learnedAliases.append(model.spellingToWrite) }
 

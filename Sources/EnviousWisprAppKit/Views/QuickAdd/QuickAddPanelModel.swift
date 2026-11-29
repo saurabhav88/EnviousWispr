@@ -42,14 +42,19 @@ final class QuickAddPanelModel {
     case selfLearning
     case hardSwap
 
-    /// The kind that can actually be stored on `word`. Every alias of a word the app created from
-    /// an edit is checked first (`CustomWord.acceptsHardSwap`), so a hard swap asked for there is
-    /// stored as Self-Learning (founder Q8: Hard swap is greyed for such a word, and a mismatch
-    /// found at save time saves Self-Learning quietly). The ONE place this rule is written: the
+    /// The kind that can actually be stored on `word`. The ONE place this rule is written: the
     /// panel's display, its commit and the coordinator's live re-check all ask it.
-    static func storable(_ kind: SaveKind, on word: CustomWord?) -> SaveKind {
-      guard let word, !word.acceptsHardSwap else { return kind }
-      return .selfLearning
+    ///
+    /// Every alias of a word the app created from an edit is checked first
+    /// (`CustomWord.acceptsHardSwap`), so a hard swap asked for there is stored as Self-Learning
+    /// (founder Q8: Hard swap is greyed for such a word, and a mismatch found at save time saves
+    /// Self-Learning quietly). Otherwise, a spelling the checker would never be asked about
+    /// (`checkerCanAct == false`: it is, or contains, one of the user's own words, #3105) is
+    /// stored as a hard swap, the only kind that works there (founder 2026-11-29, same design:
+    /// Self-Learning is greyed, a mismatch at save time saves Hard swap quietly).
+    static func storable(_ kind: SaveKind, on word: CustomWord?, checkerCanAct: Bool) -> SaveKind {
+      if let word, !word.acceptsHardSwap { return .selfLearning }
+      return checkerCanAct ? kind : .hardSwap
     }
 
     /// The kind `spelling` is stored as on `word`, read from the word's explicit fields, or nil
@@ -90,6 +95,11 @@ final class QuickAddPanelModel {
 
   /// The user words `ranking` was built from. See `RankedLibrary`.
   private var rankedUserWords: [CustomWord]
+
+  /// `checkerWouldAsk` answers for the selection, by target word, for the current library read.
+  /// The selection is fixed for the panel's life, so only the word and the read change it. Not
+  /// observed: it is filled while the view reads, and it changes nothing the view shows by itself.
+  @ObservationIgnored private var checkerAnswers: [String: Bool] = [:]
 
   /// What the panel is asking the user right now.
   ///
@@ -216,6 +226,7 @@ final class QuickAddPanelModel {
     let read = trimmed.isEmpty ? rankHeard(heard) : searchLibrary(newQuery, heard)
     ranking = read.ranking
     rankedUserWords = read.userWords
+    checkerAnswers = [:]
   }
 
   // MARK: - Composing a new word
@@ -289,7 +300,7 @@ final class QuickAddPanelModel {
     // queued save reads the panel's choice again. `learnedAt` stays nil: the person typed this word.
     return CustomWord(
       canonical: canonical, aliases: aliases,
-      learnedAliases: preferredKind == .selfLearning ? aliases : [])
+      learnedAliases: composeKind == .selfLearning ? aliases : [])
   }
 
   // MARK: - The keyboard contract
@@ -354,13 +365,47 @@ final class QuickAddPanelModel {
     }
   }
 
-  /// The kind a save onto this row stores.
-  func effectiveKind(for candidate: QuickAddRanker.Candidate) -> SaveKind {
-    .storable(preferredKind, on: resolvedTarget(candidate))
+  /// Whether the checker could ever act on the selection saved onto `canonical`. Memoised per
+  /// word because the view reads it on every render.
+  private func checkerCanAct(onto canonical: String) -> Bool {
+    if let known = checkerAnswers[canonical] { return known }
+    let answer = LearnedWordCandidates.checkerWouldAsk(
+      about: spellingToWrite, for: canonical, in: rankedUserWords)
+    checkerAnswers[canonical] = answer
+    return answer
   }
 
-  /// The kind the choice row shows: the highlighted row's, or the pick when no row is highlighted.
-  var displayedKind: SaveKind { acceptTarget.map(effectiveKind(for:)) ?? preferredKind }
+  /// The kind a save onto this row stores.
+  func effectiveKind(for candidate: QuickAddRanker.Candidate) -> SaveKind {
+    let target = resolvedTarget(candidate)
+    return .storable(
+      preferredKind, on: target,
+      checkerCanAct: checkerCanAct(onto: target?.canonical ?? candidate.word.canonical))
+  }
+
+  /// The kind a new word composed now would store. A new word always accepts a hard swap.
+  var composeKind: SaveKind {
+    let canonical = draftCanonical.trimmingCharacters(in: .whitespacesAndNewlines)
+    return .storable(preferredKind, on: nil, checkerCanAct: checkerCanAct(onto: canonical))
+  }
+
+  /// The kind the choice row shows: the highlighted row's, the new word's while composing, or the
+  /// pick otherwise.
+  var displayedKind: SaveKind {
+    if let target = acceptTarget { return effectiveKind(for: target) }
+    return stage == .composing ? composeKind : preferredKind
+  }
+
+  /// Self-Learning cannot work for the selection on the word it would be saved to (#3105 rule),
+  /// so the Self-Learning segment is greyed. A word the app created is the Q8 case instead.
+  var selfLearningBlocked: Bool {
+    if let candidate = acceptTarget {
+      if let target = resolvedTarget(candidate), !target.acceptsHardSwap { return false }
+      return !checkerCanAct(onto: resolvedTarget(candidate)?.canonical ?? candidate.word.canonical)
+    }
+    guard stage == .composing, !spellingToWrite.isEmpty else { return false }
+    return !checkerCanAct(onto: draftCanonical.trimmingCharacters(in: .whitespacesAndNewlines))
+  }
 
   /// The highlighted row's word cannot take a hard swap, so the Hard swap segment is greyed.
   var hardSwapDisabledForHighlight: Bool {
@@ -372,7 +417,7 @@ final class QuickAddPanelModel {
   /// a save runs, so what was captured at Return is what is saved.
   func setPreferredKind(_ kind: SaveKind) {
     guard !isSaving else { return }
-    if kind == .selfLearning, !selfLearningOn { return }
+    if kind == .selfLearning, !selfLearningOn || selfLearningBlocked { return }
     if kind == .hardSwap, hardSwapDisabledForHighlight { return }
     preferredKind = kind
     writeFailure = nil

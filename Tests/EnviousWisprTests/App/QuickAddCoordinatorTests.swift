@@ -1232,6 +1232,15 @@ struct QuickAddCoordinatorTests {
     #expect(recorder.saveKinds == [.selfLearning])
   }
 
+  @Test("a Self-Learning save the word check could never act on is stored as Hard swap, quietly")
+  func selfLearningOnASettledSpellingSavesHardSwap() async throws {
+    let (coordinator, recorder) = makeCoordinator(userWords: [word("Codex"), word("codecs")])
+    let model = try #require(await beginAndShow(coordinator))
+    let target = try #require(model.ranking.candidates.first { $0.word.canonical == "Codex" })
+    #expect(await coordinator.accept(target, kind: .selfLearning, from: model) == .saved(word: "Codex"))
+    #expect(recorder.savedKinds == [.hardSwap] && recorder.saved.first?.learnedAliases == [])
+  }
+
   @Test("telemetry reports the kind the write confirmed, not the kind it was asked to store")
   func telemetryReportsTheConfirmedKind() async throws {
     let (coordinator, recorder) = makeCoordinator(userWords: [word("Codex")])
