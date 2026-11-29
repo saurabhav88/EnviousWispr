@@ -225,7 +225,7 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     } catch let tooMany as SnippetCSVParser.TooManyFields {
       throw ImportFileError.csvTooManyFields(line: tooMany.line)
     }
-    return reader.candidates
+    return reader.finished()
   }
 
   /// Excel's `sep=,` / `sep=;` first line declares the separator. It is used, and blanked (its
@@ -279,6 +279,23 @@ package struct CSVWordsImportFileParser: ImportFileParser {
     init(delimiter: Unicode.Scalar) { self.delimiter = delimiter }
     private(set) var candidates: [CustomWordsImportCandidate] = []
     private var storedValues = 0
+    /// Per word (persistence key): the rows that said `self_learning_word` true, and whether
+    /// any row of the same word did not. Kept to settle disagreement after the scan.
+    private var learnedWordRows: [String: [Int]] = [:]
+    private var plainWordKeys = Set<String>()
+
+    /// The candidates, with one disagreement settled: when rows of the same word disagree on
+    /// `self_learning_word` (two exports combined), the word is NOT marked learned as a whole,
+    /// because the word-level flag would turn the other rows' Hard swaps Self-Learning when the
+    /// rows merge. Each true row already lists all its spellings as Self-Learning, so its own
+    /// spellings stay checked.
+    func finished() -> [CustomWordsImportCandidate] {
+      var out = candidates
+      for (key, rows) in learnedWordRows where plainWordKeys.contains(key) {
+        for row in rows { out[row].learnedAt = .unspecified }
+      }
+      return out
+    }
 
     mutating func read(_ cells: [String], quoted: [Bool], line: Int) throws {
       if candidates.count.isMultiple(of: 1_000) { try Task.checkCancellation() }
@@ -448,6 +465,18 @@ package struct CSVWordsImportFileParser: ImportFileParser {
         .filter { learnedSeen.insert($0).inserted }
       var seen = Set<String>()
       let spellings = (listed + selfLearning).filter { seen.insert($0).inserted }
+      // A whole learned word makes every spelling Self-Learning; say so per spelling too, so the
+      // row stays right if a disagreeing row of the same word drops the word-level flag.
+      let learnedWord =
+        try Self.boolean(cell(.selfLearningWord), column: .selfLearningWord, line: line)
+        == .supplied(true)
+      let checked = learnedWord ? spellings : selfLearning
+      let key = CustomWordsImportCompareEngine.persistenceKey(canonical)
+      if learnedWord {
+        learnedWordRows[key, default: []].append(candidates.count)
+      } else {
+        plainWordKeys.insert(key)
+      }
 
       try append(
         CustomWordsImportCandidate(
@@ -460,10 +489,8 @@ package struct CSVWordsImportFileParser: ImportFileParser {
           caseSensitive: try Self.boolean(
             cell(.caseSensitive), column: .caseSensitive, line: line),
           minSimilarityOverride: try Self.strictness(cell(.strictness), line: line),
-          learnedAliases: selfLearning.isEmpty ? .unspecified : .supplied(selfLearning),
-          learnedAt: try Self.boolean(
-            cell(.selfLearningWord), column: .selfLearningWord, line: line) == .supplied(true)
-            ? .supplied(Date()) : .unspecified))
+          learnedAliases: checked.isEmpty ? .unspecified : .supplied(checked),
+          learnedAt: learnedWord ? .supplied(Date()) : .unspecified))
     }
 
     private mutating func append(_ candidate: CustomWordsImportCandidate) throws {

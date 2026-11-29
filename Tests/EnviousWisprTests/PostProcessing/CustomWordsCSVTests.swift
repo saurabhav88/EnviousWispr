@@ -101,6 +101,15 @@ struct CustomWordsCSVTests {
     #expect(row.learnedAliases == .supplied(["clod"]))
   }
 
+  @Test("two exports combined: rows of one word that disagree on self_learning_word keep each spelling's kind")
+  func combinedExportsKeepSpellingKinds() throws {
+    let rows = try parse(
+      "word,aliases,self_learning,self_learning_word\nTuist,to east,,false\nTuist,twist,twist,true\n")
+    let merged = try #require(try CustomWordsImportCompareEngine.coalesceDuplicates(rows).first)
+    #expect(merged.learnedAt == .unspecified && merged.learnedAliases == .supplied(["twist"]))
+    #expect(aliases(merged) == ["to east", "twist"])
+  }
+
   @Test("Excel's semicolon CSV (comma-decimal regions) reads as columns, not whole lines")
   func semicolonSpreadsheet() throws {
     let rows = try parse("\"\"\n;;\n\"word\";\"replacement\";\nclawed;Claude;\nAnand;;\n")
