@@ -557,6 +557,40 @@
       #expect(await unplugInterrupted.wait())
       await unplugLane.drainForTesting()
       #expect(unplugCauses == [.deviceRemoved] && unplugNatives.disposals == 1)
+
+      // Second DeviceIsAlive during an `.alive` read triggers one recheck and emits `.deviceRemoved`.
+      let (recheckSrc, recheckLane, recheckNatives) = try await committedSourceCounting(timers)
+      let (r1Entered, r1Gate, coalesced, recheckDone) = (Signal(), Gate(), Signal(), Signal())
+      defer { r1Gate.open() }
+      let reads = OSAllocatedUnfairLock(initialState: 0)
+      recheckSrc.livenessReader = { _ in
+        let n = reads.withLock { c -> Int in
+          c += 1
+          return c
+        }
+        if n == 1 {
+          r1Entered.fire()
+          r1Gate.block()
+          return .alive
+        }
+        return .removed
+      }
+      var recheckCauses: [EngineInterruptionCause] = []
+      recheckSrc.onInterrupted = {
+        recheckCauses.append($0)
+        recheckDone.fire()
+      }
+      recheckSrc.vanishHandledObserverForTesting = { if !$0 { coalesced.fire() } }
+      _ = try await recheckSrc.startCapture()
+      let recheckGen = try #require(recheckSrc.liveGenerationForTesting)
+      recheckSrc.deliverListenerForTesting(generation: recheckGen)
+      try #require(await r1Entered.wait())
+      recheckSrc.deliverListenerForTesting(generation: recheckGen)
+      try #require(await coalesced.wait())
+      r1Gate.open()
+      #expect(await recheckDone.wait())
+      await recheckLane.drainForTesting()
+      #expect(recheckCauses == [.deviceRemoved] && reads.withLock { $0 } == 2 && recheckNatives.disposals == 1)
     }
 
     @Test("both orders of abandonPendingAttempt vs disposeLate retire once with zero leaked slots")
