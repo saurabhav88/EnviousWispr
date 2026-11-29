@@ -167,6 +167,11 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// down or replaced, so no torn-down source is retained past its lifetime.
   private var captureSessionSource: (any AudioInputSource)?
 
+  /// #4934: Stop metadata preserved across a mid-interruption teardown (e.g., CoreAudio restart,
+  /// sleep/wake, or warm-policy teardown) before `stopCaptureNow(sessionID:)` collects the take,
+  /// keyed to `captureSessionCounter` so later sessions never read stale metadata.
+  private var pendingStopMetadata: (sessionID: UInt64, metadata: CaptureStopMetadata)?
+
   #if DEBUG
     /// #1317 proof-bench: the single DEBUG-only all-zero injector, handed to every
     /// source on install so it can substitute digital silence at the forwarder.
@@ -785,6 +790,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     deadAirDetector = DeadAirStreamingDetector()
     // #1810: the previous session's drain must not count as this one's pre-roll.
     cachedDrainedPreRollSampleCount = 0
+    pendingStopMetadata = nil
     captureStallReported = false
     #if DEBUG
       didLogZeroPrefixThisSession = false
@@ -846,7 +852,17 @@ public final class AudioCaptureManager: AudioCaptureInterface {
 
     source.onLifecycleSignal = onLifecycleSignal
     onLifecycleSignal?("manager_start_capture_entered")
-    let stream = try await source.startCapture()
+    let stream: AsyncStream<AVAudioPCMBuffer>
+    do {
+      stream = try await source.startCapture()
+    } catch {
+      if preparedCaptureIdentity == expected, activeSource === source, !source.hasCommittedUnit {
+        preparedCaptureIdentity = nil
+        activeSource = nil
+        clearCaptureSessionSource(ifMatching: source)
+      }
+      throw error
+    }
     // #4934: separate lifecycle cleanup vs activation predicates after `await source.startCapture()`:
     // 1) Lifecycle cleanup: ONLY if nobody else adopted the unit (`preparedCaptureIdentity == expected`
     //    and `activeSource === source`) AND a lifecycle event invalidated it, retire the exact unit
@@ -942,6 +958,9 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     }
 
     guard let source = activeSource else {
+      let stopMetadata =
+        pendingStopMetadata?.sessionID == sessionID ? pendingStopMetadata?.metadata : nil
+      pendingStopMetadata = nil
       let samples = capturedSamples
       capturedSamples = []
       // #1579 (defect 1c): finalize the spool HERE too. This early return used to
@@ -956,7 +975,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // run if the process dies first. Reached only after the identity fence, so
       // this is always THIS session's spool. Idempotent via `recoveryFinalized`.
       stopRecoverySpooling(tail: samples)
-      return CaptureResult(samples: samples)
+      return CaptureResult(samples: samples, metadata: stopMetadata)
     }
 
     // Snapshot the backend tag BEFORE any teardown path so the pipeline's
@@ -967,7 +986,10 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     // #1434: capture-health snapshot must ALSO precede teardown — with
     // warmEnginePolicy == .off, scheduleWarmEngineTeardown() below destroys
     // the render context this reads from.
-    let stopMetadata = source.captureStopMetadata
+    let fallbackMetadata =
+      pendingStopMetadata?.sessionID == sessionID ? pendingStopMetadata?.metadata : nil
+    pendingStopMetadata = nil
+    let stopMetadata = source.captureStopMetadata ?? fallbackMetadata
 
     isCapturing = false
     // #1317 (cloud review P1, round 6): do NOT clear `effectiveDiscriminatorDevice`
@@ -1087,7 +1109,9 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     // #4601 §5: an open still pending on this source is given up first, so it cannot commit a unit
     // into a source that is being torn down (PR #4628 cloud review).
     source.abandonPendingStart()
-    // #4934: clear prepared & pending identities in the exact same turn the unit is rebuilt.
+    // #4934: clear prepared & pending identities in the exact same turn the unit is rebuilt,
+    // preserving stop metadata if this source owns an uncollected interrupted take.
+    preserveStopMetadataIfCurrentSession(source)
     preparedCaptureIdentity = nil
     pendingPrepareOwnership = nil
     source.rebuild()
@@ -1095,6 +1119,15 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     #if DEBUG
       debugSourceIncarnation += 1  // destructive rebuild of the active source's resources
     #endif
+  }
+
+  private func preserveStopMetadataIfCurrentSession(_ source: any AudioInputSource) {
+    guard captureSessionSource === source else { return }
+    cachedSourceType = source.captureSourceType
+    cachedDrainedPreRollSampleCount = max(0, source.drainedPreRollSampleCount)
+    if let metadata = source.captureStopMetadata {
+      pendingStopMetadata = (sessionID: captureSessionCounter, metadata: metadata)
+    }
   }
 
   /// Drop the retained capture-session source once it is torn down or replaced, so
@@ -1536,6 +1569,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     capturedSamples = []
     preparedCaptureIdentity = nil
     pendingPrepareOwnership = nil
+    pendingStopMetadata = nil
     if let source = activeSource {
       activeSource = nil
       clearCaptureSessionSource(ifMatching: source)
@@ -1566,6 +1600,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     preparedCaptureIdentity = nil
     pendingPrepareOwnership = nil
     guard let source = activeSource else { return }
+    preserveStopMetadataIfCurrentSession(source)
     source.abandonPendingStart()  // #4601 §5: see `rebuildActiveSource`
     activeSource = nil
     clearCaptureSessionSource(ifMatching: source)  // heartpath 5b: don't retain a torn-down source

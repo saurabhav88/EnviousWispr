@@ -1000,6 +1000,74 @@ import os
       }
       #expect(caughtSource == "AudioCaptureManager.beginCapturePhase.unit_stopped")
       #expect(!manager.hasActiveSourceForTesting && natives.disposals == 1)
+      // Latched abnormal stop before queued teardown runs is rejected in shared HAL startCapture()
+      // (both dictation via AudioCaptureManager and direct HALDeviceInputSource callers like meetings).
+      for viaManager in [true, false] {
+        let latchNatives = HALPrepareLifecycleTests.Natives()
+        let latchBox = OSAllocatedUnfairLock<HALAbnormalStopLatch?>(initialState: nil)
+        let makeLatchedSource: @MainActor () -> HALDeviceInputSource = {
+          let source = HALDeviceInputSource()
+          source.lane = lane
+          source.startDeadline = ContinuousClock.now + .seconds(5)
+          source.openWorkForTesting = { _ in
+            let res = HALPrepareLifecycleTests.opened(latchNatives)
+            if case .opened(let opened) = res { latchBox.withLock { $0 = opened.resources.abnormalStopLatch } }
+            return res
+          }
+          return source
+        }
+        var latchedErr: String?
+        if viaManager {
+          manager.installSourceFactoryForTesting { _ in makeLatchedSource() }
+          try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+          latchBox.withLock { $0 }?.set()
+          do { _ = try await manager.beginCapturePhase() } catch AudioError.formatCreationFailed(let s, _) {
+            latchedErr = s
+          }
+          #expect(!manager.hasActiveSourceForTesting)
+        } else {
+          let direct = makeLatchedSource()
+          _ = try await direct.prepare()
+          latchBox.withLock { $0 }?.set()
+          do { _ = try await direct.startCapture() } catch AudioError.formatCreationFailed(let s, _) {
+            latchedErr = s
+          }
+          #expect(direct.liveGenerationForTesting == nil)
+        }
+        await lane.drainForTesting()
+        #expect(latchedErr == "HALDeviceInputSource.startCapture.io_stopped_abnormally")
+        #expect(latchNatives.disposals == 1)
+      }
+    }
+
+    @Test("interrupted dictation keeps stop metadata across handleAudioServiceRestarted until stopCapture")
+    func interruptedDictationPreservesStopMetadataAcrossServiceRestart() async throws {
+      let lane = AudioUnitLane(label: "test.manager.resolve.restart-metadata")
+      let manager = Self.makeManager(lane: lane)
+      let natives = HALPrepareLifecycleTests.Natives()
+      var built: HALDeviceInputSource?
+      manager.installSourceFactoryForTesting { _ in
+        let source = HALDeviceInputSource()
+        source.openWorkForTesting = { _ in HALPrepareLifecycleTests.opened(natives) }
+        built = source
+        return source
+      }
+      let interrupted = Signal()
+      manager.onEngineInterrupted = { _ in interrupted.fire() }
+      try await manager.startEnginePhase(startDeadline: MicrophoneStartBudget.deadline(from: .now))
+      _ = try await manager.beginCapturePhase()
+      let sid = manager.currentCaptureSessionID
+      let gen = try #require(built?.liveGenerationForTesting)
+      built?.deliverIOStoppedAbnormallyForTesting(generation: gen)
+      #expect(await interrupted.wait() && !manager.isCapturing)
+      manager.handleAudioServiceRestarted()
+      #expect(!manager.hasActiveSourceForTesting)
+      let result = await manager.stopCapture(sessionID: sid)
+      await lane.drainForTesting()
+      #expect(result.metadata?.nativeChannelCount == 1)
+      #expect(result.metadata?.inputChannel == 0)
+      #expect(result.metadata?.nativeRateHz == 48_000)
+      #expect(natives.disposals == 1)
     }
 
     @Test("sleep during PTT preWarm stabilization retires the idle unit and withdraws the native_rate probe promptly")

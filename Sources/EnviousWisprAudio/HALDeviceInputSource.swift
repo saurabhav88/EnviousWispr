@@ -771,6 +771,13 @@ final class HALDeviceInputSource: AudioInputSource {
     // intact, and before every remaining throw, so a failed attempt cannot leave
     // the previous session's drain count visible to the next one's ceiling.
     drainedPreRollSampleCount = 0
+    // #4934: reject a unit whose CoreAudio abnormal-stop listener already latched before main-actor
+    // teardown ran (covers both dictation and meetings through the single HAL start path).
+    if let resources = liveResources, resources.abnormalStopLatch.isSet() {
+      teardownUnit()
+      throw AudioError.formatCreationFailed(
+        source: "HALDeviceInputSource.startCapture.io_stopped_abnormally")
+    }
     guard let fwd = forwarder else {
       throw AudioError.formatCreationFailed(
         source: "HALDeviceInputSource.startCapture.missing_forwarder")
