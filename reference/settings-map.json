@@ -1,14 +1,14 @@
 {
   "counts" : {
-    "nodes" : 336,
-    "searchable" : 307,
-    "vocabularyBlocks" : 9824
+    "nodes" : 339,
+    "searchable" : 310,
+    "vocabularyBlocks" : 9920
   },
   "fingerprints" : {
-    "mapSHA256" : "63f6ecabfce1ce90fea97a979e94b9a257196f62c689ceb5d49a21ba40d3e504",
-    "uiCatalogSHA256" : "67fdcb527189472d23451ab47d14935643706e92ea1d841c64cdecd40bce971f",
+    "mapSHA256" : "abd42c711dc607e7e870126f6eb584c9701d1a1c7e24177448cff5f804c07960",
+    "uiCatalogSHA256" : "c3d6f063364536363194f6a65a46338fc15708b98439990c0625bba7e95c6a35",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "be8c74f8bb8765c6c8625fa7f9c2ff2e84ebe08aae4fd1ca66ee38af808ee608"
+    "vocabularySHA256" : "3b9f0d5d4b169ded6dae054efeb729b7bf8fb5f82d406903dee931924911b0a8"
   },
   "interfaceLanguages" : [
     "en",
@@ -90805,6 +90805,1034 @@
           "words" : [
             "意语标点口令",
             "意语标点前缀"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.engine",
+        "section.engineShared",
+        "spokenPunctuation",
+        "startWordLanguage"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "role" : "composed by the registering row from live state at display time; never sampled",
+        "runtime" : true,
+        "source" : "runtime"
+      },
+      "destination" : {
+        "page" : "dictation",
+        "tab" : "engine"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "startWordLanguage.pl",
+      "kind" : "choice",
+      "parent" : "startWordLanguage",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "spokenPunctuation",
+      "title" : {
+        "owner" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift",
+        "resolvedBy" : "SettingsMap.title(of:)",
+        "resolver" : "startWordLanguage",
+        "runtime" : true,
+        "source" : "dynamic"
+      },
+      "visibility" : "spokenPunctuationOn",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "ما كلمة تفعيل الترقيم بالبولندية؟"
+          ],
+          "title" : "البولندية",
+          "words" : [
+
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "каква е командната дума за пунктуация на полски"
+          ],
+          "title" : "Полски",
+          "words" : [
+
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "jak změnit úvodní slovo pro diktovanou interpunkci v polštině"
+          ],
+          "title" : "Polština",
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "vis startordet til polsk tegnsætning"
+          ],
+          "title" : "Polsk",
+          "words" : [
+            "polsk startord",
+            "dyktuj"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "zeig mir das polnische Startwort für Satzzeichen",
+            "wie lautet das Startwort für Satzzeichen auf Polnisch"
+          ],
+          "words" : [
+            "Dyktuj"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "ποια λέξη λέω πριν από τις εντολές στίξης στα πολωνικά"
+          ],
+          "title" : "Πολωνικά",
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "show the Polish start word for spoken punctuation"
+          ],
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "ver la palabra que digo antes de los comandos de puntuación en polaco"
+          ],
+          "words" : [
+            "dyktuj",
+            "activador polaco"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "muuda kirjavahemärkide poolakeelset algussõna"
+          ],
+          "title" : "Poola",
+          "words" : [
+            "poola algussõna",
+            "poolakeelne algussõna"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "näytä puolan välimerkkien aloitussana"
+          ],
+          "title" : "Puola",
+          "words" : [
+            "puolan aloitussana",
+            "dyktuj"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "afficher le mot déclencheur de ponctuation pour le polonais"
+          ],
+          "words" : [
+            "Dyktuj",
+            "déclencheur polonais"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "पोलिश में विराम चिह्न से पहले बोलने वाला शब्द कैसे बदलें"
+          ],
+          "title" : "पोलिश",
+          "words" : [
+            "पोलिश ट्रिगर",
+            "dyktuj"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "koja je poljska početna riječ za interpunkciju"
+          ],
+          "title" : "Poljski",
+          "words" : [
+            "poljska početna riječ",
+            "Dyktuj"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "mi a lengyel írásjelparancsok kezdőszava",
+            "szeretném módosítani a lengyel írásjelparancsok kezdőszavát"
+          ],
+          "title" : "Lengyel",
+          "words" : [
+            "lengyel kezdőszó",
+            "Dyktuj"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "qual è la parola di attivazione della punteggiatura in polacco"
+          ],
+          "title" : "Polacco",
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "ポーランド語で句読点を入力するときの合図を変えたい"
+          ],
+          "title" : "ポーランド語",
+          "words" : [
+            "ポーランド語の合図",
+            "Dyktuj"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "폴란드어 문장 부호 시작 단어 확인하기"
+          ],
+          "title" : "폴란드어",
+          "words" : [
+            "폴란드어 시작 단어",
+            "Dyktuj"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "koks žodis sakomas prieš lenkišką skyrybos komandą",
+            "pakeisti žodį prieš lenkišką skyrybos komandą"
+          ],
+          "title" : "Lenkų",
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "kur atrast poļu pieturzīmju ievadvārdu"
+          ],
+          "title" : "Poļu",
+          "words" : [
+            "poļu ievadvārds",
+            "dyktuj"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "kelma tal-bidu bil-Pollakk"
+          ],
+          "title" : "Pollakk",
+          "words" : [
+
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "wijzig het Poolse startwoord voor leestekens"
+          ],
+          "title" : "Pools",
+          "words" : [
+            "Dyktuj"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "jak zmienić słowo „dyktuj” przy dyktowaniu interpunkcji po polsku"
+          ],
+          "title" : "Polski",
+          "words" : [
+
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "selecionar polonês para editar a palavra de ativação da pontuação"
+          ],
+          "title" : "Polonês",
+          "words" : [
+            "gatilho em polonês",
+            "Dyktuj"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "care e cuvântul de activare pentru punctuație în poloneză"
+          ],
+          "title" : "Poloneză",
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "как изменить слово перед знаками препинания для польского языка"
+          ],
+          "title" : "Польский",
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "úvodné slovo pre interpunkciu v poľštine"
+          ],
+          "title" : "Poľština",
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "kje vidim poljsko sprožilno besedo za ločila"
+          ],
+          "title" : "Poljščina",
+          "words" : [
+            "Dyktuj",
+            "poljska sprožilna beseda"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "visa det polska startordet för skiljetecken"
+          ],
+          "title" : "Polska",
+          "words" : [
+            "polskt startord",
+            "dyktuj"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "Lehçe noktalama komutlarından önce hangi kelimeyi söylemeliyim"
+          ],
+          "title" : "Lehçe",
+          "words" : [
+            "Lehçe başlangıç kelimesi"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "як змінити слово перед розділовими знаками для польської мови"
+          ],
+          "title" : "Польська",
+          "words" : [
+            "dyktuj"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "đổi từ mở đầu lệnh dấu câu tiếng Ba Lan"
+          ],
+          "title" : "Tiếng Ba Lan",
+          "words" : [
+            "Dyktuj"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "波兰语的标点触发词是什么",
+            "怎么修改波兰语的标点触发词"
+          ],
+          "title" : "波兰语",
+          "words" : [
+            "波兰语标点触发词",
+            "波兰语标点前缀",
+            "Dyktuj"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.engine",
+        "section.engineShared",
+        "spokenPunctuation",
+        "startWordLanguage"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "role" : "composed by the registering row from live state at display time; never sampled",
+        "runtime" : true,
+        "source" : "runtime"
+      },
+      "destination" : {
+        "page" : "dictation",
+        "tab" : "engine"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "startWordLanguage.ru",
+      "kind" : "choice",
+      "parent" : "startWordLanguage",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "spokenPunctuation",
+      "title" : {
+        "owner" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift",
+        "resolvedBy" : "SettingsMap.title(of:)",
+        "resolver" : "startWordLanguage",
+        "runtime" : true,
+        "source" : "dynamic"
+      },
+      "visibility" : "spokenPunctuationOn",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "كلمة تفعيل الترقيم بالروسية"
+          ],
+          "title" : "الروسية",
+          "words" : [
+            "Вставить"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "каква дума да казвам преди команда за пунктуация на руски"
+          ],
+          "title" : "Руски",
+          "words" : [
+
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "jaké je úvodní slovo pro interpunkci v ruštině"
+          ],
+          "title" : "Ruština",
+          "words" : [
+
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "vis startordet til russiske tegnkommandoer"
+          ],
+          "title" : "Russisk",
+          "words" : [
+            "russisk startord"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "zeig mir das russische Startwort für Satzzeichen",
+            "Startwort auf Russisch"
+          ],
+          "words" : [
+            "Вставить"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "ποια λέξη λέω πριν από τις εντολές στίξης στα ρωσικά"
+          ],
+          "title" : "Ρωσικά",
+          "words" : [
+
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "Russian start word for punctuation",
+            "what word do I say in Russian before a punctuation command"
+          ],
+          "words" : [
+
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "palabra de inicio para la puntuación en ruso",
+            "qué palabra decir antes de un comando de puntuación en ruso"
+          ],
+          "words" : [
+
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "mis sõna öelda enne venekeelset kirjavahemärgikäsku"
+          ],
+          "title" : "Vene keel",
+          "words" : [
+            "venekeelne algussõna"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "mikä on venäjän välimerkkien aloitussana"
+          ],
+          "title" : "Venäjä",
+          "words" : [
+            "venäjän aloitussana"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "quel mot dire avant une commande de ponctuation en russe",
+            "afficher le mot déclencheur de la ponctuation en russe"
+          ],
+          "words" : [
+            "déclencheur russe"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "विराम चिह्न से पहले रूसी में कौन सा शब्द बोलें"
+          ],
+          "title" : "रूसी",
+          "words" : [
+
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "koja je početna riječ za interpunkciju na ruskom"
+          ],
+          "title" : "Ruski",
+          "words" : [
+
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "milyen szót mondjak oroszul az írásjel előtt"
+          ],
+          "title" : "Orosz",
+          "words" : [
+
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "che parola dire in russo prima di un segno di punteggiatura"
+          ],
+          "title" : "Russo",
+          "words" : [
+
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "句読点の合図の設定でロシア語を選ぶ"
+          ],
+          "title" : "ロシア語",
+          "words" : [
+
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "러시아어 문장 부호 시작 단어 확인하기"
+          ],
+          "title" : "러시아어",
+          "words" : [
+
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "kokį žodį sakyti prieš rusišką skyrybos komandą"
+          ],
+          "title" : "Rusų",
+          "words" : [
+
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "kāds vārds krieviski jāsaka pirms pieturzīmes"
+          ],
+          "title" : "Krievu",
+          "words" : [
+            "krievu ievadvārds"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "liema kelma ngħid bir-Russu qabel sinjal tal-punteġġjatura"
+          ],
+          "title" : "Russu",
+          "words" : [
+
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "welk woord zeg ik in het Russisch vóór een leesteken"
+          ],
+          "title" : "Russisch",
+          "words" : [
+
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "jakie słowo powiedzieć po rosyjsku przed znakiem interpunkcyjnym"
+          ],
+          "title" : "Rosyjski",
+          "words" : [
+
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "selecionar russo para ver a palavra de ativação da pontuação"
+          ],
+          "title" : "Russo",
+          "words" : [
+            "gatilho em russo",
+            "prefixo em russo"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "ce cuvânt spun în rusă înainte de un semn de punctuație"
+          ],
+          "title" : "Rusă",
+          "words" : [
+
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "выбрать русский, чтобы посмотреть слово перед знаком препинания",
+            "стартовое слово на русском"
+          ],
+          "title" : "Русский",
+          "words" : [
+
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "aké je úvodné slovo pre interpunkciu v ruštine"
+          ],
+          "title" : "Ruština",
+          "words" : [
+
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "katero besedo rečem po rusko pred ločilom"
+          ],
+          "title" : "Ruščina",
+          "words" : [
+
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "vilket ord säger jag på ryska före ett skiljetecken"
+          ],
+          "title" : "Ryska",
+          "words" : [
+
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "noktalama işaretinden önce Rusça hangi kelimeyi söylemeliyim"
+          ],
+          "title" : "Rusça",
+          "words" : [
+
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "яке слово казати російською перед розділовим знаком"
+          ],
+          "title" : "Російська",
+          "words" : [
+
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "chọn tiếng Nga để chỉnh từ mở đầu lệnh dấu câu"
+          ],
+          "title" : "Tiếng Nga",
+          "words" : [
+
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "俄语标点触发词是什么",
+            "怎么改俄语的标点触发词"
+          ],
+          "title" : "俄语",
+          "words" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.engine",
+        "section.engineShared",
+        "spokenPunctuation",
+        "startWordLanguage"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "role" : "composed by the registering row from live state at display time; never sampled",
+        "runtime" : true,
+        "source" : "runtime"
+      },
+      "destination" : {
+        "page" : "dictation",
+        "tab" : "engine"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "startWordLanguage.pt",
+      "kind" : "choice",
+      "parent" : "startWordLanguage",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "spokenPunctuation",
+      "title" : {
+        "owner" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift",
+        "resolvedBy" : "SettingsMap.title(of:)",
+        "resolver" : "startWordLanguage",
+        "runtime" : true,
+        "source" : "dynamic"
+      },
+      "visibility" : "spokenPunctuationOn",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "ما الكلمة اللي أقولها قبل أمر الترقيم بالبرتغالية؟"
+          ],
+          "title" : "البرتغالية",
+          "words" : [
+            "بادئة الترقيم بالبرتغالية",
+            "Escreva"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "как да сменя командната дума за пунктуация на португалски"
+          ],
+          "title" : "Португалски",
+          "words" : [
+            "escreva"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "kde najdu úvodní slovo pro interpunkci v portugalštině"
+          ],
+          "title" : "Portugalština",
+          "words" : [
+            "escreva"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "se startordet til portugisisk tegnsætning"
+          ],
+          "title" : "Portugisisk",
+          "words" : [
+            "portugisisk startord"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "zeig mir das portugiesische Startwort für Satzzeichen",
+            "ändere das portugiesische Startwort für Satzzeichen"
+          ],
+          "words" : [
+            "Escreva"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "ποια λέξη λέω πριν από τα σημεία στίξης στα πορτογαλικά",
+            "να αλλάξω τη λέξη ενεργοποίησης στίξης στα πορτογαλικά"
+          ],
+          "title" : "Πορτογαλικά",
+          "words" : [
+            "Escreva",
+            "πορτογαλική στίξη"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "show the Portuguese start word for spoken punctuation",
+            "change the Portuguese start word for spoken punctuation"
+          ],
+          "words" : [
+            "Escreva"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "cambiar la palabra que digo antes de un signo de puntuación en portugués"
+          ],
+          "words" : [
+            "prefijo de puntuación en portugués",
+            "escreva"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "kuidas muuta portugalikeelset kirjavahemärkide algussõna"
+          ],
+          "title" : "Portugali",
+          "words" : [
+            "portugalikeelne algussõna",
+            "escreva"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "näytä portugalin välimerkkien aloitussana"
+          ],
+          "title" : "Portugali",
+          "words" : [
+            "portugalin aloitussana",
+            "escreva"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "voir le mot à dire avant un signe de ponctuation en portugais",
+            "changer le mot déclencheur de la ponctuation en portugais"
+          ],
+          "words" : [
+            "déclencheur portugais",
+            "préfixe portugais",
+            "Escreva"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "विराम चिह्न बोलने से पहले वाला पुर्तगाली शब्द कैसे बदलें"
+          ],
+          "title" : "पुर्तगाली",
+          "words" : [
+            "पुर्तगाली ट्रिगर",
+            "escreva"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "koja je početna riječ za interpunkciju na portugalskom"
+          ],
+          "title" : "Portugalski",
+          "words" : [
+            "portugalska početna riječ",
+            "escreva"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "szeretném átírni a portugál írásjelparancsok kezdőszavát"
+          ],
+          "title" : "Portugál",
+          "words" : [
+            "portugál kezdőszó",
+            "escreva"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "qual è la parola di attivazione per la punteggiatura in portoghese"
+          ],
+          "title" : "Portoghese",
+          "words" : [
+            "escreva",
+            "prefisso portoghese"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "ポルトガル語で句読点の前に言う合図を変えたい"
+          ],
+          "title" : "ポルトガル語",
+          "words" : [
+            "ポルトガル語の合図",
+            "Escreva"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "포르투갈어 문장 부호 명령 앞에 말하는 단어 바꾸기"
+          ],
+          "title" : "포르투갈어",
+          "words" : [
+            "포르투갈어 시작 단어",
+            "escreva"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "kur rasti portugališkų skyrybos komandų pradžios žodį"
+          ],
+          "title" : "Portugalų",
+          "words" : [
+            "portugališkas pradžios žodis"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "kā mainīt vārdu, ko saku pirms pieturzīmju komandas portugāļu valodā"
+          ],
+          "title" : "Portugāļu",
+          "words" : [
+            "portugāļu ievadvārds",
+            "escreva"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "ibdel il-kelma tal-bidu għall-punteġġjatura bil-Portugiż"
+          ],
+          "title" : "Portugiż",
+          "words" : [
+            "Escreva"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "wat is het Portugese startwoord voor leestekens"
+          ],
+          "title" : "Portugees",
+          "words" : [
+            "Portugees startwoord",
+            "Escreva"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "jak zmienić słowo, które mówię przed portugalską komendą interpunkcyjną"
+          ],
+          "title" : "Portugalski",
+          "words" : [
+            "escreva",
+            "portugalskie słowo startowe"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "selecionar português para editar a palavra de ativação da pontuação"
+          ],
+          "title" : "Português",
+          "words" : [
+            "gatilho em português",
+            "prefixo em português",
+            "escreva"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "ce cuvânt spun înainte de semnele de punctuație în portugheză"
+          ],
+          "title" : "Portugheză",
+          "words" : [
+            "punctuație în portugheză",
+            "escreva"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "какое слово говорить перед знаками препинания по-португальски"
+          ],
+          "title" : "Португальский",
+          "words" : [
+            "португальская пунктуация",
+            "escreva"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "kde nájdem úvodné slovo pre interpunkciu v portugalčine"
+          ],
+          "title" : "Portugalčina",
+          "words" : [
+            "portugalské úvodné slovo",
+            "escreva"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "kako spremenim portugalsko sprožilno besedo za ločila"
+          ],
+          "title" : "Portugalščina",
+          "words" : [
+            "escreva",
+            "portugalska sprožilna beseda"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "visa startordet för skiljetecken på portugisiska"
+          ],
+          "title" : "Portugisiska",
+          "words" : [
+            "portugisiskt startord"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "Portekizce noktalama için başlangıç kelimesi ne"
+          ],
+          "title" : "Portekizce",
+          "words" : [
+            "Portekizce noktalama",
+            "Escreva"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "як змінити слово перед розділовим знаком для португальської мови"
+          ],
+          "title" : "Португальська",
+          "words" : [
+            "escreva"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "chọn tiếng Bồ Đào Nha để chỉnh từ mở đầu lệnh dấu câu"
+          ],
+          "title" : "Tiếng Bồ Đào Nha",
+          "words" : [
+            "escreva"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "查看葡萄牙语的标点触发词",
+            "怎么修改葡萄牙语的标点触发词"
+          ],
+          "title" : "葡萄牙语",
+          "words" : [
+            "葡语标点触发词",
+            "葡萄牙语标点前缀"
           ]
         }
       }

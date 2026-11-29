@@ -23,7 +23,7 @@ enum SettingsSearchPresentation {
   static func dynamicTitle(of id: SettingsMapID, language: String? = nil) -> String {
     switch id {
     case .startWordLanguageEn, .startWordLanguageDe, .startWordLanguageFr, .startWordLanguageEs,
-      .startWordLanguageIt:
+      .startWordLanguageIt, .startWordLanguagePl, .startWordLanguageRu, .startWordLanguagePt:
       let code = String(id.rawValue.split(separator: ".").last ?? "")
       guard let language else {
         return SettingsMapRef.dynamic(id, .startWordLanguage(code: code)).title

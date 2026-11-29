@@ -1,0 +1,6 @@
+{
+  "language": "lv",
+  "title": "portugāļu",
+  "words": ["portugāļu ievadvārds", "escreva"],
+  "phrases": ["kā mainīt vārdu, ko saku pirms pieturzīmju komandas portugāļu valodā"]
+}

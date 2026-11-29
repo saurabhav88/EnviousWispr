@@ -1,0 +1,6 @@
+{
+  "language": "hr",
+  "title": "poljski",
+  "words": ["poljska početna riječ", "Dyktuj"],
+  "phrases": ["koja je poljska početna riječ za interpunkciju"]
+}

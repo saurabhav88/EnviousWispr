@@ -1,0 +1,6 @@
+{
+  "language": "nl",
+  "title": "Portugees",
+  "words": ["Portugees startwoord", "Escreva"],
+  "phrases": ["wat is het Portugese startwoord voor leestekens"]
+}

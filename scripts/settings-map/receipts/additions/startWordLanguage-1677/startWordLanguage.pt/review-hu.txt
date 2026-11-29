@@ -1,0 +1,6 @@
+{
+  "language": "hu",
+  "title": "Portugál",
+  "words": ["portugál kezdőszó", "escreva"],
+  "phrases": ["szeretném átírni a portugál írásjelparancsok kezdőszavát"]
+}

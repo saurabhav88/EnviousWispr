@@ -1,0 +1,6 @@
+{
+  "language": "pt",
+  "title": "polonês",
+  "words": ["gatilho em polonês", "Dyktuj"],
+  "phrases": ["selecionar polonês para editar a palavra de ativação da pontuação"]
+}

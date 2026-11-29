@@ -1,0 +1,318 @@
+{
+ "id": "startWordLanguage.pt",
+ "blocks": {
+  "ar": {
+   "title": "البرتغالية",
+   "words": [
+    "بادئة الترقيم بالبرتغالية",
+    "Escreva"
+   ],
+   "phrases": [
+    "ما الكلمة اللي أقولها قبل أمر الترقيم بالبرتغالية؟"
+   ]
+  },
+  "bg": {
+   "title": "Португалски",
+   "words": [
+    "escreva"
+   ],
+   "phrases": [
+    "как да сменя командната дума за пунктуация на португалски"
+   ]
+  },
+  "cs": {
+   "title": "Portugalština",
+   "words": [
+    "escreva"
+   ],
+   "phrases": [
+    "kde najdu úvodní slovo pro interpunkci v portugalštině"
+   ]
+  },
+  "da": {
+   "title": "Portugisisk",
+   "words": [
+    "portugisisk startord"
+   ],
+   "phrases": [
+    "se startordet til portugisisk tegnsætning"
+   ]
+  },
+  "de": {
+   "words": [
+    "Escreva"
+   ],
+   "phrases": [
+    "zeig mir das portugiesische Startwort für Satzzeichen",
+    "ändere das portugiesische Startwort für Satzzeichen"
+   ]
+  },
+  "el": {
+   "title": "Πορτογαλικά",
+   "words": [
+    "Escreva",
+    "πορτογαλική στίξη"
+   ],
+   "phrases": [
+    "ποια λέξη λέω πριν από τα σημεία στίξης στα πορτογαλικά",
+    "να αλλάξω τη λέξη ενεργοποίησης στίξης στα πορτογαλικά"
+   ]
+  },
+  "en": {
+   "words": [
+    "Escreva"
+   ],
+   "phrases": [
+    "show the Portuguese start word for spoken punctuation",
+    "change the Portuguese start word for spoken punctuation"
+   ]
+  },
+  "es": {
+   "words": [
+    "prefijo de puntuación en portugués",
+    "escreva"
+   ],
+   "phrases": [
+    "cambiar la palabra que digo antes de un signo de puntuación en portugués"
+   ]
+  },
+  "et": {
+   "title": "Portugali",
+   "words": [
+    "portugalikeelne algussõna",
+    "escreva"
+   ],
+   "phrases": [
+    "kuidas muuta portugalikeelset kirjavahemärkide algussõna"
+   ]
+  },
+  "fi": {
+   "title": "Portugali",
+   "words": [
+    "portugalin aloitussana",
+    "escreva"
+   ],
+   "phrases": [
+    "näytä portugalin välimerkkien aloitussana"
+   ]
+  },
+  "fr": {
+   "words": [
+    "déclencheur portugais",
+    "préfixe portugais",
+    "Escreva"
+   ],
+   "phrases": [
+    "voir le mot à dire avant un signe de ponctuation en portugais",
+    "changer le mot déclencheur de la ponctuation en portugais"
+   ]
+  },
+  "hi": {
+   "title": "पुर्तगाली",
+   "words": [
+    "पुर्तगाली ट्रिगर",
+    "escreva"
+   ],
+   "phrases": [
+    "विराम चिह्न बोलने से पहले वाला पुर्तगाली शब्द कैसे बदलें"
+   ]
+  },
+  "hr": {
+   "title": "Portugalski",
+   "words": [
+    "portugalska početna riječ",
+    "escreva"
+   ],
+   "phrases": [
+    "koja je početna riječ za interpunkciju na portugalskom"
+   ]
+  },
+  "hu": {
+   "title": "Portugál",
+   "words": [
+    "portugál kezdőszó",
+    "escreva"
+   ],
+   "phrases": [
+    "szeretném átírni a portugál írásjelparancsok kezdőszavát"
+   ]
+  },
+  "it": {
+   "title": "Portoghese",
+   "words": [
+    "escreva",
+    "prefisso portoghese"
+   ],
+   "phrases": [
+    "qual è la parola di attivazione per la punteggiatura in portoghese"
+   ]
+  },
+  "ja": {
+   "title": "ポルトガル語",
+   "words": [
+    "ポルトガル語の合図",
+    "Escreva"
+   ],
+   "phrases": [
+    "ポルトガル語で句読点の前に言う合図を変えたい"
+   ]
+  },
+  "ko": {
+   "title": "포르투갈어",
+   "words": [
+    "포르투갈어 시작 단어",
+    "escreva"
+   ],
+   "phrases": [
+    "포르투갈어 문장 부호 명령 앞에 말하는 단어 바꾸기"
+   ]
+  },
+  "lt": {
+   "title": "Portugalų",
+   "words": [
+    "portugališkas pradžios žodis"
+   ],
+   "phrases": [
+    "kur rasti portugališkų skyrybos komandų pradžios žodį"
+   ]
+  },
+  "lv": {
+   "title": "Portugāļu",
+   "words": [
+    "portugāļu ievadvārds",
+    "escreva"
+   ],
+   "phrases": [
+    "kā mainīt vārdu, ko saku pirms pieturzīmju komandas portugāļu valodā"
+   ]
+  },
+  "mt": {
+   "title": "Portugiż",
+   "words": [
+    "Escreva"
+   ],
+   "phrases": [
+    "ibdel il-kelma tal-bidu għall-punteġġjatura bil-Portugiż"
+   ]
+  },
+  "nl": {
+   "title": "Portugees",
+   "words": [
+    "Portugees startwoord",
+    "Escreva"
+   ],
+   "phrases": [
+    "wat is het Portugese startwoord voor leestekens"
+   ]
+  },
+  "pl": {
+   "title": "Portugalski",
+   "words": [
+    "escreva",
+    "portugalskie słowo startowe"
+   ],
+   "phrases": [
+    "jak zmienić słowo, które mówię przed portugalską komendą interpunkcyjną"
+   ]
+  },
+  "pt": {
+   "title": "Português",
+   "words": [
+    "gatilho em português",
+    "prefixo em português",
+    "escreva"
+   ],
+   "phrases": [
+    "selecionar português para editar a palavra de ativação da pontuação"
+   ]
+  },
+  "ro": {
+   "title": "Portugheză",
+   "words": [
+    "punctuație în portugheză",
+    "escreva"
+   ],
+   "phrases": [
+    "ce cuvânt spun înainte de semnele de punctuație în portugheză"
+   ]
+  },
+  "ru": {
+   "title": "Португальский",
+   "words": [
+    "португальская пунктуация",
+    "escreva"
+   ],
+   "phrases": [
+    "какое слово говорить перед знаками препинания по-португальски"
+   ]
+  },
+  "sk": {
+   "title": "Portugalčina",
+   "words": [
+    "portugalské úvodné slovo",
+    "escreva"
+   ],
+   "phrases": [
+    "kde nájdem úvodné slovo pre interpunkciu v portugalčine"
+   ]
+  },
+  "sl": {
+   "title": "Portugalščina",
+   "words": [
+    "escreva",
+    "portugalska sprožilna beseda"
+   ],
+   "phrases": [
+    "kako spremenim portugalsko sprožilno besedo za ločila"
+   ]
+  },
+  "sv": {
+   "title": "Portugisiska",
+   "words": [
+    "portugisiskt startord"
+   ],
+   "phrases": [
+    "visa startordet för skiljetecken på portugisiska"
+   ]
+  },
+  "tr": {
+   "title": "Portekizce",
+   "words": [
+    "Portekizce noktalama",
+    "Escreva"
+   ],
+   "phrases": [
+    "Portekizce noktalama için başlangıç kelimesi ne"
+   ]
+  },
+  "uk": {
+   "title": "Португальська",
+   "words": [
+    "escreva"
+   ],
+   "phrases": [
+    "як змінити слово перед розділовим знаком для португальської мови"
+   ]
+  },
+  "vi": {
+   "title": "Tiếng Bồ Đào Nha",
+   "words": [
+    "escreva"
+   ],
+   "phrases": [
+    "chọn tiếng Bồ Đào Nha để chỉnh từ mở đầu lệnh dấu câu"
+   ]
+  },
+  "zh": {
+   "title": "葡萄牙语",
+   "words": [
+    "葡语标点触发词",
+    "葡萄牙语标点前缀"
+   ],
+   "phrases": [
+    "查看葡萄牙语的标点触发词",
+    "怎么修改葡萄牙语的标点触发词"
+   ]
+  }
+ }
+}

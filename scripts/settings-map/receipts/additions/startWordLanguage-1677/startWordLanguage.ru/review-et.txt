@@ -1,0 +1,6 @@
+{
+  "language": "et",
+  "title": "vene keel",
+  "words": ["venekeelne algussõna"],
+  "phrases": ["mis sõna öelda enne venekeelset kirjavahemärgikäsku"]
+}

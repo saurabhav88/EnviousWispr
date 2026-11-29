@@ -1,0 +1,5 @@
+{
+  "language": "en",
+  "words": ["dyktuj"],
+  "phrases": ["show the Polish start word for spoken punctuation"]
+}

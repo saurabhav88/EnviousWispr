@@ -1,0 +1,6 @@
+{
+  "language": "fi",
+  "title": "venäjä",
+  "words": ["venäjän aloitussana"],
+  "phrases": ["mikä on venäjän välimerkkien aloitussana"]
+}

@@ -1,0 +1,11 @@
+{
+  "language": "tr",
+  "title": "Portekizce",
+  "words": [
+    "Portekizce noktalama",
+    "Escreva"
+  ],
+  "phrases": [
+    "Portekizce noktalama için başlangıç kelimesi ne?"
+  ]
+}

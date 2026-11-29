@@ -1,0 +1,8 @@
+{
+  "language": "pl",
+  "title": "polski",
+  "words": [],
+  "phrases": [
+    "jak zmienić słowo „dyktuj” przy dyktowaniu interpunkcji po polsku"
+  ]
+}

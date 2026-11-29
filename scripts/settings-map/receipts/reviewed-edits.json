@@ -26377,6 +26377,876 @@
    },
    "review": "additions/unloadPolishModel.oneHour.json",
    "reviewSHA256": "9559389f18280b4d90d7f41e4261edf7336732904cc80ee77c7d923e95628c16"
+  },
+  "startWordLanguage.pl": {
+   "blocks": {
+    "ar": {
+     "title": "البولندية",
+     "words": [],
+     "phrases": [
+      "ما كلمة تفعيل الترقيم بالبولندية؟"
+     ]
+    },
+    "bg": {
+     "title": "Полски",
+     "words": [],
+     "phrases": [
+      "каква е командната дума за пунктуация на полски"
+     ]
+    },
+    "cs": {
+     "title": "Polština",
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "jak změnit úvodní slovo pro diktovanou interpunkci v polštině"
+     ]
+    },
+    "da": {
+     "title": "Polsk",
+     "words": [
+      "polsk startord",
+      "dyktuj"
+     ],
+     "phrases": [
+      "vis startordet til polsk tegnsætning"
+     ]
+    },
+    "de": {
+     "words": [
+      "Dyktuj"
+     ],
+     "phrases": [
+      "zeig mir das polnische Startwort für Satzzeichen",
+      "wie lautet das Startwort für Satzzeichen auf Polnisch"
+     ]
+    },
+    "el": {
+     "title": "Πολωνικά",
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "ποια λέξη λέω πριν από τις εντολές στίξης στα πολωνικά"
+     ]
+    },
+    "en": {
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "show the Polish start word for spoken punctuation"
+     ]
+    },
+    "es": {
+     "words": [
+      "dyktuj",
+      "activador polaco"
+     ],
+     "phrases": [
+      "ver la palabra que digo antes de los comandos de puntuación en polaco"
+     ]
+    },
+    "et": {
+     "title": "Poola",
+     "words": [
+      "poola algussõna",
+      "poolakeelne algussõna"
+     ],
+     "phrases": [
+      "muuda kirjavahemärkide poolakeelset algussõna"
+     ]
+    },
+    "fi": {
+     "title": "Puola",
+     "words": [
+      "puolan aloitussana",
+      "dyktuj"
+     ],
+     "phrases": [
+      "näytä puolan välimerkkien aloitussana"
+     ]
+    },
+    "fr": {
+     "words": [
+      "Dyktuj",
+      "déclencheur polonais"
+     ],
+     "phrases": [
+      "afficher le mot déclencheur de ponctuation pour le polonais"
+     ]
+    },
+    "hi": {
+     "title": "पोलिश",
+     "words": [
+      "पोलिश ट्रिगर",
+      "dyktuj"
+     ],
+     "phrases": [
+      "पोलिश में विराम चिह्न से पहले बोलने वाला शब्द कैसे बदलें"
+     ]
+    },
+    "hr": {
+     "title": "Poljski",
+     "words": [
+      "poljska početna riječ",
+      "Dyktuj"
+     ],
+     "phrases": [
+      "koja je poljska početna riječ za interpunkciju"
+     ]
+    },
+    "hu": {
+     "title": "Lengyel",
+     "words": [
+      "lengyel kezdőszó",
+      "Dyktuj"
+     ],
+     "phrases": [
+      "mi a lengyel írásjelparancsok kezdőszava",
+      "szeretném módosítani a lengyel írásjelparancsok kezdőszavát"
+     ]
+    },
+    "it": {
+     "title": "Polacco",
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "qual è la parola di attivazione della punteggiatura in polacco"
+     ]
+    },
+    "ja": {
+     "title": "ポーランド語",
+     "words": [
+      "ポーランド語の合図",
+      "Dyktuj"
+     ],
+     "phrases": [
+      "ポーランド語で句読点を入力するときの合図を変えたい"
+     ]
+    },
+    "ko": {
+     "title": "폴란드어",
+     "words": [
+      "폴란드어 시작 단어",
+      "Dyktuj"
+     ],
+     "phrases": [
+      "폴란드어 문장 부호 시작 단어 확인하기"
+     ]
+    },
+    "lt": {
+     "title": "Lenkų",
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "koks žodis sakomas prieš lenkišką skyrybos komandą",
+      "pakeisti žodį prieš lenkišką skyrybos komandą"
+     ]
+    },
+    "lv": {
+     "title": "Poļu",
+     "words": [
+      "poļu ievadvārds",
+      "dyktuj"
+     ],
+     "phrases": [
+      "kur atrast poļu pieturzīmju ievadvārdu"
+     ]
+    },
+    "mt": {
+     "title": "Pollakk",
+     "words": [],
+     "phrases": [
+      "kelma tal-bidu bil-Pollakk"
+     ]
+    },
+    "nl": {
+     "title": "Pools",
+     "words": [
+      "Dyktuj"
+     ],
+     "phrases": [
+      "wijzig het Poolse startwoord voor leestekens"
+     ]
+    },
+    "pl": {
+     "title": "Polski",
+     "words": [],
+     "phrases": [
+      "jak zmienić słowo „dyktuj” przy dyktowaniu interpunkcji po polsku"
+     ]
+    },
+    "pt": {
+     "title": "Polonês",
+     "words": [
+      "gatilho em polonês",
+      "Dyktuj"
+     ],
+     "phrases": [
+      "selecionar polonês para editar a palavra de ativação da pontuação"
+     ]
+    },
+    "ro": {
+     "title": "Poloneză",
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "care e cuvântul de activare pentru punctuație în poloneză"
+     ]
+    },
+    "ru": {
+     "title": "Польский",
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "как изменить слово перед знаками препинания для польского языка"
+     ]
+    },
+    "sk": {
+     "title": "Poľština",
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "úvodné slovo pre interpunkciu v poľštine"
+     ]
+    },
+    "sl": {
+     "title": "Poljščina",
+     "words": [
+      "Dyktuj",
+      "poljska sprožilna beseda"
+     ],
+     "phrases": [
+      "kje vidim poljsko sprožilno besedo za ločila"
+     ]
+    },
+    "sv": {
+     "title": "Polska",
+     "words": [
+      "polskt startord",
+      "dyktuj"
+     ],
+     "phrases": [
+      "visa det polska startordet för skiljetecken"
+     ]
+    },
+    "tr": {
+     "title": "Lehçe",
+     "words": [
+      "Lehçe başlangıç kelimesi"
+     ],
+     "phrases": [
+      "Lehçe noktalama komutlarından önce hangi kelimeyi söylemeliyim"
+     ]
+    },
+    "uk": {
+     "title": "Польська",
+     "words": [
+      "dyktuj"
+     ],
+     "phrases": [
+      "як змінити слово перед розділовими знаками для польської мови"
+     ]
+    },
+    "vi": {
+     "title": "Tiếng Ba Lan",
+     "words": [
+      "Dyktuj"
+     ],
+     "phrases": [
+      "đổi từ mở đầu lệnh dấu câu tiếng Ba Lan"
+     ]
+    },
+    "zh": {
+     "title": "波兰语",
+     "words": [
+      "波兰语标点触发词",
+      "波兰语标点前缀",
+      "Dyktuj"
+     ],
+     "phrases": [
+      "波兰语的标点触发词是什么",
+      "怎么修改波兰语的标点触发词"
+     ]
+    }
+   },
+   "review": "additions/startWordLanguage.pl.json",
+   "reviewSHA256": "b26247ff2e3ae3f849de05064123f1df520ffdb3aab53adb52b811cb37c7973b"
+  },
+  "startWordLanguage.ru": {
+   "blocks": {
+    "ar": {
+     "title": "الروسية",
+     "words": [
+      "Вставить"
+     ],
+     "phrases": [
+      "كلمة تفعيل الترقيم بالروسية"
+     ]
+    },
+    "bg": {
+     "title": "Руски",
+     "words": [],
+     "phrases": [
+      "каква дума да казвам преди команда за пунктуация на руски"
+     ]
+    },
+    "cs": {
+     "title": "Ruština",
+     "words": [],
+     "phrases": [
+      "jaké je úvodní slovo pro interpunkci v ruštině"
+     ]
+    },
+    "da": {
+     "title": "Russisk",
+     "words": [
+      "russisk startord"
+     ],
+     "phrases": [
+      "vis startordet til russiske tegnkommandoer"
+     ]
+    },
+    "de": {
+     "words": [
+      "Вставить"
+     ],
+     "phrases": [
+      "zeig mir das russische Startwort für Satzzeichen",
+      "Startwort auf Russisch"
+     ]
+    },
+    "el": {
+     "title": "Ρωσικά",
+     "words": [],
+     "phrases": [
+      "ποια λέξη λέω πριν από τις εντολές στίξης στα ρωσικά"
+     ]
+    },
+    "en": {
+     "words": [],
+     "phrases": [
+      "Russian start word for punctuation",
+      "what word do I say in Russian before a punctuation command"
+     ]
+    },
+    "es": {
+     "words": [],
+     "phrases": [
+      "palabra de inicio para la puntuación en ruso",
+      "qué palabra decir antes de un comando de puntuación en ruso"
+     ]
+    },
+    "et": {
+     "title": "Vene keel",
+     "words": [
+      "venekeelne algussõna"
+     ],
+     "phrases": [
+      "mis sõna öelda enne venekeelset kirjavahemärgikäsku"
+     ]
+    },
+    "fi": {
+     "title": "Venäjä",
+     "words": [
+      "venäjän aloitussana"
+     ],
+     "phrases": [
+      "mikä on venäjän välimerkkien aloitussana"
+     ]
+    },
+    "fr": {
+     "words": [
+      "déclencheur russe"
+     ],
+     "phrases": [
+      "quel mot dire avant une commande de ponctuation en russe",
+      "afficher le mot déclencheur de la ponctuation en russe"
+     ]
+    },
+    "hi": {
+     "title": "रूसी",
+     "words": [],
+     "phrases": [
+      "विराम चिह्न से पहले रूसी में कौन सा शब्द बोलें"
+     ]
+    },
+    "hr": {
+     "title": "Ruski",
+     "words": [],
+     "phrases": [
+      "koja je početna riječ za interpunkciju na ruskom"
+     ]
+    },
+    "hu": {
+     "title": "Orosz",
+     "words": [],
+     "phrases": [
+      "milyen szót mondjak oroszul az írásjel előtt"
+     ]
+    },
+    "it": {
+     "title": "Russo",
+     "words": [],
+     "phrases": [
+      "che parola dire in russo prima di un segno di punteggiatura"
+     ]
+    },
+    "ja": {
+     "title": "ロシア語",
+     "words": [],
+     "phrases": [
+      "句読点の合図の設定でロシア語を選ぶ"
+     ]
+    },
+    "ko": {
+     "title": "러시아어",
+     "words": [],
+     "phrases": [
+      "러시아어 문장 부호 시작 단어 확인하기"
+     ]
+    },
+    "lt": {
+     "title": "Rusų",
+     "words": [],
+     "phrases": [
+      "kokį žodį sakyti prieš rusišką skyrybos komandą"
+     ]
+    },
+    "lv": {
+     "title": "Krievu",
+     "words": [
+      "krievu ievadvārds"
+     ],
+     "phrases": [
+      "kāds vārds krieviski jāsaka pirms pieturzīmes"
+     ]
+    },
+    "mt": {
+     "title": "Russu",
+     "words": [],
+     "phrases": [
+      "liema kelma ngħid bir-Russu qabel sinjal tal-punteġġjatura"
+     ]
+    },
+    "nl": {
+     "title": "Russisch",
+     "words": [],
+     "phrases": [
+      "welk woord zeg ik in het Russisch vóór een leesteken"
+     ]
+    },
+    "pl": {
+     "title": "Rosyjski",
+     "words": [],
+     "phrases": [
+      "jakie słowo powiedzieć po rosyjsku przed znakiem interpunkcyjnym"
+     ]
+    },
+    "pt": {
+     "title": "Russo",
+     "words": [
+      "gatilho em russo",
+      "prefixo em russo"
+     ],
+     "phrases": [
+      "selecionar russo para ver a palavra de ativação da pontuação"
+     ]
+    },
+    "ro": {
+     "title": "Rusă",
+     "words": [],
+     "phrases": [
+      "ce cuvânt spun în rusă înainte de un semn de punctuație"
+     ]
+    },
+    "ru": {
+     "title": "Русский",
+     "words": [],
+     "phrases": [
+      "выбрать русский, чтобы посмотреть слово перед знаком препинания",
+      "стартовое слово на русском"
+     ]
+    },
+    "sk": {
+     "title": "Ruština",
+     "words": [],
+     "phrases": [
+      "aké je úvodné slovo pre interpunkciu v ruštine"
+     ]
+    },
+    "sl": {
+     "title": "Ruščina",
+     "words": [],
+     "phrases": [
+      "katero besedo rečem po rusko pred ločilom"
+     ]
+    },
+    "sv": {
+     "title": "Ryska",
+     "words": [],
+     "phrases": [
+      "vilket ord säger jag på ryska före ett skiljetecken"
+     ]
+    },
+    "tr": {
+     "title": "Rusça",
+     "words": [],
+     "phrases": [
+      "noktalama işaretinden önce Rusça hangi kelimeyi söylemeliyim"
+     ]
+    },
+    "uk": {
+     "title": "Російська",
+     "words": [],
+     "phrases": [
+      "яке слово казати російською перед розділовим знаком"
+     ]
+    },
+    "vi": {
+     "title": "Tiếng Nga",
+     "words": [],
+     "phrases": [
+      "chọn tiếng Nga để chỉnh từ mở đầu lệnh dấu câu"
+     ]
+    },
+    "zh": {
+     "title": "俄语",
+     "words": [],
+     "phrases": [
+      "俄语标点触发词是什么",
+      "怎么改俄语的标点触发词"
+     ]
+    }
+   },
+   "review": "additions/startWordLanguage.ru.json",
+   "reviewSHA256": "439110e8bc466c0b53882cb7484d8f5cf09a5e34fadfe84461ce4ea0168cc29b"
+  },
+  "startWordLanguage.pt": {
+   "blocks": {
+    "ar": {
+     "title": "البرتغالية",
+     "words": [
+      "بادئة الترقيم بالبرتغالية",
+      "Escreva"
+     ],
+     "phrases": [
+      "ما الكلمة اللي أقولها قبل أمر الترقيم بالبرتغالية؟"
+     ]
+    },
+    "bg": {
+     "title": "Португалски",
+     "words": [
+      "escreva"
+     ],
+     "phrases": [
+      "как да сменя командната дума за пунктуация на португалски"
+     ]
+    },
+    "cs": {
+     "title": "Portugalština",
+     "words": [
+      "escreva"
+     ],
+     "phrases": [
+      "kde najdu úvodní slovo pro interpunkci v portugalštině"
+     ]
+    },
+    "da": {
+     "title": "Portugisisk",
+     "words": [
+      "portugisisk startord"
+     ],
+     "phrases": [
+      "se startordet til portugisisk tegnsætning"
+     ]
+    },
+    "de": {
+     "words": [
+      "Escreva"
+     ],
+     "phrases": [
+      "zeig mir das portugiesische Startwort für Satzzeichen",
+      "ändere das portugiesische Startwort für Satzzeichen"
+     ]
+    },
+    "el": {
+     "title": "Πορτογαλικά",
+     "words": [
+      "Escreva",
+      "πορτογαλική στίξη"
+     ],
+     "phrases": [
+      "ποια λέξη λέω πριν από τα σημεία στίξης στα πορτογαλικά",
+      "να αλλάξω τη λέξη ενεργοποίησης στίξης στα πορτογαλικά"
+     ]
+    },
+    "en": {
+     "words": [
+      "Escreva"
+     ],
+     "phrases": [
+      "show the Portuguese start word for spoken punctuation",
+      "change the Portuguese start word for spoken punctuation"
+     ]
+    },
+    "es": {
+     "words": [
+      "prefijo de puntuación en portugués",
+      "escreva"
+     ],
+     "phrases": [
+      "cambiar la palabra que digo antes de un signo de puntuación en portugués"
+     ]
+    },
+    "et": {
+     "title": "Portugali",
+     "words": [
+      "portugalikeelne algussõna",
+      "escreva"
+     ],
+     "phrases": [
+      "kuidas muuta portugalikeelset kirjavahemärkide algussõna"
+     ]
+    },
+    "fi": {
+     "title": "Portugali",
+     "words": [
+      "portugalin aloitussana",
+      "escreva"
+     ],
+     "phrases": [
+      "näytä portugalin välimerkkien aloitussana"
+     ]
+    },
+    "fr": {
+     "words": [
+      "déclencheur portugais",
+      "préfixe portugais",
+      "Escreva"
+     ],
+     "phrases": [
+      "voir le mot à dire avant un signe de ponctuation en portugais",
+      "changer le mot déclencheur de la ponctuation en portugais"
+     ]
+    },
+    "hi": {
+     "title": "पुर्तगाली",
+     "words": [
+      "पुर्तगाली ट्रिगर",
+      "escreva"
+     ],
+     "phrases": [
+      "विराम चिह्न बोलने से पहले वाला पुर्तगाली शब्द कैसे बदलें"
+     ]
+    },
+    "hr": {
+     "title": "Portugalski",
+     "words": [
+      "portugalska početna riječ",
+      "escreva"
+     ],
+     "phrases": [
+      "koja je početna riječ za interpunkciju na portugalskom"
+     ]
+    },
+    "hu": {
+     "title": "Portugál",
+     "words": [
+      "portugál kezdőszó",
+      "escreva"
+     ],
+     "phrases": [
+      "szeretném átírni a portugál írásjelparancsok kezdőszavát"
+     ]
+    },
+    "it": {
+     "title": "Portoghese",
+     "words": [
+      "escreva",
+      "prefisso portoghese"
+     ],
+     "phrases": [
+      "qual è la parola di attivazione per la punteggiatura in portoghese"
+     ]
+    },
+    "ja": {
+     "title": "ポルトガル語",
+     "words": [
+      "ポルトガル語の合図",
+      "Escreva"
+     ],
+     "phrases": [
+      "ポルトガル語で句読点の前に言う合図を変えたい"
+     ]
+    },
+    "ko": {
+     "title": "포르투갈어",
+     "words": [
+      "포르투갈어 시작 단어",
+      "escreva"
+     ],
+     "phrases": [
+      "포르투갈어 문장 부호 명령 앞에 말하는 단어 바꾸기"
+     ]
+    },
+    "lt": {
+     "title": "Portugalų",
+     "words": [
+      "portugališkas pradžios žodis"
+     ],
+     "phrases": [
+      "kur rasti portugališkų skyrybos komandų pradžios žodį"
+     ]
+    },
+    "lv": {
+     "title": "Portugāļu",
+     "words": [
+      "portugāļu ievadvārds",
+      "escreva"
+     ],
+     "phrases": [
+      "kā mainīt vārdu, ko saku pirms pieturzīmju komandas portugāļu valodā"
+     ]
+    },
+    "mt": {
+     "title": "Portugiż",
+     "words": [
+      "Escreva"
+     ],
+     "phrases": [
+      "ibdel il-kelma tal-bidu għall-punteġġjatura bil-Portugiż"
+     ]
+    },
+    "nl": {
+     "title": "Portugees",
+     "words": [
+      "Portugees startwoord",
+      "Escreva"
+     ],
+     "phrases": [
+      "wat is het Portugese startwoord voor leestekens"
+     ]
+    },
+    "pl": {
+     "title": "Portugalski",
+     "words": [
+      "escreva",
+      "portugalskie słowo startowe"
+     ],
+     "phrases": [
+      "jak zmienić słowo, które mówię przed portugalską komendą interpunkcyjną"
+     ]
+    },
+    "pt": {
+     "title": "Português",
+     "words": [
+      "gatilho em português",
+      "prefixo em português",
+      "escreva"
+     ],
+     "phrases": [
+      "selecionar português para editar a palavra de ativação da pontuação"
+     ]
+    },
+    "ro": {
+     "title": "Portugheză",
+     "words": [
+      "punctuație în portugheză",
+      "escreva"
+     ],
+     "phrases": [
+      "ce cuvânt spun înainte de semnele de punctuație în portugheză"
+     ]
+    },
+    "ru": {
+     "title": "Португальский",
+     "words": [
+      "португальская пунктуация",
+      "escreva"
+     ],
+     "phrases": [
+      "какое слово говорить перед знаками препинания по-португальски"
+     ]
+    },
+    "sk": {
+     "title": "Portugalčina",
+     "words": [
+      "portugalské úvodné slovo",
+      "escreva"
+     ],
+     "phrases": [
+      "kde nájdem úvodné slovo pre interpunkciu v portugalčine"
+     ]
+    },
+    "sl": {
+     "title": "Portugalščina",
+     "words": [
+      "escreva",
+      "portugalska sprožilna beseda"
+     ],
+     "phrases": [
+      "kako spremenim portugalsko sprožilno besedo za ločila"
+     ]
+    },
+    "sv": {
+     "title": "Portugisiska",
+     "words": [
+      "portugisiskt startord"
+     ],
+     "phrases": [
+      "visa startordet för skiljetecken på portugisiska"
+     ]
+    },
+    "tr": {
+     "title": "Portekizce",
+     "words": [
+      "Portekizce noktalama",
+      "Escreva"
+     ],
+     "phrases": [
+      "Portekizce noktalama için başlangıç kelimesi ne"
+     ]
+    },
+    "uk": {
+     "title": "Португальська",
+     "words": [
+      "escreva"
+     ],
+     "phrases": [
+      "як змінити слово перед розділовим знаком для португальської мови"
+     ]
+    },
+    "vi": {
+     "title": "Tiếng Bồ Đào Nha",
+     "words": [
+      "escreva"
+     ],
+     "phrases": [
+      "chọn tiếng Bồ Đào Nha để chỉnh từ mở đầu lệnh dấu câu"
+     ]
+    },
+    "zh": {
+     "title": "葡萄牙语",
+     "words": [
+      "葡语标点触发词",
+      "葡萄牙语标点前缀"
+     ],
+     "phrases": [
+      "查看葡萄牙语的标点触发词",
+      "怎么修改葡萄牙语的标点触发词"
+     ]
+    }
+   },
+   "review": "additions/startWordLanguage.pt.json",
+   "reviewSHA256": "938164a6a7f3fae6e15992e7722801e95ca40a31cd8a9c030de79cd5d7eaaaa6"
   }
  }
 }

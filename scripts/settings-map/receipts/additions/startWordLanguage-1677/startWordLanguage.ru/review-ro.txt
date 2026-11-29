@@ -1,0 +1,8 @@
+{
+  "language": "ro",
+  "title": "rusă",
+  "words": [],
+  "phrases": [
+    "ce cuvânt spun în rusă înainte de un semn de punctuație"
+  ]
+}

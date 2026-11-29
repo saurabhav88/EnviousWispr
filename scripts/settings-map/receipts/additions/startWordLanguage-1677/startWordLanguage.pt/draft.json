@@ -1,0 +1,283 @@
+{
+ "id": "startWordLanguage.pt",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "الكلمة التي تسبق علامة الترقيم بالبرتغالية",
+   "words": [],
+   "phrases": [
+    "كيف أخلي كلمة البدء قبل علامات الترقيم بالبرتغالية"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "начална дума на португалски за пунктуация",
+   "words": [],
+   "phrases": [
+    "как да избера португалски за думата преди препинателен знак"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "úvodní slovo pro interpunkci v portugalštině",
+   "words": [],
+   "phrases": [
+    "jak nastavit portugalštinu pro slovo před čárkou"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "portugisisk startord til tegnsætning",
+   "words": [],
+   "phrases": [
+    "hvordan vælger jeg portugisisk til ordet før et tegn"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "Auslösewort für Satzzeichen"
+   ],
+   "phrases": [
+    "wie stellst du das Startwort für Satzzeichen auf Portugiesisch um"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "λέξη έναρξης για σημεία στίξης στα πορτογαλικά",
+   "words": [],
+   "phrases": [
+    "πώς βάζω πορτογαλικά για τη λέξη πριν από το κόμμα"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "punctuation trigger word",
+    "punctuation prefix"
+   ],
+   "phrases": [
+    "set the punctuation start word to Portuguese",
+    "use Portuguese for the word I say before a comma"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "palabra de activación"
+   ],
+   "phrases": [
+    "cómo pones en portugués la palabra que dices antes de un signo"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "portugalikeelne algussõna kirjavahemärkide jaoks",
+   "words": [],
+   "phrases": [
+    "kuidas määrata koma ette öeldava sõna keeleks portugali keel"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "portugalinkielinen aloitussana välimerkeille",
+   "words": [],
+   "phrases": [
+    "miten vaihdan ennen pilkkua sanottavan sanan portugaliksi"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "mot déclencheur"
+   ],
+   "phrases": [
+    "comment mettre en portugais le mot que vous dites avant un signe"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "विराम चिह्नों के लिए पुर्तगाली शुरुआती शब्द",
+   "words": [],
+   "phrases": [
+    "कॉमा से पहले बोलने वाला शब्द पुर्तगाली में कैसे सेट करें"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "početna riječ za interpunkciju na portugalskom",
+   "words": [],
+   "phrases": [
+    "kako prebaciti riječ prije zareza na portugalski"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "portugál kezdőszó az írásjelekhez",
+   "words": [],
+   "phrases": [
+    "hogyan állítom portugálra a vessző előtt kimondott szót"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "parola iniziale in portoghese per la punteggiatura",
+   "words": [
+    "parola di attivazione"
+   ],
+   "phrases": [
+    "come imposto il portoghese per la parola che dico prima della virgola"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "句読点の開始語（ポルトガル語）",
+   "words": [
+    "合図の言葉"
+   ],
+   "phrases": [
+    "句読点の前に言う言葉をポルトガル語にしたい"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "문장 부호 시작 단어 (포르투갈어)",
+   "words": [],
+   "phrases": [
+    "쉼표 앞에 말하는 단어를 포르투갈어로 바꾸기"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "portugališkas pradžios žodis skyrybos ženklams",
+   "words": [],
+   "phrases": [
+    "kaip nustatyti portugalų kalbą žodžiui, kurį sakau prieš kablelį"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "pieturzīmju sākuma vārds portugāļu valodā",
+   "words": [],
+   "phrases": [
+    "kā iestatīt portugāļu valodu vārdam, ko saku pirms komata"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "kelma tal-bidu bil-Portugiż għall-punteġġjatura",
+   "words": [],
+   "phrases": [
+    "kif nagħżel il-Portugiż għall-kelma li ngħid qabel virgola"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "Portugees startwoord voor leestekens",
+   "words": [],
+   "phrases": [
+    "hoe zet ik het woord dat ik vóór een komma zeg op Portugees"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "portugalskie słowo startowe dla znaków interpunkcyjnych",
+   "words": [
+    "słowo wyzwalające"
+   ],
+   "phrases": [
+    "jak ustawić portugalski dla słowa, które mówię przed przecinkiem"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "palavra de início em português para a pontuação",
+   "words": [
+    "palavra de ativação"
+   ],
+   "phrases": [
+    "como mudar para português a palavra que digo antes de uma vírgula"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "cuvânt de început în portugheză pentru semnele de punctuație",
+   "words": [],
+   "phrases": [
+    "cum setez portugheza pentru cuvântul pe care îl spun înainte de virgulă"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "начальное слово для знаков препинания на португальском",
+   "words": [
+    "слово-триггер"
+   ],
+   "phrases": [
+    "как переключить слово перед запятой на португальский"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "úvodné slovo pre interpunkciu v portugalčine",
+   "words": [],
+   "phrases": [
+    "ako nastaviť portugalčinu pre slovo, ktoré poviem pred čiarkou"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "začetna beseda za ločila v portugalščini",
+   "words": [],
+   "phrases": [
+    "kako preklopim besedo pred vejico na portugalščino"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "portugisiskt startord för skiljetecken",
+   "words": [],
+   "phrases": [
+    "hur ställer jag in ordet jag säger före ett kommatecken på portugisiska"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "noktalama için Portekizce başlangıç sözcüğü",
+   "words": [
+    "tetikleyici kelime"
+   ],
+   "phrases": [
+    "virgülden önce söylediğim kelimeyi nasıl Portekizce yaparım"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "початкове слово для розділових знаків португальською",
+   "words": [],
+   "phrases": [
+    "як змінити мову слова перед комою на португальську"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "từ mở đầu cho dấu câu bằng tiếng Bồ Đào Nha",
+   "words": [
+    "từ kích hoạt"
+   ],
+   "phrases": [
+    "đổi từ nói trước dấu phẩy sang tiếng Bồ Đào Nha"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "葡萄牙语标点触发词",
+   "words": [
+    "提示词"
+   ],
+   "phrases": [
+    "怎么把说逗号前的词改成葡萄牙语"
+   ]
+  }
+ ]
+}
