@@ -62,7 +62,8 @@ HEARTBEAT_EVERY = 15
 FORWARD = ("EW_NO_OUTPUT_LIMIT_SECS", "TEST_RUNNER_EW_REAL_BOUNDARY")
 # Set by the runner for this run; meaningful only on this Mac.
 # #5106: EW_TEST_RUN_ID and EW_REMOTE_RESULTS_FILE are this runner's own bookkeeping.
-INTERNAL = ("EW_HUNG_MARKER", "EW_RUNNER_PID", "EW_CARD_HOST", "EW_TEST_RUN_ID", "EW_REMOTE_RESULTS_FILE")
+INTERNAL = ("EW_HUNG_MARKER", "EW_RUNNER_PID", "EW_CARD_HOST", "EW_TEST_RUN_ID", "EW_REMOTE_RESULTS_FILE",
+            "EW_TEST_RUN_LOG")
 
 
 def env_blockers():
@@ -95,6 +96,17 @@ def fail(message):
     return SETUP_EXIT
 
 
+def note_results(tree, results):
+    """#5106: tell xcode-test.sh's test-run log the shipped tree and, once fetched, the results folder."""
+    path = os.environ.get("EW_REMOTE_RESULTS_FILE")
+    if not path:
+        return
+    try:
+        Path(path).write_text(json.dumps({"tree": tree, "results": str(results) if results else None}))
+    except OSError as error:
+        print(f"==> could not note the remote run for the test-run log: {error}", flush=True)
+
+
 def adopt_receipt(start, remote_receipt, host_name):
     """A passing full run: the receipt owner publishes the backup Mac's receipt here."""
     if not remote_receipt.exists():
@@ -103,7 +115,9 @@ def adopt_receipt(start, remote_receipt, host_name):
         return 0
     result = subprocess.run([sys.executable, str(ROOT / "scripts/lib/validation-receipt.py"), "adopt",
                              "--root", str(ROOT), "--start", start, "--from", str(remote_receipt),
-                             "--tested-on", host_name], capture_output=True, text=True)
+                             "--tested-on", host_name,
+                             "--retry-evidence", str(remote_receipt.parent / "lane/retry.json")],
+                            capture_output=True, text=True)
     if result.returncode == 0:
         print(f"==> validation receipt: issued from {host_name} ({result.stdout.strip()})", flush=True)
         return 0
@@ -131,6 +145,7 @@ def run(host_name, start, args):
         fingerprint = remote_ship.fingerprint(ROOT, tree)
     except (remote_ship.ShipError, OSError, ValueError, KeyError) as error:
         return fail(f"could not snapshot this checkout: {error}")
+    note_results(tree, None)
     run_id = uuid.uuid4().hex
     remote = Remote(host)
     run_dir = f"{remote.root}/runs/{run_id}"
@@ -186,11 +201,7 @@ def run(host_name, start, args):
             print(f"==> remote test exit was {code}, but its results could not be fetched", flush=True)
             return fail(f"results not fetched from {run_dir}/result")
         print(f"==> remote results: {local_results}", flush=True)
-        if os.environ.get("EW_REMOTE_RESULTS_FILE"):  # #5106: read by xcode-test.sh's test-run log
-            try:
-                Path(os.environ["EW_REMOTE_RESULTS_FILE"]).write_text(str(local_results))
-            except OSError as error:
-                print(f"==> could not name the results folder for the test-run log: {error}", flush=True)
+        note_results(tree, local_results)
         if full and code == 0:
             return adopt_receipt(start, local_results / "ew-validation-receipt.json", host["name"])
         return code

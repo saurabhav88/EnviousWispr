@@ -3,17 +3,19 @@
 
   test-run-log.py host-line --kind KIND            print the run-host line for this Mac
   test-run-log.py record --run-id ID --kind KIND --host HOST --started EPOCH --exit RC
-                         [--lane-dir DIR] [--receipt FILE]
+                         [--lane-dir DIR | --remote-file FILE] [--receipt FILE]
   test-run-log.py --self-test
 
 `record` appends one JSON object to
 ~/Library/Application Support/EnviousWispr-dev/test-runs.jsonl (outside every
 checkout; EW_TEST_RUN_LOG overrides the path) and drops lines older than 14 days,
-both under one flock. Unknown values are null. --lane-dir is the run's log folder
-(for a backup Mac run, the fetched copy): its run-host.txt holds the execution
-host's `==> run host:` line and its retry.json the accepted retry, if any.
---receipt is the validation receipt: its tree is recorded only when it was
-written during this run. Recording is advice only: every failure prints a warning and exits 0, so
+both under one flock. Unknown values are null. --lane-dir is a local run's log
+folder: its run-host.txt holds the execution host's `==> run host:` line and its
+retry.json the accepted retry, if any; files older than --started are ignored.
+--remote-file is what remote-lane.py noted for a backup Mac run: the shipped tree
+and, once fetched, the results folder whose lane/ copy is read the same way.
+--receipt is a local run's validation receipt: its tree is recorded only when it
+was written during this run. Recording is advice only: every failure prints a warning and exits 0, so
 it can never change a test run's result. Routing itself is not built: the
 follow-up issue compares these lines first.
 """
@@ -77,9 +79,17 @@ def number(text, kind):
         return None
 
 
-def execution_sample(lane_dir):
+def current(path, started):
+    """The file, when it exists and was written during this run."""
+    try:
+        return path if path.stat().st_mtime >= (started or 0) else None
+    except OSError:
+        return None
+
+
+def execution_sample(lane_dir, started=None):
     """(host, load1, ncpu) from the lane's run-host.txt, else Nones."""
-    if not lane_dir:
+    if not lane_dir or not current(Path(lane_dir) / "run-host.txt", started):
         return None, None, None
     try:
         lines = (Path(lane_dir) / "run-host.txt").read_text(errors="replace").splitlines()
@@ -115,7 +125,9 @@ def record(path, entry, now=None):
     return entry
 
 
-def flaky_count(lane_dir):
+def flaky_count(lane_dir, started=None):
+    if not lane_dir or not current(Path(lane_dir) / "retry.json", started):
+        return 0
     try:
         record = json.loads((Path(lane_dir) / "retry.json").read_text())
     except (OSError, ValueError, TypeError):
@@ -133,15 +145,31 @@ def receipt_tree(receipt, started):
     return tree if isinstance(tree, str) and len(tree) == 40 else None
 
 
+def remote_note(path):
+    try:
+        note = json.loads(Path(path).read_text())
+    except (OSError, ValueError, TypeError):
+        return None, None
+    if not isinstance(note, dict):
+        return None, None
+    tree = note.get("tree") if isinstance(note.get("tree"), str) and len(note["tree"]) == 40 else None
+    lane = str(Path(note["results"]) / "lane") if isinstance(note.get("results"), str) else None
+    return tree, lane
+
+
 def build_entry(opts, now=None):
     now = time.time() if now is None else now
-    host, load, ncpu = execution_sample(opts.lane_dir)
+    if opts.remote_file:
+        tree, lane = remote_note(opts.remote_file)
+    else:
+        tree, lane = receipt_tree(opts.receipt, opts.started), opts.lane_dir
+    host, load, ncpu = execution_sample(lane, opts.started)
     return {
-        "run_id": opts.run_id, "tree": receipt_tree(opts.receipt, opts.started), "kind": opts.kind,
+        "run_id": opts.run_id, "tree": tree, "kind": opts.kind,
         "host": opts.host, "execution_host": host, "load1": load, "ncpu": ncpu,
         "elapsed_seconds": round(now - opts.started, 1) if opts.started else None,
         "outcome": outcome(opts.exit), "exit": opts.exit,
-        "flaky_retried": flaky_count(opts.lane_dir) if opts.lane_dir else 0, "ended": round(now, 1),
+        "flaky_retried": flaky_count(lane, opts.started), "ended": round(now, 1),
     }
 
 
@@ -189,6 +217,30 @@ def self_test():
         if (entry["load1"], entry["execution_host"], entry["elapsed_seconds"], entry["outcome"], entry["tree"]) \
                 != (None, None, None, "setup error", None):
             failures.append(f"unknown fields not null: {entry}")
+        # A backup Mac run: the shipped tree, and the fetched lane's own files only.
+        results = base / "remote-results"
+        (results / "lane").mkdir(parents=True)
+        (results / "lane/run-host.txt").write_text("==> run host: enviousm1 load1=0.50 ncpu=8 kind=full\n")
+        note = base / "note.json"
+        note.write_text(json.dumps({"tree": "b" * 40, "results": str(results)}))
+        opts = parser.parse_args(["record", "--run-id", "r5", "--kind", "full", "--host", "enviousm1",
+                                  "--started", str(started), "--exit", "1", "--remote-file", str(note),
+                                  "--receipt", str(receipt)])
+        entry = build_entry(opts)
+        if (entry["tree"], entry["execution_host"], entry["load1"]) != ("b" * 40, "enviousm1", 0.5):
+            failures.append(f"remote note not used: {entry}")
+        note.write_text(json.dumps({"tree": "b" * 40, "results": None}))  # setup failed before the fetch
+        entry = build_entry(opts)
+        if (entry["tree"], entry["execution_host"]) != ("b" * 40, None):
+            failures.append(f"a remote setup failure borrowed a lane: {entry}")
+        old_lane = base / "old-lane"
+        old_lane.mkdir()
+        (old_lane / "run-host.txt").write_text("==> run host: old load1=9.00 ncpu=8 kind=full\n")
+        os.utime(old_lane / "run-host.txt", (started - 50, started - 50))
+        opts = parser.parse_args(["record", "--run-id", "r6", "--kind", "full", "--host", "local",
+                                  "--started", str(started), "--exit", "2", "--lane-dir", str(old_lane)])
+        if build_entry(opts)["execution_host"] is not None:
+            failures.append("an older run's host line was used")
         if not HOST_LINE.match(host_line("full")):
             failures.append(f"host line does not parse: {host_line('full')}")
         os.environ["EW_TEST_RUN_LOG"] = str(base / "blocked/test-runs.jsonl")
@@ -214,6 +266,7 @@ def parse_args_parser():
     rec.add_argument("--started", type=lambda text: float(text) if text else None, default=None)
     rec.add_argument("--exit", type=int, required=True)
     rec.add_argument("--lane-dir")
+    rec.add_argument("--remote-file")
     rec.add_argument("--receipt")
     return parser
 

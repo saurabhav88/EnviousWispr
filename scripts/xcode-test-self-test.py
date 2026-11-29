@@ -113,7 +113,7 @@ if os.environ.get('GROUP_RC'): sys.exit(int(os.environ['GROUP_RC']))
 Path(a.result_bundle).mkdir()
 Path(a.log).write_text('Test run with 2 tests passed.\\n')
 if os.environ.get('WRITE_RETRY'):  # #5106: the supervisor accepted one retried case
-    Path(a.log).with_name('retry.json').write_text('{"accepted": true, "cases": [{"node_identifier": "S/a()"}]}')
+    Path(a.log).with_name('retry.json').write_text('{"accepted": true, "cases": [{"bundle": "B", "node_identifier": "S/a()"}]}')
 ''')
         # #4507: the real no-output watchdog, and the real verdict owner for the
         # hung outcome only (the stub below delegates that one case to it).
@@ -419,11 +419,17 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         # #5106: the judge gets the record; the receipt and the run log name the retried case.
         result = self.run_runner('--grouped', execution=None, WRITE_RETRY='1')
         self.assertIn('verdict:Debug lane:required=unset:retry=' + str(self.root / 'logs/retry.json'), self.trace())
-        self.assertIn('FLAKY: passed only after one isolated retry: S/a()', result.stdout)
+        self.assertIn('FLAKY: passed only after one isolated retry: B/S/a()', result.stdout)
         data = self.receipt_data()
-        self.assertEqual((data.get('flaky_cases'), data.get('flaky_retried')), (['S/a()'], 1))
+        self.assertEqual((data.get('flaky_cases'), data.get('flaky_retried'), bool(data.get('flaky_run_id'))), (['B/S/a()'], 1, True))
         entry = json.loads((self.root / 'test-runs.jsonl').read_text().splitlines()[-1])
         self.assertEqual(entry['flaky_retried'], 1)
+
+    def test_an_inherited_retry_record_never_reaches_the_judge(self):
+        # #5106: only this run's supervisor may supply evidence.
+        self.run_runner('--grouped', execution=None, EW_LANE_RETRY_EVIDENCE=str(self.root / 'planted.json'))
+        self.assertNotIn(':retry=', self.trace())
+        self.assertNotIn('flaky_cases', self.receipt_data())
 
     def test_grouped_build_failure_never_launches_test_groups(self):
         self.run_runner('--grouped', execution=None, rc=65, BUILD_RC='65')

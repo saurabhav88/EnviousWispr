@@ -75,9 +75,32 @@ def _rows_passed(node: dict) -> bool:
     return True
 
 
-def _retry_problem(path: str, bad: list[tuple[str, object]]) -> str | None:
-    """None when retry.json accepts exactly these refused cases, else why not."""
+def _row_names(node: dict) -> list:
+    return sorted(str(child.get("name")) for child in node.get("children") or []
+                  if child.get("nodeType") == "Arguments")
+
+
+def _bundle_cases(node: object, out: list, bundle: str | None = None) -> None:
+    """(bundle name, Test Case node) pairs, so a case is named with its test bundle."""
+    if not isinstance(node, dict):
+        return
+    if node.get("nodeType") == "Unit test bundle":
+        bundle = node.get("name")
+    if node.get("nodeType") == "Test Case":
+        out.append((bundle, node))
+        return
+    for child in node.get("children") or []:
+        _bundle_cases(child, out, bundle)
+
+
+def _qualified(bundle, node) -> str:
+    return f"{bundle}/{node.get('nodeIdentifier') or node.get('name')}"
+
+
+def _retry_problem(path: str, refused: list) -> str | None:
+    """None when retry.json accepts exactly these refused (bundle, case) pairs, else why not."""
     import subprocess
+    from pathlib import Path
 
     try:
         with open(path, encoding="utf-8") as handle:
@@ -94,30 +117,36 @@ def _retry_problem(path: str, bad: list[tuple[str, object]]) -> str | None:
     cases = record.get("cases")
     if not isinstance(cases, list) or not cases or len(cases) > 2:
         return "the record names no cases, or more than two"
-    named = [case.get("node_identifier") for case in cases if isinstance(case, dict)]
+    named = [f"{c.get('bundle')}/{c.get('node_identifier')}" for c in cases if isinstance(c, dict)]
     if len(named) != len(cases) or len(set(named)) != len(named):
         return "the record's case names are missing or repeated"
-    if sorted(named) != sorted(identity for identity, _ in bad):
-        return f"the record names {sorted(named)}, but the refused cases are {sorted(i for i, _ in bad)}"
-    if any(result != "Failed" for _, result in bad) or any(c.get("result") != "Failed" for c in cases):
+    if sorted(named) != sorted(_qualified(b, n) for b, n in refused):
+        return f"the record names {sorted(named)}, but the refused cases are {sorted(_qualified(b, n) for b, n in refused)}"
+    if any(n.get("result") != "Failed" for _, n in refused) or any(c.get("result") != "Failed" for c in cases):
         return "a refused case is not an ordinary Failed result"
     bundle = record.get("retry_bundle")
-    if not isinstance(bundle, str) or not bundle:
-        return "the record names no retry bundle"
+    # The supervisor writes it at <log dir>/test-groups-*/retry.xcresult, beside this record.
+    if (not isinstance(bundle, str) or Path(bundle).name != "retry.xcresult"
+            or Path(bundle).resolve().parent.parent != Path(path).resolve().parent
+            or not Path(bundle).resolve().parent.name.startswith("test-groups-")):
+        return f"the retry bundle {bundle!r} is not this lane's"
     try:
         out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", bundle],
                              check=True, capture_output=True, text=True).stdout
-        retried: list[dict] = []
+        retried: list = []
         for root in json.loads(out).get("testNodes") or []:
-            _test_cases(root, retried)
+            _bundle_cases(root, retried)
     except Exception as exc:  # fail closed: an unread retry is no evidence
         return f"the retry bundle could not be read: {exc}"
-    names = sorted(str(case.get("nodeIdentifier") or case.get("name")) for case in retried)
+    names = sorted(_qualified(b, n) for b, n in retried)
     if names != sorted(named):
         return f"the retry bundle holds {names}, not exactly {sorted(named)}"
-    for case in retried:
+    original = {_qualified(b, n): n for b, n in refused}
+    for b, case in retried:
         if case.get("result") != "Passed" or not _rows_passed(case):
-            return f"{case.get('nodeIdentifier')} did not pass every row on its retry"
+            return f"{_qualified(b, case)} did not pass every row on its retry"
+        if _row_names(case) != _row_names(original[_qualified(b, case)]):
+            return f"{_qualified(b, case)} did not run every original parameter row again"
     return None
 
 
@@ -152,6 +181,11 @@ def main(argv: list[str]) -> int:
         print(f"ERROR: {label} result bundle contains ZERO test cases", file=sys.stderr)
         return 1
 
+    located: list = []
+    for root in roots:
+        _bundle_cases(root, located)
+    refused = [(b, n) for b, n in located if n.get("result") not in accepted]
+
     bad: list[tuple[str, object]] = []
     for case in cases:
         identity = case.get("nodeIdentifier") or case.get("name") or "<unnamed test>"
@@ -160,7 +194,7 @@ def main(argv: list[str]) -> int:
 
     evidence = os.environ.get("EW_LANE_RETRY_EVIDENCE", "")
     if bad and evidence:
-        problem = _retry_problem(evidence, bad)
+        problem = _retry_problem(evidence, refused)
         if problem is None:
             for identity, _ in bad:
                 print(f"==> {label}: FLAKY: {identity} failed, then passed on one isolated retry")

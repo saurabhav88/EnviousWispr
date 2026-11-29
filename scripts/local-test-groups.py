@@ -130,7 +130,7 @@ def failure_details(payload, accepted):
         if node.get("nodeType") == "Test Case":
             if node.get("result") not in accepted:
                 found[case_identity(node, target)] = {
-                    "node_identifier": node.get("nodeIdentifier") or node.get("name"),
+                    "bundle": target, "node_identifier": node.get("nodeIdentifier") or node.get("name"),
                     "result": node.get("result"), "messages": messages(node, [])}
             return
         for child in node.get("children") or []:
@@ -441,7 +441,18 @@ def enumerated_cases(products, scheme, selection, output):
     return found
 
 
-def attempt_retry(opts, root, groups, outcomes, group_dir, selected):
+# The line lib/xcode-test-run.sh prints for a failed group; xcodebuild exits 65 when
+# tests ran to their end and some failed. A signal, a crash of xcodebuild or a setup
+# failure exits otherwise, and such a group is never retried.
+GROUP_FAILURE_LINE = re.compile(r"^ERROR: Debug (\S+) group failed \(xcodebuild rc=(\d+), verdict rc=(\d+)\)$")
+
+
+def rows_signature(rows):
+    """The parameter rows a case ran, by kind and name (results ignored)."""
+    return sorted((row[0], row[1]) for row in rows if row[0] == "Arguments")
+
+
+def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled):
     """#5106: the one isolated retry. Returns the record also written to retry.json."""
     record = {"run_id": os.environ.get("EW_TEST_RUN_ID") or None, "cap": RETRY_CAP,
               "eligible": False, "reason": None, "completion": {}, "completion_proven": False,
@@ -461,6 +472,14 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected):
 
     if any(kind != "failed" for kind, _ in outcomes.values()):
         return finish("a group hung")
+    for name in outcomes:
+        try:
+            lines = (group_dir / (name + "-driver.log")).read_text(errors="replace").splitlines()
+        except OSError as error:
+            return finish(f"the {name} group's driver log is unreadable ({error})")
+        codes = [m.group(2) for m in map(GROUP_FAILURE_LINE.match, lines) if m and m.group(1) == name]
+        if codes != ["65"]:
+            return finish(f"the {name} group did not end with test failures alone (xcodebuild rc={codes or 'none'})")
     accepted = {"Passed", "Skipped", "Expected Failure"}
     failing, inventories = {}, {}
     try:
@@ -472,7 +491,7 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected):
             payload = json.loads(result.stdout)
             inventories[name] = inventory(payload)
             for identity, detail in failure_details(payload, accepted).items():
-                failing[identity] = dict(detail, group=name)
+                failing[identity] = dict(detail, group=name, rows=rows_signature(inventories[name][identity][1]))
     except Exception as error:
         return finish(f"a group result could not be read ({error})")
     if not failing or any(name not in {c["group"] for c in failing.values()} for name in outcomes):
@@ -508,10 +527,25 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected):
                str(root / "scripts/lib/xcode-test-run.sh"), opts.products, opts.scheme,
                str(prefix), "Debug retry", "", "-parallel-testing-enabled", "NO",
                *("-only-testing:" + identity for identity in sorted(failing))]
+    # Under the same no-output watchdog as every other step (a silent retry is a hang,
+    # exit 5), and stopped with its whole process group if this run is cancelled.
+    command = [sys.executable, str(root / "scripts/lib/output-watchdog.py"), "run", "--phase", "Debug retry",
+               "--", *command]
     print("==> retry: running " + ", ".join(sorted(failing)) + " once more, isolated", flush=True)
     with (group_dir / "retry-driver.log").open("wb") as handle:
-        rc = subprocess.run(command, cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=handle,
-                            stderr=subprocess.STDOUT).returncode
+        proc = subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=handle,
+                                stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            while proc.poll() is None:
+                if cancelled:
+                    raise InterruptedError(f"interrupted by signal {cancelled[0]}")
+                time.sleep(0.1)
+        finally:
+            if proc.poll() is None:
+                stop_children([proc])
+    rc = proc.returncode
+    if rc != 0:
+        record["retry_exit"] = rc
     try:
         retried = read_inventory(Path(record["retry_bundle"]))
     except Exception as error:
@@ -526,11 +560,16 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected):
     for case in record["cases"]:
         result, rows = retried.get(case["identity"], (None, ()))
         case["retry_result"] = result
-        case["retry_rows_passed"] = result == "Passed" and all_passed(rows)
+        # Every parameter row the original ran must run again and pass: a retry with
+        # fewer rows (or none) proves nothing about the row that failed.
+        case["retry_rows_passed"] = (result == "Passed" and all_passed(rows)
+                                     and rows_signature(rows) == case["rows"])
     if set(retried) != set(failing):
         return finish(f"the retry ran {sorted(set(retried) ^ set(failing))[:3]} beyond or short of the failed cases")
     if not all(case["retry_rows_passed"] for case in record["cases"]):
-        return finish("a retried case failed again")
+        return finish("a retried case failed again, or did not run every parameter row again")
+    if rc != 0:
+        return finish(f"the retry exited {rc}")
     for case in record["cases"]:
         print(f"==> FLAKY: {case['identity']} failed, then passed on one isolated retry "
               f"(first failure: {case['messages'][0]})", flush=True)
@@ -687,11 +726,11 @@ def run_groups(opts):
             hung = [detail for kind, detail in outcomes.values() if kind == "hung"]
             names = ", ".join(sorted(outcomes))
             if hung:
-                attempt_retry(opts, root, groups, outcomes, group_dir, selected)  # records why not
+                attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled)  # records why not
                 raise Hung(f"{names} did not all finish; first hang: {hung[0]}")
             if cancelled:
                 raise InterruptedError(f"interrupted by signal {cancelled[0]}")
-            if not attempt_retry(opts, root, groups, outcomes, group_dir, selected)["accepted"]:
+            if not attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled)["accepted"]:
                 raise RuntimeError(f"failed group(s): {names}")
             print("==> Debug groups: every failure passed on its retry; the original results are kept "
                   "and lib/lane-verdict.py judges them with retry.json", flush=True)

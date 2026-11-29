@@ -107,32 +107,35 @@ ew_hung_exit() {
 # Mac's child run records nothing; the dispatching run records it with the fetched lane.
 ew_record_run() {  # $1 = the exit status this run ends with
   [ -z "${EW_REMOTE_CHILD:-}" ] || return 0
-  local kind=filtered lane="${LOG_DIR:-}" args=()
+  local kind=filtered args=()
   [ "${FULL_VALIDATION:-0}" = 1 ] && kind=full
   [ "${CONFIGURATION:-}" = Release ] && kind=release
   if [ -n "${EW_REMOTE_RESULTS_FILE:-}" ]; then
-    lane=""
-    [ -s "$EW_REMOTE_RESULTS_FILE" ] && lane="$(cat "$EW_REMOTE_RESULTS_FILE")/lane"
-    rm -f "$EW_REMOTE_RESULTS_FILE"
+    args+=(--remote-file "$EW_REMOTE_RESULTS_FILE")
+  elif [ -n "${LOG_DIR:-}" ]; then
+    args+=(--lane-dir "$LOG_DIR")
   fi
-  [ -n "$lane" ] && args+=(--lane-dir "$lane")
   python3 "$PROJECT_ROOT/scripts/lib/test-run-log.py" record --run-id "${EW_TEST_RUN_ID:-unknown}" \
     --kind "$kind" --host "${SLOT_HOST:-none}" --started "${EW_TEST_RUN_STARTED:-}" --exit "$1" \
     --receipt "$PROJECT_ROOT/.derivedData/Test/ew-validation-receipt.json" ${args[@]+"${args[@]}"} || true
+  [ -z "${EW_REMOTE_RESULTS_FILE:-}" ] || rm -f "$EW_REMOTE_RESULTS_FILE" || true
 }
 ew_exit_trap() {
   local rc=$? hung=0
   ew_hung_exit || hung=$?
-  if [ "$hung" -ne 0 ]; then ew_record_run "$hung"; else ew_record_run "$rc"; fi
+  if [ "$hung" -ne 0 ]; then ew_record_run "$hung" || true; else ew_record_run "$rc" || true; fi
   ew_validation_cleanup
   ew_seed_on_exit
   [ -z "${EW_HUNG_MARKER:-}" ] || rm -f "$EW_HUNG_MARKER"
   [ "$hung" -eq 0 ] || exit "$hung"
 }
 # #5106: this run's id (retry.json must carry it) and start time (the test-run log).
-EW_TEST_RUN_ID="$(/usr/bin/uuidgen | tr '[:upper:]' '[:lower:]')"
+EW_TEST_RUN_ID="$(/usr/bin/uuidgen 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
+[ -n "$EW_TEST_RUN_ID" ] || EW_TEST_RUN_ID="run-$$-$(date +%s)"
 EW_TEST_RUN_STARTED="$(date +%s)"
 export EW_TEST_RUN_ID
+# Only this run's group supervisor may supply retry evidence to the Debug judge.
+unset EW_LANE_RETRY_EVIDENCE
 trap ew_exit_trap EXIT
 # bash exits on a signal WITHOUT running the EXIT trap, which would strand a
 # seed lock. Converting each signal into a normal exit makes EXIT run.
@@ -509,8 +512,9 @@ if [ "$SLOT_HOST" != "local" ]; then
   REMOTE_START=""
   [ -n "$START_IDENTITY" ] && [ -z "$NO_RECEIPT_REASON" ] && REMOTE_START="$START_IDENTITY"
   # #5106: remote-lane.py names the fetched results folder here, for the test-run log.
-  EW_REMOTE_RESULTS_FILE="$(mktemp "${TMPDIR:-/tmp}/ew-remote-results.XXXXXX")"
-  export EW_REMOTE_RESULTS_FILE
+  # Best effort: no file means no remote details in the log, never a failed dispatch.
+  EW_REMOTE_RESULTS_FILE="$(mktemp "${TMPDIR:-/tmp}/ew-remote-results.XXXXXX" 2>/dev/null || true)"
+  if [ -n "$EW_REMOTE_RESULTS_FILE" ]; then export EW_REMOTE_RESULTS_FILE; else unset EW_REMOTE_RESULTS_FILE; fi
   python3 "$PROJECT_ROOT/scripts/lib/remote-lane.py" run --host "$SLOT_HOST" --start "$REMOTE_START" \
     -- ${FORWARD_ARGS[@]+"${FORWARD_ARGS[@]}"} &
   REMOTE_PID=$!
@@ -841,13 +845,13 @@ fi
 FLAKY_FIELDS=()
 if [ -n "$DEBUG_RETRY_EVIDENCE" ]; then
   # #5106: a pass that needed a retry says so loudly, and its receipt names the cases.
-  FLAKY_CASES="$(python3 -c 'import json, sys; print(" ".join(c["node_identifier"] for c in json.load(open(sys.argv[1]))["cases"]))' "$DEBUG_RETRY_EVIDENCE")" || {
+  FLAKY_CASES="$(python3 -c 'import json, sys; print(" ".join(c["bundle"] + "/" + c["node_identifier"] for c in json.load(open(sys.argv[1]))["cases"]))' "$DEBUG_RETRY_EVIDENCE")" || {
     echo "ERROR: the accepted retry record cannot be read: $DEBUG_RETRY_EVIDENCE" >&2
     exit 1
   }
   echo "==> WARNING: FLAKY: passed only after one isolated retry: $FLAKY_CASES"
   echo "    File or update a flaky-test issue for each (testing-philosophy.md); the retry never fixes them."
-  FLAKY_FIELDS=(--field "flaky_cases=$FLAKY_CASES")
+  FLAKY_FIELDS=(--field "flaky_cases=$FLAKY_CASES" --field "flaky_run_id=$EW_TEST_RUN_ID")
 fi
 if [ "$CONFIGURATION" != "Debug" ]; then
   release_settings=(ENABLE_TESTABILITY=YES)

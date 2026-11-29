@@ -19,6 +19,11 @@ catalog's `en` value, else the key; a placeholder template is matched against
 the exported English to recover its indexed arguments, which fill the other
 language's template. Exit 0 current, 1 stale (prints the fix), 2 could not tell
 (an unreadable file, or a catalog form this port does not support).
+
+Known limit, shared with the whole-catalog digest it replaced: an interpolated
+argument comes from code (for example a model's display name), not the catalog,
+so it is taken from the export; a code-side rename is caught by the full run's
+SettingsMapExportSyncTests, not here.
 """
 
 import argparse

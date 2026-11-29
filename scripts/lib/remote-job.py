@@ -204,7 +204,8 @@ def package(checkout, run_dir, run_started):
     if receipt.exists() and receipt.stat().st_mtime >= run_started:
         shutil.copy2(receipt, result / "ew-validation-receipt.json")
     latest = Path(checkout) / "build/latest-lane"
-    if latest.exists():
+    # #5106: only this run's lane; an older lane would lend its host line and retry record.
+    if latest.exists() and getattr(latest.resolve().stat(), "st_birthtime", 0) >= run_started:
         shutil.copytree(latest.resolve(), result / "lane", ignore=shutil.ignore_patterns("*.xcresult"),
                         dirs_exist_ok=True)
 
