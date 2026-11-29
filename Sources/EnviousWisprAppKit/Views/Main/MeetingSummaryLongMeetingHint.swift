@@ -93,7 +93,7 @@ struct MeetingSummarySettingsLink: View {
   }
 
   static func highlightChoice(_ navigation: NavigationCoordinator) {
-    navigation.requestReveal(.meetingSummaryEngineChange)
+    navigation.requestExternalReveal(.meetingSummaryEngineChange)
   }
 
   var body: some View {

@@ -38765,7 +38765,7 @@
       }
     },
     "Not now" : {
-      "comment" : "Card after a dictation: closes the card and leaves the setup for later.\nEnviousMeet setup: skips a permission for now.\nEnviousMeet: decline this recording offer; a later microphone-use opportunity may ask again after the cooldown.\nMeeting summary limit card: closes the card and keeps the selected engine.",
+      "comment" : "Button label to dismiss a suggestion card for now.\nCard after a dictation: closes the card and leaves the setup for later.\nEnviousMeet setup: skips a permission for now.\nEnviousMeet: decline this recording offer; a later microphone-use opportunity may ask again after the cooldown.\nMeeting summary limit card: closes the card and keeps the selected engine.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40872,7 +40872,7 @@
       }
     },
     "Open Settings" : {
-      "comment" : "EnviousMeet setup: opens System Settings for a permission.\nPill button: opens the macOS microphone privacy settings.",
+      "comment" : "Button label to open Settings.\nEnviousMeet setup: opens System Settings for a permission.\nPill button: opens the macOS microphone privacy settings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -89485,6 +89485,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Collage sur bureau à distance"
+          }
+        }
+      }
+    },
+    "Copied for %@" : {
+      "comment" : "Remote desktop paste discovery card: title when EnviousWispr copied text for a recognized remote desktop or virtual machine app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ kopiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado para %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié pour %@"
+          }
+        }
+      }
+    },
+    "Copied for remote desktop" : {
+      "comment" : "Remote desktop paste discovery card: fallback title when the remote desktop app name is unavailable.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Remote-Desktop kopiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado para escritorio remoto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié pour le bureau à distance"
+          }
+        }
+      }
+    },
+    "Don't show again" : {
+      "comment" : "Remote desktop paste discovery card: button label to permanently mute the discovery card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No volver a mostrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus afficher"
+          }
+        }
+      }
+    },
+    "EnviousWispr copies instead of pasting in remote desktop apps by default. You can try experimental auto-paste in Settings." : {
+      "comment" : "Remote desktop paste discovery card: body explaining that copying is the default in remote desktop apps and auto-paste is available as an experimental option in Settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr kopiert in Remote-Desktop-Apps standardmäßig, statt einzufügen. Du kannst das experimentelle automatische Einfügen in den Einstellungen ausprobieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De forma predeterminada, EnviousWispr copia en lugar de pegar en apps de escritorio remoto. Puedes probar el pegado automático experimental en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par défaut, EnviousWispr copie au lieu de coller dans les apps de bureau à distance. Vous pouvez essayer le collage automatique expérimental dans Réglages."
           }
         }
       }

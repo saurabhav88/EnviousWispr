@@ -64,6 +64,8 @@ enum PillCatalogRequest: Equatable, Sendable {
   /// #3438: the AI polish setup card. A feature route with no pipeline intent, announced by the
   /// catalog directly (medium, like the Bluetooth card).
   case polishSetupCard(PolishSetupCardModel)
+  /// #5073: the remote desktop paste discovery card. Feature route, announced directly (medium).
+  case remoteDesktopDiscovery(RemoteDesktopDiscoveryCardModel)
   /// #3546 A3: the Parakeet Ultra upgrade pills. A feature route with no pipeline intent,
   /// announced by the catalog directly (medium).
   case parakeetUpgrade(ParakeetUpgradePillModel)
@@ -166,6 +168,9 @@ enum PillCatalog {
       return .medium(CorrectionLearnedPillCopy.saveError(error))
     }
     if case .polishSetupCard(let model) = request {
+      return .medium("\(model.announcement) \(OverlayCardMenu.menuHint)")
+    }
+    if case .remoteDesktopDiscovery(let model) = request {
       return .medium("\(model.announcement) \(OverlayCardMenu.menuHint)")
     }
     if case .meetingSummaryLimit(let provider) = request {
@@ -433,6 +438,12 @@ enum PillCatalog {
         id: id, content: .polishSetupCard(model), expiry: .untilReplaced,
         requestedWidth: .fixed(320))
 
+    case .remoteDesktopDiscovery(let model):
+      // #5073: same 320pt card chrome and lifetime as the AI polish setup card.
+      return PillDefinition(
+        id: id, content: .remoteDesktopDiscovery(model), expiry: .untilReplaced,
+        requestedWidth: .fixed(320))
+
     case .parakeetUpgrade(let model):
       // #3546 A3: the cold-start pill's shape (title and subtitle; #3912 wraps it at
       // `messageWidth` with a content height, where it was 300 x 56). Downloading
@@ -602,8 +613,8 @@ extension PillCatalogRequest {
     case .recoverySucceeded: return .recoverySucceeded
     case .bluetoothAwareness: return .bluetoothAwareness
     case .escapeRecovery(let transcriptID): return .escapeRecovery(transcriptID: transcriptID)
-    case .importStatus, .meetingSummaryLimit, .correctionLearned, .correctionLearnedSaveError, .polishSetupCard,
-      .parakeetUpgrade, .polishDownloadComplete:
+    case .importStatus, .meetingSummaryLimit, .correctionLearned, .correctionLearnedSaveError,
+      .polishSetupCard, .remoteDesktopDiscovery, .parakeetUpgrade, .polishDownloadComplete:
       return nil
     }
   }

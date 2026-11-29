@@ -39,6 +39,21 @@ struct OverlayCardMenuTests {
     #expect(
       bluetooth.choices.map(\.action) == [.acknowledgeBluetoothAwareness, .openBluetoothSettings],
       "the x is pointer-only; Got it gives the same visible result")
+
+    let remoteModel = RemoteDesktopDiscoveryCardModel(appName: "Citrix Viewer")
+    let remote = try #require(
+      OverlayCardMenu.make(from: Self.definition(.remoteDesktopDiscovery(remoteModel))))
+    #expect(remote.title == remoteModel.title)
+    #expect(
+      remote.choices == [
+        .init(
+          title: RemoteDesktopDiscoveryCopy.openSettingsLabel, action: .openRemoteDesktopSettings),
+        .init(
+          title: RemoteDesktopDiscoveryCopy.notNowLabel, action: .dismissRemoteDesktopDiscovery),
+        .init(
+          title: RemoteDesktopDiscoveryCopy.dontShowAgainLabel,
+          action: .dontShowRemoteDesktopDiscoveryAgain),
+      ])
   }
 
   @Test("a card with no primary button offers only its dismiss choice")
