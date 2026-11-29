@@ -141,11 +141,14 @@ struct CoreAudioReadTelemetryTests {
       (.dispose, "dispose"),
       (.cleanup, "cleanup"),
     ]
-    for (input, label) in labels {
-      #expect(
-        AudioUnitLaneReporting.releaseStep(input).rawValue == label,
-        "\(input.map { "\($0)" } ?? "nil") must be sent as \(label)")
+    // Through the real report path, so the emitted row is what is checked, not the lookup alone.
+    let sent = capture {
+      for (input, _) in labels {
+        AudioUnitLaneReporting.report(
+          name: "microphone_release", phase: .timedOut, limit: .seconds(5), after: nil, step: input)
+      }
     }
+    #expect(sent.map { $0.stringProps["release_step"] } == labels.map { Optional($0.1) })
     let table = labels.map { ($0.0, AudioUnitLaneReporting.releaseStep($0.0)) }
     #expect(
       table.compactMap { $0.1.rawValue }.count == Set(table.map { $0.1.rawValue }).count,
