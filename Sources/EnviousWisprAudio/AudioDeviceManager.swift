@@ -669,6 +669,22 @@ public final class AudioDeviceMonitor: Sendable {
       return state.registrationEpoch
     }
     guard epoch > 0 else { return 0 }
+    enqueueRegistration(epoch: epoch, replaceExisting: true)
+    return epoch
+  }
+
+  /// #4934: Retries ONLY missing selectors on system wake within the SAME `registrationEpoch`,
+  /// keeping already-working device listeners installed with zero removal gap.
+  package func retryMissingListeners() {
+    let epoch = state.withLock { state -> UInt64 in
+      guard !state.stopped, state.registrationEpoch > 0 else { return 0 }
+      return state.registrationEpoch
+    }
+    guard epoch > 0 else { return }
+    enqueueRegistration(epoch: epoch, replaceExisting: false)
+  }
+
+  private func enqueueRegistration(epoch: UInt64, replaceExisting: Bool) {
     let state = self.state
     let native = self.native
     let queue = self.listenerQueue
@@ -678,11 +694,10 @@ public final class AudioDeviceMonitor: Sendable {
     let onRegistered = self.onListenersRegistered
     queue.async {
       Self.reRegisterOnQueue(
-        epoch: epoch, attempt: 0, state: state, native: native, queue: queue,
-        retryDelays: retryDelays, scheduleRetry: scheduleRetry, callback: callback,
+        epoch: epoch, attempt: 0, replaceExisting: replaceExisting, state: state, native: native,
+        queue: queue, retryDelays: retryDelays, scheduleRetry: scheduleRetry, callback: callback,
         onRegistered: onRegistered)
     }
-    return epoch
   }
 
   /// Marks this monitor stopped, suppresses any further callbacks immediately, and removes all
@@ -712,6 +727,7 @@ public final class AudioDeviceMonitor: Sendable {
   private static func reRegisterOnQueue(
     epoch: UInt64,
     attempt: Int,
+    replaceExisting: Bool,
     state: OSAllocatedUnfairLock<ListenerState>,
     native: NativeListeners,
     queue: DispatchQueue,
@@ -720,13 +736,13 @@ public final class AudioDeviceMonitor: Sendable {
     callback: @escaping @Sendable () -> Void,
     onRegistered: (@Sendable (UInt64) -> Void)?
   ) {
-    // On a new registration epoch (`attempt == 0`), replace all prior listeners; on partial retries
-    // (`attempt > 0`) within the SAME epoch, preserve already-installed listeners and retry ONLY
-    // selectors that failed.
+    // On a new registration epoch (`replaceExisting && attempt == 0`), replace all prior listeners;
+    // on partial retries (`attempt > 0`) or wake recovery within the SAME epoch, preserve
+    // already-installed listeners and retry ONLY missing selectors.
     let plan = state.withLock {
       state -> (toRemove: [Registration], selectorsToAdd: [AudioObjectPropertySelector])? in
       guard !state.stopped, state.registrationEpoch == epoch else { return nil }
-      if attempt == 0 {
+      if replaceExisting && attempt == 0 {
         let previous = state.registrations
         state.registrations = []
         return (previous, observedSelectors)
@@ -785,9 +801,9 @@ public final class AudioDeviceMonitor: Sendable {
         scheduleRetry(delay) {
           queue.async {
             Self.reRegisterOnQueue(
-              epoch: epoch, attempt: attempt + 1, state: state, native: native, queue: queue,
-              retryDelays: retryDelays, scheduleRetry: scheduleRetry, callback: callback,
-              onRegistered: onRegistered)
+              epoch: epoch, attempt: attempt + 1, replaceExisting: false, state: state,
+              native: native, queue: queue, retryDelays: retryDelays, scheduleRetry: scheduleRetry,
+              callback: callback, onRegistered: onRegistered)
           }
         }
       }

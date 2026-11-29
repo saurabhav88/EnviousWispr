@@ -157,16 +157,13 @@ final class AudioDeviceList {
   }
 
   /// Marks cached routing facts `.stale` after system wake (retaining UI display continuity),
-  /// re-attempts off-main listener registration if a prior registration epoch failed, and
+  /// retries only missing off-main listeners within the current epoch if incomplete, and
   /// schedules a fresh snapshot read (#4934).
   func reconcileAfterSystemWake() {
     refreshGeneration &+= 1
     snapshotFreshness = latestSnapshot == nil ? .missing : .stale
     if completedRegistrationEpoch < requiredRegistrationEpoch, let monitor = deviceMonitor {
-      let epoch = monitor.reRegisterListeners()
-      if epoch > requiredRegistrationEpoch {
-        requiredRegistrationEpoch = epoch
-      }
+      monitor.retryMissingListeners()
     }
     requestRefresh()
   }

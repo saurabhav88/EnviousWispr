@@ -194,14 +194,18 @@ final class AudioSystemEventReporter {
 
   // MARK: - Observer registration
 
-  /// #4934: Re-attempts off-main CoreAudio listener registration on system wake when an earlier
-  /// launch or post-restart registration pass did not complete all selectors.
+  /// #4934: Retries ONLY missing CoreAudio listeners on system wake within the SAME
+  /// `registrationEpoch`, keeping already-working listeners (especially
+  /// `kAudioHardwarePropertyServiceRestarted`) and any queued `@MainActor` restart delivery intact.
   func reconcileAfterSystemWake() {
-    let incomplete = listenerState.withLock {
-      !$0.stopped && $0.completedRegistrationEpoch < $0.registrationEpoch
+    let epoch = listenerState.withLock { state -> UInt64 in
+      guard !state.stopped, state.completedRegistrationEpoch < state.registrationEpoch else {
+        return 0
+      }
+      return state.registrationEpoch
     }
-    guard incomplete else { return }
-    reRegisterCoreAudioListeners()
+    guard epoch > 0 else { return }
+    enqueueRegistration(epoch: epoch, replaceExisting: false)
   }
 
   private func reRegisterCoreAudioListeners() {
@@ -211,6 +215,10 @@ final class AudioSystemEventReporter {
       return state.registrationEpoch
     }
     guard epoch > 0 else { return }
+    enqueueRegistration(epoch: epoch, replaceExisting: true)
+  }
+
+  private func enqueueRegistration(epoch: UInt64, replaceExisting: Bool) {
     let state = self.listenerState
     let native = self.nativeListeners
     let queue = self.listenerQueue
@@ -238,14 +246,15 @@ final class AudioSystemEventReporter {
     }
     queue.async {
       Self.reRegisterOnQueue(
-        epoch: epoch, attempt: 0, state: state, native: native, queue: queue,
-        retryDelays: retryDelays, scheduleRetry: scheduleRetry, onSelector: onSelector)
+        epoch: epoch, attempt: 0, replaceExisting: replaceExisting, state: state, native: native,
+        queue: queue, retryDelays: retryDelays, scheduleRetry: scheduleRetry, onSelector: onSelector)
     }
   }
 
   private nonisolated static func reRegisterOnQueue(
     epoch: UInt64,
     attempt: Int,
+    replaceExisting: Bool,
     state: OSAllocatedUnfairLock<ListenerState>,
     native: NativeListeners,
     queue: DispatchQueue,
@@ -253,13 +262,14 @@ final class AudioSystemEventReporter {
     scheduleRetry: @escaping RetryScheduler,
     onSelector: @escaping @Sendable (AudioObjectPropertySelector) -> Void
   ) {
-    // On a new registration epoch (`attempt == 0`), remove all prior listeners and re-add the full
-    // set. On partial retries (`attempt > 0`) within the SAME epoch, keep already-working listeners
-    // (especially `kAudioHardwarePropertyServiceRestarted`) installed and retry ONLY missing ones.
+    // On a new registration epoch (`replaceExisting && attempt == 0`), remove all prior listeners
+    // and re-add the full set. On partial retries (`attempt > 0`) or wake recovery within the SAME
+    // epoch, keep already-working listeners (especially `kAudioHardwarePropertyServiceRestarted`)
+    // installed and retry ONLY missing selectors.
     let plan = state.withLock {
       state -> (toRemove: [Registration], selectorsToAdd: [AudioObjectPropertySelector])? in
       guard !state.stopped, state.registrationEpoch == epoch else { return nil }
-      if attempt == 0 {
+      if replaceExisting && attempt == 0 {
         let existing = state.registrations
         state.registrations = []
         return (existing, observedSelectors)
@@ -322,8 +332,9 @@ final class AudioSystemEventReporter {
         scheduleRetry(delay) {
           queue.async {
             Self.reRegisterOnQueue(
-              epoch: epoch, attempt: attempt + 1, state: state, native: native, queue: queue,
-              retryDelays: retryDelays, scheduleRetry: scheduleRetry, onSelector: onSelector)
+              epoch: epoch, attempt: attempt + 1, replaceExisting: false, state: state,
+              native: native, queue: queue, retryDelays: retryDelays, scheduleRetry: scheduleRetry,
+              onSelector: onSelector)
           }
         }
       }

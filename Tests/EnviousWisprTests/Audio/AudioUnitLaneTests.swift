@@ -542,35 +542,37 @@ struct AudioUnitLaneTests {
 
   @Test("an open whose deadline expires at grace entry withdraws with 0 native work and 0 leaked slots")
   func deadlineExpiredAtGraceEntryWithdrawsWithoutRunningWork() async {
-    let (timers, log, nowCalls) = (ManualTimers(), Log(), OSAllocatedUnfairLock(initialState: 0))
-    let lane = AudioUnitLane(
-      label: "test.lane.grace-expire", schedule: { timers.schedule($0, $1) },
-      now: {
-        let n = nowCalls.withLock { c -> Int in
-          c += 1
-          return c
-        }
-        return n >= 4 ? Self.base + .milliseconds(100) : Self.base
-      })
-    let (gate, entered) = (Gate(), Signal())
-    defer { gate.open() }
-    lane.retire {
-      entered.fire()
-      gate.block()
+    let (timers, log, clock) = (ManualTimers(), Log(), ManualClock())
+    let lane = makeLane(timers, log, clock: clock)
+    let (retireGate, readGate, retireEntered) = (Gate(), Gate(), Signal())
+    defer {
+      readGate.open()
+      retireGate.open()
     }
-    #expect(await entered.wait())
-    let expired = await lane.open(
-      "microphone_start", attempt: .init(id: 512), deadline: Self.base + .milliseconds(100),
-      { _ in
-        log.add("ran:expired_open")
-        return 1
-      }, disposeLate: { _, _ in })
-    guard case .timedOut = expired else {
-      Issue.record("expected .timedOut for open expired at grace entry, got \(expired)")
+    lane.retire {
+      retireEntered.fire()
+      retireGate.block()
+    }
+    #expect(await retireEntered.wait())
+    guard let blocker = await startBlockingRead(lane, "blocker", gate: readGate, log: log) else { return }
+    let open = Task {
+      await lane.open(
+        "microphone_start", attempt: .init(id: 512), deadline: clock.now + .milliseconds(100),
+        { _ in
+          log.add("ran:expired_open")
+          return 1
+        }, disposeLate: { _, _ in })
+    }
+    #expect(await timers.scheduled(.milliseconds(100)))
+    clock.advance(.milliseconds(100))
+    readGate.open()
+    _ = await blocker.value
+    guard case .timedOut = await open.value else {
+      Issue.record("expected .timedOut for open expired before grace entry")
       return
     }
     #expect(log.all.contains("ran:expired_open") == false && lane.usedUnitSlotCountForTesting == 0)
-    gate.open()
+    retireGate.open()
     await lane.drainForTesting()
   }
 

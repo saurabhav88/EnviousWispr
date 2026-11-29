@@ -308,6 +308,27 @@ struct KernelMicrophoneStartBudgetTests {
       await #expect(throws: CancellationError.self) {
         try await pttManager.preWarm(startDeadline: MicrophoneStartBudget.deadline(from: .now))
       }
+      let (wClock, wManager, wSource) = (FakeClock(), AudioCaptureManager(), LifecycleStubSource())
+      wManager.installSourceFactoryForTesting { _ in wSource }
+      let wEngine = FakeEngine(behavior: .slowLoad(ticksToReady: 2), clock: wClock)
+      wEngine.blockWarmUpFromCache = true
+      let wDone = AudioUnitLaneTests.Signal()
+      let wKernel = RecordingSessionKernel(
+        adapter: wEngine, audioCapture: wManager, vad: FakeVADSignalSource(),
+        currentTick: { 0 }, sleepTicks: { _ in }, processText: { raw, _ in raw },
+        store: { _, _, _ in }, deliver: { _, _ in .clipboardOnly },
+        engineMutationScope: .alwaysAllowedForTesting, sessionTerminalTelemetry: { _ in wDone.fire() })
+      let cacheTask = Task { try await wKernel.preWarm(microphoneStartBudget: .init(pressOrigin: .now)) }
+      await wEngine.waitForWarmUpFromCacheCount(1)
+      wManager.tearDownWarmEngineForSystemSleep()
+      wEngine.releaseWarmUpFromCacheBlocker()
+      await #expect(throws: CancellationError.self) { try await cacheTask.value }
+      wKernel.start(config: .testDefault(), microphoneStartBudget: .init(pressOrigin: .now))
+      await wClock.waitForRegistrations(1)
+      #expect(wEngine.warmUpCallCount == 1)
+      wManager.tearDownWarmEngineForSystemSleep()
+      wClock.advance(by: 2)
+      #expect(await wDone.wait() && wKernel.recordingOutcome == .cancelled && wSource.prepareCount == 0)
     }
   #endif
 }

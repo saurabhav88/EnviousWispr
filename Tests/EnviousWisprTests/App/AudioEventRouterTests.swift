@@ -320,10 +320,16 @@ struct AudioEventRouterTests {
       listenerQueue.sync {}
       #expect(restartCount == 1 && recorder.removedEntries().count == 3 && drainRetries() == 1)
       listenerQueue.sync {}
+      let restartHandled2 = AudioUnitLaneTests.Signal()
+      reporter.onServiceRestartedHandledForTesting = { if $0 { restartHandled2.fire() } }
+      let epoch2RestartBlock = try #require(
+        recorder.addedEntries().last { $0.selector == kAudioHardwarePropertyServiceRestarted }?.block)
       failDefaultInput.withLock { $0 = false }
+      listenerQueue.sync { epoch2RestartBlock(1, &address) }
       reporter.reconcileAfterSystemWake()
+      #expect(await restartHandled2.wait())
       listenerQueue.sync {}
-      #expect(recorder.addedEntries().last?.selector == kAudioHardwarePropertyServiceRestarted)
+      #expect(restartCount == 2 && recorder.addedEntries().last?.selector == kAudioHardwarePropertyServiceRestarted)
     }
   #endif
 

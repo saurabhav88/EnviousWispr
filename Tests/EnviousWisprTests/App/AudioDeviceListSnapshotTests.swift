@@ -613,8 +613,9 @@ struct AudioDeviceListSnapshotTests {
     failDefaultOutput.withLock { $0 = false }
     currentDevice.withLock { $0 = Self.device(3, "wake-recovered-mic") }
     list.reconcileAfterSystemWake()
-    #expect(await events.next("registered-3"))
+    #expect(await events.next("registered-2"))
     #expect(await events.next("reconciled", occurrence: 2))
     #expect(list.snapshotState.freshness == .current && list.availableInputDevices.map(\.uid) == ["wake-recovered-mic"])
+    #expect(removedSelectors.withLock { $0 }.count == 3)
   }
 }

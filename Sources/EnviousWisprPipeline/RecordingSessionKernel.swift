@@ -1595,6 +1595,9 @@ final class RecordingSessionKernel {
     // divergence). Parakeet's existing `:192` cancelIdleTimer() inside
     // beginSession stays as the deepest defense-in-depth.
     let cacheWarmStarted = monotonicNow()
+    // #4934: snapshot lifecycle generation BEFORE `warmUpFromCache()` so a sleep, lock, wake, or
+    // CoreAudio restart during cache warm-up cancels pre-warm before touching the microphone.
+    let preWarmLifecycleGeneration = audioCapture.audioLifecycleGeneration
     try? await adapter.warmUpFromCache()
     // PR-5 Rung 2B post-await reentrancy guard: the cache-warm await
     // suspends the MainActor. While suspended, `start(config:)` can mint a
@@ -1607,11 +1610,11 @@ final class RecordingSessionKernel {
       return
     }
     try Task.checkCancellation()
-    // #4934: check abandonment against the immutable press origin BEFORE excluding preflight
-    // or touching the microphone. An earlier preflight shift can push `budget.deadline` past
-    // `startsAbandonedAt`; exiting early here prevents opening the mic for an already-abandoned
-    // press (matching `AudioCaptureManager.requireNotAbandoned`'s `CancellationError`).
-    if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline) {
+    // #4934: check abandonment against the immutable press origin and audio lifecycle generation
+    // BEFORE excluding preflight or touching the microphone.
+    if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline)
+      || audioCapture.audioLifecycleGeneration != preWarmLifecycleGeneration
+    {
       throw CancellationError()
     }
     if excludeCacheWarmWait {
@@ -1739,6 +1742,11 @@ final class RecordingSessionKernel {
       return
     }
 
+    // #4934: snapshot lifecycle generation BEFORE cold model warm-up so sleep, lock, wake, or
+    // CoreAudio ServiceRestarted during warm-up, format stabilization, or adapter setup cancels
+    // silently without opening or reopening the microphone.
+    let startLifecycleGeneration = audioCapture.audioLifecycleGeneration
+
     // Warm-up (skipped if the adapter is already ready — the warm path).
     var coldWarmUpElapsed: Duration?
     if adapter.readiness != .ready {
@@ -1782,10 +1790,11 @@ final class RecordingSessionKernel {
       finishTerminal(.cancelled, sid: sid)
       return
     }
-    // #4934: reject an already-abandoned press against its immutable origin BEFORE shifting
-    // the budget or touching the microphone, so an earlier preflight shift can never make an
-    // abandoned press look newer than `startsAbandonedAt`.
-    if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline) {
+    // #4934: reject an already-abandoned or lifecycle-invalidated press BEFORE shifting the budget
+    // or touching the microphone.
+    if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline)
+      || audioCapture.audioLifecycleGeneration != startLifecycleGeneration
+    {
       finishTerminal(.cancelled, sid: sid)
       return
     }
@@ -1801,10 +1810,6 @@ final class RecordingSessionKernel {
     }
 
     // Capture start.
-    // #4934: snapshot lifecycle generation before touching the microphone so a sleep, lock, wake,
-    // or CoreAudio ServiceRestarted during format stabilization is recognized as lifecycle
-    // invalidation (`.cancelled`), never mistaken for a retryable format mismatch.
-    let startLifecycleGeneration = audioCapture.audioLifecycleGeneration
     do {
       try await audioCapture.startEnginePhase(startDeadline: microphoneStartBudget.deadline)
     } catch {
