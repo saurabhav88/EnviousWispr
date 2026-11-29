@@ -4492,13 +4492,17 @@ final class MeetingCoordinatorBox {
 enum TerminationAudioSequence {
   static func continuousDeadline(
     from dispatchDeadline: DispatchTime,
-    dispatchNow: DispatchTime = .now(),
-    continuousNow: ContinuousClock.Instant = .now
+    continuousNow: ContinuousClock.Instant? = nil,
+    dispatchNow: DispatchTime? = nil
   ) -> ContinuousClock.Instant {
+    // Sample `continuousNow` BEFORE `dispatchNow` so any scheduling pause between the two reads
+    // shrinks (never extends) the remaining budget handed to the retirement barrier.
+    let cNow = continuousNow ?? .now
+    let dNow = dispatchNow ?? .now()
     let endNs = dispatchDeadline.uptimeNanoseconds
-    let nowNs = dispatchNow.uptimeNanoseconds
+    let nowNs = dNow.uptimeNanoseconds
     let remainingNs = endNs > nowNs ? endNs - nowNs : 0
-    return continuousNow + .nanoseconds(Int64(min(remainingNs, UInt64(Int64.max))))
+    return cNow + .nanoseconds(Int64(min(remainingNs, UInt64(Int64.max))))
   }
 
   static func run(

@@ -201,15 +201,19 @@ struct AudioEventRouterTests {
     withExtendedLifetime(router) {}
   }
 
-  @Test("AudioSystemEventReporter serializes off-main Add/Remove, re-registers on ServiceRestarted, and suppresses callbacks after stop")
+  @Test("AudioSystemEventReporter serializes off-main Add/Remove, deduplicates stale epoch callbacks, delivers new epoch, and suppresses after stop")
   func reporterServiceRestartReRegistersOffMainAndSuppressesAfterStop() async throws {
     let listenerQueue = DispatchQueue(label: "test.audio-system-event-reporter.restart")
     let recorder = ReporterNativeRecorder()
     var (deviceEventCount, restartCount) = (0, 0)
-    let restartSignal = AudioUnitLaneTests.Signal()
+    let (restartSignal, deviceSignal) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
     let reporter = AudioSystemEventReporter(
       audioCapture: RouterTestAudioCapture(), asrManager: RouterTestASRManager(),
-      pipelineStateProvider: { .idle }, onAudioDeviceEvent: { deviceEventCount += 1 },
+      pipelineStateProvider: { .idle },
+      onAudioDeviceEvent: {
+        deviceEventCount += 1
+        deviceSignal.fire()
+      },
       onAudioServiceRestarted: {
         restartCount += 1
         restartSignal.fire()
@@ -227,8 +231,14 @@ struct AudioEventRouterTests {
     var address = AudioObjectPropertyAddress(
       mSelector: kAudioHardwarePropertyServiceRestarted,
       mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-    listenerQueue.async { restartBlock(1, &address) }
+    // Queue two deliveries from the same epoch before MainActor processes the first; the second
+    // must be dropped by the MainActor epoch guard after re-registration bumps the epoch.
+    listenerQueue.sync {
+      restartBlock(1, &address)
+      restartBlock(1, &address)
+    }
     #expect(await restartSignal.wait())
+    await Task { @MainActor in }.value
     listenerQueue.sync {}
     #expect(restartCount == 1 && deviceEventCount == 0)
     let removesAfterRestart = recorder.removedEntries()
@@ -236,6 +246,12 @@ struct AudioEventRouterTests {
     #expect(removesAfterRestart.count == 3 && removesAfterRestart.allSatisfy { $0.onMainThread == false })
     #expect(removesAfterRestart.map(\.blockID) == initialAdds.map(\.blockID) && addsAfterRestart.count == 6)
     let secondGeneration = Array(addsAfterRestart.suffix(3))
+    let newInputBlock = try #require(secondGeneration.first { $0.selector == kAudioHardwarePropertyDefaultInputDevice }?.block)
+    var inputAddr = AudioObjectPropertyAddress(
+      mSelector: kAudioHardwarePropertyDefaultInputDevice,
+      mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    listenerQueue.async { newInputBlock(1, &inputAddr) }
+    #expect(await deviceSignal.wait() && deviceEventCount == 1)
     reporter.stop()
     listenerQueue.sync {}
     let removesAfterStop = recorder.removedEntries()
@@ -244,7 +260,7 @@ struct AudioEventRouterTests {
     let postStopBlock = try #require(secondGeneration.first { $0.selector == kAudioHardwarePropertyServiceRestarted }?.block)
     listenerQueue.sync { postStopBlock(1, &address) }
     await Task { @MainActor in }.value
-    #expect(restartCount == 1 && deviceEventCount == 0)
+    #expect(restartCount == 1 && deviceEventCount == 1)
   }
 
   @Test("AudioSystemEventReporter post-Add stop check removes an in-flight listener immediately and checks status")

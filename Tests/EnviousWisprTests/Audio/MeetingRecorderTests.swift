@@ -423,6 +423,7 @@ struct MeetingRecorderTests {
     let r = try rig()
     let gate = Gate()
     r.microphones[0].openGate = gate
+    r.microphones[0].openError = CancellationError()
     defer { gate.open() }
     let start = Task { try await r.recorder.start() }
     #expect(await gate.waitUntilParked(), "the fake was never entered")
@@ -432,7 +433,7 @@ struct MeetingRecorderTests {
     await #expect(throws: MeetingRecorder.RecorderError.microphoneUnavailable("audio_service_restarted")) {
       _ = try await start.value
     }
-    #expect(r.microphones[0].stopCount == 1 && r.calls().isEmpty)
+    #expect(r.microphones[0].stopCount == 1 && r.calls().isEmpty && r.failures().isEmpty)
   }
 
   @Test("a stop while the microphone is opening ends the start and the late open is released")
@@ -720,6 +721,7 @@ struct MeetingRecorderTests {
     let r = try rig(microphones: 3, callSound: false)
     let reopenOpenGate = Gate()
     r.microphones[1].openGate = reopenOpenGate
+    r.microphones[1].openError = CancellationError()
     defer {
       r.reopenGate.open()
       reopenOpenGate.open()
@@ -737,7 +739,7 @@ struct MeetingRecorderTests {
     await supersededReopen?.value
     await r.recorder.reopenTaskForTesting?.value
     #expect(r.microphones[1].stopCount == 1 && r.microphones[2].openTargets == [nil])
-    #expect(r.recorder.microphoneSourceHealth.reopens == 1 && r.recorder.microphoneSourceHealth.reopenFailures == 0)
+    #expect(r.recorder.microphoneSourceHealth.reopens == 1 && r.recorder.microphoneSourceHealth.reopenFailures == 0 && r.failures().isEmpty)
     await r.recorder.stop()
   }
   #endif

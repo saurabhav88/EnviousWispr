@@ -594,11 +594,21 @@ public final class MeetingRecorder {
       source.onSamples = nil
       source.onInterrupted = nil
       source.onStalled = nil
-      // A stop or quit that landed during the open already stopped this microphone (#4601).
+      // A stop, quit, or service restart that landed during the open already stopped this
+      // microphone (#4601, #4934).
       if openingMicrophone === source { source.stopNow() }
-      if let reason = lostDuringStart, case RecorderError.stoppedDuringStart = error {
-        lostDuringStart = nil
-        throw RecorderError.microphoneUnavailable(reason)
+      // #4934: when a stop or service restart supersedes this open, the stopped HAL source's
+      // pending `prepare()` can throw `CancellationError`. Check generation and lifecycle
+      // regardless of the thrown error so initial start preserves `lostDuringStart` and obsolete
+      // reopens normalize to `.stoppedDuringStart` instead of firing stale failure callbacks.
+      let superseded =
+        self.generation != openGeneration || (lifecycle != .starting && lifecycle != .running)
+      if superseded {
+        if let reason = lostDuringStart {
+          lostDuringStart = nil
+          throw RecorderError.microphoneUnavailable(reason)
+        }
+        throw RecorderError.stoppedDuringStart
       }
       throw error
     }

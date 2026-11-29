@@ -179,15 +179,17 @@ final class AudioSystemEventReporter {
       switch selector {
       case kAudioHardwarePropertyDefaultInputDevice:
         Task { @MainActor [weak self] in
-          self?.emit(event: "coreAudio.defaultInputDevice.changed", context: [:])
+          self?.emit(
+            event: "coreAudio.defaultInputDevice.changed", context: [:], requiredEpoch: epoch)
         }
       case kAudioHardwarePropertyDefaultOutputDevice:
         Task { @MainActor [weak self] in
-          self?.emit(event: "coreAudio.defaultOutputDevice.changed", context: [:])
+          self?.emit(
+            event: "coreAudio.defaultOutputDevice.changed", context: [:], requiredEpoch: epoch)
         }
       case kAudioHardwarePropertyServiceRestarted:
         Task { @MainActor [weak self] in
-          self?.handleServiceRestarted()
+          self?.handleServiceRestarted(epoch: epoch)
         }
       default:
         break
@@ -296,8 +298,8 @@ final class AudioSystemEventReporter {
 
   // MARK: - Emission & restart handling
 
-  private func handleServiceRestarted() {
-    guard !listenerState.withLock({ $0.stopped }) else { return }
+  private func handleServiceRestarted(epoch: UInt64) {
+    guard listenerState.withLock({ !$0.stopped && $0.registrationEpoch == epoch }) else { return }
 
     let route = audioCapture.currentAudioRoute
     let backend = asrManager.activeBackendType.rawValue
@@ -320,8 +322,11 @@ final class AudioSystemEventReporter {
     onAudioServiceRestarted()
   }
 
-  private func emit(event: String, context: [String: String]) {
-    guard !listenerState.withLock({ $0.stopped }) else { return }
+  private func emit(event: String, context: [String: String], requiredEpoch: UInt64? = nil) {
+    let active = listenerState.withLock { state in
+      !state.stopped && (requiredEpoch.map { state.registrationEpoch == $0 } ?? true)
+    }
+    guard active else { return }
     onAudioDeviceEvent()
 
     // Snapshot collaborators on MainActor.
