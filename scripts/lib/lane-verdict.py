@@ -132,12 +132,18 @@ def _retry_problem(path: str, refused: list) -> str | None:
         return f"the retry bundle {bundle!r} is not this lane's"
     try:
         out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", bundle],
-                             check=True, capture_output=True, text=True).stdout
+                             check=True, capture_output=True, text=True, timeout=300).stdout
+        retry_payload = json.loads(out)
         retried: list = []
-        for root in json.loads(out).get("testNodes") or []:
+        for root in retry_payload.get("testNodes") or []:
             _bundle_cases(root, retried)
     except Exception as exc:  # fail closed: an unread retry is no evidence
         return f"the retry bundle could not be read: {exc}"
+    messages: list[str] = []
+    for root in retry_payload.get("testNodes") or []:
+        _failure_messages(root, messages)
+    if messages:
+        return f"the retry bundle reports {messages[0][:120]!r}"
     names = sorted(_qualified(b, n) for b, n in retried)
     if names != sorted(named):
         return f"the retry bundle holds {names}, not exactly {sorted(named)}"

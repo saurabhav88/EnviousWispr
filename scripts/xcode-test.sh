@@ -134,8 +134,9 @@ EW_TEST_RUN_ID="$(/usr/bin/uuidgen 2>/dev/null | tr '[:upper:]' '[:lower:]' || t
 [ -n "$EW_TEST_RUN_ID" ] || EW_TEST_RUN_ID="run-$$-$(date +%s)"
 EW_TEST_RUN_STARTED="$(date +%s)"
 export EW_TEST_RUN_ID
-# Only this run's group supervisor may supply retry evidence to the Debug judge.
-unset EW_LANE_RETRY_EVIDENCE
+# Only this run's group supervisor may supply retry evidence to the Debug judge, and only
+# this run's remote dispatch names (and later removes) a remote-results note.
+unset EW_LANE_RETRY_EVIDENCE EW_REMOTE_RESULTS_FILE
 trap ew_exit_trap EXIT
 # bash exits on a signal WITHOUT running the EXIT trap, which would strand a
 # seed lock. Converting each signal into a normal exit makes EXIT run.

@@ -70,29 +70,72 @@ def is_parameterized(identity):
     return "(" in function and ":" in function[function.index("("):]
 
 
-def unaccepted_messages(payload, accepted):
-    """Every failure message in a result outside an accepted case, run-level issues included."""
-    found = []
+def blocking_issues(payload, accepted):
+    """Why this result rules out an accepted retry, or None.
 
-    def walk(node, inside_accepted=False):
+    Every failure message anywhere is checked for a crash marker, whatever its case's
+    result; a refused case may carry assertion messages only; a message outside any
+    case (a run-level issue) is never covered by a retry; and a parameterized case
+    that ran but reports no rows makes the run's completeness unprovable."""
+    problems = []
+
+    def walk(node, case=None):
         if not isinstance(node, dict):
             return
         if node.get("nodeType") == "Test Case":
-            inside_accepted = node.get("result") in accepted
-        if node.get("nodeType") == "Failure Message" and not inside_accepted and node.get("name"):
-            found.append(str(node["name"]))
+            case = node
+        if node.get("nodeType") == "Failure Message" and node.get("name"):
+            text = str(node["name"])
+            if CRASH_MARKER.search(text):
+                problems.append(f"a crash or cancellation: {text[:120]!r}")
+            elif case is None:
+                problems.append(f"a run-level issue: {text[:120]!r}")
+            elif case.get("result") not in accepted and not ASSERTION_MESSAGE.match(text):
+                problems.append(f"a non-assertion failure: {text[:120]!r}")
+        if node is case and node.get("result") not in ("Skipped",) and node.get("nodeIdentifier") \
+                and is_parameterized(str(node["nodeIdentifier"])) \
+                and not any(c.get("nodeType") == "Arguments" for c in node.get("children") or []):
+            problems.append(f"a parameterized case with no rows: {node['nodeIdentifier']}")
         for child in node.get("children") or []:
-            walk(child, inside_accepted)
+            walk(child, case)
+
+    for root in payload.get("testNodes") or []:
+        walk(root)
+    return problems[0] if problems else None
+
+
+def unaccepted_in(payload):
+    """Every failure message anywhere in a result (a passing retry carries none)."""
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("nodeType") == "Failure Message":
+                found.append(node.get("name"))
+            for child in node.get("children") or []:
+                walk(child)
 
     for root in payload.get("testNodes") or []:
         walk(root)
     return found
 
 
+def read_payload(bundle, cancelled, timeout=ENUMERATE_SECONDS):
+    """`xcresulttool get test-results tests`, bounded and cancellable."""
+    out = Path(str(bundle) + ".tests.json")
+    with out.open("wb") as handle:
+        rc = run_cancellable(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", str(bundle)],
+                             cancelled, timeout, stdout=handle)
+    if rc != 0:
+        raise ValueError(f"xcresulttool exited {rc} for {bundle}")
+    return json.loads(out.read_text())
+
+
 def run_cancellable(command, cancelled, timeout, **kwargs):
     """subprocess.run that stops its own session at once when this run is cancelled."""
+    kwargs.setdefault("stdout", subprocess.DEVNULL)
     proc = subprocess.Popen(command, start_new_session=True, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+                            stderr=subprocess.DEVNULL, **kwargs)
     deadline = time.monotonic() + timeout
     try:
         while observed_exit(proc) is None:
@@ -543,17 +586,15 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, 
     failing, inventories = {}, {}
     try:
         for name, _, _ in groups:
-            bundle = group_dir / (name + ".xcresult")
-            result = subprocess.run(
-                ["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", str(bundle)],
-                check=True, capture_output=True, text=True)
-            payload = json.loads(result.stdout)
+            payload = read_payload(group_dir / (name + ".xcresult"), cancelled)
             inventories[name] = inventory(payload)
-            for message in unaccepted_messages(payload, accepted):
-                if not ASSERTION_MESSAGE.match(message) or CRASH_MARKER.search(message):
-                    return finish(f"the {name} group's result reports {message[:120]!r}")
+            problem = blocking_issues(payload, accepted)
+            if problem:
+                return finish(f"the {name} group's result reports {problem}")
             for identity, detail in failure_details(payload, accepted).items():
                 failing[identity] = dict(detail, group=name, rows=rows_signature(inventories[name][identity][1]))
+    except InterruptedError:
+        raise
     except Exception as error:
         return finish(f"a group result could not be read ({error})")
     if not failing or any(name not in {c["group"] for c in failing.values()} for name in outcomes):
@@ -628,7 +669,11 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, 
     if rc != 0:
         record["retry_exit"] = rc
     try:
-        retried = read_inventory(Path(record["retry_bundle"]))
+        retry_payload = read_payload(Path(record["retry_bundle"]), cancelled)
+        retried = inventory(retry_payload)
+        retry_text = (group_dir / "retry-driver.log").read_text(errors="replace")
+    except InterruptedError:
+        raise
     except Exception as error:
         return finish(f"the retry result could not be read (exit {rc}: {error})")
 
@@ -649,6 +694,10 @@ def attempt_retry(opts, root, groups, outcomes, group_dir, selected, cancelled, 
         return finish(f"the retry ran {sorted(set(retried) ^ set(failing))[:3]} beyond or short of the failed cases")
     if not all(case["retry_rows_passed"] for case in record["cases"]):
         return finish("a retried case failed again, or did not run every parameter row again")
+    retry_problem = blocking_issues(retry_payload, {"Passed"})
+    marker = CRASH_MARKER.search(retry_text)
+    if retry_problem or marker or any(m for m in unaccepted_in(retry_payload)):
+        return finish(f"the retry reports {retry_problem or (marker.group(0) if marker else 'a failure message')}")
     if rc != 0:
         return finish(f"the retry exited {rc}")
     if any(case["rows"] or is_parameterized(case["identity"]) for case in record["cases"]):

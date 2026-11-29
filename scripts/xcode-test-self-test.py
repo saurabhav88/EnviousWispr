@@ -431,6 +431,13 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         self.assertNotIn(':retry=', self.trace())
         self.assertNotIn('flaky_cases', self.receipt_data())
 
+    def test_an_inherited_remote_results_path_is_never_removed(self):
+        # #5106: the EXIT trap removes only a note this run created.
+        keep = self.root / 'not-ours.txt'
+        keep.write_text('keep')
+        self.run_runner('--grouped', execution=None, EW_REMOTE_RESULTS_FILE=str(keep))
+        self.assertEqual(keep.read_text(), 'keep')
+
     def test_grouped_build_failure_never_launches_test_groups(self):
         self.run_runner('--grouped', execution=None, rc=65, BUILD_RC='65')
         self.assertFalse(self.receipt.exists())

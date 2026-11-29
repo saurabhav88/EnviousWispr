@@ -104,7 +104,10 @@ for bundle, suite_names in groups:
         result = 'Failed' if failing else 'Passed'
         children = [] if ((name == 'retry' and os.environ.get('RETRY_DROP_ROWS')) or os.environ.get('NO_ROWS')) else [{'nodeType': 'Arguments', 'name': 'input: 1', 'result': result}]
         if failing: children.append({'nodeType': 'Failure Message', 'name': os.environ.get('FAIL_MESSAGE', 'Expectation failed: (a → 1) == (b → 2)')})
+        if os.environ.get('PASSED_CRASH') == name and not failing: children.append({'nodeType': 'Failure Message', 'name': 'Test crashed with signal trap.'})
+        if os.environ.get('RETRY_NOTE') and name == 'retry': children.append({'nodeType': 'Failure Message', 'name': os.environ['RETRY_NOTE']})
         cases.append({'nodeType': 'Test Case', 'name': 'a real case', 'nodeIdentifier': suite + '/' + FUNC, 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + identity, 'result': result, 'children': children})
+    if os.environ.get('ROWLESS_SIBLING') == name: cases.append({'nodeType': 'Test Case', 'name': 'rows', 'nodeIdentifier': 'Sib/rows(value:)', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + bundle + '/Sib/rows(value:)', 'result': 'Passed', 'children': []})
     if os.environ.get('BUNDLE_ISSUE') == name: cases.append({'nodeType': 'Failure Message', 'name': os.environ.get('BUNDLE_ISSUE_TEXT', 'Test crashed with signal trap.')})
     bundles.append({'nodeType': 'Unit test bundle', 'name': bundle, 'children': cases})
 if os.environ.get('DUPLICATE_IDENTITY') and name == 'source': bundles[0]['children'].append(dict(bundles[0]['children'][0]))
@@ -145,7 +148,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                         FIXTURE_ROOT=str(self.root), CI="")
         for key in ("HOLD_GROUP", "FAIL_GROUP", "FAIL_VERDICT", "MISSING_SUITE", "LEAK_SOURCE",
                     "FAIL_MERGE", "DROP_MERGED_CASE", "FAIL_SUITES", "FAIL_MESSAGE", "RETRY_RESULT",
-                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "NO_ROWS", "CASE_FUNCTION", "BUNDLE_ISSUE", "BUNDLE_ISSUE_TEXT", "PRINT_MARKER", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
+                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "NO_ROWS", "CASE_FUNCTION", "PASSED_CRASH", "RETRY_NOTE", "ROWLESS_SIBLING", "BUNDLE_ISSUE", "BUNDLE_ISSUE_TEXT", "PRINT_MARKER", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
                     "EXPECTED_GROUPS", "TEST_RUNNER_EW_WRITE_TEST_INVENTORY_BASELINE",
                     "TEST_RUNNER_EW_REAL_BOUNDARY", "EW_LOCAL_TEST_WORKERS"):
             self.env.pop(key, None)
@@ -379,7 +382,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
     def test_a_parameterized_function_with_no_reported_rows_is_diagnostic_only(self):
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
                         CASE_FUNCTION="caseOne(value:)")
-        self.assertIn("rows cannot be proven complete", self.retry_record()["reason"])
+        self.assertIn("no rows", self.retry_record()["reason"])
 
     def test_a_crash_marker_in_any_group_output_rules_out_a_retry(self):
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", PRINT_MARKER="source")
@@ -391,6 +394,25 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                         BUNDLE_ISSUE_TEXT="Something else went wrong")
         self.assertIn("result reports", self.retry_record()["reason"])
         self.assertFalse((self.root / "retry-args.json").exists())
+
+    def test_a_run_level_assertion_is_never_covered_by_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", BUNDLE_ISSUE="source",
+                        BUNDLE_ISSUE_TEXT="Issue recorded: outside any test")
+        self.assertIn("run-level issue", self.retry_record()["reason"])
+
+    def test_a_crash_under_a_passed_case_rules_out_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", PASSED_CRASH="source")
+        self.assertIn("crash or cancellation", self.retry_record()["reason"])
+
+    def test_a_rowless_parameterized_sibling_rules_out_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", ROWLESS_SIBLING="source",
+                        MISSING_SUITE="")
+        self.assertIn("parameterized case with no rows", self.retry_record()["reason"])
+
+    def test_a_retry_carrying_its_own_failure_message_is_refused(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
+                        RETRY_NOTE="Issue recorded: during the retry")
+        self.assertIn("the retry reports", self.retry_record()["reason"])
 
     def test_a_retry_that_drops_parameter_rows_is_refused(self):
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_DROP_ROWS="1")
