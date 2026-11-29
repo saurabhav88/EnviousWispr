@@ -10,7 +10,9 @@ import Foundation
 /// publication belongs to `MeetingCoordinator.compactAudio`; this type only chooses when and
 /// which meeting.
 ///
-/// - A meeting whose copy would save nothing is not tried again this session.
+/// - A meeting whose copy would save nothing is not tried again: the coordinator saves that
+///   verdict on the meeting (#4989), so it holds across launches until the meeting's transcript
+///   or segment lists change, which makes it a candidate again in the same session.
 /// - A meeting playing when its copy was ready, or one that changed meanwhile, is tried again
 ///   once the meeting list changes (a later pass), never in a tight loop.
 /// - A failed preparation or publication keeps the meeting's usable audio and is tried again at
@@ -32,7 +34,8 @@ final class MeetingAudioCompactionScheduler {
   private let compactor: any MeetingAudioCompacting
   private let deps: Dependencies
   private var task: Task<Void, Never>?
-  /// Meetings not tried again this session (no savings, or a failure).
+  /// Meetings not tried again this session (a failure, including a decline that could not be
+  /// saved).
   private var settled: Set<UUID> = []
   /// Meetings tried again only after the meeting list changes (deferred while playing, or
   /// changed under their claim).
@@ -108,7 +111,9 @@ final class MeetingAudioCompactionScheduler {
       case .committed:
         deps.log("meeting compaction committed")
       case .noSavings:
-        settled.insert(meetingID)
+        // The saved decline makes the meeting ineligible; not parked here, so a new transcript
+        // this session makes it a candidate again (#4989).
+        break
       case .failed:
         settled.insert(meetingID)
       case .blocked:

@@ -3472,7 +3472,8 @@ final class MeetingCoordinator {
     case committed
     /// The meeting was playing when the copy was ready: nothing published; try again later.
     case deferred
-    /// The copy would save no bytes: nothing to do for this meeting.
+    /// The copy would save no bytes; the decline is saved on the meeting (#4989), so it is not
+    /// tried again until its transcript or segment lists change.
     case noSavings
     /// The meeting changed, was claimed by other work or could not be claimed: nothing done.
     case stale
@@ -3486,13 +3487,18 @@ final class MeetingCoordinator {
   /// A meeting compaction may claim now: a ready meeting this build can write, keeping its audio,
   /// not compacted, owned by no other work (recording, a pass, a deletion, Delete audio, a close,
   /// an unsettled commit) and with no record write still on its way.
-  private func isCompactionEligible(_ meetingID: UUID) -> Bool {
+  /// `forDecline` is for saving a no-savings decline (#4989): it also admits a running Save audio
+  /// (the decline changes the record, never a file the export reads). A record write still on its
+  /// way still refuses: the decline is built on the live copy, so saving it then could make a
+  /// change that is about to fail (a rename) durable after all.
+  private func isCompactionEligible(_ meetingID: UUID, forDecline: Bool = false) -> Bool {
     guard launched, launchTask == nil, !quitting, let record = live[meetingID],
       record.isWritableByThisBuild, record.state == .ready, record.audioKept,
       !record.deletionRequested, record.compressedAudio == nil, committedAudio[meetingID] == nil,
+      !record.isCompactionDeclinedForCurrentAudio,
       !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
       !hasUnresolvedTranscriptReceipt(meetingID), unpublishedReceipts[meetingID] == nil,
-      !persistence.hasUnansweredWrites(meetingID), !isExportingAudio(meetingID)
+      !persistence.hasUnansweredWrites(meetingID), forDecline || !isExportingAudio(meetingID)
     else { return false }
     return true
   }
@@ -3635,8 +3641,8 @@ final class MeetingCoordinator {
         case .failed: return .failed
         }
       } catch MeetingAudioCompactor.PreparationError.noSavings {
-        self?.abandonAudioCompaction(ticket)
-        return .noSavings
+        guard let self else { return .stale }
+        return await self.recordCompactionDeclined(ticket)
       } catch is CancellationError {
         self?.abandonAudioCompaction(ticket)
         return .stale
@@ -3650,6 +3656,31 @@ final class MeetingCoordinator {
     let attempt = await work.value
     compactionWork[meetingID] = nil
     return attempt
+  }
+
+  /// #4989: saves that `ticket`'s meeting would save no bytes, so a relaunch does not encode it
+  /// again. Holds the claim until the save answers, and saves only while the claim, the full
+  /// eligibility and the claimed generation and segments still hold (a quit, deletion or new pass
+  /// meanwhile makes it `.stale`, and so does a record write still on its way, an accepted rare
+  /// extra encode). A running Save audio does not stop it (`isCompactionEligible(forDecline:)`). `.failed` when the save failed: logged without a user notice
+  /// (no user action failed), the scheduler parks the meeting for this session and the next
+  /// launch tries once more.
+  private func recordCompactionDeclined(_ ticket: MeetingAudioCompactionTicket) async
+    -> CompactionAttempt
+  {
+    let meetingID = ticket.meetingID
+    defer { abandonAudioCompaction(ticket) }
+    guard !Task.isCancelled, compactionClaims[meetingID] == ticket.claimID,
+      isCompactionEligible(meetingID, forDecline: true), var record = live[meetingID],
+      record.committedTranscriptGeneration == ticket.transcriptGeneration,
+      record.segments == ticket.sourceSegments
+    else { return .stale }
+    record.compactionDeclined = MeetingCompactionDecline(
+      transcriptGeneration: ticket.transcriptGeneration, segments: ticket.sourceSegments)
+    // Not `persist`: its follow-ups are for recording and deletion, which eligibility excludes.
+    let saved = await persistence.save(record, notifyFailure: false)
+    deps.log("meeting compaction skipped reason=no_savings saved=\(saved)")
+    return saved ? .noSavings : .failed
   }
 
   /// What one retirement of superseded originals did.

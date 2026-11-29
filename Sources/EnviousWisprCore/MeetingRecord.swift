@@ -240,6 +240,19 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
   /// meetings, or not yet compacted) means every segment is its recorder CAF file. Logical
   /// `segments` and `gaps` never change; `MeetingAudioSelection` picks the physical files.
   public private(set) var compressedAudio: MeetingCompressedInventory?
+  /// #4989: compaction found that a copy of this meeting's audio would save no bytes, for the
+  /// transcript generation and segment lists it records. Saved so a relaunch does not encode the
+  /// whole meeting again; a new transcript or other segment lists make it stale. Absent (older
+  /// meetings, or never declined) means compaction may try.
+  public var compactionDeclined: MeetingCompactionDecline?
+
+  /// #4989: true while `compactionDeclined` describes this record's current transcript and
+  /// segment lists, so compaction must not try again.
+  public var isCompactionDeclinedForCurrentAudio: Bool {
+    guard let compactionDeclined else { return false }
+    return compactionDeclined.transcriptGeneration == committedTranscriptGeneration
+      && compactionDeclined.segmentShape == MeetingCompactionDecline.shape(of: segments)
+  }
 
   /// #3147 PR4B: makes `inventory` the meeting's reader authority, raising the format so an older
   /// build never reads around it. Storage calls this on a freshly read record inside its write.
