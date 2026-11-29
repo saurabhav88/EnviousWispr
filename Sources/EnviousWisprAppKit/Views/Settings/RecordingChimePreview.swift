@@ -64,6 +64,10 @@ enum RecordingChimePreview {
       // "Off-by-default" is history: the default is now ON
       // (`SettingsDefaultValues.playRecordingSounds`); the accepted residual
       // race is unchanged.
+      //
+      // #4773: playback is now queued off-main, so these guards protect only the
+      // enqueue; `RecordingSoundCuePlayer` also drops a queued preview cue when a
+      // real recording starts before it plays (`noteRecordingEntered`).
       guard !Task.isCancelled, !isDictationActive() else { return }
       _ = play(pairing, .stop)
     }

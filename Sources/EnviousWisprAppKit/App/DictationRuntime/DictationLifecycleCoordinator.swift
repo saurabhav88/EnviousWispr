@@ -414,6 +414,10 @@ final class DictationLifecycleCoordinator {
   // MARK: - Per-pipeline state-change handling
 
   private func handleParakeet(newState: PipelineState) {
+    // #4773: first, before any other `.recording` work (status refresh, the
+    // other-audio hold's device reads), so a queued Settings preview chime
+    // cannot become ready and play into the live recording meanwhile.
+    if newState == .recording { recordingSoundCue.noteRecordingEntered() }
     onPipelineStateChange?(newState)
     // #1171 — every transition refreshes engine status; the terminal ones apply a
     // switch deferred while this recording was active (coordinator-owned).
@@ -423,7 +427,9 @@ final class DictationLifecycleCoordinator {
     // synchronously, so the stop cue renders at the restored level.
     otherAudioHold?.handle(
       newState, backend: .parakeet, mode: settings.otherAudioWhileDictating,
-      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0)
+      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0,
+      startCueSettled: settings.playRecordingSounds
+        ? recordingSoundCue.startCueSettled(for: .parakeet) : nil)
     // #1342: capture-overlap tradeoff documented on `RecordingSoundCue`.
     recordingSoundCue.handle(
       newState, backend: .parakeet,
@@ -500,13 +506,17 @@ final class DictationLifecycleCoordinator {
   /// shared (the previous WhisperKit-specific dispatcher only differed in
   /// matching `.complete` plus the now-extinct `.ready`).
   private func handleWhisper(newState: PipelineState) {
+    // #4773: see `handleParakeet` — drop queued preview chimes first.
+    if newState == .recording { recordingSoundCue.noteRecordingEntered() }
     onPipelineStateChange?(newState)
     // #1171 — see `handleParakeet`: refresh status + apply a deferred switch on terminal.
     onEngineRelevantStateChange()
     // #1413: see `handleParakeet` — hold before cue.
     otherAudioHold?.handle(
       newState, backend: .whisper, mode: settings.otherAudioWhileDictating,
-      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0)
+      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0,
+      startCueSettled: settings.playRecordingSounds
+        ? recordingSoundCue.startCueSettled(for: .whisper) : nil)
     recordingSoundCue.handle(
       newState, backend: .whisper,
       enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing)
