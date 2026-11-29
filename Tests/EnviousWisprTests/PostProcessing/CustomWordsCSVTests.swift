@@ -70,7 +70,7 @@ struct CustomWordsCSVTests {
     #expect(try parse("term,note\nEnvious Labs,my company\n").map(\.canonical) == ["Envious Labs"])
     #expect(try parse("note,term\nmy company,Envious Labs\n").map(\.canonical) == ["Envious Labs"])
     // A row that only looks like column names is data unless it repeats the header in place.
-    #expect(try parse("term,note\nWord,category\n").map(\.canonical) == ["Word"])
+    #expect(try parse("term,note\nWord,category\nTerm,Notes\n").map(\.canonical) == ["Word", "Term"])
   }
 
   @Test("our header: any order, unknown columns ignored, blank means no opinion")
@@ -96,7 +96,7 @@ struct CustomWordsCSVTests {
 
   @Test("Excel's semicolon CSV (comma-decimal regions) reads as columns, not whole lines")
   func semicolonSpreadsheet() throws {
-    let rows = try parse("\"\"\n\"word\";\"replacement\";\nclawed;Claude;\nAnand;;\n")
+    let rows = try parse("\"\"\n;;\n\"word\";\"replacement\";\nclawed;Claude;\nAnand;;\n")
     #expect(rows.map(\.canonical) == ["Claude", "Anand"] && aliases(rows[0]) == ["clawed"])
     #expect(try parse("word;strictness\nA;0,83\n")[0].minSimilarityOverride == .supplied(0.83))
   }
@@ -135,7 +135,7 @@ struct CustomWordsCSVTests {
     for _ in 0..<4 { values += values.flatMap { v in alphabet.map { v + String($0) } } }
     for value in Set(values)
     where !value.isEmpty && value == value.trimmingCharacters(in: .whitespaces) {
-      #expect(CustomWordsCSV.decodeList(CustomWordsCSV.encodeList([value, "b"])) == [value, "b"])
+      #expect((try? CustomWordsCSV.decodeList(CustomWordsCSV.encodeList([value, "b"]))) == [value, "b"])
     }
   }
 

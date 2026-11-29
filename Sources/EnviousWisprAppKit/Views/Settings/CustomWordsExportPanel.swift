@@ -154,7 +154,9 @@ enum CustomWordsExportPanel {
     let choice = FormatChoice(initial)
     if formats.count > 1 {
       let accessory = NSHostingView(
-        rootView: FormatAccessory(formats: formats, selection: initial) { format in
+        rootView: FormatAccessory(formats: formats, selection: initial) { [weak panel] format in
+          // Weak: the panel owns this view, so a strong capture would keep both alive.
+          guard let panel else { return }
           choice.format = format
           // Keep the typed name, swap only its extension and the allowed type.
           let base = (panel.nameFieldStringValue as NSString).deletingPathExtension

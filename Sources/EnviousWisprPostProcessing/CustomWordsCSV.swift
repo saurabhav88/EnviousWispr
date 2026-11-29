@@ -72,10 +72,11 @@ package enum CustomWordsCSV {
 
   /// Splits on unescaped `;`, undoes `\\` and `\;`, keeps any other `\x` as typed (a Windows
   /// path in a hand-made file), trims each piece and drops empty ones.
-  static func decodeList(_ cell: String) -> [String] {
+  static func decodeList(_ cell: String) throws -> [String] {
     var values: [String] = []
     var current = ""
     var iterator = cell.unicodeScalars.makeIterator()
+    let ceiling = CustomWordsImportLimits.maximumExportedStoredValues
     while let scalar = iterator.next() {
       if scalar == "\\" {
         guard let next = iterator.next() else {
@@ -91,6 +92,10 @@ package enum CustomWordsCSV {
       } else if scalar == ";" {
         values.append(current)
         current = ""
+        // One cell can never hold more spellings than a whole export may.
+        if values.count > ceiling {
+          throw ImportFileError.tooManyStoredValues(found: values.count, limit: ceiling)
+        }
       } else {
         current.unicodeScalars.append(scalar)
       }
@@ -207,6 +212,9 @@ package struct CSVWordsImportFileParser: ImportFileParser {
         inQuotes.toggle()
       } else if !inQuotes, scalar == "\n" || scalar == "\r" {
         if sawContent { break }
+        // A skipped line (`,,` or `;;`) is no evidence about the real first line.
+        sawComma = false
+        sawSemicolon = false
       } else if !inQuotes, scalar == "," {
         sawComma = true
       } else if !inQuotes, scalar == ";" {
@@ -284,23 +292,16 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       CustomWordsCSV.column(forHeader: cell) != nil || CustomWordsCSV.isNoteColumn(cell)
     }
 
-    /// A later row that names, in each of its non-blank cells, the same column the header
-    /// names at that position is the header again (two files joined into one). Read as data it
-    /// would store `replacement` as a word with `word` as its spelling, so it is refused with
-    /// its line. Compared with the actual header, so a word such as "Word" with a note such as
-    /// "category" under `term,note` stays data.
+    /// A later row of two or more cells that repeats the header's own text, cell for cell, is
+    /// the header again (two files joined into one). Read as data it would store `replacement`
+    /// as a word with `word` as its spelling, so it is refused with its line. Exact text, never
+    /// column-name matching, so entries such as `Word,category` or `Term,Notes` under
+    /// `term,note` stay data.
     private func refuseRepeatedHeader(_ cells: [String], line: Int) throws {
-      func name(_ cell: String) -> String? {
-        CustomWordsCSV.column(forHeader: cell)?.rawValue
-          ?? (CustomWordsCSV.isNoteColumn(cell) ? "note" : nil)
-      }
       let filled = cells.indices.filter { !cells[$0].isEmpty }
       let repeats =
         filled.count >= 2
-        && filled.allSatisfy {
-          $0 < headerCells.count && name(cells[$0]) != nil
-            && name(cells[$0]) == name(headerCells[$0])
-        }
+        && filled.allSatisfy { $0 < headerCells.count && cells[$0] == headerCells[$0] }
       if repeats { throw ImportFileError.csvRepeatedHeader(line: line) }
     }
 
@@ -364,11 +365,11 @@ package struct CSVWordsImportFileParser: ImportFileParser {
       // Wispr Flow (`SmartImportSQLiteReader.word(canonical:alias:)`).
       let replacement = cell(.replacement)
       let canonical = replacement.isEmpty ? word : replacement
-      let hardSwap = replacement.isEmpty ? CustomWordsCSV.decodeList(cell(.aliases)) : [word]
+      let hardSwap = replacement.isEmpty ? try CustomWordsCSV.decodeList(cell(.aliases)) : [word]
       // Exact duplicates only. Case variants stay, exactly as the JSON door passes them, and
       // persistence then marks every spelling whose key (trim, lowercase) is Self-Learning.
       var learnedSeen = Set<String>()
-      let selfLearning = CustomWordsCSV.decodeList(cell(.selfLearning))
+      let selfLearning = try CustomWordsCSV.decodeList(cell(.selfLearning))
         .filter { learnedSeen.insert($0).inserted }
       var seen = Set<String>()
       let spellings = (hardSwap + selfLearning).filter { seen.insert($0).inserted }
