@@ -708,6 +708,7 @@ public final class AudioDeviceMonitor: Sendable {
       }
     }
 
+    var allRegistered = true
     for selector in observedSelectors {
       let stillCurrent = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
       guard stillCurrent else { return }
@@ -717,6 +718,7 @@ public final class AudioDeviceMonitor: Sendable {
       }
       let status = native.add(selector, queue, block)
       if status != noErr {
+        allRegistered = false
         logger.warning("AudioDeviceMonitor add listener selector=\(selector) status=\(status)")
         continue
       }
@@ -737,6 +739,7 @@ public final class AudioDeviceMonitor: Sendable {
       }
     }
 
+    guard allRegistered else { return }
     let notify = state.withLock { !$0.stopped && $0.registrationEpoch == epoch }
     if notify {
       onRegistered?(epoch)
