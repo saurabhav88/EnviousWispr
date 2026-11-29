@@ -409,8 +409,8 @@ package enum SpokenPunctuationRules {
     .init(command: .colon, spokenForms: ["dwukropek"], replacement: ":"),
     .init(command: .semicolon, spokenForms: ["średnik"], replacement: ";"),
     .init(command: .comma, spokenForms: ["przecinek"], replacement: ","),
-    // "kropkę" AUTHORED (accusative).
-    .init(command: .period, spokenForms: ["kropka", "kropkę"], replacement: "."),
+    // "kropkę" AUTHORED (accusative); first, so the Settings example reads "Dyktuj kropkę".
+    .init(command: .period, spokenForms: ["kropkę", "kropka"], replacement: "."),
     .init(command: .openParenthesis, spokenForms: ["otwórz nawias"], replacement: "("),
     .init(command: .closeParenthesis, spokenForms: ["zamknij nawias"], replacement: ")"),
     // The "podwójny" forms are the iPhone page's.

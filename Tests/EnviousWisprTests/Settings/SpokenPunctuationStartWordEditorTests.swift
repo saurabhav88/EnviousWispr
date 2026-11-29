@@ -104,10 +104,10 @@ struct SpokenPunctuationStartWordEditorTests {
       "en": "", "de": "Diktiere", "fr": "Place", "es": "Añade", "it": "Metti", "pl": "Dyktuj",
       "ru": "Вставить", "pt": "Escreva",
     ]
-    // Literal examples, not read from the tables: Russian must say "точку" after the verb.
+    // Literal examples, not read from the tables: after the verb, "kropkę" and "точку".
     let examples = [
       "en": "period", "de": "Diktiere Punkt", "fr": "Place point", "es": "Añade punto",
-      "it": "Metti punto", "pl": "Dyktuj kropka", "ru": "Вставить точку",
+      "it": "Metti punto", "pl": "Dyktuj kropkę", "ru": "Вставить точку",
       "pt": "Escreva ponto final",
     ]
     for code in SpokenPunctuationStartWordEditor.languages {

@@ -258,8 +258,8 @@ Say the start word, then the command, in the language you dictate in. These tabl
 
 | Say this | You get |
 |---|---|
-| Dyktuj kropka | . |
 | Dyktuj kropkę | . |
+| Dyktuj kropka | . |
 | Dyktuj przecinek | , |
 | Dyktuj znak zapytania | ? |
 | Dyktuj wykrzyknik | ! |
