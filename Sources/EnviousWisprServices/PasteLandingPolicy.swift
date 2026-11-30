@@ -77,7 +77,8 @@ package enum PasteLandingPolicy {
     Exclusion(bundleID: "com.stablyai.orca"),
     // #3863, same run: Antigravity IDE (a VS Code fork) landed in both its terminal (`absent`,
     // late `found` at 1825 ms) and its editor (`absent`, `completed_no_hit`, value "\n"), so it
-    // follows VS Code. The separate Antigravity agent app read `found` and is not listed.
+    // follows VS Code. The separate Antigravity agent app read `found` and is not listed; it later
+    // showed false misses and has the #3305 marker witness instead (`markerWitnessApps`).
     Exclusion(bundleID: "com.google.antigravity-ide"),
     // #3947, PostHog production 2026-10-31 (30 days): 841 takes into Meta's desktop app, 0 `found`
     // (786 `absent` with `late_check=completed_no_hit`, 37 censored, 18 inconclusive or unreadable),
@@ -88,6 +89,20 @@ package enum PasteLandingPolicy {
     // cmux is deliberately NOT listed (#3863): on the key route its reader reads the prompt.
     // Fleet: 40 found / 0 absent on 2.5.4-2.5.5 (every absent was 2.5.2-2.5.3); live 2026-10-24,
     // 9 valid takes of the founder's own saved dictations: 7 found, 2 cannot_read, 0 absent.
+  ]
+
+  /// Apps whose primary accessibility value can hide pasted text that their text markers expose
+  /// (#3305). For these, `PasteMarkerWitness` may let a valid marker count increase in the original
+  /// field turn a potential miss into a landed paste for the clipboard only. A paste with no valid
+  /// positive keeps today's recovery. The landing decision and telemetry are unchanged, so a
+  /// rescued take reads `absent` with `late_check=completed_no_hit` and no retained row.
+  package static let markerWitnessApps: Set<String> = [
+    // #3305, live 2026-11-30, Antigravity 2.36.0, EnviousWispr Local 2.6.2: held drafts inserted
+    // 4/4 while the primary found 1/4 and showed "Copied" 3/4; its AXValue read a single newline.
+    // The text-marker read found the text on all 8 measured landed takes and none of 3 blocked
+    // ones; the #5128 developer build saw a held draft at 30 ms while the primary said `absent`.
+    // This is the agent app, separate from the excluded `com.google.antigravity-ide`.
+    "com.google.antigravity"
   ]
 
   /// May this paste's miss keep the dictation on the clipboard and show the clipboard pill?

@@ -703,13 +703,29 @@ internal final class PasteCascadeExecutor {
     request: PasteDeliveryRequest, tier1BoundTheTarget: Bool
   ) -> PasteArrivalCapture? {
     PasteArrivalCapture.prepare(
-      .init(
-        tier: tier, pid: app.processIdentifier, takeID: request.takeID,
-        bundleID: app.bundleIdentifier, payload: payloadText,
-        origin: request.origin.reportedValue),
+      Self.arrivalContext(
+        tier: tier, pid: app.processIdentifier, bundleID: app.bundleIdentifier,
+        payload: payloadText, request: request),
       capturedTarget: request.targetElement,
       restoringCapturedTimeoutTo: tier1BoundTheTarget ? PasteService.axMessagingTimeoutSeconds : 0,
       ax: landingAX, scheduler: landingScheduler, patience: revealPatience)
+  }
+
+  /// The observation context for one attempted key-paste route, including whether its clipboard
+  /// cleanup will judge the landing (#3305). `landingCheck(for:request:)` reads that same stored
+  /// value, so the session and the cleanup can never disagree about eligibility.
+  static func arrivalContext(
+    tier: PasteTier, pid: pid_t, bundleID: String?, payload: String,
+    request: PasteDeliveryRequest
+  ) -> PasteArrivalCapture.Context {
+    // #3304: a session protected by its recorded window never retains, so a paste it dispatched
+    // can never be followed by the Copied notice; observation still runs.
+    let eligible =
+      request.recordedWindow == nil
+      && PasteLandingPolicy.routeMayRetain(bundleID: bundleID, tier: tier)
+    return .init(
+      tier: tier, pid: pid, takeID: request.takeID, bundleID: bundleID, payload: payload,
+      origin: request.origin.reportedValue, landingCheckExpected: eligible)
   }
 
   /// The pasteboard every clipboard write in this cascade goes to.
@@ -841,13 +857,12 @@ internal final class PasteCascadeExecutor {
   func landingCheck(
     for capture: PasteArrivalCapture?, request: PasteDeliveryRequest
   ) -> ClipboardCleanup.LandingCheck? {
-    // #3304: a session protected by its recorded window never retains, so a paste it dispatched can
-    // never be followed by the Copied notice. Observation still runs; cleanup restores or rewrites
-    // under its ordinary guards.
-    guard request.recordedWindow == nil, let capture else { return nil }
+    // #3304 and #3305: eligibility (no recorded window, a route that may retain) was decided once
+    // when the session's context was built (`arrivalContext`). An ineligible paste gets no check;
+    // cleanup restores or rewrites under its ordinary guards.
+    guard let capture, capture.context.landingCheckExpected else { return nil }
     let tier = capture.context.tier
     let bundleID = capture.context.bundleID
-    guard PasteLandingPolicy.routeMayRetain(bundleID: bundleID, tier: tier) else { return nil }
     let takeID = request.takeID
     // #3437: snapshotted from THIS request, never read from the executor later.
     let origin = request.origin.reportedValue

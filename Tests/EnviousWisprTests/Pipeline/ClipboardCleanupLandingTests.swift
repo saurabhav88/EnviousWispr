@@ -611,16 +611,24 @@ struct ClipboardCleanupLandingTests {
       ax.focused[42] = .element(PastedRegionFakeAX.field(42))
       ax.reads = [.text("Hi ")]
       ax.selectedRange = .range(location: 3, length: 0)
+      // The production context, so the cleanup check is eligible exactly as the cascade decides.
       let prepared = PasteArrivalCapture.prepare(
-        .init(
-          tier: .cgEvent, pid: 42, takeID: "take-1", bundleID: "com.apple.TextEdit",
-          payload: dictation),
+        PasteCascadeExecutor.arrivalContext(
+          tier: .cgEvent, pid: 42, bundleID: "com.apple.TextEdit", payload: dictation,
+          request: Self.request(dictation)),
         capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: clock,
         patience: nil, report: { _ in })
       session = try #require(prepared)
       board = NSPasteboard.withUniqueName()
       board.clearContents()
       board.setString(user, forType: .string)
+    }
+    static func request(_ dictation: String) -> PasteDeliveryRequest {
+      PasteDeliveryRequest(
+        legacyText: dictation, repairedText: nil, caretContext: nil,
+        candidateDeletesDictatedText: false, targetApp: nil, targetElement: nil,
+        targetElementIsRetried: false, restoreClipboardAfterPaste: true,
+        keepDictationsOutOfClipboardHistory: false, terminalBudget: nil, takeID: "take-1")
     }
     /// Photographs the user's clipboard, writes the dictation, commits the paste and schedules
     /// the cleanup with the executor's check, exactly as the cascade's CGEvent route does.
@@ -636,12 +644,7 @@ struct ClipboardCleanupLandingTests {
           self.retained.append(takeID)
           report(false)
         })
-      let request = PasteDeliveryRequest(
-        legacyText: dictation, repairedText: nil, caretContext: nil,
-        candidateDeletesDictatedText: false, targetApp: nil, targetElement: nil,
-        targetElementIsRetried: false, restoreClipboardAfterPaste: true,
-        keepDictationsOutOfClipboardHistory: false, terminalBudget: nil, takeID: "take-1")
-      var check = try #require(executor.landingCheck(for: session, request: request))
+      var check = try #require(executor.landingCheck(for: session, request: Self.request(dictation)))
       check.minimumWait = {}
       session.commit()
       ClipboardCleanup.scheduleRestore(
