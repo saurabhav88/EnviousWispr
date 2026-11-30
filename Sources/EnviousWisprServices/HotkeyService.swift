@@ -292,11 +292,6 @@ public final class HotkeyService {
   // change (diagnostic state only; the settings sync assigns unchanged values freely).
   public var recordingMode: RecordingMode = .toggle {
     didSet {
-      if oldValue == .pushToTalk, recordingMode != .pushToTalk {
-        // #5109: settle any active optional PTT attempt (Carbon or bare-key: held, locked, or
-        // lone-tap waiting) before switching out of PTT.
-        engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished, includeBareBinding: true)
-      }
       if recordingMode != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
     }
@@ -867,7 +862,7 @@ public final class HotkeyService {
   /// the first two, the listener classifies keys under all of them. Every assignment, changed or
   /// not; the engine starts a new listener generation only on an actual change.
   private func configureEngine() {
-    engine.configure(bindings: bindings, mode: recordingMode)
+    engine.configureAndSettleOptionalIfChanged(bindings: bindings, mode: recordingMode)
   }
 
   /// #3534 §3.3: the one place the stop-timer measurement is voided. Called from
@@ -1929,9 +1924,6 @@ public final class HotkeyService {
 
   /// Re-apply `.recordUnpolished`'s binding after the user changes or clears it (#5109).
   package func reapplyRecordUnpolishedBinding() {
-    // Settle any active optional PTT attempt (including a locked bare-key take) and retire any
-    // orphaned physical hold before removing/replacing registrations.
-    engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished, includeBareBinding: true)
     reapplyAppShortcutBinding(.recordUnpolished)
   }
 

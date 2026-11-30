@@ -1484,4 +1484,91 @@ struct RecordGestureEngineTests {
     rig.engine.ingestOnMain(
       role: .recordUnpolished, isPress: false, input: rig.at(9.2), carbonRegistrationID: 13)
   }
+
+  @Test(
+    "WD2-1 & WD2-2: unchanged bare optional save preserves locked take; PTT-to-Toggle exit is atomic against concurrent listener presses"
+  )
+  func optionalRebindAndModeExitAtomicity() async {
+    let rig = Rig()
+    let rightCmd = ModifierKeyCodes.rightCommand
+    var bindings = ShortcutBindings.shipped
+    bindings.recordUnpolished = .keyboard(keyCode: rightCmd, modifiers: [])
+    rig.engine.configure(bindings: bindings, mode: .pushToTalk)
+    rig.engine.openListenerAdmission(installation: 21)
+
+    // WD2-1: lock a bare optional take, then re-save the EXACT same binding -> stays locked!
+    let gen0 = rig.engine.listenerConfigurationGeneration
+    #expect(
+      rig.engine.ingestFromListener(
+        role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(0.0),
+        generation: gen0, installation: 21, recovery: .readable) == nil)
+    #expect(
+      rig.engine.lockHeldFromListener(
+        input: rig.at(0.1), heldModifierFlags: .command, installation: 21, generation: gen0))
+    #expect(
+      rig.engine.ingestFromListener(
+        role: .recordUnpolished, keyCode: rightCmd, isPress: false, input: rig.at(0.2),
+        generation: gen0, installation: 21) == nil)
+    rig.engine.drainForTesting()
+    #expect(rig.engine.snapshot.isLocked)
+    let validBeforeNoOp = rig.sink.validNames.count
+    rig.engine.configureAndSettleOptionalIfChanged(bindings: bindings, mode: .pushToTalk)
+    #expect(rig.engine.snapshot.isLocked, "re-saving the same bare binding must keep the take alive")
+    #expect(rig.sink.validNames.count == validBeforeNoOp)
+
+    // Clearing the bare binding DOES settle the locked take atomically.
+    var cleared = bindings
+    cleared.recordUnpolished = .unbound
+    rig.engine.configureAndSettleOptionalIfChanged(bindings: cleared, mode: .pushToTalk)
+    #expect(!rig.engine.snapshot.isLocked)
+    #expect(rig.sink.validNames.last == "holdStop")
+
+    // WD2-2: concurrent listener press racing with PTT -> Toggle exit never opens a fresh PTT take
+    // after settlement. Run 40 trials with a background thread racing ingestFromListener against
+    // main's atomic configureAndSettleOptionalIfChanged(..., mode: .toggle).
+    let engine = rig.engine
+    for trial in 0..<40 {
+      let base = Double(trial + 1) * 10.0
+      engine.configure(bindings: bindings, mode: .pushToTalk)
+      let g = engine.listenerConfigurationGeneration
+      #expect(
+        engine.ingestFromListener(
+          role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(base),
+          generation: g, installation: 21, recovery: .readable) == nil)
+      #expect(
+        engine.lockHeldFromListener(
+          input: rig.at(base + 0.1), heldModifierFlags: .command, installation: 21, generation: g))
+      #expect(
+        engine.ingestFromListener(
+          role: .recordUnpolished, keyCode: rightCmd, isPress: false, input: rig.at(base + 0.2),
+          generation: g, installation: 21) == nil)
+      engine.drainForTesting()
+      #expect(engine.snapshot.isLocked)
+
+      let pressTime = rig.at(base + 0.5)
+      let racer = Task.detached {
+        // Race with a fresh classification read AND with the pre-switch generation.
+        let snap = engine.listenerClassification()
+        if snap.mode == .pushToTalk {
+          _ = engine.ingestFromListener(
+            role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: pressTime,
+            generation: snap.generation, installation: 21, recovery: .readable)
+        }
+        _ = engine.ingestFromListener(
+          role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: pressTime,
+          generation: g, installation: 21, recovery: .readable)
+      }
+      engine.configureAndSettleOptionalIfChanged(bindings: bindings, mode: .toggle)
+      await racer.value
+      engine.drainForTesting()
+      #expect(!engine.snapshot.isLocked, "trial \(trial): locked take must be settled")
+      #expect(!engine.snapshot.isHeld, "trial \(trial): no post-exit PTT hold may survive")
+      #expect(engine.ownedListenerPress == nil, "trial \(trial): no orphaned listener press")
+      // Stale pre-switch generation is strictly refused after the atomic mode exit.
+      #expect(
+        engine.ingestFromListener(
+          role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(base + 0.8),
+          generation: g, installation: 21, recovery: .readable) == .staleGeneration)
+    }
+  }
 }
