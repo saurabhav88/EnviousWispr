@@ -50,7 +50,6 @@ final class PasteMarkerWitness {
   private var baselineCount: Int?
   private var foundMs: Int?
   private var samples = 0
-  private var lastReadUnstable = false
   private var allowanceMs = PastedRegionTiming.arrivalPollMs
   /// Why the witness can no longer read or contribute. Nil while usable. A positive survives a
   /// later count drop; only an entry here can discard it.
@@ -102,16 +101,37 @@ final class PasteMarkerWitness {
   }
 
   /// The one owner: may this witness read now, and does its evidence still count? Records any
-  /// observed loss as a stop, so a positive seen earlier is discarded.
+  /// observed loss as a stop, so a positive seen earlier is discarded. Every operation below asks
+  /// it; callers only schedule.
+  ///
+  /// A change of front app is deliberately not a loss. A switch after dispatch cannot move a paste
+  /// already delivered, and a switch before dispatch sends the keystroke to the other app, so this
+  /// original field's count cannot rise from this paste. Discarding on a switch would bring back
+  /// the false "Copied" for a user who dictates and then clicks away. A changed or lost field is
+  /// caught by continuity (`checkContinuity`), as the primary reader reports it.
   func isUsable(_ invalidators: Invalidators) -> Bool {
+    var usable = false
+    timed { usable = admitted(invalidators) }
+    return usable
+  }
+
+  private func admitted(_ invalidators: Invalidators) -> Bool {
     if invalidators.cancelled || invalidators.focusChanged || invalidators.elementDestroyed {
       stop("comparison_lost")
     }
     return readsEnabled && stopped == nil && original != nil && baselineCount != nil
   }
 
-  /// Whether another sample could still change anything.
-  var needsSample: Bool { foundMs == nil }
+  /// The original field, when the owner admits a read after `attempt` and another sample could
+  /// still change anything.
+  private func readableOriginal(
+    after attempt: PastedRegionArrivalAttempt?, _ invalidators: Invalidators
+  ) -> Bool {
+    guard admitted(invalidators), foundMs == nil, let original, let attempt,
+      case .readable(let field) = attempt
+    else { return false }
+    return CFEqual(field.element, original)
+  }
 
   /// Every primary read of this session. A transient read of the original field is retryable; a
   /// different or inaccessible destination ends the witness, even if focus later returns. Runs
@@ -121,7 +141,7 @@ final class PasteMarkerWitness {
       guard stopped == nil, let original else { return }
       switch attempt {
       case .readable(let field) where CFEqual(field.element, original): break
-      case .unstable(let field, _) where CFEqual(field, original): lastReadUnstable = true
+      case .unstable(let field, _) where CFEqual(field, original): break
       default: stop("comparison_lost")
       }
     }
@@ -133,13 +153,11 @@ final class PasteMarkerWitness {
 
   /// One early sample of the original field after a readable primary poll on it.
   func sample(
-    after attempt: PastedRegionArrivalAttempt, payload: String, committedAtMs: Int,
-    ax: any PastedRegionAXOperations, scheduler: any PastedRegionScheduling
+    after attempt: PastedRegionArrivalAttempt, invalidators: Invalidators, payload: String,
+    committedAtMs: Int, ax: any PastedRegionAXOperations, scheduler: any PastedRegionScheduling
   ) {
     timed {
-      guard needsSample, let original, case .readable(let field) = attempt,
-        CFEqual(field.element, original)
-      else { return }
+      guard readableOriginal(after: attempt, invalidators) else { return }
       read(
         payload: payload, committedAtMs: committedAtMs, limitMs: allowanceMs, ax: ax,
         scheduler: scheduler)
@@ -149,13 +167,12 @@ final class PasteMarkerWitness {
   /// The one verdict-time sample, after the fresh primary read. `headroomMs` is the time left
   /// before the watch cap; nothing is read when it, or the allowance, is spent.
   func sampleAtVerdict(
-    after attempt: PastedRegionArrivalAttempt?, headroomMs: Int, payload: String,
-    committedAtMs: Int, ax: any PastedRegionAXOperations, scheduler: any PastedRegionScheduling
+    after attempt: PastedRegionArrivalAttempt?, invalidators: Invalidators, headroomMs: Int,
+    payload: String, committedAtMs: Int, ax: any PastedRegionAXOperations,
+    scheduler: any PastedRegionScheduling
   ) {
     timed {
-      guard needsSample, verdictSample == nil, let original, let attempt,
-        case .readable(let field) = attempt, CFEqual(field.element, original)
-      else { return }
+      guard verdictSample == nil, readableOriginal(after: attempt, invalidators) else { return }
       let limit = min(allowanceMs, headroomMs)
       guard limit > 0 else {
         verdictSample = "skipped"
@@ -179,7 +196,7 @@ final class PasteMarkerWitness {
   ) {
     guard frozen == nil else { return }
     timed {
-      let usable = isUsable(invalidators)
+      let usable = admitted(invalidators)
       let outcome: Outcome
       if suppliedVerdict {
         outcome = .suppliedVerdict
@@ -226,7 +243,6 @@ final class PasteMarkerWitness {
         original, payload: payload, ax: ax, scheduler: scheduler, limitMs: limitMs,
         checkingRole: false)
     else { return }
-    lastReadUnstable = false
     samples += 1
     if count > baselineCount { foundMs = scheduler.nowMs - committedAtMs }
   }
@@ -255,10 +271,8 @@ final class PasteMarkerWitness {
       stop("budget")
       return nil
     }
-    if case .unstable? = value {
-      lastReadUnstable = true
-      return nil
-    }
+    // An unstable read of the same field is retryable at a later sample.
+    if case .unstable? = value { return nil }
     guard case .text(let text)? = value,
       case .complete(let hits) = PastedRegionLocator.occurrences(ofPasted: payload, in: text)
     else {

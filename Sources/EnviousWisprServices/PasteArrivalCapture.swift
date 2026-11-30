@@ -755,7 +755,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
       // #3305: the witness's early samples, only after an ordinary poll while watching. The
       // witness decides whether it may read; this site owns only the timing cutoff.
       if let witness = self.markerWitness, self.phase == .watching, !self.retentionResolved,
-        witness.needsSample, witness.isUsable(self.witnessInvalidators), let attempt
+        let attempt
       {
         let now = self.scheduler.nowMs
         let elapsed = now - self.committedAtMs
@@ -766,8 +766,8 @@ package final class PasteArrivalCapture: PasteEditCapturing {
           PasteLandingPolicy.landingDeadlineMs(bundleID: self.context.bundleID))
         if cutoff - elapsed > PastedRegionTiming.arrivalPollMs {
           witness.sample(
-            after: attempt, payload: self.context.payload, committedAtMs: self.committedAtMs,
-            ax: self.ax, scheduler: self.scheduler)
+            after: attempt, invalidators: self.witnessInvalidators, payload: self.context.payload,
+            committedAtMs: self.committedAtMs, ax: self.ax, scheduler: self.scheduler)
           nextDelayMs = max(0, nextDelayMs - (self.scheduler.nowMs - now))
         }
       }
@@ -1014,11 +1014,9 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     guard !retentionResolved, phase == .shadowing, let landing else { return }
     // #3305: a potential miss that is still observable may be rescued by a valid witness positive,
     // seen early or by one verdict-time sample of the original field.
-    if shadowObservable, landing == .absent, let witness = markerWitness,
-      witness.isUsable(witnessInvalidators)
-    {
+    if shadowObservable, landing == .absent, let witness = markerWitness {
       witness.sampleAtVerdict(
-        after: attempt,
+        after: attempt, invalidators: witnessInvalidators,
         headroomMs: PasteRevealPatience.capMs - (scheduler.nowMs - committedAtMs),
         payload: context.payload, committedAtMs: committedAtMs, ax: ax, scheduler: scheduler)
       if witness.hasValidPositive(witnessInvalidators) {

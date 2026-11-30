@@ -1,4 +1,5 @@
 import ApplicationServices
+import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
 import Testing
@@ -1322,7 +1323,10 @@ struct PasteArrivalCaptureTests {
     let session = try witness(patience: patience, lines: lines)
     ax.markerReads = [.text("Sarah ")]
     session.commit()
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    let readsAfterHit = ax.markerStringCalls
     scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(ax.markerStringCalls == readsAfterHit, "an early hit needs no further read, verdict included")
     #expect(await session.retentionVerdict() == .found(.sameField))
     #expect(reports.list.map(\.landing) == [.absent])
     #expect(patience.patienceMs(bundleID: Self.antigravity) == PasteRevealPatience.defaultMs,
@@ -1463,18 +1467,39 @@ struct PasteArrivalCaptureTests {
     #expect(await session.retentionVerdict() == .absent)
   }
 
-  @Test("A baseline that cannot fit the allowance leaves the witness inert")
+  @Test("A baseline that cannot fit the 25 ms allowance leaves the witness inert")
   func witnessBudgetExhaustedIsInert() async throws {
     let lines = Lines()
-    scheduler.tickPerNowRead = 30
+    // Slow enough to spend the witness's 25 ms, far inside the primary's own preparation budget.
+    scheduler.tickPerNowRead = 9
     let session = try witness(lines: lines)
     scheduler.tickPerNowRead = 0
+    #expect(session.registrationComplete)
     let reads = ax.markerStringCalls
     ax.markerReads = [.text("Sarah ")]
     session.commit()
     scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(reports.list.map(\.landing) == [.absent], "the primary's preparation succeeded")
     #expect(ax.markerStringCalls == reads)
-    #expect(try witnessRow(lines).contains("marker=unavailable"))
+    #expect(try witnessRow(lines).contains("marker=unavailable stop=budget"))
+  }
+
+  @Test("Early samples keep a full poll interval in reserve before the cleanup and the deadline")
+  func witnessEarlySamplesYieldToCutoff() throws {
+    let session = try witness()
+    session.commit()
+    let cutoff = min(
+      TimingConstants.clipboardRestoreDelayMs,
+      PasteLandingPolicy.landingDeadlineMs(bundleID: Self.antigravity))
+    let poll = PastedRegionTiming.arrivalPollMs
+    // The last poll that may still sample: more than one poll interval before the cutoff.
+    let lastSampling = ((cutoff - poll - 1) / poll) * poll
+    scheduler.advance(ms: lastSampling)
+    let reads = ax.markerStringCalls
+    #expect(reads == 1 + lastSampling / poll, "baseline plus one sample per earlier poll")
+    scheduler.advance(ms: cutoff - lastSampling - 1)
+    #expect(ax.markerStringCalls == reads, "no sample within the reserve")
+    session.cancel()
   }
 
   @Test("A recovery-origin paste joins overlap tracking but reads no markers")
