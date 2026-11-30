@@ -40,6 +40,22 @@ from pathlib import Path
 args = sys.argv[1:]
 assert args[0] == 'test-without-building', args
 root = Path(os.environ['FIXTURE_ROOT'])
+FUNC = os.environ.get('CASE_FUNCTION', 'caseOne()')
+def selected_suites(name):
+    only = [a.split(':', 1)[1].split('/')[1] for a in args if a.startswith('-only-testing:')]
+    if only:
+        return [('EnviousWisprTests', only)]
+    serial = ['StatefulTests'] + ['ExtraSuite%02d' % i for i in range(int(os.environ.get('EXTRA_SERIAL_SUITES', '0')))]
+    return [('EnviousWisprTests', serial), ('EnviousWisprDesktopEffectsTests', ['DesktopTests']), ('EnviousWisprASRTests', ['ASRTests'])]
+if '-enumerate-tests' in args:  # #5106: the listing a complete group must match
+    out = Path(args[args.index('-test-enumeration-output-path') + 1])
+    serial = not any(a.startswith('-only-testing:') for a in args)
+    found = [b + '/' + s + '/' + FUNC for b, suites in selected_suites('serial' if serial else 'x') for s in suites]
+    group = 'serial' if serial else ('source' if 'DesktopEffectIsolationFreezeTests' in ' '.join(args) else 'worker')
+    if os.environ.get('ENUM_EXTRA') == group: found.append('EnviousWisprTests/NeverRan/caseOne()')
+    (root / ('enumerate-' + group + '.args.json')).write_text(json.dumps(args))
+    out.write_text(json.dumps({'errors': [], 'values': [{'testPlan': 'EnviousWispr', 'disabledTests': [], 'enabledTests': [{'identifier': i} for i in found]}]}))
+    sys.exit(0)
 name = Path(args[args.index('-resultBundlePath') + 1]).stem
 (root / (name + '-args.json')).write_text(json.dumps(args))
 (root / (name + '-env.json')).write_text(json.dumps({k: os.environ.get(k) for k in ('TEST_RUNNER_EW_APP_LOG_DIRECTORY', 'TEST_RUNNER_CI')}))
@@ -71,6 +87,7 @@ if os.environ.get('DELAY_GROUP') == name:
         (root / 'grandchild-at-peer-end').write_text(state)
 target = 'EnviousWisprTests'
 suites = [a.split(':', 1)[1].split('/')[1] for a in args if a.startswith('-only-testing:')]
+if name == 'retry' and os.environ.get('RETRY_EXTRA'): suites.append('Bystander')
 if os.environ.get('MISSING_SUITE') and suites: suites.pop()
 groups = [(target, suites)] if name != 'serial' else [(target, ['StatefulTests']), ('EnviousWisprDesktopEffectsTests', ['DesktopTests']), ('EnviousWisprASRTests', ['ASRTests'])]
 if os.environ.get('LEAK_SOURCE') and name == 'serial': groups[0][1].append('DesktopEffectIsolationFreezeTests')
@@ -79,15 +96,32 @@ bundles = []
 for bundle, suite_names in groups:
     cases = []
     for suite in suite_names:
-        identity = bundle + '/' + suite + '/caseOne()'
-        result = 'Failed' if name in os.environ.get('FAIL_VERDICT', '').split(',') else 'Passed'
-        cases.append({'nodeType': 'Test Case', 'name': 'a real case', 'nodeIdentifier': suite + '/caseOne()', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + identity, 'result': result, 'children': [{'nodeType': 'Arguments', 'name': 'input: 1', 'result': result}]})
+        identity = bundle + '/' + suite + '/' + FUNC
+        failing = name in os.environ.get('FAIL_VERDICT', '').split(',') and (
+            not os.environ.get('FAIL_SUITES') or suite in os.environ['FAIL_SUITES'].split(','))
+        if name == 'retry':
+            failing = os.environ.get('RETRY_RESULT') == 'Failed'
+        result = 'Failed' if failing else 'Passed'
+        children = [] if ((name == 'retry' and os.environ.get('RETRY_DROP_ROWS')) or os.environ.get('NO_ROWS')) else [{'nodeType': 'Arguments', 'name': 'input: 1', 'result': result}]
+        if failing: children.append({'nodeType': 'Failure Message', 'name': os.environ.get('FAIL_MESSAGE', 'Expectation failed: (a → 1) == (b → 2)')})
+        if os.environ.get('PASSED_CRASH') == name and not failing: children.append({'nodeType': 'Failure Message', 'name': 'Test crashed with signal trap.'})
+        if os.environ.get('RETRY_NOTE') and name == 'retry': children.append({'nodeType': 'Failure Message', 'name': os.environ['RETRY_NOTE']})
+        cases.append({'nodeType': 'Test Case', 'name': 'a real case', 'nodeIdentifier': suite + '/' + FUNC, 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + identity, 'result': result, 'children': children})
+    if os.environ.get('ODD_SIBLING') == 'failed-row' and name == 'source': cases.append({'nodeType': 'Test Case', 'name': 'odd', 'nodeIdentifier': 'Sib/odd(value:)', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + bundle + '/Sib/odd(value:)', 'result': 'Passed', 'children': [{'nodeType': 'Arguments', 'name': 'value: 1', 'result': 'Failed'}]})
+    if os.environ.get('ODD_SIBLING') == 'url-only' and name == 'source': cases.append({'nodeType': 'Test Case', 'name': 'odd', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + bundle + '/Sib/odd(value:)', 'result': 'Passed', 'children': []})
+    if os.environ.get('ODD_SIBLING') == 'unnamed-issue' and name == 'source': cases.append({'nodeType': 'Failure Message'})
+    if os.environ.get('ROWLESS_SIBLING') == name: cases.append({'nodeType': 'Test Case', 'name': 'rows', 'nodeIdentifier': 'Sib/rows(value:)', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + bundle + '/Sib/rows(value:)', 'result': 'Passed', 'children': []})
+    if os.environ.get('BUNDLE_ISSUE') == name: cases.append({'nodeType': 'Failure Message', 'name': os.environ.get('BUNDLE_ISSUE_TEXT', 'Test crashed with signal trap.')})
     bundles.append({'nodeType': 'Unit test bundle', 'name': bundle, 'children': cases})
 if os.environ.get('DUPLICATE_IDENTITY') and name == 'source': bundles[0]['children'].append(dict(bundles[0]['children'][0]))
 bundle = Path(args[args.index('-resultBundlePath') + 1]); bundle.mkdir()
 (bundle / 'result.json').write_text(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': bundles}]}))
-print('Test run with ' + str(sum(len(b['children']) for b in bundles)) + ' tests passed.')
+if os.environ.get('PRINT_MARKER') == name: print('Restarting after unexpected exit, crash, or test timeout')
+print('Test run with ' + str(sum(len([c for c in b['children'] if c['nodeType'] == 'Test Case']) for b in bundles)) + ' tests passed.')
 (root / (name + '.finished')).write_text('finished')
+if os.environ.get('XCODEBUILD_RC_GROUP') == name: sys.exit(int(os.environ['XCODEBUILD_RC']))
+# Like xcodebuild: exit 65 when tests ran to their end and some failed.
+if any(c.get('result') == 'Failed' for b in bundles for c in b['children']): sys.exit(65)
 ''')
         self.executable("xcrun", r'''#!/usr/bin/env python3
 import json, os, sys
@@ -116,7 +150,8 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
         self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
                         FIXTURE_ROOT=str(self.root), CI="")
         for key in ("HOLD_GROUP", "FAIL_GROUP", "FAIL_VERDICT", "MISSING_SUITE", "LEAK_SOURCE",
-                    "FAIL_MERGE", "DROP_MERGED_CASE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
+                    "FAIL_MERGE", "DROP_MERGED_CASE", "FAIL_SUITES", "FAIL_MESSAGE", "RETRY_RESULT",
+                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "NO_ROWS", "CASE_FUNCTION", "PASSED_CRASH", "RETRY_NOTE", "ROWLESS_SIBLING", "ODD_SIBLING", "BUNDLE_ISSUE", "BUNDLE_ISSUE_TEXT", "PRINT_MARKER", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
                     "EXPECTED_GROUPS", "TEST_RUNNER_EW_WRITE_TEST_INVENTORY_BASELINE",
                     "TEST_RUNNER_EW_REAL_BOUNDARY", "EW_LOCAL_TEST_WORKERS"):
             self.env.pop(key, None)
@@ -271,6 +306,181 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                                  EW_NO_OUTPUT_LIMIT_SECS="2", DELAY_GROUP="source", DELAY_SECONDS="14")
         self.assertEqual((self.root / "grandchild-at-peer-end").read_text(), "gone",
                          result.stdout + result.stderr)
+
+    # --- #5106: one isolated retry -------------------------------------------------------
+    def retry_record(self):
+        return json.loads((self.logs / "retry.json").read_text())
+
+    def judge(self, **env):
+        payload = self.root / "complete.json"
+        payload.write_text((self.logs / "complete.xcresult/result.json").read_text())
+        return subprocess.run([sys.executable, str(self.root / "scripts/lib/lane-verdict.py"), str(payload)],
+                              env=dict(self.env, EW_LANE_LABEL="Debug lane", **env),
+                              capture_output=True, text=True)
+
+    def test_one_assertion_failure_that_passes_on_retry_is_accepted_and_named(self):
+        result = self.run_groups(FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", EW_TEST_RUN_ID="run-1",
+                                 NO_ROWS="1")
+        self.assertIn("==> FLAKY: EnviousWisprTests/StatefulTests/caseOne() failed, then passed", result.stdout)
+        record = self.retry_record()
+        self.assertEqual((record["run_id"], record["accepted"], record["completion_proven"]), ("run-1", True, True))
+        self.assertEqual([(c["bundle"], c["node_identifier"]) for c in record["cases"]],
+                         [("EnviousWisprTests", "StatefulTests/caseOne()")])
+        self.assertEqual(record["completion"]["serial"], {"enumerated": 3, "inventory": 3, "missing": [], "extra": []})
+        args = json.loads((self.root / "retry-args.json").read_text())
+        self.assertEqual([a for a in args if a.startswith("-only-testing:")],
+                         ["-only-testing:EnviousWisprTests/StatefulTests/caseOne()"])
+        enumerated = json.loads((self.root / "enumerate-serial.args.json").read_text())
+        self.assertEqual(sorted(a for a in enumerated if a.startswith("-skip-testing:")),
+                         sorted(a for a in json.loads((self.root / "serial-args.json").read_text())
+                                if a.startswith("-skip-testing:")))
+        # The merged result keeps the original failure; the judge accepts it only with this run's record.
+        self.assertTrue((self.logs / "combined.log").exists())
+        evidence = str(self.logs / "retry.json")
+        accepted = self.judge(EW_LANE_RETRY_EVIDENCE=evidence, EW_TEST_RUN_ID="run-1")
+        self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
+        self.assertIn("FLAKY: StatefulTests/caseOne()", accepted.stdout)
+        self.assertEqual(self.judge().returncode, 1)
+        other = self.judge(EW_LANE_RETRY_EVIDENCE=evidence, EW_TEST_RUN_ID="run-2")
+        self.assertEqual(other.returncode, 1)
+        self.assertIn("not this run", other.stderr)
+        tampered = self.logs / "tampered.json"
+        tampered.write_text(json.dumps(dict(record, cases=record["cases"] + [dict(record["cases"][0], node_identifier="ASRTests/caseOne()")])))
+        self.assertEqual(self.judge(EW_LANE_RETRY_EVIDENCE=str(tampered), EW_TEST_RUN_ID="run-1").returncode, 1)
+        # Same case name in another bundle, or a retry bundle outside this lane: refused.
+        tampered.write_text(json.dumps(dict(record, cases=[dict(record["cases"][0], bundle="EnviousWisprASRTests")])))
+        self.assertIn("refused cases are", self.judge(EW_LANE_RETRY_EVIDENCE=str(tampered), EW_TEST_RUN_ID="run-1").stderr)
+        foreign = self.root / "elsewhere/test-groups-x/retry.xcresult"
+        shutil.copytree(Path(record["retry_bundle"]), foreign)
+        tampered.write_text(json.dumps(dict(record, retry_bundle=str(foreign))))
+        self.assertIn("is not this lane's", self.judge(EW_LANE_RETRY_EVIDENCE=str(tampered), EW_TEST_RUN_ID="run-1").stderr)
+
+    def test_a_case_that_fails_its_retry_fails_the_run(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_RESULT="Failed", NO_ROWS="1")
+        record = self.retry_record()
+        self.assertFalse(record["accepted"])
+        self.assertIn("failed again", record["reason"])
+        self.assertFalse((self.logs / "combined.log").exists())
+
+    def test_a_parameterized_case_that_passes_its_retry_is_diagnostic_only(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests")
+        record = self.retry_record()
+        self.assertEqual(record["cases"][0]["retry_result"], "Passed")  # it ran and is recorded
+        self.assertFalse(record["accepted"])
+        self.assertIn("rows cannot be proven complete", record["reason"])
+
+    def test_a_silent_retry_is_stopped_as_hung(self):
+        marker = self.root / "hung-marker"
+        marker.write_text("")
+        result = self.run_groups(rc=5, timeout=40, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
+                                 HOLD_GROUP="retry", EW_NO_OUTPUT_LIMIT_SECS="2", EW_HUNG_MARKER=str(marker))
+        self.assertIn("==> HUNG: no output for 2 s in Debug retry", result.stdout)
+        self.assertIn("the retry hung", self.retry_record()["reason"])
+        grandchild = self.root / "grandchild.pid"
+        if grandchild.exists():
+            state = subprocess.run(["ps", "-o", "stat=", "-p", grandchild.read_text().strip()],
+                                   capture_output=True, text=True).stdout.strip()
+            self.assertTrue(not state or state.startswith("Z"), f"the retry's process survived: {state}")
+
+    def test_a_parameterized_function_with_no_reported_rows_is_diagnostic_only(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
+                        CASE_FUNCTION="caseOne(value:)")
+        self.assertIn("no rows", self.retry_record()["reason"])
+
+    def test_a_crash_marker_in_any_group_output_rules_out_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", PRINT_MARKER="source")
+        self.assertIn("output reports", self.retry_record()["reason"])
+        self.assertFalse((self.root / "retry-args.json").exists())
+
+    def test_a_run_level_issue_in_any_result_rules_out_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", BUNDLE_ISSUE="source",
+                        BUNDLE_ISSUE_TEXT="Something else went wrong")
+        self.assertIn("result reports", self.retry_record()["reason"])
+        self.assertFalse((self.root / "retry-args.json").exists())
+
+    def test_a_run_level_assertion_is_never_covered_by_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", BUNDLE_ISSUE="source",
+                        BUNDLE_ISSUE_TEXT="Issue recorded: outside any test")
+        self.assertIn("run-level issue", self.retry_record()["reason"])
+
+    def test_a_crash_under_a_passed_case_rules_out_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", PASSED_CRASH="source")
+        self.assertIn("crash or cancellation", self.retry_record()["reason"])
+
+    def test_a_rowless_parameterized_sibling_rules_out_a_retry(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", ROWLESS_SIBLING="source",
+                        MISSING_SUITE="")
+        self.assertIn("parameterized case with no rows", self.retry_record()["reason"])
+
+    def test_a_retry_carrying_its_own_failure_message_is_refused(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
+                        RETRY_NOTE="Issue recorded: during the retry")
+        self.assertIn("the retry reports", self.retry_record()["reason"])
+
+    def test_contradictory_or_unnamed_evidence_rules_out_a_retry(self):
+        for odd, reason in (("failed-row", "a row that says 'Failed'"),
+                            ("url-only", "parameterized case with no rows"),
+                            ("unnamed-issue", "no message")):
+            with self.subTest(odd=odd):
+                for leftover in self.root.glob("*.started"):
+                    leftover.unlink()
+                for leftover in list(self.logs.iterdir()):
+                    shutil.rmtree(leftover) if leftover.is_dir() else leftover.unlink()
+                self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", ODD_SIBLING=odd)
+                self.assertIn(reason, self.retry_record()["reason"])
+
+    def test_a_retry_that_drops_parameter_rows_is_refused(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_DROP_ROWS="1")
+        self.assertIn("every parameter row", self.retry_record()["reason"])
+
+    def test_a_group_stopped_by_a_signal_is_never_retried(self):
+        # A complete-looking result with one assertion failure, but xcodebuild was killed.
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests",
+                        XCODEBUILD_RC_GROUP="serial", XCODEBUILD_RC="143")
+        self.assertIn("test failures alone", self.retry_record()["reason"])
+        self.assertFalse((self.root / "retry-args.json").exists())
+
+    def test_a_retry_whose_xcodebuild_fails_is_refused(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests",
+                        XCODEBUILD_RC_GROUP="retry", XCODEBUILD_RC="70", NO_ROWS="1")
+        self.assertIn("exited", self.retry_record()["reason"])
+
+    def test_a_retry_that_runs_other_cases_is_refused(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_EXTRA="1")
+        self.assertIn("beyond or short", self.retry_record()["reason"])
+
+    def test_a_truncated_group_makes_the_retry_diagnostic_only(self):
+        result = self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", ENUM_EXTRA="source",
+                                 NO_ROWS="1")
+        record = self.retry_record()
+        self.assertFalse(record["completion_proven"])
+        self.assertFalse(record["accepted"])
+        self.assertEqual(record["completion"]["source"]["missing"], ["EnviousWisprTests/NeverRan/caseOne()"])
+        self.assertIn("==> FLAKY:", result.stdout)  # it still ran and says what it found
+        self.assertIn("diagnostic only", record["reason"])
+
+    def test_a_crash_is_never_retried(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests",
+                        FAIL_MESSAGE="Test crashed with signal trap.")
+        self.assertIn("Test crashed with signal", self.retry_record()["reason"])
+        self.assertFalse((self.root / "retry-args.json").exists())
+
+    def test_more_than_two_failures_are_never_retried(self):
+        self.run_groups(rc=1, FAIL_VERDICT="serial")
+        record = self.retry_record()
+        self.assertEqual(len(record["cases"]), 3)
+        self.assertIn("at most 2", record["reason"])
+        self.assertFalse((self.root / "retry-args.json").exists())
+
+    def test_a_group_with_no_failing_case_is_a_setup_error(self):
+        self.run_groups(rc=1, FAIL_GROUP="source", FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests")
+        self.assertFalse((self.root / "retry-args.json").exists())
+        self.assertFalse(self.retry_record()["accepted"])
+
+    def test_an_older_retry_record_is_removed_before_the_run(self):
+        (self.logs / "retry.json").write_text(json.dumps({"accepted": True}))
+        self.run_groups()
+        self.assertFalse((self.logs / "retry.json").exists())
 
     def test_structured_failure_is_not_hidden_by_successful_worker_exit(self):
         self.run_groups(rc=1, FAIL_VERDICT="source")

@@ -429,6 +429,7 @@ check_catalog() {
 # judged against that copy. Verdicts are PASS or BLOCK, never COULD NOT RUN.
 RECEIPT_STATE=""  # "ok", or why no proof is available; reported only when a record needs proof
 RECEIPT_TREE=""   # the index tree the receipt proves
+RECEIPT_FLAKY=""  # #5106: cases the proving run passed only on retry
 CLS_SEQ=0         # names each classifier run's own output file
 
 read_receipt_once() {
@@ -455,6 +456,8 @@ read_receipt_once() {
     *[!0-9a-f]* | "") RECEIPT_STATE="the receipt's tree cannot be read"; return 0 ;;
   esac
   RECEIPT_STATE="ok"
+  # #5106: a receipt from a run that passed only after one isolated retry names the cases.
+  RECEIPT_FLAKY="$(python3 -c 'import json, sys; print(" ".join(json.load(open(sys.argv[1])).get("flaky_cases", [])))' "$copy" 2> /dev/null || true)"
 }
 
 # classify_list <snapshot> <NUL-separated path list>: sets CLS_BUILD and CLS_EVAL to true or
@@ -568,6 +571,7 @@ receipt_record() {
     return 1
   fi
   echo "==> receipt: $ref covered (the receipt's tree ${RECEIPT_TREE:0:12} has the same inputs as $tag)" >&2
+  [ -z "$RECEIPT_FLAKY" ] || echo "==> receipt: WARNING: that run passed only after one isolated retry of: $RECEIPT_FLAKY" >&2
 }
 
 # Reuse the snapshot of <sha> when this run already made one.

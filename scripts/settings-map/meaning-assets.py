@@ -119,7 +119,7 @@ def update_manifest(out_dir: pathlib.Path, sections: dict) -> None:
 
 def export_fingerprints(export_path: pathlib.Path) -> dict:
     fingerprints = json.loads(export_path.read_text())["fingerprints"]
-    return {key: fingerprints[key] for key in ("mapSHA256", "vocabularySHA256", "uiCatalogSHA256")}
+    return {key: fingerprints[key] for key in ("mapSHA256", "vocabularySHA256")}
 
 
 # ------------------------------------------------------------------------------ tokenizer

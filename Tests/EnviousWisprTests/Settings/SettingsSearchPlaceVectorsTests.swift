@@ -126,7 +126,7 @@ struct SettingsSearchPlaceVectorsTests {
         "index":{"sha256":"\(SettingsSearchMeaningAssets.sha256Hex(index))","bytes":\(index.count)},
         "textsSHA256":"t","rows":\(rows),"dimension":\(dimension),"dtype":"float16"},
        "selfTest":[],
-       "sources":{"mapSHA256":"m","vocabularySHA256":"v","uiCatalogSHA256":"u"}}
+       "sources":{"mapSHA256":"m","vocabularySHA256":"v"}}
       """
     if corruptBinAfterHashing {
       try Data(repeating: 0x00, count: bin.count).write(

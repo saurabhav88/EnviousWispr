@@ -130,7 +130,7 @@ struct SettingsMapExportSyncTests {
     #expect(text.hasSuffix("}\n"))
   }
 
-  @Test("fingerprints name the exact vocabulary, interface catalog and map metadata")
+  @Test("fingerprints name the exact vocabulary and map metadata")
   func sourceIdentity() throws {
     let document = try Self.committedDocument()
     let fingerprints = try #require(document["fingerprints"] as? [String: String])
@@ -142,12 +142,6 @@ struct SettingsMapExportSyncTests {
     #expect(
       fingerprints["vocabularySHA256"]
         == (try SettingsSearchVocabularyTests.receipt()).resource.sha256)
-    #expect(
-      fingerprints["uiCatalogSHA256"]
-        == sha(
-          try Data(
-            contentsOf: RepoRoot.sourceURL("Sources/EnviousWispr/Resources/Localizable.xcstrings")))
-    )
     #expect(fingerprints["vocabularyCanonicalization"] == "length-prefixed-v1")
     let metadata = try SettingsMap.nodes.map(SettingsMapExportTests.node)
     #expect(
