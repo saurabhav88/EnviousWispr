@@ -215,7 +215,7 @@ struct LivePreviewPackCatalogSheet: View {
   /// The last command's message (#5123). Inside the sheet only, never on the page.
   private var noticeText: String? {
     switch packs.notice {
-    case .unsecured(let name)?: return LivePreviewSettingsCopy.unsecuredNotice(name)
+    case .unsecured?: return nil  // shown in the kept section, once
     case .limitReached?: return nil  // `capacityText` already says it
     case .zeroCapacity?: return nil
     case .noFreeSlot?: return LivePreviewSettingsCopy.packNoFreeSlot
@@ -248,7 +248,7 @@ struct LivePreviewPackCatalogSheet: View {
     case .failed:
       // The kept list comes from our own record, so Remove stays reachable even when macOS
       // cannot list its languages.
-      if packs.keptPacks.isEmpty {
+      if !showsKeptSection {
         centered { Text(LivePreviewSettingsCopy.packsUnavailable).settingsHelperCopy() }
       } else {
         ScrollView {
@@ -261,7 +261,7 @@ struct LivePreviewPackCatalogSheet: View {
         }
       }
     case .loaded:
-      if visibleRows.isEmpty && packs.keptPacks.isEmpty {
+      if visibleRows.isEmpty && !showsKeptSection {
         // **An empty FILTER is not a failed SEARCH.** With every pack installed the
         // default half is empty and no query was typed, so blaming the search would
         // accuse the user of something they did not do.
@@ -269,7 +269,7 @@ struct LivePreviewPackCatalogSheet: View {
       } else {
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 0) {
-            if !packs.keptPacks.isEmpty { keptSection }
+            if showsKeptSection { keptSection }
             if visibleRows.isEmpty {
               Text(emptyMessage).settingsHelperCopy()
                 .padding(.horizontal, 16)
@@ -339,6 +339,14 @@ struct LivePreviewPackCatalogSheet: View {
 
   // MARK: - Kept languages (#5123)
 
+  /// Shown when something is kept, or when a download landed but could not be kept: that warning
+  /// belongs with the kept languages even while none is kept.
+  private var showsKeptSection: Bool {
+    if !packs.keptPacks.isEmpty { return true }
+    if case .unsecured? = packs.notice { return true }
+    return false
+  }
+
   private var keptSection: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(
@@ -349,6 +357,11 @@ struct LivePreviewPackCatalogSheet: View {
       .padding(.horizontal, 16)
       .padding(.top, 12)
       .padding(.bottom, 4)
+      if case .unsecured(let name)? = packs.notice {
+        Text(LivePreviewSettingsCopy.unsecuredNotice(name)).settingsHelperCopy()
+          .padding(.horizontal, 16)
+          .padding(.bottom, 6)
+      }
       ForEach(packs.keptPacks, id: \.id) { pack in
         keptRow(pack)
           .padding(.horizontal, 16)
