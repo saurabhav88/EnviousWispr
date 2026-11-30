@@ -442,7 +442,8 @@ struct TelemetryEmitterRegistryTests {
       // `postHogLane.capture`, where that site is counted. Only that pass-through (an
       // identifier argument) is exempt; a literal capture added in the lane file still counts.
       if file == TelemetryEmitterRegistryTests.laneFile, Self.isPostHogCapture(node.calledExpression),
-        arguments.first?.expression.is(DeclReferenceExprSyntax.self) == true
+        let reference = arguments.first?.expression.as(DeclReferenceExprSyntax.self),
+        Self.isEnclosingClosureParameter(reference.baseName.text, from: node)
       {
         return .visitChildren
       }
@@ -644,7 +645,10 @@ struct TelemetryEmitterRegistryTests {
     /// Any other spelling of the SDK type as a value (`PostHogSDK()`, `PostHogSDK.self`, a
     /// second instance) is a capture path this scan cannot see, so it is reported too.
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-      if collect, node.baseName.text == "postHogLane", Self.laneEscapes(node) {
+      if collect, node.baseName.text == "postHogLane",
+        node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id,
+        Self.laneEscapes(node)
+      {
         unresolved.append(("the PostHog lane escapes into an alias; call it directly", site(node).line))
       }
       if collect, node.baseName.text == "PostHogSDK" {
@@ -686,14 +690,43 @@ struct TelemetryEmitterRegistryTests {
       return false
     }
 
-    /// A lane bound to another name, passed or returned, carries `.capture` calls this scan
-    /// cannot attribute, so the escape itself is reported (same rule as the SDK singleton).
+    /// The lane may only be the receiver of a member call (`.capture`, `.flush`, `.sync`,
+    /// `.async`). Anywhere else (bound, assigned, passed, returned) it becomes an alias whose
+    /// `.capture` calls this scan cannot attribute, so it is reported. The one allowed place is
+    /// an initializer, where the stored lane is set. This guard is for a session that forgets,
+    /// not one that evades on purpose; review owns deliberate evasion.
     static func laneEscapes(_ node: some SyntaxProtocol) -> Bool {
-      guard let parent = node.parent else { return false }
-      if let clause = parent.as(InitializerClauseSyntax.self) {
-        return clause.parent?.is(PatternBindingSyntax.self) == true
+      if let member = node.parent?.as(MemberAccessExprSyntax.self),
+        member.base?.id == node.id
+      {
+        return false
       }
-      return parent.is(LabeledExprSyntax.self) || parent.is(ReturnStmtSyntax.self)
+      var ancestor = node.parent
+      while let current = ancestor {
+        if current.is(InitializerDeclSyntax.self) { return false }
+        ancestor = current.parent
+      }
+      return true
+    }
+
+    /// Whether `name` is a parameter of the closure that encloses `node`.
+    static func isEnclosingClosureParameter(_ name: String, from node: some SyntaxProtocol) -> Bool {
+      var ancestor = node.parent
+      while let current = ancestor {
+        if let closure = current.as(ClosureExprSyntax.self) {
+          guard let clause = closure.signature?.parameterClause else { return false }
+          switch clause {
+          case .simpleInput(let names):
+            return names.contains { $0.name.text == name }
+          case .parameterClause(let parameters):
+            return parameters.parameters.contains { ($0.secondName ?? $0.firstName).text == name }
+          @unknown default:
+            return false
+          }
+        }
+        ancestor = current.parent
+      }
+      return false
     }
 
     /// The event name from a string literal. Segments after the first interpolation are
@@ -1039,6 +1072,7 @@ struct TelemetryEmitterRegistryTests {
         func ac() { postHogLane.capture("sixteen.lane"); self.postHogLane.capture("seventeen.self") }
         func ad() { PostHogLane.shared.capture("eighteen.lane_shared") }
         func ae() { let lane = postHogLane; lane.capture("hidden.lane_alias") }
+        func af() { var lane: PostHogLane; lane = PostHogLane.shared; lane.capture("hidden.assign") }
       }
       struct Twin {
         func clash(event: String, v: String) { PostHogSDK.shared.capture(event) }
@@ -1055,6 +1089,7 @@ struct TelemetryEmitterRegistryTests {
       final class PostHogLane {
         static let live = { (event: String) in PostHogSDK.shared.capture(event) }
         func extra() { PostHogSDK.shared.capture("nineteen.lane_literal") }
+        func local() { let event = "twenty.lane_local"; PostHogSDK.shared.capture(event) }
       }
       """
     let result = Self.scan(sources: [
@@ -1066,7 +1101,7 @@ struct TelemetryEmitterRegistryTests {
         "one.literal", "two.local", "three.*", "four.forwarded", "five.self_forwarded",
         "six.second_position", "nine.cross_file", "ten.other_file", "eleven.trivia",
         "twelve.a", "fourteen.qualified", "fifteen.labelled", "sixteen.lane", "seventeen.self",
-        "eighteen.lane_shared", "nineteen.lane_literal",
+        "eighteen.lane_shared", "nineteen.lane_literal", "twenty.lane_local",
       ])
     #expect(
       result.emitters.filter { $0.name == "twelve.a" }.count == 2,
@@ -1082,7 +1117,7 @@ struct TelemetryEmitterRegistryTests {
       + "second instance, the function value, the typealias, the defaulted forwarder and the "
       + "loop-shadowed `event` and the aliased lane must be reported, not dropped or guessed: "
       + "\(result.unresolved)"
-    #expect(result.unresolved.count == 18, Comment(rawValue: unresolvedMessage))
+    #expect(result.unresolved.count == 19, Comment(rawValue: unresolvedMessage))
     #expect(
       !result.emitters.contains { $0.name.hasPrefix("hidden.") },
       "an aliased capture is never counted as a registered emitter")
