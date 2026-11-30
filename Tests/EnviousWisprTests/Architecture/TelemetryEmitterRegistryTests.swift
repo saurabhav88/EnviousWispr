@@ -41,6 +41,8 @@ struct TelemetryEmitterRegistryTests {
   /// today; scanning the tree is what keeps a capture added elsewhere from going unseen.
   static let sourcesDir = "Sources"
   static let policyFile = "Sources/EnviousWisprServices/TelemetryVolumePolicy.swift"
+  /// The PostHog lane (#4930): its single SDK capture forwards caller names and is not a site.
+  static let laneFile = "Sources/EnviousWisprServices/PostHogLane.swift"
   static let registryFile = "scripts/telemetry-emitter-registry.txt"
 
   /// Grandfathered rows at the freeze. The count must EQUAL this: grade a row, lower the
@@ -353,8 +355,9 @@ struct TelemetryEmitterRegistryTests {
 
   // MARK: - Scanner
 
-  /// Two passes over one file. Pass 1 learns which functions FORWARD a parameter into
-  /// `PostHogSDK.shared.capture` (`emitUpdateStage(_ name:)`); pass 2 collects every direct
+  /// Two passes over one file. Pass 1 learns which functions FORWARD a parameter into a capture
+  /// (`postHogLane.capture` or `PostHogSDK.shared.capture`; `emitUpdateStage(_ name:)`); pass 2
+  /// collects every direct
   /// capture with a resolvable name plus every call to a forwarder with a literal name.
   final class CaptureVisitor: SyntaxVisitor {
     let converter: SourceLocationConverter
@@ -435,6 +438,12 @@ struct TelemetryEmitterRegistryTests {
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
       let at = site(node)
       let arguments = Array(node.arguments)
+      // #4930: the lane's own SDK call forwards a name its caller already passed to
+      // `postHogLane.capture`, where that site is counted; it names no event of its own.
+      if file == TelemetryEmitterRegistryTests.laneFile, Self.isPostHogCapture(node.calledExpression)
+      {
+        return .visitChildren
+      }
       if Self.isPostHogCapture(node.calledExpression) {
         if let first = arguments.first?.expression {
           handleCaptureArgument(first, at: at)
@@ -638,13 +647,29 @@ struct TelemetryEmitterRegistryTests {
       return .visitChildren
     }
 
-    /// `PostHogSDK.shared.capture`, spelled exactly as the sanitizer seam expects.
+    /// `PostHogSDK.shared.capture`, spelled exactly as the sanitizer seam expects, or the
+    /// `TelemetryService` lane every app capture goes through since #4930 (`postHogLane.capture`,
+    /// bare or on `self`).
     static func isPostHogCapture(_ callee: ExprSyntax) -> Bool {
       guard let member = callee.as(MemberAccessExprSyntax.self),
         member.declName.baseName.text == "capture",
         let base = member.base
       else { return false }
-      return isSingleton(base)
+      return isSingleton(base) || isLane(base)
+    }
+
+    /// `postHogLane` or `self.postHogLane`, matched by tokens.
+    static func isLane(_ expression: ExprSyntax) -> Bool {
+      if let reference = expression.as(DeclReferenceExprSyntax.self) {
+        return reference.baseName.text == "postHogLane"
+      }
+      if let member = expression.as(MemberAccessExprSyntax.self),
+        member.declName.baseName.text == "postHogLane",
+        let base = member.base?.as(DeclReferenceExprSyntax.self)
+      {
+        return base.baseName.text == "self"
+      }
+      return false
     }
 
     /// The event name from a string literal. Segments after the first interpolation are
@@ -987,6 +1012,7 @@ struct TelemetryEmitterRegistryTests {
           if true { let event = makeEvent(); PostHogSDK.shared.capture(event) }
         }
         func ab() { computed(event: "hidden.through_computed") }
+        func ac() { postHogLane.capture("sixteen.lane"); self.postHogLane.capture("seventeen.self") }
       }
       struct Twin {
         func clash(event: String, v: String) { PostHogSDK.shared.capture(event) }
@@ -1006,7 +1032,7 @@ struct TelemetryEmitterRegistryTests {
       Set(result.emitters.map(\.name)) == [
         "one.literal", "two.local", "three.*", "four.forwarded", "five.self_forwarded",
         "six.second_position", "nine.cross_file", "ten.other_file", "eleven.trivia",
-        "twelve.a", "fourteen.qualified", "fifteen.labelled",
+        "twelve.a", "fourteen.qualified", "fifteen.labelled", "sixteen.lane", "seventeen.self",
       ])
     #expect(
       result.emitters.filter { $0.name == "twelve.a" }.count == 2,

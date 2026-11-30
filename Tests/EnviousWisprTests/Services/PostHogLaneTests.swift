@@ -87,7 +87,9 @@ struct PostHogLaneTests {
     service.onboardingStarted()
     service.flushTelemetry(reason: .appTerminate)
     #expect(recorder.all.isEmpty, "flushTelemetry waited for the lane")
-    #expect(!service.drainForTermination(timeout: .milliseconds(50)), "drain ignored its deadline")
+    let started = ContinuousClock.now
+    #expect(!service.drainForTermination(timeout: .milliseconds(50)), "drain finished while held")
+    #expect(ContinuousClock.now - started < .seconds(1), "drain ignored its short deadline")
     #expect(recorder.all.isEmpty, "work ran while the lane was held")
 
     gate.signal()

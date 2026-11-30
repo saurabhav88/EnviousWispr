@@ -255,6 +255,7 @@ struct LaunchSequencerTests {
     let movedLog = SequencerEventLog()
     let moved = makeSequencer(startImmediately: false, log: movedLog)
     moved.handOff()
+    #expect(movedLog.telemetryDrains == 0, "a hand-off alone is not a quit")
     moved.applicationWillTerminate()
     moved.applicationWillTerminate()
     #expect(movedLog.telemetryDrains == 1)

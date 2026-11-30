@@ -526,7 +526,8 @@ final class AppLifecycleCoordinator {
     // waiting point: termination is committed here and cannot be refused. SDK
     // filtering, storage failures and asynchronous delivery still apply.
     // Crash-time flush is intentionally absent — native crash handlers can't
-    // safely do async network; pre-crash events survive via PostHog's disk queue.
+    // safely do async network; events the SDK already wrote to its disk queue
+    // survive a crash, while captures still waiting on the lane do not.
     TelemetryService.shared.flushTelemetry(reason: .appTerminate)
     TelemetryService.shared.drainForTermination()
 

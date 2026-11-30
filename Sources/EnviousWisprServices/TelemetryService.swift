@@ -5493,7 +5493,8 @@ public final class TelemetryService {
   package func drainForTermination(timeout: Duration = .seconds(2)) -> Bool {
     let done = DispatchSemaphore(value: 0)
     postHogLane.async { done.signal() }
-    let parts = timeout.components
+    // Clamped so an oversized package caller value cannot overflow the conversion.
+    let parts = min(max(timeout, .zero), .seconds(60)).components
     let nanoseconds = Int(parts.seconds) * 1_000_000_000 + Int(parts.attoseconds / 1_000_000_000)
     return done.wait(timeout: .now() + .nanoseconds(nanoseconds)) == .success
   }
