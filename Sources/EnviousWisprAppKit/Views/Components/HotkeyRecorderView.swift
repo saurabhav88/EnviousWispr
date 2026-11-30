@@ -438,22 +438,53 @@ struct HotkeyRecorderView: View {
     binding == defaultBinding
   }
 
-  private var formattedBinding: String {
+  /// True when an optional keybind (default `.unbound`) is currently assigned and not actively
+  /// capturing new keys, so Clear is offered.
+  static func showsClearAction(
+    defaultBinding: ShortcutBinding, binding: ShortcutBinding, isRecording: Bool
+  ) -> Bool {
+    !isRecording && !defaultBinding.isBound && binding.isBound
+  }
+
+  /// True when an optional keybind (default `.unbound`) is currently assigned and offers Clear.
+  var showsClearAction: Bool {
+    Self.showsClearAction(
+      defaultBinding: defaultBinding, binding: binding, isRecording: isRecording)
+  }
+
+  var formattedBinding: String {
     switch binding {
     case .keyboard(let keyCode, let modifiers):
       return KeySymbols.format(keyCode: keyCode, modifiers: modifiers)
     case .unbound:
-      return ""
+      return String(
+        localized: "Not set",
+        comment: "Keybind field: shown when an optional keybind has no shortcut assigned.")
     }
   }
 
-  private var spokenBinding: String {
+  var spokenBinding: String {
     switch binding {
     case .keyboard(let keyCode, let modifiers):
       return KeySymbols.accessibilityDescription(keyCode: keyCode, modifiers: modifiers)
     case .unbound:
-      return ""
+      return String(
+        localized: "Not set",
+        comment: "Keybind field: shown when an optional keybind has no shortcut assigned.")
     }
+  }
+
+  var chipTitle: String {
+    binding.isBound
+      ? String(
+        localized: "Change",
+        comment:
+          "Keybind field: the chip inside the field; clicking the field changes the keys.")
+      : String(
+        localized: "Set",
+        comment:
+          "Keybind field: the chip inside an unset optional field; clicking the field assigns keys."
+      )
   }
 
   var body: some View {
@@ -545,17 +576,32 @@ struct HotkeyRecorderView: View {
           .accessibilityLabel(Self.spokenRefusal(for: refusal))
       }
 
-      if !isDefault {
-        Button(action: resetToDefault) {
-          Text(SettingsItemCopy.Keybinds.resetToDefault)
+      if !isRecording, !isDefault {
+        if showsClearAction {
+          Button(action: resetToDefault) {
+            Text(
+              "Clear keybind",
+              comment: "Keybind field: clears an optional keybind back to Not set.")
+          }
+          .buttonStyle(.plain)
+          .font(.stHelper)
+          .foregroundStyle(.stAccent)
+          .accessibilityLabel(
+            Text(
+              "Clear keybind",
+              comment: "Keybind field: clears an optional keybind back to Not set."))
+        } else {
+          Button(action: resetToDefault) {
+            Text(SettingsItemCopy.Keybinds.resetToDefault)
+          }
+          .buttonStyle(.plain)
+          .font(.stHelper)
+          .foregroundStyle(.stAccent)
+          .accessibilityLabel(
+            Text(
+              "Reset keybind to default",
+              comment: "Keybind field, VoiceOver: puts this keybind back to its original keys."))
         }
-        .buttonStyle(.plain)
-        .font(.stHelper)
-        .foregroundStyle(.stAccent)
-        .accessibilityLabel(
-          Text(
-            "Reset keybind to default",
-            comment: "Keybind field, VoiceOver: puts this keybind back to its original keys."))
       }
     }
   }
@@ -568,11 +614,13 @@ struct HotkeyRecorderView: View {
           : formattedBinding
       )
       .font(.system(size: 15, weight: .semibold))
-      .foregroundStyle(isRecording ? Color.stAccent : Color.stTextPrimary)
+      .foregroundStyle(
+        isRecording
+          ? Color.stAccent : (binding.isBound ? Color.stTextPrimary : Color.stTextTertiary))
       Spacer(minLength: 8)
       if !isRecording {
         // Paint only: the whole field is the target, and VoiceOver hears the field.
-        Text("Change", comment: "Keybind field: the chip inside the field; clicking the field changes the keys.")
+        Text(chipTitle)
           .font(.stHelper.weight(.medium))
           .foregroundStyle(.stAccent)
           .padding(.horizontal, 8)
@@ -715,7 +763,17 @@ struct HotkeyRecorderView: View {
   }
 
   private func resetToDefault() {
-    refusal = applyDefault()
+    let wasClearing = !defaultBinding.isBound && binding.isBound
+    if isRecording {
+      stopRecording()
+    }
+    let refused = applyDefault()
+    refusal = refused
+    if refused == nil, wasClearing {
+      // Return keyboard and VoiceOver focus to the field as the Clear button disappears.
+      keyboardFocus?.wrappedValue = true
+      accessibilityFocus?.wrappedValue = true
+    }
   }
 
   /// The sentence under the field, naming the other keybind (#3142).

@@ -210,6 +210,11 @@ struct SettingsSearchIndex: Sendable {
     /// name ("openai", "ollama") lands on AI Polish's choice first; "summary openai" still finds
     /// the summary card first.
     static let meetingSummaryEngineChoice = meetingEngineChoice
+    /// #5109: "Record without AI Polish" carries AI Polish's localized name in its title and
+    /// sits earlier in the Settings Map than AI Polish itself, so one point lower keeps generic
+    /// polish searches ("polish", "retouche", "pulido", "nachbearbeitung") landing on Enable AI
+    /// Polish first while explicit unpolished-shortcut searches still put this row first.
+    static let recordUnpolishedKeybind = -1.0
   }
 
   static let resultCap = 30
@@ -319,6 +324,7 @@ struct SettingsSearchIndex: Sendable {
     if node.parent == .meetingSummaryEngine, node.item == .choice {
       return Weight.meetingSummaryEngineChoice
     }
+    if node.id == .recordUnpolishedKeybind { return Weight.recordUnpolishedKeybind }
     return 0
   }
 

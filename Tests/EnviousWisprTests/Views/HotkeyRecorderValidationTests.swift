@@ -134,4 +134,54 @@ struct HotkeyRecorderValidationTests {
         == "Not saved. Clashes with the recording keybind: one needs a key the other uses on its own."
     )
   }
+
+  @Test(
+    "Optional unbound recorder shows Not set and Set, switches to Change and Clear when bound, and clears through validate"
+  )
+  func optionalUnboundStatesAndClear() {
+    let box = Box()
+    box.binding = .unbound
+    func makeOptional(refusing refusal: ShortcutRefusal? = nil) -> HotkeyRecorderView {
+      HotkeyRecorderView(
+        binding: Binding(
+          get: { box.binding },
+          set: {
+            box.binding = $0
+            box.writes += 1
+          }),
+        defaultBinding: .unbound,
+        label: "Record without AI Polish keybind",
+        style: .prominent,
+        onBindingAccepted: { _, _ in box.accepted += 1 },
+        validate: { proposed in
+          box.validated.append(proposed)
+          return refusal
+        })
+    }
+
+    let unset = makeOptional()
+    #expect(unset.formattedBinding == "Not set")
+    #expect(unset.spokenBinding == "Not set")
+    #expect(unset.chipTitle == "Set")
+    #expect(!unset.showsClearAction)
+
+    #expect(unset.acceptBinding(from: keyDown(2, [.command, .shift])) == nil)
+    let bound = makeOptional()
+    #expect(bound.chipTitle == "Change")
+    #expect(bound.showsClearAction)
+    #expect(
+      !HotkeyRecorderView.showsClearAction(
+        defaultBinding: .unbound, binding: box.binding, isRecording: true))
+    #expect(bound.formattedBinding != "Not set")
+
+    // Refused clear leaves binding intact; allowed clear restores .unbound via validate.
+    #expect(makeOptional(refusing: .requiredShortcut).applyDefault() == .requiredShortcut)
+    #expect(box.binding.isBound)
+    #expect(makeOptional().applyDefault() == nil)
+    #expect(box.binding == .unbound)
+    #expect(box.validated.last == .unbound)
+    let cleared = makeOptional()
+    #expect(cleared.formattedBinding == "Not set" && cleared.chipTitle == "Set")
+    #expect(!cleared.showsClearAction)
+  }
 }

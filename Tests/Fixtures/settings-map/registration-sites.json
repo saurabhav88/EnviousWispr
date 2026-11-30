@@ -46,6 +46,7 @@
  "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.pasteLastKeybind)",
  "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.quickAddKeybind)",
  "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.recordKeybind)",
+ "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.recordUnpolishedKeybind)",
  "KeybindsSettingsView.swift | SettingsRow | map .id(.escapeRecovery)",
  "KeybindsSettingsView.swift | SettingsRow | map .id(.recordingMode)",
  "KeybindsSettingsView.swift | SettingsRow | map map",

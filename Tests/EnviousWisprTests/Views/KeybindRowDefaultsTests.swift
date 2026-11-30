@@ -171,7 +171,7 @@ struct KeybindRowDefaultsTests {
     // `ShortcutSettings.binding(for:in:)` and `ShortcutSettings.write(_:to:in:)`, which
     // `ShortcutSettingsTests` checks for all five roles. What is left for source text: no row is
     // handed a setting beside its role, which would put a second, unchecked link back.
-    for role in ["record", "cancel", "quickAdd", "pasteLast", "copyLast"] {
+    for role in ["record", "recordUnpolished", "cancel", "quickAdd", "pasteLast", "copyLast"] {
       let block = try Self.rowBlock(role: role)
       #expect(block.contains("role: .\(role)"))
       #expect(block.contains("$settings") == false, "\(role): \(block)")

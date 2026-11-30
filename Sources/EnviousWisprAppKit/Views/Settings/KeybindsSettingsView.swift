@@ -17,7 +17,8 @@ struct KeybindsSettingsView: View {
             icon: "hand.tap"
           ) {
             RecordingModeHelpPanel(
-              isPushToTalk: settings.isPushToTalk, record: settings.shortcutBindings.record)
+              isPushToTalk: settings.isPushToTalk, record: settings.shortcutBindings.record,
+              recordUnpolished: settings.shortcutBindings.recordUnpolished)
           } control: {
             BrandedSegmentedPicker(
               options: SettingsChoicePresentation.recordingMode.map(\.pickerOption),
@@ -36,6 +37,13 @@ struct KeybindsSettingsView: View {
             map: .id(.recordKeybind), icon: "mic",
             help: KeybindsSettingsCopy.recordHelp,
             role: .record
+          )
+        }
+        BrandedRow {
+          KeybindSettingsRow(
+            map: .id(.recordUnpolishedKeybind), icon: "waveform",
+            help: KeybindsSettingsCopy.recordUnpolishedHelp,
+            role: .recordUnpolished
           )
         }
         BrandedRow {
@@ -96,6 +104,11 @@ enum KeybindsSettingsCopy {
   static let recordTitle: LocalizedStringResource = "Start / stop recording"
   static let recordShort: LocalizedStringResource = "Click Change to choose the keys you use."
   static let recordHelp: LocalizedStringResource = "This keybind starts and stops recording."
+  static let recordUnpolishedTitle: LocalizedStringResource = "Record without AI Polish"
+  static let recordUnpolishedShort: LocalizedStringResource =
+    "Optional. Skips AI Polish for one dictation."
+  static let recordUnpolishedHelp: LocalizedStringResource =
+    "Starts and stops dictation using your Recording mode above, skipping AI Polish and AI translation for that take. Filler removal, custom words, and formatting still run. Leave unset if you do not need a second keybind."
   static let cancelTitle: LocalizedStringResource = "Cancel recording"
   static let cancelShort: LocalizedStringResource = "Cancels the current recording."
   // The setting is frozen at recording start, so the help never tracks the live toggle.

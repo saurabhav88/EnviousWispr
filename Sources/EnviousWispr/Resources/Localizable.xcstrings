@@ -90315,6 +90315,141 @@
           }
         }
       }
+    },
+    "Record without AI Polish" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne KI-Nachbearbeitung aufnehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar sin Pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer sans Retouche IA"
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "comment" : "Keybind field: shown when an optional keybind has no shortcut assigned.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht festgelegt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin asignar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non défini"
+          }
+        }
+      }
+    },
+    "Set" : {
+      "comment" : "Keybind field: the chip inside an unset optional field; clicking the field assigns keys.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festlegen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir"
+          }
+        }
+      }
+    },
+    "Clear keybind" : {
+      "comment" : "Keybind field: clears an optional keybind back to Not set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar atajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le raccourci"
+          }
+        }
+      }
+    },
+    "Optional. Skips AI Polish for one dictation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. Überspringt die KI-Nachbearbeitung für ein einzelnes Diktat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Omite el Pulido con IA en un solo dictado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif. Ignore la Retouche IA pour une seule dictée."
+          }
+        }
+      }
+    },
+    "Starts and stops dictation using your Recording mode above, skipping AI Polish and AI translation for that take. Filler removal, custom words, and formatting still run. Leave unset if you do not need a second keybind." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet und stoppt das Diktat mit deinem oben gewählten Aufnahmemodus. Für dieses Diktat entfallen KI-Nachbearbeitung und KI-Übersetzung. Füllwörter werden weiterhin entfernt, eigene Wörter berücksichtigt und der Text formatiert. Lass die Einstellung leer, wenn du kein zweites Tastenkürzel brauchst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia y detiene el dictado con el Modo de grabación que elegiste arriba. Omite el Pulido con IA y la traducción con IA en ese dictado. Se siguen eliminando las muletillas, aplicando tus palabras personalizadas y dando formato al texto. Déjalo sin asignar si no necesitas un segundo atajo de teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance et arrête la dictée selon votre Mode d’enregistrement défini ci-dessus. La Retouche IA et la traduction par IA sont ignorées pour cette dictée. Les mots de remplissage sont toujours supprimés, vos mots personnalisés sont pris en compte et le texte est mis en forme. Si vous n’avez pas besoin d’un deuxième raccourci clavier, n’en attribuez pas ici."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
