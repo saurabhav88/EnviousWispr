@@ -671,6 +671,13 @@ struct TelemetryEmitterRegistryTests {
     /// Any other spelling of the SDK type as a value (`PostHogSDK()`, `PostHogSDK.self`, a
     /// second instance) is a capture path this scan cannot see, so it is reported too.
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+      // #4930: a bare `capture` method value inside the lane (`let send = capture`).
+      if collect, file == TelemetryEmitterRegistryTests.laneFile, node.baseName.text == "capture",
+        node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id != node.id,
+        node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id
+      {
+        unresolved.append(("a `capture` method used as a value in the PostHog lane", site(node).line))
+      }
       if collect, node.baseName.text == "postHogLane",
         node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id,
         Self.laneEscapes(node)
@@ -713,6 +720,13 @@ struct TelemetryEmitterRegistryTests {
           member.base?.as(DeclReferenceExprSyntax.self)
           ?? member.base?.as(OptionalChainingExprSyntax.self)?.expression.as(
             DeclReferenceExprSyntax.self)
+        // `EnviousWisprServices.PostHogLane.shared`, the module-qualified singleton.
+        if name == "shared", let typeAccess = member.base?.as(MemberAccessExprSyntax.self),
+          typeAccess.declName.baseName.text == "PostHogLane",
+          typeAccess.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "EnviousWisprServices"
+        {
+          return true
+        }
         guard let receiver else { return false }
         return (name == "postHogLane" && receiver.baseName.text == "self")
           || (name == "shared" && receiver.baseName.text == "PostHogLane"
@@ -1171,6 +1185,7 @@ struct TelemetryEmitterRegistryTests {
         func ag() { let lane: PostHogLane = .shared; lane.capture("hidden.typed") }
         func ah() { let lane: EnviousWisprServices.PostHogLane = .shared; lane.capture("hidden.qualified") }
         func ai() { Task { [weak self] in self?.postHogLane.capture("twentytwo.weak_self") } }
+        func aj() { EnviousWisprServices.PostHogLane.shared.capture("twentythree.qualified_call") }
       }
       struct Twin {
         func clash(event: String, v: String) { PostHogSDK.shared.capture(event) }
@@ -1200,6 +1215,7 @@ struct TelemetryEmitterRegistryTests {
         })
         func startup() { capture("hidden.implicit") }
         func send() { let send = sdk.capture; send("hidden.method_value", nil, t) }
+        func bare() { let send = capture; send("hidden.bare_value", nil) }
         func capture(_ event: String, _ x: Int) { queue.async { [event = normalize(event)] in sdk.capture(event, nil, t) } }
       }
       """
@@ -1212,7 +1228,7 @@ struct TelemetryEmitterRegistryTests {
         "one.literal", "two.local", "three.*", "four.forwarded", "five.self_forwarded",
         "six.second_position", "nine.cross_file", "ten.other_file", "eleven.trivia",
         "twelve.a", "fourteen.qualified", "fifteen.labelled", "sixteen.lane", "seventeen.self",
-        "eighteen.lane_shared", "twentytwo.weak_self",
+        "eighteen.lane_shared", "twentytwo.weak_self", "twentythree.qualified_call",
       ])
     #expect(
       result.emitters.filter { $0.name == "twelve.a" }.count == 2,
@@ -1228,7 +1244,7 @@ struct TelemetryEmitterRegistryTests {
       + "second instance, the function value, the typealias, the defaulted forwarder and the "
       + "loop-shadowed `event` and the aliased lane must be reported, not dropped or guessed: "
       + "\(result.unresolved)"
-    #expect(result.unresolved.count == 34, Comment(rawValue: unresolvedMessage))
+    #expect(result.unresolved.count == 35, Comment(rawValue: unresolvedMessage))
     #expect(
       result.unresolved.filter { $0.what.hasPrefix("the PostHog lane names no events") }.count == 8,
       "every capture in the lane file except its two forwarding calls is reported")
