@@ -139,11 +139,11 @@ def _retry_problem(path: str, refused: list) -> str | None:
             _bundle_cases(root, retried)
     except Exception as exc:  # fail closed: an unread retry is no evidence
         return f"the retry bundle could not be read: {exc}"
-    messages: list[str] = []
-    for root in retry_payload.get("testNodes") or []:
-        _failure_messages(root, messages)
-    if messages:
-        return f"the retry bundle reports {messages[0][:120]!r}"
+    def any_failure(node: object) -> bool:  # named or not, anywhere
+        return isinstance(node, dict) and (node.get("nodeType") == "Failure Message"
+                                           or any(any_failure(c) for c in node.get("children") or []))
+    if any(any_failure(root) for root in retry_payload.get("testNodes") or []):
+        return "the retry bundle reports a failure"
     names = sorted(_qualified(b, n) for b, n in retried)
     if names != sorted(named):
         return f"the retry bundle holds {names}, not exactly {sorted(named)}"

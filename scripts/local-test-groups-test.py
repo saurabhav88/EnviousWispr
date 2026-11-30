@@ -107,6 +107,9 @@ for bundle, suite_names in groups:
         if os.environ.get('PASSED_CRASH') == name and not failing: children.append({'nodeType': 'Failure Message', 'name': 'Test crashed with signal trap.'})
         if os.environ.get('RETRY_NOTE') and name == 'retry': children.append({'nodeType': 'Failure Message', 'name': os.environ['RETRY_NOTE']})
         cases.append({'nodeType': 'Test Case', 'name': 'a real case', 'nodeIdentifier': suite + '/' + FUNC, 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + identity, 'result': result, 'children': children})
+    if os.environ.get('ODD_SIBLING') == 'failed-row' and name == 'source': cases.append({'nodeType': 'Test Case', 'name': 'odd', 'nodeIdentifier': 'Sib/odd(value:)', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + bundle + '/Sib/odd(value:)', 'result': 'Passed', 'children': [{'nodeType': 'Arguments', 'name': 'value: 1', 'result': 'Failed'}]})
+    if os.environ.get('ODD_SIBLING') == 'url-only' and name == 'source': cases.append({'nodeType': 'Test Case', 'name': 'odd', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + bundle + '/Sib/odd(value:)', 'result': 'Passed', 'children': []})
+    if os.environ.get('ODD_SIBLING') == 'unnamed-issue' and name == 'source': cases.append({'nodeType': 'Failure Message'})
     if os.environ.get('ROWLESS_SIBLING') == name: cases.append({'nodeType': 'Test Case', 'name': 'rows', 'nodeIdentifier': 'Sib/rows(value:)', 'nodeIdentifierURL': 'test://com.apple.xcode/Fixture/' + bundle + '/Sib/rows(value:)', 'result': 'Passed', 'children': []})
     if os.environ.get('BUNDLE_ISSUE') == name: cases.append({'nodeType': 'Failure Message', 'name': os.environ.get('BUNDLE_ISSUE_TEXT', 'Test crashed with signal trap.')})
     bundles.append({'nodeType': 'Unit test bundle', 'name': bundle, 'children': cases})
@@ -148,7 +151,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                         FIXTURE_ROOT=str(self.root), CI="")
         for key in ("HOLD_GROUP", "FAIL_GROUP", "FAIL_VERDICT", "MISSING_SUITE", "LEAK_SOURCE",
                     "FAIL_MERGE", "DROP_MERGED_CASE", "FAIL_SUITES", "FAIL_MESSAGE", "RETRY_RESULT",
-                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "NO_ROWS", "CASE_FUNCTION", "PASSED_CRASH", "RETRY_NOTE", "ROWLESS_SIBLING", "BUNDLE_ISSUE", "BUNDLE_ISSUE_TEXT", "PRINT_MARKER", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
+                    "RETRY_EXTRA", "ENUM_EXTRA", "RETRY_DROP_ROWS", "NO_ROWS", "CASE_FUNCTION", "PASSED_CRASH", "RETRY_NOTE", "ROWLESS_SIBLING", "ODD_SIBLING", "BUNDLE_ISSUE", "BUNDLE_ISSUE_TEXT", "PRINT_MARKER", "XCODEBUILD_RC_GROUP", "XCODEBUILD_RC", "EW_TEST_RUN_ID", "EW_LANE_RETRY_EVIDENCE", "DROP_PARAMETER", "DUPLICATE_IDENTITY", "IGNORE_CHILD_TERM", "DELAY_GROUP", "DELAY_SECONDS", "EXTRA_SERIAL_SUITES", "EW_NO_OUTPUT_LIMIT_SECS", "EW_HUNG_MARKER",
                     "EXPECTED_GROUPS", "TEST_RUNNER_EW_WRITE_TEST_INVENTORY_BASELINE",
                     "TEST_RUNNER_EW_REAL_BOUNDARY", "EW_LOCAL_TEST_WORKERS"):
             self.env.pop(key, None)
@@ -413,6 +416,18 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
                         RETRY_NOTE="Issue recorded: during the retry")
         self.assertIn("the retry reports", self.retry_record()["reason"])
+
+    def test_contradictory_or_unnamed_evidence_rules_out_a_retry(self):
+        for odd, reason in (("failed-row", "a row that says 'Failed'"),
+                            ("url-only", "parameterized case with no rows"),
+                            ("unnamed-issue", "no message")):
+            with self.subTest(odd=odd):
+                for leftover in self.root.glob("*.started"):
+                    leftover.unlink()
+                for leftover in list(self.logs.iterdir()):
+                    shutil.rmtree(leftover) if leftover.is_dir() else leftover.unlink()
+                self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1", ODD_SIBLING=odd)
+                self.assertIn(reason, self.retry_record()["reason"])
 
     def test_a_retry_that_drops_parameter_rows_is_refused(self):
         self.run_groups(rc=1, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", RETRY_DROP_ROWS="1")

@@ -75,29 +75,43 @@ def blocking_issues(payload, accepted):
 
     Every failure message anywhere is checked for a crash marker, whatever its case's
     result; a refused case may carry assertion messages only; a message outside any
-    case (a run-level issue) is never covered by a retry; and a parameterized case
-    that ran but reports no rows makes the run's completeness unprovable."""
+    case (a run-level issue) or with no text is never covered by a retry; a failed row
+    under a case that says it passed is a contradiction; and a parameterized case that
+    ran but reports no rows makes the run's completeness unprovable. Known limit: a
+    case that reports SOME of its rows is judged like any passing case in a run with no
+    retry (the lane judge has never counted rows); a retry adds no new exposure there."""
     problems = []
 
-    def walk(node, case=None):
+    def walk(node, case=None, target=None):
         if not isinstance(node, dict):
             return
+        if node.get("nodeType") == "Unit test bundle":
+            target = node.get("name")
         if node.get("nodeType") == "Test Case":
             case = node
-        if node.get("nodeType") == "Failure Message" and node.get("name"):
-            text = str(node["name"])
-            if CRASH_MARKER.search(text):
+        if node.get("nodeType") == "Failure Message":
+            text = str(node.get("name") or "")
+            if not text.strip():
+                problems.append("a failure with no message")
+            elif CRASH_MARKER.search(text):
                 problems.append(f"a crash or cancellation: {text[:120]!r}")
             elif case is None:
                 problems.append(f"a run-level issue: {text[:120]!r}")
             elif case.get("result") not in accepted and not ASSERTION_MESSAGE.match(text):
                 problems.append(f"a non-assertion failure: {text[:120]!r}")
-        if node is case and node.get("result") not in ("Skipped",) and node.get("nodeIdentifier") \
-                and is_parameterized(str(node["nodeIdentifier"])) \
-                and not any(c.get("nodeType") == "Arguments" for c in node.get("children") or []):
-            problems.append(f"a parameterized case with no rows: {node['nodeIdentifier']}")
+        if (node.get("nodeType") == "Arguments" and case is not None and case.get("result") in accepted
+                and node.get("result") not in (None, "Passed", "Skipped", "Expected Failure")):
+            problems.append(f"a row that says {node.get('result')!r} under a case that says {case.get('result')!r}")
+        if node is case and node.get("result") not in ("Skipped",):
+            try:
+                identity = case_identity(node, target)
+            except ValueError as error:
+                identity, _ = None, problems.append(f"a case with no usable identity ({error})")
+            if identity and is_parameterized(identity) \
+                    and not any(c.get("nodeType") == "Arguments" for c in node.get("children") or []):
+                problems.append(f"a parameterized case with no rows: {identity}")
         for child in node.get("children") or []:
-            walk(child, case)
+            walk(child, case, target)
 
     for root in payload.get("testNodes") or []:
         walk(root)
@@ -111,7 +125,7 @@ def unaccepted_in(payload):
     def walk(node):
         if isinstance(node, dict):
             if node.get("nodeType") == "Failure Message":
-                found.append(node.get("name"))
+                found.append(node.get("name") or "<a failure with no message>")
             for child in node.get("children") or []:
                 walk(child)
 
