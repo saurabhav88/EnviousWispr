@@ -84,7 +84,7 @@ The routine runs in the claude.ai cloud environment `cloud model stage2`. Do not
 
 **One invocation at a time:** reading before creating does not stop two overlapping sessions from both creating a comment. Stage 2 invocations must be serialized, and that is an activation prerequisite (checklist item 8).
 
-**Other issues stay where they are:** candidate failures (`Cloud model routine: <provider>/<id> failed`), the call-recipe issue and `Cloud model routine: run failed` belong to Stage 1 (`workflow.py`). Stage 2 links to them and never recreates them.
+Stage 1 (`workflow.py`) groups failed candidates in `Cloud model routine: call recipe` and reports failed runs in `Cloud model routine: run failed`. Stage 2 links to those issues.
 
 ## Write, read and merge routes
 
