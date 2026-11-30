@@ -3543,6 +3543,15 @@ package final class WisprBootstrapper {
     meetingLiveWords.speakers?.currentAnchor = { [weak meetingCoordinator] meetingID in
       meetingCoordinator?.liveRecordingAnchor(meetingID: meetingID)
     }
+    // #5123: once per launch, finish removals a quit interrupted and re-take missing kept claims,
+    // before any Live Preview or meeting session asks for one. Utility priority: nothing waits on it.
+    if #available(macOS 26.0, *) {
+      Task(priority: .utility) {
+        await ApplePackCatalog.restoreKeptAtLaunch(
+          claims: .shared,
+          anyModuleInstalledTags: { await ApplePackCatalog.Dependencies.anyModuleInstalledTags() })
+      }
+    }
     self.meetingLiveWordsRow = MeetingLiveWordsRowModel(
       environment: .init(
         choice: meetingLiveWordsChoice, settings: settings,

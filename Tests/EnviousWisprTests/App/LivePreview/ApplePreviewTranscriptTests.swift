@@ -340,6 +340,7 @@ struct ApplePreviewTranscriptTests {
   func claimAccounting() async throws {
     let table = ClaimTable()
     let claims = LocaleClaims(
+      keptStore: .ephemeral(),
       inventory: LocaleInventory(
         reserved: { await table.reserved.map { Locale(identifier: $0) } },
         reserve: { await table.reserve($0.identifier(.bcp47)) },

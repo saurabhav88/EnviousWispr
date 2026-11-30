@@ -204,6 +204,10 @@ struct MeetingLiveWordsCard: View {
   /// Download, Try Again or (Universal only) Cancel. While a meeting is active the card says when
   /// a download can start instead; the model refuses the command too.
   @ViewBuilder private var action: some View {
+    // #5123: why an Apple download was refused or may not stay, beside the card's own state.
+    if let notice = model.visibleAppleNotice {
+      meetingStatusText(notice)
+    }
     if model.universalDownloadQueued {
       Button {
         model.cancelDownload()

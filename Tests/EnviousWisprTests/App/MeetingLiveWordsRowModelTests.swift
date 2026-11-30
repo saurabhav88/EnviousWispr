@@ -97,14 +97,15 @@ struct MeetingLiveWordsRowModelTests {
     }
   }
 
-  private static func claims() -> LocaleClaims {
+  private static func claims(maximum: Int = 5) -> LocaleClaims {
     let box = TagBox()
     return LocaleClaims(
+      keptStore: .ephemeral(),
       inventory: LocaleInventory(
         reserved: { await box.locales() },
         reserve: { await box.add($0.identifier(.bcp47)) },
         release: { await box.remove($0.identifier(.bcp47)) },
-        maximumReserved: { 5 }))
+        maximumReserved: { maximum }))
   }
 
   struct Rig {
@@ -113,11 +114,13 @@ struct MeetingLiveWordsRowModelTests {
     let settings: SettingsManager
     let choice: Choice.Initializer
     let model: MeetingLiveWordsRowModel
+    let catalog: ApplePackCatalog
 
     @MainActor
     init(
       dictation: LanguageMode = .locked("en"),
-      meetingActive: @escaping @MainActor () -> Bool = { false }
+      meetingActive: @escaping @MainActor () -> Bool = { false },
+      claimsMaximum: Int = 5
     ) {
       settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
       settings.languageMode = dictation
@@ -129,12 +132,12 @@ struct MeetingLiveWordsRowModelTests {
           appleEquivalent: { code in
             ["de": "de-DE", "en": "en-US", "fr": "fr-FR"][Choice.baseCode(code)]
           }))
-      let catalog = ApplePackCatalog(
+      catalog = ApplePackCatalog(
         dependencies: .init(
           supportedTags: { mac.lock.withLock { mac.supported } },
           installedTags: { mac.lock.withLock { mac.installed } },
           install: { try await mac.install($0) }),
-        claims: MeetingLiveWordsRowModelTests.claims())
+        claims: MeetingLiveWordsRowModelTests.claims(maximum: claimsMaximum))
       model = MeetingLiveWordsRowModel(
         environment: .init(
           choice: choice, settings: settings, isMeetingActive: meetingActive,
@@ -352,6 +355,41 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.model.download() == .started)
     _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
     #expect(rig.model.status == .ready(engine: .apple, language: "de-DE"))
+  }
+
+  /// #5123: a Mac that can keep no language refuses with a sentence, not a "did not finish".
+  @Test("a refused Apple download says why and offers no retry")
+  func appleRefusalSaysWhy() async throws {
+    let rig = Rig(claimsMaximum: 1)  // limit 0: nothing can be kept
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "de-DE")
+    await rig.model.refresh()
+    #expect(rig.model.download() == .started)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(rig.model.visibleAppleNotice == LivePreviewSettingsCopy.keptZeroCapacity)
+    #expect(rig.model.appleFailedTag == nil)
+    #expect(rig.mac.installCalls.isEmpty, "refused before any download")
+    // A sentence about German must not stay beside French.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "fr-FR")
+    await rig.model.refresh()
+    #expect(rig.model.visibleAppleNotice == nil)
+  }
+
+  @Test("the kept-limit sentence clears once a language is removed elsewhere")
+  func limitRefusalClearsWhenRoomIsMade() async throws {
+    let rig = Rig(claimsMaximum: 2)  // limit 1
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "de-DE")
+    await rig.model.refresh()
+    #expect(rig.model.download() == .started)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "fr-FR")
+    await rig.model.refresh()
+    #expect(rig.model.download() == .started)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(rig.model.visibleAppleNotice == LivePreviewSettingsCopy.meetingKeptFull)
+
+    _ = await rig.catalog.remove(tag: "de-DE")  // the user's Remove in Live Preview settings
+    await rig.model.refresh()
+    #expect(rig.model.visibleAppleNotice == nil, "no \"remove a language\" once there is room")
   }
 
   /// Every read state against every transfer state (Codex chunk 6 r2: precedence defects in two
@@ -649,6 +687,7 @@ extension MeetingLiveWordsRowModel {
         appleCatalog: ApplePackCatalog(
           dependencies: .init(supportedTags: { [] }, installedTags: { [] }, install: { _ in }),
           claims: LocaleClaims(
+            keptStore: .ephemeral(),
             inventory: LocaleInventory(
               reserved: { [] }, reserve: { _ in false }, release: { _ in false },
               maximumReserved: { 0 }))),

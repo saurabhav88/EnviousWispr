@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprLivePreview
 
@@ -110,8 +111,17 @@ struct LocaleClaimsTests {
     }
   }
 
-  private func claims(_ fake: FakeInventory) async -> LocaleClaims {
-    LocaleClaims(inventory: await fake.inventory())
+  private func claims(
+    _ fake: FakeInventory, store: KeptLocaleStore = .ephemeral()
+  ) async -> LocaleClaims {
+    LocaleClaims(keptStore: store, inventory: await fake.inventory())
+  }
+
+  /// One successful keep download, the way `ApplePackCatalog.install` drives it.
+  private func keep(_ tag: String, on subject: LocaleClaims) async throws -> KeepCommit {
+    let locale = Locale(identifier: tag)
+    try await subject.beginKeepDownload(locale)
+    return await subject.endKeepDownload(locale, outcome: .installed)
   }
 
   // MARK: - The property the whole issue is about
@@ -471,7 +481,8 @@ struct LocaleClaimsTests {
     guard
       let locked = body.range(of: "await lock()")?.lowerBound,
       let checked = body.range(of: "decrementUse")?.lowerBound,
-      let released = body.range(of: "releaseSystemClaim")?.lowerBound,
+      // #5123 moved the release behind the shared predicate; the call is still inside finish.
+      let released = body.range(of: "releaseIfAllowed")?.lowerBound,
       let unlocked = body.range(of: "unlock()", options: .backwards)?.lowerBound
     else {
       Issue.record("could not locate the lock boundaries")
@@ -480,5 +491,199 @@ struct LocaleClaimsTests {
     #expect(locked < checked, "the lock must be taken BEFORE the use count is read")
     #expect(checked < released, "and the release decided inside it")
     #expect(released < unlocked, "and held until after the release has been acted on")
+  }
+
+  // MARK: - Languages the user keeps (#5123)
+
+  @Test("A kept language's claim outlives recordings in that language")
+  func keptClaimSurvivesFinish() async throws {
+    let fake = FakeInventory()
+    let store = KeptLocaleStore.ephemeral()
+    let subject = await claims(fake, store: store)
+
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+    try await subject.claim(Locale(identifier: "hr-HR"), purpose: "session")
+    await subject.finish(Locale(identifier: "hr-HR"))
+
+    #expect(await fake.reserved == ["hr-HR"], "macOS deletes the language once this claim goes")
+    #expect(store.load() == ["hr-HR": .kept])
+  }
+
+  @Test("At capacity a kept claim is never evicted")
+  func keptClaimIsNeverEvicted() async throws {
+    let fake = FakeInventory(reserved: ["de-DE"])  // another process
+    await fake.setMaximum(2)
+    let subject = await claims(fake)
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+
+    await #expect(throws: (any Error).self) {
+      try await subject.claim(Locale(identifier: "fr-FR"), purpose: "session")
+    }
+    #expect(await fake.reserved == ["de-DE", "hr-HR"])
+    #expect(await subject.useCount("fr-FR") == 0, "a refused claim registers no use")
+  }
+
+  @Test("Downloading a language a recording already holds keeps it")
+  func downloadOnRecordingClaimKeeps() async throws {
+    let fake = FakeInventory()
+    let subject = await claims(fake)
+    try await subject.claim(Locale(identifier: "hr-HR"), purpose: "session")
+
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+    await subject.finish(Locale(identifier: "hr-HR"))
+
+    #expect(await fake.reserved == ["hr-HR"])
+  }
+
+  @Test("A claim another process holds is never taken over as kept")
+  func foreignClaimIsUnsecured() async throws {
+    let fake = FakeInventory(reserved: ["hr-HR"])
+    let store = KeptLocaleStore.ephemeral()
+    let subject = await claims(fake, store: store)
+
+    #expect(try await keep("hr-HR", on: subject) == .installedUnsecured)
+    #expect(store.load().isEmpty)
+    #expect(await fake.releaseCalls.isEmpty, "not ours: the download's finish leaves it alone")
+  }
+
+  @Test("Remove waits for the recording, and a re-download after relaunch cancels the Remove")
+  func removeDefersAndRedownloadRestores() async throws {
+    let fake = FakeInventory()
+    let store = KeptLocaleStore.ephemeral()
+    let first = await claims(fake, store: store)
+    #expect(try await keep("hr-HR", on: first) == .kept)
+
+    // Relaunch: the claim survives the process, `owned` starts empty.
+    let subject = await claims(fake, store: store)
+    let hr = Locale(identifier: "hr-HR")
+    try await subject.claim(hr, purpose: "session")
+    #expect(await subject.remove(hr) == .deferred)
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+    await subject.finish(hr)
+    #expect(await fake.reserved == ["hr-HR"], "the user asked to keep it again")
+
+    try await subject.claim(hr, purpose: "session")
+    #expect(await subject.remove(hr) == .deferred)
+    await subject.finish(hr)
+    #expect(await fake.reserved.isEmpty, "the recording's last finish gives the removed claim back")
+    #expect(store.load().isEmpty)
+  }
+
+  @Test("A cancelled download keeps nothing and gives its new claim back")
+  func cancelledDownloadDoesNotCommit() async throws {
+    let fake = FakeInventory()
+    let store = KeptLocaleStore.ephemeral()
+    let subject = await claims(fake, store: store)
+    // Cancelled DURING end's own inventory read, the last suspension before the commit decision.
+    let handle = OSAllocatedUnfairLock<Task<KeepCommit, any Error>?>(initialState: nil)
+    let (start, go) = AsyncStream<Void>.makeStream()
+    let task = Task {
+      for await _ in start { break }
+      let fr = Locale(identifier: "fr-FR")
+      try await subject.beginKeepDownload(fr)
+      await fake.setOnRead { handle.withLock { $0 }?.cancel() }
+      return await subject.endKeepDownload(fr, outcome: .installed)
+    }
+    handle.withLock { $0 = task }
+    go.yield()
+    go.finish()
+    let commit = try await task.value
+    await fake.setOnRead {}
+
+    #expect(commit == .failed)
+    #expect(store.load().isEmpty)
+    #expect(await fake.reserved.isEmpty)
+    #expect(try await keep("fr-FR", on: subject) == .kept, "the admission was cleared")
+  }
+
+  @Test("The limit refuses a new language, admits a kept one, and one download runs at a time")
+  func admission() async throws {
+    let fake = FakeInventory()
+    await fake.setMaximum(2)  // limit 1
+    let subject = await claims(fake)
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+
+    await #expect(throws: KeepAdmissionError.limitReached) {
+      try await subject.beginKeepDownload(Locale(identifier: "ca-ES"))
+    }
+    try await subject.beginKeepDownload(Locale(identifier: "hr-HR"))
+    await #expect(throws: KeepAdmissionError.downloadInProgress) {
+      try await subject.beginKeepDownload(Locale(identifier: "ca-ES"))
+    }
+    #expect(await subject.remove(Locale(identifier: "hr-HR")) == .refusedInProgress)
+    #expect(await subject.endKeepDownload(Locale(identifier: "hr-HR"), outcome: .installed) == .kept)
+  }
+
+  @Test("Launch finishes an interrupted Remove, but not while in use or on an empty table")
+  func launchReplaysRemoval() async throws {
+    let fake = FakeInventory(reserved: ["hr-HR"])
+    let store = KeptLocaleStore.ephemeral(["hr-HR": .removal])
+    let subject = await claims(fake, store: store)
+    let hr = Locale(identifier: "hr-HR")
+
+    try await subject.claim(hr, purpose: "session")
+    await subject.restoreKept(installed: ["hr-HR"])
+    #expect(await fake.reserved == ["hr-HR"], "a recording is using it")
+    await subject.finish(hr)
+    #expect(await fake.reserved.isEmpty, "the removal request authorises the last finish")
+    #expect(store.load().isEmpty)
+
+    // Launch itself gives back a visible, idle removal.
+    let idle = KeptLocaleStore.ephemeral(["hr-HR": .removal])
+    let idleFake = FakeInventory(reserved: ["hr-HR"])
+    await claims(idleFake, store: idle).restoreKept(installed: [])
+    #expect(await idleFake.reserved.isEmpty)
+    #expect(idle.load().isEmpty)
+
+    // A refused release of a claim we never saw proves nothing: the request stays.
+    let unseen = KeptLocaleStore.ephemeral(["ca-ES": .kept])
+    let unseenClaims = await claims(FakeInventory(reserved: ["de-DE"]), store: unseen)
+    #expect(await unseenClaims.remove(Locale(identifier: "ca-ES")) == .releaseRefused)
+    #expect(unseen.load() == ["ca-ES": .removal])
+
+    // Absent from a live table but in use: the request must survive until the recording ends.
+    let busy = KeptLocaleStore.ephemeral(["ca-ES": .removal])
+    let busyFake = FakeInventory(reserved: ["de-DE"])
+    await busyFake.setPhantom(["ca-ES"])  // the recording runs unclaimed: in use, not visible
+    let busyClaims = await claims(busyFake, store: busy)
+    try await busyClaims.claim(Locale(identifier: "ca-ES"), purpose: "session")
+    await busyClaims.restoreKept(installed: [])
+    #expect(busy.load() == ["ca-ES": .removal])
+
+    let deadTable = KeptLocaleStore.ephemeral(["ca-ES": .removal])
+    await claims(FakeInventory(), store: deadTable).restoreKept(installed: [])
+    #expect(deadTable.load() == ["ca-ES": .removal], "an empty read proves nothing (#4937)")
+  }
+
+  @Test("Launch re-takes a missing kept claim only while a slot stays free")
+  func launchRestoresWithHeadroom() async {
+    let fake = FakeInventory()
+    await fake.setMaximum(2)
+    let store = KeptLocaleStore.ephemeral(["ca-ES": .kept, "hr-HR": .kept])
+    let subject = await claims(fake, store: store)
+
+    await subject.restoreKept(installed: ["ca-ES", "hr-HR"])
+
+    #expect(await fake.reserved == ["ca-ES"], "one slot left free for a live preview")
+    #expect(store.load() == ["ca-ES": .kept, "hr-HR": .kept], "never drops a keep")
+    #expect(
+      await subject.keptStatus(installed: ["ca-ES", "hr-HR"]) == [
+        "ca-ES": .secured, "hr-HR": .unsecured,
+      ])
+  }
+
+  @Test("Waiting on a removal never outlives the last session that used it")
+  func removalWaitReturnsWhenNothingUsesIt() async throws {
+    let fake = FakeInventory()
+    await fake.setRefuseRelease(["hr-HR"])  // the final release is refused (#4937)
+    let subject = await claims(fake)
+    let hr = Locale(identifier: "hr-HR")
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+    try await subject.claim(hr, purpose: "session")
+    #expect(await subject.remove(hr) == .deferred)
+    await subject.finish(hr)  // refused; the request stays for retry
+    // Registered only after that finish: it must not wait for a wake-up that already happened.
+    _ = try await BoundedWait.result(of: Task { await subject.waitUntilRemovalSettles(hr) })
+    #expect(await fake.reserved == ["hr-HR"], "the request is kept for a later retry")
   }
 }

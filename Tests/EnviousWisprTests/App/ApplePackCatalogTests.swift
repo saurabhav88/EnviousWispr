@@ -1,6 +1,7 @@
 import Foundation
 import Speech
 import Testing
+import os
 
 @testable import EnviousWisprLivePreview
 
@@ -27,6 +28,7 @@ struct ApplePackCatalogTests {
   ) -> LocaleClaims {
     let box = ReservedBox(reserved)
     return LocaleClaims(
+      keptStore: .ephemeral(),
       inventory: LocaleInventory(
         reserved: { await box.locales() },
         reserve: { locale in
@@ -69,20 +71,25 @@ struct ApplePackCatalogTests {
     journal: Journal,
     supported: [String] = ["en-US", "fr-FR", "de-DE"],
     installed: [String] = ["en-US"],
-    installFails: Bool = false
+    installFails: Bool = false,
+    installLands: Bool = true
   ) -> ApplePackCatalog.Dependencies {
-    .init(
+    // A successful install LISTS the language afterwards, as Apple's does (#5123: the keep commits
+    // only for a language this module actually lists).
+    let box = InstalledBox(installed)
+    return .init(
       supportedTags: {
         await journal.note("supported")
         return supported
       },
       installedTags: {
         await journal.note("installed")
-        return installed
+        return await box.current
       },
       install: { tag in
         await journal.note("install:\(tag)")
         if installFails { throw LivePreviewError.notPrepared }
+        if installLands { await box.add(tag) }
       }
     )
   }
@@ -108,21 +115,25 @@ struct ApplePackCatalogTests {
       "enumeration must not reserve anything, got: \(calls)")
   }
 
-  @Test("Installing reserves, installs, then releases, in that order")
-  func installReservesInstallsReleases() async throws {
+  /// #5123: macOS deletes a downloaded language within seconds of the last claim going (measured,
+  /// bundled app, macOS 27.3). This test's predecessor asserted the release ("reserves, installs,
+  /// then releases") and passed on the parent commit; that release is the bug.
+  @Test("Installing reserves, installs, and keeps the claim")
+  func installReservesInstallsKeeps() async throws {
     let journal = Journal()
     let catalog = ApplePackCatalog(
       dependencies: makeDeps(journal: journal), claims: makeClaims(journal: journal))
 
-    _ = try await catalog.install(tag: "fr-FR")
+    let result = try await catalog.install(tag: "fr-FR")
 
     let calls = await journal.calls
     let reserve = calls.firstIndex(of: "reserve:fr-FR")
     let install = calls.firstIndex(of: "install:fr-FR")
-    let release = calls.firstIndex(of: "release:fr-FR")
-    #expect(reserve != nil && install != nil && release != nil, "got: \(calls)")
+    #expect(reserve != nil && install != nil, "got: \(calls)")
     #expect(reserve! < install!, "must reserve before installing")
-    #expect(install! < release!, "must release only after installing")
+    #expect(!calls.contains("release:fr-FR"), "releasing lets macOS delete the language: \(calls)")
+    #expect(result.outcome == .kept)
+    #expect(result.packs.first { $0.tag == "fr-FR" }?.keptStatus == .secured)
   }
 
   /// The reservation is a scarce slot (five per process). Leaking one on the failure path would
@@ -163,7 +174,7 @@ struct ApplePackCatalogTests {
       ),
       claims: claims)
 
-    let packs = try await catalog.install(tag: "it-IT")
+    let packs = try await catalog.install(tag: "it-IT").packs
 
     #expect(
       packs.first { $0.tag == "it-IT" }?.isInstalled == true,
@@ -172,7 +183,7 @@ struct ApplePackCatalogTests {
 
   /// The eviction rule is worth nothing unless the installer actually REGISTERS its use, and that
   /// wiring is the half a unit test of the rule cannot see.
-  @Test("Installing holds its claim for the whole transfer, and gives it back afterwards")
+  @Test("Installing holds its claim for the whole transfer, then keeps it")
   func installRegistersItsClaimWhileDownloading() async throws {
     let tag = "qq-QQ"  // must survive BCP-47 normalisation: "qq-CATALOGTEST" collapses to "qq"
     let duringInstall = Gate()
@@ -196,7 +207,7 @@ struct ApplePackCatalogTests {
 
     #expect(await claims.useCount(tag) == 0, "control: nothing holds it beforehand")
 
-    async let install: [LivePreviewPack] = catalog.install(tag: tag)
+    async let install: PackInstallResult = catalog.install(tag: tag)
     #expect(await duringInstall.wait(), "the fake installer never ran")
     await releaseInstall.open()
     _ = try await install
@@ -206,10 +217,10 @@ struct ApplePackCatalogTests {
       "the claim must be registered DURING the transfer, or eviction can take it mid-download")
     #expect(
       await claims.useCount(tag) == 0,
-      "and released afterwards, or the slot is locked for the rest of the process")
+      "the download's own use ends with it; the keep, not a use, holds the claim now")
     #expect(
-      await journal.calls.contains("release:\(tag)"),
-      "with nobody else holding it, the system claim goes back — the #2145 receipt")
+      await journal.calls.contains("release:\(tag)") == false,
+      "#5123: the kept claim is what stops macOS deleting the language")
   }
 
   /// The other half, and the one that breaks a user: a recording can be transcribing the same
@@ -262,7 +273,8 @@ struct ApplePackCatalogTests {
       try String(contentsOf: url, encoding: .utf8))
 
     #expect(
-      source.contains("claims.claim("), "control: the catalogue does still take a claim")
+      source.contains("claims.beginKeepDownload("),
+      "control: the catalogue does still take a claim, through the keep download")
     #expect(
       source.contains("AssetInventory.release") == false,
       "a second release path is how the two owners drifted apart in the first place")
@@ -275,6 +287,59 @@ struct ApplePackCatalogTests {
   private actor ObservedCount {
     private(set) var value = -1
     func record(_ count: Int) { value = count }
+  }
+
+  @Test("A language kept from the other module still reaches the kept list for Remove")
+  func keptPacksIncludeOtherModuleKeeps() async throws {
+    let journal = Journal()
+    let claims = makeClaims(journal: journal)
+    // Kept through the meeting catalogue, which supports a language dictation does not list.
+    let meeting = ApplePackCatalog(
+      dependencies: makeDeps(journal: journal, supported: ["yue-CN"], installed: []), claims: claims)
+    #expect(try await meeting.install(tag: "yue-CN").outcome == .kept)
+    let dictation = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US"] }, installedTags: { ["en-US"] }, install: { _ in },
+        anyModuleInstalledTags: { ["en-US", "yue-CN"] }),
+      claims: claims)
+
+    #expect(await dictation.snapshot().map(\.tag) == ["en-US"], "the available list is unchanged")
+    let kept = await dictation.state().kept
+    #expect(kept.map(\.tag) == ["yue-CN"])
+    #expect(kept.first?.keptStatus == .secured)
+    #expect(kept.first?.isInstalled == false, "not installed for dictation")
+  }
+
+  /// Cancellation that lands during the final reads must not report success.
+  @Test("A download cancelled after the installer returned reports cancellation and keeps nothing")
+  func lateCancellationIsReported() async throws {
+    let journal = Journal()
+    let claims = makeClaims(journal: journal)
+    let handle = OSAllocatedUnfairLock<Task<PackInstallResult, any Error>?>(initialState: nil)
+    let landed = OSAllocatedUnfairLock(initialState: false)
+    let (start, go) = AsyncStream<Void>.makeStream()
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["fr-FR"] },
+        installedTags: {
+          // The read right after the installer returns is where the cancel lands.
+          if landed.withLock({ $0 }) { handle.withLock { $0 }?.cancel() }
+          return landed.withLock { $0 } ? ["fr-FR"] : []
+        },
+        install: { _ in landed.withLock { $0 = true } }),
+      claims: claims)
+    let task = Task {
+      for await _ in start { break }
+      return try await catalog.install(tag: "fr-FR")
+    }
+    handle.withLock { $0 = task }
+    go.yield()
+    go.finish()
+
+    await #expect(throws: CancellationError.self) { try await task.value }
+    #expect(await journal.calls.contains("release:fr-FR"), "not kept, so the new claim goes back")
+    handle.withLock { $0 = nil }
+    #expect(try await catalog.install(tag: "fr-FR").outcome == .kept, "and the next press is admitted")
   }
 
   /// Bounded latch, same shape as the model suite's: an unbounded wait would hang the run on the
@@ -319,7 +384,7 @@ struct ApplePackCatalogTests {
       dependencies: makeDeps(journal: journal, installed: ["en-US", "fr-FR"]),
       claims: makeClaims(journal: journal))
 
-    let packs = try await catalog.install(tag: "fr-FR")
+    let packs = try await catalog.install(tag: "fr-FR").packs
 
     #expect(packs.first { $0.tag == "fr-FR" }?.isInstalled == true)
     let calls = await journal.calls
@@ -332,7 +397,8 @@ struct ApplePackCatalogTests {
   func unclaimedInstallNeedsThePack() async throws {
     let journal = Journal()
     let catalog = ApplePackCatalog(
-      dependencies: makeDeps(journal: journal), claims: makeClaims(journal: journal, refuses: true))
+      dependencies: makeDeps(journal: journal, installLands: false),
+      claims: makeClaims(journal: journal, refuses: true))
     await #expect(throws: ApplePackCatalogError.notInstalled) {
       try await catalog.install(tag: "fr-FR")
     }
@@ -418,6 +484,10 @@ struct ApplePackCatalogTests {
     #expect(throws: CancellationError.self) { try outcome.get() }
     #expect(await claims.useCount("de-DE") == 0)
     #expect(await journal.calls.contains("release:de-DE"))
+    // #5123: the app-wide download slot was freed, so the next press is admitted.
+    await #expect(throws: ApplePackCatalogError.notInstalled) {
+      try await catalog.install(tag: "de-DE")
+    }
   }
 }
 

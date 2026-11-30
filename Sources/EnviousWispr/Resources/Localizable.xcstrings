@@ -47752,7 +47752,7 @@
       }
     },
     "Remove" : {
-      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.",
+      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65036,7 +65036,7 @@
       }
     },
     "Waiting" : {
-      "comment" : "EnviousMeet list: the meeting waits for its turn to be transcribed.",
+      "comment" : "EnviousMeet list: the meeting waits for its turn to be transcribed.\nLive Preview languages sheet: a pressed Download or Remove waiting for the one running.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -90447,6 +90447,334 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lance et arrête la dictée selon votre Mode d’enregistrement défini ci-dessus. La Retouche IA et la traduction par IA sont ignorées pour cette dictée. Les mots de remplissage sont toujours supprimés, vos mots personnalisés sont pris en compte et le texte est mis en forme. Si vous n’avez pas besoin d’un deuxième raccourci clavier, n’en attribuez pas ici."
+          }
+        }
+      }
+    },
+    "%@ downloaded, but macOS may remove it. If it does, download it again." : {
+      "comment" : "Live Preview languages sheet: a download the app could not hold. The argument is the language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sprache %@ wurde heruntergeladen, aber macOS kann sie entfernen. Lade sie dann erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La langue %@ a été téléchargée, mais macOS peut la supprimer. Si c’est le cas, téléchargez-la à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El idioma %@ se ha descargado, pero macOS puede eliminarlo. Si lo hace, descárgalo de nuevo."
+          }
+        }
+      }
+    },
+    "Download again" : {
+      "comment" : "Live Preview languages sheet: download a kept language macOS removed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger à nouveau"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar de nuevo"
+          }
+        }
+      }
+    },
+    "Kept on this Mac (%lld of %lld)" : {
+      "comment" : "Live Preview languages sheet: kept section title, kept count and limit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac behalten (%1$lld von %2$lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservées sur ce Mac (%1$lld sur %2$lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservados en este Mac (%1$lld de %2$lld)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Kept on this Mac (%1$lld of %2$lld)"
+          }
+        }
+      }
+    },
+    "Kept on this Mac (%lld)" : {
+      "comment" : "Live Preview languages sheet: kept section title when no more can be kept.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac behalten (%lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservées sur ce Mac (%lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservados en este Mac (%lld)"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "comment" : "Live Preview languages sheet: accessibility label of a kept language's Remove button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %@"
+          }
+        }
+      }
+    },
+    "Remove a language in Live Preview settings to download another." : {
+      "comment" : "Meetings live words card: the kept-language limit is reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entferne eine Sprache in den Einstellungen der Live-Vorschau, um eine weitere zu laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimez une langue dans les réglages de l’Aperçu en direct pour en télécharger une autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina un idioma en los ajustes de Vista previa en tiempo real para descargar otro."
+          }
+        }
+      }
+    },
+    "Removed by macOS" : {
+      "comment" : "Live Preview languages sheet: a kept language macOS deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von macOS entfernt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimée par macOS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminado por macOS"
+          }
+        }
+      }
+    },
+    "Removing" : {
+      "comment" : "Live Preview languages sheet: a Remove in progress.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird entfernt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression en cours"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando"
+          }
+        }
+      }
+    },
+    "That language is already downloading." : {
+      "comment" : "Live Preview languages sheet: the language is downloading from another place.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Sprache wird bereits heruntergeladen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette langue est déjà en cours de téléchargement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese idioma ya se está descargando."
+          }
+        }
+      }
+    },
+    "This Mac can't keep more languages right now." : {
+      "comment" : "Live Preview languages sheet: macOS allows no kept languages right now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac kann gerade keine weiteren Sprachen behalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac ne peut pas conserver d’autres langues pour le moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede conservar más idiomas en este momento."
+          }
+        }
+      }
+    },
+    "To download another language, remove one first." : {
+      "comment" : "Live Preview languages sheet: the kept limit is reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entferne zuerst eine Sprache, um eine weitere zu laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour télécharger une autre langue, supprimez-en d’abord une."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para descargar otro idioma, elimina primero uno."
+          }
+        }
+      }
+    },
+    "macOS has no free place for another language right now. Try again later." : {
+      "comment" : "Live Preview languages sheet: Apple refused another language claim.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hat gerade keinen Platz für eine weitere Sprache. Versuche es später erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS n’a pas de place disponible pour une autre langue pour le moment. Réessayez plus tard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por ahora, macOS no tiene ningún lugar disponible para otro idioma. Inténtalo más tarde."
+          }
+        }
+      }
+    },
+    "macOS may remove this language. If it does, download it again." : {
+      "comment" : "Live Preview languages sheet: a kept language the app could not hold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS kann diese Sprache entfernen. Lade sie dann erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS peut supprimer cette langue. Si c’est le cas, téléchargez-la à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS puede eliminar este idioma. Si lo hace, descárgalo de nuevo."
+          }
+        }
+      }
+    },
+    "%@ was not downloaded because the list was full. You can download it now." : {
+      "comment" : "Live Preview languages sheet: a queued download refused at the kept limit, after a place was freed. The argument is the language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde nicht heruntergeladen, weil die Liste voll war. Du kannst die Sprache jetzt laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La langue %@ n’a pas été téléchargée, car la liste était pleine. Vous pouvez la télécharger maintenant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El idioma %@ no se descargó porque la lista estaba llena. Ya puedes descargarlo."
           }
         }
       }
