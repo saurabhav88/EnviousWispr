@@ -187,27 +187,15 @@ final class PasteMarkerWitness {
     }
   }
 
-  /// Before a verdict that could use this witness: the active destination must be the one recorded
-  /// at preparation. `unchanged` performs the switch-token read under a budget charged to the
-  /// shared allowance; a refused or spent budget cannot confirm it, so the witness stops.
-  func confirmDestination(
-    invalidators: Invalidators, ax: any PastedRegionAXOperations,
-    scheduler: any PastedRegionScheduling, unchanged: (PasteLandingPrepareBudget) -> Bool
-  ) {
+  /// Before a verdict that could use this witness: the active destination must still be the one
+  /// recorded at preparation. `unchanged` compares the switch token WITHOUT an Accessibility read
+  /// (the front app is a local NSWorkspace answer; the keyboard-focus read is refused), so this
+  /// costs nothing against the allowance and can run at the watch cap. A front app that changed,
+  /// or one that was not the destination at preparation, cannot be confirmed, so the witness stops.
+  func confirmDestination(invalidators: Invalidators, unchanged: () -> Bool) {
     timed {
       guard admitted(invalidators) else { return }
-      guard allowanceMs > 0 else {
-        stop("budget")
-        return
-      }
-      let budget = PasteLandingPrepareBudget(totalMs: allowanceMs, scheduler: scheduler, ax: ax)
-      let same = unchanged(budget)
-      allowanceMs -= max(1, budget.elapsedMs)
-      if budget.refusal != nil {
-        stop("budget")
-      } else if !same {
-        stop("destination_changed")
-      }
+      if !unchanged() { stop("destination_changed") }
     }
   }
 

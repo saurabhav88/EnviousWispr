@@ -1015,9 +1015,11 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     // #3305: a potential miss that is still observable may be rescued by a valid witness positive,
     // seen early or by one verdict-time sample of the original field.
     if shadowObservable, landing == .absent, let witness = markerWitness {
-      witness.confirmDestination(invalidators: witnessInvalidators, ax: ax, scheduler: scheduler) {
-        budget in
-        self.ax.destinationSwitchToken(pid: self.context.pid, budget: budget)
+      // A zero budget refuses the keyboard-focus read, so the token holds only the front app.
+      witness.confirmDestination(invalidators: witnessInvalidators) {
+        let noAccessibilityRead = PasteLandingPrepareBudget(
+          totalMs: 0, scheduler: self.scheduler, ax: self.ax)
+        return self.ax.destinationSwitchToken(pid: self.context.pid, budget: noAccessibilityRead)
           == self.switchTokenBefore
       }
       witness.sampleAtVerdict(

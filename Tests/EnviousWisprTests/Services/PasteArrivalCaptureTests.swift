@@ -1392,9 +1392,11 @@ struct PasteArrivalCaptureTests {
     scheduler.advance(ms: 400)
     ax.markerReads = [.text("Sarah ")]
     let reads = ax.markerStringCalls
+    let focusReads = ax.keyboardFocusReads
     scheduler.advance(ms: PasteRevealPatience.capMs)
     #expect(await session.retentionVerdict() == (earlyHit ? .found(.sameField) : .absent))
     #expect(ax.markerStringCalls == reads, "no read at the cap")
+    #expect(ax.keyboardFocusReads == focusReads, "the destination check makes no AX read")
     let row = try witnessRow(lines)
     if !earlyHit { #expect(row.contains("verdict_sample=skipped")) }
   }
@@ -1415,18 +1417,35 @@ struct PasteArrivalCaptureTests {
     #expect(row.contains(lossAfterVerdict ? "marker=supplied_verdict" : "marker=discarded"))
   }
 
-  @Test(
-    "A front-app switch while Antigravity keeps keyboard focus discards a positive at the verdict")
-  func witnessFrontAppSwitchDiscards() async throws {
-    let lines = Lines()
-    let session = try witness(lines: lines)
+  /// Runs one take whose front app changes at 400 ms while the destination keeps keyboard focus,
+  /// and returns the keyboard-focus reads made in the verdict's own millisecond.
+  func focusReadsAtVerdictAfterFrontSwitch(bundle: String, lines: Lines) async throws -> Int {
+    ax.frontmost = pid
+    ax.keyboardFocus = .unreadable
+    let session = try witness(bundle: bundle, lines: lines)
     ax.markerReads = [.text("Sarah ")]
     session.commit()
     scheduler.advance(ms: 400)
     ax.frontmost = 7
     ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(pid), ownerPID: pid)
-    scheduler.advance(ms: PasteRevealPatience.capMs)
+    scheduler.advance(ms: PasteRevealPatience.defaultMs - 400 - 1)
+    let before = ax.keyboardFocusReads
+    scheduler.advance(ms: 1)
+    let atVerdict = ax.keyboardFocusReads - before
     #expect(await session.retentionVerdict() == .absent, "the primary verdict stands")
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    return atVerdict
+  }
+
+  @Test(
+    "A front-app switch while Antigravity keeps keyboard focus discards a positive at the verdict")
+  func witnessFrontAppSwitchDiscards() async throws {
+    let control = try await focusReadsAtVerdictAfterFrontSwitch(
+      bundle: "com.apple.TextEdit", lines: Lines())
+    let lines = Lines()
+    let withWitness = try await focusReadsAtVerdictAfterFrontSwitch(
+      bundle: Self.antigravity, lines: lines)
+    #expect(withWitness == control, "the destination check adds no keyboard-focus read")
     #expect(try witnessRow(lines).contains("marker=discarded stop=destination_changed"))
   }
 
