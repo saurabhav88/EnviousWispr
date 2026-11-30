@@ -36,15 +36,15 @@ struct CustomWordSaveHelperTests {
     let snapshot = CustomWord(canonical: "Codex", aliases: ["codecs"])
     let edited = CustomWord(
       id: snapshot.id, canonical: "Codex CLI", aliases: ["codecs", "kodex"], category: .brand)
-    #expect(H.quickAddTarget(for: Self.candidate(snapshot), in: [edited]) == .live(edited))
+    #expect(H.quickAddTarget(for: Self.candidate(snapshot), in: [edited], packTerms: { [] }) == .live(edited))
   }
 
   @Test("a deleted user candidate is gone, even when another word now reuses its canonical")
   func deletedCandidateStaysRefused() {
     let deleted = CustomWord(canonical: "Codex")
     let impostor = CustomWord(canonical: "Codex")
-    #expect(H.quickAddTarget(for: Self.candidate(deleted), in: [impostor]) == .gone)
-    #expect(H.quickAddTarget(for: Self.candidate(deleted), in: []) == .gone)
+    #expect(H.quickAddTarget(for: Self.candidate(deleted), in: [impostor], packTerms: { [] }) == .gone)
+    #expect(H.quickAddTarget(for: Self.candidate(deleted), in: [], packTerms: { [] }) == .gone)
   }
 
   @Test(
@@ -54,12 +54,12 @@ struct CustomWordSaveHelperTests {
     // Overridden while open: same id now lives in the user library.
     let overridden = CustomWord(
       id: pack.id, canonical: "Kubernetes", aliases: ["cube"], source: .user)
-    #expect(H.quickAddTarget(for: Self.candidate(pack), in: [overridden]) == .live(overridden))
+    #expect(H.quickAddTarget(for: Self.candidate(pack), in: [overridden], packTerms: { [pack] }) == .live(overridden))
     // Same canonical under a DIFFERENT id: merge into the user's own entry.
     let sameName = CustomWord(canonical: "kubernetes", aliases: ["k8s"])
-    #expect(H.quickAddTarget(for: Self.candidate(pack), in: [sameName]) == .live(sameName))
+    #expect(H.quickAddTarget(for: Self.candidate(pack), in: [sameName], packTerms: { [pack] }) == .live(sameName))
     // Nothing in the user library: a user-owned override keeping the pack's id.
-    guard case .override(let converted) = H.quickAddTarget(for: Self.candidate(pack), in: []) else {
+    guard case .override(let converted) = H.quickAddTarget(for: Self.candidate(pack), in: [], packTerms: { [pack] }) else {
       Issue.record("expected override")
       return
     }
@@ -174,7 +174,21 @@ struct CustomWordSaveHelperTests {
     #expect(Self.word(word.id, in: coordinator)?.learnedAliases == ["sorb lax"])
   }
 
-  @Test("#5075: compose reports a creation only from its own receipt; a deleted built-in's restore is refused")
+  @Test("Accepting a pack term does not restore a deleted built-in with the same name")
+  func acceptingPackTermKeepsBuiltInDeleted() async throws {
+    let coordinator = Self.isolatedCoordinator()
+    let builtin = try #require(coordinator.customWords.first { $0.canonical == "CLI" })
+    _ = await coordinator.remove(id: builtin.id)
+    let packOverride = CustomWord(canonical: "CLI", aliases: ["see ell eye"])
+
+    #expect(
+      await coordinator.saveConfirmingSpelling(packOverride, carrying: "see ell eye", kind: .hardSwap)
+        == .refused(QuickAddPanelCopy.newWordNotSaved))
+    #expect(await coordinator.refreshFromDiskIfPossible())
+    #expect(coordinator.customWords.contains { $0.canonical == "CLI" } == false)
+  }
+
+  @Test("#5075: compose reports a creation only from its own receipt; a deleted built-in stays deleted")
   func composeCreationComesFromTheReceipt() async throws {
     let coordinator = Self.isolatedCoordinator()
     let new = CustomWord(canonical: "Saira", aliases: ["sarah"], learnedAliases: ["sarah"])
@@ -183,7 +197,10 @@ struct CustomWordSaveHelperTests {
     let builtin = try #require(coordinator.customWords.first { $0.source == .builtin && !$0.aliases.isEmpty })
     _ = await coordinator.remove(id: builtin.id)
     let again = CustomWord(canonical: builtin.canonical, aliases: [builtin.aliases[0]])
-    let restored = await coordinator.addReportingCreation(again)
-    #expect(restored == .restored && QuickAddWiring.newWordResult(restored, draft: again).isRefused)
+    let result = await coordinator.addReportingCreation(again)
+    #expect(QuickAddWiring.newWordResult(result, draft: again).isRefused)
+    #expect(Self.word(builtin.id, in: coordinator) == nil)
+    #expect(await coordinator.refreshFromDiskIfPossible())
+    #expect(Self.word(builtin.id, in: coordinator) == nil)
   }
 }

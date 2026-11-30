@@ -331,7 +331,9 @@ final class QuickAddCoordinator {
     var word: CustomWord
     let kind: QuickAddTargetKind
     let library = environment.userWords()
-    switch CustomWordSaveHelper.quickAddTarget(for: candidate, in: library) {
+    switch CustomWordSaveHelper.quickAddTarget(
+      for: candidate, in: library, packTerms: environment.packTerms)
+    {
     case .override(let converted):
       word = converted
       kind = .packTerm
@@ -367,12 +369,7 @@ final class QuickAddCoordinator {
     // This is the ranker's question (`QuickAddRanker` seeds `alreadyHasHeardSpelling` from the
     // canonical before reading aliases) and the compose path's rule (`draftWord` drops a
     // self-alias). Three sites, one rule — it was two out of three.
-    guard
-      word.canonical.caseInsensitiveCompare(model.spellingToWrite) != .orderedSame,
-      !word.aliases.contains(where: {
-        $0.caseInsensitiveCompare(model.spellingToWrite) == .orderedSame
-      })
-    else {
+    guard !QuickAddRanker.covers(model.spellingToWrite, on: word) else {
       finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind, saveKind: nil)
       return .alreadyHad(word: word.canonical)
     }
@@ -393,8 +390,7 @@ final class QuickAddCoordinator {
     case .saved(let confirmed):
       confirmedKind = confirmed
     case .alreadyHad:
-      // The locked write found the spelling already stored, in a form the check above did not
-      // fold together: nothing was written, and that is the already-saved outcome.
+      // The locked write found the spelling already stored. Nothing was written.
       finish(model, .alreadySaved, usedSearch: usedSearch, rank: rank, kind: kind, saveKind: nil)
       return .alreadyHad(word: word.canonical)
     case .refused(let message):
@@ -413,6 +409,56 @@ final class QuickAddCoordinator {
       model, usedSearch ? .acceptedAfterSearch : .accepted,
       usedSearch: usedSearch, rank: rank, kind: kind, saveKind: confirmedKind)
     return .saved(word: word.canonical)
+  }
+
+  /// A notice opened on one specific word. If that word no longer covers the selection,
+  /// bring back the list and let the user continue instead of resolving the panel.
+  func finishSearchableNotice(_ model: QuickAddPanelModel) -> Bool {
+    guard model.isShowingSearchableNotice else { return false }
+    guard let row = model.ranking.preselected else {
+      model.reopenSearchableNotice()
+      return false
+    }
+    let target = CustomWordSaveHelper.quickAddTarget(
+      for: row, in: environment.userWords(), packTerms: environment.packTerms)
+    let word: CustomWord?
+    switch target {
+    case .live(let current), .override(let current): word = current
+    case .gone: word = nil
+    }
+    guard let word, word.canonical == row.word.canonical,
+      QuickAddRanker.covers(model.spellingToWrite, on: word)
+    else {
+      model.reopenSearchableNotice()
+      return false
+    }
+    didFindAlreadySaved(model, usedSearch: false)
+    return true
+  }
+
+  /// An enabled pack can already handle every spelling in the compose draft.
+  /// Drafts without a spelling still create the personal entry the user asked for.
+  /// As on the accept-row path, coverage leaves the existing spelling's mode in place.
+  func coveringPackTerm(for draft: CustomWord, in library: [CustomWord]) -> CustomWord? {
+    guard !draft.aliases.isEmpty else { return nil }
+    let overridden = Set(library.map(\.id))
+    let key = CustomWordEditRequest.persistenceKey
+    let packs = environment.packTerms()
+    let draftKey = key(draft.canonical)
+    let matching = packs.filter { !overridden.contains($0.id) && key($0.canonical) == draftKey }
+    guard !matching.isEmpty else { return nil }
+    let lookups = WordCorrector.buildLookups(words: library + packs)
+    let corrector = WordCorrector()
+    return matching.first { pack in
+      let packLookups = WordCorrector.buildLookups(words: [pack])
+      return draft.aliases.allSatisfy { spelling in
+        guard QuickAddRanker.covers(spelling, on: pack) else { return false }
+        // The pack can preserve punctuation around the correction. Compare what
+        // that pack alone would deliver with what the whole dictionary delivers.
+        let expected = corrector.correct(spelling, using: packLookups).corrected
+        return expected != spelling && corrector.correct(spelling, using: lookups).corrected == expected
+      }
+    }
   }
 
   /// The user chose to create a new word. **Moves the panel to its compose stage and resolves

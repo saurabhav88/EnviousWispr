@@ -662,7 +662,9 @@ public final class CustomWordsManager {
   /// Add one word. Returns nil when there is nothing to add (an empty canonical);
   /// otherwise the library after the transaction, which wrote nothing
   /// (`committed == false`) when that canonical is already in the library.
-  package func add(word: CustomWord) async throws -> CustomWordsStoreReceipt<[CustomWord]>? {
+  package func add(word: CustomWord, restoringDeletedBuiltin: Bool = true) async throws
+    -> CustomWordsStoreReceipt<[CustomWord]>?
+  {
     let trimmed = word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     // The same rule importing enforces, applied where words are AUTHORED, so
@@ -688,7 +690,8 @@ public final class CustomWordsManager {
           })
         else { return (current, false) }
         return CustomWordsMutationPolicy.add(
-          word: word, trimmed: trimmed, to: &file, builtins: builtins)
+          word: word, trimmed: trimmed, to: &file, builtins: builtins,
+          restoringDeletedBuiltin: restoringDeletedBuiltin)
       }
     }
   }

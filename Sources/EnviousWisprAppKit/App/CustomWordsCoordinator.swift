@@ -319,15 +319,17 @@ final class CustomWordsCoordinator {
       && stored.minSimilarityOverride == draft.minSimilarityOverride
   }
 
-  /// The add step shared by `add`, `addByUser` and `saveConfirmingSpelling`.
+  /// The add step shared by the dictionary editor and Quick Add.
   @discardableResult
-  private func addWithinCommand(_ word: CustomWord, _ number: Int) async throws
+  private func addWithinCommand(
+    _ word: CustomWord, _ number: Int, restoringDeletedBuiltin: Bool = true
+  ) async throws
     -> CustomWordsStoreReceipt<[CustomWord]>?
   {
     probe?.emit(.storageStarted(command: number, operation: .add))
     let receipt: CustomWordsStoreReceipt<[CustomWord]>?
     do {
-      receipt = try await manager.add(word: word)
+      receipt = try await manager.add(word: word, restoringDeletedBuiltin: restoringDeletedBuiltin)
     } catch {
       probe?.emit(.storageReturned(command: number, operation: .add, outcome: .failed))
       throw error
@@ -380,11 +382,8 @@ final class CustomWordsCoordinator {
   /// Write a word and PROVE the spelling is on it afterwards (Quick Add), as ONE command (#4086): the add-or-edit choice, the write and
   /// the check all see the same library, and no other command runs in between.
   ///
-  /// **A normal return from a write is not evidence the write happened**, and this is
-  /// the third distinct way that has been true in this feature. `add` writes nothing for
-  /// a duplicate canonical and for a deleted-built-in restore; `update` writes nothing
-  /// for a word another instance removed while this panel was open. The panel would then
-  /// close on a spelling that was never stored.
+  /// An add writes nothing for a duplicate name or a deleted built-in. An edit writes nothing
+  /// if its target was removed. The receipt lets the panel report what actually persisted.
   ///
   /// `add` when the word is new to the user library; otherwise an edit that only appends
   /// the spelling to the word as it is now (#4086), so nothing else on `word`, which the
@@ -427,8 +426,8 @@ final class CustomWordsCoordinator {
         } else {
           // A converted pack term. Committed is not enough on an add: the stored word must be the
           // one this add wrote, under the id it was given.
-          guard let receipt = try await addWithinCommand(word, number), receipt.committed,
-            let added = receipt.value.first(where: { $0.id == word.id })
+          guard let receipt = try await addWithinCommand(word, number, restoringDeletedBuiltin: false),
+            receipt.committed, let added = receipt.value.first(where: { $0.id == word.id })
           else { return refused() }
           stored = added
         }
@@ -446,9 +445,6 @@ final class CustomWordsCoordinator {
     case created(CustomWord)
     /// The add wrote nothing because the canonical was already there; the word as the lock read it.
     case alreadyThere(CustomWord)
-    /// The add committed under another id: the name was a deleted built-in, which `add` restores
-    /// under the BUILT-IN's id with its own spellings. Not the word the person typed.
-    case restored
     /// The add was refused. Carries the user-facing reason.
     case refused(String)
   }
@@ -458,11 +454,13 @@ final class CustomWordsCoordinator {
     await command(.add, closing: .refused(Self.quittingMessage)) { [self] number in
       let canonical = word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)
       do {
-        guard let receipt = try await addWithinCommand(word, number) else {
+        guard let receipt = try await addWithinCommand(word, number, restoringDeletedBuiltin: false) else {
           return .refused(notSaved(QuickAddPanelCopy.newWordNotSaved))
         }
         if receipt.committed {
-          guard let stored = receipt.value.first(where: { $0.id == word.id }) else { return .restored }
+          guard let stored = receipt.value.first(where: { $0.id == word.id }) else {
+            return .refused(notSaved(QuickAddPanelCopy.newWordNotSaved))
+          }
           return .created(stored)
         }
         guard

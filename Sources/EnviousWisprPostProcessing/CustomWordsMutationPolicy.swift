@@ -21,12 +21,14 @@ enum CustomWordsMutationPolicy {
   typealias File = CustomWordsFileStore.CustomWordsFile
 
   static func add(
-    word: CustomWord, trimmed: String, to file: inout File, builtins: [BuiltinWord]
+    word: CustomWord, trimmed: String, to file: inout File, builtins: [BuiltinWord],
+    restoringDeletedBuiltin: Bool
   ) -> (value: [CustomWord], shouldSave: Bool) {
     // If this matches a deleted built-in, restore it instead of adding a user word
     if let builtin = builtins.first(where: {
       $0.word.canonical.caseInsensitiveCompare(trimmed) == .orderedSame
     }) {
+      guard restoringDeletedBuiltin else { return (mergedWords(file: file, builtins: builtins), false) }
       file.deletedBuiltinIds.removeAll { $0 == builtin.id }
       return (mergedWords(file: file, builtins: builtins), true)
     }

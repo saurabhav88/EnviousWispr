@@ -216,13 +216,13 @@ final class QuickAddPanelModel {
     // not the same as a user with nothing to do: the ranking can be wrong, and the search field is
     // the escape hatch built for exactly that. Reaching for it returns the full list and, because
     // the invocation has not resolved, cancels the pending auto-dismiss at its own guard.
-    if case .notice(let notice) = stage, notice.searchable,
-      !newQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    {
+    let trimmed = newQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    if isShowingSearchableNotice {
+      // Keep the original ranked target while its notice is still on screen.
+      guard !trimmed.isEmpty else { return }
       stage = .picking
     }
     guard refusal == nil else { return }
-    let trimmed = newQuery.trimmingCharacters(in: .whitespacesAndNewlines)
     let read = trimmed.isEmpty ? rankHeard(heard) : searchLibrary(newQuery, heard)
     ranking = read.ranking
     rankedUserWords = read.userWords
@@ -294,7 +294,8 @@ final class QuickAddPanelModel {
     // A spelling identical to the canonical is not a mishearing, it is the word. Storing it as an
     // alias of itself is a duplicate the library would carry forever.
     let aliases =
-      spelling.isEmpty || spelling.caseInsensitiveCompare(canonical) == .orderedSame
+      spelling.isEmpty || CustomWordEditRequest.persistenceKey(spelling)
+        == CustomWordEditRequest.persistenceKey(canonical)
       ? [] : [spelling]
     // The kind is carried ON the word, read when Return builds it (#5075), so nothing inside the
     // queued save reads the panel's choice again. `learnedAt` stays nil: the person typed this word.
@@ -359,7 +360,9 @@ final class QuickAddPanelModel {
   /// The word a row will be written to, judged from the library read that produced the row. A pack
   /// row whose name the person already owns resolves to THAT user word, as the save will.
   private func resolvedTarget(_ candidate: QuickAddRanker.Candidate) -> CustomWord? {
-    switch CustomWordSaveHelper.quickAddTarget(for: candidate, in: rankedUserWords) {
+    switch CustomWordSaveHelper.quickAddTarget(
+      for: candidate, in: rankedUserWords, packTerms: { [candidate.word] })
+    {
     case .live(let word), .override(let word): return word
     case .gone: return nil
     }
@@ -471,6 +474,11 @@ final class QuickAddPanelModel {
   var isShowingSearchableNotice: Bool {
     if case .notice(let notice) = stage { return notice.searchable }
     return false
+  }
+
+  func reopenSearchableNotice() {
+    stage = .picking
+    updateQuery(query)
   }
 
   /// Whether the search field belongs on screen.
