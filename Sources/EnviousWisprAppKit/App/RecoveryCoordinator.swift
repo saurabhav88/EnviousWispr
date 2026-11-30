@@ -1219,12 +1219,24 @@ final class RecoveryCoordinator {
     }
   }
 
+  /// #4930 phase 4: builds the spool store (which prepares its folder) and lists the spools,
+  /// off the main actor. The listing's error is kept, never turned into "no spools".
+  @concurrent private static func prepareAndListSpools(
+    _ makeSpoolStore: @Sendable () -> RecoverySpoolStore
+  ) async -> (store: RecoverySpoolStore, listing: Result<[String], any Error>) {
+    let store = makeSpoolStore()
+    return (store, Result { try store.listSpoolSessionIDs() })
+  }
+
   /// One full discovery + per-item-replay pass. Returns `true` exactly when
   /// the pass stopped because a live record-press was refused mid-scan (§3.1)
   /// — the signal `drainPendingRescan()` uses to stop draining outright rather
   /// than immediately re-claiming the engine for a stale pending rescan.
   private func runOneScanPass() async -> Bool {
-    let store = makeSpoolStore()
+    // #4930 phase 4: building the store prepares the spool folder (create, 0700, Spotlight
+    // marker, backup exclusion) and the listing reads it; both are disk work that froze the
+    // main actor during the launch scan (ENVIOUSWISPR-CJ, -BW). They run off main now.
+    let (store, listing) = await Self.prepareAndListSpools(makeSpoolStore)
     // Fail CLOSED on a scan error (Codex code-diff r3 P2): a directory IO /
     // permission failure must NOT be read as "no spools" — the key-only sweep
     // below would then see an empty spool set and delete keys for spools that
@@ -1232,7 +1244,7 @@ final class RecoveryCoordinator {
     // empty directory throws nothing and returns [].
     let spoolIDs: [String]
     do {
-      spoolIDs = try store.listSpoolSessionIDs()
+      spoolIDs = try listing.get()
     } catch {
       // #1762: the fail-closed branch above is invisible on disk — it looks
       // identical to "no spools". Say which one happened.
