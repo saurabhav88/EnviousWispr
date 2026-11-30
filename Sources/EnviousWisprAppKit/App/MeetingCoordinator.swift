@@ -3184,9 +3184,8 @@ final class MeetingCoordinator {
   }
 
   /// Saved meetings whose audio is still kept and that no work owns now, once launch has loaded
-  /// every record: ready, failed and interrupted meetings. An interrupted automatic retry
-  /// with no committed transcript keeps its audio for Transcribe again. Recording, stopping,
-  /// queued and processing meetings, deleting ones and those a
+  /// every record: ready, failed and interrupted meetings (a failed transcription does not exempt
+  /// its audio). Recording, stopping, queued and processing meetings, deleting ones and those a
   /// close or an unknown save still owns are left out. Folders this run could not read, or a
   /// newer build wrote, are not records here, so retention never touches them.
   func audioRetentionCandidates() async -> [AudioRetentionCandidate] {
@@ -3215,10 +3214,7 @@ final class MeetingCoordinator {
   private func isRetentionEligible(_ record: MeetingRecord) -> Bool {
     let saved: Bool
     switch record.state {
-    case .ready, .interrupted: saved = true
-    case .failed:
-      saved = record.failureCode != Self.interruptedAutomaticRetry
-        || record.committedTranscriptGeneration != nil
+    case .ready, .failed, .interrupted: saved = true
     case .recording, .stopping, .queued, .processing, .notesOnly: saved = false
     }
     return saved && record.audioKept && !record.deletionRequested

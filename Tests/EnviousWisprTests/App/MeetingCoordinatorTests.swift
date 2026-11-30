@@ -2039,32 +2039,6 @@ struct MeetingCoordinatorTests {
     await coordinator.stop(reason: .user)
   }
 
-  @Test("launch keeps expired audio when the interrupted retry was its only chance to transcribe")
-  func retentionKeepsAudioWithoutACommittedTranscript() async throws {
-    let harness = try Harness()
-    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
-    try harness.store.create(record)
-    try MeetingAudioFixture.writeSegment(
-      in: harness.store.folder(for: record.id), track: .microphone, index: 1, startMs: 0,
-      frames: 16_000)
-    record.state = .processing
-    record.endedAt = Date(timeIntervalSince1970: 1)
-    record.didUseAutomaticFinalPassRetry = true
-    try harness.store.save(record)
-
-    let coordinator = harness.coordinator
-    coordinator.launch()
-    let candidates = await coordinator.audioRetentionCandidates()
-    let settled = try harness.store.load(id: record.id)
-    try #require(settled.state == .failed && settled.committedTranscriptGeneration == nil)
-    #expect(coordinator.canTranscribeAgain(record.id))
-    #expect(candidates.map(\.meetingID).contains(record.id) == false)
-    #expect(
-      await coordinator.removeAudioForRetention(meetingID: record.id, stillEligible: { _ in true })
-        == .skipped)
-    #expect(try harness.store.segmentFiles(meeting: record.id).isEmpty == false)
-  }
-
   @Test("Delete all meeting audio removes saved meetings' audio, keeps them, skips a recording one")
   func deleteAllAudioKeepsMeetings() async throws {
     let harness = try Harness()
@@ -2549,7 +2523,6 @@ struct MeetingCoordinatorTests {
     #expect(failed.audioKept)
     #expect(try exhausted.store.segmentFiles(meeting: id).map { try Data(contentsOf: $0.url) } == audio)
     let previousRow = try #require(exhausted.historyFiles[failed.transcriptID])
-    #expect(await secondRelaunch.audioRetentionCandidates().map(\.meetingID) == [id])
     let previousProjection = MeetingHistoryPresentation.project(
       previousRow, info: MeetingHistoryInfo.paired(with: failed), showEcho: true)
     #expect(MeetingHistoryPresentation.previewText(previousProjection).contains(prior.text))
