@@ -3,6 +3,7 @@ import EnviousWisprPipeline
 import EnviousWisprStorage
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprServices
@@ -100,7 +101,8 @@ struct RecoveryCoordinatorTests {
   private static func makeHarness(
     existing: Set<String> = [],
     dictationActive: Bool = false,
-    recoveryEngineClaim: RecoveryEngineClaim = .alwaysAllowedForTesting
+    recoveryEngineClaim: RecoveryEngineClaim = .alwaysAllowedForTesting,
+    spoolStoreProbe: (@Sendable () -> Void)? = nil
   ) -> Harness {
     let keyStore = RecoveryKeyStore(backend: .file, fileDirectory: tempDir())
     let spoolDir = tempDir()
@@ -113,7 +115,10 @@ struct RecoveryCoordinatorTests {
     let engineLease = EngineLease()
     let coordinator = RecoveryCoordinator(
       keyStore: keyStore,
-      makeSpoolStore: { RecoverySpoolStore(directory: spoolDir) },
+      makeSpoolStore: {
+        spoolStoreProbe?()
+        return RecoverySpoolStore(directory: spoolDir)
+      },
       replayer: replayer,
       existingRecoveryIDs: { existingBox.value },
       isDictationActive: { activeBox.value },
@@ -151,6 +156,19 @@ struct RecoveryCoordinatorTests {
   }
 
   // MARK: - Arm + durable save (PR1 behavior, unchanged)
+
+  /// #4930 phase 4: the launch scan prepares the spool folder and lists it off the main actor
+  /// (that disk work froze the app at launch, ENVIOUSWISPR-CJ).
+  @Test("the launch scan builds the spool store off the main actor")
+  func scanPreparesTheSpoolFolderOffMain() async throws {
+    let firstOnMain = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+    let h = Self.makeHarness(spoolStoreProbe: {
+      let onMain = Thread.isMainThread
+      firstOnMain.withLock { if $0 == nil { $0 = onMain } }
+    })
+    await h.coordinator.scanAndRecover()
+    #expect(firstOnMain.withLock { $0 } == false)
+  }
 
   @Test("recovery off ⇒ no directive")
   func disabledReturnsNil() async {
