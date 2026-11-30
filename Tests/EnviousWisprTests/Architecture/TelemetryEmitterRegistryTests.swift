@@ -583,6 +583,11 @@ struct TelemetryEmitterRegistryTests {
       {
         unresolved.append(("`PostHogSDK` used other than through `.shared`", site(node).line))
       }
+      if file == TelemetryEmitterRegistryTests.laneFile, node.declName.baseName.text == "capture",
+        node.base != nil, node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id != node.id
+      {
+        unresolved.append(("a `capture` method used as a value in the PostHog lane", site(node).line))
+      }
       if let base = node.base, Self.isLane(base), node.declName.baseName.text == "capture",
         node.parent?.is(FunctionCallExprSyntax.self) != true
       {
@@ -630,6 +635,11 @@ struct TelemetryEmitterRegistryTests {
     /// The SDK named in TYPE position (`typealias Client = PostHogSDK`, `let x: PostHogSDK`)
     /// is a second route to the singleton this scan does not follow, so it is reported.
     override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
+      if collect, node.name.text == "PostHogLane", file != TelemetryEmitterRegistryTests.laneFile,
+        !Self.namesStoredLane(node)
+      {
+        unresolved.append(("the PostHog lane named as a type outside its stored property", site(node).line))
+      }
       if collect, node.name.text == "PostHogSDK" {
         unresolved.append(
           (
@@ -696,12 +706,17 @@ struct TelemetryEmitterRegistryTests {
       if let reference = expression.as(DeclReferenceExprSyntax.self) {
         return reference.baseName.text == "postHogLane"
       }
-      if let member = expression.as(MemberAccessExprSyntax.self),
-        let base = member.base?.as(DeclReferenceExprSyntax.self)
-      {
+      if let member = expression.as(MemberAccessExprSyntax.self) {
         let name = member.declName.baseName.text
-        return (name == "postHogLane" && base.baseName.text == "self")
-          || (name == "shared" && base.baseName.text == "PostHogLane")
+        // `self.postHogLane`, or `self?.postHogLane` inside a `[weak self]` closure.
+        let receiver =
+          member.base?.as(DeclReferenceExprSyntax.self)
+          ?? member.base?.as(OptionalChainingExprSyntax.self)?.expression.as(
+            DeclReferenceExprSyntax.self)
+        guard let receiver else { return false }
+        return (name == "postHogLane" && receiver.baseName.text == "self")
+          || (name == "shared" && receiver.baseName.text == "PostHogLane"
+            && member.base?.is(DeclReferenceExprSyntax.self) == true)
       }
       return false
     }
@@ -721,7 +736,7 @@ struct TelemetryEmitterRegistryTests {
     }
 
     /// The type of `postHogLane` in a stored-property binding or a parameter of that name.
-    static func namesStoredLane(_ node: IdentifierTypeSyntax) -> Bool {
+    static func namesStoredLane(_ node: some TypeSyntaxProtocol) -> Bool {
       if let binding = node.parent?.as(TypeAnnotationSyntax.self)?.parent?.as(PatternBindingSyntax.self) {
         return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "postHogLane"
       }
@@ -753,9 +768,12 @@ struct TelemetryEmitterRegistryTests {
           guard closure.statements.count == 1,
             closure.statements.first?.item.as(FunctionCallExprSyntax.self)?.id == call.id
           else { return false }
-          guard let clause = closure.signature?.parameterClause else {
-            ancestor = current.parent  // a parameterless hop such as `queue.async { ... }`
+          guard let signature = closure.signature else {
+            ancestor = current.parent  // a bare hop such as `queue.async { ... }`, no capture list
             continue
+          }
+          guard signature.capture == nil, let clause = signature.parameterClause else {
+            return false
           }
           guard closure.parent?.as(LabeledExprSyntax.self)?.label?.text == "capture" else {
             return false
@@ -1151,6 +1169,8 @@ struct TelemetryEmitterRegistryTests {
         func ae() { let lane = postHogLane; lane.capture("hidden.lane_alias") }
         func af() { var lane: PostHogLane; lane = PostHogLane.shared; lane.capture("hidden.assign") }
         func ag() { let lane: PostHogLane = .shared; lane.capture("hidden.typed") }
+        func ah() { let lane: EnviousWisprServices.PostHogLane = .shared; lane.capture("hidden.qualified") }
+        func ai() { Task { [weak self] in self?.postHogLane.capture("twentytwo.weak_self") } }
       }
       struct Twin {
         func clash(event: String, v: String) { PostHogSDK.shared.capture(event) }
@@ -1179,6 +1199,8 @@ struct TelemetryEmitterRegistryTests {
           if event == "a" { let event = "hidden.renamed"; PostHogSDK.shared.capture(event) }
         })
         func startup() { capture("hidden.implicit") }
+        func send() { let send = sdk.capture; send("hidden.method_value", nil, t) }
+        func capture(_ event: String, _ x: Int) { queue.async { [event = normalize(event)] in sdk.capture(event, nil, t) } }
       }
       """
     let result = Self.scan(sources: [
@@ -1190,7 +1212,7 @@ struct TelemetryEmitterRegistryTests {
         "one.literal", "two.local", "three.*", "four.forwarded", "five.self_forwarded",
         "six.second_position", "nine.cross_file", "ten.other_file", "eleven.trivia",
         "twelve.a", "fourteen.qualified", "fifteen.labelled", "sixteen.lane", "seventeen.self",
-        "eighteen.lane_shared",
+        "eighteen.lane_shared", "twentytwo.weak_self",
       ])
     #expect(
       result.emitters.filter { $0.name == "twelve.a" }.count == 2,
@@ -1206,9 +1228,9 @@ struct TelemetryEmitterRegistryTests {
       + "second instance, the function value, the typealias, the defaulted forwarder and the "
       + "loop-shadowed `event` and the aliased lane must be reported, not dropped or guessed: "
       + "\(result.unresolved)"
-    #expect(result.unresolved.count == 31, Comment(rawValue: unresolvedMessage))
+    #expect(result.unresolved.count == 34, Comment(rawValue: unresolvedMessage))
     #expect(
-      result.unresolved.filter { $0.what.hasPrefix("the PostHog lane names no events") }.count == 7,
+      result.unresolved.filter { $0.what.hasPrefix("the PostHog lane names no events") }.count == 8,
       "every capture in the lane file except its two forwarding calls is reported")
     #expect(
       !result.emitters.contains { $0.name.hasPrefix("hidden.") },
