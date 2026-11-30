@@ -108,8 +108,8 @@ export function createAdoptionSection(env, context, opts = {}) {
   const endTs = sqlTimestamp(context.endUTC);
   const activeUsers = activeUsersSubquery(win);
 
-  // "Began onboarding", from the EVENT fired once when the user taps "Get
-  // Started" (OnboardingV2View.swift:670) - not `app.launched` +
+  // "Began onboarding", from the event emitted when the user starts Setup
+  // (OnboardingTelemetryObserver.setupStarted), not `app.launched` +
   // `is_fresh_install`, which is a STATE (`onboardingState != .completed`) and
   // stays true on every launch until setup finishes. That re-counted anyone who
   // never finished as a new install EVERY DAY. Measured over 30 days: 21 ids

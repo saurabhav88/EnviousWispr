@@ -43,9 +43,6 @@ cleanup_log_capture() {
 }
 
 enable_app_file_logging() {
-  defaults write "$APP_BUNDLE_ID" isDebugModeEnabled -bool true
-  defaults write "$APP_BUNDLE_ID" debugLogLevel -string info
-
   if [[ ! -d "$DEV_APP_PATH" ]]; then
     echo "debug app bundle not found at $DEV_APP_PATH" >&2
     echo "Build and launch the debug dev app first, then rerun this script." >&2
@@ -89,25 +86,40 @@ enable_app_file_logging() {
     exit 2
   fi
 
-  # Quit ALL running dev instances: Cocoa quit first (only Cocoa terminate runs
-  # applicationWillTerminate, letting recording/model state tear down cleanly —
-  # Tests/RuntimeUAT/SCENARIOS.md; a raw kill here could contaminate the signpost
-  # capture), then a path-scoped TERM/wait/KILL sweep to enforce the one-dev-instance
-  # policy (the bundle-id quit alone is unreliable when several worktrees share the
-  # .dev id). #1908: audio capture and the ASR engine both run in-process now, so
-  # there is no separate helper process left to reap.
-  osascript <<OSA 2>/dev/null || true
-if application id "$APP_BUNDLE_ID" is running then
-  tell application id "$APP_BUNDLE_ID" to quit
-end if
-OSA
-  dev_pids() { pgrep -f "EnviousWispr Local.app/Contents/MacOS/EnviousWispr" 2>/dev/null || true; }
-  for _ in $(seq 1 50); do [ -z "$(dev_pids)" ] && break; sleep 0.1; done
-  for pid in $(dev_pids); do kill -TERM "$pid" 2>/dev/null || true; done
-  for _ in $(seq 1 50); do [ -z "$(dev_pids)" ] && break; sleep 0.1; done
-  for pid in $(dev_pids); do kill -9 "$pid" 2>/dev/null || true; done
-  sleep 0.3
+  local lock
+  lock="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)/../scripts/lib/dev-app-lock.py"
+  python3 "$lock" claim --worktree "$ROOT_DIR" --label "LID benchmark"
+  # Quit through AppKit so applicationWillTerminate can tear down recording
+  # and model state. The shared bundle ID only enumerates candidates.
+  python3 - "$APP_BUNDLE_ID" "$DEV_APP_BINARY" <<'PYQUIT'
+import sys
+import time
+from pathlib import Path
 
+from AppKit import NSRunningApplication
+from Foundation import NSDate, NSRunLoop
+
+bundle_id, binary = sys.argv[1:]
+apps = NSRunningApplication.runningApplicationsWithBundleIdentifier_(bundle_id)
+if len(apps) > 1:
+    sys.exit("More than one development app is running. No quit requested.")
+if apps:
+    app = apps[0]
+    url = app.executableURL()
+    path = url.path() if url is not None else None
+    if not path or Path(path).resolve() != Path(binary).resolve():
+        sys.exit("A different development app is running. No quit requested.")
+    if not app.terminate():
+        sys.exit("Could not send Quit to this worktree's development app.")
+    deadline = time.monotonic() + 10
+    while not app.isTerminated() and time.monotonic() < deadline:
+        NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.1))
+    if not app.isTerminated():
+        sys.exit("This worktree's development app did not quit.")
+PYQUIT
+
+  defaults write "$APP_BUNDLE_ID" isDebugModeEnabled -bool true
+  defaults write "$APP_BUNDLE_ID" debugLogLevel -string info
   open "$DEV_APP_PATH"
   sleep 3
 }

@@ -17,8 +17,8 @@ let package = Package(
     // #4473: the engine-neutral local polish contracts. Exposed beside LLM, which depends on
     // it, so a harness that links LLM resolves it as a product too.
     .library(name: "EnviousWisprLocalPolish", targets: ["EnviousWisprLocalPolish"]),
-    // #4473: the llama-server engine (S1-mini, and EG-1 until its own engine lands). Exposed
-    // like its dependencies; only the app shell and the unit tests import it.
+    // #4473: the llama-server engine for S1-mini. EG-1 uses the separate EnviousDecode engine.
+    // Exposed like its dependencies; only the app shell and the unit tests import it.
     .library(name: "EnviousWisprLlamaEngine", targets: ["EnviousWisprLlamaEngine"]),
     // #4473 P2: the EnviousDecode engine adapter for EG-1. Exposed like the llama engine; only
     // the app shell and the unit tests import it.
