@@ -1,6 +1,7 @@
 import Foundation
 import Speech
 import Testing
+import os
 
 @testable import EnviousWisprLivePreview
 
@@ -286,6 +287,59 @@ struct ApplePackCatalogTests {
   private actor ObservedCount {
     private(set) var value = -1
     func record(_ count: Int) { value = count }
+  }
+
+  @Test("A language kept from the other module still reaches the kept list for Remove")
+  func keptPacksIncludeOtherModuleKeeps() async throws {
+    let journal = Journal()
+    let claims = makeClaims(journal: journal)
+    // Kept through the meeting catalogue, which supports a language dictation does not list.
+    let meeting = ApplePackCatalog(
+      dependencies: makeDeps(journal: journal, supported: ["yue-CN"], installed: []), claims: claims)
+    #expect(try await meeting.install(tag: "yue-CN").outcome == .kept)
+    let dictation = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US"] }, installedTags: { ["en-US"] }, install: { _ in },
+        anyModuleInstalledTags: { ["en-US", "yue-CN"] }),
+      claims: claims)
+
+    #expect(await dictation.snapshot().map(\.tag) == ["en-US"], "the available list is unchanged")
+    let kept = await dictation.keptPacks()
+    #expect(kept.map(\.tag) == ["yue-CN"])
+    #expect(kept.first?.keptStatus == .secured)
+    #expect(kept.first?.isInstalled == false, "not installed for dictation")
+  }
+
+  /// Cancellation that lands during the final reads must not report success.
+  @Test("A download cancelled after the installer returned reports cancellation and keeps nothing")
+  func lateCancellationIsReported() async throws {
+    let journal = Journal()
+    let claims = makeClaims(journal: journal)
+    let handle = OSAllocatedUnfairLock<Task<PackInstallResult, any Error>?>(initialState: nil)
+    let landed = OSAllocatedUnfairLock(initialState: false)
+    let (start, go) = AsyncStream<Void>.makeStream()
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["fr-FR"] },
+        installedTags: {
+          // The read right after the installer returns is where the cancel lands.
+          if landed.withLock({ $0 }) { handle.withLock { $0 }?.cancel() }
+          return landed.withLock { $0 } ? ["fr-FR"] : []
+        },
+        install: { _ in landed.withLock { $0 = true } }),
+      claims: claims)
+    let task = Task {
+      for await _ in start { break }
+      return try await catalog.install(tag: "fr-FR")
+    }
+    handle.withLock { $0 = task }
+    go.yield()
+    go.finish()
+
+    await #expect(throws: CancellationError.self) { try await task.value }
+    #expect(await journal.calls.contains("release:fr-FR"), "not kept, so the new claim goes back")
+    handle.withLock { $0 = nil }
+    #expect(try await catalog.install(tag: "fr-FR").outcome == .kept, "and the next press is admitted")
   }
 
   /// Bounded latch, same shape as the model suite's: an unbounded wait would hang the run on the

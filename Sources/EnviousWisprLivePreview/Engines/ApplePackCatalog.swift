@@ -198,10 +198,34 @@ package actor ApplePackCatalog {
       "install end tag=\(tag) claim=\(claim.rawValue) install=\(outcome.rawValue) keep=\(commit.rawValue) elapsed_ms=\(Self.ms(since: started))"
     )
     if let installError { throw installError }
-    if outcome == .cancelled { throw CancellationError() }
+    // After the last suspension: cancellation that landed during the final reads must not report a
+    // success (or a misleading notInstalled) for a download the claim owner declined to keep.
+    if outcome == .cancelled || Task.isCancelled { throw CancellationError() }
     // #4937: with no claim Apple can return without fetching; say so instead of ending silently.
     if outcome == .missing { throw ApplePackCatalogError.notInstalled }
     return PackInstallResult(outcome: commit, packs: packs)
+  }
+
+  /// Every language the user keeps, with its state, for the sheet's kept section (#5123).
+  ///
+  /// Separate from `snapshot()` on purpose: a language kept from the meeting card may be absent
+  /// from THIS module's supported list, and adding it to the snapshot would put a row the user
+  /// cannot download into the available list and change the "N of M installed" count. Here every
+  /// kept tag appears, so each one stays reachable for Remove. `isInstalled` is this module's.
+  package func keptPacks() async -> [LivePreviewPack] {
+    let installed = Set(await deps.installedTags())
+    var anyModule = installed
+    if let readAll = deps.anyModuleInstalledTags { anyModule = Set(await readAll()) }
+    return await claims.keptStatus(installed: anyModule)
+      .map { tag, status in
+        LivePreviewPack(
+          tag: tag, nativeName: Self.nativeName(for: tag),
+          localizedName: Self.localizedName(for: tag), isInstalled: installed.contains(tag),
+          keptStatus: status)
+      }
+      .sorted {
+        $0.localizedName.localizedCaseInsensitiveCompare($1.localizedName) == .orderedAscending
+      }
   }
 
   /// The user's Remove (#5123): stop keeping `tag`, then report what the system now lists.
