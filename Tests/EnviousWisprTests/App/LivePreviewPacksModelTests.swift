@@ -608,9 +608,10 @@ struct LivePreviewPacksModelTests {
     #expect(await calls.installs == ["it-IT"], "a second download started while the first was live")
     await release.open()
     await model.installTask?.value  // it-IT
-    await model.installTask?.value  // de-DE, started by the queue once it-IT settled
 
-    #expect(await calls.installs == ["it-IT", "de-DE"], "in press order, one at a time")
+    // This rig's refresh lists de-DE as installed, so the queued press is skipped rather than
+    // downloading a language already on the Mac.
+    #expect(await calls.installs == ["it-IT"], "never two at once, and no download of a present pack")
     #expect(model.installingTag == nil, "and the row settles once it really finishes")
   }
 
@@ -772,5 +773,84 @@ struct LivePreviewPacksModelTests {
     await model.installTask?.value
     #expect(model.notice == .zeroCapacity)
     #expect(model.failedTags.isEmpty, "no \"did not finish\" beside a refusal")
+  }
+
+  @Test("Remove settles the active language and the kept list survives an unreadable list")
+  func removeSettlesActiveAndKeptSurvivesFailure() async throws {
+    let mode = OSAllocatedUnfairLock<LanguageMode>(initialState: .locked("en-US"))
+    let entered = Gate()
+    let release = Gate()
+    let parkNextRead = OSAllocatedUnfairLock(initialState: false)
+    let supported = OSAllocatedUnfairLock(initialState: ["en-US", "fr-FR"])
+    let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { supported.withLock { $0 } },
+        installedTags: {
+          if parkNextRead.withLock({ $0 }) {
+            parkNextRead.withLock { $0 = false }
+            await entered.open()
+            _ = await release.wait()
+          }
+          return installed.withLock { $0 }
+        },
+        install: { tag in installed.withLock { $0.append(tag) } }),
+      claims: fakeClaims())
+    let model = LivePreviewPacksModel(
+      catalog: catalog,
+      resolveActive: { m in .ready(tag: "\(m)", name: "\(m)") })
+    model.useMode { mode.withLock { $0 } }
+    await model.load()
+    model.install(tag: "fr-FR")
+    await model.installTask?.value
+    #expect(model.keptPacks.map(\.tag) == ["fr-FR"])
+
+    // The list cannot be read: the kept language is still there to remove.
+    supported.withLock { $0 = [] }
+    await model.load()
+    #expect(model.state == .failed)
+    #expect(model.keptPacks.map(\.tag) == ["fr-FR"])
+    supported.withLock { $0 = ["en-US", "fr-FR"] }
+
+    // The language changes while Remove is running; Remove publishes the new language.
+    parkNextRead.withLock { $0 = true }
+    model.remove(tag: "fr-FR")
+    #expect(await entered.wait())
+    mode.withLock { $0 = .locked("fr-FR") }
+    await release.open()
+    await model.installTask?.value
+    #expect(model.resolvedMode == .locked("fr-FR"))
+    #expect(model.keptPacks.isEmpty)
+  }
+
+  @Test("A queued download of a language that arrived meanwhile is skipped")
+  func queuedDownloadOfInstalledLanguageIsSkipped() async throws {
+    let entered = Gate()
+    let release = Gate()
+    let installs = OSAllocatedUnfairLock<[String]>(initialState: [])
+    let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "fr-FR", "it-IT"] },
+        installedTags: { installed.withLock { $0 } },
+        install: { tag in
+          installs.withLock { $0.append(tag) }
+          if tag == "fr-FR" {
+            await entered.open()
+            _ = await release.wait()
+            installed.withLock { $0.append("it-IT") }  // macOS installed Italian meanwhile
+          }
+          installed.withLock { $0.append(tag) }
+        }),
+      claims: fakeClaims())
+    let model = LivePreviewPacksModel(catalog: catalog, resolveActive: Self.stubResolve)
+    await model.load()
+    model.install(tag: "fr-FR")
+    #expect(await entered.wait())
+    model.install(tag: "it-IT")
+    await release.open()
+    await model.installTask?.value
+    #expect(installs.withLock { $0 } == ["fr-FR"], "Italian was already on the Mac")
+    #expect(!model.isBusy)
   }
 }

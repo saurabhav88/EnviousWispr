@@ -321,8 +321,8 @@ final class LivePreviewPacksModel {
     let next = queued.removeFirst()
     switch next {
     case .download(let tag):
-      // Already installed for this module and kept: nothing left to do for this press.
-      if keptPacks.contains(where: { $0.tag == tag && $0.isInstalled }) {
+      // Already installed for this module (the current list says so): nothing left to do.
+      if case .loaded(let rows) = state, rows.contains(where: { $0.tag == tag && $0.isInstalled }) {
         advance()
         return
       }
@@ -339,14 +339,26 @@ final class LivePreviewPacksModel {
     let mine = generation
     installTask = Task { [weak self, catalog] in
       let (result, fresh) = await catalog.remove(tag: tag)
-      let (packs, kept, limit) = (fresh.packs, fresh.kept, fresh.limit)
-      guard let self, self.generation == mine else { return }
-      self.state = Self.state(for: packs)
-      self.keptPacks = kept
-      self.keepLimit = limit
+      guard let self, !Task.isCancelled, self.generation == mine else {
+        self?.retireIfOwner(mine)
+        return
+      }
+      // Same rule as a download: `load()` is refused while this runs, so a language change made
+      // meanwhile is settled here, not left stale.
+      let (resolved, resolvedFor) = await self.resolveSettledActive()
+      guard !Task.isCancelled, self.generation == mine else {
+        self.retireIfOwner(mine)
+        return
+      }
+      self.state = Self.state(for: fresh.packs)
+      self.keptPacks = fresh.kept
+      self.keepLimit = fresh.limit
+      self.active = resolved
+      self.resolvedMode = resolvedFor
       if result == .refusedInProgress { self.notice = .downloadInProgress }
       self.removingTag = nil
       self.advance()
+      await self.reloadIfStale(resolvedFor)
     }
   }
 

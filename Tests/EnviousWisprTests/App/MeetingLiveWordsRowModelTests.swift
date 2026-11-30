@@ -364,9 +364,13 @@ struct MeetingLiveWordsRowModelTests {
     await rig.model.refresh()
     #expect(rig.model.download() == .started)
     _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
-    #expect(rig.model.appleNotice == LivePreviewSettingsCopy.keptZeroCapacity)
+    #expect(rig.model.visibleAppleNotice == LivePreviewSettingsCopy.keptZeroCapacity)
     #expect(rig.model.appleFailedTag == nil)
     #expect(rig.mac.installCalls.isEmpty, "refused before any download")
+    // A sentence about German must not stay beside French.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "fr-FR")
+    await rig.model.refresh()
+    #expect(rig.model.visibleAppleNotice == nil)
   }
 
   /// Every read state against every transfer state (Codex chunk 6 r2: precedence defects in two

@@ -97,7 +97,22 @@ final class MeetingLiveWordsRowModel {
   /// #5123: a sentence about the last Apple download that is not a failure: refused at the kept
   /// limit, no free claim, already downloading elsewhere, or downloaded but not held. Shown beside
   /// the card's own state; readiness stays the inventory's.
-  private(set) var appleNotice: String?
+  private(set) var appleNotice: (tag: String, text: String)?
+
+  /// The notice, only while the card's choice is still the language it is about: switching
+  /// language or engine must not leave a sentence about another language beside the new one.
+  var visibleAppleNotice: String? {
+    guard let notice = appleNotice else { return nil }
+    switch status {
+    case .notDownloaded(.apple, let tag), .failed(.apple, let tag), .ready(.apple, let tag),
+      .downloading(.apple, let tag, _):
+      return tag == notice.tag ? notice.text : nil
+    case .notSetUp(let suggestion?) where suggestion.engine == .apple:
+      return suggestion.language == notice.tag ? notice.text : nil
+    default:
+      return nil
+    }
+  }
   /// The Apple install in flight, readable so a test can join it.
   private(set) var appleDownloadTask: Task<Void, Never>?
 
@@ -427,7 +442,7 @@ final class MeetingLiveWordsRowModel {
       await self.refresh()
       // Released only after the refresh settled, so a retry never races this task's results.
       self.appleDownloadingTag = nil
-      self.appleNotice = notice
+      self.appleNotice = notice.map { (tag: tag, text: $0) }
       // A refusal is not a failed download: no "Try again" beside a sentence that says why.
       self.appleFailedTag = (landed || notice != nil) ? nil : tag
       if landed { _ = await self.environment.choice.materializeIfUnset() }

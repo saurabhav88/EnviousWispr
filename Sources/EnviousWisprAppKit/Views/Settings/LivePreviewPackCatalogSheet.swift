@@ -246,7 +246,20 @@ struct LivePreviewPackCatalogSheet: View {
         }
       }
     case .failed:
-      centered { Text(LivePreviewSettingsCopy.packsUnavailable).settingsHelperCopy() }
+      // The kept list comes from our own record, so Remove stays reachable even when macOS
+      // cannot list its languages.
+      if packs.keptPacks.isEmpty {
+        centered { Text(LivePreviewSettingsCopy.packsUnavailable).settingsHelperCopy() }
+      } else {
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 0) {
+            Text(LivePreviewSettingsCopy.packsUnavailable).settingsHelperCopy()
+              .padding(.horizontal, 16)
+              .padding(.vertical, 10)
+            keptSection
+          }
+        }
+      }
     case .loaded:
       if visibleRows.isEmpty && packs.keptPacks.isEmpty {
         // **An empty FILTER is not a failed SEARCH.** With every pack installed the
@@ -354,6 +367,9 @@ struct LivePreviewPackCatalogSheet: View {
         case .missing?: Text(LivePreviewSettingsCopy.keptMissing).settingsHelperCopy()
         case .secured?, nil: EmptyView()
         }
+        if packs.failedTags.contains(pack.tag) {
+          Text(LivePreviewSettingsCopy.packInstallFailed).settingsHelperCopy()
+        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       keptActions(pack)
@@ -375,15 +391,19 @@ struct LivePreviewPackCatalogSheet: View {
       Text(LivePreviewSettingsCopy.packWaiting).settingsHelperCopy()
     } else {
       HStack(spacing: 8) {
-        // Download again only where THIS module can fetch it (a language kept from the
-        // meeting card may not be one dictation supports).
-        if pack.keptStatus == .missing, loadedPacks.contains(where: { $0.tag == pack.tag }) {
+        // Download wherever dictation supports the language but does not have it yet: a
+        // language kept from the meeting card is kept, yet dictation needs its own download.
+        // Allowed at the limit, because a kept language is not a new one.
+        if !pack.isInstalled, loadedPacks.contains(where: { $0.tag == pack.tag }) {
           Button {
             packs.install(tag: pack.tag)
           } label: {
-            EnviousButtonLabel(verbatim: LivePreviewSettingsCopy.packDownloadAgain)
+            EnviousButtonLabel(
+              verbatim: pack.keptStatus == .missing
+                ? LivePreviewSettingsCopy.packDownloadAgain : LivePreviewSettingsCopy.packInstall)
           }
           .settingsButton(isEnabled: true)
+          .settingsMapRegistration(.exempt(.sheetOrPopoverContent))
         }
         Button {
           packs.remove(tag: pack.tag)
@@ -392,6 +412,7 @@ struct LivePreviewPackCatalogSheet: View {
         }
         .settingsButton(isEnabled: true)
         .accessibilityLabel(LivePreviewSettingsCopy.packRemoveLabel(pack.localizedName))
+        .settingsMapRegistration(.exempt(.sheetOrPopoverContent))
       }
     }
   }
