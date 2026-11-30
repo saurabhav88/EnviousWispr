@@ -1944,27 +1944,50 @@ public final class AudioCaptureManager: AudioCaptureInterface {
 
   // MARK: - BT Route Logging (Step 6 instrumentation)
 
-  /// Default sink path; cross-process write target shared by main app + XPC service.
+  /// Default sink path. Capture runs in-process since #1908; the file is still shared by every
+  /// installed copy of the app (dev builds and the shipped app), hence the sink's `flock`.
   /// Phase R4: bounded by `RotatingFileSink` at 5 MB × 3 files = 15 MB ceiling.
   nonisolated private static let btRouteLogURL: URL = FileManager.default
     .homeDirectoryForCurrentUser
     .appendingPathComponent("Library/Logs/EnviousWispr/bt-route.log")
 
-  /// Bounded sink for BT route diagnostics. `nonisolated static` matches the
-  /// prior surface so existing sync callers keep their call shape; the sink
-  /// itself uses `OSAllocatedUnfairLock` + `flock` for safety across the main
-  /// app and XPC service writing concurrently.
+  /// Bounded sink for BT route diagnostics. The sink uses `OSAllocatedUnfairLock` + `flock` so
+  /// several installed copies of the app can write the same file.
   nonisolated static let btRouteSink = RotatingFileSink(
     path: btRouteLogURL,
     maxSize: 5 * 1_024 * 1_024,
     maxFiles: 3)
 
-  /// Direct file write for BT route diagnostics. os_log info level is suppressed on macOS 26 beta,
-  /// and AppLogger.shared is process-local (XPC service has its own instance).
+  /// #4930: one serial queue for every route-log append. The sink takes a blocking cross-process
+  /// `flock` and writes to disk, which froze the main thread at capture start (ENVIOUSWISPR-CB).
+  /// Line order is call order; lines still queued at a crash or quit can be lost.
+  nonisolated private static let btRouteQueue = DispatchQueue(
+    label: "com.enviouswispr.bt-route-log", qos: .utility)
+
+  /// File write for BT route diagnostics, off the caller. os_log info level is suppressed on
+  /// macOS 26 beta. The time is taken at the call; formatting (`ISO8601DateFormatter` is not
+  /// `Sendable`) and the append run on `btRouteQueue`.
   nonisolated static func btRouteLog(_ message: String) {
-    let timestamp = ISO8601DateFormatter().string(from: Date())
-    let line = "[\(timestamp)] [BTRoute] \(message)\n"
-    btRouteSink.append(line)
+    enqueueRouteLine(message, now: Date(), into: btRouteSink)
+  }
+
+  nonisolated static func enqueueRouteLine(
+    _ message: String, now: Date, into sink: RotatingFileSink
+  ) {
+    btRouteQueue.async {
+      let timestamp = ISO8601DateFormatter().string(from: now)
+      sink.append("[\(timestamp)] [BTRoute] \(message)\n")
+    }
+  }
+
+  /// Tests: returns once every route-log line queued so far is written.
+  nonisolated static func waitForBTRouteLogForTesting() {
+    btRouteQueue.sync {}
+  }
+
+  /// Tests: runs `block` on the route-log queue, behind everything queued so far.
+  nonisolated static func enqueueOnBTRouteQueueForTesting(_ block: @escaping @Sendable () -> Void) {
+    btRouteQueue.async(execute: block)
   }
 
   // MARK: - VAD Interface (Step 5)

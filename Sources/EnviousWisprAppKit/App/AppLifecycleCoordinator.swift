@@ -530,6 +530,9 @@ final class AppLifecycleCoordinator {
     // survive a crash, while captures still waiting on the lane do not.
     TelemetryService.shared.flushTelemetry(reason: .appTerminate)
     TelemetryService.shared.drainForTermination()
+    // #4930: checkpoint file work runs on its own queue; let a pending clear land so a take
+    // that finished before this quit is not reported as interrupted next launch.
+    transcriptionCheckpointStore.drainForTermination()
 
     // PR-B.2 of #763: both window-close observers are torn down by the
     // coordinator now.

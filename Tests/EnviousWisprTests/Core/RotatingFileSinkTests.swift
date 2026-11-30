@@ -28,6 +28,26 @@ struct RotatingFileSinkTests {
     try? FileManager.default.removeItem(at: url)
   }
 
+  // MARK: - Route log queue (#4930)
+
+  @Test("route-log lines leave the caller and land in call order")
+  func routeLogIsQueuedInOrder() throws {
+    let dir = try Self.makeIsolatedDirectory("route-queue")
+    defer { Self.cleanup(dir) }
+    let path = dir.appendingPathComponent("bt-route.log")
+    let sink = RotatingFileSink(path: path, maxSize: 1_000_000, maxFiles: 3)
+    let gate = DispatchSemaphore(value: 0)
+    AudioCaptureManager.enqueueOnBTRouteQueueForTesting { _ = gate.wait(timeout: .now() + 5) }
+    AudioCaptureManager.enqueueRouteLine("first", now: Date(), into: sink)
+    AudioCaptureManager.enqueueRouteLine("second", now: Date(), into: sink)
+    #expect(!FileManager.default.fileExists(atPath: path.path), "the line was written on the caller")
+    gate.signal()
+    AudioCaptureManager.waitForBTRouteLogForTesting()
+    let lines = try String(contentsOf: path, encoding: .utf8).split(separator: "\n")
+    #expect(lines.map { $0.hasSuffix("[BTRoute] first") || $0.hasSuffix("[BTRoute] second") } == [true, true])
+    #expect(lines.first?.hasSuffix("first") == true)
+  }
+
   // MARK: - Basic append
 
   @Test("Writes are appended in order and visible on disk")
