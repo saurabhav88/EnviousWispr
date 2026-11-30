@@ -55,13 +55,18 @@ struct PostHogLaneTests {
     let lane = PostHogLane(
       label: "test.posthog-lane", sdk: recorder.sdk(), clock: { now.withLock { $0 } })
     let gate = DispatchSemaphore(value: 0)
-    lane.async { _ = gate.wait(timeout: .now() + 5) }  // hold the lane so the capture runs later
+    let gateHeld = OSAllocatedUnfairLock(initialState: false)
+    lane.async {  // hold the lane so the capture runs after the clock moves
+      let released = gate.wait(timeout: .now() + 5) == .success
+      gateHeld.withLock { $0 = released }
+    }
 
     lane.capture("held")
     now.withLock { $0 = Date(timeIntervalSince1970: 2_000) }
     gate.signal()
     expectDrained(lane)
 
+    #expect(gateHeld.withLock { $0 }, "the gate timed out, so the lane did not run after the clock moved")
     #expect(recorder.all.map(\.timestamp) == [Date(timeIntervalSince1970: 1_000)])
   }
 }
