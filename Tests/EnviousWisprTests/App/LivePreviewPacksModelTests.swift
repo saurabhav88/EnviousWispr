@@ -867,6 +867,7 @@ struct LivePreviewPacksModelTests {
           if tag == "it-IT" {
             await entered.open()
             _ = await release.wait()
+            throw LivePreviewError.notPrepared  // Italian then fails (offline)
           }
           installed.withLock { $0.append(tag) }
         }),
@@ -887,5 +888,9 @@ struct LivePreviewPacksModelTests {
       "the queue moving on must not erase the warning about French")
     await release.open()
     await model.installTask?.value
+    #expect(
+      model.notice == .unsecured(name: ApplePackCatalog.localizedName(for: "fr-FR")),
+      "nor may Italian's failure that follows")
+    #expect(model.failedTags == ["it-IT"])
   }
 }

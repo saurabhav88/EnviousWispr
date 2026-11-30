@@ -437,12 +437,19 @@ final class LivePreviewPacksModel {
         self.installingTag = nil
         self.keptPacks = kept
         self.keepLimit = limit
-        self.notice = refusal
+        let landed = refreshed.contains { $0.tag == tag && $0.isInstalled }
+        // A new message replaces the last one; a plain failure leaves an earlier warning (for
+        // example French "may be removed") on screen. Apple installing and THEN throwing leaves a
+        // pack we do not keep, which macOS may delete: say so rather than look ready.
+        if let refusal {
+          self.notice = refusal
+        } else if landed, !kept.contains(where: { $0.tag == tag }) {
+          self.notice = .unsecured(name: ApplePackCatalog.localizedName(for: tag))
+        }
         // Only call it a failure if the pack is STILL missing. Apple can install successfully and
         // then throw on something afterwards, and the row would otherwise say "Ready" and "That
         // download did not finish" at the same time — two contradictory answers to one question.
         // The re-read above is the authority precisely so the error is not.
-        let landed = refreshed.contains { $0.tag == tag && $0.isInstalled }
         if landed || refusal != nil {
           self.failedTags.remove(tag)
         } else {

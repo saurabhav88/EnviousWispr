@@ -216,7 +216,9 @@ struct LivePreviewPackCatalogSheet: View {
   private var noticeText: String? {
     switch packs.notice {
     case .unsecured?: return nil  // shown in the kept section, once
-    case .limitReached?: return nil  // `capacityText` already says it
+    // Said here even after a Remove freed a place, so a queued download refused at the limit
+    // never just turns back into a Download button with no reason.
+    case .limitReached?: return LivePreviewSettingsCopy.keptFull
     case .zeroCapacity?: return nil
     case .noFreeSlot?: return LivePreviewSettingsCopy.packNoFreeSlot
     case .downloadInProgress?: return LivePreviewSettingsCopy.packDownloadInProgress
@@ -228,6 +230,7 @@ struct LivePreviewPackCatalogSheet: View {
   private var capacityText: String? {
     guard let limit = packs.keepLimit else { return nil }
     if limit == 0 { return LivePreviewSettingsCopy.keptZeroCapacity }
+    if case .limitReached? = packs.notice { return nil }  // `noticeText` says it once
     return packs.isAtKeepLimit ? LivePreviewSettingsCopy.keptFull : nil
   }
 

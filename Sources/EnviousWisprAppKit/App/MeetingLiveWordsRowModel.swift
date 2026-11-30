@@ -429,13 +429,19 @@ final class MeetingLiveWordsRowModel {
         }
       } catch {
         // Apple can install and then throw: the system's list is the authority.
-        landed = await catalog.snapshot().contains { $0.tag == tag && $0.isInstalled }
-        switch LivePreviewPacksModel.notice(for: error, limit: await catalog.keepLimit()) {
+        let fresh = await catalog.state()
+        landed = fresh.packs.contains { $0.tag == tag && $0.isInstalled }
+        switch LivePreviewPacksModel.notice(for: error, limit: fresh.limit) {
         case .limitReached?: notice = LivePreviewSettingsCopy.meetingKeptFull
         case .zeroCapacity?: notice = LivePreviewSettingsCopy.keptZeroCapacity
         case .noFreeSlot?: notice = LivePreviewSettingsCopy.packNoFreeSlot
         case .downloadInProgress?: notice = LivePreviewSettingsCopy.packDownloadInProgress
-        case .unsecured?, nil: notice = nil
+        case .unsecured?, nil:
+          // Installed and THEN threw, without our keep: macOS may delete it, so say so.
+          let keptIt = fresh.kept.contains { $0.tag == tag }
+          notice =
+            landed && !keptIt
+            ? LivePreviewSettingsCopy.unsecuredNotice(ApplePackCatalog.localizedName(for: tag)) : nil
         }
       }
       guard let self else { return }

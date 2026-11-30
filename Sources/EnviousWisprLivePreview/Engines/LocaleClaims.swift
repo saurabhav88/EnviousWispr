@@ -378,6 +378,8 @@ package actor LocaleClaims {
   /// `installed` is read by the caller OUTSIDE the lock (both transcriber modules). Never evicts and
   /// never drops a kept language: a stale or empty reading must not erase what the user asked for.
   package func restoreKept(installed: Set<String>) async {
+    // Nothing kept or removed: take no lock, so a preview starting at launch never waits on this.
+    guard !dispositions.isEmpty else { return }
     await lock()
     let before = await inventory.reserved()
     let visible = Set(before.map { $0.identifier(.bcp47) })
