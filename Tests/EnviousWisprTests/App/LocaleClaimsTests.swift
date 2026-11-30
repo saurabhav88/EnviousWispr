@@ -671,4 +671,19 @@ struct LocaleClaimsTests {
         "ca-ES": .secured, "hr-HR": .unsecured,
       ])
   }
+
+  @Test("Waiting on a removal never outlives the last session that used it")
+  func removalWaitReturnsWhenNothingUsesIt() async throws {
+    let fake = FakeInventory()
+    await fake.setRefuseRelease(["hr-HR"])  // the final release is refused (#4937)
+    let subject = await claims(fake)
+    let hr = Locale(identifier: "hr-HR")
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+    try await subject.claim(hr, purpose: "session")
+    #expect(await subject.remove(hr) == .deferred)
+    await subject.finish(hr)  // refused; the request stays for retry
+    // Registered only after that finish: it must not wait for a wake-up that already happened.
+    _ = try await BoundedWait.result(of: Task { await subject.waitUntilRemovalSettles(hr) })
+    #expect(await fake.reserved == ["hr-HR"], "the request is kept for a later retry")
+  }
 }

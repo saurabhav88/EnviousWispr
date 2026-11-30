@@ -559,7 +559,10 @@ package actor LocaleClaims {
   /// language was kept again. Returns at once when no removal is pending (#5123).
   package func waitUntilRemovalSettles(_ locale: Locale) async {
     let tag = locale.identifier(.bcp47)
-    guard dispositions[tag] == .removal else { return }
+    // No session uses it any more: its last finish already tried the release (or a refusal left
+    // the request for retry), so nothing will wake a waiter; let the caller re-check now. The check
+    // and the registration run in one actor step with no await between them.
+    guard dispositions[tag] == .removal, uses[tag] != nil else { return }
     await withCheckedContinuation { removalWaiters[tag, default: []].append($0) }
   }
 
