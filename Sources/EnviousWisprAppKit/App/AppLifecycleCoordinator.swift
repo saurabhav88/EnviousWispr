@@ -522,14 +522,19 @@ final class AppLifecycleCoordinator {
     // the context reflects the real in-flight phase (teardown below resets
     // pipeline state). Captures run on the PostHog lane, not here (#4930), so
     // the drain then waits, at most 2 s, for earlier capture attempts, this
-    // marker and the flush request to finish on the lane. This is the one
-    // waiting point: termination is committed here and cannot be refused. SDK
-    // filtering, storage failures and asynchronous delivery still apply.
+    // marker and the flush request to finish on the lane. Termination is
+    // committed here and cannot be refused, so it is where the quit waits: up
+    // to 2 s for telemetry, then up to 1 s for the checkpoint queue below (3 s
+    // at most). SDK filtering, storage failures and asynchronous delivery
+    // still apply.
     // Crash-time flush is intentionally absent — native crash handlers can't
     // safely do async network; events the SDK already wrote to its disk queue
     // survive a crash, while captures still waiting on the lane do not.
     TelemetryService.shared.flushTelemetry(reason: .appTerminate)
     TelemetryService.shared.drainForTermination()
+    // #4930: checkpoint file work runs on its own queue; let a pending clear land so a take
+    // that finished before this quit is not reported as interrupted next launch.
+    transcriptionCheckpointStore.drainForTermination()
 
     // PR-B.2 of #763: both window-close observers are torn down by the
     // coordinator now.

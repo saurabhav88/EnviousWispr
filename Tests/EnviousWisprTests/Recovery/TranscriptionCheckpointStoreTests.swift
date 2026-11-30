@@ -39,12 +39,14 @@ struct TranscriptionCheckpointStoreTests {
         takeID: Self.takeID, backend: "parakeet", stage: .captureStopped, chunksScheduled: 0,
         model: nil))
     #expect(store.current?.stage == .captureStopped)
+    store.waitForPendingWritesForTesting()
     #expect(FileManager.default.fileExists(atPath: file.path))
 
     store.apply(
       .mark(
         takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: 2,
         model: nil))
+    store.waitForPendingWritesForTesting()
     let reread = TranscriptionCheckpointStore(directory: dir)
     let orphan = try #require(reread.takeOrphan())
     #expect(orphan.stage == .decodeStarted)
@@ -60,6 +62,7 @@ struct TranscriptionCheckpointStoreTests {
         takeID: Self.takeID, backend: "parakeet", stage: .decodeReturned, chunksScheduled: 2,
         model: nil))
     store.apply(.clear)
+    store.waitForPendingWritesForTesting()
     #expect(store.current == nil)
     #expect(!FileManager.default.fileExists(atPath: file.path))
     #expect(TranscriptionCheckpointStore(directory: dir).takeOrphan() == nil)
@@ -68,6 +71,58 @@ struct TranscriptionCheckpointStoreTests {
   /// The production file is scoped by bundle id because the support directory
   /// is shared by the shipped app and the dev build; a dev take must never be
   /// reported by the shipped app's next launch.
+  /// #4930: file work runs on the store's queue, in call order. A mark still queued when the
+  /// take ends must never land after its clear, or the next launch reports a finished take.
+  @Test("file work leaves the caller and a clear always lands after the mark before it")
+  func fileWorkIsQueuedInOrder() throws {
+    let dir = Self.tempDir()
+    let store = TranscriptionCheckpointStore(directory: dir)
+    let file = dir.appendingPathComponent(TranscriptionCheckpointStore.fileName)
+    let gate = DispatchSemaphore(value: 0)
+    var released = false
+    defer { if !released { gate.signal() } }
+    store.enqueueOnFileQueueForTesting { _ = gate.wait(timeout: .now() + 30) }
+    store.apply(
+      .mark(
+        takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: 0,
+        model: nil))
+    #expect(!FileManager.default.fileExists(atPath: file.path), "the mark wrote on the caller")
+    #expect(store.current?.stage == .decodeStarted, "the mirror updates at once")
+    store.apply(.clear)
+    gate.signal()
+    released = true
+    store.waitForPendingWritesForTesting()
+    #expect(!FileManager.default.fileExists(atPath: file.path), "a mark landed after its clear")
+  }
+
+  /// #4930: marks and clears from competing threads; once the queue drains, the file must match
+  /// the mirror. Submitting outside the mirror lock lets a clear overtake a mark and breaks this.
+  @Test("competing marks and clears leave the file matching the mirror")
+  func competingCallersKeepFileAndMirrorInStep() throws {
+    let dir = Self.tempDir()
+    let store = TranscriptionCheckpointStore(directory: dir)
+    let file = dir.appendingPathComponent(TranscriptionCheckpointStore.fileName)
+    for _ in 0..<20 {
+      DispatchQueue.concurrentPerform(iterations: 40) { i in
+        if i.isMultiple(of: 2) {
+          store.apply(
+            .mark(
+              takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: i,
+              model: nil))
+        } else {
+          store.apply(.clear)
+        }
+      }
+      store.waitForPendingWritesForTesting()
+      let mirror = store.current
+      #expect(FileManager.default.fileExists(atPath: file.path) == (mirror != nil))
+      if let mirror {
+        let onDisk = try #require(TranscriptionCheckpointStore(directory: dir).peekForTesting())
+        #expect(onDisk.chunksScheduled == mirror.chunksScheduled)
+      }
+    }
+  }
+
   @Test("two bundles in one support directory never see each other's checkpoint")
   func bundleScopedFileNames() throws {
     let dir = Self.tempDir()
@@ -79,6 +134,7 @@ struct TranscriptionCheckpointStoreTests {
       .mark(
         takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: 0,
         model: nil))
+    dev.waitForPendingWritesForTesting()
     #expect(prod.takeOrphan() == nil, "the shipped app must not consume the dev build's checkpoint")
     #expect(dev.takeOrphan()?.stage == .decodeStarted)
     #expect(
@@ -107,6 +163,7 @@ struct TranscriptionCheckpointStoreTests {
       .mark(
         takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: 0,
         model: nil))
+    writer.waitForPendingWritesForTesting()
     // Deleting a file needs write permission on its directory.
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
     defer {
@@ -128,6 +185,7 @@ struct TranscriptionCheckpointStoreTests {
       .mark(
         takeID: Self.takeID, backend: "whisper", stage: .tailChecked, chunksScheduled: 0,
         model: nil))
+    store.waitForPendingWritesForTesting()
     let file = dir.appendingPathComponent(TranscriptionCheckpointStore.fileName)
     let json = try #require(
       try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
@@ -149,6 +207,7 @@ struct TranscriptionCheckpointStoreTests {
           takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: 3,
           model: nil),
         now: then)
+      writer.waitForPendingWritesForTesting()
 
       let seen = Seen()
       TelemetryService.shared.testEventHook = { @Sendable event in
@@ -210,10 +269,12 @@ struct TranscriptionCheckpointStoreTests {
       identity: ASRModelIdentity(
         name: "parakeet-ultra-coreml", revision: "95eaa59a39d4", variant: "int8"),
       loaded: true, inferenceReached: true)
-    TranscriptionCheckpointStore(directory: dir).apply(
+    let writer = TranscriptionCheckpointStore(directory: dir)
+    writer.apply(
       .mark(
         takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: 1,
         model: model))
+    writer.waitForPendingWritesForTesting()
     let orphan = try #require(TranscriptionCheckpointStore(directory: dir).takeOrphan())
     #expect(orphan.modelAttribution == model)
     #expect(orphan.asrModelRevision == "95eaa59a")
@@ -237,6 +298,7 @@ struct TranscriptionCheckpointStoreTests {
     store.apply(.updateModel(takeID: "OTHER-TAKE", model: model), now: start + 9)
     #expect(store.current?.modelAttribution == nil)
     store.apply(.updateModel(takeID: Self.takeID, model: model), now: start + 9)
+    store.waitForPendingWritesForTesting()
     let orphan = try #require(TranscriptionCheckpointStore(directory: dir).takeOrphan())
     #expect(orphan.modelAttribution == model)
     #expect(orphan.stage == .decodeStarted)
