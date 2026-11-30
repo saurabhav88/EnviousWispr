@@ -29,6 +29,8 @@ final class PasteMarkerWitness {
     var cancelled = false
     var focusChanged = false
     var elementDestroyed = false
+    /// The active destination changed (the deadline saw a switch or a quit).
+    var destinationChanged = false
   }
 
   /// The witness's contribution, frozen once at the capture's first retention settlement.
@@ -104,11 +106,10 @@ final class PasteMarkerWitness {
   /// observed loss as a stop, so a positive seen earlier is discarded. Every operation below asks
   /// it; callers only schedule.
   ///
-  /// A change of front app is deliberately not a loss. A switch after dispatch cannot move a paste
-  /// already delivered, and a switch before dispatch sends the keystroke to the other app, so this
-  /// original field's count cannot rise from this paste. Discarding on a switch would bring back
-  /// the false "Copied" for a user who dictates and then clicks away. A changed or lost field is
-  /// caught by continuity (`checkContinuity`), as the primary reader reports it.
+  /// An observed change of active destination is a loss, as the approved plan requires: when the
+  /// front app changes while the original app keeps keyboard focus, the primary reader still sees
+  /// the field, so the witness checks the switch itself before a verdict (`confirmDestination`).
+  /// A changed or lost field is caught by continuity (`checkContinuity`).
   func isUsable(_ invalidators: Invalidators) -> Bool {
     var usable = false
     timed { usable = admitted(invalidators) }
@@ -119,6 +120,7 @@ final class PasteMarkerWitness {
     if invalidators.cancelled || invalidators.focusChanged || invalidators.elementDestroyed {
       stop("comparison_lost")
     }
+    if invalidators.destinationChanged { stop("destination_changed") }
     return readsEnabled && stopped == nil && original != nil && baselineCount != nil
   }
 
@@ -182,6 +184,30 @@ final class PasteMarkerWitness {
         payload: payload, committedAtMs: committedAtMs, limitMs: limit, ax: ax,
         scheduler: scheduler)
       verdictSample = foundMs == nil ? "no_new_match" : "found"
+    }
+  }
+
+  /// Before a verdict that could use this witness: the active destination must be the one recorded
+  /// at preparation. `unchanged` performs the switch-token read under a budget charged to the
+  /// shared allowance; a refused or spent budget cannot confirm it, so the witness stops.
+  func confirmDestination(
+    invalidators: Invalidators, ax: any PastedRegionAXOperations,
+    scheduler: any PastedRegionScheduling, unchanged: (PasteLandingPrepareBudget) -> Bool
+  ) {
+    timed {
+      guard admitted(invalidators) else { return }
+      guard allowanceMs > 0 else {
+        stop("budget")
+        return
+      }
+      let budget = PasteLandingPrepareBudget(totalMs: allowanceMs, scheduler: scheduler, ax: ax)
+      let same = unchanged(budget)
+      allowanceMs -= max(1, budget.elapsedMs)
+      if budget.refusal != nil {
+        stop("budget")
+      } else if !same {
+        stop("destination_changed")
+      }
     }
   }
 

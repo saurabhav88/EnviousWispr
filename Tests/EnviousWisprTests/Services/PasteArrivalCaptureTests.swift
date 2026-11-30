@@ -1415,6 +1415,35 @@ struct PasteArrivalCaptureTests {
     #expect(row.contains(lossAfterVerdict ? "marker=supplied_verdict" : "marker=discarded"))
   }
 
+  @Test(
+    "A front-app switch while Antigravity keeps keyboard focus discards a positive at the verdict")
+  func witnessFrontAppSwitchDiscards() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.frontmost = 7
+    ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(pid), ownerPID: pid)
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(await session.retentionVerdict() == .absent, "the primary verdict stands")
+    #expect(try witnessRow(lines).contains("marker=discarded stop=destination_changed"))
+  }
+
+  @Test("A switch the deadline observes freezes a positive as discarded")
+  func witnessDeadlineSwitchDiscards() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: 250)
+    ax.frontmost = 7
+    ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(pid), ownerPID: pid)
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(session.landing == .inconclusive(.appSwitched))
+    #expect(try witnessRow(lines).contains("marker=discarded stop=destination_changed"))
+  }
+
   @Test("Element destruction before the verdict discards a positive")
   func witnessElementDestroyedDiscards() async throws {
     let lines = Lines()

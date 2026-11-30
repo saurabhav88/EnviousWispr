@@ -1015,6 +1015,11 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     // #3305: a potential miss that is still observable may be rescued by a valid witness positive,
     // seen early or by one verdict-time sample of the original field.
     if shadowObservable, landing == .absent, let witness = markerWitness {
+      witness.confirmDestination(invalidators: witnessInvalidators, ax: ax, scheduler: scheduler) {
+        budget in
+        self.ax.destinationSwitchToken(pid: self.context.pid, budget: budget)
+          == self.switchTokenBefore
+      }
       witness.sampleAtVerdict(
         after: attempt, invalidators: witnessInvalidators,
         headroomMs: PasteRevealPatience.capMs - (scheduler.nowMs - committedAtMs),
@@ -1030,7 +1035,9 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// The invalidation facts the witness judges by; reading them performs no Accessibility call.
   private var witnessInvalidators: PasteMarkerWitness.Invalidators {
     .init(
-      cancelled: cancelled, focusChanged: sawFocusChanged, elementDestroyed: sawElementDestroyed)
+      cancelled: cancelled, focusChanged: sawFocusChanged, elementDestroyed: sawElementDestroyed,
+      destinationChanged: landing == .inconclusive(.appSwitched)
+        || landing == .inconclusive(.appTerminated))
   }
 
   /// The destination stopped being comparable during the watch: before the verdict that means no
