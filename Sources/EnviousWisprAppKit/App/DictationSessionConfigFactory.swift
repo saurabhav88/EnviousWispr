@@ -20,6 +20,7 @@ enum DictationSessionConfigFactory {
     polishModel: LocalPolishModelID,
     polishWireModel: String,
     translationTarget: DictationTranslationTarget? = nil,
+    polishIntent: DictationPolishIntent = .configured,
     fixLearnedWords: Bool,
     triggerSource: TriggerSource,
     recoverySessionID: String? = nil,
@@ -84,7 +85,8 @@ enum DictationSessionConfigFactory {
       // #2649: frozen here like provider and model, so a pick changed
       // mid-dictation applies to the next recording.
       s1Control: settings.s1Control,
-      translationTarget: translationTarget
+      translationTarget: translationTarget,
+      polishIntent: polishIntent
     )
   }
 }

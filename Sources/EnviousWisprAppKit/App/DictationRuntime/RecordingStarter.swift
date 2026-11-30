@@ -385,8 +385,8 @@ final class RecordingStarter {
   /// overlay shows immediately for visual feedback, then prewarm, then
   /// dispatch `.toggleRecording`, then the issue #445 post-condition
   /// guard.
-  func start() async -> RecordingStartOutcome {
-    await start(preAdmitted: nil)
+  func start(polishIntent: DictationPolishIntent = .configured) async -> RecordingStartOutcome {
+    await start(preAdmitted: nil, polishIntent: polishIntent)
   }
 
   /// Whether the press that waited for `admission` was ended during its start-up (a release,
@@ -401,9 +401,9 @@ final class RecordingStarter {
   /// the press runs again from the top so every engine fact (backend, driver, readiness) and
   /// every start gate is read fresh after the wait, and only the claim is skipped. This call
   /// owns `preAdmitted` from entry and releases it on every path that mints nothing.
-  private func start(preAdmitted: PendingDictationRequests.Admission?) async
-    -> RecordingStartOutcome
-  {
+  private func start(
+    preAdmitted: PendingDictationRequests.Admission?, polishIntent: DictationPolishIntent
+  ) async -> RecordingStartOutcome {
     // #4601 §3a / #4934: the press's microphone-start budget begins HERE, before every preflight
     // wait (installation read, cache warm, recovery arm). Non-microphone preflight awaits are
     // excluded once their guards pass. A press that waited for its engine turn runs again from
@@ -483,7 +483,7 @@ final class RecordingStarter {
           engineAdmission.release(admission.token)
           return .noRecording
         }
-        return await start(preAdmitted: admission)
+        return await start(preAdmitted: admission, polishIntent: polishIntent)
       case .refused(let holder):
         handleSharedEngineBusyPressRefused(holder: holder)
         return .noRecording
@@ -633,7 +633,8 @@ final class RecordingStarter {
     do {
       let armStarted = monotonicNow()
       let config = await makeSessionConfig(
-        triggerSource: .pttHotkey, armRecovery: true, fixLearnedWords: fixLearnedWords)
+        triggerSource: .pttHotkey, armRecovery: true, fixLearnedWords: fixLearnedWords,
+        polishIntent: polishIntent)
       // #1063 PR1: the recovery-arm await widened the pre-session window. If PTT
       // was released during it, `requestStop` hit the idle kernel and was ignored
       // — bail before minting a session so a quick release can't leave a recording
@@ -779,17 +780,18 @@ final class RecordingStarter {
   /// (pre-PR10). When this toggle initiates a START (active idle), clear
   /// the prior polish error and refresh AX status so the session config
   /// snapshot picks up the right paste capability.
-  func toggle(source: TriggerSource) async {
+  func toggle(source: TriggerSource, polishIntent: DictationPolishIntent = .configured) async {
     // #3973 C1: a toggle while a press waits for its engine turn ends that wait. It is the
     // user's second press of the same control, so it means "stop", not another start.
     // Only while nothing records yet: once a session is running, the toggle is its ordinary stop.
     if !activeDriver.state.isActive, pendingRequests.cancelPending() { return }
-    await toggle(source: source, preAdmitted: nil)
+    await toggle(source: source, preAdmitted: nil, polishIntent: polishIntent)
   }
 
   /// `toggle(source:)`'s body; `preAdmitted` as in `start(preAdmitted:)`.
   private func toggle(
-    source: TriggerSource, preAdmitted: PendingDictationRequests.Admission?
+    source: TriggerSource, preAdmitted: PendingDictationRequests.Admission?,
+    polishIntent: DictationPolishIntent
   ) async {
     // #4601 §3a / #4934: same origin and shared PressBudget rule as `start(preAdmitted:)`.
     let pressOrigin = monotonicNow()
@@ -855,7 +857,7 @@ final class RecordingStarter {
             engineAdmission.release(admission.token)
             return
           }
-          await toggle(source: source, preAdmitted: admission)
+          await toggle(source: source, preAdmitted: admission, polishIntent: polishIntent)
           return
         case .refused(let holder):
           handleSharedEngineBusyPressRefused(holder: holder)
@@ -921,7 +923,8 @@ final class RecordingStarter {
       // toggle reaches here too, but the kernel ignores the config — arming there
       // would orphan a key (Codex code-diff P2).
       let config = await makeSessionConfig(
-        triggerSource: source, armRecovery: isStartingFromIdle, fixLearnedWords: settings.fixLearnedWords)
+        triggerSource: source, armRecovery: isStartingFromIdle,
+        fixLearnedWords: settings.fixLearnedWords, polishIntent: polishIntent)
       // #1063 PR1 (Codex r3 P1): the recovery-arm await (when armRecovery)
       // suspended this start path. If the user cancelled, OR a concurrent toggle
       // started the kernel during that window, do NOT start a fresh recording —
@@ -1037,7 +1040,8 @@ final class RecordingStarter {
   /// Reads the active engine's LID CAPABILITY (not an identity literal).
   /// (#1063 PR1.)
   private func makeSessionConfig(
-    triggerSource: TriggerSource, armRecovery: Bool, fixLearnedWords: Bool
+    triggerSource: TriggerSource, armRecovery: Bool, fixLearnedWords: Bool,
+    polishIntent: DictationPolishIntent
   ) async
     -> DictationSessionConfig
   {
@@ -1046,9 +1050,14 @@ final class RecordingStarter {
     // snapshot and the session configuration are both given these values, so a provider or
     // size changed in Settings while recovery is armed cannot give the take one model and its
     // saved recording another, nor send one provider's runtime another provider's model name.
-    let polishModel = settings.polishModelID(for: settings.llmProvider)
-    let polishWireModel = settings.effectiveLLMModel
-    let translationTarget = polishModel.provider.supportsDictationTranslation
+    // #5109: `.skipPolish` freezes `.none`, an empty wire model, and nil translation target for
+    // this take and its recovery directive without mutating global `settings.llmProvider`.
+    let skipPolish = polishIntent == .skipPolish
+    let polishModel: LocalPolishModelID =
+      skipPolish ? .singleModel(for: .none) : settings.polishModelID(for: settings.llmProvider)
+    let polishWireModel = skipPolish ? "" : settings.effectiveLLMModel
+    let translationTarget: DictationTranslationTarget? =
+      !skipPolish && polishModel.provider.supportsDictationTranslation
       ? settings.dictationTranslationTarget : nil
     let recovery =
       armRecovery
@@ -1064,6 +1073,7 @@ final class RecordingStarter {
       polishModel: polishModel,
       polishWireModel: polishWireModel,
       translationTarget: translationTarget,
+      polishIntent: polishIntent,
       fixLearnedWords: fixLearnedWords,
       triggerSource: triggerSource,
       recoverySessionID: recovery?.recoverySessionID,
