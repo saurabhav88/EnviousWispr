@@ -425,6 +425,9 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   package private(set) var landing: PasteArrivalLanding?
   private var resolveMs = 0
   private var lateCheck: PasteArrivalLateCheck = .notApplicable
+  #if DEBUG
+    private var markerComparison: AntigravityPasteMarkerComparison?
+  #endif
   private var reported = false
   private var landingWaiters: [CheckedContinuation<PasteArrivalLanding?, Never>] = []
 
@@ -537,6 +540,15 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     let finished = budget.completedPreparation()
     session.beforeMs = finished.elapsedMs
     session.prepareBudgetExhausted = finished.exhausted
+    #if DEBUG
+      if let patience, context.bundleID == "com.google.antigravity" {
+        session.markerComparison = AntigravityPasteMarkerComparison(
+          context: context, baseline: baseline, active: patience.antigravityComparisons,
+          registrationComplete: session.registrationComplete && !finished.exhausted,
+          remainingPreparationMs: PasteLandingPrepareBudget.defaultMs - finished.elapsedMs,
+          ax: ax, scheduler: scheduler)
+      }
+    #endif
     if let capturedTarget { _ = ax.setMessagingTimeout(capturedTarget, seconds: restoreSeconds) }
     return session
   }
@@ -725,15 +737,37 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     if phase == .watching || phase == .shadowing { read() }
   }
 
-  private func schedulePoll() {
+  private func schedulePoll(afterMs: Int = PastedRegionTiming.arrivalPollMs) {
     poll?.cancel()
     let generation = self.generation
-    poll = scheduler.schedule(afterMs: PastedRegionTiming.arrivalPollMs) { [weak self] in
+    poll = scheduler.schedule(afterMs: afterMs) { [weak self] in
       guard let self, generation == self.generation,
         self.phase == .watching || self.phase == .shadowing
       else { return }
-      self.read()
-      if self.phase == .watching || self.phase == .shadowing { self.schedulePoll() }
+      let attempt = self.read()
+      var nextDelayMs = PastedRegionTiming.arrivalPollMs
+      #if DEBUG
+        if let probe = self.markerComparison, self.phase == .watching, !self.retentionResolved,
+          !self.sawFocusChanged, !self.sawElementDestroyed, let attempt
+        {
+          let now = self.scheduler.nowMs
+          let elapsed = now - self.committedAtMs
+          // Sample only during the existing clipboard grace, well before either its earliest
+          // cleanup or the normal landing deadline. The poll-only experiment can miss text
+          // cleared between polls; its unsighted samples must never be read as failed pastes.
+          let cutoff = min(
+            TimingConstants.clipboardRestoreDelayMs,
+            PasteLandingPolicy.landingDeadlineMs(bundleID: self.context.bundleID))
+          if cutoff - elapsed > PastedRegionTiming.arrivalPollMs {
+            probe.sample(attempt, payload: self.context.payload, committedAtMs: self.committedAtMs,
+              ax: self.ax, scheduler: self.scheduler)
+            nextDelayMs = max(0, nextDelayMs - (self.scheduler.nowMs - now))
+          }
+        }
+      #endif
+      if self.phase == .watching || self.phase == .shadowing {
+        self.schedulePoll(afterMs: nextDelayMs)
+      }
     }
   }
 
@@ -767,9 +801,13 @@ package final class PasteArrivalCapture: PasteEditCapturing {
 
   /// One read. A new occurrence ends the watch at once (before the decision: `found`; during the
   /// shadow: a late hit). Anything else waits for the next wakeup.
-  private func read() {
+  @discardableResult
+  private func read() -> PastedRegionArrivalAttempt? {
     enableManualAccessibilityIfNeeded()
     let attempt = arrivalAttempt()
+    #if DEBUG
+      markerComparison?.checkContinuity(attempt)
+    #endif
     guard let found = newOccurrence(in: attempt) else {
       if phase == .shadowing {
         if !stillObservable(attempt) {
@@ -781,7 +819,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
           resolveRetention(nil)
         }
       }
-      return
+      return attempt
     }
     switch phase {
     case .watching:
@@ -799,6 +837,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     case .armed, .finished:
       break
     }
+    return nil
   }
 
   /// `found` only when the field read before the write, through the same reader, now holds more
@@ -842,6 +881,9 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     guard phase == .watching else { return }
     enableManualAccessibilityIfNeeded()
     let attempt = arrivalAttempt()
+    #if DEBUG
+      markerComparison?.checkContinuity(attempt)
+    #endif
     if let found = newOccurrence(in: attempt) {
       recordSighting()
       publish(.found(found))
@@ -1027,6 +1069,16 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     log(logLine(observation))
     reporter(observation)
     finish()
+    #if DEBUG
+      if let markerComparison, context.origin == nil {
+        if cancelled || sawFocusChanged || sawElementDestroyed
+          || landing == .inconclusive(.appSwitched) || landing == .inconclusive(.appTerminated)
+        {
+          markerComparison.stop("comparison_lost")
+        }
+        log(markerComparison.logLine(for: observation))
+      }
+    #endif
   }
 
   /// Shape only: no text, selection, window title or take id. The UAT harness reads this line.
@@ -1067,6 +1119,9 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   private func finish() {
     guard phase != .finished else { return }
     phase = .finished
+    #if DEBUG
+      if let markerComparison { patience?.antigravityComparisons.remove(markerComparison) }
+    #endif
     generation += 1
     registration?.invalidate()
     registration = nil

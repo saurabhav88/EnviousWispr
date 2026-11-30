@@ -57,6 +57,12 @@ package final class PasteRevealPatience {
   }
 
   private var apps: [String: AppState] = [:]
+  #if DEBUG
+    // The two engines already share this per-app dispatch owner. Weak membership also expires
+    // when an abandoned session goes away before its normal finish.
+    let antigravityComparisons = NSHashTable<AntigravityPasteMarkerComparison>(
+      options: [.weakMemory, .objectPointerPersonality])
+  #endif
   private var newestDispatch: [String: UInt64] = [:]
   private var nextSequence: UInt64 = 0
 
