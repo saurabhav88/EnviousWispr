@@ -440,8 +440,9 @@ struct LivePreviewPacksModelTests {
     let source = LivePreviewNoAutoDownloadTests.codeOnly(
       try String(contentsOf: url, encoding: .utf8))
 
-    guard let start = source.range(of: "func load() async {") else {
-      Issue.record("load() not found; it was renamed or moved")
+    // #5123: load() forwards to reload(keepingFailures:), which holds the real body.
+    guard let start = source.range(of: "private func reload(keepingFailures: Bool) async {") else {
+      Issue.record("reload(keepingFailures:) not found; it was renamed or moved")
       return
     }
     let rest = source[start.upperBound...]
@@ -899,35 +900,80 @@ struct LivePreviewPacksModelTests {
   @Test("After a Remove the sheet re-reads until macOS has deleted the language")
   func removeRechecksUntilTheLanguageIsGone() async throws {
     let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
-    let reads = OSAllocatedUnfairLock(initialState: 0)
+    let purge = OSAllocatedUnfairLock(initialState: false)
     let catalog = ApplePackCatalog(
       dependencies: .init(
         supportedTags: { ["en-US", "fr-FR"] },
         installedTags: {
-          // After the Remove, macOS keeps listing French for two more reads, then purges it.
-          let n = reads.withLock { $0 += 1; return $0 }
-          if n == 6 { installed.withLock { $0.removeAll { $0 == "fr-FR" } } }
+          if purge.withLock({ $0 }) { installed.withLock { $0.removeAll { $0 == "fr-FR" } } }
           return installed.withLock { $0 }
         },
         install: { tag in installed.withLock { $0.append(tag) } }),
       claims: fakeClaims())
     let model = LivePreviewPacksModel(
-      catalog: catalog, resolveActive: Self.stubResolve,
-      removalRecheck: (.milliseconds(1), 5))
-    await model.load()  // read 1
-    model.install(tag: "fr-FR")  // reads 2-3
+      catalog: catalog, resolveActive: Self.stubResolve, removalRecheck: (.milliseconds(1), 2_000))
+    await model.load()
+    model.install(tag: "fr-FR")
     await model.installTask?.value
-    model.remove(tag: "fr-FR")  // read 4: still listed
+    model.remove(tag: "fr-FR")
     await model.installTask?.value
     if case .loaded(let rows) = model.state {
       #expect(rows.first { $0.tag == "fr-FR" }?.isInstalled == true, "control: still listed right after")
     }
 
-    await model.removalWatch?.value  // reads 5, 6 (gone), then the reload
+    purge.withLock { $0 = true }  // macOS deletes it now
+    await model.removalWatch?.value
     guard case .loaded(let rows) = model.state else {
       Issue.record("not loaded")
       return
     }
     #expect(rows.first { $0.tag == "fr-FR" }?.isInstalled == false, "offered for Download again")
+  }
+
+  @Test("A purge seen while a download runs is published after it, keeping that download's failure")
+  func purgeDuringCommandPublishesWhenIdle() async throws {
+    let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
+    let purge = OSAllocatedUnfairLock(initialState: false)
+    let entered = Gate()
+    let release = Gate()
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "fr-FR", "it-IT"] },
+        installedTags: {
+          if purge.withLock({ $0 }) { installed.withLock { $0.removeAll { $0 == "fr-FR" } } }
+          return installed.withLock { $0 }
+        },
+        install: { tag in
+          if tag == "it-IT" {
+            await entered.open()
+            _ = await release.wait()
+            throw LivePreviewError.notPrepared  // offline
+          }
+          installed.withLock { $0.append(tag) }
+        }),
+      claims: fakeClaims())
+    let model = LivePreviewPacksModel(
+      catalog: catalog, resolveActive: Self.stubResolve, removalRecheck: (.milliseconds(1), 2_000))
+    await model.load()
+    model.install(tag: "fr-FR")
+    await model.installTask?.value
+    model.remove(tag: "fr-FR")
+    await model.installTask?.value
+    let watch = model.removalWatch
+    model.install(tag: "it-IT")
+    #expect(await entered.wait())
+
+    purge.withLock { $0 = true }  // seen by the watch while Italian is still running
+    await watch?.value
+    await release.open()
+    await model.installTask?.value  // Italian fails and publishes
+    await model.removalWatch?.value  // the idle refresh the watch left pending
+
+    guard case .loaded(let rows) = model.state else {
+      Issue.record("not loaded")
+      return
+    }
+    #expect(rows.first { $0.tag == "fr-FR" }?.isInstalled == false, "the purge reached the list")
+    #expect(model.failedTags == ["it-IT"], "and Italian's failure survived the refresh")
   }
 }

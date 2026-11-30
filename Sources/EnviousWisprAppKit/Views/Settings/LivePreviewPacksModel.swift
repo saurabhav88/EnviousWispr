@@ -157,6 +157,8 @@ final class LivePreviewPacksModel {
   private let removalRecheck: (interval: Duration, attempts: Int)
   /// Readable so a test can join the re-check instead of sleeping.
   private(set) var removalWatch: Task<Void, Never>?
+  /// Set when the removal watch saw the purge while a command was running.
+  private var refreshWhenIdle = false
 
   init(
     catalog: ApplePackCatalog,
@@ -175,6 +177,12 @@ final class LivePreviewPacksModel {
   /// over from a previous visit would sit next to a row the system now reports as Ready — the
   /// same contradiction the re-read is the authority against.
   func load() async {
+    await reload(keepingFailures: false)
+  }
+
+  /// `keepingFailures`: a background refresh (after a Remove) keeps each still-missing language's
+  /// "did not finish"; only a fresh visit clears them.
+  private func reload(keepingFailures: Bool) async {
     // **Do not reload at all while a download is running.** Watching the generation was not
     // enough: a reload that STARTS during an install captures the install's own generation, so
     // the check still passes when its older snapshot lands after the install published, and an
@@ -192,7 +200,11 @@ final class LivePreviewPacksModel {
     // happen rather than a second opinion assembled from the settings.
     let (resolved, resolvedFor) = await resolveCurrentActive()
     guard generation == mine, !isBusy else { return }
-    failedTags = []
+    if keepingFailures {
+      failedTags = failedTags.filter { tag in !packs.contains { $0.tag == tag && $0.isInstalled } }
+    } else {
+      failedTags = []
+    }
     active = resolved
     resolvedMode = resolvedFor
     state = Self.state(for: packs)
@@ -328,7 +340,16 @@ final class LivePreviewPacksModel {
 
   /// Start the next waiting command, re-checked now rather than at press time.
   private func advance() {
-    guard !isBusy, !queued.isEmpty else { return }
+    guard !isBusy else { return }
+    guard !queued.isEmpty else {
+      // A removal purge seen while a command ran: publish it now that everything is idle, after
+      // the command's own (possibly older) list.
+      if refreshWhenIdle {
+        refreshWhenIdle = false
+        removalWatch = Task { [weak self] in await self?.reload(keepingFailures: true) }
+      }
+      return
+    }
     let next = queued.removeFirst()
     switch next {
     case .download(let tag):
@@ -501,7 +522,12 @@ final class LivePreviewPacksModel {
         guard self != nil else { return }
         let stillThere = await catalog.state().packs.contains { $0.tag == tag && $0.isInstalled }
         if !stillThere {
-          await self?.load()
+          guard let self else { return }
+          if self.isBusy || !self.queued.isEmpty {
+            self.refreshWhenIdle = true  // the queue publishes it once idle (`advance()`)
+          } else {
+            await self.reload(keepingFailures: true)
+          }
           return
         }
       }
