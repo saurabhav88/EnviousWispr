@@ -13,6 +13,8 @@ import Testing
 @MainActor
 final class SequencerEventLog {
   private(set) var events: [String] = []
+  /// Telemetry drains the sequencer ran itself (quits with no target).
+  var telemetryDrains = 0
   /// Runs right after an event is recorded, so a test can make the target call back into the
   /// sequencer from inside one of its own callbacks.
   var onEvent: (@MainActor (String) -> Void)?
@@ -58,7 +60,9 @@ private func makeSequencer(
   startImmediately: Bool, log: SequencerEventLog, box: SequencerBox = SequencerBox(),
   duringConstruction: (@MainActor () -> Void)? = nil
 ) -> LaunchSequencer<SequencerFakeTarget> {
-  let sequencer = LaunchSequencer<SequencerFakeTarget>(startImmediately: startImmediately) {
+  let sequencer = LaunchSequencer<SequencerFakeTarget>(
+    startImmediately: startImmediately, drainTelemetryWithoutTarget: { log.telemetryDrains += 1 }
+  ) {
     log.add("construction requested")
     duringConstruction?()
     return SequencerFakeTarget(log: log)
@@ -243,6 +247,22 @@ struct LaunchSequencerTests {
     #expect(sequencer.phase == .terminal)
     #expect(sequencer.startNormally() == false)
     #expect(log.events.isEmpty)
+  }
+
+  @Test("A quit with no target drains telemetry once; a started target drains on its own")
+  func quitWithoutTargetDrainsTelemetry() {
+    let movedLog = SequencerEventLog()
+    let moved = makeSequencer(startImmediately: false, log: movedLog)
+    moved.handOff()
+    moved.applicationWillTerminate()
+    moved.applicationWillTerminate()
+    #expect(movedLog.telemetryDrains == 1)
+
+    let startedLog = SequencerEventLog()
+    let started = makeSequencer(startImmediately: true, log: startedLog)
+    started.applicationWillTerminate()
+    #expect(startedLog.telemetryDrains == 0)
+    #expect(startedLog.count("terminate") == 1)
   }
 
   @Test("A hand-off after the app started changes nothing")
