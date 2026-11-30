@@ -28,6 +28,13 @@ struct PostHogLaneTests {
     }
   }
 
+  /// Fails the test, rather than hanging it, when work queued before this call does not finish.
+  private func expectDrained(_ lane: PostHogLane) {
+    let done = DispatchSemaphore(value: 0)
+    lane.async { done.signal() }
+    #expect(done.wait(timeout: .now() + 5) == .success, "lane work queued earlier never finished")
+  }
+
   @Test("captures from the main actor run off main, in call order")
   @MainActor func capturesRunOffMainInOrder() {
     let recorder = Recorder()
@@ -35,7 +42,7 @@ struct PostHogLaneTests {
 
     lane.capture("first", properties: ["k": 1])
     lane.capture("second")
-    lane.sync {}  // returns after every earlier queued capture ran
+    expectDrained(lane)
 
     #expect(recorder.all.map(\.event) == ["first", "second"])
     #expect(recorder.all.allSatisfy { !$0.onMain })
@@ -48,12 +55,12 @@ struct PostHogLaneTests {
     let lane = PostHogLane(
       label: "test.posthog-lane", sdk: recorder.sdk(), clock: { now.withLock { $0 } })
     let gate = DispatchSemaphore(value: 0)
-    lane.async { gate.wait() }  // hold the lane so the capture runs later
+    lane.async { _ = gate.wait(timeout: .now() + 5) }  // hold the lane so the capture runs later
 
     lane.capture("held")
     now.withLock { $0 = Date(timeIntervalSince1970: 2_000) }
     gate.signal()
-    lane.sync {}
+    expectDrained(lane)
 
     #expect(recorder.all.map(\.timestamp) == [Date(timeIntervalSince1970: 1_000)])
   }
