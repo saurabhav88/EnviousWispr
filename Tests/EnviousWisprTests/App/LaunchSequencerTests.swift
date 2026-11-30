@@ -168,6 +168,7 @@ struct LaunchSequencerTests {
     #expect(sequencer.phase == .terminal)
     #expect(sequencer.startNormally() == false)
     #expect(log.events.isEmpty)
+    #expect(log.telemetryDrains == 1)
     #expect(sequencer.target == nil)
   }
 
