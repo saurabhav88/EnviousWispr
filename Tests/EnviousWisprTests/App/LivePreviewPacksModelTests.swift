@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprLivePreview
@@ -20,10 +21,10 @@ struct LivePreviewPacksModelTests {
   /// default: cloud review on PR #2153 found that a catalogue with injected dependencies but no
   /// claims silently reached the process-wide live `AssetInventory`, so a fully-faked-looking test
   /// took a REAL claim on whatever machine ran it.
-  private func fakeClaims() -> LocaleClaims {
+  private func fakeClaims(store: KeptLocaleStore = .ephemeral()) -> LocaleClaims {
     let box = TagBox()
     return LocaleClaims(
-      keptStore: .ephemeral(),
+      keptStore: store,
       inventory: LocaleInventory(
         reserved: { await box.locales() },
         reserve: { await box.add($0.identifier(.bcp47)) },
@@ -219,7 +220,7 @@ struct LivePreviewPacksModelTests {
     model.install(tag: "it-IT")
     await model.installTask?.value
 
-    #expect(model.failedTag == nil, "control: a pack that landed is not a failure")
+    #expect(model.failedTags.isEmpty, "control: a pack that landed is not a failure")
     #expect(
       model.active == .ready(tag: "it-IT", name: "Italian"),
       "the pack landed, so the page must say the language is live even though install threw")
@@ -306,7 +307,7 @@ struct LivePreviewPacksModelTests {
     await model.installTask?.value
 
     #expect(
-      model.failedTag == nil,
+      model.failedTags.isEmpty,
       "the re-read is the authority: the pack is installed, so the error was not the outcome")
     #expect(model.installingTag == nil)
     // Control: the pack really is reported installed, or the assertion above proves nothing.
@@ -334,12 +335,12 @@ struct LivePreviewPacksModelTests {
     #expect(await entered.wait(), "the model never reached the post-failure refresh")
     await release.open()
     await model.installTask?.value
-    #expect(model.failedTag == "it-IT", "control: the failure really was recorded")
+    #expect(model.failedTags == ["it-IT"], "control: the failure really was recorded")
 
     // The page closes and reopens.
     await model.load()
 
-    #expect(model.failedTag == nil, "a fresh read must not carry the previous visit's failure")
+    #expect(model.failedTags.isEmpty, "a fresh read must not carry the previous visit's failure")
     #expect(
       tags(model.state) == ["de-DE", "en-US", "it-IT"], "and it must publish what it just read")
   }
@@ -424,7 +425,7 @@ struct LivePreviewPacksModelTests {
     await model.installTask?.value
 
     #expect(
-      model.failedTag == "it-IT",
+      model.failedTags == ["it-IT"],
       "the reload published over the download's result and erased its outcome")
     #expect(model.installingTag == nil)
   }
@@ -447,7 +448,7 @@ struct LivePreviewPacksModelTests {
     let end = rest.range(of: "\n  }\n")?.lowerBound ?? rest.endIndex
     let body = String(rest[..<end])
 
-    #expect(body.contains("snapshot()"), "control: the extracted body is the real load path")
+    #expect(body.contains("catalog.state()"), "control: the extracted body is the real load path")
     // The specific comparison, not merely the WORD "generation". A mutant that deleted this exact
     // line while leaving `generation &+= 1` and `let mine = generation` in place survived the
     // looser check — the guard was reading a word, not the protection.
@@ -502,7 +503,7 @@ struct LivePreviewPacksModelTests {
     #expect(
       packs.first { $0.tag == "it-IT" }?.isInstalled == true,
       "the reload published its pre-install snapshot over the finished download")
-    #expect(model.failedTag == nil)
+    #expect(model.failedTags.isEmpty)
   }
 
   /// The page must not OWN the download state.
@@ -601,15 +602,15 @@ struct LivePreviewPacksModelTests {
       model.installingTag == "it-IT",
       "a closed page must not make a running download look finished")
 
-    // And a second press is refused while the first is unresolved.
+    // And a second press waits (#5123: queued, "Waiting") instead of running beside the first.
     model.install(tag: "de-DE")
+    #expect(model.isQueued("de-DE"))
+    #expect(await calls.installs == ["it-IT"], "a second download started while the first was live")
     await release.open()
-    await model.installTask?.value
+    await model.installTask?.value  // it-IT
+    await model.installTask?.value  // de-DE, started by the queue once it-IT settled
 
-    let attempted = await calls.installs
-    #expect(
-      attempted == ["it-IT"],
-      "a second download started while the first was live: \(attempted)")
+    #expect(await calls.installs == ["it-IT", "de-DE"], "in press order, one at a time")
     #expect(model.installingTag == nil, "and the row settles once it really finishes")
   }
 
@@ -633,13 +634,14 @@ struct LivePreviewPacksModelTests {
       model.installingTag == "it-IT",
       "the row must stay busy until its outcome is published, or a retry can race it")
 
-    model.install(tag: "fr-FR")  // must be refused while the first is unresolved
+    model.install(tag: "fr-FR")  // waits (#5123) while the first is unresolved
+    #expect(await calls.installs == ["it-IT"], "a second install slipped through the window")
     await release.open()
-    await model.installTask?.value
+    await model.installTask?.value  // it-IT
+    await model.installTask?.value  // fr-FR, from the queue
 
-    let attempted = await calls.installs
-    #expect(attempted == ["it-IT"], "a second install slipped through the window: \(attempted)")
-    #expect(model.failedTag == "it-IT")
+    #expect(await calls.installs == ["it-IT", "fr-FR"])
+    #expect(model.failedTags == ["it-IT", "fr-FR"], "the queued download must not erase Italian's failure")
     #expect(model.installingTag == nil)
     #expect(
       tags(model.state) == ["de-DE", "en-US", "it-IT"],
@@ -689,5 +691,86 @@ struct LivePreviewPacksModelTests {
     // cannot pass by the stamp alone being overwritten without a re-resolve.
     let observed = await seen.modes
     #expect(observed.contains(.locked("de-DE")), "never resolved for the new language; saw \(observed)")
+  }
+
+  // MARK: - Kept languages (#5123)
+
+  /// The customer pressed French, then Italian, and believed both were downloading.
+  @Test("A second press waits, says so, and runs after the first")
+  func secondPressWaitsAndRuns() async throws {
+    let entered = Gate()
+    let release = Gate()
+    let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "fr-FR", "it-IT"] },
+        installedTags: { installed.withLock { $0 } },
+        install: { tag in
+          if tag == "fr-FR" {
+            await entered.open()
+            _ = await release.wait()
+          }
+          installed.withLock { $0.append(tag) }
+        }),
+      claims: fakeClaims())
+    let model = LivePreviewPacksModel(catalog: catalog, resolveActive: Self.stubResolve)
+    await model.load()
+
+    model.install(tag: "fr-FR")
+    #expect(await entered.wait(), "the first download never started")
+    model.install(tag: "it-IT")
+    #expect(model.isQueued("it-IT"), "the row says Waiting instead of ignoring the press")
+
+    await release.open()
+    await model.installTask?.value  // French
+    await model.installTask?.value  // Italian, started by the queue
+    #expect(model.keptPacks.map(\.tag).sorted() == ["fr-FR", "it-IT"])
+    #expect(model.queued.isEmpty)
+    #expect(!model.isBusy)
+  }
+
+  @Test("Reopening the sheet shows a language kept from the meeting card, and Remove clears it")
+  func reopenShowsMeetingKeepAndRemoveWorks() async throws {
+    let claims = fakeClaims()
+    let dictation = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "de-DE"] }, installedTags: { ["en-US"] }, install: { _ in },
+        anyModuleInstalledTags: { ["en-US", "de-DE"] }),
+      claims: claims)
+    let model = LivePreviewPacksModel(catalog: dictation, resolveActive: Self.stubResolve)
+    await model.load()
+    #expect(model.keptPacks.isEmpty)
+
+    let meeting = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["de-DE"] }, installedTags: { ["de-DE"] }, install: { _ in }),
+      claims: claims)
+    #expect(try await meeting.install(tag: "de-DE").outcome == .kept)
+
+    await model.load()  // the sheet's .task on every presentation
+    #expect(model.keptPacks.map(\.tag) == ["de-DE"])
+    model.remove(tag: "de-DE")
+    await model.installTask?.value
+    #expect(model.keptPacks.isEmpty)
+  }
+
+  @Test("A refused download explains itself and is not reported as failed")
+  func refusalIsNotFailure() async throws {
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "fr-FR"] }, installedTags: { ["en-US"] }, install: { _ in }),
+      claims: LocaleClaims(
+        keptStore: .ephemeral(),
+        inventory: LocaleInventory(
+          reserved: { [] }, reserve: { _ in true }, release: { _ in true },
+          maximumReserved: { 1 })))  // limit 0
+    let model = LivePreviewPacksModel(catalog: catalog, resolveActive: Self.stubResolve)
+    await model.load()
+    #expect(model.keepLimit == 0)
+
+    model.install(tag: "fr-FR")
+    await model.installTask?.value
+    #expect(model.notice == .zeroCapacity)
+    #expect(model.failedTags.isEmpty, "no \"did not finish\" beside a refusal")
   }
 }

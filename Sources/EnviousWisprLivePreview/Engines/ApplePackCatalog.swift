@@ -37,6 +37,16 @@ package struct LivePreviewPack: Sendable, Equatable, Identifiable {
 package struct PackInstallResult: Sendable, Equatable {
   package let outcome: KeepCommit
   package let packs: [LivePreviewPack]
+  package let kept: [LivePreviewPack]
+  package let limit: Int
+}
+
+/// The sheet's whole picture from ONE read of this module's installed list (#5123): the rows, the
+/// kept languages and the live limit. One read, so a refresh cannot mix two moments.
+package struct PackCatalogState: Sendable, Equatable {
+  package let packs: [LivePreviewPack]
+  package let kept: [LivePreviewPack]
+  package let limit: Int
 }
 
 /// Reports which Apple speech packs exist and installs one on request (#2080).
@@ -122,26 +132,35 @@ package actor ApplePackCatalog {
   ///
   /// Read-only: never reserves, so opening the page cannot take a slot (#5123).
   package func snapshot() async -> [LivePreviewPack] {
+    await state().packs
+  }
+
+  /// Rows, kept languages and the live limit from one read of the installed lists.
+  package func state() async -> PackCatalogState {
     let installed = Set(await deps.installedTags())
     let supported = await deps.supportedTags()
     var anyModule = installed
     if let readAll = deps.anyModuleInstalledTags { anyModule = Set(await readAll()) }
-    let kept = await claims.keptStatus(installed: anyModule)
-    await log("snapshot installed=\(installed.count) supported=\(supported.count) kept=\(kept.count)")
-    return
-      supported
-      .map { tag in
-        LivePreviewPack(
-          tag: tag,
-          nativeName: Self.nativeName(for: tag),
-          localizedName: Self.localizedName(for: tag),
-          isInstalled: installed.contains(tag),
-          keptStatus: kept[tag]
-        )
-      }
-      .sorted {
-        $0.localizedName.localizedCaseInsensitiveCompare($1.localizedName) == .orderedAscending
-      }
+    let status = await claims.keptStatus(installed: anyModule)
+    let limit = await claims.limit()
+    await log("snapshot installed=\(installed.count) supported=\(supported.count) kept=\(status.count)")
+    let byName: (LivePreviewPack, LivePreviewPack) -> Bool = {
+      $0.localizedName.localizedCaseInsensitiveCompare($1.localizedName) == .orderedAscending
+    }
+    let packs = supported.map { tag in
+      LivePreviewPack(
+        tag: tag, nativeName: Self.nativeName(for: tag), localizedName: Self.localizedName(for: tag),
+        isInstalled: installed.contains(tag), keptStatus: status[tag])
+    }
+    // Every kept tag, including one kept from the other module that THIS module does not list:
+    // each stays reachable for Remove, without adding an undownloadable row to `packs` (whose count
+    // the page shows as "N of M installed").
+    let kept = status.map { tag, keptStatus in
+      LivePreviewPack(
+        tag: tag, nativeName: Self.nativeName(for: tag), localizedName: Self.localizedName(for: tag),
+        isInstalled: installed.contains(tag), keptStatus: keptStatus)
+    }
+    return PackCatalogState(packs: packs.sorted(by: byName), kept: kept.sorted(by: byName), limit: limit)
   }
 
   /// Install one pack and keep its claim, so macOS does not delete it (#5123).
@@ -193,7 +212,7 @@ package actor ApplePackCatalog {
       outcome = Set(await deps.installedTags()).contains(tag) ? .installed : .missing
     }
     let commit = await claims.endKeepDownload(locale, outcome: outcome)
-    let packs = await snapshot()
+    let fresh = await state()
     await log(
       "install end tag=\(tag) claim=\(claim.rawValue) install=\(outcome.rawValue) keep=\(commit.rawValue) elapsed_ms=\(Self.ms(since: started))"
     )
@@ -203,36 +222,17 @@ package actor ApplePackCatalog {
     if outcome == .cancelled || Task.isCancelled { throw CancellationError() }
     // #4937: with no claim Apple can return without fetching; say so instead of ending silently.
     if outcome == .missing { throw ApplePackCatalogError.notInstalled }
-    return PackInstallResult(outcome: commit, packs: packs)
+    return PackInstallResult(outcome: commit, packs: fresh.packs, kept: fresh.kept, limit: fresh.limit)
   }
 
-  /// Every language the user keeps, with its state, for the sheet's kept section (#5123).
-  ///
-  /// Separate from `snapshot()` on purpose: a language kept from the meeting card may be absent
-  /// from THIS module's supported list, and adding it to the snapshot would put a row the user
-  /// cannot download into the available list and change the "N of M installed" count. Here every
-  /// kept tag appears, so each one stays reachable for Remove. `isInstalled` is this module's.
-  package func keptPacks() async -> [LivePreviewPack] {
-    let installed = Set(await deps.installedTags())
-    var anyModule = installed
-    if let readAll = deps.anyModuleInstalledTags { anyModule = Set(await readAll()) }
-    return await claims.keptStatus(installed: anyModule)
-      .map { tag, status in
-        LivePreviewPack(
-          tag: tag, nativeName: Self.nativeName(for: tag),
-          localizedName: Self.localizedName(for: tag), isInstalled: installed.contains(tag),
-          keptStatus: status)
-      }
-      .sorted {
-        $0.localizedName.localizedCaseInsensitiveCompare($1.localizedName) == .orderedAscending
-      }
-  }
+  /// How many languages may be kept on this Mac right now (#5123), from the claim owner.
+  package func keepLimit() async -> Int { await claims.limit() }
 
   /// The user's Remove (#5123): stop keeping `tag`, then report what the system now lists.
-  package func remove(tag: String) async -> (result: RemoveResult, packs: [LivePreviewPack]) {
+  package func remove(tag: String) async -> (result: RemoveResult, state: PackCatalogState) {
     let result = await claims.remove(Locale(identifier: tag))
     await log("remove tag=\(tag) result=\(result.rawValue)")
-    return (result, await snapshot())
+    return (result, await state())
   }
 
   /// Once at launch (#5123): finish interrupted removals and re-take missing kept claims. The

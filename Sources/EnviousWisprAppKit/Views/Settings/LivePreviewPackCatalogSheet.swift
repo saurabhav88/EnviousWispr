@@ -28,12 +28,18 @@ import SwiftUI
 /// be the default: this sheet opens on `Not on this Mac`, because acquiring is the only
 /// reason to be here. `groups(from:)` still owns the policy and still supplies both counts.
 ///
-/// Also carried, and still binding:
+/// Also carried, and still binding for the drag handles and the overflow menu:
 ///
 /// > No drag handles and no per-row overflow menu, both of which the mockup
 /// > drew: nothing in the app orders languages, and Apple's packs are not ours
 /// > to delete, so each would be a control with nothing behind it (founder,
 /// > Gate 1).
+///
+/// **#5123 changed one premise of that.** macOS deletes a downloaded language within seconds
+/// unless an app keeps a claim on it, so a language the user downloads here is now KEPT by us,
+/// and stopping that is ours to offer: the "Kept on this Mac" section has a visible Remove on
+/// each kept row (founder, 2026-11-30). Languages Apple or another app put on the Mac are still
+/// not ours, and still have no Remove.
 struct LivePreviewPackCatalogSheet: View {
   @Environment(\.dismiss) private var dismiss
 
@@ -88,13 +94,11 @@ struct LivePreviewPackCatalogSheet: View {
     }
     .frame(minWidth: 460, minHeight: 420)
     .background(Color.stPageBg)
-    // **A failed read must be retryable, or the message is a dead end.**
-    // `packsUnavailable` tells the user to reopen; nothing reloaded when they did,
-    // so reopening produced the same failure forever. Only on `.failed`, so an
-    // ordinary open does not re-read an inventory the page already has.
-    .task {
-      if case .failed = packs.state { await packs.load() }
-    }
+    // **Every presentation re-reads (#5123).** It used to reload only on `.failed`, so a
+    // language kept from the meeting card while this sheet was closed never appeared here
+    // with its Remove. `load()` refuses while a Download or Remove runs; that command
+    // publishes its own refresh when it ends.
+    .task { await packs.load() }
   }
 
   // MARK: - Title bar
@@ -151,6 +155,12 @@ struct LivePreviewPackCatalogSheet: View {
   private var header: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text(LivePreviewSettingsCopy.packsDescription).settingsReadingCopy()
+      if let message = noticeText {
+        Text(message).settingsHelperCopy()
+      }
+      if let capacity = capacityText {
+        Text(capacity).settingsHelperCopy()
+      }
 
       // Only once there is a list to search: a search box over a spinner or over
       // the "could not read" message is a control that does nothing.
@@ -202,6 +212,25 @@ struct LivePreviewPackCatalogSheet: View {
   // transcription backend cannot lock, and such a pack cannot be selected or
   // used, so nothing is lost but its visibility.
 
+  /// The last command's message (#5123). Inside the sheet only, never on the page.
+  private var noticeText: String? {
+    switch packs.notice {
+    case .unsecured(let name)?: return LivePreviewSettingsCopy.unsecuredNotice(name)
+    case .limitReached?: return nil  // `capacityText` already says it
+    case .zeroCapacity?: return nil
+    case .noFreeSlot?: return LivePreviewSettingsCopy.packNoFreeSlot
+    case .downloadInProgress?: return LivePreviewSettingsCopy.packDownloadInProgress
+    case nil: return nil
+    }
+  }
+
+  /// Why new languages cannot be downloaded right now, or nil when they can.
+  private var capacityText: String? {
+    guard let limit = packs.keepLimit else { return nil }
+    if limit == 0 { return LivePreviewSettingsCopy.keptZeroCapacity }
+    return packs.isAtKeepLimit ? LivePreviewSettingsCopy.keptFull : nil
+  }
+
   // MARK: - Content
 
   @ViewBuilder
@@ -219,14 +248,20 @@ struct LivePreviewPackCatalogSheet: View {
     case .failed:
       centered { Text(LivePreviewSettingsCopy.packsUnavailable).settingsHelperCopy() }
     case .loaded:
-      if visibleRows.isEmpty {
+      if visibleRows.isEmpty && packs.keptPacks.isEmpty {
         // **An empty FILTER is not a failed SEARCH.** With every pack installed the
         // default half is empty and no query was typed, so blaming the search would
         // accuse the user of something they did not do.
         centered { Text(emptyMessage).settingsHelperCopy() }
       } else {
         ScrollView {
-          LazyVStack(spacing: 0) {
+          LazyVStack(alignment: .leading, spacing: 0) {
+            if !packs.keptPacks.isEmpty { keptSection }
+            if visibleRows.isEmpty {
+              Text(emptyMessage).settingsHelperCopy()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+            }
             ForEach(visibleRows, id: \.id) { pack in
               packRow(pack)
                 .padding(.horizontal, 16)
@@ -283,8 +318,82 @@ struct LivePreviewPackCatalogSheet: View {
   /// Always the not-installed half. `groups(from:matching:)` still owns the
   /// split and still applies the search to both, so the classification and its
   /// tests are untouched; this sheet simply renders one side of it.
+  /// #5123: a kept language lives in the kept section, never twice.
   private var visibleRows: [LivePreviewPack] {
-    visibleGroups.available
+    let kept = Set(packs.keptPacks.map(\.tag))
+    return visibleGroups.available.filter { !kept.contains($0.tag) }
+  }
+
+  // MARK: - Kept languages (#5123)
+
+  private var keptSection: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(
+        LivePreviewSettingsCopy.keptHeader(
+          count: packs.keptPacks.count, limit: packs.keepLimit ?? 0)
+      )
+      .settingsRowLabel()
+      .padding(.horizontal, 16)
+      .padding(.top, 12)
+      .padding(.bottom, 4)
+      ForEach(packs.keptPacks, id: \.id) { pack in
+        keptRow(pack)
+          .padding(.horizontal, 16)
+          .padding(.vertical, 10)
+        Divider().overlay(Color.stDivider).padding(.leading, 16)
+      }
+    }
+  }
+
+  private func keptRow(_ pack: LivePreviewPack) -> some View {
+    HStack(spacing: 10) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(pack.localizedName).settingsRowLabel()
+        switch pack.keptStatus {
+        case .unsecured?: Text(LivePreviewSettingsCopy.keptUnsecured).settingsHelperCopy()
+        case .missing?: Text(LivePreviewSettingsCopy.keptMissing).settingsHelperCopy()
+        case .secured?, nil: EmptyView()
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      keptActions(pack)
+    }
+  }
+
+  @ViewBuilder
+  private func keptActions(_ pack: LivePreviewPack) -> some View {
+    if packs.removingTag == pack.tag || packs.installingTag == pack.tag {
+      HStack(spacing: 6) {
+        ProgressView().controlSize(.small)
+        Text(
+          packs.removingTag == pack.tag
+            ? LivePreviewSettingsCopy.packRemoving : LivePreviewSettingsCopy.packInstalling
+        )
+        .settingsHelperCopy()
+      }
+    } else if packs.isQueued(pack.tag) {
+      Text(LivePreviewSettingsCopy.packWaiting).settingsHelperCopy()
+    } else {
+      HStack(spacing: 8) {
+        // Download again only where THIS module can fetch it (a language kept from the
+        // meeting card may not be one dictation supports).
+        if pack.keptStatus == .missing, loadedPacks.contains(where: { $0.tag == pack.tag }) {
+          Button {
+            packs.install(tag: pack.tag)
+          } label: {
+            EnviousButtonLabel(verbatim: LivePreviewSettingsCopy.packDownloadAgain)
+          }
+          .settingsButton(isEnabled: true)
+        }
+        Button {
+          packs.remove(tag: pack.tag)
+        } label: {
+          EnviousButtonLabel(verbatim: LivePreviewSettingsCopy.packRemove)
+        }
+        .settingsButton(isEnabled: true)
+        .accessibilityLabel(LivePreviewSettingsCopy.packRemoveLabel(pack.localizedName))
+      }
+    }
   }
 
   @ViewBuilder
@@ -299,7 +408,7 @@ struct LivePreviewPackCatalogSheet: View {
         // alone leaves the user guessing whether the download broke, whether
         // they did something wrong, or whether the language is unavailable — and
         // the remedy is the same for every cause, so one sentence answers all.
-        if packs.failedTag == pack.tag {
+        if packs.failedTags.contains(pack.tag) {
           Text(LivePreviewSettingsCopy.packInstallFailed).settingsHelperCopy()
         }
       }
@@ -317,7 +426,10 @@ struct LivePreviewPackCatalogSheet: View {
   /// status bar's job, and what is installed is the language control's.
   @ViewBuilder
   private func statusCell(_ pack: LivePreviewPack) -> some View {
-    if packs.installingTag == pack.tag {
+    if packs.isQueued(pack.tag) {
+      // #5123: a second press waits its turn and says so.
+      Text(LivePreviewSettingsCopy.packWaiting).settingsHelperCopy()
+    } else if packs.installingTag == pack.tag {
       // A spinner, never a percentage. Apple's progress object yields two
       // distinct values across a whole install, so a bar would be a fabrication.
       HStack(spacing: 6) {
@@ -339,11 +451,13 @@ struct LivePreviewPackCatalogSheet: View {
         packs.install(tag: pack.tag)
       } label: {
         EnviousButtonLabel(
-          verbatim: packs.failedTag == pack.tag
+          verbatim: packs.failedTags.contains(pack.tag)
             ? LivePreviewSettingsCopy.packRetry
             : LivePreviewSettingsCopy.packInstall)
       }
-      .settingsButton(isEnabled: packs.installingTag == nil)
+      // #5123: pressing while another download runs queues it ("Waiting"); only the kept
+      // limit (or a Mac that can keep none) blocks a new language.
+      .settingsButton(isEnabled: !packs.isAtKeepLimit && packs.keepLimit != 0)
     }
   }
 }

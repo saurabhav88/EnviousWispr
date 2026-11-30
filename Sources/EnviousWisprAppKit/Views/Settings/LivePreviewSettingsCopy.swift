@@ -61,6 +61,64 @@ enum LivePreviewSettingsCopy {
     localized: "Try again",
     comment: "Live Preview settings: pack retry.")
 
+  // MARK: - Kept languages (#5123)
+
+  /// The kept section's title. macOS deletes a downloaded language unless an app keeps it, so the
+  /// sheet lists what this app keeps, against the live limit (4 on a typical Mac).
+  static func keptHeader(count: Int, limit: Int) -> String {
+    limit > 0
+      ? String(
+        localized: "Kept on this Mac (\(count) of \(limit))",
+        comment: "Live Preview languages sheet: kept section title, kept count and limit.")
+      : String(
+        localized: "Kept on this Mac (\(count))",
+        comment: "Live Preview languages sheet: kept section title when no more can be kept.")
+  }
+  static let packRemove = String(
+    localized: "Remove",
+    comment: "Live Preview languages sheet: stop keeping a downloaded language.")
+  static func packRemoveLabel(_ name: String) -> String {
+    String(
+      localized: "Remove \(name)",
+      comment: "Live Preview languages sheet: accessibility label of a kept language's Remove button.")
+  }
+  static let packRemoving = String(
+    localized: "Removing",
+    comment: "Live Preview languages sheet: a Remove in progress.")
+  static let packWaiting = String(
+    localized: "Waiting",
+    comment: "Live Preview languages sheet: a pressed Download or Remove waiting for the one running.")
+  static let packDownloadAgain = String(
+    localized: "Download again",
+    comment: "Live Preview languages sheet: download a kept language macOS removed.")
+  static let keptUnsecured = String(
+    localized: "macOS may remove this language. If it does, download it again.",
+    comment: "Live Preview languages sheet: a kept language the app could not hold.")
+  static let keptMissing = String(
+    localized: "Removed by macOS",
+    comment: "Live Preview languages sheet: a kept language macOS deleted.")
+  static func unsecuredNotice(_ name: String) -> String {
+    String(
+      localized: "\(name) downloaded, but macOS may remove it. If it does, download it again.",
+      comment: "Live Preview languages sheet: a download the app could not hold. The argument is the language name.")
+  }
+  static let keptFull = String(
+    localized: "To download another language, remove one first.",
+    comment: "Live Preview languages sheet: the kept limit is reached.")
+  static let keptZeroCapacity = String(
+    localized: "This Mac can't keep more languages right now.",
+    comment: "Live Preview languages sheet: macOS allows no kept languages right now.")
+  static let packNoFreeSlot = String(
+    localized: "macOS has no free place for another language right now. Try again later.",
+    comment: "Live Preview languages sheet: Apple refused another language claim.")
+  static let packDownloadInProgress = String(
+    localized: "That language is already downloading.",
+    comment: "Live Preview languages sheet: the language is downloading from another place.")
+  /// The meeting card has no Remove; the sheet in Live Preview settings is the one place to manage.
+  static let meetingKeptFull = String(
+    localized: "Remove a language in Live Preview settings to download another.",
+    comment: "Meetings live words card: the kept-language limit is reached.")
+
   /// Placeholder and empty state for the language search. Wording matches `LanguageLockSheet`
   /// verbatim: the app already has a language search and a second phrasing for the same job would
   /// read as a different feature.

@@ -97,7 +97,7 @@ struct MeetingLiveWordsRowModelTests {
     }
   }
 
-  private static func claims() -> LocaleClaims {
+  private static func claims(maximum: Int = 5) -> LocaleClaims {
     let box = TagBox()
     return LocaleClaims(
       keptStore: .ephemeral(),
@@ -105,7 +105,7 @@ struct MeetingLiveWordsRowModelTests {
         reserved: { await box.locales() },
         reserve: { await box.add($0.identifier(.bcp47)) },
         release: { await box.remove($0.identifier(.bcp47)) },
-        maximumReserved: { 5 }))
+        maximumReserved: { maximum }))
   }
 
   struct Rig {
@@ -118,7 +118,8 @@ struct MeetingLiveWordsRowModelTests {
     @MainActor
     init(
       dictation: LanguageMode = .locked("en"),
-      meetingActive: @escaping @MainActor () -> Bool = { false }
+      meetingActive: @escaping @MainActor () -> Bool = { false },
+      claimsMaximum: Int = 5
     ) {
       settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
       settings.languageMode = dictation
@@ -135,7 +136,7 @@ struct MeetingLiveWordsRowModelTests {
           supportedTags: { mac.lock.withLock { mac.supported } },
           installedTags: { mac.lock.withLock { mac.installed } },
           install: { try await mac.install($0) }),
-        claims: MeetingLiveWordsRowModelTests.claims())
+        claims: MeetingLiveWordsRowModelTests.claims(maximum: claimsMaximum))
       model = MeetingLiveWordsRowModel(
         environment: .init(
           choice: choice, settings: settings, isMeetingActive: meetingActive,
@@ -353,6 +354,19 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.model.download() == .started)
     _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
     #expect(rig.model.status == .ready(engine: .apple, language: "de-DE"))
+  }
+
+  /// #5123: a Mac that can keep no language refuses with a sentence, not a "did not finish".
+  @Test("a refused Apple download says why and offers no retry")
+  func appleRefusalSaysWhy() async throws {
+    let rig = Rig(claimsMaximum: 1)  // limit 0: nothing can be kept
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "de-DE")
+    await rig.model.refresh()
+    #expect(rig.model.download() == .started)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(rig.model.appleNotice == LivePreviewSettingsCopy.keptZeroCapacity)
+    #expect(rig.model.appleFailedTag == nil)
+    #expect(rig.mac.installCalls.isEmpty, "refused before any download")
   }
 
   /// Every read state against every transfer state (Codex chunk 6 r2: precedence defects in two

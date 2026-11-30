@@ -304,7 +304,7 @@ struct ApplePackCatalogTests {
       claims: claims)
 
     #expect(await dictation.snapshot().map(\.tag) == ["en-US"], "the available list is unchanged")
-    let kept = await dictation.keptPacks()
+    let kept = await dictation.state().kept
     #expect(kept.map(\.tag) == ["yue-CN"])
     #expect(kept.first?.keptStatus == .secured)
     #expect(kept.first?.isInstalled == false, "not installed for dictation")

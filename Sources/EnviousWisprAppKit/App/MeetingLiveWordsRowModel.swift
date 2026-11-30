@@ -94,6 +94,10 @@ final class MeetingLiveWordsRowModel {
   private(set) var appleDownloadingTag: String?
   /// The Apple tag whose last download did not finish.
   private(set) var appleFailedTag: String?
+  /// #5123: a sentence about the last Apple download that is not a failure: refused at the kept
+  /// limit, no free claim, already downloading elsewhere, or downloaded but not held. Shown beside
+  /// the card's own state; readiness stays the inventory's.
+  private(set) var appleNotice: String?
   /// The Apple install in flight, readable so a test can join it.
   private(set) var appleDownloadTask: Task<Void, Never>?
 
@@ -395,24 +399,37 @@ final class MeetingLiveWordsRowModel {
     // press cannot slip in behind it.
     appleDownloadingTag = tag
     appleFailedTag = nil
+    appleNotice = nil
     // Owned here, not by a view: closing Settings never cancels it, and the catalogue holds the
     // locale claim until `downloadAndInstall` returns. `[weak self]` so the task never keeps the
     // model alive (the bootstrapper does).
     appleDownloadTask = Task { [weak self, catalog = environment.appleCatalog] in
       let landed: Bool
+      var notice: String?
       do {
-        landed = try await catalog.install(tag: tag).packs.contains {
-          $0.tag == tag && $0.isInstalled
+        let result = try await catalog.install(tag: tag)
+        landed = result.packs.contains { $0.tag == tag && $0.isInstalled }
+        if result.outcome == .installedUnsecured {
+          notice = LivePreviewSettingsCopy.unsecuredNotice(ApplePackCatalog.localizedName(for: tag))
         }
       } catch {
         // Apple can install and then throw: the system's list is the authority.
         landed = await catalog.snapshot().contains { $0.tag == tag && $0.isInstalled }
+        switch LivePreviewPacksModel.notice(for: error, limit: await catalog.keepLimit()) {
+        case .limitReached?: notice = LivePreviewSettingsCopy.meetingKeptFull
+        case .zeroCapacity?: notice = LivePreviewSettingsCopy.keptZeroCapacity
+        case .noFreeSlot?: notice = LivePreviewSettingsCopy.packNoFreeSlot
+        case .downloadInProgress?: notice = LivePreviewSettingsCopy.packDownloadInProgress
+        case .unsecured?, nil: notice = nil
+        }
       }
       guard let self else { return }
       await self.refresh()
       // Released only after the refresh settled, so a retry never races this task's results.
       self.appleDownloadingTag = nil
-      self.appleFailedTag = landed ? nil : tag
+      self.appleNotice = notice
+      // A refusal is not a failed download: no "Try again" beside a sentence that says why.
+      self.appleFailedTag = (landed || notice != nil) ? nil : tag
       if landed { _ = await self.environment.choice.materializeIfUnset() }
       await self.refresh()
     }
