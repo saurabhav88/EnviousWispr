@@ -24,7 +24,7 @@ struct PostHogLaneTests {
           let call = Call(event: event, onMain: Thread.isMainThread, timestamp: timestamp)
           self.calls.withLock { $0.append(call) }
         },
-        flush: {})
+        flush: { self.calls.withLock { $0.append(Call(event: "<flush>", onMain: Thread.isMainThread, timestamp: .distantPast)) } })
     }
   }
 
@@ -68,5 +68,33 @@ struct PostHogLaneTests {
 
     #expect(gateHeld.withLock { $0 }, "the gate timed out, so the lane did not run after the clock moved")
     #expect(recorder.all.map(\.timestamp) == [Date(timeIntervalSince1970: 1_000)])
+  }
+
+  @Test("flush never waits; only the termination drain waits, bounded, for earlier calls")
+  @MainActor func flushQueuesAndDrainWaitsBounded() {
+    let recorder = Recorder()
+    let lane = PostHogLane(label: "test.posthog-lane", sdk: recorder.sdk(), clock: { Date() })
+    let service = TelemetryService(takeStages: TakeStageLedger(), postHogLane: lane)
+    let gate = DispatchSemaphore(value: 0)
+    let gateHeld = OSAllocatedUnfairLock(initialState: false)
+    lane.async {  // earlier lane work the drain must wait behind
+      let released = gate.wait(timeout: .now() + 5) == .success
+      gateHeld.withLock { $0 = released }
+    }
+    var released = false
+    defer { if !released { gate.signal() } }
+
+    service.onboardingStarted()
+    service.flushTelemetry(reason: .appTerminate)
+    #expect(recorder.all.isEmpty, "flushTelemetry waited for the lane")
+    #expect(!service.drainForTermination(timeout: .milliseconds(50)), "drain ignored its deadline")
+    #expect(recorder.all.isEmpty, "work ran while the lane was held")
+
+    gate.signal()
+    released = true
+    #expect(service.drainForTermination())
+    #expect(gateHeld.withLock { $0 }, "the gate timed out instead of being released")
+    #expect(recorder.all.map(\.event) == ["onboarding.started", "telemetry.flush_requested", "<flush>"])
+    #expect(recorder.all.allSatisfy { !$0.onMain })
   }
 }
