@@ -132,6 +132,9 @@ if instances:
     if not app.isTerminated():
         sys.exit("This worktree's development app did not quit.")
 
+if boundaries.instances():
+    sys.exit("An EnviousWispr process is still running. No launch requested.")
+
 for key, value_type, value in [
     ("isDebugModeEnabled", "-bool", "true"),
     ("debugLogLevel", "-string", "info"),
