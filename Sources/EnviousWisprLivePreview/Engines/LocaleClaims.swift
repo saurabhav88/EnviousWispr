@@ -298,7 +298,7 @@ package actor LocaleClaims {
     }
     uses[tag, default: 0] += 1
     unlock()
-    await log("claim keep_download tag=\(tag) result=\(result.rawValue)")
+    await log("claim keep_admit tag=\(tag) result=\(result.rawValue)")
     return result
   }
 
@@ -317,11 +317,16 @@ package actor LocaleClaims {
       await log("claim keep_end_unpaired tag=\(tag)")
       return .failed
     }
-    // Checked at commit time: a cancelled download must not start keeping anything.
-    let effective: InstallOutcome = (outcome == .installed && Task.isCancelled) ? .cancelled : outcome
+    var effective = outcome
     var commit = KeepCommit.failed
+    var visible = false
+    if outcome == .installed {
+      visible = (await inventory.reserved()).contains { $0.identifier(.bcp47) == tag }
+    }
+    // Checked AFTER the last suspension, with no await between here and the decision: a download
+    // cancelled at any point up to now must not start keeping anything.
+    if effective == .installed, Task.isCancelled { effective = .cancelled }
     if effective == .installed {
-      let visible = (await inventory.reserved()).contains { $0.identifier(.bcp47) == tag }
       switch dispositions[tag] {
       case .kept?, .removal?:
         commit = visible ? .kept : .installedUnsecured
@@ -377,25 +382,26 @@ package actor LocaleClaims {
     let before = await inventory.reserved()
     let visible = Set(before.map { $0.identifier(.bcp47) })
     for tag in dispositions.filter({ $0.value == .removal }).keys.sorted() {
+      // A recording is using it: its last `finish` gives it back through the same predicate.
+      guard mayRelease(tag) else {
+        await log("claim restore tag=\(tag) result=removal_in_use")
+        continue
+      }
       if visible.contains(tag) {
-        guard mayRelease(tag) else {
-          await log("claim restore tag=\(tag) result=removal_in_use")
-          continue
-        }
         let released = await releaseSystemClaim(tag, visible: before)
         if released { forgetReleased(tag) }
         await log("claim restore tag=\(tag) result=\(released ? "removal_released" : "removal_refused")")
       } else if !visible.isEmpty {
         // A live table without it: nothing left to give back.
-        dispositions[tag] = nil
-        keptStore.save(dispositions)
+        forgetReleased(tag)
         await log("claim restore tag=\(tag) result=removal_cleared")
       }
     }
     let maximum = await inventory.maximumReserved()
-    var held = Set((await inventory.reserved()).map { $0.identifier(.bcp47) })
-    for tag in dispositions.filter({ $0.value == .kept }).keys.sorted()
-    where installed.contains(tag) && !held.contains(tag) {
+    for tag in dispositions.filter({ $0.value == .kept }).keys.sorted() where installed.contains(tag) {
+      // Re-read before every attempt: another Speech client may have taken a slot meanwhile.
+      let held = Set((await inventory.reserved()).map { $0.identifier(.bcp47) })
+      if held.contains(tag) { continue }
       guard held.count < maximum - 1 else {
         await log("claim restore tag=\(tag) result=no_spare_slot")
         continue
@@ -403,7 +409,6 @@ package actor LocaleClaims {
       do {
         if try await inventory.reserve(Locale(identifier: tag)) {
           owned.insert(tag)
-          held.insert(tag)
           await log("claim restore tag=\(tag) result=reserved")
         } else {
           await log("claim restore tag=\(tag) result=refused")

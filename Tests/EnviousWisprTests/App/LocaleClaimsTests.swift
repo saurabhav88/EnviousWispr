@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprLivePreview
 
@@ -573,12 +574,21 @@ struct LocaleClaimsTests {
     let fake = FakeInventory()
     let store = KeptLocaleStore.ephemeral()
     let subject = await claims(fake, store: store)
-    let commit = try await Task {
+    // Cancelled DURING end's own inventory read, the last suspension before the commit decision.
+    let handle = OSAllocatedUnfairLock<Task<KeepCommit, any Error>?>(initialState: nil)
+    let (start, go) = AsyncStream<Void>.makeStream()
+    let task = Task {
+      for await _ in start { break }
       let fr = Locale(identifier: "fr-FR")
       try await subject.beginKeepDownload(fr)
-      withUnsafeCurrentTask { $0?.cancel() }
+      await fake.setOnRead { handle.withLock { $0 }?.cancel() }
       return await subject.endKeepDownload(fr, outcome: .installed)
-    }.value
+    }
+    handle.withLock { $0 = task }
+    go.yield()
+    go.finish()
+    let commit = try await task.value
+    await fake.setOnRead {}
 
     #expect(commit == .failed)
     #expect(store.load().isEmpty)
@@ -601,6 +611,7 @@ struct LocaleClaimsTests {
       try await subject.beginKeepDownload(Locale(identifier: "ca-ES"))
     }
     #expect(await subject.remove(Locale(identifier: "hr-HR")) == .refusedInProgress)
+    #expect(await subject.endKeepDownload(Locale(identifier: "hr-HR"), outcome: .installed) == .kept)
   }
 
   @Test("Launch finishes an interrupted Remove, but not while in use or on an empty table")
@@ -616,6 +627,15 @@ struct LocaleClaimsTests {
     await subject.finish(hr)
     #expect(await fake.reserved.isEmpty, "the removal request authorises the last finish")
     #expect(store.load().isEmpty)
+
+    // Absent from a live table but in use: the request must survive until the recording ends.
+    let busy = KeptLocaleStore.ephemeral(["ca-ES": .removal])
+    let busyFake = FakeInventory(reserved: ["de-DE"])
+    await busyFake.setPhantom(["ca-ES"])  // the recording runs unclaimed: in use, not visible
+    let busyClaims = await claims(busyFake, store: busy)
+    try await busyClaims.claim(Locale(identifier: "ca-ES"), purpose: "session")
+    await busyClaims.restoreKept(installed: [])
+    #expect(busy.load() == ["ca-ES": .removal])
 
     let deadTable = KeptLocaleStore.ephemeral(["ca-ES": .removal])
     await claims(FakeInventory(), store: deadTable).restoreKept(installed: [])
