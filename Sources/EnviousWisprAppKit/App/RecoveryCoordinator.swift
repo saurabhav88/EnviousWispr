@@ -1238,10 +1238,10 @@ final class RecoveryCoordinator {
     // main actor during the launch scan (ENVIOUSWISPR-CJ, -BW). They run off main now.
     let (store, listing) = await Self.prepareAndListSpools(makeSpoolStore)
     // Fail CLOSED on a scan error (Codex code-diff r3 P2): a directory IO /
-    // permission failure must NOT be read as "no spools" — the key-only sweep
-    // below would then see an empty spool set and delete keys for spools that
-    // exist but weren't listed, making those recordings undecryptable. A genuine
-    // empty directory throws nothing and returns [].
+    // permission failure must NOT be read as "no spools". An initial listing failure
+    // aborts this pass before either sweep starts (each sweep also re-lists on its
+    // own and aborts on error), so keys for spools that exist but weren't listed are
+    // never deleted. A genuine empty directory throws nothing and returns [].
     let spoolIDs: [String]
     do {
       spoolIDs = try listing.get()
