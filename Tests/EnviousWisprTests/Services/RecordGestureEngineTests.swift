@@ -1523,52 +1523,47 @@ struct RecordGestureEngineTests {
     #expect(!rig.engine.snapshot.isLocked)
     #expect(rig.sink.validNames.last == "holdStop")
 
-    // WD2-2: concurrent listener press racing with PTT -> Toggle exit never opens a fresh PTT take
-    // after settlement. Run 40 trials with a background thread racing ingestFromListener against
-    // main's atomic configureAndSettleOptionalIfChanged(..., mode: .toggle).
+    // WD2-2: deterministic synchronization at the exact settlement boundary (.holdStop drain).
+    // In a split settle-then-configure implementation, listenerClassification() still reports
+    // .pushToTalk with pre-switch generation g when .holdStop fires, admitting a fresh PTT start.
+    // With atomic configureAndSettleOptionalIfChanged, mode == .toggle and generation > g are
+    // already published before .holdStop reaches the sink.
     let engine = rig.engine
-    for trial in 0..<40 {
-      let base = Double(trial + 1) * 10.0
-      engine.configure(bindings: bindings, mode: .pushToTalk)
-      let g = engine.listenerConfigurationGeneration
-      #expect(
-        engine.ingestFromListener(
-          role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(base),
-          generation: g, installation: 21, recovery: .readable) == nil)
-      #expect(
-        engine.lockHeldFromListener(
-          input: rig.at(base + 0.1), heldModifierFlags: .command, installation: 21, generation: g))
-      #expect(
-        engine.ingestFromListener(
-          role: .recordUnpolished, keyCode: rightCmd, isPress: false, input: rig.at(base + 0.2),
-          generation: g, installation: 21) == nil)
-      engine.drainForTesting()
-      #expect(engine.snapshot.isLocked)
+    engine.configure(bindings: bindings, mode: .pushToTalk)
+    let g = engine.listenerConfigurationGeneration
+    #expect(
+      engine.ingestFromListener(
+        role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(10.0),
+        generation: g, installation: 21, recovery: .readable) == nil)
+    #expect(
+      engine.lockHeldFromListener(
+        input: rig.at(10.1), heldModifierFlags: .command, installation: 21, generation: g))
+    #expect(
+      engine.ingestFromListener(
+        role: .recordUnpolished, keyCode: rightCmd, isPress: false, input: rig.at(10.2),
+        generation: g, installation: 21) == nil)
+    engine.drainForTesting()
+    #expect(engine.snapshot.isLocked)
 
-      let pressTime = rig.at(base + 0.5)
-      let racer = Task.detached {
-        // Race with a fresh classification read AND with the pre-switch generation.
+    var observedModeAtHoldStop: RecordingMode?
+    var observedGenAtHoldStop: UInt64?
+    var stalePressRefusalAtHoldStop: RecordGestureEngine.ListenerRefusal?
+    rig.sink.onBatch = { batch in
+      for case .holdStop in batch.effects {
         let snap = engine.listenerClassification()
-        if snap.mode == .pushToTalk {
-          _ = engine.ingestFromListener(
-            role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: pressTime,
-            generation: snap.generation, installation: 21, recovery: .readable)
-        }
-        _ = engine.ingestFromListener(
-          role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: pressTime,
+        observedModeAtHoldStop = snap.mode
+        observedGenAtHoldStop = snap.generation
+        stalePressRefusalAtHoldStop = engine.ingestFromListener(
+          role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(10.5),
           generation: g, installation: 21, recovery: .readable)
       }
-      engine.configureAndSettleOptionalIfChanged(bindings: bindings, mode: .toggle)
-      await racer.value
-      engine.drainForTesting()
-      #expect(!engine.snapshot.isLocked, "trial \(trial): locked take must be settled")
-      #expect(!engine.snapshot.isHeld, "trial \(trial): no post-exit PTT hold may survive")
-      #expect(engine.ownedListenerPress == nil, "trial \(trial): no orphaned listener press")
-      // Stale pre-switch generation is strictly refused after the atomic mode exit.
-      #expect(
-        engine.ingestFromListener(
-          role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(base + 0.8),
-          generation: g, installation: 21, recovery: .readable) == .staleGeneration)
     }
+    engine.configureAndSettleOptionalIfChanged(bindings: bindings, mode: .toggle)
+    #expect(observedModeAtHoldStop == .toggle, "mode must already be .toggle when holdStop drains")
+    #expect((observedGenAtHoldStop ?? 0) > g, "generation must already be bumped when holdStop drains")
+    #expect(
+      stalePressRefusalAtHoldStop == .staleGeneration,
+      "pre-switch listener press at the holdStop boundary must be refused as .staleGeneration")
+    #expect(!engine.snapshot.isLocked && !engine.snapshot.isHeld && engine.ownedListenerPress == nil)
   }
 }
