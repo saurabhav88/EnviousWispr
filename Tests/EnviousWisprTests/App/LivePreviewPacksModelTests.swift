@@ -979,7 +979,7 @@ struct LivePreviewPacksModelTests {
 
   /// Cloud review on PR #5130: Remove during a recording is deferred and released when the
   /// recording ends; the open sheet must still notice the purge afterwards.
-  @Test("A deferred Remove is still noticed once the recording ends and macOS deletes it")
+  @Test("A deferred Remove is noticed after the LAST overlapping session ends, however late")
   func deferredRemoveIsWatched() async throws {
     let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
     let purge = OSAllocatedUnfairLock(initialState: false)
@@ -999,13 +999,15 @@ struct LivePreviewPacksModelTests {
     model.install(tag: "fr-FR")
     await model.installTask?.value
     let fr = Locale(identifier: "fr-FR")
-    try await claims.claim(fr, purpose: "session")  // a recording in French
+    try await claims.claim(fr, purpose: "session")  // a French meeting
+    try await claims.claim(fr, purpose: "session")  // and a French dictation overlapping it
     model.remove(tag: "fr-FR")
     await model.installTask?.value
     #expect(model.removalWatch != nil, "a deferred Remove still starts the watch")
 
-    await claims.finish(fr)  // the recording ends; its finish releases the removed claim
-    purge.withLock { $0 = true }
+    await claims.finish(fr)  // the meeting ends; the dictation still uses French
+    purge.withLock { $0 = true }  // even a purge seen now must wait for the real release
+    await claims.finish(fr)  // the dictation ends; its finish releases the removed claim
     await model.removalWatch?.value
     guard case .loaded(let rows) = model.state else {
       Issue.record("not loaded")

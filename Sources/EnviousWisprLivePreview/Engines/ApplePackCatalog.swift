@@ -225,6 +225,11 @@ package actor ApplePackCatalog {
     return PackInstallResult(outcome: commit, packs: fresh.packs, kept: fresh.kept, limit: fresh.limit)
   }
 
+  /// Returns once a pending Remove of `tag` has released its claim or been undone (#5123).
+  package func waitUntilRemovalSettles(tag: String) async {
+    await claims.waitUntilRemovalSettles(Locale(identifier: tag))
+  }
+
   /// How many languages may be kept on this Mac right now (#5123), from the claim owner.
   package func keepLimit() async -> Int { await claims.limit() }
 

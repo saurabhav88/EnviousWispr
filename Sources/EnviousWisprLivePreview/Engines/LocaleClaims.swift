@@ -188,6 +188,9 @@ package actor LocaleClaims {
   /// The one keep download in flight, app-wide (the dictation sheet and the meeting card share it).
   private var activeKeepTag: String?
 
+  /// Waiting for a removal request to settle (its claim released, or the language kept again).
+  private var removalWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
+
   /// Not private, so a test can exercise this on its OWN instance rather than on the process-wide
   /// `shared`. Tests inside one suite run in parallel, so asserting against the singleton would make
   /// two tests contend for the thing they are measuring.
@@ -334,8 +337,10 @@ package actor LocaleClaims {
         commit = (visible && owned.contains(tag)) ? .kept : .installedUnsecured
       }
       if commit == .kept, dispositions[tag] != .kept {
+        let wasRemoval = dispositions[tag] == .removal
         dispositions[tag] = .kept
         keptStore.save(dispositions)
+        if wasRemoval { settleRemovalWaiters(tag) }
       }
     }
     let remaining = decrementUse(tag)
@@ -538,7 +543,21 @@ package actor LocaleClaims {
     if dispositions[tag] == .removal {
       dispositions[tag] = nil
       keptStore.save(dispositions)
+      settleRemovalWaiters(tag)
     }
+  }
+
+  private func settleRemovalWaiters(_ tag: String) {
+    removalWaiters.removeValue(forKey: tag)?.forEach { $0.resume() }
+  }
+
+  /// Returns once `locale`'s removal request has settled: its claim was released (immediately, or
+  /// at the last `finish` of every session still using it, however long they overlap), or the
+  /// language was kept again. Returns at once when no removal is pending (#5123).
+  package func waitUntilRemovalSettles(_ locale: Locale) async {
+    let tag = locale.identifier(.bcp47)
+    guard dispositions[tag] == .removal else { return }
+    await withCheckedContinuation { removalWaiters[tag, default: []].append($0) }
   }
 
   /// Ask macOS to drop `tag`, and report whether we may stop considering it ours.
