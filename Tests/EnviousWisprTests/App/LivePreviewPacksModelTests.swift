@@ -853,4 +853,39 @@ struct LivePreviewPacksModelTests {
     #expect(installs.withLock { $0 } == ["fr-FR"], "Italian was already on the Mac")
     #expect(!model.isBusy)
   }
+
+  @Test("A warning from the first download stays while the queued one runs")
+  func warningSurvivesQueueAdvance() async throws {
+    let entered = Gate()
+    let release = Gate()
+    let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "fr-FR", "it-IT"] },
+        installedTags: { installed.withLock { $0 } },
+        install: { tag in
+          if tag == "it-IT" {
+            await entered.open()
+            _ = await release.wait()
+          }
+          installed.withLock { $0.append(tag) }
+        }),
+      // macOS refuses every claim (the #4937 dead table): downloads land but cannot be kept.
+      claims: LocaleClaims(
+        keptStore: .ephemeral(),
+        inventory: LocaleInventory(
+          reserved: { [] }, reserve: { _ in false }, release: { _ in false },
+          maximumReserved: { 5 })))
+    let model = LivePreviewPacksModel(catalog: catalog, resolveActive: Self.stubResolve)
+    await model.load()
+
+    model.install(tag: "fr-FR")
+    model.install(tag: "it-IT")  // queued behind French
+    #expect(await entered.wait(), "the queued download never started")
+    #expect(
+      model.notice == .unsecured(name: ApplePackCatalog.localizedName(for: "fr-FR")),
+      "the queue moving on must not erase the warning about French")
+    await release.open()
+    await model.installTask?.value
+  }
 }

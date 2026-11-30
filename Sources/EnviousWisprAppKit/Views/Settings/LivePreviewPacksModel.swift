@@ -291,6 +291,7 @@ final class LivePreviewPacksModel {
       enqueue(.download(tag))
       return
     }
+    notice = nil  // a new press by the user replaces the last message
     startInstall(tag: tag)
   }
 
@@ -300,6 +301,7 @@ final class LivePreviewPacksModel {
       enqueue(.remove(tag))
       return
     }
+    notice = nil
     startRemove(tag: tag)
   }
 
@@ -332,9 +334,10 @@ final class LivePreviewPacksModel {
     }
   }
 
+  /// Never clears `notice`: when the queue moves on by itself, the last command's warning (for
+  /// example "macOS may remove it") must stay on screen. Only a new press by the user clears it.
   private func startRemove(tag: String) {
     removingTag = tag
-    notice = nil
     generation &+= 1
     let mine = generation
     installTask = Task { [weak self, catalog] in
@@ -366,8 +369,7 @@ final class LivePreviewPacksModel {
     // Set synchronously, BEFORE the await, so the row shows a spinner on the same runloop turn as
     // the press and a second press cannot slip in behind the suspension.
     installingTag = tag
-    notice = nil
-    // #5123: a queued download starting must not erase ANOTHER row's "did not finish".
+    // #5123: `notice` is left alone here, as in `startRemove`. A queued download starting must not erase ANOTHER row's "did not finish".
     failedTags.remove(tag)
     generation &+= 1
     let mine = generation
