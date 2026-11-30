@@ -289,8 +289,12 @@ final class PasteMarkerWitness {
       stop("budget")
       return nil
     }
-    // An unstable read of the same field is retryable at a later sample.
-    if case .unstable? = value { return nil }
+    // An unstable read, or a transient Accessibility error, of the same field is retryable at a
+    // later sample within the remaining allowance; only a definite non-answer stops the witness.
+    switch value {
+    case .unstable?, .failed?: return nil
+    default: break
+    }
     guard case .text(let text)? = value,
       case .complete(let hits) = PastedRegionLocator.occurrences(ofPasted: payload, in: text)
     else {

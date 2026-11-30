@@ -1308,6 +1308,13 @@ struct PasteArrivalCaptureTests {
       landingCheckExpected: landingCheckExpected, log: { lines?.list.append($0) })
   }
 
+  /// The retention verdict, required to be settled already: a regression that leaves it pending
+  /// fails here instead of parking the test on a continuation no clock will resume.
+  func settledVerdict(_ session: PasteArrivalCapture) async throws -> PasteArrivalLanding? {
+    try #require(session.retentionSettled, "the retention verdict is still pending")
+    return await session.retentionVerdict()
+  }
+
   func witnessRow(_ lines: Lines) throws -> String {
     let rows = lines.list.filter { $0.hasPrefix("PASTE_MARKER_WITNESS ") }
     #expect(rows.count == 1)
@@ -1327,7 +1334,7 @@ struct PasteArrivalCaptureTests {
     let readsAfterHit = ax.markerStringCalls
     scheduler.advance(ms: PasteRevealPatience.capMs)
     #expect(ax.markerStringCalls == readsAfterHit, "an early hit needs no further read, verdict included")
-    #expect(await session.retentionVerdict() == .found(.sameField))
+    #expect(try await settledVerdict(session) == .found(.sameField))
     #expect(reports.list.map(\.landing) == [.absent])
     #expect(patience.patienceMs(bundleID: Self.antigravity) == PasteRevealPatience.defaultMs,
       "the witness teaches patience nothing")
@@ -1347,10 +1354,23 @@ struct PasteArrivalCaptureTests {
     scheduler.advance(ms: 400)
     ax.markerReads = [.text("Sarah ")]
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == .found(.sameField))
+    #expect(try await settledVerdict(session) == .found(.sameField))
     let row = try witnessRow(lines)
     #expect(row.contains("marker=supplied_verdict"))
     #expect(row.contains("verdict_sample=found"))
+  }
+
+  @Test("A transient Accessibility error in an early sample leaves the verdict sample eligible")
+  func witnessTransientErrorStaysEligible() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.failed(.cannotComplete)]
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.markerReads = [.text("Sarah ")]
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .found(.sameField))
+    #expect(try witnessRow(lines).contains("verdict_sample=found"))
   }
 
   @Test("An unreadable verdict sample is reported as unreadable, never as no match")
@@ -1361,7 +1381,7 @@ struct PasteArrivalCaptureTests {
     scheduler.advance(ms: 400)
     ax.markerReads = [.unstable]
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == .absent)
+    #expect(try await settledVerdict(session) == .absent)
     let row = try witnessRow(lines)
     #expect(row.contains("verdict_sample=unreadable"))
   }
@@ -1372,7 +1392,7 @@ struct PasteArrivalCaptureTests {
     let session = try witness(lines: lines)
     session.commit()
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == .absent)
+    #expect(try await settledVerdict(session) == .absent)
     let row = try witnessRow(lines)
     #expect(row.contains("marker=no_positive"))
     #expect(row.contains("verdict_sample=no_new_match"))
@@ -1387,7 +1407,7 @@ struct PasteArrivalCaptureTests {
     scheduler.advance(ms: 25)
     ax.markerReads = [.text("")]
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == .found(.sameField))
+    #expect(try await settledVerdict(session) == .found(.sameField))
     #expect(try witnessRow(lines).contains("marker=supplied_verdict"))
   }
 
@@ -1407,7 +1427,7 @@ struct PasteArrivalCaptureTests {
     let reads = ax.markerStringCalls
     let focusReads = ax.keyboardFocusReads
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == (earlyHit ? .found(.sameField) : .absent))
+    #expect(try await settledVerdict(session) == (earlyHit ? .found(.sameField) : .absent))
     #expect(ax.markerStringCalls == reads, "no read at the cap")
     #expect(ax.keyboardFocusReads == focusReads, "the destination check makes no AX read")
     let row = try witnessRow(lines)
@@ -1425,7 +1445,7 @@ struct PasteArrivalCaptureTests {
     scheduler.advance(ms: lossAfterVerdict ? PasteRevealPatience.defaultMs : 400)
     registration?.fire(.focusedElementChanged, element: PastedRegionFakeAX.field(pid + 1))
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == (lossAfterVerdict ? .found(.sameField) : nil))
+    #expect(try await settledVerdict(session) == (lossAfterVerdict ? .found(.sameField) : nil))
     let row = try witnessRow(lines)
     #expect(row.contains(lossAfterVerdict ? "marker=supplied_verdict" : "marker=discarded"))
   }
@@ -1447,7 +1467,7 @@ struct PasteArrivalCaptureTests {
     let atVerdict = ax.keyboardFocusReads - before
     #expect(session.retentionSettled, "settled at the verdict tick")
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == .absent, "the primary verdict stands")
+    #expect(try await settledVerdict(session) == .absent, "the primary verdict stands")
     return atVerdict
   }
 
@@ -1477,7 +1497,7 @@ struct PasteArrivalCaptureTests {
       let atVerdict = ax.keyboardFocusReads - before
       #expect(session.retentionSettled, "settled at the verdict tick")
       scheduler.advance(ms: PasteRevealPatience.capMs)
-      return (await session.retentionVerdict(), atVerdict)
+      return (try await settledVerdict(session), atVerdict)
     }
     let (controlVerdict, controlReads) = try await run(bundle: "com.apple.TextEdit", lines: Lines())
     #expect(controlVerdict == .absent)
@@ -1511,7 +1531,7 @@ struct PasteArrivalCaptureTests {
     scheduler.advance(ms: 400)
     registration?.fire(.elementDestroyed)
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == nil)
+    #expect(try await settledVerdict(session) == nil)
     #expect(try witnessRow(lines).contains("marker=discarded"))
   }
 
@@ -1531,7 +1551,7 @@ struct PasteArrivalCaptureTests {
       landingCheckExpected: landingCheckExpected)
     #expect(ax.markerStringCalls == reads, "the other paste reads no markers")
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == .absent)
+    #expect(try await settledVerdict(session) == .absent)
     #expect(try witnessRow(lines).contains("marker=discarded stop=overlap"))
     other.cancel()
   }
@@ -1543,7 +1563,7 @@ struct PasteArrivalCaptureTests {
     session.commit()
     scheduler.advance(ms: PasteRevealPatience.capMs)
     #expect(ax.markerStringCalls == 0)
-    #expect(await session.retentionVerdict() == .absent)
+    #expect(try await settledVerdict(session) == .absent)
   }
 
   @Test("An identical occurrence already in the box is not a new one")
@@ -1551,7 +1571,7 @@ struct PasteArrivalCaptureTests {
     let session = try witness(markerBaseline: "Sarah ")
     session.commit()
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == .absent)
+    #expect(try await settledVerdict(session) == .absent)
   }
 
   @Test("A baseline that cannot fit the 25 ms allowance leaves the witness inert")
@@ -1642,7 +1662,7 @@ struct PasteArrivalCaptureTests {
     #expect(ax.markerStringCalls == reads + 1, "exactly one verdict sample")
     #expect(session.retentionSettled, "settled at 300 ms, without waiting for a later timer")
     scheduler.advance(ms: PasteRevealPatience.capMs)
-    #expect(await session.retentionVerdict() == .found(.sameField))
+    #expect(try await settledVerdict(session) == .found(.sameField))
     #expect(try witnessRow(lines).contains("verdict_sample=found"))
   }
 
@@ -1656,7 +1676,7 @@ struct PasteArrivalCaptureTests {
     let reads = ax.markerStringCalls
     scheduler.advance(ms: PasteRevealPatience.capMs)
     #expect(ax.markerStringCalls == reads)
-    #expect(await session.retentionVerdict() == nil)
+    #expect(try await settledVerdict(session) == nil)
   }
 
   // MARK: #3863 a web area whose AXValue is empty (Apple Mail's compose body)
