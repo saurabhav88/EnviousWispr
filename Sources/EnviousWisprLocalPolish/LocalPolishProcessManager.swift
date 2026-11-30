@@ -250,16 +250,21 @@ public actor LocalPolishProcessManager {
 
   nonisolated func modelFootprint() -> (model: LocalPolishModelID, bytes: UInt64)? {
     guard let child = ownedChild.withLock({ $0 }), child.process.isRunning else { return nil }
-    var usage = rusage_info_v0()
+    var task: mach_port_name_t = 0
+    guard task_name_for_pid(mach_task_self_, child.process.processIdentifier, &task) == KERN_SUCCESS
+    else { return nil }
+    defer { mach_port_deallocate(mach_task_self_, task) }
+    var usage = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: usage) / MemoryLayout<integer_t>.size)
     let status = withUnsafeMutablePointer(to: &usage) { pointer in
-      pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
-        proc_pid_rusage(child.process.processIdentifier, RUSAGE_INFO_V0, $0)
+      pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(task, task_flavor_t(TASK_VM_INFO), $0, &count)
       }
     }
-    guard status == 0, child.process.isRunning else { return nil }
-    // Footprint can include compressed memory at its original size. Resident memory can
-    // include shared mappings. Limit the estimated credit to the smaller of the two.
-    return (child.model, min(usage.ri_phys_footprint, usage.ri_resident_size))
+    guard status == KERN_SUCCESS, child.process.isRunning else { return nil }
+    // Footprint includes Metal allocations that RSS misses. Compressed pages are charged
+    // at their original size; leave them out of the estimate of RAM released by a switch.
+    return (child.model, usage.phys_footprint - min(usage.phys_footprint, usage.compressed))
   }
 
   public init() {}
