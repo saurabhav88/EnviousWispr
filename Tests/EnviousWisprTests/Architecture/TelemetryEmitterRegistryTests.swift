@@ -431,32 +431,29 @@ struct TelemetryEmitterRegistryTests {
     }
     override func visitPost(_ node: EnumDeclSyntax) { typeStack.removeLast() }
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-      enterType(node.extendedType.trimmedDescription)
+      // #4930: lane members reached from another file (`Self.shared`, an implicit `capture`)
+      // are routes this scan does not follow; the lane stays in its own file.
+      if collect, file != TelemetryEmitterRegistryTests.laneFile,
+        node.extendedType.trimmedDescription == "PostHogLane"
+      {
+        unresolved.append(("the PostHog lane extended outside its file", site(node).line))
+      }
+      return enterType(node.extendedType.trimmedDescription)
     }
     override func visitPost(_ node: ExtensionDeclSyntax) { typeStack.removeLast() }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
       let at = site(node)
       let arguments = Array(node.arguments)
-      // #4930: the lane's own SDK call forwards a name its caller already passed to
-      // `postHogLane.capture`, where that site is counted. Only that pass-through (an
-      // identifier argument) is exempt; a literal capture added in the lane file still counts.
-      if file == TelemetryEmitterRegistryTests.laneFile, Self.isPostHogCapture(node.calledExpression),
-        let reference = arguments.first?.expression.as(DeclReferenceExprSyntax.self),
-        Self.isLaneSDKCaptureForward(reference.baseName.text, from: node)
+      // #4930: the lane file names no events. Its SDK calls only forward the name a caller
+      // passed to `postHogLane.capture`, where that site is counted. Every other capture-shaped
+      // call there (any receiver, or a bare `capture(...)`) is reported.
+      if file == TelemetryEmitterRegistryTests.laneFile, Self.isCaptureShaped(node.calledExpression)
       {
-        return .visitChildren
-      }
-      // In the lane file every `.capture(...)` with a literal event name is a site, whatever the
-      // receiver (the vendor singleton, the lane's `sdk` adapter): a new event added there must
-      // still need a registry row.
-      if file == TelemetryEmitterRegistryTests.laneFile, collect,
-        !Self.isPostHogCapture(node.calledExpression),
-        node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "capture",
-        let first = arguments.first?.expression, let name = Self.literalName(first)
-      {
-        emitters.insert(
-          Emitter(name: name, file: file, line: at.line, column: at.column, function: enclosingFunction))
+        if collect, !Self.isLaneForward(node) {
+          unresolved.append(
+            ("the PostHog lane names no events; capture from TelemetryService", at.line))
+        }
         return .visitChildren
       }
       if Self.isPostHogCapture(node.calledExpression) {
@@ -644,6 +641,13 @@ struct TelemetryEmitterRegistryTests {
     }
 
     override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
+      // #4930: outside its file the lane type may be named only where the stored lane is
+      // declared or injected (`postHogLane: PostHogLane`); any other binding is an alias.
+      if collect, node.name.text == "PostHogLane", file != TelemetryEmitterRegistryTests.laneFile,
+        !Self.namesStoredLane(node)
+      {
+        unresolved.append(("the PostHog lane named as a type outside its stored property", site(node).line))
+      }
       if collect, node.name.text == "PostHogSDK" {
         unresolved.append(
           (
@@ -716,16 +720,46 @@ struct TelemetryEmitterRegistryTests {
       return !isLaneStoreAssignment(node)
     }
 
-    /// The lane's one forwarding call: inside the closure passed as `capture:` (the `SDK.live`
-    /// seam), forwarding that closure's FIRST parameter. Any other closure in the lane file is
-    /// scanned like ordinary code.
-    static func isLaneSDKCaptureForward(_ name: String, from node: some SyntaxProtocol) -> Bool {
-      var ancestor = node.parent
+    /// The type of `postHogLane` in a stored-property binding or a parameter of that name.
+    static func namesStoredLane(_ node: IdentifierTypeSyntax) -> Bool {
+      if let binding = node.parent?.as(TypeAnnotationSyntax.self)?.parent?.as(PatternBindingSyntax.self) {
+        return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "postHogLane"
+      }
+      if let parameter = node.parent?.as(FunctionParameterSyntax.self) {
+        return (parameter.secondName ?? parameter.firstName).text == "postHogLane"
+      }
+      return false
+    }
+
+    /// `x.capture(...)` on any receiver, or a bare `capture(...)`.
+    static func isCaptureShaped(_ callee: ExprSyntax) -> Bool {
+      if let member = callee.as(MemberAccessExprSyntax.self) {
+        return member.declName.baseName.text == "capture"
+      }
+      return callee.as(DeclReferenceExprSyntax.self)?.baseName.text == "capture"
+    }
+
+    /// The lane's forwarding shape: the call's first argument is the first parameter of either
+    /// the closure passed as `capture:` (the `SDK.live` seam) or the lane's own `capture`
+    /// method, with the call as the only statement of every closure in between and no local
+    /// rebinding of that name in the method.
+    static func isLaneForward(_ call: FunctionCallExprSyntax) -> Bool {
+      guard let name = call.arguments.first?.expression.as(DeclReferenceExprSyntax.self)?
+        .baseName.text
+      else { return false }
+      var ancestor = call.parent
       while let current = ancestor {
         if let closure = current.as(ClosureExprSyntax.self) {
-          guard closure.parent?.as(LabeledExprSyntax.self)?.label?.text == "capture",
-            let clause = closure.signature?.parameterClause
+          guard closure.statements.count == 1,
+            closure.statements.first?.item.as(FunctionCallExprSyntax.self)?.id == call.id
           else { return false }
+          guard let clause = closure.signature?.parameterClause else {
+            ancestor = current.parent  // a parameterless hop such as `queue.async { ... }`
+            continue
+          }
+          guard closure.parent?.as(LabeledExprSyntax.self)?.label?.text == "capture" else {
+            return false
+          }
           switch clause {
           case .simpleInput(let names):
             return names.first?.name.text == name
@@ -734,6 +768,13 @@ struct TelemetryEmitterRegistryTests {
           @unknown default:
             return false
           }
+        }
+        if let function = current.as(FunctionDeclSyntax.self) {
+          guard function.name.text == "capture",
+            let first = function.signature.parameterClause.parameters.first,
+            (first.secondName ?? first.firstName).text == name
+          else { return false }
+          return localLiteral(named: name, in: function) == .none
         }
         ancestor = current.parent
       }
@@ -1109,11 +1150,15 @@ struct TelemetryEmitterRegistryTests {
         func ad() { PostHogLane.shared.capture("eighteen.lane_shared") }
         func ae() { let lane = postHogLane; lane.capture("hidden.lane_alias") }
         func af() { var lane: PostHogLane; lane = PostHogLane.shared; lane.capture("hidden.assign") }
+        func ag() { let lane: PostHogLane = .shared; lane.capture("hidden.typed") }
       }
       struct Twin {
         func clash(event: String, v: String) { PostHogSDK.shared.capture(event) }
         func x() { clash(event: "hidden.conflict_b", v: "x") }
         init() { let lane = PostHogLane.shared; lane.capture("hidden.init_alias") }
+      }
+      extension PostHogLane {
+        func elsewhere() { capture("hidden.extension") }
       }
       """
     let other = """
@@ -1124,11 +1169,16 @@ struct TelemetryEmitterRegistryTests {
       """
     let laneSource = """
       final class PostHogLane {
-        static let live = SDK(capture: { event, timestamp in PostHogSDK.shared.capture(event) })
+        private static let live = SDK(capture: { event, timestamp in PostHogSDK.shared.capture(event) })
+        func capture(_ event: String) { queue.async { sdk.capture(event, nil, t) } }
         func batch(_ events: [String]) { events.forEach { event in PostHogSDK.shared.capture(event) } }
-        func extra() { PostHogSDK.shared.capture("nineteen.lane_literal") }
-        func local() { let event = "twenty.lane_local"; PostHogSDK.shared.capture(event) }
-        func adapter() { sdk.capture("twentyone.lane_adapter", nil, Date()); sdk.capture(event, nil, t) }
+        func extra() { PostHogSDK.shared.capture("hidden.lane_literal") }
+        func local() { let event = "hidden.lane_local"; PostHogSDK.shared.capture(event) }
+        func adapter() { sdk.capture("hidden.lane_adapter", nil, Date()); sdk.capture(event, nil, t) }
+        static let other = SDK(capture: { event, t in
+          if event == "a" { let event = "hidden.renamed"; PostHogSDK.shared.capture(event) }
+        })
+        func startup() { capture("hidden.implicit") }
       }
       """
     let result = Self.scan(sources: [
@@ -1140,8 +1190,7 @@ struct TelemetryEmitterRegistryTests {
         "one.literal", "two.local", "three.*", "four.forwarded", "five.self_forwarded",
         "six.second_position", "nine.cross_file", "ten.other_file", "eleven.trivia",
         "twelve.a", "fourteen.qualified", "fifteen.labelled", "sixteen.lane", "seventeen.self",
-        "eighteen.lane_shared", "nineteen.lane_literal", "twenty.lane_local",
-        "twentyone.lane_adapter",
+        "eighteen.lane_shared",
       ])
     #expect(
       result.emitters.filter { $0.name == "twelve.a" }.count == 2,
@@ -1157,7 +1206,10 @@ struct TelemetryEmitterRegistryTests {
       + "second instance, the function value, the typealias, the defaulted forwarder and the "
       + "loop-shadowed `event` and the aliased lane must be reported, not dropped or guessed: "
       + "\(result.unresolved)"
-    #expect(result.unresolved.count == 21, Comment(rawValue: unresolvedMessage))
+    #expect(result.unresolved.count == 31, Comment(rawValue: unresolvedMessage))
+    #expect(
+      result.unresolved.filter { $0.what.hasPrefix("the PostHog lane names no events") }.count == 7,
+      "every capture in the lane file except its two forwarding calls is reported")
     #expect(
       !result.emitters.contains { $0.name.hasPrefix("hidden.") },
       "an aliased capture is never counted as a registered emitter")

@@ -20,7 +20,7 @@ final class PostHogLane: Sendable {
       @Sendable (_ event: String, _ properties: [String: Any]?, _ timestamp: Date) -> Void
     let flush: @Sendable () -> Void
 
-    static let live = SDK(
+    fileprivate static let live = SDK(
       capture: { event, properties, timestamp in
         PostHogSDK.shared.capture(
           event, distinctId: nil, properties: properties, userProperties: nil,
