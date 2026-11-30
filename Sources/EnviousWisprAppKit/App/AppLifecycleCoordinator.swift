@@ -518,14 +518,17 @@ final class AppLifecycleCoordinator {
 
   func runWillTerminate() {
     // Telemetry Bible Phase 1 (#1170): best-effort at-quit delivery attempt +
-    // a durable clean-quit marker (carries active_recording / app_phase).
-    // Non-blocking: PostHog flush() only schedules delivery, and capture() has
-    // already persisted events to disk, so nothing is lost if the scheduled
-    // send doesn't finish before exit. Runs FIRST so the context reflects the
-    // real in-flight phase (teardown below resets pipeline state). Crash-time
-    // flush is intentionally absent — native crash handlers can't safely do
-    // async network; pre-crash events survive via PostHog's disk queue.
+    // a clean-quit marker (carries active_recording / app_phase). Runs FIRST so
+    // the context reflects the real in-flight phase (teardown below resets
+    // pipeline state). Captures run on the PostHog lane, not here (#4930), so
+    // the drain then waits, at most 2 s, for earlier capture attempts, this
+    // marker and the flush request to finish on the lane. This is the one
+    // waiting point: termination is committed here and cannot be refused. SDK
+    // filtering, storage failures and asynchronous delivery still apply.
+    // Crash-time flush is intentionally absent — native crash handlers can't
+    // safely do async network; pre-crash events survive via PostHog's disk queue.
     TelemetryService.shared.flushTelemetry(reason: .appTerminate)
+    TelemetryService.shared.drainForTermination()
 
     // PR-B.2 of #763: both window-close observers are torn down by the
     // coordinator now.
