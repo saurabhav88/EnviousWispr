@@ -339,10 +339,14 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     /// #3437: who asked for the paste (`escape_recovery_undo`), or nil for an ordinary dictation.
     /// Carried on the report.
     package let origin: String?
+    /// #3305: whether the clipboard cleanup will judge this paste's landing at all. The executor
+    /// computes it once per attempted route and uses the same value to build the cleanup's check,
+    /// so the session never spends Accessibility work on a decision nobody will ask for.
+    package let landingCheckExpected: Bool
 
     package init(
       tier: PasteTier, pid: pid_t, takeID: String?, bundleID: String?, payload: String,
-      origin: String? = nil
+      origin: String? = nil, landingCheckExpected: Bool = false
     ) {
       self.tier = tier
       self.pid = pid
@@ -350,6 +354,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
       self.bundleID = bundleID
       self.payload = payload
       self.origin = origin
+      self.landingCheckExpected = landingCheckExpected
     }
   }
 

@@ -33,12 +33,17 @@ struct PasteCascadeLandingHandoffTests {
 
   struct NotPrepared: Error {}
 
-  private func capture(tier: PasteTier = .cgEvent, bundle: String? = "com.apple.TextEdit") throws
-    -> PasteArrivalCapture
-  {
+  /// Built through the executor's own context factory, so eligibility for the cleanup check is
+  /// the production decision for `request` (#3305), never a value the fixture supplies.
+  private func capture(
+    tier: PasteTier = .cgEvent, bundle: String? = "com.apple.TextEdit",
+    request: PasteDeliveryRequest? = nil
+  ) throws -> PasteArrivalCapture {
     guard
       let session = PasteArrivalCapture.prepare(
-        .init(tier: tier, pid: pid, takeID: "take-1", bundleID: bundle, payload: "Sarah "),
+        PasteCascadeExecutor.arrivalContext(
+          tier: tier, pid: pid, bundleID: bundle, payload: "Sarah ",
+          request: request ?? self.request()),
         capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
         patience: nil, report: { _ in })
     else { throw NotPrepared() }
@@ -84,10 +89,11 @@ struct PasteCascadeLandingHandoffTests {
     "A recorded-window session never gets a check, so a dispatched paste is never kept (#3304)",
     arguments: [PasteTier.cgEvent, .appleScript, .menuPaste])
   func recordedWindowSessionGetsNoCheck(tier: PasteTier) throws {
-    let session = try capture(tier: tier)
     var recorded = request()
     recorded.recordedWindow = AXUIElementCreateApplication(5001)
-    #expect(executor(Calls()).landingCheck(for: session, request: recorded) == nil)
+    let recordedSession = try capture(tier: tier, request: recorded)
+    #expect(recordedSession.context.landingCheckExpected == false)
+    #expect(executor(Calls()).landingCheck(for: recordedSession, request: recorded) == nil)
     // An accepted same-window retry (chunk 2): a field present, still no check.
     var retried = PasteDeliveryRequest(
       legacyText: "Sarah ", repairedText: nil, caretContext: nil,
@@ -96,8 +102,12 @@ struct PasteCascadeLandingHandoffTests {
       restoreClipboardAfterPaste: true, keepDictationsOutOfClipboardHistory: false,
       terminalBudget: nil, takeID: "take-1")
     retried.recordedWindow = AXUIElementCreateApplication(5001)
-    #expect(executor(Calls()).landingCheck(for: session, request: retried) == nil)
-    // Control: the same session without a recorded window still gets its check.
+    let retriedSession = try capture(tier: tier, request: retried)
+    #expect(retriedSession.context.landingCheckExpected == false)
+    #expect(executor(Calls()).landingCheck(for: retriedSession, request: retried) == nil)
+    // Control: the same route without a recorded window is eligible and gets its check.
+    let session = try capture(tier: tier)
+    #expect(session.context.landingCheckExpected)
     #expect(executor(Calls()).landingCheck(for: session, request: request()) != nil)
   }
 
@@ -105,9 +115,10 @@ struct PasteCascadeLandingHandoffTests {
     "The captured field's recorded window keeps the landing check (#3961, unlike #3304)",
     arguments: [PasteTier.cgEvent, .appleScript, .menuPaste])
   func capturedFieldWindowKeepsTheCheck(tier: PasteTier) throws {
-    let session = try capture(tier: tier)
     var withFieldWindow = request()
     withFieldWindow.capturedFieldWindow = AXUIElementCreateApplication(5001)
+    let session = try capture(tier: tier, request: withFieldWindow)
+    #expect(session.context.landingCheckExpected)
     #expect(executor(Calls()).landingCheck(for: session, request: withFieldWindow) != nil)
   }
 
