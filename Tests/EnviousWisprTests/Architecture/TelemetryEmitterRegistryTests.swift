@@ -443,7 +443,7 @@ struct TelemetryEmitterRegistryTests {
       // identifier argument) is exempt; a literal capture added in the lane file still counts.
       if file == TelemetryEmitterRegistryTests.laneFile, Self.isPostHogCapture(node.calledExpression),
         let reference = arguments.first?.expression.as(DeclReferenceExprSyntax.self),
-        Self.isEnclosingClosureParameter(reference.baseName.text, from: node)
+        Self.isLaneSDKCaptureForward(reference.baseName.text, from: node)
       {
         return .visitChildren
       }
@@ -692,8 +692,8 @@ struct TelemetryEmitterRegistryTests {
 
     /// The lane may only be the receiver of a member call (`.capture`, `.flush`, `.sync`,
     /// `.async`). Anywhere else (bound, assigned, passed, returned) it becomes an alias whose
-    /// `.capture` calls this scan cannot attribute, so it is reported. The one allowed place is
-    /// an initializer, where the stored lane is set. This guard is for a session that forgets,
+    /// `.capture` calls this scan cannot attribute, so it is reported. The one allowed shape is
+    /// setting the stored lane in an initializer. This guard is for a session that forgets,
     /// not one that evades on purpose; review owns deliberate evasion.
     static func laneEscapes(_ node: some SyntaxProtocol) -> Bool {
       if let member = node.parent?.as(MemberAccessExprSyntax.self),
@@ -701,29 +701,53 @@ struct TelemetryEmitterRegistryTests {
       {
         return false
       }
-      var ancestor = node.parent
-      while let current = ancestor {
-        if current.is(InitializerDeclSyntax.self) { return false }
-        ancestor = current.parent
-      }
-      return true
+      return !isLaneStoreAssignment(node)
     }
 
-    /// Whether `name` is a parameter of the closure that encloses `node`.
-    static func isEnclosingClosureParameter(_ name: String, from node: some SyntaxProtocol) -> Bool {
+    /// The lane's one forwarding call: inside the closure passed as `capture:` (the `SDK.live`
+    /// seam), forwarding that closure's FIRST parameter. Any other closure in the lane file is
+    /// scanned like ordinary code.
+    static func isLaneSDKCaptureForward(_ name: String, from node: some SyntaxProtocol) -> Bool {
       var ancestor = node.parent
       while let current = ancestor {
         if let closure = current.as(ClosureExprSyntax.self) {
-          guard let clause = closure.signature?.parameterClause else { return false }
+          guard closure.parent?.as(LabeledExprSyntax.self)?.label?.text == "capture",
+            let clause = closure.signature?.parameterClause
+          else { return false }
           switch clause {
           case .simpleInput(let names):
-            return names.contains { $0.name.text == name }
+            return names.first?.name.text == name
           case .parameterClause(let parameters):
-            return parameters.parameters.contains { ($0.secondName ?? $0.firstName).text == name }
+            return parameters.parameters.first.map { ($0.secondName ?? $0.firstName).text } == name
           @unknown default:
             return false
           }
         }
+        ancestor = current.parent
+      }
+      return false
+    }
+
+    /// The stored lane being set in an initializer: `postHogLane = <value>` or
+    /// `self.postHogLane = <value>`, where `node` is the assigned name or the whole value.
+    static func isLaneStoreAssignment(_ node: some SyntaxProtocol) -> Bool {
+      // The elements of `a = b` sit in an `ExprListSyntax` under the `SequenceExprSyntax`.
+      guard node.parent?.is(ExprListSyntax.self) == true,
+        let sequence = node.parent?.parent?.as(SequenceExprSyntax.self)
+      else { return false }
+      let elements = Array(sequence.elements)
+      guard elements.count == 3, elements[1].is(AssignmentExprSyntax.self) else { return false }
+      let target = elements[0]
+      let storesLane =
+        target.as(DeclReferenceExprSyntax.self)?.baseName.text == "postHogLane"
+        || (target.as(MemberAccessExprSyntax.self).map {
+          $0.declName.baseName.text == "postHogLane"
+            && $0.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self"
+        } ?? false)
+      guard storesLane, node.id == elements[0].id || node.id == elements[2].id else { return false }
+      var ancestor = sequence.parent
+      while let current = ancestor {
+        if current.is(InitializerDeclSyntax.self) { return true }
         ancestor = current.parent
       }
       return false
@@ -1087,7 +1111,9 @@ struct TelemetryEmitterRegistryTests {
       """
     let laneSource = """
       final class PostHogLane {
-        static let live = { (event: String) in PostHogSDK.shared.capture(event) }
+        static let live = SDK(capture: { event, timestamp in PostHogSDK.shared.capture(event) })
+        func batch(_ events: [String]) { events.forEach { event in PostHogSDK.shared.capture(event) } }
+        init() { let lane = PostHogLane.shared; lane.capture("hidden.init_alias") }
         func extra() { PostHogSDK.shared.capture("nineteen.lane_literal") }
         func local() { let event = "twenty.lane_local"; PostHogSDK.shared.capture(event) }
       }
@@ -1117,7 +1143,7 @@ struct TelemetryEmitterRegistryTests {
       + "second instance, the function value, the typealias, the defaulted forwarder and the "
       + "loop-shadowed `event` and the aliased lane must be reported, not dropped or guessed: "
       + "\(result.unresolved)"
-    #expect(result.unresolved.count == 19, Comment(rawValue: unresolvedMessage))
+    #expect(result.unresolved.count == 21, Comment(rawValue: unresolvedMessage))
     #expect(
       !result.emitters.contains { $0.name.hasPrefix("hidden.") },
       "an aliased capture is never counted as a registered emitter")
