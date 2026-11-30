@@ -67,6 +67,29 @@ struct RecordingModeHelpTests {
     let chord = ShortcutBinding.keyboard(keyCode: 49, modifiers: [.command])
     #expect(RecordingModeHelpContent.lines(isPushToTalk: false, record: bare) == [.toggle])
     #expect(RecordingModeHelpContent.lines(isPushToTalk: false, record: chord) == [.toggle])
+    #expect(
+      RecordingModeHelpContent.lines(
+        isPushToTalk: false, record: chord, recordUnpolished: bare) == [.toggle])
+  }
+
+  @Test(
+    "Push to Talk lists hold plus Space when optional recordUnpolished is bare even if primary is a chord"
+  )
+  func optionalBareShowsSpaceAndNeitherBareHidesSpace() {
+    let chord = ShortcutBinding.keyboard(keyCode: 49, modifiers: [.command])
+    let bareOpt = ShortcutBinding.keyboard(keyCode: 54, modifiers: [])
+    let chordOpt = ShortcutBinding.keyboard(keyCode: 97, modifiers: [.control, .shift])
+    #expect(
+      RecordingModeHelpContent.lines(
+        isPushToTalk: true, record: chord, recordUnpolished: bareOpt) == Self.pushToTalkWithSpace)
+    #expect(
+      RecordingModeHelpContent.lines(
+        isPushToTalk: true, record: chord, recordUnpolished: chordOpt)
+        == Self.pushToTalkWithoutSpace)
+    #expect(
+      RecordingModeHelpContent.lines(
+        isPushToTalk: true, record: chord, recordUnpolished: .unbound)
+        == Self.pushToTalkWithoutSpace)
   }
 
   @Test("Only the ways to record are bullets")

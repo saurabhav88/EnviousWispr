@@ -10,76 +10,59 @@ import EnviousWisprServices
 /// the user's own first Globe pick.
 @MainActor
 enum ShortcutSettings {
-  /// Recording's pair is stored under its shipped `toggle` names.
-  static func keyCodeField(for role: ShortcutRole) -> ReferenceWritableKeyPath<
-    SettingsManager, UInt16
-  > {
-    switch role {
-    case .record: \.toggleKeyCode
-    case .cancel: \.cancelKeyCode
-    case .quickAdd: \.quickAddKeyCode
-    case .pasteLast: \.pasteLastKeyCode
-    case .copyLast: \.copyLastKeyCode
-    }
+  /// Read `role`'s current whole binding from `settings` (#5109).
+  static func binding(for role: ShortcutRole, in settings: SettingsManager) -> ShortcutBinding {
+    settings.shortcutBindings[role]
   }
 
-  static func modifiersField(for role: ShortcutRole) -> ReferenceWritableKeyPath<
-    SettingsManager, NSEvent.ModifierFlags
-  > {
-    switch role {
-    case .record: \.toggleModifiers
-    case .cancel: \.cancelModifiers
-    case .quickAdd: \.quickAddModifiers
-    case .pasteLast: \.pasteLastModifiers
-    case .copyLast: \.copyLastModifiers
+  /// Write `binding` to `role`'s stored settings without running validation (callers must validate
+  /// via `commit` or `assign` first). `.recordUnpolished` persists atomically under one key; the
+  /// five required roles persist their key code before their modifiers as before.
+  static func write(
+    _ binding: ShortcutBinding, to role: ShortcutRole, in settings: SettingsManager
+  ) {
+    if role == .recordUnpolished {
+      settings.recordUnpolishedBinding = binding
+      return
     }
-  }
-
-  /// What a key and its held modifiers are stored as. A standalone modifier stores no
-  /// modifiers (#1987: storing its own flag would require holding the key while pressing it).
-  ///
-  /// #2613: a chord's modifiers are narrowed to `ShortcutMatcher.carbonEffectiveModifiers`,
-  /// because the capture had no reachable chord case until #2613.
-  /// `.deviceIndependentFlagsMask` also carries Caps Lock, Numeric Pad, Help and Function, and
-  /// NEITHER consumer keeps them: `KeySymbols.symbolsForModifiers` renders only these four, and
-  /// `HotkeyService.carbonModifiers` maps only these four on the way to `RegisterEventHotKey`.
-  /// Storing a bit both of them drop gives a binding that displays and fires as something other
-  /// than what is saved: a Caps-Lock-contaminated default stops comparing equal to its own
-  /// default, and Globe+W would store as W with an invisible `.function`.
-  ///
-  /// Narrowing here, not in the capture view, is deliberate: this is the one authority both
-  /// recording surfaces (through `HotkeyCapture`) and the dev control door ask what a key
-  /// MEANS, so a value the view produced and this function disagreed with would be the #1987
-  /// drift all over again. The set is not redefined here either: `ShortcutMatcher` owns it and
-  /// documents why those four are the whole answer.
-  nonisolated static func normalized(
-    keyCode: UInt16, modifiers: NSEvent.ModifierFlags, standaloneModifier: Bool
-  ) -> (keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
-    if standaloneModifier { return (keyCode, []) }
-    return (keyCode, modifiers.intersection(ShortcutMatcher.carbonEffectiveModifiers))
+    guard case .keyboard(let keyCode, let modifiers) = binding else { return }
+    switch role {
+    case .record:
+      settings.toggleKeyCode = keyCode
+      settings.toggleModifiers = modifiers
+    case .cancel:
+      settings.cancelKeyCode = keyCode
+      settings.cancelModifiers = modifiers
+    case .quickAdd:
+      settings.quickAddKeyCode = keyCode
+      settings.quickAddModifiers = modifiers
+    case .pasteLast:
+      settings.pasteLastKeyCode = keyCode
+      settings.pasteLastModifiers = modifiers
+    case .copyLast:
+      settings.copyLastKeyCode = keyCode
+      settings.copyLastModifiers = modifiers
+    case .recordUnpolished:
+      break
+    }
   }
 
   /// A key code and modifiers given as numbers, with no key event around them (the dev control
-  /// door): a modifier-only key code is a standalone modifier, anything else is a chord. macOS
-  /// reports a modifier key's own press as a `.flagsChanged` event, which `HotkeyCapture`
-  /// treats as standalone, so this reads the numbers the way the screen stores that key.
+  /// door): a modifier-only key code is a standalone modifier, anything else is a chord.
   nonisolated static func binding(keyCode: UInt16, modifiers: NSEvent.ModifierFlags)
     -> ShortcutBinding
   {
-    let stored = normalized(
-      keyCode: keyCode, modifiers: modifiers,
-      standaloneModifier: ModifierKeyCodes.isModifierOnly(keyCode))
-    return .keyboard(keyCode: stored.keyCode, modifiers: stored.modifiers)
+    ShortcutBinding.normalizedKeyboard(keyCode: keyCode, modifiers: modifiers)
   }
 
-  /// Whether `candidate` may be saved as `role`'s whole binding, against the other four as saved.
+  /// Whether `candidate` may be saved as `role`'s whole binding, against the other five as saved.
   static func refusal(
     assigning candidate: ShortcutBinding, to role: ShortcutRole, in settings: SettingsManager
   ) -> ShortcutRefusal? {
     ShortcutMatcher.refusal(assigning: candidate, to: role, in: settings.shortcutBindings)
   }
 
-  /// Checks, then saves both halves through `commit`, as a Keybinds capture does.
+  /// Checks, then saves `candidate` atomically through `commit`, as a Keybinds capture does.
   @discardableResult
   static func assign(
     _ candidate: ShortcutBinding, to role: ShortcutRole, in settings: SettingsManager
@@ -87,29 +70,19 @@ enum ShortcutSettings {
     commit(
       candidate,
       validate: { refusal(assigning: $0, to: role, in: settings) },
-      writeKeyCode: { settings[keyPath: keyCodeField(for: role)] = $0 },
-      writeModifiers: { settings[keyPath: modifiersField(for: role)] = $0 })
+      write: { write($0, to: role, in: settings) })
   }
 
-  /// The one checked save every shortcut takes: the recorder's capture and Reset, and `assign`.
-  /// Returns the refusal, if any, and in that case writes NEITHER half.
-  ///
-  /// #3106: the check has to come first. A capture's owner is notified after the write, and a
-  /// saved binding reaches registration through the settings sync before any later check could
-  /// object. The key code is written before the modifiers, as the recorder always has.
+  /// The one checked save every shortcut takes: the recorder's capture, Reset/Clear, and `assign`.
+  /// Returns the refusal, if any, and in that case writes nothing.
   @discardableResult
   static func commit(
     _ candidate: ShortcutBinding,
     validate: (ShortcutBinding) -> ShortcutRefusal?,
-    writeKeyCode: (UInt16) -> Void,
-    writeModifiers: (NSEvent.ModifierFlags) -> Void
+    write: (ShortcutBinding) -> Void
   ) -> ShortcutRefusal? {
     if let refused = validate(candidate) { return refused }
-    switch candidate {
-    case .keyboard(let keyCode, let modifiers):
-      writeKeyCode(keyCode)
-      writeModifiers(modifiers)
-    }
+    write(candidate)
     return nil
   }
 }

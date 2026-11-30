@@ -583,10 +583,15 @@ import Testing
 
   private func makeRecorder(_ box: BindingBox) -> HotkeyRecorderView {
     HotkeyRecorderView(
-      keyCode: Binding(get: { box.keyCode }, set: { box.keyCode = $0 }),
-      modifiers: Binding(get: { box.modifiers }, set: { box.modifiers = $0 }),
-      defaultKeyCode: ModifierKeyCodes.rightOption,
-      defaultModifiers: [],
+      binding: Binding(
+        get: { .keyboard(keyCode: box.keyCode, modifiers: box.modifiers) },
+        set: {
+          if case .keyboard(let code, let mods) = $0 {
+            box.keyCode = code
+            box.modifiers = mods
+          }
+        }),
+      defaultBinding: .keyboard(keyCode: ModifierKeyCodes.rightOption, modifiers: []),
       label: "Recording shortcut",
       onBindingAccepted: { code, mods in
         box.callbackArguments.append((code, mods))

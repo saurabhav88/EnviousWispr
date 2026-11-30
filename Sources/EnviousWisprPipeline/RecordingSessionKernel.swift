@@ -854,11 +854,15 @@ final class RecordingSessionKernel {
   /// is filed from its row within the same take's terminal handling, so a short history
   /// covers any delay; an evicted row reports its model as unknown, never another take's.
   private(set) var concludedModels:
-    [(transcriptID: UUID, takeID: String, model: ASRModelAttribution?)] = []
+    [(
+      transcriptID: UUID, takeID: String, model: ASRModelAttribution?,
+      polishIntent: DictationPolishIntent?
+    )] = []
   static let concludedModelCapacity = 8
 
   private func recordConcludedModel(transcriptID: UUID, sid: SessionID) {
-    concludedModels.append((transcriptID, sid.raw.uuidString, modelAttribution(for: sid)))
+    concludedModels.append(
+      (transcriptID, sid.raw.uuidString, modelAttribution(for: sid), sessionConfig?.polishIntent))
     if concludedModels.count > Self.concludedModelCapacity {
       concludedModels.removeFirst(concludedModels.count - Self.concludedModelCapacity)
     }
@@ -4568,7 +4572,9 @@ final class RecordingSessionKernel {
       cancelReason: Self.cancelReason(outcome: outcome, origin: lastCancelOrigin),
       // #2184: COPIED like `signalAttribution` above, never recomputed. Nil for
       // every take that concluded before the conditioner ran.
-      vadConditioning: telemetryState.vadConditioning
+      vadConditioning: telemetryState.vadConditioning,
+      // #5109: frozen on the minted take; nil when unknown.
+      polishIntent: sessionConfig?.polishIntent
     )
     defer { sessionTerminalTelemetry(terminalSnapshot) }
 

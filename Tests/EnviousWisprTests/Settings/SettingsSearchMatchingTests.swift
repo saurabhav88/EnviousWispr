@@ -375,6 +375,56 @@ struct SettingsSearchMatchingTests {
     #expect(missed.isEmpty, "runtime-named places a Spanish label does not find: \(missed)")
   }
 
+  @Test(
+    "Record without AI Polish ranks first for explicit queries while generic polish stays on Enable AI Polish"
+  )
+  func recordUnpolishedKeybindMatchesInFourLanguages() throws {
+    let cases:
+      [(lang: String, index: Result<SettingsSearchIndex, Error>, explicit: String, generic: String)] =
+        [
+          ("en", Self.english, "Record without AI Polish", "polish"),
+          ("de", Self.german, "Ohne KI-Nachbearbeitung aufnehmen", "nachbearbeitung"),
+          ("fr", Self.french, "Enregistrer sans Retouche IA", "retouche"),
+          ("es", Self.spanish, "Grabar sin Pulido con IA", "pulido"),
+        ]
+    for (lang, index, explicit, generic) in cases {
+      let resolved = try index.get()
+      let explicitResults = resolved.results(for: explicit)
+      let hit = try #require(
+        explicitResults.first,
+        "\(lang) query '\(explicit)' returned no results"
+      )
+      #expect(
+        hit.entryID == "recordUnpolishedKeybind",
+        "\(lang) query '\(explicit)' ranked \(explicitResults.prefix(5).map(\.entryID))")
+      #expect(
+        SettingsMap.node(.recordUnpolishedKeybind).destination == .keybinds,
+        "\(lang) hit \(hit.entryID) must route to Keybinds")
+
+      let genericResults = resolved.results(for: generic)
+      let genericIDs = genericResults.map(\.entryID)
+      let polishRank = try #require(
+        genericIDs.firstIndex(of: "enableAIPolish"),
+        "\(lang) generic query '\(generic)' missed enableAIPolish; got \(genericIDs.prefix(5))"
+      )
+      if let unpolishedRank = genericIDs.firstIndex(of: "recordUnpolishedKeybind") {
+        #expect(
+          polishRank < unpolishedRank,
+          "\(lang) generic query '\(generic)' put recordUnpolishedKeybind ahead of enableAIPolish: \(genericIDs.prefix(5))"
+        )
+      }
+      if lang == "fr" || lang == "es" {
+        #expect(
+          genericIDs.first == "enableAIPolish",
+          "\(lang) generic query '\(generic)' ranked \(genericIDs.prefix(5))")
+      }
+    }
+    let enAIPolish = try Self.english.get().results(for: "ai polish").map(\.entryID)
+    #expect(
+      enAIPolish.first == "enableAIPolish",
+      "en generic query 'ai polish' ranked \(enAIPolish.prefix(5))")
+  }
+
   @Test("Chinese, Japanese and Thai searches are split into words; Hindi marks stay in the word")
   func segmentation() {
     #expect(SearchText.words("麦克风设置").count >= 2)

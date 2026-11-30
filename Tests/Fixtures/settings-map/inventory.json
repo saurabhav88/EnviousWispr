@@ -2278,6 +2278,23 @@
    }
   },
   {
+   "id": "recordUnpolishedKeybind",
+   "kind": "setting",
+   "destination": {
+    "page": "keybinds"
+   },
+   "disposition": "mapped",
+   "parent": "section.keybindsRecording",
+   "target": "recordUnpolishedKeybind",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Optional. Skips AI Polish for one dictation."
+   }
+  },
+  {
    "id": "cancelKeybind",
    "kind": "setting",
    "destination": {
@@ -2452,7 +2469,9 @@
    "disposition": "mapped",
    "parent": "meetingSummaryEngine",
    "target": "meetingSummaryEngine.change",
-   "fallbacks": ["meetingSummaryEngine"],
+   "fallbacks": [
+    "meetingSummaryEngine"
+   ],
    "dynamicTitle": false,
    "seedParent": "meetingSummaryEngine"
   },

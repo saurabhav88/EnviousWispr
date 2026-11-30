@@ -159,7 +159,7 @@ import Testing
       route == "toggle" ? fx.hotkeyService.onToggleRecording : nil
     let start = fx.hotkeyService.onStartRecording
     let press = Task { @MainActor in
-      if let startPress { await startPress() } else { _ = await start?() }
+      if let startPress { await startPress(.configured) } else { _ = await start?(.configured) }
     }
     guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
       Issue.record("the press never parked")
@@ -170,7 +170,7 @@ import Testing
     switch route {
     case "stop": await fx.hotkeyService.onStopRecording?()
     case "cancel": await fx.hotkeyService.onCancelRecording?()
-    default: await fx.hotkeyService.onToggleRecording?()
+    default: await fx.hotkeyService.onToggleRecording?(.configured)
     }
     await press.value
 
@@ -204,7 +204,7 @@ import Testing
       return
     }
     let start = fx.hotkeyService.onStartRecording
-    let press = Task { @MainActor in _ = await start?() }
+    let press = Task { @MainActor in _ = await start?(.configured) }
     guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
       Issue.record("the press never parked")
       return

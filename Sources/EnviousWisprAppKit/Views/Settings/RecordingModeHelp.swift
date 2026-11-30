@@ -72,10 +72,12 @@ enum RecordingModeHelpContent {
     }
   }
 
-  static func lines(isPushToTalk: Bool, record: ShortcutBinding) -> [Line] {
+  static func lines(
+    isPushToTalk: Bool, record: ShortcutBinding, recordUnpolished: ShortcutBinding = .unbound
+  ) -> [Line] {
     guard isPushToTalk else { return [.toggle] }
     var lines: [Line] = [.hold, .doublePress]
-    if record.isBareModifier { lines.append(.holdAndSpace) }
+    if record.isBareModifier || recordUnpolished.isBareModifier { lines.append(.holdAndSpace) }
     lines.append(.closing)
     return lines
   }
@@ -85,10 +87,14 @@ enum RecordingModeHelpContent {
 struct RecordingModeHelpPanel: View {
   let isPushToTalk: Bool
   let record: ShortcutBinding
+  var recordUnpolished: ShortcutBinding = .unbound
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      ForEach(RecordingModeHelpContent.lines(isPushToTalk: isPushToTalk, record: record)) { line in
+      ForEach(
+        RecordingModeHelpContent.lines(
+          isPushToTalk: isPushToTalk, record: record, recordUnpolished: recordUnpolished)
+      ) { line in
         if line.isBullet {
           HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(verbatim: "\u{2022}")

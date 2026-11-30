@@ -331,13 +331,18 @@
       "id": "remoteDesktopPaste",
       "review": "additions/remoteDesktopPaste.json",
       "reviewSHA256": "a04c43e8de30149c1244623d647bd8446351567f4e946c52be5a08fe532376f0"
+    },
+    {
+      "id": "recordUnpolishedKeybind",
+      "review": "additions/recordUnpolishedKeybind.json",
+      "reviewSHA256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
     }
   ],
   "retiredIDs": [],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "ca495f0dc771bc39aaacb790d7ba35e107ea61d2c3f4b8683389c13bd2916aed",
-    "bytes": 1988754
+    "sha256": "0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84",
+    "bytes": 1995609
   },
   "sources": [
     {
@@ -621,7 +626,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "2fc3b8846994ce7fe714c91af339ecc80112355cbe32d876457a507a8ebbd802",
+      "contentSHA256": "1f62bd9914f9ace9078a75b4e824b974d4613aebd3114f9d5d4cee5c21ca2f4d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -1956,13 +1961,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "ar: Clarified the remote desktop label and kept both common Arabic terms for a virtual machine."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "e6eaec0b9a662839fcaf84a8040794fcd769dfd34b1e8a11608bc4e8cdcc8dbe",
+      "contentSHA256": "aeb714a091e9caf55f9abc5b6b676e255abd5144a2ed0cc68ded767899561c0d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3288,13 +3305,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "bg: Lowercased the title and kept both the standard and colloquial ways to say paste."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "e3e414edd4c96475d66f63d407665fede8573610f751f365e0665a4e39d050fd",
+      "contentSHA256": "b07b2eb7b19510c7617a13c5a2d59b7f61e5ba5f3145058570d29bc9122a2e57",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4620,13 +4649,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "cs: Reworded the virtual machine query to match how someone would ask for help pasting dictated text."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "c16bfec2b6f046b85ce5ed3abf234886310308b7e3e10842f013541accd798fd",
+      "contentSHA256": "699f48e95ebd73ef137b80bc845d139cf89920ed176a1555ed9b88d33ca9c6f8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -5952,13 +5993,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "da: Fixed the punctuation and kept both searches specific to remote destinations."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "c5ba8624ba251c0b45e7d6fbc56283d48c95c4e72af8884d6f53c4c0c94f05f4",
+      "contentSHA256": "14fdeadb0daffdda277a3a016ed9503408946083f720da64cd45bfd919396f41",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7596,13 +7649,25 @@
             "sha256": "9a1b28981db3a0cb74c8207096d37631811867431a2aa998e99ccc1e7e6b0ba0"
           },
           "disposition": "Adopted council-reviewed du-form German block."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "f8ae1337f7f35834e3b969b769adc5c29901ab284a21af6071283a496f212c8f",
+      "contentSHA256": "3723aeb5969f6c7c3dcff8e0e3735b235dfab3d9a0bba816c5f36666f53b0e46",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8937,13 +9002,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "el: Simplified the remote paste question and made the dictation wording more natural."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "33a6be3eaee86cc7464369b31c9a6fe5ba0c221d7f2888eeab80ed6ed6c98569",
+      "contentSHA256": "0df4916f66a281b62f3a0aafe51e7598ea18b3d5e55dd8fe5412ce193576faf8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10303,13 +10380,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "en: Omitted the interface-supplied title and added common remote app terms and a Windows-session shortcut query."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "0fb8f3d2e956ad3e66871be7f740166972eb08f6238adf13ad7fe5564d9baf49",
+      "contentSHA256": "162261bc4cd10a288d34c41cf106f7a69ec3ad1ed0245236322b19d6765989d7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11669,13 +11758,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "es: Omitted the interface-supplied title and used neutral Spanish with an explicit remote desktop session."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "63d7e692cb590edf026d46e0198ffd894849a38a7b7a68322e9036b1c3789aa5",
+      "contentSHA256": "a43d2aaee290ab563925b3e7d0ee87fe9d432bebaed166f850299d90f8c1b89b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13001,13 +13102,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "et: Kept both natural searches for pasting dictated text into a remote desktop or virtual machine."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "7c22531b266cef53495a463017695d2ecff4c656ce327ae8b3428e3341f03ab2",
+      "contentSHA256": "ca4554c66c1e5f2b417a7e1db20546b50e84ce1e615bb873f8bdaaef69370c05",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14333,13 +14446,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "fi: Kept the natural Finnish wording for pasting dictation into both remote destinations."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "24a20fae89f896e7ca8657f2d320be9c4fa7d48da88ac986eab264b3c3f76007",
+      "contentSHA256": "452e999d9728f466aba3fa44f9c35ca2236ff0ef88243cd48e20c8c67831ca83",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15690,13 +15815,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "fr: Omitted the interface-supplied title and tightened the remote session and virtual machine searches."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "20423f6da9d4ff168dd49a563c328462baac00c72a99f2026e5fad73090ce8f0",
+      "contentSHA256": "a8db26e1677a29c372034b2bba723a987ad04152af1df0262a4cc8f2ea7b1301",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17022,13 +17159,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "hi: Used a setting-style title and made the remote desktop target explicit in the first query."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "4b94fed29a160875dfdd7b61eb336d76d3bef0b697af2144a1ac0b93c7d325bd",
+      "contentSHA256": "570d03d16c3862f2725a6d7394d55b1837e04736f4a480649605913527a2b1c1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18354,13 +18503,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "hr: Reworded the virtual machine query as a natural how-to search without a gendered verb."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "9b5e1a49c2958ea870432ad133ec7ba5d2bc27c7691ecad54d612d2d92f97918",
+      "contentSHA256": "84d6fc7aa4c8037d8371d8122d3f0788d38b878e541819bc4b3b3e2b0a7aa807",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19686,13 +19847,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "hu: Kept the idiomatic title and both destination-specific searches."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "4127a6324130da64a6ad4eefc9d3679074df4c9a226dc782d84429e2fb497422",
+      "contentSHA256": "618051558b669ad0662e488265d8cebb21bedf718b485a1b43dc8d01b524b016",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21027,13 +21200,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "it: Rephrased the remote-session question in everyday Italian."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "d78596ddf3cb1a01d4b4215fa2810ccadbfd6b8ccba6801975b2aeb1a9f73605",
+      "contentSHA256": "2da0ab8bdd26432bccdb83b80207762ffa9cda1e869b1d7dfe48f4df8b5528b3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22359,13 +22544,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "ja: Kept the natural mix of 貼り付け and ペースト for remote and virtual machine searches."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "827aff0fb34c935cc78717b14aebc34fd1b7bab4e15731f18347c90abda37f78",
+      "contentSHA256": "3edfb98dd541e4c4eca100bfa9b20bb8884c1bddf9addef750b983e2b3539c69",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23691,13 +23888,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "ko: Rephrased both searches using more natural wording for voice input and dictation."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "5bf22e4b5078017e87f44fcd9ce23abef768dff5a362291342048c2926d785dd",
+      "contentSHA256": "bbbff99fd5d217e688bcc0ec077b8e2e4b3503b0b2dcd2253be3af95aae36c5d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25032,13 +25241,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "lt: Used the natural locative form for pasting text in a virtual machine."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "2c13d7291de36e5682e70047d4116328aa8fb2be0c9d55f4add62938bfa3f159",
+      "contentSHA256": "6df48353c300b65caea865f9fcbd38e2359b3b85140bf0560d4263ad9d1a8944",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26364,13 +26585,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "lv: Kept both idiomatic searches for pasting dictated text on a remote computer or in a virtual machine."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "15138af0e677dab0ff4754952f90245449afe779bdc8334365cc8258d003cf7f",
+      "contentSHA256": "71e3a9987a1a2fba023a18a1f4539eacfaf02fd1d27113745a78b5ca4eb67058",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27705,13 +27938,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "mt: Kept the clear title and used everyday phrasing with waħħal and paste."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "fdd4bbb5a424b137e9b7164eb637032ebee20aa9b37aa85a599e13e2f19d3fd5",
+      "contentSHA256": "0a135b2a4a598141a21bf22ca48a38fe224f801eafbcf0a6bc2ede843428b552",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29037,13 +29282,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "nl: Kept the Dutch title and the common English remote desktop search term."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "03d7c71b7ac36b91947c8ae60e5a6dd603682a324d67361e3d373230c18c5678",
+      "contentSHA256": "89c8f8ef9e71397b3e0999f2bebdd494bb293dc9d78641141373b5a0d213e0f4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30369,13 +30626,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "pl: Made the virtual machine query conversational while keeping it specific to dictated text."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "1a8cba762ac41e6cb1864d905683593a6c38e11607d9867d34b19966efb0c8a9",
+      "contentSHA256": "1711c741aaff4074218e1965d7fe733c80b19c72b08861237e8525de37e10f23",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31709,13 +31978,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "pt: Kept the European Portuguese title, retained the Brazilian search term, and simplified the first query."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "7698a34c83bbd2dd06efa2c09f26539d19f2d766f6e7b7a03eead57d03fa3f0e",
+      "contentSHA256": "655fc9eadf9d5953fc09f427827d1506b4984514e9c62346afe1d033786a4c96",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33041,13 +33322,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "ro: Turned the virtual machine fragment into an everyday question about pasting dictated text."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "37a4e35d5c8995ee2e5434840968e7a70413379b091bb6ea9c9a1d30620abced",
+      "contentSHA256": "2fc9e88c5f086feefd5c603baa73e124a4052d80b5798278ac33a6751e0ebd7c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34373,13 +34666,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "ru: Kept the standard virtual machine term and the colloquial виртуалка."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "78ed0dfa662ad754522f41d8596381c18808c24d07c3d1b767af6878f324c30e",
+      "contentSHA256": "26db27fd82d511fde7bbe6235ebff6b5b0a981a6f4bcdcc8e1074ba5da0afe71",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35705,13 +36010,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "sk: Changed the title to use vloženie, the standard Slovak term for pasting."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "f434ab9230593637bf1b6dca39660502e4fa0583bfc02a1f36ade3f327d7126f",
+      "contentSHA256": "390dc4f072ffd01d64ed9953b6e2e74061e475c69d70346bdab5a572a1a32450",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37046,13 +37363,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "sl: Fixed the preposition for remote desktop and made the virtual machine search a natural question."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "44b15c53c39d943d4ec47d017f2eea1788a319027b19e1cdd95fc92baaad44c4",
+      "contentSHA256": "910e816d902e2c7b6be1b7718afccdd5e395bf4c168ced9da9ba4ca16d95ab09",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38378,13 +38707,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "sv: Kept the natural Swedish wording and both remote destinations."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "7857dc02c1d2c50be8b3753e7fb37fcb3367b45d2f0f996ac90a857d54f61ad3",
+      "contentSHA256": "85187d6e12f9e20a79c2e0de4f3c091bd3cbe6583f4ca1dd5a0d7f663fd12da6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39710,13 +40051,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "tr: Rephrased the virtual machine search as a natural first-person question."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "0b9db9607a3faa3acf57d026eb9f2a6c9e59c11b9fe1875ed6457c4f29731378",
+      "contentSHA256": "00ec2063c58ff0b3cb65331c9ea012bf9c1c5ed483052735e5c9cd68f474ae47",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41051,13 +41404,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "uk: Kept the natural Ukrainian title and both searches for pasting dictated text."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "bc7f2a1ef3783e53f6f4a22007b60f0a2ba62ad568d948dcc9ad83a97d8a8237",
+      "contentSHA256": "8705bd64270160f003b4474b0dae5eb762e8945befa16dcbe6bfc6d20fe48756",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42383,13 +42748,25 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "vi: Removed the reference to the screen and made the virtual machine query clearer."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "5a422d8883707d78a0a28b6545c01df601cfb4da79b1dd5d72418aec0054a2db",
+      "contentSHA256": "b148a04b5726e348b0439912a037e4780a6f0d48cced6d8942fd1158c244bb02",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43715,6 +44092,18 @@
             "sha256": "c968b125d68873febfd11633d7e258df031751c0546d28175cf94a2316156616"
           },
           "disposition": "zh: Kept the standard remote desktop wording and made the virtual machine query more conversational."
+        },
+        {
+          "kind": "addition-content",
+          "id": "recordUnpolishedKeybind",
+          "issue": 5109,
+          "date": "2026-11-29",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
+          "output": {
+            "path": "additions/recordUnpolishedKeybind.json",
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
       ],
       "phraseExemptions": []
@@ -44031,7 +44420,8 @@
     "startWordLanguage.pl": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
     "startWordLanguage.ru": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
     "startWordLanguage.pt": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
-    "remoteDesktopPaste": "632566df9734570e883db72e8ae5245f795982c35e466ca9267ef8bcb9006f54"
+    "remoteDesktopPaste": "632566df9734570e883db72e8ae5245f795982c35e466ca9267ef8bcb9006f54",
+    "recordUnpolishedKeybind": "705fe55534d39774f67fdbcb9da1d0de9de68e2154fee03927c996eb9604e18f"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

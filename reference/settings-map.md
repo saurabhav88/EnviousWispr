@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-340 nodes, 311 searchable, 9952 vocabulary blocks.
+341 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `f8647c53ea5780a5b419ac2aba387a4f47094027083372230f9c604c066ac6fc`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `ca495f0dc771bc39aaacb790d7ba35e107ea61d2c3f4b8683389c13bd2916aed`
+Fingerprints: mapSHA256 `e77c5f7946caa4085cba2a7c82bcf7cb03c8204ffe160d277b2219d597ae60b8`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84`
 
 ## Structure
 
@@ -302,6 +302,7 @@ Fingerprints: mapSHA256 `f8647c53ea5780a5b419ac2aba387a4f47094027083372230f9c604
         - [Push to Talk / Zum Sprechen drücken / Pulsar para hablar / Appuyer pour parler](#node-recordingMode-pushToTalk) `recordingMode.pushToTalk` (choice)
         - [Toggle / Umschalten / Interruptor / Activer ou désactiver](#node-recordingMode-toggle) `recordingMode.toggle` (choice)
       - [Start / stop recording / Aufnahme starten / stoppen / Iniciar o detener la grabación / Démarrer/arrêter l’enregistrement](#node-recordKeybind) `recordKeybind` (setting)
+      - [Record without AI Polish / Ohne KI-Nachbearbeitung aufnehmen / Grabar sin Pulido con IA / Enregistrer sans Retouche IA](#node-recordUnpolishedKeybind) `recordUnpolishedKeybind` (setting)
       - [Cancel recording / Aufnahme abbrechen / Cancelar grabación / Annuler l’enregistrement](#node-cancelKeybind) `cancelKeybind` (setting)
       - [Escape Recovery / Wiederherstellung bei Escape / Recuperación con Escape / Récupération avec Échap](#node-escapeRecovery) `escapeRecovery` (setting)
       - [Reset to default / Auf Standard zurücksetzen / Restablecer valor inicial / Rétablir par défaut](#node-keybind-resetToDefault) `keybind.resetToDefault` (action)
@@ -2639,6 +2640,30 @@ Fingerprints: mapSHA256 `f8647c53ea5780a5b419ac2aba387a4f47094027083372230f9c604
 | Search (de) | words: Diktattaste, Diktierkürzel<br>phrases: ändere mein Tastenkürzel fürs Diktieren; leg die Tasten zum Starten und Stoppen der Aufnahme fest |
 | Search (es) | words: atajo de dictado, tecla de grabación<br>phrases: cambiar las teclas para empezar y terminar de grabar |
 | Search (fr) | words: raccourci dictée, touche d’enregistrement<br>phrases: choisir les touches qui démarrent et arrêtent la dictée |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-recordUnpolishedKeybind"></a>
+
+### Record without AI Polish / Ohne KI-Nachbearbeitung aufnehmen / Grabar sin Pulido con IA / Enregistrer sans Retouche IA (`recordUnpolishedKeybind`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.keybindsRecording`](#node-section-keybindsRecording) |
+| Title source | catalog key `Record without AI Polish` |
+| Description | Optional. Skips AI Polish for one dictation. / Optional. Überspringt die KI-Nachbearbeitung für ein einzelnes Diktat. / Opcional. Omite el Pulido con IA en un solo dictado. / Facultatif. Ignore la Retouche IA pour une seule dictée. |
+| Description source | catalog key `Optional. Skips AI Polish for one dictation.` |
+| Destination | `keybinds` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`recordUnpolishedKeybind`](#node-recordUnpolishedKeybind) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: raw dictation, unpolished keybind<br>phrases: keyboard shortcut for dictation with no AI Polish; dictate with a shortcut that skips AI editing and translation |
+| Search (de) | words: Rohes Diktat, Tastenkürzel ohne Überarbeitung<br>phrases: Tastenkürzel zum Diktieren ohne KI-Korrektur; KI-Nachbearbeitung nur für diese Aufnahme überspringen |
+| Search (es) | words: dictado sin editar, atajo sin retoques<br>phrases: atajo para dictar sin que la IA edite el texto; omitir el Pulido con IA solo en esta grabación |
+| Search (fr) | words: dictée brute, dictée sans correction<br>phrases: raccourci pour dicter sans que l’IA retouche votre texte; ignorer la Retouche IA pour cet enregistrement uniquement |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-cancelKeybind"></a>

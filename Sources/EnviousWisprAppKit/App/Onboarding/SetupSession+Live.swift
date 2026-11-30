@@ -55,6 +55,8 @@ extension SetupSession {
               case .keyboard(let code, _):
                 return KeySymbols.accessibilityDescription(
                   keyCode: code, modifiers: record.requiredModifiers)
+              case .unbound:
+                return ""
               }
             },
             actions: .live(owners.permissions)),

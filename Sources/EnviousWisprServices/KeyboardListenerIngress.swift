@@ -66,9 +66,9 @@ package final class KeyboardListenerIngress: Sendable {
   /// Telemetry only: an observation never executes a shortcut, and it describes the moment it was
   /// made, so it is reported even after a rebind or a newer installation.
   package enum Observation: Sendable, Equatable {
-    /// A push-to-talk press of the bare-modifier record key `keyCode` was refused because an
-    /// ordinary key was held (`RecordGestureEngine.ListenerRefusal.ordinaryKeyHeld`).
-    case startRefusedKeyHeld(keyCode: UInt16)
+    /// A push-to-talk press of a bare-modifier record key (`role`, `keyCode`) was refused because
+    /// an ordinary key was held (`RecordGestureEngine.ListenerRefusal.ordinaryKeyHeld`).
+    case startRefusedKeyHeld(role: ShortcutRole, keyCode: UInt16)
     /// A key-state reading removed a key the events still held, the first time this installation
     /// for that kind.
     case staleKeyCleared(StaleKind)
@@ -89,7 +89,7 @@ package final class KeyboardListenerIngress: Sendable {
   package static let ignoredGlobeKeyCode: UInt16 = 179
 
   private enum Route: Sendable, Equatable {
-    case engine
+    case engine(ShortcutRole)
     case cancel
     case main(ShortcutRole)
   }
@@ -98,18 +98,21 @@ package final class KeyboardListenerIngress: Sendable {
     /// `recovery`: for a press, whether a key-state reading may end it. `onlyAttempt`: for the
     /// watchdog's release, the attempt its reading was about.
     case engine(
-      keyCode: UInt16, isPress: Bool, input: RecordGesture.InputTime, generation: UInt64,
-      recovery: RecordGestureEngine.ListenerPressRecovery = .notReadable,
+      role: ShortcutRole, keyCode: UInt16, isPress: Bool, input: RecordGesture.InputTime,
+      generation: UInt64, recovery: RecordGestureEngine.ListenerPressRecovery = .notReadable,
       onlyAttempt: UInt64? = nil, ordinaryKeyHeld: Bool = false)
     case cancel(keyCode: UInt16, generation: UInt64)
     case main(MainEdge)
     /// A fresh ordinary key press, for the engine's other-key dismissal (#3544 P4, D2). Carries
     /// no key identity: the engine needs only when it happened.
     case otherKey(input: RecordGesture.InputTime)
-    /// A Space press that may lock a held push-to-talk take (#3517): the engine decides, and if it
-    /// refuses, the key is any other ordinary key (`otherKey`). `token` names this decision so the
+    /// A Space press that may lock a held push-to-talk take (#3517, #5109): the engine resolves
+    /// ownership in input order against the admitted bare-key hold; if refused, the key falls
+    /// through as any other ordinary key (`otherKey`). `token` names this decision so the
     /// invocation that queued it can learn its own answer (`drain(receiptFor:)`).
-    case heldLock(input: RecordGesture.InputTime, generation: UInt64, token: UInt64)
+    case heldLock(
+      input: RecordGesture.InputTime, heldModifierFlags: NSEvent.ModifierFlags,
+      otherBareRecordFlagsDown: NSEvent.ModifierFlags, generation: UInt64, token: UInt64)
   }
 
   /// What running one queued action produced: for a `heldLock`, whether the engine accepted it.
@@ -176,7 +179,7 @@ package final class KeyboardListenerIngress: Sendable {
   package var pendingRecordEdgesForTesting: [Bool] {
     state.withLock { s in
       s.pending.compactMap { action in
-        if case .engine(_, let press, _, _, _, _, _) = action { return press }
+        if case .engine(_, _, let press, _, _, _, _, _) = action { return press }
         return nil
       }
     }
@@ -372,21 +375,14 @@ package final class KeyboardListenerIngress: Sendable {
     return code
   }
 
-  /// Whether `event` is a fresh Space press made with exactly the record key's own modifier down
-  /// (#3517): the held key's device-independent flags equal that key's mapped flag, so Caps Lock,
-  /// Function, Numeric Pad, Help or any other modifier family makes it the user's own chord. The
-  /// other side of the same family is not distinguished (Right plus Left Option reads as Option).
-  private static func isHeldLockCandidate(_ event: KeyEventValue, recordKey: UInt16?) -> Bool {
-    guard event.kind == .keyDown, !event.isAutorepeat, event.keyCode == spaceKeyCode,
-      let recordKey, let own = ModifierKeyCodes.flag(for: recordKey)
-    else { return false }
+  /// Masked modifier families currently reported on an ordinary key event (#3517).
+  private static func heldModifierFamilies(_ event: KeyEventValue) -> NSEvent.ModifierFlags {
     // Only the modifier families a person can hold are compared. The rest of the device-independent
     // range carries bits no family owns: a posted Right Option + Space was measured carrying
     // 0x2000_0000 (#3517 live check), which `.deviceIndependentFlagsMask` would count as a second
     // modifier and refuse every lock.
-    let held = NSEvent.ModifierFlags(rawValue: UInt(truncatingIfNeeded: event.rawFlags))
+    NSEvent.ModifierFlags(rawValue: UInt(truncatingIfNeeded: event.rawFlags))
       .intersection(Self.modifierFamilies)
-    return held == own
   }
 
   /// Every modifier family a key event's flags can name.
@@ -397,9 +393,10 @@ package final class KeyboardListenerIngress: Sendable {
   /// One ordinary key event (#3544 P4). Updates the local ordinary-key state, and queues a fresh
   /// press for the engine's decision in input order with modifier events, unless the key and its
   /// modifiers match a configured, eligible chord shortcut (the user reaching for it, not
-  /// interference). A fresh Space made with the record key's own modifier is first offered to the
-  /// engine as a hands-free lock (#3517); only when the engine refuses is it an ordinary key, with
-  /// the dismissal that implies. Nothing about the key leaves this function except the answer.
+  /// interference). A fresh Space made while a bare record key is physically held is first offered
+  /// to the engine as a hands-free lock (#3517, #5109) so the engine resolves ownership in input
+  /// order against its admitted hold; only when the engine refuses is it an ordinary key, with the
+  /// dismissal that implies. Nothing about the key leaves this function except the answer.
   ///
   /// The answer is `consume` only when THIS invocation's own drain ran the lock decision and the
   /// engine accepted it, and the physical Space press is still the one that was decided; a
@@ -413,8 +410,12 @@ package final class KeyboardListenerIngress: Sendable {
     let configuration = classification.configuration
     let isChord = configuration.bindings.matchesChord(
       keyCode: event.keyCode, rawFlags: event.rawFlags, armed: configuration.armed)
-    let candidate = Self.isHeldLockCandidate(
-      event, recordKey: Self.bareRecordKey(configuration.bindings.record))
+    let isFreshSpaceDown =
+      event.kind == .keyDown && !event.isAutorepeat && event.keyCode == Self.spaceKeyCode
+    let heldFlags = isFreshSpaceDown ? Self.heldModifierFamilies(event) : []
+    // Read outside `state.withLock` (lock ordering: never acquire engine lock under ingress lock)
+    // so a hold that survived listener replacement is still eligible for Space lock.
+    let ownedPress = isFreshSpaceDown ? engine.ownedListenerPress : nil
     resyncOrdinaryIfNeeded(except: event.keyCode)
     let step = state.withLock { s -> SpaceStep in
       guard !s.closed else { return .none }
@@ -442,11 +443,27 @@ package final class KeyboardListenerIngress: Sendable {
       let fresh = s.tracker.ingestOrdinary(event)
       guard fresh, !isChord else { return tail ? .tail : .none }
       let input = RecordGesture.InputTime.accepting(stamp: event.timestamp, handled: handled)
-      if candidate, let press {
-        s.nextActionToken &+= 1
-        let token = s.nextActionToken
-        s.pending.append(.heldLock(input: input, generation: classification.generation, token: token))
-        return .lock(token: token, press: press)
+      if isFreshSpaceDown, !heldFlags.isEmpty, let press {
+        var heldBareRecordFlags: NSEvent.ModifierFlags = []
+        for role in [ShortcutRole.record, .recordUnpolished] {
+          if let code = Self.bareRecordKey(configuration.bindings[role]),
+            let flag = ModifierKeyCodes.flag(for: code),
+            s.tracker.held[code] != nil
+              || (ownedPress?.role == role && ownedPress?.keyCode == code)
+          {
+            heldBareRecordFlags.insert(flag)
+          }
+        }
+        if !heldBareRecordFlags.isEmpty, heldFlags.isSubset(of: heldBareRecordFlags) {
+          s.nextActionToken &+= 1
+          let token = s.nextActionToken
+          s.pending.append(
+            .heldLock(
+              input: input, heldModifierFlags: heldFlags,
+              otherBareRecordFlagsDown: heldBareRecordFlags,
+              generation: classification.generation, token: token))
+          return .lock(token: token, press: press)
+        }
       }
       s.pending.append(.otherKey(input: input))
       return .none
@@ -489,8 +506,12 @@ package final class KeyboardListenerIngress: Sendable {
     case .press:
       let route: Route?
       switch edge.role {
-      case .record?:
-        route = classification.mode == .pushToTalk ? .engine : .main(.record)
+      case .record?, .recordUnpolished?:
+        if let role = edge.role {
+          route = classification.mode == .pushToTalk ? .engine(role) : .main(role)
+        } else {
+          route = nil
+        }
       case .cancel?:
         route = .cancel
       case .quickAdd?:
@@ -504,7 +525,7 @@ package final class KeyboardListenerIngress: Sendable {
       }
       s.routes[edge.keyCode] = route
       switch route {
-      case .engine?:
+      case .engine(let role)?:
         // Only a press with its own side bit (or Globe's function flag) can be vouched for by the
         // modifier-flags reader later (#3544 P4 C2).
         let recovery: RecordGestureEngine.ListenerPressRecovery =
@@ -513,7 +534,7 @@ package final class KeyboardListenerIngress: Sendable {
         // an ordinary key is held; a stop, lock or second tap of a live take is never refused.
         actions.append(
           .engine(
-            keyCode: edge.keyCode, isPress: true, input: input, generation: generation,
+            role: role, keyCode: edge.keyCode, isPress: true, input: input, generation: generation,
             recovery: recovery,
             ordinaryKeyHeld: s.tracker.isOrdinaryKeyHeld(
               occurred: edge.occurred, handled: edge.handled)))
@@ -526,9 +547,11 @@ package final class KeyboardListenerIngress: Sendable {
       }
     case .release:
       switch s.routes.removeValue(forKey: edge.keyCode) {
-      case .engine?:
+      case .engine(let role)?:
         actions.append(
-          .engine(keyCode: edge.keyCode, isPress: false, input: input, generation: generation))
+          .engine(
+            role: role, keyCode: edge.keyCode, isPress: false, input: input, generation: generation)
+        )
       case .main(let role)?:
         actions.append(.main(mainEdge(role, edge.keyCode, isPress: false, generation)))
       case .cancel?, nil:
@@ -581,13 +604,15 @@ package final class KeyboardListenerIngress: Sendable {
   private func perform(_ action: Action) -> Receipt? {
     switch action {
     case .engine(
-      let keyCode, let isPress, let input, let generation, let recovery, let onlyAttempt,
+      let role, let keyCode, let isPress, let input, let generation, let recovery, let onlyAttempt,
       let ordinaryKeyHeld):
       let refusal = engine.ingestFromListener(
-        keyCode: keyCode, isPress: isPress, input: input, generation: generation,
+        role: role, keyCode: keyCode, isPress: isPress, input: input, generation: generation,
         installation: installation, recovery: recovery, onlyAttempt: onlyAttempt,
         ordinaryKeyHeld: ordinaryKeyHeld)
-      if isPress, refusal == .ordinaryKeyHeld { observe(.startRefusedKeyHeld(keyCode: keyCode)) }
+      if isPress, refusal == .ordinaryKeyHeld {
+        observe(.startRefusedKeyHeld(role: role, keyCode: keyCode))
+      }
     case .cancel(let keyCode, let generation):
       engine.cancelFromListener(
         keyCode: keyCode, generation: generation, installation: installation)
@@ -595,9 +620,12 @@ package final class KeyboardListenerIngress: Sendable {
       toMain(edge)
     case .otherKey(let input):
       engine.otherKeyFromListener(input: input, installation: installation)
-    case .heldLock(let input, let generation, let token):
+    case .heldLock(
+      let input, let heldModifierFlags, let otherBareRecordFlagsDown, let generation, let token):
       if engine.lockHeldFromListener(
-        input: input, installation: installation, generation: generation)
+        input: input, heldModifierFlags: heldModifierFlags,
+        otherBareRecordFlagsDown: otherBareRecordFlagsDown,
+        installation: installation, generation: generation)
       {
         return Receipt(token: token, accepted: true)
       }
@@ -656,7 +684,7 @@ package final class KeyboardListenerIngress: Sendable {
       if let owned, !captured.held.contains(owned.keyCode), answers[owned.keyCode] == .up {
         actions.append(
           .engine(
-            keyCode: owned.keyCode, isPress: false,
+            role: owned.role, keyCode: owned.keyCode, isPress: false,
             input: RecordGesture.InputTime(handled: handled, occurred: nil),
             generation: classification.generation, onlyAttempt: owned.attemptID))
       }

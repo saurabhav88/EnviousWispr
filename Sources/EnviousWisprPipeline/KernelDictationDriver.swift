@@ -1155,9 +1155,11 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// #3546 §3.7 T1: the take id and model attribution of the transcript row `transcriptID`,
   /// recorded when the kernel wrote it; nil when the row is not among the recent ones.
   public func concludedTake(forTranscriptID transcriptID: UUID)
-    -> (takeID: String, model: ASRModelAttribution?)?
+    -> (takeID: String, model: ASRModelAttribution?, polishIntent: DictationPolishIntent?)?
   {
-    kernel.concludedModels.last { $0.transcriptID == transcriptID }.map { ($0.takeID, $0.model) }
+    kernel.concludedModels.last { $0.transcriptID == transcriptID }.map {
+      ($0.takeID, $0.model, $0.polishIntent)
+    }
   }
 
   public func concludedModelAttribution(forTakeID takeID: String?) -> ASRModelAttribution? {

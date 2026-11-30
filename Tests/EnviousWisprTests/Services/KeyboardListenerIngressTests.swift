@@ -514,13 +514,18 @@ struct KeyboardListenerIngressTests {
     await rig.key(Self.option, held: [Self.option], at: 0.2)
     await rig.key(Self.option, held: [], at: 0.4)
     #expect(rig.effects.isEmpty)
-    #expect(rig.observations.withLock { $0 } == [.startRefusedKeyHeld(keyCode: Self.option)])
+    #expect(
+      rig.observations.withLock { $0 } == [
+        .startRefusedKeyHeld(role: .record, keyCode: Self.option)
+      ])
     await ordinary(rig, .keyUp, Self.letterA, at: 0.5)
     await rig.key(Self.option, held: [Self.option], at: 1)
     await rig.key(Self.option, held: [], at: 3)
     #expect(rig.effects == ["start", "holdStop"])
     #expect(
-      rig.observations.withLock { $0 } == [.startRefusedKeyHeld(keyCode: Self.option)],
+      rig.observations.withLock { $0 } == [
+        .startRefusedKeyHeld(role: .record, keyCode: Self.option)
+      ],
       "an admitted press or a release was observed as a refusal")
   }
 
@@ -656,7 +661,7 @@ struct KeyboardListenerIngressTests {
     #expect(typing.effects.isEmpty)
     #expect(
       typing.observations.withLock { $0 }
-        == [.startRefusedKeyHeld(keyCode: Self.option)])
+        == [.startRefusedKeyHeld(role: .record, keyCode: Self.option)])
 
     await ordinary(typing, .keyUp, Self.letterA, at: 0.6)
     await typing.key(Self.option, held: [Self.option], at: 1)
@@ -666,7 +671,7 @@ struct KeyboardListenerIngressTests {
     #expect(typing.effects == ["start", "holdStop"])
     #expect(
       typing.observations.withLock { $0 }
-        == [.startRefusedKeyHeld(keyCode: Self.option)])
+        == [.startRefusedKeyHeld(role: .record, keyCode: Self.option)])
   }
 
   @Test("a non-repeat ordinary key after a boundary dismisses an early hold")
@@ -1079,7 +1084,13 @@ struct KeyboardListenerIngressTests {
       timestamp: 505.5)
     rig.beforeMain.withLock {
       $0 = {
-        guard fired.withLock({ let was = $0; $0 = true; return !was }) else { return }
+        guard
+          fired.withLock({
+            let was = $0
+            $0 = true
+            return !was
+          })
+        else { return }
         // deadline-fallback: bounded by the worker finishing; a regression fails, not hangs.
         let done = DispatchSemaphore(value: 0)
         DispatchQueue.global(qos: .userInteractive).async {
@@ -1286,7 +1297,13 @@ struct KeyboardListenerIngressTests {
     // Between the second sweep's commit of the release and its own drain, the tap delivers a Space.
     rig.afterCommit.withLock {
       $0 = {
-        guard fired.withLock({ let was = $0; $0 = true; return !was }) else { return }
+        guard
+          fired.withLock({
+            let was = $0
+            $0 = true
+            return !was
+          })
+        else { return }
         answer.withLock { $0 = ingress.receive(event) }
       }
     }
@@ -1295,5 +1312,35 @@ struct KeyboardListenerIngressTests {
     #expect(answer.withLock { $0 } == .pass, "a Space consumed after the key was already released")
     #expect(rig.effects == ["start", "holdStop"], "the Space locked a take whose key was up")
     #expect(!rig.engine.snapshot.isLocked)
+  }
+
+  @Test(
+    "bare recordUnpolished routes to engine in PTT, main in Toggle, and reports role on refusal")
+  func bareRecordUnpolishedRouting() async {
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: Self.option, modifiers: [])
+    bindings.recordUnpolished = .keyboard(keyCode: Self.command, modifiers: [])
+
+    let ptt = Rig(mode: .pushToTalk, bindings: bindings)
+    await ptt.key(Self.command, held: [Self.command], at: 0)
+    await ptt.key(Self.command, held: [], at: 1.0)
+    #expect(ptt.effects == ["start", "holdStop"])
+    #expect(ptt.mainEdges.withLock { $0 }.isEmpty)
+
+    // Typing refuses bare recordUnpolished with its own role.
+    await ptt.send(
+      KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 502.0), at: 2.0)
+    await ptt.key(Self.command, held: [Self.command], at: 2.1)
+    #expect(
+      ptt.observations.withLock { $0 }
+        == [.startRefusedKeyHeld(role: .recordUnpolished, keyCode: Self.command)])
+
+    // Toggle mode routes bare recordUnpolished to main edges with role .recordUnpolished.
+    let toggle = Rig(mode: .toggle, bindings: bindings)
+    await toggle.key(Self.command, held: [Self.command], at: 0)
+    await toggle.key(Self.command, held: [], at: 0.2)
+    let edges = toggle.mainEdges.withLock { $0 }
+    #expect(edges.map(\.role) == [.recordUnpolished, .recordUnpolished])
+    #expect(edges.map(\.isPress) == [true, false])
   }
 }

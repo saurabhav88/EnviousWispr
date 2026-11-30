@@ -78,14 +78,15 @@ final class HotkeyController {
     hotkeyService.copyLastModifiers = settings.copyLastModifiers
     hotkeyService.toggleKeyCode = settings.toggleKeyCode
     hotkeyService.toggleModifiers = settings.toggleModifiers
-    hotkeyService.onToggleRecording = { [weak starter] in
+    hotkeyService.recordUnpolishedBinding = settings.recordUnpolishedBinding
+    hotkeyService.onToggleRecording = { [weak starter] intent in
       guard let starter else {
         Self.reportNilCollaborator(callback: "onToggleRecording")
         return
       }
-      await starter.toggle(source: .toggleHotkey)
+      await starter.toggle(source: .toggleHotkey, polishIntent: intent)
     }
-    hotkeyService.onStartRecording = { [weak self, weak starter] in
+    hotkeyService.onStartRecording = { [weak self, weak starter] intent in
       guard let starter else {
         Self.reportNilCollaborator(callback: "onStartRecording")
         return .noRecording
@@ -93,7 +94,7 @@ final class HotkeyController {
       // A start while a recording is already running joins that session (`RecordingStarter.start`).
       let alreadyRunning = starter.activeDriver.state.isActive
       if alreadyRunning { self?.hotkeyService.markExecutingStartJoined() }
-      let outcome = await starter.start()
+      let outcome = await starter.start(polishIntent: intent)
       if case .recording(let sessionID) = outcome {
         self?.joinedSessionID = alreadyRunning ? sessionID : nil
       }

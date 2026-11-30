@@ -311,8 +311,11 @@ struct TelemetryEmitterRegistryTests {
   /// (same single site, event, and cadence; closed strings/Int/Bool only, no device names or UIDs).
   /// #5075: `quickAddResolved` gained `saveKind:` (existing `quick_add.resolved` site, same
   /// once-per-panel cadence): optional fixed token `save_kind`; registry row unchanged.
+  /// #5109: `hotkeyPressed` gained `recordRole:` and `dictationCompleted`/`dictationTerminal`
+  /// gained `polishIntent:` (existing sites, same cadences; closed strings only, no key codes or
+  /// content; registry rows unchanged).
   static let sitesFingerprint =
-    "2ed2146dc623ba89f0caaf70ad6e273a35a2440f010604debfe876e74618744a"
+    "95c61ecfda5841782b3f0080693718e3dcac01dc4dab65c367930ef0c800f046"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105.
   static let ungradedFingerprint =

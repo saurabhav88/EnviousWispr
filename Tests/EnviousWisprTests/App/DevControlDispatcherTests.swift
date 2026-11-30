@@ -57,12 +57,12 @@
       return nil
     }
 
-    @Test("settings.list returns all 98 rows; settings.get returns one, and refuses bad keys")
+    @Test("settings.list returns all 99 rows; settings.get returns one, and refuses bad keys")
     func listAndGet() async throws {
       let (settings, dispatcher) = Self.make()
       let listed = try #require(payload(await dispatcher.handle(.settingsList, args: [:])))
       let rows = try #require(listed["settings"] as? [[String: Any]])
-      #expect(rows.count == 98)
+      #expect(rows.count == 99)
 
       settings.fillerRemovalEnabled = false
       let got = try #require(
@@ -184,9 +184,10 @@
       #expect(payload["modifiers"] as? UInt == 0, "a lone modifier stores no modifiers")
       #expect(settings.toggleKeyCode == ModifierKeyCodes.rightCommand)
 
-      // F2, F8, F9 and F5 with Control-Shift: no default and no Mac shortcut uses them.
+      // F2, F6, F8, F9 and F5 with Control-Shift: no default and no Mac shortcut uses them.
       for (role, keyCode) in [
-        ("cancel", 120), ("quickAdd", 100), ("pasteLast", 101), ("copyLast", 96),
+        ("cancel", 120), ("recordUnpolished", 97), ("quickAdd", 100), ("pasteLast", 101),
+        ("copyLast", 96),
       ] {
         let saved = await dispatcher.handle(
           .shortcutSet,
@@ -197,7 +198,20 @@
         #expect(code(saved) == nil, "\(role)")
       }
       #expect(settings.cancelKeyCode == 120 && settings.copyLastKeyCode == 96)
+      #expect(
+        settings.recordUnpolishedBinding
+          == .keyboard(keyCode: 97, modifiers: [.control, .shift]))
       #expect(settings.copyLastModifiers == [.control, .shift])
+
+      // shortcut.clear clears optional recordUnpolished and refuses required roles.
+      let cleared = try #require(
+        self.payload(await dispatcher.handle(.shortcutClear, args: ["role": "recordUnpolished"])))
+      #expect(cleared["role"] as? String == "recordUnpolished")
+      #expect(cleared["binding"] is NSNull)
+      #expect(settings.recordUnpolishedBinding == .unbound)
+      #expect(
+        code(await dispatcher.handle(.shortcutClear, args: ["role": "record"])) == "checkFailed")
+      #expect(code(await dispatcher.handle(.shortcutClear, args: [:])) == "badArgs")
     }
 
     @Test("shortcut.set returns badValue for decoded out-of-range key codes",
@@ -715,8 +729,11 @@
       let rows = [dictation, imported, meeting]
       let (_, dispatcher) = Self.make(status: DevControlFixtures.StatusFake(), rows: { rows })
 
-      for (tab, want) in [("dictations", dictation), ("transcripts", imported), ("meetings", meeting)] {
-        let listed = try #require(payload(await dispatcher.handle(.historyList, args: ["tab": tab])))
+      for (tab, want) in [
+        ("dictations", dictation), ("transcripts", imported), ("meetings", meeting),
+      ] {
+        let listed = try #require(
+          payload(await dispatcher.handle(.historyList, args: ["tab": tab])))
         let summaries = try #require(listed["rows"] as? [[String: Any]])
         #expect(summaries.map { $0["id"] as? String } == [want.id.uuidString], "\(tab)")
         #expect(listed["total"] as? Int == 1)

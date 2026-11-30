@@ -54,8 +54,14 @@
       .meetingSummaryLLMProvider, .meetingSummaryLLMModel, .meetingSummaryOllamaModel,
       .s1MiniStyling, .s1MiniStructure, .s1MiniContext,
       .automaticDictationPasteEnabled, .autoCopyToClipboard,
-      .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary, .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts, .meetingCallFirstTipShown, .meetingLanguageMode, .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .hotkeyEnabled, .vadAutoStop, .silentMicWarnings, .vadSilenceTimeout, .vadSensitivity, .vadEnergyGate, .onboardingState,
-      .hasCompletedOnboarding, .cancelKeyCode, .cancelModifiers, .quickAddKeyCode,
+      .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
+      .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingOnboardingComplete,
+      .meetingUseCalendarForNames, .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts,
+      .meetingCallFirstTipShown, .meetingLanguageMode, .meetingTranscriptEngine,
+      .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .hotkeyEnabled, .vadAutoStop,
+      .silentMicWarnings, .vadSilenceTimeout, .vadSensitivity, .vadEnergyGate, .onboardingState,
+      .hasCompletedOnboarding, .cancelKeyCode, .cancelModifiers, .recordUnpolishedBinding,
+      .quickAddKeyCode,
       .quickAddModifiers, .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode,
       .copyLastModifiers, .toggleKeyCode, .toggleModifiers, .pushToTalkKeyCode,
       .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy, .restoreClipboardAfterPaste,
@@ -111,7 +117,8 @@
         .hasCompletedOnboarding, .recordingPillDesignWithoutWords, .recordingPillDesignWithWords,
         .languageMode, .englishSpelling:
         return make(.viaOwner)
-      case .cancelKeyCode, .cancelModifiers, .quickAddKeyCode, .quickAddModifiers,
+      case .cancelKeyCode, .cancelModifiers, .recordUnpolishedBinding,
+        .quickAddKeyCode, .quickAddModifiers,
         .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode, .copyLastModifiers,
         .toggleKeyCode, .toggleModifiers, .vadSilenceTimeout, .fileImportLLMProvider,
         .fileImportLLMModel, .fileImportOllamaModel, .ollamaModel, .inputChannelByDeviceUID,
@@ -174,6 +181,12 @@
       case .hasCompletedOnboarding: return settings.hasCompletedOnboarding
       case .cancelKeyCode: return Int(settings.cancelKeyCode)
       case .cancelModifiers: return settings.cancelModifiers.rawValue
+      case .recordUnpolishedBinding:
+        switch settings.recordUnpolishedBinding {
+        case .unbound: return NSNull()
+        case .keyboard(let code, let modifiers):
+          return ["keyCode": Int(code), "modifiers": modifiers.rawValue]
+        }
       case .quickAddKeyCode: return Int(settings.quickAddKeyCode)
       case .quickAddModifiers: return settings.quickAddModifiers.rawValue
       case .pasteLastKeyCode: return Int(settings.pasteLastKeyCode)
@@ -370,6 +383,9 @@
         return set(Codec.uint16(value)) { settings.cancelKeyCode = $0 }
       case .cancelModifiers:
         return set(Codec.modifiers(value)) { settings.cancelModifiers = $0 }
+      case .recordUnpolishedBinding:
+        return .badValue(
+          "recordUnpolishedBinding is written through shortcut.set or shortcut.clear")
       case .quickAddKeyCode:
         return set(Codec.uint16(value)) { settings.quickAddKeyCode = $0 }
       case .quickAddModifiers:
@@ -617,6 +633,8 @@
       /// One half of a Keybinds shortcut: checked as the whole binding it makes with the other
       /// half as saved (`setShortcut`); `shortcut.set` changes both halves together.
       case shortcutField
+      /// A whole optional Keybinds binding (`recordUnpolishedBinding`): null clears, `{keyCode, modifiers}` sets.
+      case shortcutBinding
     }
 
     /// One case per key and no `default`, so a new setting cannot compile without a route.
@@ -648,7 +666,10 @@
         return .ollamaModel
       case .inputChannelByDeviceUID:
         return .channelCommand
-      case .cancelKeyCode, .cancelModifiers, .quickAddKeyCode, .quickAddModifiers,
+      case .recordUnpolishedBinding:
+        return .shortcutBinding
+      case .cancelKeyCode, .cancelModifiers,
+        .quickAddKeyCode, .quickAddModifiers,
         .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode, .copyLastModifiers,
         .toggleKeyCode, .toggleModifiers:
         return .shortcutField
@@ -782,6 +803,10 @@
             + "language.set, or force to stage this field alone")
       case .shortcutField:
         return writeShortcutField(key, value: value, to: settings)
+      case .shortcutBinding:
+        return .refused(
+          code: "checkFailed",
+          message: "recordUnpolishedBinding is written through shortcut.set or shortcut.clear")
       }
     }
 
@@ -827,15 +852,26 @@
       return .refused(code: "checkFailed", message: message(for: refusal))
     }
 
+    /// `shortcut.clear`: clears an optional Keybinds shortcut back to `.unbound` (`ShortcutSettings.assign`),
+    /// refusing required shortcuts with `checkFailed`.
+    static func clearShortcut(_ role: ShortcutRole, in settings: SettingsManager) -> SetOutcome {
+      let refusal = attributed(settings) {
+        ShortcutSettings.assign(.unbound, to: role, in: settings)
+      }
+      guard let refusal else { return .written(forced: false) }
+      return .refused(code: "checkFailed", message: message(for: refusal))
+    }
+
     /// One half on its own: the other half stays as saved, and the pair is checked whole.
     private static func writeShortcutField(_ key: Key, value: Any, to settings: SettingsManager)
       -> SetOutcome
     {
-      guard let field = shortcutField(key) else {
+      guard let field = shortcutField(key),
+        case .keyboard(var keyCode, var modifiers) = ShortcutSettings.binding(
+          for: field.role, in: settings)
+      else {
         return .refused(code: "badValue", message: "not a Keybinds shortcut field")
       }
-      var keyCode = settings[keyPath: ShortcutSettings.keyCodeField(for: field.role)]
-      var modifiers = settings[keyPath: ShortcutSettings.modifiersField(for: field.role)]
       if field.isKeyCode {
         guard let decoded = Codec.uint16(value) else {
           return .refused(code: "badValue", message: "wrong type or unknown value")
@@ -857,7 +893,10 @@
       case .sameAs(let other):
         return "the \(other.rawValue) shortcut already uses those keys"
       case .modifierConflict(let other):
-        return "clashes with the \(other.rawValue) shortcut: one needs a key the other uses on its own"
+        return
+          "clashes with the \(other.rawValue) shortcut: one needs a key the other uses on its own"
+      case .requiredShortcut:
+        return "that shortcut is required and cannot be cleared"
       }
     }
 

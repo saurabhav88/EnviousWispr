@@ -687,6 +687,44 @@ import Testing
     #expect(step.llmModel == LLMProvider.egOneModelName)
   }
 
+  @Test(
+    "polishIntent freezes skipPolish bypass across start, toggle, and meeting wait while preserving configured control and stop toggle",
+    arguments: [(true, false, false), (true, true, false), (true, false, true), (true, true, true), (false, false, false), (false, true, false)]
+  )
+  func polishIntentAcrossStartToggleAndMeetingWait(_ scenario: (skipPolish: Bool, useToggle: Bool, afterMeetingWait: Bool)) async throws {
+    var recovery: [(model: LocalPolishModelID, wire: String)] = []
+    let fx = Self.makeFixture(onRecoveryModel: { recovery.append(($0, $1)) })
+    fx.settings.llmProvider = .claude
+    fx.settings.llmModel = "claude-haiku-4-5"
+    fx.settings.dictationTranslationTarget = .german
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    let intent: DictationPolishIntent = scenario.skipPolish ? .skipPolish : .configured
+    let invoke: @MainActor () async -> Void = {
+      if scenario.useToggle { await fx.starter.toggle(source: .toggleHotkey, polishIntent: intent) }
+      else { _ = await fx.starter.start(polishIntent: intent) }
+    }
+    if scenario.afterMeetingWait {
+      let parked = try #require(await Self.parkPress(fx, invoke))
+      #expect(fx.engineLease.release(parked.meeting))
+      await parked.task.value
+    } else {
+      await invoke()
+    }
+    let config = try #require(fx.kernelDriver.currentSessionConfig)
+    let expectedModel: LocalPolishModelID = scenario.skipPolish ? .singleModel(for: .none) : .singleModel(for: .claude)
+    let expectedWire = scenario.skipPolish ? "" : "claude-haiku-4-5"
+    #expect(config.llmProvider == expectedModel.provider && config.polishModelID == expectedModel)
+    #expect(config.llmModel == expectedWire && config.polishIntent == intent)
+    #expect(config.translationTarget == (scenario.skipPolish ? nil : .german))
+    #expect(recovery.count == 1 && recovery.first?.model == expectedModel && recovery.first?.wire == expectedWire)
+    #expect(fx.settings.llmProvider == .claude && fx.settings.llmModel == "claude-haiku-4-5" && fx.settings.dictationTranslationTarget == .german)
+    if !scenario.skipPolish {
+      await fx.starter.toggle(source: .toggleHotkey, polishIntent: .skipPolish)
+      #expect(recovery.count == 1 && fx.kernelDriver.llmPolish.llmProvider == .claude)
+    }
+  }
+
   @Test func lastUserStopAccessIsThreadedFromFinalizer() async {
     // Starter holds a snapshot of Finalizer's lastUserStopAccess closure.
     // After Finalizer marks a timestamp via cancel/userStop, Starter's

@@ -25,6 +25,7 @@
       case languageSet = "language.set"
       case channelSet = "channel.set"
       case shortcutSet = "shortcut.set"
+      case shortcutClear = "shortcut.clear"
       case keysSet = "keys.set"
       case keysClear = "keys.clear"
       case status
@@ -267,6 +268,8 @@
         return setChannel(args)
       case .shortcutSet:
         return setShortcut(args)
+      case .shortcutClear:
+        return clearShortcut(args)
       case .keysSet:
         return await setKey(args)
       case .keysClear:
@@ -481,9 +484,9 @@
     }
 
     /// `{role, keyCode, modifiers}`: a Keybinds row's whole shortcut. `role` is a
-    /// `ShortcutRole` raw value (`record`, `cancel`, `quickAdd`, `pasteLast`, `copyLast`;
-    /// recording is stored as the `toggle` pair); `modifiers` is the `NSEvent.ModifierFlags`
-    /// raw value. The reply reads both stored halves back, so it shows what was saved.
+    /// `ShortcutRole` raw value (`record`, `cancel`, `recordUnpolished`, `quickAdd`, `pasteLast`,
+    /// `copyLast`); `modifiers` is the `NSEvent.ModifierFlags` raw value. The reply reads back
+    /// the stored binding, so it shows what was saved.
     private func setShortcut(_ args: [String: Any]) -> Result {
       guard Set(args.keys) == ["role", "keyCode", "modifiers"],
         let role = (args["role"] as? String).flatMap(ShortcutRole.init(rawValue:)),
@@ -494,17 +497,43 @@
       else {
         return .failure(
           .badArgs,
-          "shortcut.set takes role (record, cancel, quickAdd, pasteLast or copyLast), keyCode "
-            + "(0 to 127 for checked writes) and modifiers (a modifier-flags integer)")
+          "shortcut.set takes role (record, cancel, recordUnpolished, quickAdd, pasteLast or copyLast), "
+            + "keyCode (0 to 127 for checked writes) and modifiers (a modifier-flags integer)")
       }
       switch DevControlSettings.setShortcut(role, keyCode: keyCode, modifiers: modifiers, to: settings)
       {
       case .written:
+        guard
+          case .keyboard(let savedCode, let savedModifiers) = ShortcutSettings.binding(
+            for: role, in: settings)
+        else {
+          return .ok(["role": role.rawValue, "binding": NSNull()])
+        }
         return .ok([
           "role": role.rawValue,
-          "keyCode": Int(settings[keyPath: ShortcutSettings.keyCodeField(for: role)]),
-          "modifiers": settings[keyPath: ShortcutSettings.modifiersField(for: role)].rawValue,
+          "keyCode": Int(savedCode),
+          "modifiers": savedModifiers.rawValue,
         ])
+      case .refused(let code, let message):
+        return .error(
+          code: ErrorCode(rawValue: code)?.rawValue ?? ErrorCode.badValue.rawValue, message: message
+        )
+      }
+    }
+
+    /// `{role}`: clears an optional Keybinds shortcut back to `.unbound`.
+    private func clearShortcut(_ args: [String: Any]) -> Result {
+      guard Set(args.keys) == ["role"],
+        let role = (args["role"] as? String).flatMap(ShortcutRole.init(rawValue:))
+      else {
+        return .failure(
+          .badArgs,
+          "shortcut.clear takes role (record, cancel, recordUnpolished, quickAdd, pasteLast or copyLast) only"
+        )
+      }
+      switch DevControlSettings.clearShortcut(role, in: settings) {
+      case .written:
+        return .ok(["role": role.rawValue, "binding": NSNull()])
       case .refused(let code, let message):
         return .error(
           code: ErrorCode(rawValue: code)?.rawValue ?? ErrorCode.badValue.rawValue, message: message

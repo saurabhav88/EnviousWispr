@@ -141,6 +141,9 @@ struct KernelTerminalTelemetrySnapshot: Sendable {
   /// in a way `deliveryDisposition`'s is not, because "no conditioning happened"
   /// is exactly what a nil means.
   var vadConditioning: KernelVADConditioningTelemetry?
+
+  /// #5109: `configured` / `skip_polish` frozen on the minted take; nil when unknown.
+  var polishIntent: DictationPolishIntent? = nil
 }
 
 /// Whether a terminal row describes a delivered dictation or a held recovery

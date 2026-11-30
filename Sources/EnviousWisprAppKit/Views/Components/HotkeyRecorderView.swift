@@ -318,10 +318,10 @@ enum HotkeyCapture {
   /// that flag would require the user to hold Globe while pressing Globe and the
   /// shortcut could never fire. Only a `.flagsChanged` event for a modifier-only
   /// key is a standalone modifier here; every other event is a chord.
-  /// `ShortcutSettings.normalized` turns each into what is stored, and the dev
+  /// `ShortcutBinding.normalized` turns each into what is stored, and the dev
   /// control door asks it the same question.
   static func binding(for event: NSEvent) -> (keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
-    ShortcutSettings.normalized(
+    ShortcutBinding.normalized(
       keyCode: event.keyCode, modifiers: event.modifierFlags,
       standaloneModifier: event.type == .flagsChanged
         && ModifierKeyCodes.isModifierOnly(event.keyCode))
@@ -404,11 +404,9 @@ struct HotkeyRecorderView: View {
     var fieldWidth: CGFloat { 300 }
   }
 
-  @Binding var keyCode: UInt16
-  @Binding var modifiers: NSEvent.ModifierFlags
+  @Binding var binding: ShortcutBinding
 
-  let defaultKeyCode: UInt16
-  let defaultModifiers: NSEvent.ModifierFlags
+  let defaultBinding: ShortcutBinding
   let label: String
   var colors: HotkeyRecorderColors = .system
   var style: Style = .compact
@@ -417,7 +415,7 @@ struct HotkeyRecorderView: View {
   /// separate completion handlers, so the decision cannot live in this view; it
   /// belongs to `SettingsManager.claimGlobeKeyGuidancePresentation`.
   var onBindingAccepted: (UInt16, NSEvent.ModifierFlags) -> Void = { _, _ in }
-  /// #3106: asked BEFORE either half of a binding is written, for a capture and for Reset alike.
+  /// #3106: asked BEFORE a binding is written, for a capture and for Reset alike.
   /// Required, not defaulted, so no recorder can be placed without deciding what it refuses: the
   /// recorder used to write both halves first and tell the owner afterwards, so an owner could only
   /// object to a binding that was already saved and already registering.
@@ -437,7 +435,56 @@ struct HotkeyRecorderView: View {
   @State private var refusal: ShortcutRefusal?
 
   private var isDefault: Bool {
-    keyCode == defaultKeyCode && modifiers == defaultModifiers
+    binding == defaultBinding
+  }
+
+  /// True when an optional keybind (default `.unbound`) is currently assigned and not actively
+  /// capturing new keys, so Clear is offered.
+  static func showsClearAction(
+    defaultBinding: ShortcutBinding, binding: ShortcutBinding, isRecording: Bool
+  ) -> Bool {
+    !isRecording && !defaultBinding.isBound && binding.isBound
+  }
+
+  /// True when an optional keybind (default `.unbound`) is currently assigned and offers Clear.
+  var showsClearAction: Bool {
+    Self.showsClearAction(
+      defaultBinding: defaultBinding, binding: binding, isRecording: isRecording)
+  }
+
+  var formattedBinding: String {
+    switch binding {
+    case .keyboard(let keyCode, let modifiers):
+      return KeySymbols.format(keyCode: keyCode, modifiers: modifiers)
+    case .unbound:
+      return String(
+        localized: "Not set",
+        comment: "Keybind field: shown when an optional keybind has no shortcut assigned.")
+    }
+  }
+
+  var spokenBinding: String {
+    switch binding {
+    case .keyboard(let keyCode, let modifiers):
+      return KeySymbols.accessibilityDescription(keyCode: keyCode, modifiers: modifiers)
+    case .unbound:
+      return String(
+        localized: "Not set",
+        comment: "Keybind field: shown when an optional keybind has no shortcut assigned.")
+    }
+  }
+
+  var chipTitle: String {
+    binding.isBound
+      ? String(
+        localized: "Change",
+        comment:
+          "Keybind field: the chip inside the field; clicking the field changes the keys.")
+      : String(
+        localized: "Set",
+        comment:
+          "Keybind field: the chip inside an unset optional field; clicking the field assigns keys."
+      )
   }
 
   var body: some View {
@@ -470,7 +517,7 @@ struct HotkeyRecorderView: View {
           )
           .foregroundStyle(colors.placeholder)
         } else {
-          Text(KeySymbols.format(keyCode: keyCode, modifiers: modifiers))
+          Text(formattedBinding)
             .foregroundStyle(colors.fieldText)
         }
       }
@@ -529,17 +576,32 @@ struct HotkeyRecorderView: View {
           .accessibilityLabel(Self.spokenRefusal(for: refusal))
       }
 
-      if !isDefault {
-        Button(action: resetToDefault) {
-          Text(SettingsItemCopy.Keybinds.resetToDefault)
+      if !isRecording, !isDefault {
+        if showsClearAction {
+          Button(action: resetToDefault) {
+            Text(
+              "Clear keybind",
+              comment: "Keybind field: clears an optional keybind back to Not set.")
+          }
+          .buttonStyle(.plain)
+          .font(.stHelper)
+          .foregroundStyle(.stAccent)
+          .accessibilityLabel(
+            Text(
+              "Clear keybind",
+              comment: "Keybind field: clears an optional keybind back to Not set."))
+        } else {
+          Button(action: resetToDefault) {
+            Text(SettingsItemCopy.Keybinds.resetToDefault)
+          }
+          .buttonStyle(.plain)
+          .font(.stHelper)
+          .foregroundStyle(.stAccent)
+          .accessibilityLabel(
+            Text(
+              "Reset keybind to default",
+              comment: "Keybind field, VoiceOver: puts this keybind back to its original keys."))
         }
-        .buttonStyle(.plain)
-        .font(.stHelper)
-        .foregroundStyle(.stAccent)
-        .accessibilityLabel(
-          Text(
-            "Reset keybind to default",
-            comment: "Keybind field, VoiceOver: puts this keybind back to its original keys."))
       }
     }
   }
@@ -549,14 +611,16 @@ struct HotkeyRecorderView: View {
       Text(
         isRecording
           ? String(localized: "Press keys...", comment: "Keybind field: waiting for keys.")
-          : KeySymbols.format(keyCode: keyCode, modifiers: modifiers)
+          : formattedBinding
       )
       .font(.system(size: 15, weight: .semibold))
-      .foregroundStyle(isRecording ? Color.stAccent : Color.stTextPrimary)
+      .foregroundStyle(
+        isRecording
+          ? Color.stAccent : (binding.isBound ? Color.stTextPrimary : Color.stTextTertiary))
       Spacer(minLength: 8)
       if !isRecording {
         // Paint only: the whole field is the target, and VoiceOver hears the field.
-        Text("Change", comment: "Keybind field: the chip inside the field; clicking the field changes the keys.")
+        Text(chipTitle)
           .font(.stHelper.weight(.medium))
           .foregroundStyle(.stAccent)
           .padding(.horizontal, 8)
@@ -613,8 +677,7 @@ struct HotkeyRecorderView: View {
       label: label,
       // Spoken projection, not the visible one (#1987): the visible label leads
       // with an emoji for the Globe key. Visible text is unchanged.
-      valueDescription: KeySymbols.accessibilityDescription(
-        keyCode: keyCode, modifiers: modifiers),
+      valueDescription: spokenBinding,
       cornerRadius: style.fieldRadius,
       onKeyEvent: handleKeyEvent,
       onToggle: toggleRecording
@@ -681,8 +744,7 @@ struct HotkeyRecorderView: View {
     if let refused = ShortcutSettings.commit(
       .keyboard(keyCode: accepted.keyCode, modifiers: accepted.modifiers),
       validate: validate,
-      writeKeyCode: { keyCode = $0 },
-      writeModifiers: { modifiers = $0 })
+      write: { binding = $0 })
     {
       return refused
     }
@@ -695,14 +757,23 @@ struct HotkeyRecorderView: View {
   @discardableResult
   func applyDefault() -> ShortcutRefusal? {
     ShortcutSettings.commit(
-      .keyboard(keyCode: defaultKeyCode, modifiers: defaultModifiers),
+      defaultBinding,
       validate: validate,
-      writeKeyCode: { keyCode = $0 },
-      writeModifiers: { modifiers = $0 })
+      write: { binding = $0 })
   }
 
   private func resetToDefault() {
-    refusal = applyDefault()
+    let wasClearing = !defaultBinding.isBound && binding.isBound
+    if isRecording {
+      stopRecording()
+    }
+    let refused = applyDefault()
+    refusal = refused
+    if refused == nil, wasClearing {
+      // Return keyboard and VoiceOver focus to the field as the Clear button disappears.
+      keyboardFocus?.wrappedValue = true
+      accessibilityFocus?.wrappedValue = true
+    }
   }
 
   /// The sentence under the field, naming the other keybind (#3142).
@@ -721,6 +792,11 @@ struct HotkeyRecorderView: View {
       return alreadyUsed(by: role)
     case .modifierConflict(let role):
       return clashes(with: role)
+    case .requiredShortcut:
+      return String(
+        localized: "This keybind is required and cannot be cleared.",
+        comment:
+          "Keybind field: a required shortcut cannot be cleared, so it was kept as-is.")
     }
   }
 
@@ -746,6 +822,12 @@ struct HotkeyRecorderView: View {
         localized: "Already used by the cancel keybind. Choose another.",
         comment:
           "Keybind field: the keys chosen already belong to another keybind, so they were not saved."
+      )
+    case .recordUnpolished:
+      return String(
+        localized: "Already used by Record without AI Polish. Choose another.",
+        comment:
+          "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Record without AI Polish is the name of a keybind."
       )
     case .quickAdd:
       return String(
@@ -781,6 +863,13 @@ struct HotkeyRecorderView: View {
         localized: "Clashes with the cancel keybind: one needs a key the other uses on its own.",
         comment:
           "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved."
+      )
+    case .recordUnpolished:
+      return String(
+        localized:
+          "Clashes with Record without AI Polish: one needs a key the other uses on its own.",
+        comment:
+          "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Record without AI Polish is the name of a keybind."
       )
     case .quickAdd:
       return String(

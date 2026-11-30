@@ -34,7 +34,7 @@ struct KeyboardListenerRecoveryTests {
         effects: effects,
         telemetry: HotkeyTelemetrySink(
           registrationFailed: { _, _, _, _, _ in },
-          pressed: { trigger, mode, shape, identity, action, _ in
+          pressed: { trigger, mode, shape, identity, action, _, _ in
             box.rig?.pressed.append([trigger, mode, shape, identity, action])
           },
           listenerHealth: { report in box.rig?.health.append(report) }),
@@ -116,7 +116,7 @@ struct KeyboardListenerRecoveryTests {
     var starts = 0
     var stops = 0
     let stopped = HotkeyGlobeKeyTests.CallbackWaiter()
-    rig.service.onStartRecording = {
+    rig.service.onStartRecording = { _ in
       starts += 1
       return .recording("s\(starts)")
     }
@@ -172,7 +172,7 @@ struct KeyboardListenerRecoveryTests {
     rig.service.toggleModifiers = []
     var stops = 0
     let stopped = HotkeyGlobeKeyTests.CallbackWaiter()
-    rig.service.onStartRecording = { .recording("s") }
+    rig.service.onStartRecording = { _ in .recording("s") }
     rig.service.onStopRecording = {
       stops += 1
       stopped.note()
@@ -208,7 +208,7 @@ struct KeyboardListenerRecoveryTests {
     rig.service.toggleKeyCode = ModifierKeyCodes.rightOption
     rig.service.toggleModifiers = []
     var stops = 0
-    rig.service.onStartRecording = { .recording("s") }
+    rig.service.onStartRecording = { _ in .recording("s") }
     rig.service.onStopRecording = { stops += 1 }
     rig.service.start()
     defer { rig.service.stop() }
@@ -424,7 +424,7 @@ struct KeyboardListenerRecoveryTests {
     var logged: [SecureInputObservation] = []
     rig.service.onSecureInputLoggedForTesting = { logged.append($0) }
     var actions = 0
-    rig.service.onStartRecording = {
+    rig.service.onStartRecording = { _ in
       actions += 1
       return .recording("s")
     }
@@ -453,11 +453,11 @@ struct KeyboardListenerRecoveryTests {
       rig.service.recordingMode = mode
       rig.service.toggleKeyCode = ModifierKeyCodes.rightOption
       rig.service.toggleModifiers = []
-      rig.service.onStartRecording = { [unowned self] in
+      rig.service.onStartRecording = { [unowned self] _ in
         starts += 1
         return .recording("s\(starts)")
       }
-      rig.service.onToggleRecording = {}
+      rig.service.onToggleRecording = { _ in }
       rig.service.onStopRecording = {}
       rig.service.onSecureInputPausedKeyFeatures = { [unowned self] in
         notices.append($0)
@@ -571,7 +571,7 @@ struct KeyboardListenerRecoveryTests {
     await secureInput(n.rig.effects.keyboardListenerSink, enabled: true, pid: nil)
     let clock = n.rig.clock
     var slow = true
-    n.rig.service.onStartRecording = { [unowned n] in
+    n.rig.service.onStartRecording = { [unowned n] _ in
       n.starts += 1
       if slow { clock.now += 2 }  // the start took two seconds
       return .recording("s\(n.starts)")
@@ -634,7 +634,7 @@ struct KeyboardListenerRecoveryTests {
     var gate: CheckedContinuation<Void, Never>?
     let entered = HotkeyGlobeKeyTests.CallbackWaiter()
     var calls = 0
-    n.rig.service.onStartRecording = {
+    n.rig.service.onStartRecording = { _ in
       calls += 1
       if calls == 1 {
         entered.note()

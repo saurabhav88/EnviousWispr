@@ -34,6 +34,7 @@ import Testing
       /// #3534 — `rescued` / `on_time` on a lock intent, `after_stop_timer` on a press that lost
       /// to the lone-tap stop, nil elsewhere.
       var windowTiming: String? = nil
+      var recordRole: String? = nil
     }
     struct Registration: Equatable {
       let mechanism: String
@@ -50,11 +51,11 @@ import Testing
           self?.registrations.append(
             Registration(mechanism: mechanism, hotkeyKind: kind, osStatus: status, keyShape: shape))
         },
-        pressed: { [weak self] ts, im, ks, ki, pa, wt in
+        pressed: { [weak self] ts, im, ks, ki, pa, wt, rr in
           self?.presses.append(
             Press(
               triggerSource: ts, inputMode: im, keyShape: ks, keyIdentity: ki, pressAction: pa,
-              windowTiming: wt))
+              windowTiming: wt, recordRole: rr))
         })
     }
   }
@@ -82,7 +83,7 @@ import Testing
       spy.presses == [
         .init(
           triggerSource: "ptt_hotkey", inputMode: "pushToTalk", keyShape: "chord",
-          keyIdentity: "chord", pressAction: "start")
+          keyIdentity: "chord", pressAction: "start", recordRole: "record")
       ])
   }
 
@@ -95,7 +96,7 @@ import Testing
       spy.presses == [
         .init(
           triggerSource: "toggle_hotkey", inputMode: "toggle", keyShape: "chord",
-          keyIdentity: "chord", pressAction: "toggle")
+          keyIdentity: "chord", pressAction: "toggle", recordRole: "record")
       ])
   }
 
@@ -189,8 +190,10 @@ import Testing
     let clock = HotkeyTestClock(100)
     let sink = HotkeyTelemetrySink(
       registrationFailed: { _, _, _, _, _ in },
-      pressed: { _, _, _, _, action, _ in
-        if action == "ignored_cooldown" { box.heldAtEmit.append(box.service?.isModifierHeld ?? false) }
+      pressed: { _, _, _, _, action, _, _ in
+        if action == "ignored_cooldown" {
+          box.heldAtEmit.append(box.service?.isModifierHeld ?? false)
+        }
       })
     let service = HotkeyService(
       effects: RecordingDesktopHotkeyEffects(), telemetry: sink, uptime: clock.uptime)
@@ -498,7 +501,9 @@ import Testing
 
       let expected = CapturedTelemetryEvent(
         name: "hotkey.registration",
-        stringProps: ["mechanism": "event_tap", "hotkey_kind": "toggle", "key_shape": "modifier_only"])
+        stringProps: [
+          "mechanism": "event_tap", "hotkey_kind": "toggle", "key_shape": "modifier_only",
+        ])
       #expect(control.events == [expected])
       #expect(awaiting.events == [expected])
       let event = try #require(awaiting.events.first)
@@ -523,6 +528,43 @@ import Testing
       #expect(sent.message == "Keyboard listener waiting for Accessibility")
       #expect(sent.level == .info)
       #expect(sent.data as? [String: String] == expectedData)
+    }
+
+    @Test(
+      "recordUnpolished emits record_role=record_unpolished with acting key identity; non-record shortcuts omit it"
+    )
+    func recordRoleOnUnpolishedAndWirePayload() throws {
+      let spy = Spy()
+      let effects = RecordingDesktopHotkeyEffects()
+      let service = HotkeyService(effects: effects, telemetry: spy.sink)
+      service.recordingMode = .pushToTalk
+      service.toggleKeyCode = ModifierKeyCodes.rightOption
+      service.recordUnpolishedBinding = .keyboard(keyCode: 97, modifiers: [.control, .shift])
+      service.start()
+      let unpolishedID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
+      service.handleCarbonHotkey(id: unpolishedID, isRelease: false)
+      #expect(spy.presses.last?.triggerSource == "ptt_hotkey")
+      #expect(spy.presses.last?.recordRole == "record_unpolished")
+      #expect(spy.presses.last?.keyShape == "chord")
+      #expect(spy.presses.last?.keyIdentity == "chord")
+
+      // Non-record shortcuts omit record_role.
+      for id: UInt32 in [3, 4, 5, 6] {
+        service.handleCarbonHotkey(id: id, isRelease: false)
+        #expect(spy.presses.last?.recordRole == nil, "Carbon id \(id) must omit record_role")
+      }
+
+      // Wire payload carries record_role when provided.
+      let box = EventBox()
+      let previousHook = TelemetryService.shared.testEventHook
+      TelemetryService.shared.testEventHook = { event in
+        if event.name == "hotkey.pressed" { box.set(event) }
+      }
+      defer { TelemetryService.shared.testEventHook = previousHook }
+      TelemetryService.shared.hotkeyPressed(
+        triggerSource: "ptt_hotkey", inputMode: "pushToTalk", keyShape: "modifier_only",
+        keyIdentity: "right_command", pressAction: "start", recordRole: "record_unpolished")
+      #expect(box.value?.stringProps["record_role"] == "record_unpolished")
     }
   #endif
 

@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 340,
-    "searchable" : 311,
-    "vocabularyBlocks" : 9952
+    "nodes" : 341,
+    "searchable" : 312,
+    "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "f8647c53ea5780a5b419ac2aba387a4f47094027083372230f9c604c066ac6fc",
+    "mapSHA256" : "e77c5f7946caa4085cba2a7c82bcf7cb03c8204ffe160d277b2219d597ae60b8",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "ca495f0dc771bc39aaacb790d7ba35e107ea61d2c3f4b8683389c13bd2916aed"
+    "vocabularySHA256" : "0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84"
   },
   "interfaceLanguages" : [
     "en",
@@ -35661,6 +35661,346 @@
             "听写快捷键",
             "录音快捷键",
             "录音热键"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.keybinds",
+        "section.keybindsRecording"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Optional. Überspringt die KI-Nachbearbeitung für ein einzelnes Diktat.",
+        "en" : "Optional. Skips AI Polish for one dictation.",
+        "es" : "Opcional. Omite el Pulido con IA en un solo dictado.",
+        "fr" : "Facultatif. Ignore la Retouche IA pour une seule dictée.",
+        "key" : "Optional. Skips AI Polish for one dictation.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "keybinds"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "recordUnpolishedKeybind",
+      "kind" : "setting",
+      "parent" : "section.keybindsRecording",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "recordUnpolishedKeybind",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Ohne KI-Nachbearbeitung aufnehmen",
+        "en" : "Record without AI Polish",
+        "es" : "Grabar sin Pulido con IA",
+        "fr" : "Enregistrer sans Retouche IA",
+        "key" : "Record without AI Polish",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "اختصار للإملاء دون أن يعدّل الذكاء الاصطناعي النص"
+          ],
+          "title" : "التسجيل دون تحسين النص بالذكاء الاصطناعي",
+          "words" : [
+            "إملاء دون تنقيح بالذكاء الاصطناعي"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "клавишна комбинация за диктовка без ИИ да променя текста"
+          ],
+          "title" : "Запис без редакция от ИИ",
+          "words" : [
+            "диктовка без корекции от ИИ"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "klávesová zkratka pro diktování, aniž by AI upravovala text"
+          ],
+          "title" : "Nahrávat bez úprav textu pomocí AI",
+          "words" : [
+            "diktování bez korekcí AI"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "genvej til at diktere uden at AI retter teksten"
+          ],
+          "title" : "Optag uden AI-efterbehandling",
+          "words" : [
+            "diktering uden AI-rettelser"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Tastenkürzel zum Diktieren ohne KI-Korrektur",
+            "KI-Nachbearbeitung nur für diese Aufnahme überspringen"
+          ],
+          "words" : [
+            "Rohes Diktat",
+            "Tastenkürzel ohne Überarbeitung"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "συντόμευση για υπαγόρευση χωρίς να αλλάζει το κείμενο η τεχνητή νοημοσύνη"
+          ],
+          "title" : "Εγγραφή χωρίς επεξεργασία κειμένου από AI",
+          "words" : [
+            "υπαγόρευση χωρίς διορθώσεις από AI"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "keyboard shortcut for dictation with no AI Polish",
+            "dictate with a shortcut that skips AI editing and translation"
+          ],
+          "words" : [
+            "raw dictation",
+            "unpolished keybind"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "atajo para dictar sin que la IA edite el texto",
+            "omitir el Pulido con IA solo en esta grabación"
+          ],
+          "words" : [
+            "dictado sin editar",
+            "atajo sin retoques"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "kiirklahv dikteerimiseks nii, et tehisaru teksti ei muudaks"
+          ],
+          "title" : "Salvesta ilma teksti tehisaruga viimistlemata",
+          "words" : [
+            "dikteerimine ilma AI-parandusteta"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "pikanäppäin saneluun ilman tekoälyn tekemiä muutoksia"
+          ],
+          "title" : "Tallenna ilman tekoälyn viimeistelyä",
+          "words" : [
+            "sanelu ilman tekoälykorjauksia"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "raccourci pour dicter sans que l’IA retouche votre texte",
+            "ignorer la Retouche IA pour cet enregistrement uniquement"
+          ],
+          "words" : [
+            "dictée brute",
+            "dictée sans correction"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "ऐसा डिक्टेशन शॉर्टकट जिससे एआई टेक्स्ट न बदले"
+          ],
+          "title" : "एआई की एडिटिंग के बिना रिकॉर्ड करें",
+          "words" : [
+            "बिना एआई सुधार के डिक्टेशन"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "tipkovni prečac za diktiranje bez toga da AI mijenja tekst"
+          ],
+          "title" : "Snimi bez uređivanja teksta umjetnom inteligencijom",
+          "words" : [
+            "diktiranje bez AI korekcija"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "billentyűparancs a diktáláshoz, hogy az MI ne írja át a szöveget"
+          ],
+          "title" : "Felvétel MI-s szövegjavítás nélkül",
+          "words" : [
+            "diktálás AI-javítás nélkül"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "scorciatoia per dettare senza che l’IA modifichi il testo"
+          ],
+          "title" : "Registra senza revisione del testo con l’IA",
+          "words" : [
+            "dettatura senza correzioni dell’IA"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "AIで文章を修正せずに音声入力するショートカット",
+            "この録音だけAIによる文章の整形をスキップ"
+          ],
+          "title" : "AIで文章を整えずに録音",
+          "words" : [
+            "AI補正なしの音声入力"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "AI가 텍스트를 수정하지 않는 받아쓰기 단축키",
+            "이번 녹음에서만 AI 다듬기 건너뛰기"
+          ],
+          "title" : "AI 다듬기 없이 녹음",
+          "words" : [
+            "AI 교정 없는 받아쓰기"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "spartusis klavišas diktavimui be DI redagavimo"
+          ],
+          "title" : "Įrašyti be DI redagavimo",
+          "words" : [
+            "diktavimas be DI pataisymų"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "īsinājumtaustiņš diktēšanai, lai MI nelabotu tekstu"
+          ],
+          "title" : "Ierakstīt bez MI teksta uzlabošanas",
+          "words" : [
+            "diktēšana bez MI labojumiem"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "shortcut biex tiddetta mingħajr ma l-AI tbiddel it-test"
+          ],
+          "title" : "Irrekordja mingħajr ma l-AI tirranġa t-test",
+          "words" : [
+            "dettatura bla korrezzjoni mill-AI"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "sneltoets om te dicteren zonder dat AI de tekst aanpast"
+          ],
+          "title" : "Opnemen zonder AI-tekstbewerking",
+          "words" : [
+            "dicteren zonder AI-correctie"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "skrót klawiszowy do dyktowania, żeby AI nie zmieniała tekstu"
+          ],
+          "title" : "Nagrywanie bez edycji tekstu przez AI",
+          "words" : [
+            "dyktowanie bez poprawek AI"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "atalho para ditar sem que a IA altere o texto",
+            "ignorar a revisão por IA só nesta gravação"
+          ],
+          "title" : "Gravar sem revisão do texto por IA",
+          "words" : [
+            "ditado sem correção por IA"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "scurtătură de tastatură pentru a dicta fără ca IA să modifice textul"
+          ],
+          "title" : "Înregistrează fără editarea textului cu IA",
+          "words" : [
+            "dictare fără corecturi de la AI"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "горячая клавиша для диктовки, чтобы ИИ не менял текст"
+          ],
+          "title" : "Запись без правок ИИ",
+          "words" : [
+            "диктовка без правок нейросети"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "klávesová skratka na diktovanie bez toho, aby AI menila text"
+          ],
+          "title" : "Nahrávať bez úprav textu pomocou AI",
+          "words" : [
+            "diktovanie bez opráv od AI"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "bližnjica za narekovanje, pri katerem umetna inteligenca ne spreminja besedila"
+          ],
+          "title" : "Snemanje brez urejanja besedila z umetno inteligenco",
+          "words" : [
+            "narekovanje brez popravkov z AI"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "kortkommando för att diktera utan att AI ändrar texten"
+          ],
+          "title" : "Spela in utan AI-redigering av texten",
+          "words" : [
+            "diktering utan AI-korrigering"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "yapay zekâ metni değiştirmeden dikte etmek için klavye kısayolu"
+          ],
+          "title" : "Yapay zekâ metni düzenlemeden kaydet",
+          "words" : [
+            "yapay zekâ düzeltmesi olmadan dikte"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "гаряча клавіша для диктування, щоб ШІ не змінював текст"
+          ],
+          "title" : "Запис без редагування тексту за допомогою ШІ",
+          "words" : [
+            "диктування без виправлень ШІ"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "phím tắt để nhập bằng giọng nói mà AI không sửa văn bản"
+          ],
+          "title" : "Ghi âm không dùng AI chỉnh văn bản",
+          "words" : [
+            "nhập giọng nói không qua AI chỉnh sửa"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "跳过 AI 润色的听写快捷键",
+            "只在这次录音中跳过 AI 润色"
+          ],
+          "title" : "录音时不使用 AI 润色",
+          "words" : [
+            "不经 AI 修改的语音输入"
           ]
         }
       }

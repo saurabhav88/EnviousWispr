@@ -90178,6 +90178,278 @@
           }
         }
       }
+    },
+    "This keybind is required and cannot be cleared." : {
+      "comment" : "Keybind field: a required shortcut cannot be cleared, so it was kept as-is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Tastenkürzel ist erforderlich und kann nicht entfernt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este atajo es obligatorio y no se puede quitar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce raccourci est obligatoire et ne peut pas être supprimé."
+          }
+        }
+      }
+    },
+    "Already used by Record without AI Polish. Choose another." : {
+      "comment" : "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Record without AI Polish is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits für „Ohne KI-Nachbearbeitung aufnehmen“ verwendet. Wähle ein anderes Tastenkürzel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya lo usa “Grabar sin Pulido con IA”. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà utilisé par « Enregistrer sans Retouche IA ». Choisissez-en un autre."
+          }
+        }
+      }
+    },
+    "Clashes with Record without AI Polish: one needs a key the other uses on its own." : {
+      "comment" : "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Record without AI Polish is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konflikt mit „Ohne KI-Nachbearbeitung aufnehmen“: Ein Tastenkürzel benötigt eine Taste, die das andere allein verwendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entra en conflicto con “Grabar sin Pulido con IA”: uno de los atajos usa por separado una tecla que el otro necesita."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit avec « Enregistrer sans Retouche IA » : l’un nécessite une touche que l’autre utilise seul."
+          }
+        }
+      }
+    },
+    "Record without AI Polish keybind" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel für „Ohne KI-Nachbearbeitung aufnehmen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo para “Grabar sin Pulido con IA”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci pour « Enregistrer sans Retouche IA »"
+          }
+        }
+      }
+    },
+    "Not active: Record without AI Polish (%@) uses these keys. Choose another." : {
+      "comment" : "Keybinds settings: a conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht aktiv: „Ohne KI-Nachbearbeitung aufnehmen“ (%@) verwendet diese Tasten. Wähle andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está activo: “Grabar sin Pulido con IA” (%@) usa estas teclas. Elige otras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inactif : « Enregistrer sans Retouche IA » (%@) utilise ces touches. Choisissez-en d’autres."
+          }
+        }
+      }
+    },
+    "Record without AI Polish (%@) isn't working. macOS says this key combination is already taken. Choose another." : {
+      "comment" : "Keybinds settings: an external conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tastenkürzel für „Ohne KI-Nachbearbeitung aufnehmen“ (%@) funktioniert nicht. macOS meldet, dass diese Tastenkombination bereits vergeben ist. Wähle eine andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El atajo para “Grabar sin Pulido con IA” (%@) no funciona. macOS indica que esta combinación de teclas ya está en uso. Elige otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le raccourci pour « Enregistrer sans Retouche IA » (%@) ne fonctionne pas. macOS indique que cette combinaison de touches est déjà utilisée. Choisissez-en une autre."
+          }
+        }
+      }
+    },
+    "Record without AI Polish" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne KI-Nachbearbeitung aufnehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar sin Pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer sans Retouche IA"
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "comment" : "Keybind field: shown when an optional keybind has no shortcut assigned.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht festgelegt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin asignar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non défini"
+          }
+        }
+      }
+    },
+    "Set" : {
+      "comment" : "Keybind field: the chip inside an unset optional field; clicking the field assigns keys.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festlegen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir"
+          }
+        }
+      }
+    },
+    "Clear keybind" : {
+      "comment" : "Keybind field: clears an optional keybind back to Not set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar atajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le raccourci"
+          }
+        }
+      }
+    },
+    "Optional. Skips AI Polish for one dictation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. Überspringt die KI-Nachbearbeitung für ein einzelnes Diktat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Omite el Pulido con IA en un solo dictado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif. Ignore la Retouche IA pour une seule dictée."
+          }
+        }
+      }
+    },
+    "Starts and stops dictation using your Recording mode above, skipping AI Polish and AI translation for that take. Filler removal, custom words, and formatting still run. Leave unset if you do not need a second keybind." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet und stoppt das Diktat mit deinem oben gewählten Aufnahmemodus. Für dieses Diktat entfallen KI-Nachbearbeitung und KI-Übersetzung. Füllwörter werden weiterhin entfernt, eigene Wörter berücksichtigt und der Text formatiert. Lass die Einstellung leer, wenn du kein zweites Tastenkürzel brauchst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia y detiene el dictado con el Modo de grabación que elegiste arriba. Omite el Pulido con IA y la traducción con IA en ese dictado. Se siguen eliminando las muletillas, aplicando tus palabras personalizadas y dando formato al texto. Déjalo sin asignar si no necesitas un segundo atajo de teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance et arrête la dictée selon votre Mode d’enregistrement défini ci-dessus. La Retouche IA et la traduction par IA sont ignorées pour cette dictée. Les mots de remplissage sont toujours supprimés, vos mots personnalisés sont pris en compte et le texte est mis en forme. Si vous n’avez pas besoin d’un deuxième raccourci clavier, n’en attribuez pas ici."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

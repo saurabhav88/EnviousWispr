@@ -70,6 +70,8 @@ public final class SettingsManager {
     case hasCompletedOnboarding  // Legacy — kept for backward-compat writes only
     case cancelKeyCode
     case cancelModifiers
+    /// #5109: optional second recording keybind that skips AI Polish for one take.
+    case recordUnpolishedBinding
     case quickAddKeyCode
     case quickAddModifiers
     case pasteLastKeyCode
@@ -179,7 +181,8 @@ public final class SettingsManager {
     "autoCopyToClipboard", "meetingCaptureCallSound", "meetingCallSoundExplained", "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute", "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingCallDetection", "meetingCallAppsOff", "meetingCallNoCounts", "meetingCallFirstTipShown", "meetingLanguageMode", "meetingTranscriptEngine", "meetingLiveWordsEngine", "meetingLiveWordsLanguage", "hotkeyEnabled", "vadAutoStop", "vadSilenceTimeout",
     "vadSensitivity", "vadEnergyGate", "silentMicWarnings", "onboardingState", "hasCompletedOnboarding",
     SettingsManager.onboardingCheckpointKey,
-    "cancelKeyCode", "cancelModifiersRaw", "toggleKeyCode", "toggleModifiersRaw",
+    "cancelKeyCode", "cancelModifiersRaw", "recordUnpolishedBinding",
+    "toggleKeyCode", "toggleModifiersRaw",
     "quickAddKeyCode", "quickAddModifiersRaw",
     "pasteLastKeyCode", "pasteLastModifiersRaw", "copyLastKeyCode", "copyLastModifiersRaw",
     "pushToTalkKeyCode", "pushToTalkModifiersRaw", "modelUnloadPolicy", "localPolishUnloadPolicy",
@@ -1267,12 +1270,62 @@ public final class SettingsManager {
     }
   }
 
-  /// Every shortcut as the matcher reads it (#3106): the five saved bindings, so the menu and
+  /// Optional second recording keybind that skips AI Polish for one take (#5109).
+  /// Persisted atomically under one UserDefaults key (`recordUnpolishedBinding`) and removed when `.unbound`.
+  package var recordUnpolishedBinding: ShortcutBinding {
+    didSet {
+      switch recordUnpolishedBinding {
+      case .keyboard(let keyCode, let modifiers):
+        defaults.set(
+          ["keyCode": Int(keyCode), "modifiers": modifiers.rawValue],
+          forKey: Self.recordUnpolishedBindingKey)
+      case .unbound:
+        defaults.removeObject(forKey: Self.recordUnpolishedBindingKey)
+      }
+      onChange?(.recordUnpolishedBinding)
+    }
+  }
+
+  private nonisolated static let recordUnpolishedBindingKey = "recordUnpolishedBinding"
+
+  /// Decode an optional single-key shortcut dictionary from UserDefaults (#5109).
+  /// Requires an integer `keyCode` in `0...UInt16.max` (preserving `0` = ANSI A); missing
+  /// `modifiers` decodes as `0`; any present invalid/out-of-range `modifiers`, modifiers-only
+  /// dictionary, or missing/invalid `keyCode` returns `.unbound`.
+  private nonisolated static func decodeOptionalShortcutBinding(_ raw: Any?) -> ShortcutBinding {
+    guard let dict = raw as? [String: Any],
+      let keyCode = exactNonBoolUInt16(dict["keyCode"])
+    else { return .unbound }
+    let modifiersRaw: UInt
+    if let rawModifiers = dict["modifiers"] {
+      guard let decoded = exactNonBoolUInt(rawModifiers) else { return .unbound }
+      modifiersRaw = decoded
+    } else {
+      modifiersRaw = 0
+    }
+    return ShortcutBinding.normalizedKeyboard(
+      keyCode: keyCode, modifiers: NSEvent.ModifierFlags(rawValue: modifiersRaw))
+  }
+
+  private nonisolated static func exactNonBoolUInt16(_ raw: Any?) -> UInt16? {
+    guard let value = exactNonBoolUInt(raw), value <= UInt(UInt16.max) else { return nil }
+    return UInt16(value)
+  }
+
+  private nonisolated static func exactNonBoolUInt(_ raw: Any?) -> UInt? {
+    guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+      return nil
+    }
+    return UInt(exactly: number)
+  }
+
+  /// Every shortcut as the matcher reads it (#3106): the six saved bindings, so the menu and
   /// Settings ask `ShortcutMatcher` about what the user configured.
   package var shortcutBindings: ShortcutBindings {
     ShortcutBindings(
       record: .keyboard(keyCode: toggleKeyCode, modifiers: toggleModifiers),
       cancel: .keyboard(keyCode: cancelKeyCode, modifiers: cancelModifiers),
+      recordUnpolished: recordUnpolishedBinding,
       quickAdd: .keyboard(keyCode: quickAddKeyCode, modifiers: quickAddModifiers),
       pasteLast: .keyboard(keyCode: pasteLastKeyCode, modifiers: pasteLastModifiers),
       copyLast: .keyboard(keyCode: copyLastKeyCode, modifiers: copyLastModifiers))
@@ -2251,6 +2304,9 @@ public final class SettingsManager {
     let savedCancelModRaw = defaults.object(forKey: "cancelModifiersRaw") as? UInt
     cancelModifiers = NSEvent.ModifierFlags(
       rawValue: savedCancelModRaw ?? SettingsDefaultValues.cancelModifiersRaw)
+
+    recordUnpolishedBinding = Self.decodeOptionalShortcutBinding(
+      defaults.object(forKey: Self.recordUnpolishedBindingKey))
 
     let savedQuickAddKeyCode = defaults.object(forKey: "quickAddKeyCode") as? Int
     quickAddKeyCode = UInt16(savedQuickAddKeyCode ?? SettingsDefaultValues.quickAddKeyCode)

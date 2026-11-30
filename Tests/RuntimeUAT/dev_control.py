@@ -357,7 +357,7 @@ ONBOARDING_EVENTS = ("next", "back", "chooseLanguage", "compareSpeech", "chooseS
                      "continueWithoutPolish", "reviewPermissions", "practiceSucceeded",
                      "skipPractice", "filmFinished", "skipFilm")
 # ShortcutRole raw values; the door refuses anything else.
-SHORTCUT_ROLES = ("record", "cancel", "quickAdd", "pasteLast", "copyLast")
+SHORTCUT_ROLES = ("record", "cancel", "recordUnpolished", "quickAdd", "pasteLast", "copyLast")
 MODEL_ACTIONS = ("download", "cancel")
 # The call panel's buttons `call simulate --press` may name (DevControlCalls.buttons).
 CALL_PANEL_BUTTONS = ("yes", "no", "keepRecording", "stopRecording", "endRecording",
@@ -479,6 +479,8 @@ def build_parser():
     shortcut_set.add_argument("key_code", metavar="KEYCODE", type=int)
     shortcut_set.add_argument("modifiers", metavar="MODIFIERS", type=int,
                               help="modifier-flags integer, 0 for none")
+    shortcut_clear = shortcut.add_parser("clear")
+    shortcut_clear.add_argument("role", choices=SHORTCUT_ROLES)
 
     language = sub.add_parser("language", help="the dictation language").add_subparsers(
         dest="action", required=True, metavar="ACTION")
@@ -659,6 +661,8 @@ def route(args):
     if key == ("shortcut", "set"):
         return "shortcut.set", {"role": args.role, "keyCode": args.key_code,
                                 "modifiers": args.modifiers}, True
+    if key == ("shortcut", "clear"):
+        return "shortcut.clear", {"role": args.role}, True
     if key == ("language", "set"):
         return "language.set", {"code": args.code}, True
     if key == ("dictation", "start"):
