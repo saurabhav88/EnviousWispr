@@ -17,12 +17,14 @@ struct MacMemorySamplerTests {
     var visible = true
     var reads = 0
     var footprint: MacMemorySampler.ModelFootprint?
+    var activity: MacMemorySampler.Activity = [:]
     lazy var sampler = MacMemorySampler(
       read: { [unowned self] in
         self.reads += 1
         return self.value
       },
       readModel: { [unowned self] in self.footprint },
+      readActivity: { [unowned self] in self.activity },
       isVisible: { [unowned self] in self.visible })
   }
 
@@ -33,6 +35,7 @@ struct MacMemorySamplerTests {
   func firstTickPublishes() {
     let rig = Rig()
     rig.footprint = (.egOne(.mini), 2 << 30)
+    rig.activity = [.mini: .ready]
     rig.sampler.tick()
     #expect(rig.reads == 1)
     #expect(rig.sampler.usedBytes == 10 << 30)
@@ -47,8 +50,10 @@ struct MacMemorySamplerTests {
     rig.sampler.tick()
     #expect(rig.sampler.usedBytes == rig.value && rig.sampler.modelFootprint?.bytes == (1 << 27) - 1)
     rig.footprint = nil
+    rig.activity = [:]
+    #expect(rig.sampler.activity[.mini] == .ready)
     rig.sampler.tick()
-    #expect(rig.sampler.modelFootprint == nil)
+    #expect(rig.sampler.modelFootprint == nil && rig.sampler.activity.isEmpty)
   }
 
   @Test("a move within the shown 0.1 GB can change a fit warning even without a helper reading")

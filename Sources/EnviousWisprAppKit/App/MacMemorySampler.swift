@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLocalPolish
 import Foundation
 import Observation
 
@@ -21,20 +22,25 @@ final class MacMemorySampler {
   private(set) var usedBytes: UInt64?
   typealias ModelFootprint = (model: LocalPolishModelID, bytes: UInt64)
   private(set) var modelFootprint: ModelFootprint?
+  typealias Activity = [EGOneSize: LocalPolishRuntime.ServerActivity]
+  private(set) var activity: Activity = [:]
 
   @ObservationIgnored private let read: @MainActor () -> UInt64?
   @ObservationIgnored private let readModel: @MainActor () -> ModelFootprint?
+  @ObservationIgnored private let readActivity: @MainActor () -> Activity
   @ObservationIgnored private let isVisible: @MainActor () -> Bool
   @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
 
   init(
     read: @escaping @MainActor () -> UInt64? = { MacMemoryReader.usedBytes() },
     readModel: @escaping @MainActor () -> ModelFootprint? = { nil },
+    readActivity: @escaping @MainActor () -> Activity = { [:] },
     isVisible: @escaping @MainActor () -> Bool,
     sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) {
     self.read = read
     self.readModel = readModel
+    self.readActivity = readActivity
     self.isVisible = isVisible
     self.sleep = sleep
   }
@@ -44,6 +50,10 @@ final class MacMemorySampler {
     guard isVisible() else { return }
     let bytes = read()
     let model = bytes == nil ? nil : readModel()
+    // Use the lifecycle from this sample when interpreting its bytes. In particular, an
+    // intervening stop cannot turn an old Mac total into a new, unreduced baseline.
+    let sampledActivity = readActivity()
+    if activity != sampledActivity { activity = sampledActivity }
     if modelFootprint?.model != model?.model || modelFootprint?.bytes != model?.bytes {
       modelFootprint = model
     }
