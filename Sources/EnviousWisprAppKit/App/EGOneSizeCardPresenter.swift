@@ -23,18 +23,14 @@ struct EGOneSizeCard: Equatable, Identifiable, Sendable {
     case remove
   }
 
-  /// #4525: the memory row and its bar. Gray is the Mac's memory in use now (live); purple is
-  /// the size's measured peak. For a size that is not running, purple stacks after gray ("now
-  /// plus this size"). For a size that is starting or running, its memory is already part of
-  /// gray, so purple is drawn over the end of gray instead, never added (founder 2026-11-11:
-  /// EnviousWispr's part must stay visible on the bar). With no live figure the bar is
-  /// today's: purple from the left, warned by the more-than-half rule.
+  /// The current size ends at the Mac's live usage. Switching sizes unloads the old helper,
+  /// so each alternative starts where the current size's colored segment starts when the
+  /// helper's live footprint is known. The candidate's width uses its benchmark peak.
   struct Memory: Equatable, Sendable {
     enum Warning: Equatable, Sendable {
       /// No live figure: the size needs more than half of this Mac's memory.
       case tight
-      /// Live: memory in use now plus this size passes 90% of this Mac's memory (founder
-      /// 2026-11-11, plan #4525 §14 Q1).
+      /// Estimated usage with this size passes 90% of the Mac's memory.
       case wontFitNow
     }
 
@@ -44,27 +40,44 @@ struct EGOneSizeCard: Equatable, Identifiable, Sendable {
     /// The Mac's memory in use now; nil when the live read is unavailable.
     let systemUsedBytes: UInt64?
     let activity: LocalPolishRuntime.ServerActivity
+    /// The current EG-1 helper's live footprint, read alongside the Mac's usage.
+    let residentBytes: UInt64?
+
+    var replacesModel: Bool { activity == .inactive && residentBytes != nil }
+
+    private var usedAfterUnload: UInt64? {
+      guard activity == .inactive, let used = systemUsedBytes, let residentBytes else {
+        return systemUsedBytes
+      }
+      return used - min(used, residentBytes)
+    }
+
+    private var projectedBytes: UInt64? {
+      guard let used = usedAfterUnload else { return nil }
+      guard activity == .inactive else { return used }
+      let (total, overflow) = used.addingReportingOverflow(UInt64(max(0, bytes)))
+      return overflow ? .max : total
+    }
 
     var warning: Warning? {
       // A starting or running size is already using its memory: never warned, live or not.
       guard activity == .inactive else { return nil }
       let peak = UInt64(max(0, bytes))
-      guard let used = systemUsedBytes else { return peak * 2 > macBytes ? .tight : nil }
+      guard let projected = projectedBytes else { return peak * 2 > macBytes ? .tight : nil }
       // Whole numbers, so exactly 90% is not a warning and nothing rounds across the line.
-      let (projected, o1) = used.addingReportingOverflow(peak)
       let (scaled, o2) = projected.multipliedReportingOverflow(by: 10)
       let (limit, o3) = macBytes.multipliedReportingOverflow(by: 9)
-      if o1 || o2 || o3 { return .wontFitNow }
+      if o2 || o3 { return .wontFitNow }
       return scaled > limit ? .wontFitNow : nil
     }
 
-    /// Gray: memory in use now, as a share of the Mac's memory; 0 with no live figure.
-    var usedFraction: Double { Self.share(systemUsedBytes ?? 0, of: macBytes) }
-    /// The size's part of the bar while it is starting or running with a live figure: its peak,
-    /// at most the memory in use (it is inside gray).
+    /// Gray track, excluding any outgoing model. The running card overlays its own segment.
+    var usedFraction: Double { Self.share(usedAfterUnload ?? 0, of: macBytes) }
+    /// The running size's share of the live figure. Use the benchmark as an estimate for
+    /// its own bar if the helper's footprint could not be read.
     private var includedFraction: Double? {
       guard let used = systemUsedBytes, activity != .inactive else { return nil }
-      return Self.share(min(UInt64(max(0, bytes)), used), of: macBytes)
+      return Self.share(min(residentBytes ?? UInt64(max(0, bytes)), used), of: macBytes)
     }
     /// Where purple starts: inside the end of gray for a running size, after gray for a size
     /// that is not running, at the left edge with no live figure.
@@ -78,14 +91,9 @@ struct EGOneSizeCard: Equatable, Identifiable, Sendable {
       return min(1 - peakStart, Self.share(UInt64(max(0, bytes)), of: macBytes))
     }
 
-    /// Percent of the Mac's memory the bar ends at, rounded: memory in use now plus this size
-    /// for a size that is not running, memory in use now (this size included) for a running
-    /// one. Nil with no live figure.
+    /// Unlike the bar width, the percentage can exceed 100 when the model won't fit.
     var projectedPercent: Int? {
-      guard let used = systemUsedBytes, macBytes > 0 else { return nil }
-      let peak = activity == .inactive ? UInt64(max(0, bytes)) : 0
-      let (total, overflow) = used.addingReportingOverflow(peak)
-      let bytes = overflow ? UInt64.max : total
+      guard let bytes = projectedBytes, macBytes > 0 else { return nil }
       return Int((Double(bytes) / Double(macBytes) * 100).rounded())
     }
 
@@ -135,6 +143,7 @@ enum EGOneSizeCardPresenter {
     var physicalMemoryBytes: UInt64
     /// #4525: the Mac's memory in use now; nil when unread or unavailable.
     var systemUsedBytes: UInt64? = nil
+    var modelFootprint: (model: LocalPolishModelID, bytes: UInt64)? = nil
     /// #4525: each size's helper process, from `LocalPolishRuntime.serverActivity`; a size
     /// missing here is not running.
     var activity: [EGOneSize: LocalPolishRuntime.ServerActivity] = [:]
@@ -153,11 +162,20 @@ enum EGOneSizeCardPresenter {
     // A "fastest" or "lightest" mark compares sizes, so it needs every size measured.
     let fastest = speeds.count == order.count ? speeds.min { $0.1 < $1.1 }?.0 : nil
     let lightest = memories.count == order.count ? memories.min { $0.1 < $1.1 }?.0 : nil
+    // The coordinator runs one bundled helper at a time. A saved preference or an installed
+    // download alone releases no memory when the user switches sizes.
+    let resident = inputs.modelFootprint
 
     return order.map { size in
       let state = Self.state(inputs.installStates[size] ?? .notInstalled)
       let isSelected = size == inputs.preferred
       let facts = inputs.facts.facts(for: size)
+      let activity = inputs.activity[size] ?? .inactive
+      let residentBytes = resident.flatMap { sample -> UInt64? in
+        guard let source = sample.model.size, (inputs.activity[source] ?? .inactive) != .inactive,
+          source == size || activity == .inactive else { return nil }
+        return sample.bytes
+      }
       return EGOneSizeCard(
         size: size,
         isRecommended: size == inputs.recommendation,
@@ -176,7 +194,7 @@ enum EGOneSizeCardPresenter {
           EGOneSizeCard.Memory(
             bytes: $0.value, macBytes: inputs.physicalMemoryBytes,
             systemUsedBytes: inputs.systemUsedBytes,
-            activity: inputs.activity[size] ?? .inactive)
+            activity: activity, residentBytes: residentBytes)
         },
         isLightest: size == lightest)
     }

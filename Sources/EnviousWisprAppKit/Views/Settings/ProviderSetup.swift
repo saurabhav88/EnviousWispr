@@ -862,7 +862,15 @@ struct ProviderSetupSection: View {
           return
         }
         let host = egOneHostWindow
-        let sampler = MacMemorySampler(isVisible: { host.isVisible })
+        let runtimes = localPolishRuntimes
+        let sampler = MacMemorySampler(
+          readModel: { runtimes.egOne.serverCoordinator.modelFootprint() },
+          readActivity: {
+            Dictionary(uniqueKeysWithValues: EGOneSize.allCases.compactMap { size in
+              runtimes.runtime(for: .egOne(size)).map { (size, $0.serverActivity) }
+            })
+          },
+          isVisible: { host.isVisible })
         memorySampler = sampler
         host.didAttach = { [weak sampler] in sampler?.tick() }
         await sampler.run()
@@ -923,10 +931,8 @@ private var egOneSizeCards: some View {
         downloadBytes: egOneSizeCatalog.downloadBytes,
         facts: egOneSizeCatalog.facts, physicalMemoryBytes: memory,
         systemUsedBytes: memorySampler?.usedBytes,
-        activity: Dictionary(
-          uniqueKeysWithValues: EGOneSize.allCases.compactMap { size in
-            localPolishRuntimes.runtime(for: .egOne(size)).map { (size, $0.serverActivity) }
-          }))),
+        modelFootprint: memorySampler?.modelFootprint,
+        activity: memorySampler?.activity ?? [:])),
     measuredOn: egOneSizeCatalog.facts.measuredOn
   ) { action, size in
     switch action {
