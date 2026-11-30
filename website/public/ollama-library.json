@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-23",
+  "updated": "2026-11-30",
   "models": [
     {
       "name": "gemma4:e4b",
@@ -85,6 +85,20 @@
       "parameterCount": "7B",
       "sizeBytes": 4472031918,
       "reason": "A fully open 7B chat model from the Allen Institute for AI, a family we do not offer yet, small enough for 8 GB Macs."
+    },
+    {
+      "name": "qwen3:8b",
+      "displayName": "Qwen 3 (8B)",
+      "parameterCount": "8B",
+      "sizeBytes": 5225387677,
+      "reason": "A well-known chat family at a size that runs on an 8 to 16 GB Mac, and not yet offered in its Qwen 3 generation."
+    },
+    {
+      "name": "qwen2.5:14b",
+      "displayName": "Qwen 2.5 (14B)",
+      "parameterCount": "14B",
+      "sizeBytes": 8988123581,
+      "reason": "A larger, instruction-following Qwen option for Macs with 16 GB of memory."
     }
   ]
 }
