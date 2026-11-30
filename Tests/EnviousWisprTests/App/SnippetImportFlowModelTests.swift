@@ -23,6 +23,18 @@ struct SnippetImportFlowModelTests {
 
   // MARK: - Fakes
 
+  /// Two latched signals (`BoundedWait.Signal` records `fire()` under its lock before any
+  /// waiter arrives, so releasing right after `entered` cannot race the park).
+  struct Gate: Sendable {
+    let entered = BoundedWait.Signal()
+    let release = BoundedWait.Signal()
+
+    func park() async throws {
+      entered.fire()
+      try await BoundedWait.until(release)
+    }
+  }
+
   /// A source the test scripts: candidates, notices, an error, and an optional gate the
   /// load suspends on until the test opens it.
   final class StubSource: SnippetImportSource, @unchecked Sendable {
@@ -30,7 +42,7 @@ struct SnippetImportFlowModelTests {
     let candidates: [SnippetImportCandidate]
     let notices: [SnippetImportNotice]
     let error: (any Error)?
-    let gate: AsyncStream<Void>?
+    let gate: Gate?
     /// Incremented when a gated load resumes, so a cancellation test can prove the late
     /// completion really happened.
     let completed = Counter()
@@ -38,7 +50,7 @@ struct SnippetImportFlowModelTests {
     init(
       sourceID: String = "paste", candidates: [SnippetImportCandidate],
       notices: [SnippetImportNotice] = [], error: (any Error)? = nil,
-      gate: AsyncStream<Void>? = nil
+      gate: Gate? = nil
     ) {
       self.sourceID = sourceID
       self.candidates = candidates
@@ -49,7 +61,7 @@ struct SnippetImportFlowModelTests {
 
     func loadRawCandidates() async throws -> SnippetImportBatch {
       if let gate {
-        for await _ in gate { break }
+        try await gate.park()
         completed.increment()
       }
       if let error { throw error }
@@ -71,13 +83,11 @@ struct SnippetImportFlowModelTests {
   final class CommitSpy {
     var plans: [Plan] = []
     var results: [Outcome] = []
-    var completedCalls = 0
-    var gate: AsyncStream<Void>?
+    var gate: Gate?
 
     func commit(_ plan: Plan) async -> Outcome {
       plans.append(plan)
-      if let gate { for await _ in gate { break } }
-      completedCalls += 1
+      if let gate { try? await gate.park() }
       let index = plans.count - 1
       return index < results.count ? results[index] : (results.last ?? .stale)
     }
@@ -112,23 +122,31 @@ struct SnippetImportFlowModelTests {
     SnippetImportCandidate(trigger: trigger, expansion: expansion)
   }
 
-  /// Signal-based settle: yield until the model reaches the state, or FAIL. A helper that
-  /// times out silently would turn "the flow never got there" into a pass.
-  static func settle(
-    _ label: String, sourceLocation: SourceLocation = #_sourceLocation,
-    until condition: () -> Bool
+  /// Observation-driven wait on `SnippetImportFlowModel` state, bounded by `BoundedWait` so a
+  /// transition that never lands fails fast instead of hanging or exhausting a yield count.
+  static func eventually(
+    _ label: String, deadline: Duration = .seconds(10),
+    sourceLocation: SourceLocation = #_sourceLocation,
+    until condition: @escaping @MainActor () -> Bool
   ) async {
-    for _ in 0..<2_000 {
-      if condition() { return }
-      await Task.yield()
+    if condition() { return }
+    let signal = BoundedWait.Signal()
+    let observer = Task { @MainActor in
+      await MeetingWorkAdmission.waitUntil(condition)
+      if condition() { signal.fire() }
     }
-    Issue.record("Timed out waiting for \(label).", sourceLocation: sourceLocation)
+    defer { observer.cancel() }
+    if (try? await BoundedWait.until(signal, deadline: deadline, sourceLocation: sourceLocation)) == nil {
+      Issue.record("Timed out waiting for \(label).", sourceLocation: sourceLocation)
+    }
   }
 
-  static func reachReview(_ model: Model, source: StubSource) async {
+  static func reachReview(
+    _ model: Model, source: StubSource, sourceLocation: SourceLocation = #_sourceLocation
+  ) async {
     model.select(.paste)
     model.begin(with: source)
-    await settle("the review or result screen") {
+    await eventually("the review or result screen", sourceLocation: sourceLocation) {
       if case .result = model.step { return true }
       return model.step == .review
     }
@@ -227,7 +245,7 @@ struct SnippetImportFlowModelTests {
     ]
 
     model.confirm()
-    await Self.settle("the result screen") { if case .result = model.step { return true }; return false }
+    await Self.eventually("the result screen") { if case .result = model.step { return true }; return false }
 
     #expect(commit.plans.count == 1)
     #expect(commit.plans.first?.baseline == [existing])
@@ -258,7 +276,7 @@ struct SnippetImportFlowModelTests {
     disk.snippets = [elsewhere, existing]
     commit.results = [.stale]
     model.confirm()
-    await Self.settle("the refreshed review") {
+    await Self.eventually("the refreshed review") {
       model.step == .review && model.staleNotice != nil
     }
 
@@ -276,7 +294,7 @@ struct SnippetImportFlowModelTests {
           addedIDs: [UUID()])),
     ]
     model.confirm()
-    await Self.settle("the result screen") { if case .result = model.step { return true }; return false }
+    await Self.eventually("the result screen") { if case .result = model.step { return true }; return false }
 
     #expect(commit.plans.count == 2)
     #expect(commit.plans[1].baseline == [elsewhere, existing], "the reconfirm carries the DISK list")
@@ -360,21 +378,24 @@ struct SnippetImportFlowModelTests {
   /// reaches a terminal at once: only the empty variant proves the generation guard on the
   /// load itself (a removed guard would report `nothing_found` for the dismissed run).
   @Test("Dismissing during the load discards the late completion", arguments: [false, true])
-  func dismissDuringLoadDropsLateCompletion(empty: Bool) async {
-    let (stream, gate) = AsyncStream<Void>.makeStream()
-    let source = StubSource(candidates: empty ? [] : [Self.candidate("sig")], gate: stream)
+  func dismissDuringLoadDropsLateCompletion(empty: Bool) async throws {
+    let gate = Gate()
+    defer { gate.release.fire() }
+    let source = StubSource(candidates: empty ? [] : [Self.candidate("sig")], gate: gate)
     let commit = CommitSpy()
     let report = ReportSpy()
     let model = Self.makeModel(commit: commit, report: report)
+    let loadResolved = BoundedWait.Signal()
+    model.onTaskResolvedForTesting = { loadResolved.fire() }
     model.select(.paste)
     model.begin(with: source)
     #expect(model.step == .working(.loadingCandidates))
+    try await BoundedWait.until(gate.entered)
 
     model.cancel()
-    gate.yield()
-    gate.finish()
-    await Self.settle("the gated load to finish") { source.completed.value == 1 }
-    for _ in 0..<50 { await Task.yield() }
+    gate.release.fire()
+    try await BoundedWait.until(loadResolved)
+    #expect(source.completed.value == 1)
 
     #expect(model.rows.isEmpty)
     #expect(model.step != .review)
@@ -387,33 +408,41 @@ struct SnippetImportFlowModelTests {
     let commit = CommitSpy()
     let report = ReportSpy()
     let model = Self.makeModel(commit: commit, report: report)
+    var tasksResolved = 0
+    model.onTaskResolvedForTesting = { tasksResolved += 1 }
     await Self.reachReview(model, source: StubSource(candidates: [Self.candidate("sig")]))
+    #expect(tasksResolved == 1)
     model.cancel()
     #expect(model.rows.isEmpty)
     #expect(model.step == .methodPicker)
     model.confirm()
-    for _ in 0..<50 { await Task.yield() }
+    // Negative check: confirm() outside .review returns synchronously without spawning work.
+    await Task.yield()
+    #expect(tasksResolved == 1)
     #expect(commit.plans.isEmpty)
     #expect(report.reports.isEmpty, "a confirm after cancel reports nothing")
     if case .result = model.step { Issue.record("a confirm after cancel must show nothing") }
   }
 
   @Test("A load superseded by a new run reports nothing, even when it later fails")
-  func supersededLoadReportsNothing() async {
-    let (stream, gate) = AsyncStream<Void>.makeStream()
+  func supersededLoadReportsNothing() async throws {
+    let gate = Gate()
+    defer { gate.release.fire() }
     let slow = StubSource(
-      sourceID: "file_csv", candidates: [], error: SnippetImportSourceError.unreadable, gate: stream)
+      sourceID: "file_csv", candidates: [], error: SnippetImportSourceError.unreadable, gate: gate)
     let report = ReportSpy()
     let model = Self.makeModel(report: report)
     model.select(.file)
     model.begin(with: slow)
+    try await BoundedWait.until(gate.entered)
     // A second run replaces the first before it finishes.
     model.begin(with: StubSource(sourceID: "paste", candidates: [Self.candidate("sig")]))
-    await Self.settle("the second run's review") { model.step == .review }
-    gate.yield()
-    gate.finish()
-    await Self.settle("the superseded load to finish") { slow.completed.value == 1 }
-    for _ in 0..<50 { await Task.yield() }
+    await Self.eventually("the second run's review") { model.step == .review }
+    let slowResolved = BoundedWait.Signal()
+    model.onTaskResolvedForTesting = { slowResolved.fire() }
+    gate.release.fire()
+    try await BoundedWait.until(slowResolved)
+    #expect(slow.completed.value == 1)
 
     #expect(report.reports.isEmpty, "the abandoned load must not report under the new run's identity")
     #expect(model.step == .review)
@@ -435,7 +464,7 @@ struct SnippetImportFlowModelTests {
     model.goBack()
     model.select(.file)
     model.begin(with: StubSource(sourceID: "file_text", candidates: []))
-    await Self.settle("the result") { if case .result = model.step { return true }; return false }
+    await Self.eventually("the result") { if case .result = model.step { return true }; return false }
 
     #expect(model.step == .result(.nothingFound))
     #expect(report.reports.count == 1)
@@ -445,10 +474,11 @@ struct SnippetImportFlowModelTests {
   }
 
   @Test("A commit outlives the model that started it: dropping the sheet's model still reports the write")
-  func commitOutlivesModel() async {
-    let (stream, gate) = AsyncStream<Void>.makeStream()
+  func commitOutlivesModel() async throws {
+    let gate = Gate()
+    defer { gate.release.fire() }
     let commit = CommitSpy()
-    commit.gate = stream
+    commit.gate = gate
     commit.results = [
       .committed(
         SnippetImportReceipt(
@@ -458,14 +488,15 @@ struct SnippetImportFlowModelTests {
     let report = ReportSpy()
     var model: Model? = Self.makeModel(commit: commit, report: report)
     await Self.reachReview(model!, source: StubSource(candidates: [Self.candidate("sig")]))
+    let commitResolved = BoundedWait.Signal()
+    model?.onTaskResolvedForTesting = { commitResolved.fire() }
     model?.confirm()
-    await Self.settle("the commit to start") { commit.plans.count == 1 }
+    try await BoundedWait.until(gate.entered)
+    #expect(commit.plans.count == 1)
     model?.cancel()
     model = nil
-    gate.yield()
-    gate.finish()
-    await Self.settle("the gated commit to finish") { commit.completedCalls == 1 }
-    for _ in 0..<50 { await Task.yield() }
+    gate.release.fire()
+    try await BoundedWait.until(commitResolved)
 
     #expect(report.reports.map(\.1.outcome) == [.completed])
     #expect(report.reports.first?.1.candidates == 1, "the counts were captured before the await")
@@ -497,12 +528,12 @@ struct SnippetImportFlowModelTests {
     try other.upsert(theirs)
 
     model.confirm()
-    await Self.settle("the refreshed review") { model.step == .review && model.staleNotice != nil }
+    await Self.eventually("the refreshed review") { model.step == .review && model.staleNotice != nil }
     #expect(model.rows.map(\.status) == [.existing(trigger: "Sig"), .new])
     #expect(coordinator.snippets.map(\.id) == [theirs.id], "the refresh adopted the disk list")
 
     model.confirm()
-    await Self.settle("the result") { if case .result = model.step { return true }; return false }
+    await Self.eventually("the result") { if case .result = model.step { return true }; return false }
     #expect(model.step == .result(.completed(added: 1)))
     let onDisk = manager.load().snippets
     #expect(onDisk.map(\.trigger) == ["address", "Sig"])
@@ -513,10 +544,11 @@ struct SnippetImportFlowModelTests {
   }
 
   @Test("Cancel during a commit does not roll it back: the write completes and is reported, only the result screen is dropped")
-  func cancelDuringCommitStillReports() async {
-    let (stream, gate) = AsyncStream<Void>.makeStream()
+  func cancelDuringCommitStillReports() async throws {
+    let gate = Gate()
+    defer { gate.release.fire() }
     let commit = CommitSpy()
-    commit.gate = stream
+    commit.gate = gate
     commit.results = [
       .committed(
         SnippetImportReceipt(
@@ -527,14 +559,15 @@ struct SnippetImportFlowModelTests {
     let model = Self.makeModel(commit: commit, report: report)
     await Self.reachReview(model, source: StubSource(candidates: [Self.candidate("sig")]))
 
+    let commitResolved = BoundedWait.Signal()
+    model.onTaskResolvedForTesting = { commitResolved.fire() }
     model.confirm()
-    await Self.settle("the commit to start") { commit.plans.count == 1 }
+    try await BoundedWait.until(gate.entered)
+    #expect(commit.plans.count == 1)
     #expect(model.step == .working(.committing))
     model.cancel()
-    gate.yield()
-    gate.finish()
-    await Self.settle("the gated commit to finish") { commit.completedCalls == 1 }
-    for _ in 0..<50 { await Task.yield() }
+    gate.release.fire()
+    try await BoundedWait.until(commitResolved)
 
     #expect(report.reports.map(\.1.outcome) == [.completed])
     if case .result = model.step { Issue.record("the result is not shown to a dismissed sheet") }
@@ -586,23 +619,20 @@ struct SnippetImportFlowModelTests {
     let fixture = try SnippetImportReviewCeilingTests.makeCeilingFixture()
     fixture.model.select(.paste)
     fixture.model.begin(with: StubSource(candidates: fixture.candidates))
-    try await Self.waitForStep(fixture.model, equals: .review)
+    await Self.eventually("the ceiling review", deadline: .seconds(20)) {
+      fixture.model.step == .review
+    }
     #expect(fixture.model.rows.count == 5_000)
     #expect(fixture.model.rows.dropLast().allSatisfy { $0.status == .new })
     #expect(fixture.model.rows.last?.status == .existing(trigger: fixture.matchedTrigger))
   }
 
-  private static func waitForStep(
-    _ model: Model, equals target: Model.Step,
-    sourceLocation: SourceLocation = #_sourceLocation
-  ) async throws {
-    let signal = BoundedWait.Signal()
-    let observer = Task { @MainActor in
-      await MeetingWorkAdmission.waitUntil { model.step == target }
-      signal.fire()
+  @Test("The step waiter fails fast when its condition never holds")
+  func stepWaiterExpiresOnUnmetCondition() async {
+    let model = Self.makeModel()
+    await withKnownIssue("the step never changes, so the bounded wait must expire") {
+      await Self.eventually("never", deadline: .milliseconds(50)) { model.step == .review }
     }
-    defer { observer.cancel() }
-    try await BoundedWait.until(signal, deadline: .seconds(20), sourceLocation: sourceLocation)
   }
 }
 

@@ -135,6 +135,10 @@ final class SnippetImportFlowModel {
   private var attempt = Attempt(id: UUID(), source: .paste)
   private var generation = 0
   private var activeTask: Task<Void, Never>?
+  /// Invoked on the main actor when an async load, comparison or commit task finishes
+  /// reconciling, including cancelled and superseded runs that leave `step` unchanged (#5086).
+  // periphery:ignore - test seam
+  @ObservationIgnored package var onTaskResolvedForTesting: (@MainActor () -> Void)?
 
   init(dependencies: Dependencies) {
     self.dependencies = dependencies
@@ -293,9 +297,7 @@ final class SnippetImportFlowModel {
     let run = attempt
     beginWork(.loadingCandidates)
 
-    activeTask = Task { [weak self] in
-      await self?.load(from: source, run: run, generation: runGeneration)
-    }
+    runTask { await $0.load(from: source, run: run, generation: runGeneration) }
   }
 
   /// Apply the current decisions in one atomic write. With nothing approved, no commit is
@@ -319,9 +321,7 @@ final class SnippetImportFlowModel {
     let run = attempt
     let report = attemptReport(outcome: .completed)
     let runGeneration = abandonWork()
-    activeTask = Task { [weak self] in
-      await self?.commit(plan, run: run, report: report, generation: runGeneration)
-    }
+    runTask { await $0.commit(plan, run: run, report: report, generation: runGeneration) }
   }
 
   func setDecision(_ decision: SnippetImportDecision, forRow id: UUID) {
@@ -446,9 +446,7 @@ final class SnippetImportFlowModel {
       comment: "Snippets, import review: notice after the list changed during review.")
     beginWork(.comparing)
 
-    activeTask = Task { [weak self] in
-      await self?.compare(candidates: pending, run: run, generation: runGeneration)
-    }
+    runTask { await $0.compare(candidates: pending, run: run, generation: runGeneration) }
   }
 
   private func reportNonCommitTerminal(_ result: Result, run: Attempt) {
@@ -480,6 +478,15 @@ final class SnippetImportFlowModel {
     }
     report.failure = failure
     return report
+  }
+
+  private func runTask(_ work: @escaping @MainActor (SnippetImportFlowModel) async -> Void) {
+    let capturedOnResolved = onTaskResolvedForTesting
+    activeTask = Task { [weak self] in
+      defer { (self?.onTaskResolvedForTesting ?? capturedOnResolved)?() }
+      guard let self else { return }
+      await work(self)
+    }
   }
 
   @discardableResult
