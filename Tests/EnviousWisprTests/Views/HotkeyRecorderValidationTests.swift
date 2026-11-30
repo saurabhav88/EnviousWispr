@@ -15,8 +15,7 @@ import Testing
 struct HotkeyRecorderValidationTests {
 
   private final class Box {
-    var keyCode: UInt16 = ShortcutRole.pasteLast.defaultKeyCode
-    var modifiers: NSEvent.ModifierFlags = ShortcutRole.pasteLast.defaultModifiers
+    var binding: ShortcutBinding = ShortcutRole.pasteLast.defaultBinding
     var writes = 0
     var accepted = 0
     var validated: [ShortcutBinding] = []
@@ -24,20 +23,13 @@ struct HotkeyRecorderValidationTests {
 
   private func recorder(_ box: Box, refusing refusal: ShortcutRefusal?) -> HotkeyRecorderView {
     HotkeyRecorderView(
-      keyCode: Binding(
-        get: { box.keyCode },
+      binding: Binding(
+        get: { box.binding },
         set: {
-          box.keyCode = $0
+          box.binding = $0
           box.writes += 1
         }),
-      modifiers: Binding(
-        get: { box.modifiers },
-        set: {
-          box.modifiers = $0
-          box.writes += 1
-        }),
-      defaultKeyCode: ShortcutRole.pasteLast.defaultKeyCode,
-      defaultModifiers: ShortcutRole.pasteLast.defaultModifiers,
+      defaultBinding: ShortcutRole.pasteLast.defaultBinding,
       label: "Paste last dictation keybind",
       onBindingAccepted: { _, _ in box.accepted += 1 },
       validate: { proposed in
@@ -61,7 +53,7 @@ struct HotkeyRecorderValidationTests {
     #expect(refusal == .systemShortcut)
     #expect(box.writes == 0)
     #expect(box.accepted == 0)
-    #expect(box.keyCode == 9 && box.modifiers == [.control, .command], "unchanged")
+    #expect(box.binding == .keyboard(keyCode: 9, modifiers: [.control, .command]), "unchanged")
     #expect(box.validated == [.keyboard(keyCode: 9, modifiers: [.command])], "asked once, first")
   }
 
@@ -71,22 +63,21 @@ struct HotkeyRecorderValidationTests {
     let refusal = recorder(box, refusing: nil).acceptBinding(
       from: keyDown(2, [.command, .shift]))
     #expect(refusal == nil)
-    #expect(box.keyCode == 2 && box.modifiers == [.command, .shift])
+    #expect(box.binding == .keyboard(keyCode: 2, modifiers: [.command, .shift]))
     #expect(box.accepted == 1)
   }
 
   @Test("Reset is checked too: a refused default leaves both halves as they were")
   func refusedResetSavesNothing() {
     let box = Box()
-    box.keyCode = 2
-    box.modifiers = [.command, .shift]
+    box.binding = .keyboard(keyCode: 2, modifiers: [.command, .shift])
     let refusal = recorder(box, refusing: .sameAs(.quickAdd)).applyDefault()
     #expect(refusal == .sameAs(.quickAdd))
     #expect(box.writes == 0)
-    #expect(box.keyCode == 2 && box.modifiers == [.command, .shift])
+    #expect(box.binding == .keyboard(keyCode: 2, modifiers: [.command, .shift]))
 
     #expect(recorder(box, refusing: nil).applyDefault() == nil)
-    #expect(box.keyCode == 9 && box.modifiers == [.control, .command])
+    #expect(box.binding == .keyboard(keyCode: 9, modifiers: [.control, .command]))
   }
 
   /// Every refusal is its own whole sentence (#3142), so each is pinned in full, typed out rather
@@ -96,9 +87,13 @@ struct HotkeyRecorderValidationTests {
     #expect(
       HotkeyRecorderView.message(for: .systemShortcut)
         == "That is a standard Mac shortcut. Choose another.")
+    #expect(
+      HotkeyRecorderView.message(for: .requiredShortcut)
+        == "This keybind is required and cannot be cleared.")
     let sameAs: [ShortcutRole: String] = [
       .record: "Already used by the recording keybind. Choose another.",
       .cancel: "Already used by the cancel keybind. Choose another.",
+      .recordUnpolished: "Already used by Record without AI Polish. Choose another.",
       .quickAdd: "Already used by the add-a-word keybind. Choose another.",
       .pasteLast: "Already used by Paste last dictation. Choose another.",
       .copyLast: "Already used by Copy last dictation. Choose another.",
@@ -107,6 +102,8 @@ struct HotkeyRecorderValidationTests {
       .record:
         "Clashes with the recording keybind: one needs a key the other uses on its own.",
       .cancel: "Clashes with the cancel keybind: one needs a key the other uses on its own.",
+      .recordUnpolished:
+        "Clashes with Record without AI Polish: one needs a key the other uses on its own.",
       .quickAdd:
         "Clashes with the add-a-word keybind: one needs a key the other uses on its own.",
       .pasteLast:
@@ -126,6 +123,9 @@ struct HotkeyRecorderValidationTests {
     #expect(
       HotkeyRecorderView.spokenRefusal(for: .systemShortcut)
         == "Not saved. That is a standard Mac shortcut. Choose another.")
+    #expect(
+      HotkeyRecorderView.spokenRefusal(for: .requiredShortcut)
+        == "Not saved. This keybind is required and cannot be cleared.")
     #expect(
       HotkeyRecorderView.spokenRefusal(for: .sameAs(.pasteLast))
         == "Not saved. Already used by Paste last dictation. Choose another.")

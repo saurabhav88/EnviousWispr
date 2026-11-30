@@ -1,4 +1,5 @@
 import AppKit
+import EnviousWisprCore
 import Foundation
 import Observation
 import Testing
@@ -190,6 +191,135 @@ struct HotkeyExternalConflictTests {
 
     #expect(
       !fired.value, "clearing an already-empty conflict set must not write, and so must not notify")
+  }
+
+  @Test(
+    "recordUnpolished reports and clears Carbon conflict, reconciles with Cancel, drops stale Toggle, and settles PTT on mode switch"
+  )
+  func recordUnpolishedCarbonLifecycleAndConflicts() async throws {
+    let (service, effects) = makeHotkeyService()
+    // Control-Shift-F6 does not clash with default bare Right Option (.record) or Quick Add (Ctrl+Shift+W).
+    let chord = ShortcutBinding.keyboard(keyCode: 97, modifiers: [.control, .shift])
+    service.recordingMode = .pushToTalk
+    service.recordUnpolishedBinding = chord
+    effects.nextResults = [.refused(status: Self.hotKeyExistsStatus)]
+    service.start()
+    #expect(service.isCurrentBindingConflicted(.recordUnpolished))
+
+    // Successful reapply clears the conflict and assigns a dynamic ID >= 7.
+    effects.nextResults = [.registered(DesktopEffectToken())]
+    service.reapplyRecordUnpolishedBinding()
+    #expect(!service.isCurrentBindingConflicted(.recordUnpolished))
+    let regID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
+    #expect(regID >= 7)
+
+    // Leaving Push-to-Talk settles an owned Carbon optional PTT hold once.
+    var starts: [DictationPolishIntent] = []
+    var stops = 0
+    let stopped = HotkeyGlobeKeyTests.CallbackWaiter()
+    service.onStartRecording = { intent in
+      starts.append(intent)
+      return .recording("opt-ptt")
+    }
+    service.onStopRecording = {
+      stops += 1
+      stopped.note()
+    }
+    service.handleCarbonHotkey(id: regID, isRelease: false, timestamp: 100)
+    await service.awaitInFlightStartForTesting()
+    #expect(starts == [.skipPolish])
+    service.recordingMode = .toggle
+    await stopped.wait(until: 1)
+    #expect(stops == 1)
+
+    // Cancel arming on the same chord releases recordUnpolished before registering Cancel, then restores it.
+    service.cancelKeyCode = 97
+    service.cancelModifiers = [.control, .shift]
+    service.registerCancelHotkey()
+    #expect(effects.registrations.last?.id == 3)
+    service.unregisterCancelHotkey()
+    let restoredID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
+    #expect(restoredID > regID)
+
+    // C2-1: refused removal during suspend retains an inactive token; resume retries removal and
+    // registers a fresh ID while the old ID stays inert.
+    var toggles: [DictationPolishIntent] = []
+    let toggled = HotkeyGlobeKeyTests.CallbackWaiter()
+    service.onToggleRecording = { intent in
+      toggles.append(intent)
+      toggled.note()
+    }
+    effects.refuseRemovals = true
+    service.suspend()
+    effects.refuseRemovals = false
+    service.resume()
+    let resumedID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
+    #expect(resumedID > restoredID)
+    service.handleCarbonHotkey(id: restoredID, isRelease: false)  // old ID stays inert
+    await Task.yield()
+    #expect(toggles.isEmpty)
+    service.handleCarbonHotkey(id: resumedID, isRelease: false)  // fresh ID works
+    await toggled.wait(until: 1)
+    #expect(toggles == [.skipPolish])
+    toggles.removeAll()
+
+    // C2-3 (direct branch): a valid Carbon press queued before clear is dropped on dispatch.
+    service.handleCarbonHotkey(id: resumedID, isRelease: false)
+    service.recordUnpolishedBinding = .unbound
+    service.reapplyRecordUnpolishedBinding()
+    await Task.yield()
+    await Task.yield()
+    #expect(toggles.isEmpty, "direct-branch Carbon press must drop after clear before dispatch")
+
+    // C2-3 (waiting branch): bare Cancel parks `listenerCancellationTask`; both a queued Carbon
+    // press and a queued bare optional-key press drop if recordUnpolished is rebound/cleared first.
+    service.cancelKeyCode = ModifierKeyCodes.rightCommand
+    service.cancelModifiers = []
+    service.recordUnpolishedBinding = chord
+    service.reapplyRecordUnpolishedBinding()
+    let waitingCarbonID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
+    let keys = ListenerKeyboard(effects)
+
+    var cancelGate: CheckedContinuation<Void, Never>?
+    let cancelEntered = HotkeyGlobeKeyTests.CallbackWaiter()
+    let waitEntered = HotkeyGlobeKeyTests.CallbackWaiter()
+    service.onCancelRecording = {
+      cancelEntered.note()
+      await withCheckedContinuation { cancelGate = $0 }
+    }
+    service.onListenerCancellationWaitForTesting = { waitEntered.note() }
+
+    service.registerCancelHotkey()
+    await keys.press(ModifierKeyCodes.rightCommand)
+    await cancelEntered.wait(until: 1)
+    service.handleCarbonHotkey(id: waitingCarbonID, isRelease: false)  // valid queued Carbon press
+    await waitEntered.wait(until: 1)
+    service.recordUnpolishedBinding = .unbound
+    service.reapplyRecordUnpolishedBinding()
+    cancelGate?.resume()
+    await keys.release(ModifierKeyCodes.rightCommand)
+    await Task.yield()
+    await Task.yield()
+    #expect(toggles.isEmpty, "waiting-branch Carbon press must drop after clear")
+
+    // Bare optional key queued on the waiting branch also drops when rebound before dispatch.
+    cancelGate = nil
+    let bareOpt = ModifierKeyCodes.rightShift
+    service.recordUnpolishedBinding = .keyboard(keyCode: bareOpt, modifiers: [])
+    service.reapplyRecordUnpolishedBinding()
+    service.registerCancelHotkey()
+    await keys.press(ModifierKeyCodes.rightCommand)
+    await cancelEntered.wait(until: 2)
+    await keys.press(bareOpt)
+    await waitEntered.wait(until: 2)
+    service.recordUnpolishedBinding = .unbound
+    service.reapplyRecordUnpolishedBinding()
+    cancelGate?.resume()
+    await keys.release(bareOpt)
+    await keys.release(ModifierKeyCodes.rightCommand)
+    await Task.yield()
+    await Task.yield()
+    #expect(toggles.isEmpty, "waiting-branch bare optional press must drop after rebind/clear")
   }
 }
 

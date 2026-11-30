@@ -90178,6 +90178,143 @@
           }
         }
       }
+    },
+    "This keybind is required and cannot be cleared." : {
+      "comment" : "Keybind field: a required shortcut cannot be cleared, so it was kept as-is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Tastenkürzel ist erforderlich und kann nicht entfernt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este atajo es obligatorio y no se puede quitar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce raccourci est obligatoire et ne peut pas être supprimé."
+          }
+        }
+      }
+    },
+    "Already used by Record without AI Polish. Choose another." : {
+      "comment" : "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Record without AI Polish is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits für „Ohne KI-Nachbearbeitung aufnehmen“ verwendet. Wähle ein anderes Tastenkürzel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya lo usa “Grabar sin Pulido con IA”. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà utilisé par « Enregistrer sans Retouche IA ». Choisissez-en un autre."
+          }
+        }
+      }
+    },
+    "Clashes with Record without AI Polish: one needs a key the other uses on its own." : {
+      "comment" : "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Record without AI Polish is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konflikt mit „Ohne KI-Nachbearbeitung aufnehmen“: Ein Tastenkürzel benötigt eine Taste, die das andere allein verwendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entra en conflicto con “Grabar sin Pulido con IA”: uno de los atajos usa por separado una tecla que el otro necesita."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit avec « Enregistrer sans Retouche IA » : l’un nécessite une touche que l’autre utilise seul."
+          }
+        }
+      }
+    },
+    "Record without AI Polish keybind" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel für „Ohne KI-Nachbearbeitung aufnehmen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo para “Grabar sin Pulido con IA”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci pour « Enregistrer sans Retouche IA »"
+          }
+        }
+      }
+    },
+    "Not active: Record without AI Polish (%@) uses these keys. Choose another." : {
+      "comment" : "Keybinds settings: a conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht aktiv: „Ohne KI-Nachbearbeitung aufnehmen“ (%@) verwendet diese Tasten. Wähle andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está activo: “Grabar sin Pulido con IA” (%@) usa estas teclas. Elige otras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inactif : « Enregistrer sans Retouche IA » (%@) utilise ces touches. Choisissez-en d’autres."
+          }
+        }
+      }
+    },
+    "Record without AI Polish (%@) isn't working. macOS says this key combination is already taken. Choose another." : {
+      "comment" : "Keybinds settings: an external conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tastenkürzel für „Ohne KI-Nachbearbeitung aufnehmen“ (%@) funktioniert nicht. macOS meldet, dass diese Tastenkombination bereits vergeben ist. Wähle eine andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El atajo para “Grabar sin Pulido con IA” (%@) no funciona. macOS indica que esta combinación de teclas ya está en uso. Elige otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le raccourci pour « Enregistrer sans Retouche IA » (%@) ne fonctionne pas. macOS indique que cette combinaison de touches est déjà utilisée. Choisissez-en une autre."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -156,25 +156,20 @@ private struct KeybindSettingsRow: View {
     switch role {
     case .record: return String(localized: "Recording keybind")
     case .cancel: return String(localized: "Cancel keybind")
+    case .recordUnpolished: return String(localized: "Record without AI Polish keybind")
     case .quickAdd: return String(localized: "Add-a-word keybind")
     case .pasteLast: return String(localized: "Paste last dictation keybind")
     case .copyLast: return String(localized: "Copy last dictation keybind")
     }
   }
 
-  private var keyCode: Binding<UInt16> {
+  private var binding: Binding<ShortcutBinding> {
     Binding(
-      get: { settings[keyPath: ShortcutSettings.keyCodeField(for: role)] },
-      set: { settings[keyPath: ShortcutSettings.keyCodeField(for: role)] = $0 })
-  }
-  private var modifiers: Binding<NSEvent.ModifierFlags> {
-    Binding(
-      get: { settings[keyPath: ShortcutSettings.modifiersField(for: role)] },
-      set: { settings[keyPath: ShortcutSettings.modifiersField(for: role)] = $0 })
+      get: { ShortcutSettings.binding(for: role, in: settings) },
+      set: { ShortcutSettings.write($0, to: role, in: settings) })
   }
 
-  private var defaultKeyCode: UInt16 { role.defaultKeyCode }
-  private var defaultModifiers: NSEvent.ModifierFlags { role.defaultModifiers }
+  private var defaultBinding: ShortcutBinding { role.defaultBinding }
 
   /// "Not active: the recording keybind (Right ⌘) uses these keys. Choose another."
   ///
@@ -196,12 +191,12 @@ private struct KeybindSettingsRow: View {
   var body: some View {
     SettingsRow(map: map, icon: icon, help: help) {
       HotkeyRecorderView(
-        keyCode: keyCode, modifiers: modifiers,
-        defaultKeyCode: defaultKeyCode, defaultModifiers: defaultModifiers,
+        binding: binding,
+        defaultBinding: defaultBinding,
         label: captureLabel,
         style: .prominent,
         onBindingAccepted: { code, _ in
-          if role == .record, settings.claimGlobeKeyGuidancePresentation(for: code) {
+          if role.isRecordRole, settings.claimGlobeKeyGuidancePresentation(for: code) {
             showGlobeGuidance = true
           }
         },
@@ -227,13 +222,14 @@ private struct KeybindSettingsRow: View {
         Text(Self.notActiveMessage(taker: taker, bindings: settings.shortcutBindings))
           .font(.stRowHelper).foregroundStyle(.stAccent)
           .fixedSize(horizontal: false, vertical: true)
-      } else if dictationRuntime.isCurrentBindingConflicted(role) {
+      } else if dictationRuntime.isCurrentBindingConflicted(role),
+        case .keyboard(let code, let modifiers) = binding.wrappedValue
+      {
         // Internal displacement cannot see Carbon's refusal of the saved chord.
         Text(
           ExternalConflictCopy.notWorking(
             role: role,
-            keys: KeySymbols.format(
-              keyCode: keyCode.wrappedValue, modifiers: modifiers.wrappedValue))
+            keys: KeySymbols.format(keyCode: code, modifiers: modifiers))
         )
         .font(.stRowHelper).foregroundStyle(.stAccent)
         .fixedSize(horizontal: false, vertical: true)
@@ -318,6 +314,13 @@ enum KeybindConflictCopy {
       return String(
         localized: "Not active: the recording keybind (\(keys)) uses these keys. Choose another.",
         comment: "Keybinds settings: a conflict warning. %@ is a key combination, such as Right ⌘.")
+    case .recordUnpolished:
+      return String(
+        localized:
+          "Not active: Record without AI Polish (\(keys)) uses these keys. Choose another.",
+        comment:
+          "Keybinds settings: a conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘."
+      )
     case .quickAdd:
       return String(
         localized: "Not active: the add-a-word keybind (\(keys)) uses these keys. Choose another.",
@@ -364,6 +367,13 @@ enum ExternalConflictCopy {
           "The cancel keybind (\(keys)) isn't working while you're recording. macOS says this key combination is already taken. Choose another.",
         comment:
           "Keybinds settings: an external conflict warning. %@ is a key combination, such as Right ⌘."
+      )
+    case .recordUnpolished:
+      return String(
+        localized:
+          "Record without AI Polish (\(keys)) isn't working. macOS says this key combination is already taken. Choose another.",
+        comment:
+          "Keybinds settings: an external conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘."
       )
     case .quickAdd:
       return String(

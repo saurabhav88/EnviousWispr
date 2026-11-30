@@ -104,7 +104,7 @@ import Testing
     var sink: HotkeyTelemetrySink {
       HotkeyTelemetrySink(
         registrationFailed: { _, _, _, _, _ in },
-        pressed: { [weak self] _, _, _, identity, action, _ in
+        pressed: { [weak self] _, _, _, identity, action, _, _ in
           self?.actions.append(action)
           self?.identities.append(identity)
         },
@@ -119,7 +119,7 @@ import Testing
     let service = HotkeyService(effects: effects, telemetry: spy.sink, uptime: { clock.now })
     service.recordingMode = mode
     service.toggleKeyCode = ModifierKeyCodes.globe
-    service.onStartRecording = { [weak spy] in
+    service.onStartRecording = { [weak spy] _ in
       spy?.starts += 1
       return .recording("globe-session")
     }
@@ -132,7 +132,7 @@ import Testing
     service.onLockRequested = { _ in .published }
     service.onStopRecording = { [weak spy] in spy?.stops += 1 }
     service.onCancelRecording = { [weak spy] in spy?.cancels += 1 }
-    service.onToggleRecording = { [weak spy] in
+    service.onToggleRecording = { [weak spy] _ in
       spy?.toggles += 1
       spy?.toggleWaiter.note()
     }

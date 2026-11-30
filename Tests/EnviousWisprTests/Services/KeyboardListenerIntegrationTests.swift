@@ -37,13 +37,13 @@ struct KeyboardListenerIntegrationTests {
           registrationFailed: { mechanism, kind, _, shape, stage in
             box.rig?.failures.append((mechanism, kind, shape, stage))
           },
-          pressed: { _, _, _, _, _, _ in box.rig?.presses += 1 },
+          pressed: { _, _, _, _, _, _, _ in box.rig?.presses += 1 },
           listenerHealth: { report in box.rig?.health.append(report) },
           listenerAwaitingAccessibility: { kind, shape in box.rig?.awaiting.append((kind, shape)) }),
         uptime: clock.uptime, scheduler: timers.scheduler)
       box.rig = self
-      service.onToggleRecording = { [weak self] in self?.actions += 1 }
-      service.onStartRecording = { [weak self] in
+      service.onToggleRecording = { [weak self] _ in self?.actions += 1 }
+      service.onStartRecording = { [weak self] _ in
         self?.actions += 1
         return .noRecording
       }
@@ -404,7 +404,7 @@ struct KeyboardListenerIntegrationTests {
       service.recordingMode = .pushToTalk
       service.toggleKeyCode = ModifierKeyCodes.rightOption
       service.toggleModifiers = []
-      service.onStartRecording = { [unowned self] in
+      service.onStartRecording = { [unowned self] _ in
         starts += 1
         return .recording("s\(starts)")
       }
@@ -565,7 +565,7 @@ struct KeyboardListenerIntegrationTests {
   func staleMainEdgeIsRefused() async throws {
     let ptt = PTT()
     var toggles = 0
-    ptt.service.onToggleRecording = { toggles += 1 }
+    ptt.service.onToggleRecording = { _ in toggles += 1 }
     ptt.service.recordingMode = .toggle
     var judged: [Bool] = []
     let handled = HotkeyGlobeKeyTests.CallbackWaiter()
@@ -704,7 +704,7 @@ struct KeyboardListenerIntegrationTests {
     let cancelled = HotkeyGlobeKeyTests.CallbackWaiter()
     let reachedWait = HotkeyGlobeKeyTests.CallbackWaiter()
     let toggled = HotkeyGlobeKeyTests.CallbackWaiter()
-    ptt.service.onToggleRecording = {
+    ptt.service.onToggleRecording = { _ in
       toggles += 1
       toggled.note()
     }
@@ -802,7 +802,7 @@ struct KeyboardListenerIntegrationTests {
     defer { ptt.service.stop() }
     var dismissed: [String] = []
     ptt.service.onDismissRecording = { dismissed.append($0) }
-    ptt.service.onStartRecording = { [unowned ptt] in
+    ptt.service.onStartRecording = { [unowned ptt] _ in
       ptt.service.markExecutingStartJoined()
       return .recording("menu")
     }
@@ -869,7 +869,7 @@ struct KeyboardListenerIntegrationTests {
     defer { ptt.service.stop() }
     var gate: CheckedContinuation<Void, Never>?
     let startEntered = HotkeyGlobeKeyTests.CallbackWaiter()
-    ptt.service.onStartRecording = {
+    ptt.service.onStartRecording = { _ in
       startEntered.note()
       await withCheckedContinuation { gate = $0 }
       return .recording("slow")
@@ -895,7 +895,7 @@ struct KeyboardListenerIntegrationTests {
   func dismissalOfARefusedStartDoesNothing() async {
     let ptt = PTT()
     defer { ptt.service.stop() }
-    ptt.service.onStartRecording = { .noRecording }
+    ptt.service.onStartRecording = { _ in .noRecording }
     var dismissed: [String] = []
     ptt.service.onDismissRecording = { dismissed.append($0) }
     ptt.at(0)

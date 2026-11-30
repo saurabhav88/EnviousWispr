@@ -221,9 +221,13 @@ struct RecordGestureEngineTests {
     defer { service.stop() }
     service.recordingMode = .pushToTalk
     service.toggleKeyCode = 0  // a chord, delivered through Carbon
-    final class Counts { var starts = 0; var stops = 0; var published = 0 }
+    final class Counts {
+      var starts = 0
+      var stops = 0
+      var published = 0
+    }
     let counts = Counts()
-    service.onStartRecording = {
+    service.onStartRecording = { _ in
       counts.starts += 1
       return .recording("session-\(counts.starts)")
     }
@@ -337,12 +341,12 @@ struct RecordGestureEngineTests {
         effects: RecordingDesktopHotkeyEffects(),
         telemetry: HotkeyTelemetrySink(
           registrationFailed: { _, _, _, _, _ in },
-          pressed: { _, _, _, _, action, _ in box.rig?.actions.append(action) }),
+          pressed: { _, _, _, _, action, _, _ in box.rig?.actions.append(action) }),
         uptime: clock.uptime, scheduler: timers.scheduler)
       box.rig = self
       service.recordingMode = .pushToTalk
       service.toggleKeyCode = 0  // a chord, delivered through Carbon
-      service.onStartRecording = { [weak self] in
+      service.onStartRecording = { [weak self] _ in
         self?.starts += 1
         return .recording("session-\(self?.starts ?? 0)")
       }
@@ -445,7 +449,6 @@ struct RecordGestureEngineTests {
     #expect(sink.validNames == ["start", "quickRelease", "resolved", "lockIntent"])
     #expect(engine.snapshot.isLocked)
   }
-
 
   // MARK: - Listener admission (#3544 P3)
 
@@ -750,7 +753,7 @@ struct RecordGestureEngineTests {
       service.recordingMode = .pushToTalk
       service.cancelKeyCode = RecordGestureEngineTests.rightCommand
       service.cancelModifiers = []
-      service.onStartRecording = { [unowned self] in
+      service.onStartRecording = { [unowned self] _ in
         starts += 1
         return .recording("session-\(starts)")
       }
@@ -1135,7 +1138,9 @@ struct RecordGestureEngineTests {
     _ rig: Rig, at t: TimeInterval, installation: UInt64 = 7, generation: UInt64? = nil
   ) -> Bool {
     rig.engine.lockHeldFromListener(
-      input: rig.at(t), installation: installation,
+      input: rig.at(t),
+      heldModifierFlags: ModifierKeyCodes.flag(for: ModifierKeyCodes.rightOption) ?? [],
+      installation: installation,
       generation: generation ?? rig.engine.listenerConfigurationGeneration)
   }
 
@@ -1339,5 +1344,91 @@ struct RecordGestureEngineTests {
     #expect(rig.sink.delivered.contains { $0.name == "lockHeld" && $0.attempt == 2 && $0.valid })
     #expect(rig.engine.snapshot.isHeld)
     #expect(rig.engine.snapshot.isLocked)
+  }
+
+  @Test(
+    "recordUnpolished isolates cross-key ownership, matches Carbon IDs, settles on removal, and preserves rebind timer binding"
+  )
+  func recordUnpolishedIsolationRemovalAndRebind() {
+    let rig = Rig()
+    let rightCmd = ModifierKeyCodes.rightCommand
+    let optChord = ShortcutBinding.keyboard(keyCode: 97, modifiers: [.control, .option])
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: ModifierKeyCodes.rightOption, modifiers: [])
+    bindings.recordUnpolished = optChord
+    rig.engine.configure(bindings: bindings, mode: .pushToTalk)
+
+    var pressRoles: [ShortcutRole] = []
+    var loneTapStopCount = 0
+    rig.sink.onBatch = { batch in
+      for effect in batch.effects {
+        if case .press(let p) = effect { pressRoles.append(p.role) }
+        if case .loneTapStop = effect { loneTapStopCount += 1 }
+      }
+    }
+
+    // 1. Carbon optional hold: primary key cannot take over, mismatched Carbon release ID ignored,
+    //    and settleOwnedMainAttemptForRemoval ends held/locked/lone-tap-waiting attempts immediately.
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(0), carbonRegistrationID: 7)
+    #expect(pressRoles == [.recordUnpolished])
+    rig.engine.ingestOnMain(role: .record, isPress: true, input: rig.at(0.1))  // blocked
+    #expect(pressRoles == [.recordUnpolished])
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(0.5), carbonRegistrationID: 99)
+    #expect(rig.engine.snapshot.isHeld, "mismatched Carbon registration ID must be ignored")
+    rig.engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished)
+    #expect(rig.sink.validNames == ["start", "holdStop"])
+    #expect(!rig.engine.snapshot.isHeld)
+
+    // 2. Quick-release lone-tap wait & locked attempt: cross-key blocked; removal settles immediately.
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(1.0), carbonRegistrationID: 8)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(1.1), carbonRegistrationID: 8)
+    rig.engine.ingestOnMain(role: .record, isPress: true, input: rig.at(1.2))  // blocked during lone-tap wait
+    rig.engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished)
+    #expect(rig.sink.validNames.last == "holdStop")
+
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(1.4), carbonRegistrationID: 10)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(1.5), carbonRegistrationID: 10)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(1.6), carbonRegistrationID: 10)  // double-tap lock
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(1.7), carbonRegistrationID: 10)
+    #expect(rig.engine.snapshot.isLocked)
+    rig.engine.ingestOnMain(role: .record, isPress: true, input: rig.at(1.8))  // blocked while locked
+    rig.engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished)
+    #expect(rig.sink.validNames.last == "holdStop" && !rig.engine.snapshot.isLocked)
+
+    // 3. Mid-window rebind preserves original binding on the pending lone-tap stop.
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(2.0), carbonRegistrationID: 9)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(2.1), carbonRegistrationID: 9)
+    var rebound = bindings
+    rebound.recordUnpolished = .keyboard(keyCode: rightCmd, modifiers: [])
+    rig.engine.configure(bindings: rebound, mode: .pushToTalk)
+    rig.clock.now = 502.7
+    rig.fireDueOffMain()
+    rig.engine.drainForTesting()
+    #expect(loneTapStopCount == 1)
+
+    // 4. Bare listener hold on recordUnpolished: ownedListenerPress exposes .recordUnpolished for watchdog.
+    rig.engine.openListenerAdmission(installation: 11)
+    let gen = rig.engine.listenerConfigurationGeneration
+    #expect(
+      rig.engine.ingestFromListener(
+        role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(4.0),
+        generation: gen, installation: 11, recovery: .readable) == nil)
+    #expect(rig.engine.ownedListenerPress?.role == .recordUnpolished)
+    #expect(
+      rig.engine.ingestFromListener(
+        role: .recordUnpolished, keyCode: rightCmd, isPress: false, input: rig.at(5.0),
+        generation: gen, installation: 11) == nil)
+    rig.engine.drainForTesting()
+    #expect(rig.sink.validNames.last == "holdStop")
   }
 }

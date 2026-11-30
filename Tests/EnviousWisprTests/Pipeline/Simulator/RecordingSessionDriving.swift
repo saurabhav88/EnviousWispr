@@ -247,7 +247,12 @@ final class KernelRecordingSession: RecordingSessionDriving {
   var lastTakeID: String? { kernel.lastTakeID }
   var lastTakeModel: (takeID: String, model: ASRModelAttribution?)? { kernel.lastTakeModel }
   var storedTranscriptIDs: [UUID] { storeLog.storedTranscriptIDs }
-  var concludedModels: [(transcriptID: UUID, takeID: String, model: ASRModelAttribution?)] {
+  var concludedModels:
+    [(
+      transcriptID: UUID, takeID: String, model: ASRModelAttribution?,
+      polishIntent: DictationPolishIntent?
+    )]
+  {
     kernel.concludedModels
   }
   /// #1317: `CaptureStallContext`s the kernel's STOP-time classification

@@ -72,7 +72,7 @@ struct HotkeyEventTimeDoubleTapTests {
     var sink: HotkeyTelemetrySink {
       HotkeyTelemetrySink(
         registrationFailed: { _, _, _, _, _ in },
-        pressed: { [weak self] _, _, _, _, action, timing in
+        pressed: { [weak self] _, _, _, _, action, timing, _ in
           self?.presses.append((action, timing))
         },
         lockResolved: { [weak self] committed, reason in
@@ -111,7 +111,7 @@ struct HotkeyEventTimeDoubleTapTests {
     }
 
     func wire(_ service: HotkeyService) {
-      service.onStartRecording = { [weak self] in
+      service.onStartRecording = { [weak self] _ in
         guard let self else { return .noRecording }
         self.starts += 1
         return self.startAnswer
@@ -760,7 +760,10 @@ struct HotkeyEventTimeDoubleTapTests {
       // deadline is its handling time + 500 ms = 1000.5, which is when the stop is requested.
       drive(
         service, rig,
-        [Event(isPress: true, occurred: 1000.04, handled: 1000), Event(isPress: false, occurred: nil, handled: 1000)])
+        [
+          Event(isPress: true, occurred: 1000.04, handled: 1000),
+          Event(isPress: false, occurred: nil, handled: 1000),
+        ])
       await rig.waitForSleepRequests(count: 1)
       rig.now = 1000.5
       rig.fireDueTimers()

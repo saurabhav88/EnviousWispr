@@ -32,6 +32,7 @@ struct KeybindRowDefaultsTests {
       ShortcutRole.record.defaultBinding
         == .keyboard(keyCode: ModifierKeyCodes.rightOption, modifiers: []))
     #expect(ShortcutRole.cancel.defaultBinding == .keyboard(keyCode: 53, modifiers: []))
+    #expect(ShortcutRole.recordUnpolished.defaultBinding == .unbound)
     #expect(
       ShortcutRole.quickAdd.defaultBinding
         == .keyboard(keyCode: 13, modifiers: [.control, .shift]))
@@ -111,6 +112,7 @@ struct KeybindRowDefaultsTests {
 
     #expect(service.recordBinding == ShortcutRole.record.defaultBinding)
     #expect(service.cancelBinding == ShortcutRole.cancel.defaultBinding)
+    #expect(service.recordUnpolishedBinding == .unbound)
     #expect(service.quickAddBinding == ShortcutRole.quickAdd.defaultBinding)
     #expect(service.binding(for: .pasteLast) == ShortcutRole.pasteLast.defaultBinding)
     #expect(service.binding(for: .copyLast) == ShortcutRole.copyLast.defaultBinding)
@@ -165,8 +167,8 @@ struct KeybindRowDefaultsTests {
 
   @Test("Every row binds its own setting, so no shortcut is edited from two rows")
   func everyRowBindsItsOwnSetting() throws {
-    // #3765 PR-C: a row's ROLE now decides its two settings too, through
-    // `ShortcutSettings.keyCodeField(for:)` and `modifiersField(for:)`, which
+    // #3765 PR-C, #5109: a row's ROLE decides its whole binding through
+    // `ShortcutSettings.binding(for:in:)` and `ShortcutSettings.write(_:to:in:)`, which
     // `ShortcutSettingsTests` checks for all five roles. What is left for source text: no row is
     // handed a setting beside its role, which would put a second, unchecked link back.
     for role in ["record", "cancel", "quickAdd", "pasteLast", "copyLast"] {
@@ -175,16 +177,17 @@ struct KeybindRowDefaultsTests {
       #expect(block.contains("$settings") == false, "\(role): \(block)")
       #expect(block.contains("keyCode:") == false && block.contains("modifiers:") == false)
     }
-    // And the row asks for exactly its OWN role's fields: a lookup fixed to one role would make
+    // And the row asks for exactly its OWN role's binding: a lookup fixed to one role would make
     // every row edit that role's shortcut, with the owner itself still correct.
     let tree = CachedSwiftParser.parse(source: try Self.executableSource())
-    for field in ["keyCode", "modifiers"] {
-      let calls = MicrophoneSettingsWiringTests.calls(
-        named: "ShortcutSettings.\(field)Field", in: tree)
-      #expect(calls.count == 2, "\(field): \(calls)")
-      #expect(
-        calls.allSatisfy { $0.arguments == ["role"] && $0.bindings == [field] }, "\(calls)")
-    }
+    let readCalls = MicrophoneSettingsWiringTests.calls(
+      named: "ShortcutSettings.binding", in: tree)
+    #expect(readCalls.count == 1, "\(readCalls)")
+    #expect(readCalls.allSatisfy { $0.arguments == ["role", "settings"] }, "\(readCalls)")
+    let writeCalls = MicrophoneSettingsWiringTests.calls(
+      named: "ShortcutSettings.write", in: tree)
+    #expect(writeCalls.count == 1, "\(writeCalls)")
+    #expect(writeCalls.allSatisfy { $0.arguments == ["$0", "role", "settings"] }, "\(writeCalls)")
   }
 
   @Test("A comment cannot satisfy the row check")

@@ -185,6 +185,7 @@ struct SetupPracticeRoute: View {
   private var key: String {
     switch sources.settings.shortcutBindings.record {
     case .keyboard(let code, let modifiers): KeySymbols.format(keyCode: code, modifiers: modifiers)
+    case .unbound: ""
     }
   }
 

@@ -356,7 +356,9 @@ public final class TelemetryService {
     takeID: String? = nil,
     /// #3195: `hit` / `miss_key` / `none` for a completed live Apple polish. Rides
     /// `llm.polish_completed` only; nil omits.
-    afmPrewarm: String? = nil
+    afmPrewarm: String? = nil,
+    /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
+    polishIntent: String? = nil
   ) {
     let m = t.metrics
     // #2958 phase 2: the ASR and paste facts ride the terminal row. Each block
@@ -476,7 +478,8 @@ public final class TelemetryService {
       asr: asrFold,
       pasteLatencyMs: pasteFold?.latencyMs,
       pasteInsertion: pasteFold?.insertion ?? .init(),
-      takeID: takeID
+      takeID: takeID,
+      polishIntent: polishIntent
     )
     if let llmLat = m?.llmLatencySeconds, llmLat > 0, t.llmProvider != nil {
       llmPolishCompleted(
@@ -1216,7 +1219,7 @@ public final class TelemetryService {
   /// raw presses). Metadata only (low-cardinality enums; never the key codes).
   public func hotkeyPressed(
     triggerSource: String, inputMode: String, keyShape: String, keyIdentity: String,
-    pressAction: String, windowTiming: String? = nil
+    pressAction: String, windowTiming: String? = nil, recordRole: String? = nil
   ) {
     var props: [String: Any] = [
       "trigger_source": triggerSource, "input_mode": inputMode,
@@ -1225,6 +1228,8 @@ public final class TelemetryService {
     // #3534: present only on hands-free lock intents (`rescued` / `on_time`) and on a press
     // that came before the lone-tap stop it lost to (`after_stop_timer`); absent otherwise.
     if let windowTiming { props["window_timing"] = windowTiming }
+    // #5109: present on recording hotkey presses (`record` / `record_unpolished`); absent otherwise.
+    if let recordRole { props["record_role"] = recordRole }
     #if DEBUG
       // #1987: DERIVED from `props`, never re-listed. The previous shape built the
       // test projection independently of the real payload, so a test could assert a
@@ -2076,7 +2081,9 @@ public final class TelemetryService {
     vadRawSampleCount: Int? = nil,
     vadFilteredSampleCount: Int? = nil,
     vadRetainedRatio: Double? = nil,
-    vadConditioningReason: String? = nil
+    vadConditioningReason: String? = nil,
+    /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
+    polishIntent: String? = nil
   ) {
     let event = "dictation.terminal"
     var props: [String: Any] = [
@@ -2104,6 +2111,7 @@ public final class TelemetryService {
     if let vadFilteredSampleCount { props["vad_filtered_sample_count"] = vadFilteredSampleCount }
     if let vadRetainedRatio { props["vad_retained_ratio"] = vadRetainedRatio }
     if let vadConditioningReason { props["vad_conditioning_reason"] = vadConditioningReason }
+    if let polishIntent { props["polish_intent"] = polishIntent }
     props.addModelAttribution(model)
     // #2958: the record-start summary (#1780's three boundaries) rides on the terminal
     // row. Consumed exactly once; a take with no open entry (pre-acceptance failure,
@@ -2125,7 +2133,7 @@ public final class TelemetryService {
         "vad_stage_reached", "vad_backend", "vad_input_route", "polish_language_hint",
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",
-        "silent_mic_notice",
+        "silent_mic_notice", "polish_intent",
       ] {
         if let value = props[key] as? String { stringProps[key] = value }
       }
@@ -2344,7 +2352,9 @@ public final class TelemetryService {
     pasteLatencyMs: Int? = nil,
     pasteInsertion: PasteInsertionTelemetry = .init(),
     /// #1846: which dictation this event belongs to. Omit-when-nil.
-    takeID: String? = nil
+    takeID: String? = nil,
+    /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
+    polishIntent: String? = nil
   ) {
     var props: [String: Any] = [
       "result": result,
@@ -2447,6 +2457,7 @@ public final class TelemetryService {
     if let ot = outputTransport { props["output_transport"] = ot }
     if let rrs = routeResolutionSource { props["route_resolution_source"] = rrs }
     if let takeID { props["take_id"] = takeID }
+    if let polishIntent { props["polish_intent"] = polishIntent }
     // #1714: WHY the microphone was chosen. One word from
     // `route_resolution_source` above and a different question entirely.
     // Set BEFORE the hook below, which now DERIVES from `props` — a line added

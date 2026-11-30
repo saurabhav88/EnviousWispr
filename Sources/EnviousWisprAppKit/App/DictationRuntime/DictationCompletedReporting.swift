@@ -74,7 +74,9 @@ enum DictationCompletedReporting {
       // latest take (`lastTakeID`), which can be a newer one.
       takeID: concluded?.takeID,
       // #3195: content-free; nil unless this take's live Apple polish completed.
-      afmPrewarm: driver.lastAFMPrewarm)
+      afmPrewarm: driver.lastAFMPrewarm,
+      // #5109: `configured` / `skip_polish` frozen on the minted take; omitted when unknown.
+      polishIntent: concluded?.polishIntent?.rawValue)
   }
 
   private static func positive(_ value: Int?) -> Int? {

@@ -17,12 +17,13 @@ struct ShortcutArbitrationTests {
   private static let rightCommand = ModifierKeyCodes.rightCommand
   private static let allArmed = Set(ShortcutRole.allCases)
 
-  /// Five distinct chords that share nothing: each needs Control and Option, so no bare modifier is
+  /// Six distinct chords that share nothing: each needs Control and Option, so no bare modifier is
   /// involved and no two are Carbon-equivalent. Each case overwrites only the roles it is about.
   private static func neutral() -> ShortcutBindings {
     ShortcutBindings(
       record: .keyboard(keyCode: 0, modifiers: [.control, .option]),
       cancel: .keyboard(keyCode: 1, modifiers: [.control, .option]),
+      recordUnpolished: .keyboard(keyCode: 6, modifiers: [.control, .option]),
       quickAdd: .keyboard(keyCode: 2, modifiers: [.control, .option]),
       pasteLast: .keyboard(keyCode: 3, modifiers: [.control, .option]),
       copyLast: .keyboard(keyCode: 5, modifiers: [.control, .option]))
@@ -34,6 +35,7 @@ struct ShortcutArbitrationTests {
     switch role {
     case .record: b.record = binding
     case .cancel: b.cancel = binding
+    case .recordUnpolished: b.recordUnpolished = binding
     case .quickAdd: b.quickAdd = binding
     case .pasteLast: b.pasteLast = binding
     case .copyLast: b.copyLast = binding
@@ -62,16 +64,22 @@ struct ShortcutArbitrationTests {
         == .keyboard(keyCode: 8, modifiers: [.control, .command]))
   }
 
-  @Test("Every shipped default owns its own binding: no two defaults contend")
+  @Test("Every bound shipped default owns its own binding; Record without AI Polish starts unbound")
   func shippedDefaultsDoNotContend() {
+    #expect(ShortcutRole.recordUnpolished.defaultBinding == .unbound)
     for role in ShortcutRole.allCases {
-      #expect(ShortcutMatcher.ownsItsBinding(role, in: .shipped), "\(role)")
+      #expect(
+        ShortcutMatcher.ownsItsBinding(role, in: .shipped) == role.defaultBinding.isBound, "\(role)"
+      )
+      #expect(ShortcutMatcher.displacingRole(of: role, in: .shipped) == nil, "\(role)")
       // Only a chord can hold a Carbon registration; Record ships as a bare modifier.
       #expect(
         ShortcutMatcher.mayHoldCarbonChord(role, in: .shipped, armed: Self.allArmed)
           == ShortcutBindings.shipped[role].isCarbonRegistrable, "\(role)")
     }
     #expect(!ShortcutMatcher.mayHoldCarbonChord(.record, in: .shipped, armed: Self.allArmed))
+    #expect(
+      !ShortcutMatcher.mayHoldCarbonChord(.recordUnpolished, in: .shipped, armed: Self.allArmed))
     #expect(ShortcutMatcher.mayHoldCarbonChord(.pasteLast, in: .shipped, armed: Self.allArmed))
   }
 
@@ -214,8 +222,10 @@ struct ShortcutArbitrationTests {
           in: .shipped) == .systemShortcut, "\(role): Command-C with Caps Lock")
     }
     // The File menu and Find, which every document app answers (second-pass review, #3106).
-    for (key, name) in [(1, "S Save"), (45, "N New"), (31, "O Open"), (35, "P Print"),
-                        (3, "F Find"), (43, ", Settings")] as [(UInt16, String)] {
+    for (key, name) in [
+      (1, "S Save"), (45, "N New"), (31, "O Open"), (35, "P Print"),
+      (3, "F Find"), (43, ", Settings"),
+    ] as [(UInt16, String)] {
       #expect(
         ShortcutMatcher.refusal(
           assigning: .keyboard(keyCode: key, modifiers: [.command]), to: .quickAdd, in: .shipped)
@@ -240,13 +250,17 @@ struct ShortcutArbitrationTests {
     Self.set(lower, chord, in: &bindings)
     #expect(ShortcutMatcher.refusal(assigning: chord, to: higher, in: bindings) == .sameAs(lower))
 
-    // A PREFIX clash with a lower role is allowed: the higher role wins and the lower row says so.
+    // A PREFIX clash with a lower role is allowed (the higher role wins and the lower row says so),
+    // EXCEPT assigning bare Cancel over a chord Record without AI Polish, which is refused in both
+    // orders so an optional recording chord cannot be silently broken while recording.
     bindings = Self.neutral()
     Self.set(lower, .keyboard(keyCode: 3, modifiers: [.command, .option]), in: &bindings)
+    let expectedUpward: ShortcutRefusal? =
+      (higher == .cancel && lower == .recordUnpolished) ? .modifierConflict(.recordUnpolished) : nil
     #expect(
       ShortcutMatcher.refusal(
         assigning: .keyboard(keyCode: Self.rightCommand, modifiers: []), to: higher, in: bindings)
-        == nil)
+        == expectedUpward)
 
     // Prefix, both directions, against the higher role. Command-Option-F, not Command-V or
     // Command-F: those are standard Mac shortcuts and would be refused for that reason first.
@@ -302,6 +316,31 @@ struct ShortcutArbitrationTests {
     var moved = ShortcutBindings.shipped
     moved.record = .keyboard(keyCode: Self.rightCommand, modifiers: [])
     #expect(ShortcutMatcher.displacingRole(of: .pasteLast, in: moved) == .record)
+  }
+
+  @Test("Unbound never owns, displaces, or collides; required roles refuse clear; ANSI A is bound")
+  func unboundAndRequiredRoles() {
+    #expect(ShortcutBinding.unbound.isBound == false)
+    let ansiA = ShortcutBinding.keyboard(keyCode: 0, modifiers: [])
+    #expect(ansiA.isBound && ansiA != .unbound)
+
+    for role in ShortcutRole.allCases {
+      let expected: ShortcutRefusal? = role.allowsUnbound ? nil : .requiredShortcut
+      #expect(ShortcutMatcher.refusal(assigning: .unbound, to: role, in: .shipped) == expected)
+    }
+
+    // Conflicting saved data (bare Cancel + Command-Option-F optional record): Cancel still wins.
+    var saved = Self.neutral()
+    saved.cancel = .keyboard(keyCode: Self.rightCommand, modifiers: [])
+    saved.recordUnpolished = .keyboard(keyCode: 3, modifiers: [.command, .option])
+    #expect(ShortcutMatcher.ownsItsBinding(.cancel, in: saved))
+    #expect(!ShortcutMatcher.ownsItsBinding(.recordUnpolished, in: saved))
+    #expect(ShortcutMatcher.displacingRole(of: .recordUnpolished, in: saved) == .cancel)
+
+    // Unbound never displaces lower roles.
+    saved.recordUnpolished = .unbound
+    #expect(!ShortcutMatcher.ownsItsBinding(.recordUnpolished, in: saved))
+    #expect(ShortcutMatcher.displacingRole(of: .quickAdd, in: saved) == nil)
   }
 
   // MARK: Lower roles never decide a higher role's answer

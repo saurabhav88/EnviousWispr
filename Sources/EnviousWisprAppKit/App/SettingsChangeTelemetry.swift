@@ -112,6 +112,8 @@ enum SettingsProjection {
     case toggleHotkeyIdentity = "toggle_hotkey_identity"
     case pushToTalkHotkeyShape = "push_to_talk_hotkey_shape"
     case cancelHotkeyShape = "cancel_hotkey_shape"
+    /// #5109: shape only (`unset`, `modifier_only`, or `chord`); never a key code.
+    case recordUnpolishedHotkeyShape = "record_unpolished_hotkey_shape"
     /// #2381. Shape only — `chord` or `modifier_only` — never the key code, which would say
     /// which physical key a named user pressed.
     case quickAddHotkeyShape = "quick_add_hotkey_shape"
@@ -233,6 +235,7 @@ enum SettingsProjection {
     case .toggleKeyCode, .toggleModifiers: return [.toggleHotkeyShape, .toggleHotkeyIdentity]
     case .pushToTalkKeyCode, .pushToTalkModifiers: return [.pushToTalkHotkeyShape]
     case .cancelKeyCode, .cancelModifiers: return [.cancelHotkeyShape]
+    case .recordUnpolishedBinding: return [.recordUnpolishedHotkeyShape]
     case .quickAddKeyCode, .quickAddModifiers: return [.quickAddHotkeyShape]
     case .pasteLastKeyCode, .pasteLastModifiers: return [.pasteLastHotkeyShape]
     case .copyLastKeyCode, .copyLastModifiers: return [.copyLastHotkeyShape]
@@ -376,6 +379,11 @@ enum SettingsProjection {
       return HotkeyKeyIdentity.classify(keyCode: settings.toggleKeyCode).rawValue
     case .pushToTalkHotkeyShape: return hotkeyShape(settings.pushToTalkKeyCode)
     case .cancelHotkeyShape: return hotkeyShape(settings.cancelKeyCode)
+    case .recordUnpolishedHotkeyShape:
+      switch settings.recordUnpolishedBinding {
+      case .unbound: return "unset"
+      case .keyboard(let keyCode, _): return hotkeyShape(keyCode)
+      }
     case .quickAddHotkeyShape: return hotkeyShape(settings.quickAddKeyCode)
     case .pasteLastHotkeyShape: return hotkeyShape(settings.pasteLastKeyCode)
     case .copyLastHotkeyShape: return hotkeyShape(settings.copyLastKeyCode)
