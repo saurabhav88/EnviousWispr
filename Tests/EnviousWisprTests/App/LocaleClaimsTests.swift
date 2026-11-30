@@ -628,6 +628,19 @@ struct LocaleClaimsTests {
     #expect(await fake.reserved.isEmpty, "the removal request authorises the last finish")
     #expect(store.load().isEmpty)
 
+    // Launch itself gives back a visible, idle removal.
+    let idle = KeptLocaleStore.ephemeral(["hr-HR": .removal])
+    let idleFake = FakeInventory(reserved: ["hr-HR"])
+    await claims(idleFake, store: idle).restoreKept(installed: [])
+    #expect(await idleFake.reserved.isEmpty)
+    #expect(idle.load().isEmpty)
+
+    // A refused release of a claim we never saw proves nothing: the request stays.
+    let unseen = KeptLocaleStore.ephemeral(["ca-ES": .kept])
+    let unseenClaims = await claims(FakeInventory(reserved: ["de-DE"]), store: unseen)
+    #expect(await unseenClaims.remove(Locale(identifier: "ca-ES")) == .releaseRefused)
+    #expect(unseen.load() == ["ca-ES": .removal])
+
     // Absent from a live table but in use: the request must survive until the recording ends.
     let busy = KeptLocaleStore.ephemeral(["ca-ES": .removal])
     let busyFake = FakeInventory(reserved: ["de-DE"])

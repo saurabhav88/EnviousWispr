@@ -561,9 +561,12 @@ package actor LocaleClaims {
     if acknowledged { return true }
     let after = await inventory.reserved()
     if after.contains(where: { $0.identifier(.bcp47) == tag }) { return false }
-    // #5123: an empty read may be macOS 26's dead table (#4937), which hides claims rather than
-    // proving them gone, so a removal request survives it and launch tries again.
-    return dispositions[tag] != .removal || !after.isEmpty
+    guard dispositions[tag] == .removal else { return true }
+    // #5123: a removal request needs proof before it is dropped: the claim was visible and is now
+    // absent from a live table. An empty read may be macOS 26's dead table (#4937), and a tag that
+    // was never visible proves nothing; the request stays for a later finish or launch.
+    let wasVisible = reserved.contains { $0.identifier(.bcp47) == tag }
+    return wasVisible && !after.isEmpty
   }
 
   private func decrementUse(_ tag: String) -> Int {
