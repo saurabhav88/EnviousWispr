@@ -105,8 +105,9 @@ public final class TranscriptionCheckpointStore: @unchecked Sendable {
     ioQueue.sync { readAndConsumeOrphan() }
   }
 
-  /// Waits, at most `timeout`, for queued file work (a pending clear above all) to land, so a
-  /// take that completed before a normal quit is never reported as interrupted next launch.
+  /// Waits, at most `timeout`, for queued file work (a pending clear above all) to land before a
+  /// normal quit. Returns `false` when the deadline passed with work still queued; then a take
+  /// that completed just before the quit can be reported once as interrupted at the next launch.
   @discardableResult
   public func drainForTermination(timeout: TimeInterval = 1) -> Bool {
     let done = DispatchSemaphore(value: 0)

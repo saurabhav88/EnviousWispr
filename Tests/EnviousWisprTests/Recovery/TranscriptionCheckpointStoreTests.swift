@@ -116,7 +116,8 @@ struct TranscriptionCheckpointStoreTests {
       store.waitForPendingWritesForTesting()
       let mirror = store.current
       #expect(FileManager.default.fileExists(atPath: file.path) == (mirror != nil))
-      if let mirror, let onDisk = TranscriptionCheckpointStore(directory: dir).peekForTesting() {
+      if let mirror {
+        let onDisk = try #require(TranscriptionCheckpointStore(directory: dir).peekForTesting())
         #expect(onDisk.chunksScheduled == mirror.chunksScheduled)
       }
     }
