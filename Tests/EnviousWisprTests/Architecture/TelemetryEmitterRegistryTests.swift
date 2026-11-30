@@ -447,6 +447,18 @@ struct TelemetryEmitterRegistryTests {
       {
         return .visitChildren
       }
+      // In the lane file every `.capture(...)` with a literal event name is a site, whatever the
+      // receiver (the vendor singleton, the lane's `sdk` adapter): a new event added there must
+      // still need a registry row.
+      if file == TelemetryEmitterRegistryTests.laneFile, collect,
+        !Self.isPostHogCapture(node.calledExpression),
+        node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "capture",
+        let first = arguments.first?.expression, let name = Self.literalName(first)
+      {
+        emitters.insert(
+          Emitter(name: name, file: file, line: at.line, column: at.column, function: enclosingFunction))
+        return .visitChildren
+      }
       if Self.isPostHogCapture(node.calledExpression) {
         if let first = arguments.first?.expression {
           handleCaptureArgument(first, at: at)
@@ -1101,6 +1113,7 @@ struct TelemetryEmitterRegistryTests {
       struct Twin {
         func clash(event: String, v: String) { PostHogSDK.shared.capture(event) }
         func x() { clash(event: "hidden.conflict_b", v: "x") }
+        init() { let lane = PostHogLane.shared; lane.capture("hidden.init_alias") }
       }
       """
     let other = """
@@ -1113,9 +1126,9 @@ struct TelemetryEmitterRegistryTests {
       final class PostHogLane {
         static let live = SDK(capture: { event, timestamp in PostHogSDK.shared.capture(event) })
         func batch(_ events: [String]) { events.forEach { event in PostHogSDK.shared.capture(event) } }
-        init() { let lane = PostHogLane.shared; lane.capture("hidden.init_alias") }
         func extra() { PostHogSDK.shared.capture("nineteen.lane_literal") }
         func local() { let event = "twenty.lane_local"; PostHogSDK.shared.capture(event) }
+        func adapter() { sdk.capture("twentyone.lane_adapter", nil, Date()); sdk.capture(event, nil, t) }
       }
       """
     let result = Self.scan(sources: [
@@ -1128,6 +1141,7 @@ struct TelemetryEmitterRegistryTests {
         "six.second_position", "nine.cross_file", "ten.other_file", "eleven.trivia",
         "twelve.a", "fourteen.qualified", "fifteen.labelled", "sixteen.lane", "seventeen.self",
         "eighteen.lane_shared", "nineteen.lane_literal", "twenty.lane_local",
+        "twentyone.lane_adapter",
       ])
     #expect(
       result.emitters.filter { $0.name == "twelve.a" }.count == 2,
