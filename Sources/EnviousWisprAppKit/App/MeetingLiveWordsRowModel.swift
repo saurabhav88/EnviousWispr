@@ -111,7 +111,8 @@ final class MeetingLiveWordsRowModel {
   /// (the row then reads Apple as unavailable from the inventory).
   static func liveMeetingCatalog() -> ApplePackCatalog {
     if #available(macOS 26.0, *) {
-      return ApplePackCatalog(dependencies: .live(.meeting), claims: .shared)
+      return ApplePackCatalog(
+        dependencies: .live(.meeting), claims: .shared, log: ApplePackCatalog.appLog("meeting"))
     }
     return ApplePackCatalog(
       dependencies: .init(supportedTags: { [] }, installedTags: { [] }, install: { _ in }),

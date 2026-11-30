@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 #if canImport(Speech)
@@ -73,10 +74,27 @@ package actor ApplePackCatalog {
   /// the tests. Requiring the argument makes that unwriteable rather than merely unlikely.
   private let claims: LocaleClaims
 
-  package init(dependencies: Dependencies, claims: LocaleClaims) {
+  /// Debug-log sink for the #5123 diagnosis (a language listed as installed, then gone). No-op by
+  /// default so test catalogues stay silent; the live factories pass `ApplePackCatalog.appLog`.
+  private let log: @Sendable (String) async -> Void
+
+  package init(
+    dependencies: Dependencies, claims: LocaleClaims,
+    log: @escaping @Sendable (String) async -> Void = { _ in }
+  ) {
     self.deps = dependencies
     self.claims = claims
+    self.log = log
   }
+
+  /// The app's debug log, labelled with which Apple module this catalogue serves (#5123).
+  package static func appLog(_ label: String) -> @Sendable (String) async -> Void {
+    { await AppLogger.shared.log("LIVE_PREVIEW pack \(label) \($0)", category: "LivePreview") }
+  }
+
+  /// After a download, re-read the installed list at these delays and log whether the language is
+  /// still there (#5123: a customer saw a fresh download listed, then gone minutes later).
+  static let recheckDelays: [Duration] = [.seconds(30), .seconds(120), .seconds(600)]
 
   /// Every supported language with its current installed state.
   ///
@@ -87,6 +105,7 @@ package actor ApplePackCatalog {
   package func snapshot() async -> [LivePreviewPack] {
     let installed = Set(await deps.installedTags())
     let supported = await deps.supportedTags()
+    await log("snapshot installed=\(installed.count) supported=\(supported.count) tags=\(installed.sorted().joined(separator: ","))")
     return
       supported
       .map { tag in
@@ -124,20 +143,60 @@ package actor ApplePackCatalog {
   /// differently, on a claim neither of them owned. One transaction, one owner.
   package func install(tag: String) async throws -> [LivePreviewPack] {
     let locale = Locale(identifier: tag)
-    let claim = try await claims.claim(locale, purpose: "download")
+    let started = ContinuousClock.now
+    await log("install start tag=\(tag)")
+    let claim: ClaimResult
+    do {
+      claim = try await claims.claim(locale, purpose: "download")
+    } catch {
+      await log("install claim_failed tag=\(tag) error=\(String(reflecting: error))")
+      throw error
+    }
     do {
       try await deps.install(tag)
     } catch {
       await claims.finish(locale)
+      await log(
+        "install failed tag=\(tag) claim=\(claim.rawValue) error=\(String(reflecting: error)) elapsed_ms=\(Self.ms(since: started))"
+      )
+      scheduleRechecks(tag: tag)
       throw error
     }
     await claims.finish(locale)
     let packs = await snapshot()
+    let listed = packs.contains { $0.tag == tag && $0.isInstalled }
+    await log(
+      "install end tag=\(tag) claim=\(claim.rawValue) listed=\(listed) installed=\(packs.filter(\.isInstalled).count) elapsed_ms=\(Self.ms(since: started))"
+    )
+    scheduleRechecks(tag: tag)
     // #4937: with no claim Apple can return without fetching; say so instead of ending silently.
     if claim == .unclaimed, !packs.contains(where: { $0.tag == tag && $0.isInstalled }) {
       throw ApplePackCatalogError.notInstalled
     }
     return packs
+  }
+
+  /// Detached on purpose: the page may close and a new install may start; neither should wait on
+  /// or cancel these reads, which only log.
+  private func scheduleRechecks(tag: String) {
+    let installedTags = deps.installedTags
+    let log = self.log
+    Task.detached(priority: .utility) {
+      var waited: Duration = .zero
+      for delay in Self.recheckDelays {
+        try? await Task.sleep(for: delay - waited)
+        waited = delay
+        let installed = await installedTags()
+        await log(
+          "recheck tag=\(tag) after_s=\(delay.components.seconds) listed=\(installed.contains(tag)) installed=\(installed.count)"
+        )
+      }
+    }
+  }
+
+  private static func ms(since start: ContinuousClock.Instant) -> Int64 {
+    let d = ContinuousClock.now - start
+    return d.components.seconds * 1000 + d.components.attoseconds / 1_000_000_000_000_000
   }
 
   static func nativeName(for tag: String) -> String {
@@ -184,8 +243,14 @@ package actor ApplePackCatalog {
           guard
             let request = try await AssetInventory.assetInstallationRequest(
               supporting: [module.speechModule])
-          else { return }  // Already present; Apple returns nil when there is nothing to fetch.
+          else {
+            // Already present; Apple returns nil when there is nothing to fetch.
+            await ApplePackCatalog.appLog(kind.rawValue)("request nil tag=\(tag)")
+            return
+          }
+          await ApplePackCatalog.appLog(kind.rawValue)("request download tag=\(tag)")
           try await request.downloadAndInstall()
+          await ApplePackCatalog.appLog(kind.rawValue)("request done tag=\(tag)")
         }
       )
     }
