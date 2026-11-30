@@ -16,7 +16,7 @@ import os
 struct HistoryLoadLoopTests {
   @MainActor
   private final class Teardown {
-    var stops: [@MainActor () async -> Void] = []
+    var stops: [@MainActor () async -> Bool] = []
   }
 
   @MainActor
@@ -29,11 +29,15 @@ struct HistoryLoadLoopTests {
     let teardown = Teardown()
     var transcripts: URL { root.appendingPathComponent("transcripts") }
 
-    func close() async {
-      for stop in teardown.stops { await stop() }
+    func close() async -> Bool {
+      var allStopped = true
+      for stop in teardown.stops {
+        if !(await stop()) { allStopped = false }
+      }
       teardown.stops.removeAll()
       coordinator.catalogSession = nil
-      await session.closeForTesting()
+      if !(await session.closeForTesting()) { allStopped = false }
+      return allStopped
     }
   }
 
@@ -67,9 +71,11 @@ struct HistoryLoadLoopTests {
     } catch {
       caught = error
     }
-    await f?.close()
+    let closed = await f?.close() ?? true
     f = nil
-    try? FileManager.default.removeItem(at: root)
+    if closed {
+      try? FileManager.default.removeItem(at: root)
+    }
     if let caught { throw caught }
   }
 
@@ -281,7 +287,11 @@ struct HistoryLoadLoopTests {
     f.teardown.stops.append {
       gate?.open()
       running.task.cancel()
-      _ = await running.task.value
+      // deadline-fallback: do not hang fixture teardown if a loop task stalls
+      return await withDeadline(seconds: 5) {
+        _ = await running.task.value
+        return true
+      } ?? false
     }
     return running
   }

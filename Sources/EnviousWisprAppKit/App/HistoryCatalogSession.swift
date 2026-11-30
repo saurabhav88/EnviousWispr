@@ -735,27 +735,38 @@ final class HistoryCatalogSession {
   var watcherIsInstalledForTesting: Bool { diskWatch != nil }
 
   // periphery:ignore - Tests close the SQLite handle before removing the fixture folder (#5023).
-  func closeForTesting() async {
+  @discardableResult
+  func closeForTesting(timeoutSeconds: Double = 5) async -> Bool {
     closed = true
     didUpdate = nil
     didRecoverSources = nil
     rewatchRequested = false
     recheckIfInstallFails = false
     diskWatch = nil
+    let observation = self.observation
+    let registration = self.registration
+    let indexing = self.indexing
+    let opening = self.opening
+    self.observation = nil
+    self.registration = nil
     observation?.cancel()
     retry?.cancel()
     recheckDeadline?.cancel()
     registration?.cancel()
     indexing?.cancel()
     opening?.cancel()
-    _ = await observation?.value
-    _ = await registration?.value
-    _ = await indexing?.value
-    let opened = try? await opening?.value
-    registration = nil
-    let catalog = backend?.catalog ?? opened?.catalog
-    backend = nil
-    try? await catalog?.closeDatabase()
+    resumeTaskEndWaiters()
+    // deadline-fallback: do not hang fixture teardown if a detached worker ignores cancellation
+    return await withDeadline(seconds: timeoutSeconds) { @MainActor [weak self] in
+      _ = await observation?.value
+      _ = await registration?.value
+      _ = await indexing?.value
+      let opened = try? await opening?.value
+      let catalog = self?.backend?.catalog ?? opened?.catalog
+      self?.backend = nil
+      try? await catalog?.closeDatabase()
+      return true
+    } ?? false
   }
 
   #if DEBUG

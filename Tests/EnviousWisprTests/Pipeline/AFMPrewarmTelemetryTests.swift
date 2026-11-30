@@ -83,9 +83,17 @@ struct AFMPrewarmTelemetryTests {
 }
 
 #if canImport(FoundationModels)
+  import FoundationModels
+
+  private func appleModelAvailable() -> Bool {
+    guard #available(macOS 26.0, *) else { return false }
+    return SystemLanguageModel.default.availability == .available
+  }
+
   /// The finalization chain end to end short of the kernel (#3195, #5069, #5092): a session
   /// prepared for the take is claimed by the step and its outcome lands on the finalization
-  /// outcome under that take, driven deterministically without live model or wall-clock races.
+  /// outcome under that take, driven deterministically in the everyday lane plus the real
+  /// connector handoff in the opt-in real-boundary lane.
   @MainActor
   @Suite(
     "afm_prewarm through the real finalization chain (#3195)", .tags(.productOutcome),
@@ -179,6 +187,27 @@ struct AFMPrewarmTelemetryTests {
       defer { resolved.continuation.finish() }
       let arrived = await waitForPrewarm(resolved.stream, takeID: "never-sent", timeoutSeconds: 0.01)
       #expect(arrived == false)
+    }
+
+    @Test(
+      "the real Apple connector handoff uses the step's prepared session",
+      .tags(.realBoundary), .realBoundaryRun,
+      .enabled(if: appleModelAvailable(), "needs the on-device Apple model"))
+    func realConnectorHandoffHits() async throws {
+      let polish = LLMPolishStep(
+        keychainManager: KeychainManager(), localPolishers: .llamaForTests, telemetry: .silent())
+      polish.setPolish(provider: .appleIntelligence)
+      polish.llmModel = "apple-intelligence"
+      polish.appleDeadlineSecondsForTesting = 30
+      let resolved = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingOldest(8))
+      defer { resolved.continuation.finish() }
+      polish.onAFMPrewarmResolvedForTesting = { resolved.continuation.yield($0) }
+      polish.beginAFMPrewarm(takeID: "take-live", expectedDetectedLanguage: nil)
+      #expect(await waitForPrewarm(resolved.stream, takeID: "take-live", timeoutSeconds: 30))
+      let outcome = KernelFinalizationOutcome()
+      _ = try await wiring(outcome, polish: polish, takeID: "take-live").processText(raw) {}
+      #expect(outcome.afmPrewarmOutcome == .hit)
+      #expect(outcome.afmPrewarmTakeID == "take-live")
     }
   }
 #endif

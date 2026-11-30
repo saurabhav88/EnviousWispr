@@ -135,7 +135,10 @@ struct SnippetImportFlowModelTests {
       await MeetingWorkAdmission.waitUntil(condition)
       if condition() { signal.fire() }
     }
-    defer { observer.cancel() }
+    defer {
+      observer.cancel()
+      signal.fire()
+    }
     if (try? await BoundedWait.until(signal, deadline: deadline, sourceLocation: sourceLocation)) == nil {
       Issue.record("Timed out waiting for \(label).", sourceLocation: sourceLocation)
     }
