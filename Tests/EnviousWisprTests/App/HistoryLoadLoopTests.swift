@@ -14,16 +14,30 @@ import os
 @MainActor
 @Suite("History keeps its list while it re-checks outside changes", .tags(.productOutcome))
 struct HistoryLoadLoopTests {
+  @MainActor
+  private final class Teardown {
+    var stops: [@MainActor () async -> Void] = []
+  }
+
+  @MainActor
   private struct Fixture {
     let root: URL
     let changes: HistorySourceChanges
     let store: TranscriptStore
     let session: HistoryCatalogSession
     let coordinator: TranscriptCoordinator
+    let teardown = Teardown()
     var transcripts: URL { root.appendingPathComponent("transcripts") }
+
+    func close() async {
+      for stop in teardown.stops { await stop() }
+      teardown.stops.removeAll()
+      coordinator.catalogSession = nil
+      await session.closeForTesting()
+    }
   }
 
-  private func fixture(rows: Int) async throws -> Fixture {
+  private func withFixture(rows: Int, _ body: (Fixture) async throws -> Void) async throws {
     let root = TestTemporaryDirectory.url.appendingPathComponent(
       UUID().uuidString, isDirectory: true)
     let changes = HistorySourceChanges()
@@ -31,28 +45,50 @@ struct HistoryLoadLoopTests {
       directory: root.appendingPathComponent("transcripts"), historyChanges: changes)
     let meetings = MeetingStore(
       root: root.appendingPathComponent("Meetings"), historyChanges: changes)
-    let base = Date(timeIntervalSinceReferenceDate: 750_000_000)
-    for index in 0..<rows {
-      try store.save(
-        Transcript(
-          text: "row \(index)", processingTime: 0, backendType: .parakeet,
-          createdAt: base.addingTimeInterval(Double(index))))
-    }
     let session = HistoryCatalogSession(
       changes: changes, sources: store.historyCatalogSources(meetings: meetings),
       directory: root.appendingPathComponent("catalog"))
     let coordinator = TranscriptCoordinator(store: store)
     coordinator.catalogSession = session
-    coordinator.startHistoryCatalog()
-    await session.waitForIndexingForTesting()
-    return Fixture(
+    var f: Fixture? = Fixture(
       root: root, changes: changes, store: store, session: session, coordinator: coordinator)
+    var caught: (any Error)?
+    do {
+      let base = Date(timeIntervalSinceReferenceDate: 750_000_000)
+      for index in 0..<rows {
+        try store.save(
+          Transcript(
+            text: "row \(index)", processingTime: 0, backendType: .parakeet,
+            createdAt: base.addingTimeInterval(Double(index))))
+      }
+      coordinator.startHistoryCatalog()
+      try await waitForNoticeAndIndexing(session, targetNotices: UInt64(min(rows * 2, 64)))
+      if let active = f { try await body(active) }
+    } catch {
+      caught = error
+    }
+    await f?.close()
+    f = nil
+    try? FileManager.default.removeItem(at: root)
+    if let caught { throw caught }
+  }
+
+  private func waitForNoticeAndIndexing(
+    _ session: HistoryCatalogSession, targetNotices: UInt64, timeoutSeconds: Double = 10
+  ) async throws {
+    try await withThrowingTimeout(seconds: timeoutSeconds) { @MainActor in
+      while session.noticeCount < targetNotices {
+        try Task.checkCancellation()
+        await session.waitForChange(revision: session.revision, notices: session.noticeCount)
+      }
+      await session.waitForIndexingForTesting()
+    }
   }
 
   @Test("A burst of outside notices keeps the shown page and the one folder watcher")
-  func burstKeepsList() async throws {
-    let f = try await fixture(rows: 40)
-    defer { try? FileManager.default.removeItem(at: f.root) }
+  func burstKeepsList() async throws { try await withFixture(rows: 40, runBurstKeepsList) }
+
+  private func runBurstKeepsList(_ f: Fixture) async throws {
     #expect(f.session.watcherRegistrations == 1)
     #expect(f.session.watcherIsInstalledForTesting)
     #expect(f.session.status == .ready)
@@ -71,6 +107,7 @@ struct HistoryLoadLoopTests {
     try handle.seekToEnd()
     try handle.write(contentsOf: Data("\n".utf8))
     try handle.close()
+    let notices = f.session.noticeCount
     for _ in 0..<50 { f.changes.externalChange(.transcript(UUID())) }
     for _ in 0..<10 { f.changes.externalChange() }
 
@@ -100,7 +137,7 @@ struct HistoryLoadLoopTests {
     #expect(!keptAgain.ids.contains(.transcript(second.key.id)))
     f.changes.finish(.transcript(second.key.id))
 
-    await f.session.waitForIndexingForTesting()
+    try await waitForNoticeAndIndexing(f.session, targetNotices: notices + 62)
     #expect(f.session.watcherRegistrations == 1)
     #expect(f.session.status == .ready)
     let fresh = try #require(
@@ -241,6 +278,11 @@ struct HistoryLoadLoopTests {
       ).run()
       running.ended = true
     }
+    f.teardown.stops.append {
+      gate?.open()
+      running.task.cancel()
+      _ = await running.task.value
+    }
     return running
   }
 
@@ -250,8 +292,10 @@ struct HistoryLoadLoopTests {
   // Uses a real catalog, folder watcher and indexing passes (the path this protects); 0.7-3.5 s
   // measured on the M5 Max under load, bounded by the time limit.
   func loopVerifiesKeptPage() async throws {
-    let f = try await fixture(rows: 40)
-    defer { try? FileManager.default.removeItem(at: f.root) }
+    try await withFixture(rows: 40, runLoopVerifiesKeptPage)
+  }
+
+  private func runLoopVerifiesKeptPage(_ f: Fixture) async throws {
     let shown = Shown()
     let coordinator = f.coordinator
     let loop = startLoop(f, shown)
@@ -293,8 +337,10 @@ struct HistoryLoadLoopTests {
     "The loop publishes the kept page's removal before any replacement read",
     .timeLimit(.minutes(1)))
   func loopPublishesRemovalBeforeReplacementRead() async throws {
-    let f = try await fixture(rows: 40)
-    defer { try? FileManager.default.removeItem(at: f.root) }
+    try await withFixture(rows: 40, runLoopPublishesRemovalBeforeReplacementRead)
+  }
+
+  private func runLoopPublishesRemovalBeforeReplacementRead(_ f: Fixture) async throws {
     let shown = Shown()
     let gate = ReadGate()
     defer { gate.open() }
@@ -362,9 +408,9 @@ struct HistoryLoadLoopTests {
   }
 
   @Test("An outside deletion of one dictation removes that row and restores coverage")
-  func scopedDeletion() async throws {
-    let f = try await fixture(rows: 5)
-    defer { try? FileManager.default.removeItem(at: f.root) }
+  func scopedDeletion() async throws { try await withFixture(rows: 5, runScopedDeletion) }
+
+  private func runScopedDeletion(_ f: Fixture) async throws {
     let key = f.coordinator.browser.historyQueryKey(
       for: .dictations, state: f.coordinator.browser.requestedHistoryState(for: .dictations))
     let before = try #require(await f.coordinator.browser.historyResults(for: key))
@@ -372,16 +418,21 @@ struct HistoryLoadLoopTests {
       Issue.record("The catalog page did not return catalog rows")
       return
     }
+    await #expect(throws: TimeoutError.self) {
+      try await waitForNoticeAndIndexing(
+        f.session, targetNotices: f.session.noticeCount + 1, timeoutSeconds: 0.02)
+    }
     // An older app deletes the file; only the notice for that file reaches this session.
+    let notices = f.session.noticeCount
     try TranscriptStore(directory: f.transcripts).delete(id: gone.key.id)
     f.changes.externalChange(.transcript(gone.key.id))
-    await f.session.waitForIndexingForTesting()
+    try await waitForNoticeAndIndexing(f.session, targetNotices: notices + 1)
     let after = try #require(
       await f.coordinator.browser.historyResults(
         for: f.coordinator.browser.historyQueryKey(
           for: .dictations, state: f.coordinator.browser.requestedHistoryState(for: .dictations))))
     #expect(after.items.count == 4)
-    #expect(!after.ids.contains(.transcript(gone.key.id)))
+    #expect(after.ids.contains(.transcript(gone.key.id)) == false)
     #expect(try await f.session.itemCount(now: Date())?.count == 4)
   }
 
