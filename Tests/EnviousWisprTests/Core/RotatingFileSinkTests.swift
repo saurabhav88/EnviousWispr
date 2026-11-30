@@ -37,15 +37,19 @@ struct RotatingFileSinkTests {
     let path = dir.appendingPathComponent("bt-route.log")
     let sink = RotatingFileSink(path: path, maxSize: 1_000_000, maxFiles: 3)
     let gate = DispatchSemaphore(value: 0)
-    AudioCaptureManager.enqueueOnBTRouteQueueForTesting { _ = gate.wait(timeout: .now() + 5) }
+    var released = false
+    defer { if !released { gate.signal() } }
+    AudioCaptureManager.enqueueOnBTRouteQueueForTesting { _ = gate.wait(timeout: .now() + 30) }
     AudioCaptureManager.enqueueRouteLine("first", now: Date(), into: sink)
     AudioCaptureManager.enqueueRouteLine("second", now: Date(), into: sink)
     #expect(!FileManager.default.fileExists(atPath: path.path), "the line was written on the caller")
     gate.signal()
+    released = true
     AudioCaptureManager.waitForBTRouteLogForTesting()
     let lines = try String(contentsOf: path, encoding: .utf8).split(separator: "\n")
-    #expect(lines.map { $0.hasSuffix("[BTRoute] first") || $0.hasSuffix("[BTRoute] second") } == [true, true])
-    #expect(lines.first?.hasSuffix("first") == true)
+    #expect(lines.count == 2)
+    #expect(lines.first?.hasSuffix("] [BTRoute] first") == true)
+    #expect(lines.last?.hasSuffix("] [BTRoute] second") == true)
   }
 
   // MARK: - Basic append

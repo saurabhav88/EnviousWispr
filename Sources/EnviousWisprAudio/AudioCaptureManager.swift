@@ -1960,7 +1960,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
 
   /// #4930: one serial queue for every route-log append. The sink takes a blocking cross-process
   /// `flock` and writes to disk, which froze the main thread at capture start (ENVIOUSWISPR-CB).
-  /// Line order is call order; lines still queued at a crash or quit can be lost.
+  /// Lines land in submission order; lines still queued at a crash or quit can be lost.
   nonisolated private static let btRouteQueue = DispatchQueue(
     label: "com.enviouswispr.bt-route-log", qos: .utility)
 

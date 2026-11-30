@@ -79,7 +79,9 @@ struct TranscriptionCheckpointStoreTests {
     let store = TranscriptionCheckpointStore(directory: dir)
     let file = dir.appendingPathComponent(TranscriptionCheckpointStore.fileName)
     let gate = DispatchSemaphore(value: 0)
-    store.enqueueOnFileQueueForTesting { _ = gate.wait(timeout: .now() + 5) }
+    var released = false
+    defer { if !released { gate.signal() } }
+    store.enqueueOnFileQueueForTesting { _ = gate.wait(timeout: .now() + 30) }
     store.apply(
       .mark(
         takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: 0,
@@ -88,8 +90,36 @@ struct TranscriptionCheckpointStoreTests {
     #expect(store.current?.stage == .decodeStarted, "the mirror updates at once")
     store.apply(.clear)
     gate.signal()
+    released = true
     store.waitForPendingWritesForTesting()
     #expect(!FileManager.default.fileExists(atPath: file.path), "a mark landed after its clear")
+  }
+
+  /// #4930: marks and clears from competing threads; once the queue drains, the file must match
+  /// the mirror. Submitting outside the mirror lock lets a clear overtake a mark and breaks this.
+  @Test("competing marks and clears leave the file matching the mirror")
+  func competingCallersKeepFileAndMirrorInStep() throws {
+    let dir = Self.tempDir()
+    let store = TranscriptionCheckpointStore(directory: dir)
+    let file = dir.appendingPathComponent(TranscriptionCheckpointStore.fileName)
+    for _ in 0..<20 {
+      DispatchQueue.concurrentPerform(iterations: 40) { i in
+        if i.isMultiple(of: 2) {
+          store.apply(
+            .mark(
+              takeID: Self.takeID, backend: "parakeet", stage: .decodeStarted, chunksScheduled: i,
+              model: nil))
+        } else {
+          store.apply(.clear)
+        }
+      }
+      store.waitForPendingWritesForTesting()
+      let mirror = store.current
+      #expect(FileManager.default.fileExists(atPath: file.path) == (mirror != nil))
+      if let mirror, let onDisk = TranscriptionCheckpointStore(directory: dir).peekForTesting() {
+        #expect(onDisk.chunksScheduled == mirror.chunksScheduled)
+      }
+    }
   }
 
   @Test("two bundles in one support directory never see each other's checkpoint")

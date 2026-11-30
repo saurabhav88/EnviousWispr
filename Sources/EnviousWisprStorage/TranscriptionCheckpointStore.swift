@@ -11,15 +11,16 @@ import Foundation
 /// disk before the step that might never return. The write is a few hundred
 /// bytes via temp file + rename, at most six times per take.
 ///
-/// #4930: the file work runs on one private serial queue, never on the
-/// caller (the kernel calls this on the main actor, and a slow disk froze the
-/// app there, ENVIOUSWISPR-AX). Each event updates the mirror and queues its
-/// file work under one lock, so files land in call order and a clear can never
-/// be overtaken by an earlier mark. If the main thread hangs, the queue keeps
-/// writing. Limit: a force quit within the queue latency of a mark can leave no
-/// or an older checkpoint, and within the latency of a clear can leave a stale
-/// one that the next launch reports once. Graceful quit drains the queue
-/// (`drainForTermination`).
+/// #4930: writes and removals are queued on one private serial queue instead
+/// of running on the caller (the kernel calls this on the main actor, and a
+/// slow disk froze the app there, ENVIOUSWISPR-AX). Each event updates the
+/// mirror and queues its file work under one lock, so files land in submission
+/// order and a clear can never be overtaken by an earlier mark. If the main
+/// thread hangs, the queue keeps writing. The launch read (`takeOrphan`) waits
+/// on the same queue with `sync`. Limits: a force quit within the queue latency
+/// of a mark can leave no or an older checkpoint, and within the latency of a
+/// clear can leave a stale one that the next launch reports once; the same
+/// holds after a normal quit if `drainForTermination` times out.
 ///
 /// `current` is the in-memory mirror for the graceful-quit path
 /// (`TelemetryService.FlushContext`), where the process is still alive.
@@ -57,7 +58,8 @@ public final class TranscriptionCheckpointStore: @unchecked Sendable {
     fileURL = directory.appendingPathComponent(fileName)
   }
 
-  /// The checkpoint most recently written in THIS process, or nil.
+  /// The checkpoint most recently applied in THIS process (the in-memory mirror; its file
+  /// write may still be queued), or nil.
   public var current: TranscriptionCheckpoint? {
     lock.withLock { mirror }
   }
@@ -115,6 +117,14 @@ public final class TranscriptionCheckpointStore: @unchecked Sendable {
   /// Tests: returns once every file operation queued so far has run.
   package func waitForPendingWritesForTesting() {
     ioQueue.sync {}
+  }
+
+  /// Tests: decodes the file without consuming it.
+  package func peekForTesting() -> TranscriptionCheckpoint? {
+    ioQueue.sync {
+      guard let data = try? Data(contentsOf: fileURL) else { return nil }
+      return try? Self.decoder.decode(TranscriptionCheckpoint.self, from: data)
+    }
   }
 
   /// Tests: runs `block` on the file queue, behind everything queued so far.
