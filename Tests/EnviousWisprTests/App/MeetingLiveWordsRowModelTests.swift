@@ -100,6 +100,7 @@ struct MeetingLiveWordsRowModelTests {
   private static func claims() -> LocaleClaims {
     let box = TagBox()
     return LocaleClaims(
+      keptStore: .ephemeral(),
       inventory: LocaleInventory(
         reserved: { await box.locales() },
         reserve: { await box.add($0.identifier(.bcp47)) },
@@ -649,6 +650,7 @@ extension MeetingLiveWordsRowModel {
         appleCatalog: ApplePackCatalog(
           dependencies: .init(supportedTags: { [] }, installedTags: { [] }, install: { _ in }),
           claims: LocaleClaims(
+            keptStore: .ephemeral(),
             inventory: LocaleInventory(
               reserved: { [] }, reserve: { _ in false }, release: { _ in false },
               maximumReserved: { 0 }))),

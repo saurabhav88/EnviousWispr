@@ -27,6 +27,7 @@ struct ApplePackCatalogTests {
   ) -> LocaleClaims {
     let box = ReservedBox(reserved)
     return LocaleClaims(
+      keptStore: .ephemeral(),
       inventory: LocaleInventory(
         reserved: { await box.locales() },
         reserve: { locale in

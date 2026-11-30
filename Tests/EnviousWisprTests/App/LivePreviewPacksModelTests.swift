@@ -23,6 +23,7 @@ struct LivePreviewPacksModelTests {
   private func fakeClaims() -> LocaleClaims {
     let box = TagBox()
     return LocaleClaims(
+      keptStore: .ephemeral(),
       inventory: LocaleInventory(
         reserved: { await box.locales() },
         reserve: { await box.add($0.identifier(.bcp47)) },

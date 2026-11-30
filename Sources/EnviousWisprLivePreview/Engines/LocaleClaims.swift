@@ -53,6 +53,53 @@ package enum ClaimResult: String, Sendable {
   case unclaimed
 }
 
+/// Why a keep download was refused before it started (#5123).
+package enum KeepAdmissionError: Error, Equatable, Sendable {
+  /// The user already keeps as many languages as macOS allows us (live cap minus one).
+  case limitReached
+  /// Another keep download is running; one at a time across the app.
+  case downloadInProgress
+}
+
+/// How the installer ended, as the catalogue observed it.
+package enum InstallOutcome: String, Sendable {
+  case installed
+  /// The installer returned, but this module still does not list the language.
+  case missing
+  case failed
+  case cancelled
+}
+
+/// What a finished keep download committed.
+package enum KeepCommit: String, Sendable {
+  case kept
+  /// On the Mac, but we hold no claim on it, so macOS may delete it.
+  case installedUnsecured = "installed_unsecured"
+  case failed
+}
+
+/// What the user's Remove did.
+package enum RemoveResult: String, Sendable {
+  case released
+  /// A recording still uses it; its last `finish` gives the claim back.
+  case deferred
+  /// macOS refused; the request stays for a later `finish`, eviction or launch.
+  case releaseRefused = "release_refused"
+  /// That language is downloading right now.
+  case refusedInProgress = "refused_in_progress"
+  case notKept = "not_kept"
+}
+
+/// A kept language's state for the language sheet.
+package enum KeptStatus: String, Sendable {
+  /// On the Mac and its claim is held.
+  case secured
+  /// On the Mac, but no claim we can see, so macOS may delete it.
+  case unsecured
+  /// No longer on the Mac.
+  case missing
+}
+
 /// Owns Apple's locale claims: who holds one, which are OURS, and which may be taken away.
 ///
 /// ## Why this type exists at all
@@ -114,6 +161,7 @@ package enum ClaimResult: String, Sendable {
 /// why the recovery path below refuses to release rather than racing it.
 package actor LocaleClaims {
   package static let shared = LocaleClaims(
+    keptStore: .live,
     inventory: .live,
     log: { await AppLogger.shared.log("LIVE_PREVIEW \($0)", category: "LivePreview") })
 
@@ -131,14 +179,26 @@ package actor LocaleClaims {
   /// on somebody else's claim must not end with us releasing it.
   private var owned: Set<String> = []
 
+  /// #5123: what the user asked for per downloaded language, persisted. A `.kept` language's claim
+  /// is never given back by `finish` or eviction, because macOS deletes the language within seconds
+  /// of the last claim going (measured, bundled app, macOS 27.3). Only Remove ends a keep.
+  private var dispositions: [String: KeptDisposition]
+  private let keptStore: KeptLocaleStore
+
+  /// The one keep download in flight, app-wide (the dictation sheet and the meeting card share it).
+  private var activeKeepTag: String?
+
   /// Not private, so a test can exercise this on its OWN instance rather than on the process-wide
   /// `shared`. Tests inside one suite run in parallel, so asserting against the singleton would make
   /// two tests contend for the thing they are measuring.
   package init(
+    keptStore: KeptLocaleStore,
     inventory: LocaleInventory,
     log: @escaping @Sendable (String) async -> Void = { _ in }
   ) {
     self.inventory = inventory
+    self.keptStore = keptStore
+    self.dispositions = keptStore.load()
     self.log = log
   }
 
@@ -181,16 +241,7 @@ package actor LocaleClaims {
     let remaining = decrementUse(tag)
     var outcome = "still_in_use"
     if remaining == 0 {
-      if !owned.contains(tag) {
-        outcome = "not_ours"
-      } else if await releaseSystemClaim(tag) {
-        owned.remove(tag)
-        outcome = "released"
-      } else {
-        // Keep ownership: the claim is still ours and still there, so a later `finish` or an eviction
-        // can try again.
-        outcome = "release_refused"
-      }
+      outcome = await releaseIfAllowed(tag)
     }
     unlock()
     // **Logged on EVERY path, including the successful one.** #2145 was invisible for two releases
@@ -202,6 +253,181 @@ package actor LocaleClaims {
     // empty, while the app was mid-session), so an external prober cannot verify this and the app
     // has to say so itself.
     await log("claim finish tag=\(tag) outcome=\(outcome) remaining=\(remaining)")
+  }
+
+  // MARK: - Languages the user keeps (#5123)
+
+  /// How many languages may be kept: Apple's live cap minus one slot left free for a preview in a
+  /// language that is not kept. Read live, because Apple documents that the cap varies by device and
+  /// free storage (5 measured on this Mac).
+  package func limit() async -> Int {
+    max(0, await inventory.maximumReserved() - 1)
+  }
+
+  /// Start a download the user wants kept: one at a time app-wide, refused at the limit for a NEW
+  /// language (a kept one may always fetch its other module), then the ordinary claim transaction.
+  ///
+  /// The download's use is registered only once the claim succeeded, so a throw leaves nothing to
+  /// balance. Every successful call MUST be paired with exactly one `endKeepDownload`.
+  @discardableResult
+  package func beginKeepDownload(_ locale: Locale) async throws -> ClaimResult {
+    let tag = locale.identifier(.bcp47)
+    await lock()
+    if Task.isCancelled {
+      unlock()
+      throw CancellationError()
+    }
+    if activeKeepTag != nil {
+      unlock()
+      throw KeepAdmissionError.downloadInProgress
+    }
+    if dispositions[tag] != .kept,
+      dispositions.values.filter({ $0 == .kept }).count >= (await limit())
+    {
+      unlock()
+      throw KeepAdmissionError.limitReached
+    }
+    activeKeepTag = tag
+    let result: ClaimResult
+    do {
+      result = try await performClaim(locale)
+    } catch {
+      activeKeepTag = nil
+      unlock()
+      throw error
+    }
+    uses[tag, default: 0] += 1
+    unlock()
+    await log("claim keep_download tag=\(tag) result=\(result.rawValue)")
+    return result
+  }
+
+  /// Finish a keep download: commit the keep when the language landed and we hold its claim, then
+  /// retire the download's use through the shared release decision. Never throws.
+  ///
+  /// A language with no record becomes kept only when its claim is visible AND this process holds it
+  /// (this download, or a recording running now): we never start keeping a claim somebody else took.
+  /// A language the user removed earlier comes back to kept when its claim is visible, which only
+  /// reverses their own Remove.
+  package func endKeepDownload(_ locale: Locale, outcome: InstallOutcome) async -> KeepCommit {
+    let tag = locale.identifier(.bcp47)
+    await lock()
+    guard activeKeepTag == tag else {
+      unlock()
+      await log("claim keep_end_unpaired tag=\(tag)")
+      return .failed
+    }
+    // Checked at commit time: a cancelled download must not start keeping anything.
+    let effective: InstallOutcome = (outcome == .installed && Task.isCancelled) ? .cancelled : outcome
+    var commit = KeepCommit.failed
+    if effective == .installed {
+      let visible = (await inventory.reserved()).contains { $0.identifier(.bcp47) == tag }
+      switch dispositions[tag] {
+      case .kept?, .removal?:
+        commit = visible ? .kept : .installedUnsecured
+      case nil:
+        commit = (visible && owned.contains(tag)) ? .kept : .installedUnsecured
+      }
+      if commit == .kept, dispositions[tag] != .kept {
+        dispositions[tag] = .kept
+        keptStore.save(dispositions)
+      }
+    }
+    let remaining = decrementUse(tag)
+    let released = remaining == 0 ? await releaseIfAllowed(tag) : "still_in_use"
+    activeKeepTag = nil
+    unlock()
+    await log(
+      "claim keep_commit tag=\(tag) outcome=\(commit.rawValue) install=\(effective.rawValue) finish=\(released)"
+    )
+    return commit
+  }
+
+  /// The user's Remove. Only a kept language moves; the request is saved BEFORE the release so a
+  /// quit cannot lose it. While a recording uses the language, its last `finish` gives it back.
+  package func remove(_ locale: Locale) async -> RemoveResult {
+    let tag = locale.identifier(.bcp47)
+    await lock()
+    let result: RemoveResult
+    if activeKeepTag == tag {
+      result = .refusedInProgress
+    } else if dispositions[tag] != .kept {
+      result = .notKept
+    } else {
+      dispositions[tag] = .removal
+      keptStore.save(dispositions)
+      if uses[tag] != nil {
+        result = .deferred
+      } else {
+        result = await releaseIfAllowed(tag) == "released" ? .released : .releaseRefused
+      }
+    }
+    unlock()
+    await log("claim remove tag=\(tag) outcome=\(result.rawValue)")
+    return result
+  }
+
+  /// Once at launch (macOS 26+, the caller guards it): finish removals a quit interrupted, and
+  /// re-take kept claims that are missing, only while a slot stays free for a live preview.
+  ///
+  /// `installed` is read by the caller OUTSIDE the lock (both transcriber modules). Never evicts and
+  /// never drops a kept language: a stale or empty reading must not erase what the user asked for.
+  package func restoreKept(installed: Set<String>) async {
+    await lock()
+    let before = await inventory.reserved()
+    let visible = Set(before.map { $0.identifier(.bcp47) })
+    for tag in dispositions.filter({ $0.value == .removal }).keys.sorted() {
+      if visible.contains(tag) {
+        guard mayRelease(tag) else {
+          await log("claim restore tag=\(tag) result=removal_in_use")
+          continue
+        }
+        let released = await releaseSystemClaim(tag, visible: before)
+        if released { forgetReleased(tag) }
+        await log("claim restore tag=\(tag) result=\(released ? "removal_released" : "removal_refused")")
+      } else if !visible.isEmpty {
+        // A live table without it: nothing left to give back.
+        dispositions[tag] = nil
+        keptStore.save(dispositions)
+        await log("claim restore tag=\(tag) result=removal_cleared")
+      }
+    }
+    let maximum = await inventory.maximumReserved()
+    var held = Set((await inventory.reserved()).map { $0.identifier(.bcp47) })
+    for tag in dispositions.filter({ $0.value == .kept }).keys.sorted()
+    where installed.contains(tag) && !held.contains(tag) {
+      guard held.count < maximum - 1 else {
+        await log("claim restore tag=\(tag) result=no_spare_slot")
+        continue
+      }
+      do {
+        if try await inventory.reserve(Locale(identifier: tag)) {
+          owned.insert(tag)
+          held.insert(tag)
+          await log("claim restore tag=\(tag) result=reserved")
+        } else {
+          await log("claim restore tag=\(tag) result=refused")
+        }
+      } catch {
+        await log("claim restore tag=\(tag) result=refused error=\(String(reflecting: error))")
+      }
+    }
+    unlock()
+  }
+
+  /// Every kept language with its state, for the language sheet. `installed` is the union of both
+  /// transcriber modules' lists, read by the caller.
+  package func keptStatus(installed: Set<String>) async -> [String: KeptStatus] {
+    let visible = Set((await inventory.reserved()).map { $0.identifier(.bcp47) })
+    var out: [String: KeptStatus] = [:]
+    for (tag, disposition) in dispositions where disposition == .kept {
+      if !installed.contains(tag) {
+        out[tag] = .missing
+      } else {
+        out[tag] = visible.contains(tag) ? .secured : .unsecured
+      }
+    }
+    return out
   }
 
   /// Test-only view of the registrations.
@@ -264,17 +490,47 @@ package actor LocaleClaims {
   /// one. When nothing is ours to give up, this does nothing and `reserve` throws its own `Code=11`.
   private func makeRoom(reserved: [Locale]) async {
     let tags = reserved.map { $0.identifier(.bcp47) }
-    guard
-      let victim = AppleLocaleClaim.evictionVictim(
-        reserved: tags, owned: owned, inUse: Set(uses.keys))
-    else {
-      await log("claim capacity held=\(tags.count) none_evictable")
+    // Deterministic for one inventory reading: the first claim the shared predicate lets go.
+    guard let victim = tags.first(where: mayRelease) else {
+      let kept = dispositions.values.filter { $0 == .kept }.count
+      await log("claim capacity held=\(tags.count) none_evictable kept=\(kept)")
       return
     }
     if await releaseSystemClaim(victim, visible: reserved) {
-      owned.remove(victim)
+      forgetReleased(victim)
     } else {
       await log("claim eviction_refused tag=\(victim)")
+    }
+  }
+
+  /// **The one release decision (#5123)**, shared by `finish`, eviction, Remove and launch replay.
+  ///
+  /// Nobody is using it, the user has not asked to keep it, and it is ours to give back: either this
+  /// process took it, or the user explicitly removed it. That last clause is the only way a claim we
+  /// did not take this run can be released, and it needs the user's own Remove.
+  private func mayRelease(_ tag: String) -> Bool {
+    uses[tag] == nil && dispositions[tag] != .kept
+      && (owned.contains(tag) || dispositions[tag] == .removal)
+  }
+
+  /// Release `tag` when the predicate allows it, returning the closed `finish` vocabulary.
+  private func releaseIfAllowed(_ tag: String) async -> String {
+    if dispositions[tag] == .kept { return "kept" }
+    guard mayRelease(tag) else { return "not_ours" }
+    if await releaseSystemClaim(tag) {
+      forgetReleased(tag)
+      return "released"
+    }
+    // Keep ownership and any removal request: a later `finish`, eviction or launch can try again.
+    return "release_refused"
+  }
+
+  /// After macOS gave a claim back: it is no longer ours, and a removal request is done.
+  private func forgetReleased(_ tag: String) {
+    owned.remove(tag)
+    if dispositions[tag] == .removal {
+      dispositions[tag] = nil
+      keptStore.save(dispositions)
     }
   }
 
@@ -298,7 +554,11 @@ package actor LocaleClaims {
     let acknowledged = await inventory.release(
       AppleLocaleClaim.releaseTarget(tag: tag, reserved: reserved))
     if acknowledged { return true }
-    return !(await inventory.reserved()).contains { $0.identifier(.bcp47) == tag }
+    let after = await inventory.reserved()
+    if after.contains(where: { $0.identifier(.bcp47) == tag }) { return false }
+    // #5123: an empty read may be macOS 26's dead table (#4937), which hides claims rather than
+    // proving them gone, so a removal request survives it and launch tries again.
+    return dispositions[tag] != .removal || !after.isEmpty
   }
 
   private func decrementUse(_ tag: String) -> Int {
