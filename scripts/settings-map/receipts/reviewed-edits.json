@@ -27666,7 +27666,7 @@
         "en": {
           "words": [
             "raw dictation",
-            "unpolished shortcut"
+            "unpolished keybind"
           ],
           "phrases": [
             "keyboard shortcut for dictation with no AI Polish",
@@ -27906,7 +27906,7 @@
         }
       },
       "review": "additions/recordUnpolishedKeybind.json",
-      "reviewSHA256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+      "reviewSHA256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
     }
   }
 }

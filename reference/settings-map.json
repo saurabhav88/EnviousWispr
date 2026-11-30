@@ -7,7 +7,7 @@
   "fingerprints" : {
     "mapSHA256" : "e77c5f7946caa4085cba2a7c82bcf7cb03c8204ffe160d277b2219d597ae60b8",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "91c710d80593dadbaca18f465938a990d53feb6845e30bb70f2b12313ea34480"
+    "vocabularySHA256" : "0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84"
   },
   "interfaceLanguages" : [
     "en",
@@ -35769,7 +35769,7 @@
           ],
           "words" : [
             "raw dictation",
-            "unpolished shortcut"
+            "unpolished keybind"
           ]
         },
         "es" : {

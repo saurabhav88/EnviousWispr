@@ -335,14 +335,14 @@
     {
       "id": "recordUnpolishedKeybind",
       "review": "additions/recordUnpolishedKeybind.json",
-      "reviewSHA256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+      "reviewSHA256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
     }
   ],
   "retiredIDs": [],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "91c710d80593dadbaca18f465938a990d53feb6845e30bb70f2b12313ea34480",
-    "bytes": 1995610
+    "sha256": "0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84",
+    "bytes": 1995609
   },
   "sources": [
     {
@@ -1970,7 +1970,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -3314,7 +3314,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -4658,7 +4658,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -6002,7 +6002,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -7658,7 +7658,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -9011,7 +9011,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -9020,7 +9020,7 @@
     },
     {
       "language": "en",
-      "contentSHA256": "67cb6e2603ad8e16141093ed92f473253f47cbac4849856fb6c271bb209f01f6",
+      "contentSHA256": "0df4916f66a281b62f3a0aafe51e7598ea18b3d5e55dd8fe5412ce193576faf8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10389,7 +10389,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -11767,7 +11767,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -13111,7 +13111,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -14455,7 +14455,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -15824,7 +15824,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -17168,7 +17168,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -18512,7 +18512,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -19856,7 +19856,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -21209,7 +21209,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -22553,7 +22553,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -23897,7 +23897,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -25250,7 +25250,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -26594,7 +26594,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -27947,7 +27947,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -29291,7 +29291,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -30635,7 +30635,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -31987,7 +31987,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -33331,7 +33331,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -34675,7 +34675,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -36019,7 +36019,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -37372,7 +37372,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -38716,7 +38716,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -40060,7 +40060,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -41413,7 +41413,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -42757,7 +42757,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }
@@ -44101,7 +44101,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed across all 32 languages by an independent Codex session for accuracy, naturalness, and sibling separation.",
           "output": {
             "path": "additions/recordUnpolishedKeybind.json",
-            "sha256": "d04a485168d01d01bf6ce975ac2f507614e1407a7a5fa7919cdb62030832be23"
+            "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
         }

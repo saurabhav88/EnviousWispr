@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 341 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `e77c5f7946caa4085cba2a7c82bcf7cb03c8204ffe160d277b2219d597ae60b8`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `91c710d80593dadbaca18f465938a990d53feb6845e30bb70f2b12313ea34480`
+Fingerprints: mapSHA256 `e77c5f7946caa4085cba2a7c82bcf7cb03c8204ffe160d277b2219d597ae60b8`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84`
 
 ## Structure
 
@@ -2660,7 +2660,7 @@ Fingerprints: mapSHA256 `e77c5f7946caa4085cba2a7c82bcf7cb03c8204ffe160d277b2219d
 | Arrival target | [`recordUnpolishedKeybind`](#node-recordUnpolishedKeybind) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: raw dictation, unpolished shortcut<br>phrases: keyboard shortcut for dictation with no AI Polish; dictate with a shortcut that skips AI editing and translation |
+| Search (en) | words: raw dictation, unpolished keybind<br>phrases: keyboard shortcut for dictation with no AI Polish; dictate with a shortcut that skips AI editing and translation |
 | Search (de) | words: Rohes Diktat, Tastenkürzel ohne Überarbeitung<br>phrases: Tastenkürzel zum Diktieren ohne KI-Korrektur; KI-Nachbearbeitung nur für diese Aufnahme überspringen |
 | Search (es) | words: dictado sin editar, atajo sin retoques<br>phrases: atajo para dictar sin que la IA edite el texto; omitir el Pulido con IA solo en esta grabación |
 | Search (fr) | words: dictée brute, dictée sans correction<br>phrases: raccourci pour dicter sans que l’IA retouche votre texte; ignorer la Retouche IA pour cet enregistrement uniquement |
