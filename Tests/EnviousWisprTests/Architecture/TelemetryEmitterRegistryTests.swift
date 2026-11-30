@@ -708,13 +708,16 @@ struct TelemetryEmitterRegistryTests {
       return isSingleton(base) || isLane(base)
     }
 
-    /// `postHogLane`, `self.postHogLane` or `PostHogLane.shared`, matched by tokens.
+    /// `postHogLane`, `<anything>.postHogLane` or `PostHogLane.shared`, matched by tokens.
     static func isLane(_ expression: ExprSyntax) -> Bool {
       if let reference = expression.as(DeclReferenceExprSyntax.self) {
         return reference.baseName.text == "postHogLane"
       }
       if let member = expression.as(MemberAccessExprSyntax.self) {
         let name = member.declName.baseName.text
+        // The stored lane reached through ANY receiver (`self`, `self?`,
+        // `TelemetryService.shared`, another instance) is the lane.
+        if name == "postHogLane", member.base != nil { return true }
         // `self.postHogLane`, or `self?.postHogLane` inside a `[weak self]` closure.
         let receiver =
           member.base?.as(DeclReferenceExprSyntax.self)
@@ -1186,6 +1189,7 @@ struct TelemetryEmitterRegistryTests {
         func ah() { let lane: EnviousWisprServices.PostHogLane = .shared; lane.capture("hidden.qualified") }
         func ai() { Task { [weak self] in self?.postHogLane.capture("twentytwo.weak_self") } }
         func aj() { EnviousWisprServices.PostHogLane.shared.capture("twentythree.qualified_call") }
+        static func ak() { TelemetryService.shared.postHogLane.capture("twentyfour.via_shared") }
       }
       struct Twin {
         func clash(event: String, v: String) { PostHogSDK.shared.capture(event) }
@@ -1229,6 +1233,7 @@ struct TelemetryEmitterRegistryTests {
         "six.second_position", "nine.cross_file", "ten.other_file", "eleven.trivia",
         "twelve.a", "fourteen.qualified", "fifteen.labelled", "sixteen.lane", "seventeen.self",
         "eighteen.lane_shared", "twentytwo.weak_self", "twentythree.qualified_call",
+        "twentyfour.via_shared",
       ])
     #expect(
       result.emitters.filter { $0.name == "twelve.a" }.count == 2,
