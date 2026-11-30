@@ -976,4 +976,41 @@ struct LivePreviewPacksModelTests {
     #expect(rows.first { $0.tag == "fr-FR" }?.isInstalled == false, "the purge reached the list")
     #expect(model.failedTags == ["it-IT"], "and Italian's failure survived the refresh")
   }
+
+  /// Cloud review on PR #5130: Remove during a recording is deferred and released when the
+  /// recording ends; the open sheet must still notice the purge afterwards.
+  @Test("A deferred Remove is still noticed once the recording ends and macOS deletes it")
+  func deferredRemoveIsWatched() async throws {
+    let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
+    let purge = OSAllocatedUnfairLock(initialState: false)
+    let claims = fakeClaims()
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "fr-FR"] },
+        installedTags: {
+          if purge.withLock({ $0 }) { installed.withLock { $0.removeAll { $0 == "fr-FR" } } }
+          return installed.withLock { $0 }
+        },
+        install: { tag in installed.withLock { $0.append(tag) } }),
+      claims: claims)
+    let model = LivePreviewPacksModel(
+      catalog: catalog, resolveActive: Self.stubResolve, removalRecheck: (.milliseconds(1), 50))
+    await model.load()
+    model.install(tag: "fr-FR")
+    await model.installTask?.value
+    let fr = Locale(identifier: "fr-FR")
+    try await claims.claim(fr, purpose: "session")  // a recording in French
+    model.remove(tag: "fr-FR")
+    await model.installTask?.value
+    #expect(model.removalWatch != nil, "a deferred Remove still starts the watch")
+
+    await claims.finish(fr)  // the recording ends; its finish releases the removed claim
+    purge.withLock { $0 = true }
+    await model.removalWatch?.value
+    guard case .loaded(let rows) = model.state else {
+      Issue.record("not loaded")
+      return
+    }
+    #expect(rows.first { $0.tag == "fr-FR" }?.isInstalled == false)
+  }
 }

@@ -155,6 +155,10 @@ final class LivePreviewPacksModel {
   /// language (#5123 UAT: Dutch was still listed by the read right after the release and gone
   /// seconds later; the original measurement saw 5 to 25 s). Stops at the first read without it.
   private let removalRecheck: (interval: Duration, attempts: Int)
+  /// A deferred Remove's watch runs this many times longer: 12 x 5 s x 62 = 62 minutes, past the
+  /// 60-minute recording cap plus the measured purge delay.
+  static let deferredWatchFactor = 62
+
   /// Readable so a test can join the re-check instead of sleeping.
   private(set) var removalWatch: Task<Void, Never>?
   /// Set when the removal watch saw the purge while a command was running.
@@ -391,8 +395,12 @@ final class LivePreviewPacksModel {
       if result == .refusedInProgress { self.notice = .downloadInProgress }
       self.removingTag = nil
       self.advance()
-      if result == .released, fresh.packs.contains(where: { $0.tag == tag && $0.isInstalled }) {
-        self.watchRemoval(of: tag)
+      if result == .released || result == .deferred,
+        fresh.packs.contains(where: { $0.tag == tag && $0.isInstalled })
+      {
+        // A deferred Remove releases when the recording using it ends (recordings stop at 60 min,
+        // #1060), so its watch lasts past that cap.
+        self.watchRemoval(of: tag, deferred: result == .deferred)
       }
       await self.reloadIfStale(resolvedFor)
     }
@@ -514,8 +522,9 @@ final class LivePreviewPacksModel {
   /// After a released Remove, re-read until macOS stops listing the language, then reload once, so
   /// the open sheet offers it for Download again and the page's count drops without a reopen.
   /// Bounded; ends early on the first read without it; `load()` keeps its own busy guard.
-  private func watchRemoval(of tag: String) {
-    let (interval, attempts) = removalRecheck
+  private func watchRemoval(of tag: String, deferred: Bool = false) {
+    let (interval, released) = removalRecheck
+    let attempts = deferred ? released * Self.deferredWatchFactor : released
     removalWatch = Task { [weak self, catalog] in
       for _ in 0..<attempts {
         try? await Task.sleep(for: interval)
