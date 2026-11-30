@@ -1008,7 +1008,7 @@ struct LivePreviewPacksModelTests {
     await claims.finish(fr)  // the meeting ends; the dictation still uses French
     purge.withLock { $0 = true }  // even a purge seen now must wait for the real release
     await claims.finish(fr)  // the dictation ends; its finish releases the removed claim
-    await model.removalWatch?.value
+    _ = try await BoundedWait.result(of: try #require(model.removalWatch))
     guard case .loaded(let rows) = model.state else {
       Issue.record("not loaded")
       return

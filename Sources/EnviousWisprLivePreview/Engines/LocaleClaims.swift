@@ -534,6 +534,9 @@ package actor LocaleClaims {
       return "released"
     }
     // Keep ownership and any removal request: a later `finish`, eviction or launch can try again.
+    // Still wake anyone waiting on a removal: macOS may delete the language anyway (#4937's dead
+    // table refuses releases), and the sheet's bounded re-check is how it would notice.
+    if dispositions[tag] == .removal { settleRemovalWaiters(tag) }
     return "release_refused"
   }
 
