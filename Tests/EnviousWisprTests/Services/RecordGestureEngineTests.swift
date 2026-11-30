@@ -1430,5 +1430,58 @@ struct RecordGestureEngineTests {
         generation: gen, installation: 11) == nil)
     rig.engine.drainForTesting()
     #expect(rig.sink.validNames.last == "holdStop")
+
+    // 5. WD-1: locked bare-key optional take settled on clear (includeBareBinding: true) so the
+    //    primary recording key works again immediately.
+    let beforeWD1 = rig.sink.validNames.count
+    #expect(
+      rig.engine.ingestFromListener(
+        role: .recordUnpolished, keyCode: rightCmd, isPress: true, input: rig.at(6.0),
+        generation: gen, installation: 11, recovery: .readable) == nil)
+    #expect(
+      rig.engine.lockHeldFromListener(
+        input: rig.at(6.1), heldModifierFlags: .command, installation: 11, generation: gen))
+    #expect(
+      rig.engine.ingestFromListener(
+        role: .recordUnpolished, keyCode: rightCmd, isPress: false, input: rig.at(6.2),
+        generation: gen, installation: 11) == nil)
+    rig.engine.drainForTesting()
+    #expect(rig.engine.snapshot.isLocked)
+    // Clearing .recordUnpolished settles the locked bare-key take via .holdStop and frees primary.
+    var cleared = rebound
+    cleared.recordUnpolished = .unbound
+    rig.engine.configure(bindings: cleared, mode: .pushToTalk)
+    rig.engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished, includeBareBinding: true)
+    #expect(!rig.engine.snapshot.isLocked)
+    #expect(rig.sink.validNames.dropFirst(beforeWD1).last == "holdStop")
+    let pressesBeforePrimary = pressRoles.count
+    rig.engine.ingestOnMain(role: .record, isPress: true, input: rig.at(6.5))
+    #expect(pressRoles.dropFirst(pressesBeforePrimary) == [.record])
+    rig.engine.ingestOnMain(role: .record, isPress: false, input: rig.at(7.2))
+
+    // 6. WD-2: cancelled Carbon optional hold retired on unregister/rebind without a spurious
+    //    .holdStop, unblocking both the primary key and any replacement optional chord press.
+    rig.engine.configure(bindings: bindings, mode: .pushToTalk)
+    rig.engine.setCancelArmed(true)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(8.0), carbonRegistrationID: 12)
+    #expect(rig.engine.snapshot.isHeld)
+    // Cancel clears the attempt while the Carbon chord is still physically held down.
+    rig.engine.reset()
+    let validCountAfterCancel = rig.sink.validNames.count
+    #expect(rig.engine.snapshot.isHeld, "physical Carbon hold remains until release or route removal")
+    // Removing/rebinding the Carbon chord retires the physical hold with zero spurious .holdStop.
+    rig.engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished)
+    #expect(!rig.engine.snapshot.isHeld, "cancelled Carbon hold must be retired on route removal")
+    #expect(
+      rig.sink.validNames.count == validCountAfterCancel,
+      "retiring a cancelled Carbon hold must not emit a spurious holdStop")
+    // Both a replacement optional chord press and primary key press are admitted cleanly (not dupes).
+    let pressesBeforeReplacement = pressRoles.count
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(8.5), carbonRegistrationID: 13)
+    #expect(pressRoles.dropFirst(pressesBeforeReplacement) == [.recordUnpolished])
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(9.2), carbonRegistrationID: 13)
   }
 }

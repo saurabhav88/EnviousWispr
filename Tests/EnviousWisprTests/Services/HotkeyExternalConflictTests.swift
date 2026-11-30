@@ -263,12 +263,14 @@ struct HotkeyExternalConflictTests {
     #expect(toggles == [.skipPolish])
     toggles.removeAll()
 
+    let toggleSettled = HotkeyGlobeKeyTests.CallbackWaiter()
+    service.onQueuedToggleSettledForTesting = { toggleSettled.note() }
+
     // C2-3 (direct branch): a valid Carbon press queued before clear is dropped on dispatch.
     service.handleCarbonHotkey(id: resumedID, isRelease: false)
     service.recordUnpolishedBinding = .unbound
     service.reapplyRecordUnpolishedBinding()
-    await Task.yield()
-    await Task.yield()
+    await toggleSettled.wait(until: 1)
     #expect(toggles.isEmpty, "direct-branch Carbon press must drop after clear before dispatch")
 
     // C2-3 (waiting branch): bare Cancel parks `listenerCancellationTask`; both a queued Carbon
@@ -298,8 +300,7 @@ struct HotkeyExternalConflictTests {
     service.reapplyRecordUnpolishedBinding()
     cancelGate?.resume()
     await keys.release(ModifierKeyCodes.rightCommand)
-    await Task.yield()
-    await Task.yield()
+    await toggleSettled.wait(until: 2)
     #expect(toggles.isEmpty, "waiting-branch Carbon press must drop after clear")
 
     // Bare optional key queued on the waiting branch also drops when rebound before dispatch.
@@ -317,8 +318,7 @@ struct HotkeyExternalConflictTests {
     cancelGate?.resume()
     await keys.release(bareOpt)
     await keys.release(ModifierKeyCodes.rightCommand)
-    await Task.yield()
-    await Task.yield()
+    await toggleSettled.wait(until: 3)
     #expect(toggles.isEmpty, "waiting-branch bare optional press must drop after rebind/clear")
   }
 }

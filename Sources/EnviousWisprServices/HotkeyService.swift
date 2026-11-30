@@ -178,6 +178,9 @@ public final class HotkeyService {
   private var listenerCancellationTask: Task<Void, Never>?
   /// Test seam: a start is about to wait for a listener cancel's teardown. Production never sets it.
   package var onListenerCancellationWaitForTesting: (@MainActor () -> Void)?
+  /// Test seam: a queued toggle-mode press finished (either dispatched or dropped as stale).
+  /// Production never sets it.
+  package var onQueuedToggleSettledForTesting: (@MainActor () -> Void)?
 
   // MARK: - Hands-Free (Double-Press Lock) State
 
@@ -290,9 +293,9 @@ public final class HotkeyService {
   public var recordingMode: RecordingMode = .toggle {
     didSet {
       if oldValue == .pushToTalk, recordingMode != .pushToTalk {
-        // #5109: settle any active main-origin optional PTT attempt (held, locked, or lone-tap
-        // waiting) before switching out of PTT.
-        engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished)
+        // #5109: settle any active optional PTT attempt (Carbon or bare-key: held, locked, or
+        // lone-tap waiting) before switching out of PTT.
+        engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished, includeBareBinding: true)
       }
       if recordingMode != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
@@ -1926,6 +1929,9 @@ public final class HotkeyService {
 
   /// Re-apply `.recordUnpolished`'s binding after the user changes or clears it (#5109).
   package func reapplyRecordUnpolishedBinding() {
+    // Settle any active optional PTT attempt (including a locked bare-key take) and retire any
+    // orphaned physical hold before removing/replacing registrations.
+    engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished, includeBareBinding: true)
     reapplyAppShortcutBinding(.recordUnpolished)
   }
 
@@ -2205,16 +2211,21 @@ public final class HotkeyService {
     }
     guard let pendingCancellation = listenerCancellationTask else {
       guard listenerInstallation != nil || carbonRegistrationID != nil else {
-        Task { await onToggleRecording?(intent) }
+        Task { [weak self] in
+          defer { self?.onQueuedToggleSettledForTesting?() }
+          await self?.onToggleRecording?(intent)
+        }
         return
       }
       Task { [weak self] in
+        defer { self?.onQueuedToggleSettledForTesting?() }
         guard let self, isStillCurrent(self) else { return }
         await self.onToggleRecording?(intent)
       }
       return
     }
     Task { [weak self] in
+      defer { self?.onQueuedToggleSettledForTesting?() }
       self?.onListenerCancellationWaitForTesting?()
       await pendingCancellation.value
       guard let self, isStillCurrent(self) else { return }

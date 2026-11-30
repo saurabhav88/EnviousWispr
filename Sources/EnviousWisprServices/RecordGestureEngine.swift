@@ -608,25 +608,47 @@ package final class RecordGestureEngine: Sendable {
     return released
   }
 
-  /// Settle an active main-origin optional PTT attempt (held, locked, OR waiting for a lone-tap
-  /// stop) once via immediate `.holdStop` before Carbon route removal, mode change away from PTT,
-  /// or teardown timer reset (#5109). Never arms a lone-tap timer.
+  /// Settle an active optional PTT attempt (held, locked, OR waiting for a lone-tap stop) once via
+  /// immediate `.holdStop` before Carbon route removal, shortcut clear/rebind, mode change away
+  /// from PTT, or teardown timer reset (#5109). Never arms a lone-tap timer.
+  ///
+  /// Also retires any orphaned physical hold (`s.owned`) belonging to `role` even when no live
+  /// attempt remains (for example after Cancel cleared the attempt while the chord was still
+  /// physically down), so removing the shortcut route never leaves a stale hold blocking future
+  /// presses.
   @MainActor
-  package func settleOwnedMainAttemptForRemoval(role: ShortcutRole) {
+  package func settleOwnedMainAttemptForRemoval(
+    role: ShortcutRole, includeBareBinding: Bool = false
+  ) {
     let work = state.withLock { s -> TimerWork in
-      guard role.isRecordRole, s.activeRole == role, s.activeCarbonRegistrationID != nil else {
+      guard role.isRecordRole else { return TimerWork() }
+      let matchesActiveMain = s.activeRole == role && s.activeCarbonRegistrationID != nil
+      let matchesActiveBare =
+        includeBareBinding && s.activeRole == role && s.activeCarbonRegistrationID == nil
+      let matchesOwnedHold: Bool = {
+        guard let owned = s.owned, owned.role == role else { return false }
+        return owned.fromMain || includeBareBinding
+      }()
+      guard matchesActiveMain || matchesActiveBare || matchesOwnedHold else {
         return TimerWork()
       }
-      let attempt = s.gesture.attemptID
       var work = TimerWork()
-      var effects: [Effect] = []
-      s.endingRequested = true
-      Self.cleanupAttempt(&s)
-      s.gesture.forgetHeld()
-      s.owned = nil
-      Self.cancelTimer(&s, into: &work, effects: &effects)
-      effects.append(.holdStop)
-      s.outbox.append(Batch(epoch: s.epoch, attemptID: attempt, effects: effects))
+      if matchesActiveMain || matchesActiveBare {
+        let attempt = s.gesture.attemptID
+        var effects: [Effect] = []
+        s.endingRequested = true
+        Self.cleanupAttempt(&s)
+        s.gesture.forgetHeld()
+        s.owned = nil
+        Self.cancelTimer(&s, into: &work, effects: &effects)
+        effects.append(.holdStop)
+        s.outbox.append(Batch(epoch: s.epoch, attemptID: attempt, effects: effects))
+      } else {
+        // A cancelled or already-ended attempt left the physical key down while its route is being
+        // removed: retire the physical press without emitting a second stop.
+        s.gesture.forgetHeld()
+        s.owned = nil
+      }
       return work
     }
     perform(work)
