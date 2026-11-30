@@ -76,6 +76,7 @@ final class HistoryCatalogSession {
   @ObservationIgnored private var retry: Task<Void, Never>?
   @ObservationIgnored private var indexing: Task<Void, Never>?
   @ObservationIgnored private var rebuildRequested = false
+  @ObservationIgnored private var closed = false
   @ObservationIgnored private var pending = HistorySourceChanges.Delta()
   @ObservationIgnored var didUpdate: (@MainActor () -> Void)?
   @ObservationIgnored var didRecoverSources: (@MainActor () -> Void)?
@@ -101,10 +102,10 @@ final class HistoryCatalogSession {
   }
 
   func start() {
-    guard observation == nil else { return }
+    guard !closed, observation == nil else { return }
     observation = Task { [weak self, changes] in
       for await event in changes.changes {
-        guard let self else { return }
+        guard let self, !Task.isCancelled, !closed else { return }
         // #4598: a notice only adds work. It never withdraws what the screen shows or
         // re-creates the watcher; a pass publishes when it actually changes something.
         pending.include(event)
@@ -123,6 +124,7 @@ final class HistoryCatalogSession {
   /// the source revision advances before the watcher becomes available, then one full pass is
   /// enqueued; only a pass that began after registration can restore coverage.
   private func registerWatcher() {
+    guard !closed else { return }
     guard registration == nil else {
       rewatchRequested = true
       return
@@ -291,6 +293,7 @@ final class HistoryCatalogSession {
   }
 
   private func open() async throws -> Backend {
+    if closed { throw CancellationError() }
     if let backend { return backend }
     if let opening { return try await opening.value }
     let opening = Task.detached(priority: .utility) { [weak self, changes, sources, directory] in
@@ -314,6 +317,10 @@ final class HistoryCatalogSession {
     self.opening = opening
     defer { self.opening = nil }
     let opened = try await opening.value
+    if closed {
+      try? await opened.catalog.closeDatabase()
+      throw CancellationError()
+    }
     backend = opened
     // A missing, rebuilt or unfinished catalog has nothing to show yet; one certified at open
     // is only re-checked, so the screen stays quiet unless the pass changes rows.
@@ -487,7 +494,7 @@ final class HistoryCatalogSession {
   }
 
   private func indexIfNeeded() {
-    guard indexing == nil, !pending.scopes.isEmpty else { return }
+    guard !closed, indexing == nil, !pending.scopes.isEmpty else { return }
     indexing = Task(priority: .utility) { [weak self] in
       guard let self else { return }
       defer {
@@ -726,6 +733,41 @@ final class HistoryCatalogSession {
 
   // periphery:ignore - Tests check the one watcher is installed (#4598).
   var watcherIsInstalledForTesting: Bool { diskWatch != nil }
+
+  // periphery:ignore - Tests close the SQLite handle before removing the fixture folder (#5023).
+  @discardableResult
+  func closeForTesting(timeoutSeconds: Double = 5) async -> Bool {
+    closed = true
+    didUpdate = nil
+    didRecoverSources = nil
+    rewatchRequested = false
+    recheckIfInstallFails = false
+    diskWatch = nil
+    let observation = self.observation
+    let registration = self.registration
+    let indexing = self.indexing
+    let opening = self.opening
+    self.observation = nil
+    self.registration = nil
+    observation?.cancel()
+    retry?.cancel()
+    recheckDeadline?.cancel()
+    registration?.cancel()
+    indexing?.cancel()
+    opening?.cancel()
+    resumeTaskEndWaiters()
+    // deadline-fallback: do not hang fixture teardown if a detached worker ignores cancellation
+    return await withDeadline(seconds: timeoutSeconds) { @MainActor [weak self] in
+      _ = await observation?.value
+      _ = await registration?.value
+      _ = await indexing?.value
+      let opened = try? await opening?.value
+      let catalog = self?.backend?.catalog ?? opened?.catalog
+      self?.backend = nil
+      try? await catalog?.closeDatabase()
+      return true
+    } ?? false
+  }
 
   #if DEBUG
     /// Opt-in: called with the status and label value at every `syncShowsUpdating` (#4586 tests).

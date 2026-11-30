@@ -187,6 +187,7 @@ struct AudioUnitLaneTests {
       return
     }
     #expect(value == 7)
+    #expect(await lane.drainForTesting())
     #expect(log.count("disposed") == 0)
     #expect(lane.isWedged == false)
     #expect(lane.usedUnitSlotCountForTesting == 0)
@@ -1000,6 +1001,7 @@ struct AudioUnitLaneTests {
         },
         now: { Self.base })
       let gate = Gate()
+      defer { gate.open() }
       guard let first = await startBlockingRead(lane, "probe", gate: gate, log: log) else { return }
       let attempt = UInt64(100 + round)
       let opens = (0..<2).map { index in
@@ -1020,6 +1022,9 @@ struct AudioUnitLaneTests {
       let values = outcomes.filter { if case .value = $0 { return true } else { return false } }
       let abandoned = outcomes.filter { if case .abandoned = $0 { return true } else { return false } }
       #expect(values.count == 1 && abandoned.count == 1, "round \(round): \(outcomes)")
+      // Non-staging test opens release their `.openInProgress` slot in `runJob`'s post-body
+      // epilogue after `continuation.resume` wakes `open.value`; wait for the lane to drain.
+      #expect(await lane.drainForTesting(), "round \(round): lane drained")
       #expect(lane.usedUnitSlotCountForTesting == 0)
     }
   }
