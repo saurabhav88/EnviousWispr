@@ -165,7 +165,7 @@ struct AFMPrewarmTelemetryTests {
       defer { resolved.continuation.finish() }
       polish.onAFMPrewarmResolvedForTesting = { resolved.continuation.yield($0) }
       polish.beginAFMPrewarm(takeID: "take-live", expectedDetectedLanguage: nil)
-      #expect(await waitForPrewarm(resolved.stream, takeID: "take-live"))
+      try #require(await waitForPrewarm(resolved.stream, takeID: "take-live"))
       let outcome = KernelFinalizationOutcome()
       _ = try await wiring(outcome, polish: polish, takeID: "take-live").processText(raw) {}
       #expect(outcome.afmPrewarmOutcome == .hit)
@@ -203,7 +203,7 @@ struct AFMPrewarmTelemetryTests {
       defer { resolved.continuation.finish() }
       polish.onAFMPrewarmResolvedForTesting = { resolved.continuation.yield($0) }
       polish.beginAFMPrewarm(takeID: "take-live", expectedDetectedLanguage: nil)
-      #expect(await waitForPrewarm(resolved.stream, takeID: "take-live", timeoutSeconds: 30))
+      try #require(await waitForPrewarm(resolved.stream, takeID: "take-live", timeoutSeconds: 30))
       let outcome = KernelFinalizationOutcome()
       _ = try await wiring(outcome, polish: polish, takeID: "take-live").processText(raw) {}
       #expect(outcome.afmPrewarmOutcome == .hit)

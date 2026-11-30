@@ -29,15 +29,17 @@ struct HistoryLoadLoopTests {
     let teardown = Teardown()
     var transcripts: URL { root.appendingPathComponent("transcripts") }
 
-    func close() async -> Bool {
-      var allStopped = true
-      for stop in teardown.stops {
-        if !(await stop()) { allStopped = false }
+    func close() async -> [String] {
+      var timedOut: [String] = []
+      for (index, stop) in teardown.stops.enumerated() {
+        if !(await stop()) { timedOut.append("refresh loop \(index + 1)") }
       }
       teardown.stops.removeAll()
       coordinator.catalogSession = nil
-      if !(await session.closeForTesting()) { allStopped = false }
-      return allStopped
+      if !(await session.closeForTesting()) {
+        timedOut.append("HistoryCatalogSession.closeForTesting")
+      }
+      return timedOut
     }
   }
 
@@ -71,10 +73,14 @@ struct HistoryLoadLoopTests {
     } catch {
       caught = error
     }
-    let closed = await f?.close() ?? true
+    let timedOut = await f?.close() ?? []
     f = nil
-    if closed {
+    if timedOut.isEmpty {
       try? FileManager.default.removeItem(at: root)
+    } else {
+      Issue.record(
+        "Fixture teardown timed out (\(timedOut.joined(separator: ", "))); leaving \(root.lastPathComponent) intact."
+      )
     }
     if let caught { throw caught }
   }
