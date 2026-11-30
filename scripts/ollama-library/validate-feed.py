@@ -172,7 +172,7 @@ def offline_errors(base, candidate, known: set) -> list:
     return errors
 
 
-def registry_errors(base, candidate) -> list:
+def registry_errors(base, candidate, known) -> list:
     """Network checks for the rows added on top of `base`."""
     # Retirement changes the retained prefix length, so additions are selected by identity, not by the
     # original base length. Offline validation runs first and forbids retained-row changes, reordering
@@ -194,11 +194,13 @@ def registry_errors(base, candidate) -> list:
     except Exception as error:  # a failed fetch is an error, never a pass
         return [f"library page: {error}"]
     by_name = {card["name"]: card for card in cards}
+    manifests = library.ManifestIndex(base_names | known)
     for row in additions:
         name = row["name"]
         repo = name.split(":", 1)[0]
         try:
-            layer_sum = library.manifest_layer_bytes(name)
+            layer_sum = manifests.check(name)
+            manifests.remember(name)
         except Exception as error:
             errors.append(f"{name}: {error}")
             continue
@@ -321,7 +323,10 @@ def self_test() -> int:
     def fixture_fetch(url, accept=None, timeout=30):
         if fixture.get("transport_failure"):
             raise RuntimeError("fixture transport failure")
-        body = json.dumps({"layers": [{"size": size} for size in fixture["layers"]]})
+        if url.split("/")[-1] in fixture.get("missing", ()):
+            return 404, b'{"errors":[{"code":"MANIFEST_UNKNOWN"}]}'
+        body = json.dumps({"layers": [{"size": size} for size in fixture["layers"]],
+                           "config": {"digest": fixture.get("configs", {}).get(url.split("/")[-1], "shared")}})
         return fixture.get("status", 200), body.encode("utf-8")
 
     try:
@@ -351,19 +356,45 @@ def self_test() -> int:
         for label, state, row, expect_ok in registry_cases:
             fixture.clear()
             fixture.update(state)
-            errors = registry_errors(_doc(), _doc(row))
+            errors = registry_errors(_doc(), _doc(row), known)
             if (not errors) != expect_ok:
                 failures += 1
                 print(f"FAIL [registry {label}] got {errors}")
             else:
                 print(f"ok   [registry {label}]")
+        fixture.clear()
+        fixture.update({"layers": [_GOOD["sizeBytes"]]})
+        alias = _with(name="olmo2:3b")
+        errors = registry_errors(_doc(_GOOD), _doc(_GOOD, alias), known)
+        if not any("same registry manifest as olmo2:7b" in error for error in errors):
+            failures += 1
+            print(f"FAIL [a feed model under another tag] got {errors}")
+        else:
+            print("ok   [a feed model under another tag]")
+        fixture["configs"] = {"3b": "different-model"}
+        errors = registry_errors(_doc(_GOOD), _doc(_GOOD, alias), known)
+        if errors:
+            failures += 1
+            print(f"FAIL [same byte count, different manifest] got {errors}")
+        else:
+            print("ok   [same byte count, different manifest]")
+        fixture["missing"] = ["7b"]
+        errors = registry_errors(_doc(_GOOD), _doc(_GOOD, alias), known)
+        if errors:
+            failures += 1
+            print(f"FAIL [removed incumbent tag] got {errors}")
+        fixture["missing"] = ["3b"]
+        errors = registry_errors(_doc(_GOOD), _doc(_GOOD, alias), known)
+        if not any("no manifest for olmo2:3b" in error for error in errors):
+            failures += 1
+            print(f"FAIL [removed candidate tag] got {errors}")
         # Retiring a row and adding another must still send the addition through the registry check.
         fixture.clear()
         fixture.update({"layers": [4_000_000_000]})
         retirement_base = _doc(_with(name="qwen2.5:3b"), a)
         retirement_candidate = _doc(a, _GOOD)
         offline = offline_errors(retirement_base, retirement_candidate, known)
-        registry = registry_errors(retirement_base, retirement_candidate)
+        registry = registry_errors(retirement_base, retirement_candidate, known)
         if offline or not any("registry layer sum" in error for error in registry):
             failures += 1
             print(f"FAIL [retire and add still checks registry] offline={offline}, registry={registry}")
@@ -394,11 +425,12 @@ def main() -> int:
     try:
         candidate = load_json_text(Path(args.feed).read_text(encoding="utf-8"), args.feed)
         base = base_document(args.base, library.FEED_PATH)
+        known = library.known_names()
         if args.offline:
-            errors = offline_errors(base, candidate, library.known_names())
+            errors = offline_errors(base, candidate, known)
         else:
-            errors = offline_errors(base, candidate, library.known_names()) or registry_errors(
-                base, candidate
+            errors = offline_errors(base, candidate, known) or registry_errors(
+                base, candidate, known
             )
     except Exception as error:
         library.die(str(error))

@@ -18,6 +18,7 @@ of `OllamaSetupService.swift` (`modelCatalog`, `curatedPrivateCatalog`) and
 fail closed (raise) when the file layout stops matching.
 """
 
+import hashlib
 import html
 import json
 import re
@@ -194,11 +195,18 @@ def fetch(url: str, accept: str = None, timeout: int = 30):
         return error.code, error.read()
 
 
-def manifest_layer_bytes(name: str):
-    """Sum of the registry manifest's layer sizes for `name`, or raise."""
+def manifest_info(name: str):
+    """Return digest and layer bytes, or None for a tag the registry confirms is gone."""
     repo, _, tag = name.partition(":")
     tag = tag or "latest"
     status, body = fetch(f"{REGISTRY}/{repo}/manifests/{tag}", accept=MANIFEST_ACCEPT)
+    if status == 404:
+        payload = json.loads(body)
+        errors = payload.get("errors") if isinstance(payload, dict) else None
+        if isinstance(errors, list) and errors and all(
+            isinstance(error, dict) and error.get("code") == "MANIFEST_UNKNOWN" for error in errors
+        ):
+            return None
     if status != 200:
         raise RuntimeError(f"registry returned {status} for {name}")
     layers = json.loads(body).get("layers")
@@ -207,7 +215,37 @@ def manifest_layer_bytes(name: str):
     sizes = [layer.get("size") for layer in layers]
     if any(isinstance(s, bool) or not isinstance(s, int) or s < 0 for s in sizes):
         raise RuntimeError(f"registry manifest for {name} has a malformed layer size")
-    return sum(sizes)
+    return hashlib.sha256(body).hexdigest(), sum(sizes)
+
+
+class ManifestIndex:
+    """Compare candidate tags to known tags in the same Ollama repository, once per scan."""
+
+    def __init__(self, known):
+        self.by_repo = {}
+        for name in sorted(known):
+            if NAME_RE.fullmatch(name):
+                self.remember(name)
+        self.manifests = {}
+
+    def remember(self, name):
+        self.by_repo.setdefault(name.partition(":")[0], []).append(name)
+
+    def info(self, name):
+        if name not in self.manifests:
+            self.manifests[name] = manifest_info(name)
+        return self.manifests[name]
+
+    def check(self, name):
+        candidate = self.info(name)
+        if candidate is None:
+            raise ValueError(f"registry has no manifest for {name}")
+        digest, size = candidate
+        for existing in self.by_repo.get(name.partition(":")[0], []):
+            incumbent = self.info(existing)
+            if incumbent is not None and incumbent[0] == digest:
+                raise ValueError(f"{name} has the same registry manifest as {existing}")
+        return size
 
 
 # --- the library page ---------------------------------------------------------
