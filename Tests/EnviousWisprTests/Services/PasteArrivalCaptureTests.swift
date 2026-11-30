@@ -28,7 +28,7 @@ struct PasteArrivalCaptureTests {
   func prepare(
     _ payload: String = "Sarah ", tier: PasteTier = .cgEvent,
     bundle: String? = "com.apple.TextEdit",
-    patience: PasteRevealPatience? = nil
+    patience: PasteRevealPatience? = nil, log: (@MainActor (String) -> Void)? = nil
   ) throws -> PasteArrivalCapture {
     let reports = self.reports
     // Not `#require`: its expansion wants a Sendable value, and a session holds AX handles.
@@ -36,7 +36,7 @@ struct PasteArrivalCaptureTests {
       let session = PasteArrivalCapture.prepare(
         .init(tier: tier, pid: pid, takeID: "take-1", bundleID: bundle, payload: payload),
         capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
-        patience: patience, report: { reports.list.append($0) })
+        patience: patience, report: { reports.list.append($0) }, log: log)
     else { throw NotPrepared() }
     return session
   }
@@ -1283,6 +1283,131 @@ struct PasteArrivalCaptureTests {
     scheduler.advance(ms: 100)
     #expect(ax.enableCalls == [pid], "never per read")
   }
+
+  #if DEBUG
+    @Test("Antigravity compares new marker occurrences without changing normal clipboard recovery",
+      arguments: [false, true])
+    func markerComparisonIsObservational(newOccurrence: Bool) async throws {
+      ax.role = kAXTextAreaRole as String
+      ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+      ax.markerReads = [.text("Sarah ")]
+      var lines: [String] = []
+      let session = try prepare(
+        bundle: "com.google.antigravity", patience: PasteRevealPatience(), log: { lines.append($0) })
+      ax.markerReads = [.unstable, .text(newOccurrence ? "Sarah Sarah " : "Sarah ")]
+      session.commit()
+      ax.reads = [.unstable]
+      registration?.fire(.valueChanged)
+      ax.reads = [.text("Hi ")]
+      scheduler.advance(ms: PasteRevealPatience.capMs)
+      let retention = await session.retentionVerdict()
+      #expect(retention == .absent)
+      #expect(reports.list.map(\.landing) == [.absent])
+      let comparisons = lines.filter { $0.hasPrefix("PASTE_MARKER_COMPARISON ") }
+      #expect(comparisons.count == 1)
+      let row = try #require(comparisons.first)
+      #expect(row.contains("take=take-1 primary=absent"))
+      #expect(row.contains("marker=found") == newOccurrence)
+      #expect(row.contains("marker_found_ms=") == newOccurrence)
+      #expect(row.contains("marker=not_seen_in_samples") == !newOccurrence)
+      #expect(!row.contains("Sarah"))
+      #expect(ax.markerStringCalls >= 2)
+    }
+
+    @Test("A marker read cannot start just before the primary deadline or clipboard decision",
+      arguments: [200, 300, 1500])
+    func markerComparisonYieldsToCutoff(cutoff: Int) async throws {
+      ax.role = kAXTextAreaRole as String
+      ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+      ax.markerReads = [.text("")]
+      let session = try prepare(bundle: "com.google.antigravity", patience: PasteRevealPatience())
+      session.commit()
+      if cutoff > 300 { scheduler.advance(ms: 300) }
+      let before = ax.markerStringCalls
+      scheduler.jump(ms: cutoff - scheduler.nowMs - 1)
+      registration?.fire(.valueChanged)
+      scheduler.advance(ms: 1)
+      #expect(ax.markerStringCalls == before)
+      #expect(session.landing == (cutoff < 300 ? nil : .absent))
+      if cutoff == 1500 { #expect(await session.retentionVerdict() == .absent) }
+      session.cancel()
+    }
+
+    @Test("An unstable final marker read censors an earlier comparable miss")
+    func markerComparisonReportsLastUnstableRead() throws {
+      ax.role = kAXTextAreaRole as String
+      ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+      ax.markerReads = [.text("")]
+      var lines: [String] = []
+      let session = try prepare(
+        bundle: "com.google.antigravity", patience: PasteRevealPatience(), log: { lines.append($0) })
+      session.commit()
+      scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+      ax.markerReads = [.unstable]
+      scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+      let readsBeforePrimaryFinishes = ax.markerStringCalls
+      ax.reads = [.text("Sarah ")]
+      registration?.fire(.valueChanged)
+      #expect(ax.markerStringCalls == readsBeforePrimaryFinishes)
+      #expect(lines.contains { $0.contains("marker=censored stop=unstable samples=1") })
+    }
+
+    @Test("The primary deadline can be the first read to lose access to the original field")
+    func markerComparisonCensorsLossAtDeadline() throws {
+      ax.role = kAXTextAreaRole as String
+      ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+      ax.markerReads = [.text("")]
+      var lines: [String] = []
+      let session = try prepare(
+        bundle: "com.google.antigravity", patience: PasteRevealPatience(), log: { lines.append($0) })
+      session.commit()
+      scheduler.advance(ms: 299)
+      let reads = ax.markerStringCalls
+      ax.trusted = false
+      scheduler.advance(ms: 1)
+      #expect(ax.markerStringCalls == reads)
+      #expect(lines.contains { $0.contains("marker=censored stop=comparison_lost") })
+    }
+
+    @Test("Neither overlapping Antigravity paste can claim the same occurrence",
+      arguments: [false, true])
+    func markerComparisonRejectsOverlap(olderFinishesBeforeCommit: Bool) throws {
+      let patience = PasteRevealPatience()
+      ax.role = kAXTextAreaRole as String
+      ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+      ax.markerReads = [.text("")]
+      var olderLines: [String] = []
+      var newerLines: [String] = []
+      let older = try prepare(bundle: "com.google.antigravity", patience: patience, log: { olderLines.append($0) })
+      older.commit()
+      let newer = try prepare(bundle: "com.google.antigravity", patience: patience, log: { newerLines.append($0) })
+      if olderFinishesBeforeCommit { older.cancel() }
+      newer.commit()
+      ax.markerReads = [.text("Sarah ")]
+      scheduler.advance(ms: PasteRevealPatience.capMs)
+      #expect(olderLines.contains { $0.contains("marker=unavailable stop=overlap") })
+      #expect(newerLines.contains { $0.contains("marker=unavailable stop=overlap") })
+      #expect(ax.markerStringCalls == 1, "only the first take's baseline could be trusted")
+    }
+
+    @Test("Loss of the original Antigravity field stops the marker comparison")
+    func markerComparisonDoesNotFollowFocus() throws {
+      ax.role = kAXTextAreaRole as String
+      ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+      ax.markerReads = [.text("")]
+      var lines: [String] = []
+      let session = try prepare(
+        bundle: "com.google.antigravity", patience: PasteRevealPatience(), log: { lines.append($0) })
+      let baselineReads = ax.markerStringCalls
+      #expect(baselineReads == 1)
+      ax.markerReads = [.text("Sarah ")]
+      session.commit()
+      registration?.fire(.focusedElementChanged, element: PastedRegionFakeAX.field(pid + 1))
+      scheduler.advance(ms: PasteRevealPatience.capMs)
+      #expect(ax.markerStringCalls == baselineReads)
+      #expect(lines.contains { $0.contains("marker=unavailable stop=comparison_lost") })
+    }
+  #endif
 
   // MARK: #3863 a web area whose AXValue is empty (Apple Mail's compose body)
 
