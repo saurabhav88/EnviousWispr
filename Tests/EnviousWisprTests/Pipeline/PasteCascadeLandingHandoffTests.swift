@@ -37,7 +37,7 @@ struct PasteCascadeLandingHandoffTests {
   /// the production decision for `request` (#3305), never a value the fixture supplies.
   private func capture(
     tier: PasteTier = .cgEvent, bundle: String? = "com.apple.TextEdit",
-    request: PasteDeliveryRequest? = nil
+    request: PasteDeliveryRequest? = nil, patience: PasteRevealPatience? = nil
   ) throws -> PasteArrivalCapture {
     guard
       let session = PasteArrivalCapture.prepare(
@@ -45,7 +45,7 @@ struct PasteCascadeLandingHandoffTests {
           tier: tier, pid: pid, bundleID: bundle, payload: "Sarah ",
           request: request ?? self.request()),
         capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
-        patience: nil, report: { _ in })
+        patience: patience, report: { _ in })
     else { throw NotPrepared() }
     return session
   }
@@ -109,6 +109,24 @@ struct PasteCascadeLandingHandoffTests {
     let session = try capture(tier: tier)
     #expect(session.context.landingCheckExpected)
     #expect(executor(Calls()).landingCheck(for: session, request: request()) != nil)
+  }
+
+  @Test(
+    "An Antigravity recorded-window paste reads no markers; the eligible control takes its baseline",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/3305"))
+  func recordedWindowAntigravityReadsNoMarkers() throws {
+    ax.role = kAXTextAreaRole as String
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("")]
+    var recorded = request()
+    recorded.recordedWindow = AXUIElementCreateApplication(5001)
+    let blocked = try capture(
+      bundle: "com.google.antigravity", request: recorded, patience: PasteRevealPatience())
+    #expect(ax.markerStringCalls == 0)
+    blocked.cancelUnlessCommitted()
+    let eligible = try capture(bundle: "com.google.antigravity", patience: PasteRevealPatience())
+    #expect(ax.markerStringCalls == 1, "the eligible control reads its baseline")
+    eligible.cancelUnlessCommitted()
   }
 
   @Test(
