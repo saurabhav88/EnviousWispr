@@ -187,11 +187,11 @@ final class PasteMarkerWitness {
     }
   }
 
-  /// Before a verdict that could use this witness: the active destination must still be the one
-  /// recorded at preparation. `unchanged` compares the switch token WITHOUT an Accessibility read
-  /// (the front app is a local NSWorkspace answer; the keyboard-focus read is refused), so this
-  /// costs nothing against the allowance and can run at the watch cap. A front app that changed,
-  /// or one that was not the destination at preparation, cannot be confirmed, so the witness stops.
+  /// Before a verdict that could use this witness: the front app must still be the one recorded at
+  /// preparation. `unchanged` compares it WITHOUT an Accessibility read (the front app is a local
+  /// NSWorkspace answer; the keyboard-focus read is refused), so this costs nothing against the
+  /// allowance and can run at the watch cap. That the destination still holds keyboard focus comes
+  /// from the fresh primary read's continuity. A changed front app stops the witness.
   func confirmDestination(invalidators: Invalidators, unchanged: () -> Bool) {
     timed {
       guard admitted(invalidators) else { return }

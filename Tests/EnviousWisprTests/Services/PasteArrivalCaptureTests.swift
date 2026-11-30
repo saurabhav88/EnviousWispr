@@ -1449,6 +1449,31 @@ struct PasteArrivalCaptureTests {
     #expect(try witnessRow(lines).contains("marker=discarded stop=destination_changed"))
   }
 
+  @Test("A focus owner behind an unchanged front app keeps its rescue, with no extra focus read")
+  func witnessUnchangedFocusOwnerRescues() async throws {
+    func run(bundle: String, lines: Lines) async throws -> (PasteArrivalLanding?, Int) {
+      ax.frontmost = 7
+      ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(pid), ownerPID: pid)
+      let session = try witness(bundle: bundle, lines: lines)
+      ax.markerReads = [.text("Sarah ")]
+      session.commit()
+      scheduler.advance(ms: PasteRevealPatience.defaultMs - 1)
+      let before = ax.keyboardFocusReads
+      scheduler.advance(ms: 1)
+      let atVerdict = ax.keyboardFocusReads - before
+      let verdict = await session.retentionVerdict()
+      scheduler.advance(ms: PasteRevealPatience.capMs)
+      return (verdict, atVerdict)
+    }
+    let (controlVerdict, controlReads) = try await run(bundle: "com.apple.TextEdit", lines: Lines())
+    #expect(controlVerdict == .absent)
+    let lines = Lines()
+    let (verdict, reads) = try await run(bundle: Self.antigravity, lines: lines)
+    #expect(verdict == .found(.sameField))
+    #expect(reads == controlReads, "the destination check adds no keyboard-focus read")
+    #expect(try witnessRow(lines).contains("marker=supplied_verdict"))
+  }
+
   @Test("A switch the deadline observes freezes a positive as discarded")
   func witnessDeadlineSwitchDiscards() async throws {
     let lines = Lines()
