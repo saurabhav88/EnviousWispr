@@ -431,9 +431,17 @@ final class QuickAddWiring {
     noticeDismissal = Task { [weak self] in
       try? await Task.sleep(for: .seconds(Self.searchableNoticeSeconds))
       guard !Task.isCancelled, let self else { return }
-      guard self.activeModel === model, model.isShowingSearchableNotice else { return }
-      self.coordinator.didFindAlreadySaved(model, usedSearch: false)
-      self.dismiss()
+      // Let an earlier queued Undo publish before checking the live spelling.
+      let checked = await self.customWords.performAction(closing: false) { [weak self] in
+        if let self, self.activeModel === model, self.coordinator.finishSearchableNotice(model) {
+          self.dismiss()
+        }
+        return true
+      }
+      if !checked, self.activeModel === model, model.isShowingSearchableNotice {
+        // Quit refused the check. Keep the panel usable if the quit is later cancelled.
+        model.reopenSearchableNotice()
+      }
     }
   }
 
@@ -584,8 +592,15 @@ final class QuickAddWiring {
   ) async
     -> NewWordSaveResult
   {
-    let word = Self.liveComposeDraft(word, library: customWords.customWords)
-    let result = Self.newWordResult(await customWords.addReportingCreation(word), draft: word)
+    let library = customWords.customWords
+    let word = Self.liveComposeDraft(word, library: library)
+    let creation: CustomWordsCoordinator.QuickAddCreation
+    if let pack = coordinator.coveringPackTerm(for: word, in: library) {
+      creation = .alreadyThere(pack)
+    } else {
+      creation = await customWords.addReportingCreation(word)
+    }
+    let result = Self.newWordResult(creation, draft: word)
     switch result {
     case .created(_, let saveKind):
       coordinator.didCreateNew(model, usedSearch: usedSearch, saveKind: saveKind)
@@ -618,9 +633,8 @@ final class QuickAddWiring {
   /// **The receipt, not the list.** The old version snapshotted the list before the write and read
   /// it again after, to tell "created" from "was already there". The store already knows under its
   /// lock: an uncommitted add means the canonical was there (`add` writes nothing for a duplicate),
-  /// a commit under the draft's own id means this add created it, and a commit under any other id
-  /// is a deleted built-in restored under the built-in's id, which keeps its own spellings and is
-  /// not the word the person typed, even when a shipped spelling matches theirs.
+  /// a commit under the draft's own id means this add created it. A deleted built-in cannot be
+  /// restored by this command. A pack already carrying the draft is also an existing word.
   ///
   /// **A Bool was the wrong return type before, and still is**: an existing canonical that already
   /// carries every spelling the user kept is not a creation (nothing was written, so the funnel must
@@ -629,14 +643,9 @@ final class QuickAddWiring {
   static func newWordResult(
     _ creation: CustomWordsCoordinator.QuickAddCreation, draft word: CustomWord
   ) -> NewWordSaveResult {
-    // Compare against the TRIMMED canonical, because that is what `add` stores. Comparing the raw
-    // one reports a correct save as a failure whenever the user typed a leading space.
-    let canonical = word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)
     switch creation {
     case .refused(let message):
       return .refused(message)
-    case .restored:
-      return .refused(QuickAddPanelCopy.newWordAlreadyExists(canonical: canonical))
     case .created(let stored):
       // The kind the person chose rides on the draft; the stored word must carry exactly it, by
       // the same check the accept route confirms with. A word created with no spelling has none
@@ -657,10 +666,7 @@ final class QuickAddWiring {
       let kept = word.aliases
         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         .filter { !$0.isEmpty }
-      let missing = kept.filter { alias in
-        !stored.aliases.contains { $0.caseInsensitiveCompare(alias) == .orderedSame }
-      }
-      guard missing.isEmpty else {
+      guard kept.allSatisfy({ QuickAddRanker.covers($0, on: stored) }) else {
         return .refused(QuickAddPanelCopy.newWordAlreadyExists(canonical: stored.canonical))
       }
       // **The guard above is vacuous when there is nothing to confirm**, which is why the

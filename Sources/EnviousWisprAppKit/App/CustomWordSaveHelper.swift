@@ -47,7 +47,8 @@ enum CustomWordSaveHelper {
   /// editor writes through, so it covers every edit made inside this app. It is not a cross-process
   /// claim, and the app does not support a second instance.
   static func quickAddTarget(
-    for candidate: QuickAddRanker.Candidate, in userWords: [CustomWord]
+    for candidate: QuickAddRanker.Candidate, in userWords: [CustomWord],
+    packTerms: () -> [CustomWord]
   ) -> QuickAddTarget {
     // ASKED BEFORE THE PACK BRANCH, and the order is the whole point. `ownedByUser()` PRESERVES the
     // id, so a pack term the user overrode while this panel sat open is now a real user entry under
@@ -57,6 +58,10 @@ enum CustomWordSaveHelper {
     if let current = userWords.first(where: { $0.id == candidate.word.id }) {
       return .live(current)
     }
+    guard candidate.isPackTerm,
+      let pack = packTerms().first(where: { $0.id == candidate.id })
+    else { return .gone }
+
     // **A pack row whose CANONICAL the user already owns under a different id.** `ownedByUser()`
     // keeps the pack's id, and `packTermsNotOverridden` filters the ranking by ID, so a user word
     // called "Codec" and an enabled pack term called "Codec" are two rows with two ids and one name.
@@ -71,9 +76,8 @@ enum CustomWordSaveHelper {
     //
     // Scoped to pack rows deliberately. A USER candidate missing by id is `.gone`, which is a
     // deletion the panel must not paper over by matching on a name that happens to be reused.
-    if candidate.isPackTerm,
-      let sameName = userWords.first(where: {
-        $0.canonical.caseInsensitiveCompare(candidate.word.canonical) == .orderedSame
+    if let sameName = userWords.first(where: {
+      $0.canonical.caseInsensitiveCompare(pack.canonical) == .orderedSame
       })
     {
       return .live(sameName)
@@ -82,8 +86,7 @@ enum CustomWordSaveHelper {
     // the id up in the user library, does not find it, and returns having written NOTHING. Convert
     // to a user-owned override first. The resulting override reaches the polish lane as well as the
     // corrector lane, which the underlying pack term never did.
-    guard !candidate.isPackTerm else { return .override(candidate.word.ownedByUser()) }
-    return .gone
+    return .override(pack.ownedByUser())
   }
 
   /// What a learned correction should write INTO, decided against the library

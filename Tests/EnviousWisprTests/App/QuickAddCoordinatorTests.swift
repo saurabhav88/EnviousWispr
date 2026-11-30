@@ -35,6 +35,7 @@ struct QuickAddCoordinatorTests {
     /// between opening the panel and accepting a row — which is the whole shape of the staleness
     /// this suite has to reach, and is not reproducible against a frozen array.
     var userWords: [CustomWord] = []
+    var packTerms: [CustomWord] = []
     /// What the fake write reports as stored; nil echoes the kind it was asked to store (#5075).
     var confirmedKind: QuickAddPanelModel.SaveKind?
 
@@ -227,6 +228,7 @@ struct QuickAddCoordinatorTests {
   ) -> (QuickAddCoordinator, Recorder) {
     let recorder = Recorder()
     recorder.userWords = userWords
+    recorder.packTerms = packTerms
     var clock = Date(timeIntervalSince1970: 0)
     let environment = QuickAddCoordinator.Environment(
       refreshWords: {
@@ -234,7 +236,7 @@ struct QuickAddCoordinatorTests {
         return refreshSucceeds
       },
       userWords: { recorder.userWords },
-      packTerms: { packTerms },
+      packTerms: { recorder.packTerms },
       selfLearningOn: { true },
       saveWord: { candidate, spelling, kind in
         if let saveFailure { return .refused(saveFailure) }
@@ -466,6 +468,82 @@ struct QuickAddCoordinatorTests {
     #expect(saved.source == .user, "written as a pack term, it would have gone nowhere")
     #expect(saved.id == pack.id, "the override keeps the pack term's identity")
     #expect(saved.aliases.contains("codecs"))
+  }
+
+  @Test("Accept sees current pack spellings and refuses a disabled target", arguments: [true, false])
+  func acceptingAStalePackRow(packStillEnabled: Bool) async throws {
+    let original = word("codec", aliases: ["old alias"], source: .pack)
+    let (coordinator, recorder) = makeCoordinator(packTerms: [original])
+    let model = try #require(await beginAndShow(coordinator))
+    let row = try #require(model.ranking.candidates.first)
+    var current = original
+    current.aliases = ["current alias"]
+    recorder.packTerms = packStillEnabled ? [current] : []
+
+    let result = await coordinator.accept(row, kind: .hardSwap, from: model)
+
+    if packStillEnabled {
+      #expect(result == .saved(word: "codec"))
+      #expect(recorder.saved.first?.aliases == ["current alias", "codecs"])
+    } else {
+      #expect(result == .refused(QuickAddPanelCopy.wordNoLongerExists))
+      #expect(recorder.saved.isEmpty)
+    }
+  }
+
+  @Test("A spelling the store treats as distinct can be added")
+  func aliasComparisonUsesPersistenceIdentity() async throws {
+    let (coordinator, recorder) = makeCoordinator(
+      userWords: [word("Street", aliases: ["straße"])])
+    let model = try #require(await beginAndShow(coordinator, selectionOverride: "strasse"))
+    model.updateQuery("Street")
+    let row = try #require(model.ranking.candidates.first)
+
+    #expect(await coordinator.accept(row, kind: .hardSwap, from: model) == .saved(word: "Street"))
+    #expect(recorder.saved.first?.aliases == ["straße", "strasse"])
+  }
+
+  @Test("The opening notice resolves only while its word still covers the selection",
+    arguments: [true, false])
+  func openingNoticeRechecksCoverage(stillCovered: Bool) async throws {
+    let existing = word("Neovim", aliases: ["fennel"])
+    let (coordinator, recorder) = makeCoordinator(userWords: [existing])
+    let model = try #require(await beginAndShow(coordinator, selectionOverride: "fennel"))
+    try #require(model.isShowingSearchableNotice)
+    if !stillCovered { recorder.userWords[0].aliases = [] }
+    model.updateQuery(" ")
+    #expect(model.ranking.preselectedID == existing.id)
+
+    #expect(coordinator.finishSearchableNotice(model) == stillCovered)
+    #expect(recorder.outcomes == (stillCovered ? [.alreadySaved] : []))
+    if !stillCovered {
+      #expect(model.stage == .picking)
+      #expect(model.ranking.preselectedID == nil)
+    }
+  }
+
+  @Test("Compose recognizes a spelling already supplied by a live, non-overridden pack term")
+  func composeChecksCurrentPackCoverage() {
+    let pack = word("AngularJS", aliases: ["angularge"], source: .pack)
+    let draft = word("AngularJS", aliases: ["angularge"])
+    let (coordinator, recorder) = makeCoordinator(packTerms: [pack])
+    #expect(coordinator.coveringPackTerm(for: draft, in: []) == pack)
+    var selfLearningDraft = draft
+    selfLearningDraft.learnedAliases = draft.aliases
+    #expect(coordinator.coveringPackTerm(for: selfLearningDraft, in: []) == pack)
+    #expect(coordinator.coveringPackTerm(for: draft, in: [pack.ownedByUser()]) == nil)
+    let personalEntry = word("AngularJS")
+    #expect(coordinator.coveringPackTerm(for: personalEntry, in: []) == nil)
+    #expect(coordinator.coveringPackTerm(for: draft, in: [personalEntry]) == pack)
+    let higherPriority = word("Other word", aliases: ["angularge"])
+    #expect(coordinator.coveringPackTerm(for: draft, in: [higherPriority]) == nil)
+    recorder.packTerms[0].aliases = ["angularge", "angularge,", "angularge.com"]
+    let punctuatedDraft = word("AngularJS", aliases: ["angularge,"])
+    #expect(coordinator.coveringPackTerm(for: punctuatedDraft, in: [])?.id == pack.id)
+    let domainDraft = word("AngularJS", aliases: ["angularge.com"])
+    #expect(coordinator.coveringPackTerm(for: domainDraft, in: [higherPriority]) == nil)
+    recorder.packTerms[0].aliases = []
+    #expect(coordinator.coveringPackTerm(for: draft, in: []) == nil)
   }
 
   @Test("A word that already carries the spelling is not written again")
@@ -1103,8 +1181,8 @@ struct QuickAddCoordinatorTests {
         == .created(canonical: "Qwen", saveKind: .hardSwap))
   }
 
-  @Test("A spelling already on an EXISTING canonical is already-saved; a restored built-in is refused")
-  func existingAndRestoredAreNeverCreations() {
+  @Test("A spelling already on an existing canonical is already saved")
+  func existingWordIsNeverACreation() {
     // REWRITTEN in round five, and the previous version is why. It asserted this as a success, on a
     // comment reading "adding a spelling to a word you already have is the feature's main path, not
     // a duplicate". That is true of the ACCEPT route and false here: through Create New, `add`
@@ -1117,7 +1195,6 @@ struct QuickAddCoordinatorTests {
     #expect(
       outcome(.alreadyThere(word("Qwen", aliases: ["codecs"])), kept: ["codecs"])
         == .alreadyComplete(canonical: "Qwen"))
-    #expect(outcome(.restored, kept: ["codecs"]).isRefused)
   }
 
   // MARK: - Whether a second press starts a fresh capture (#2391 §1)
