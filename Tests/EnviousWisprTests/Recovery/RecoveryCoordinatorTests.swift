@@ -170,6 +170,27 @@ struct RecoveryCoordinatorTests {
     #expect(firstOnMain.withLock { $0 } == false)
   }
 
+  /// #4930 phase 4b: record start builds the spool store (preparing its folder) off main,
+  /// before the directive hands out the spool path.
+  @Test("record start builds the spool store off the main actor")
+  func directivePreparesTheSpoolFolderOffMain() async throws {
+    let threads = OSAllocatedUnfairLock(initialState: [Bool]())
+    let h = Self.makeHarness(spoolStoreProbe: {
+      let onMain = Thread.isMainThread
+      threads.withLock { $0.append(onMain) }
+    })
+    let result = await h.coordinator.makeDirective(
+      settings: Self.freshSettings(crashRecoveryEnabled: true),
+      backendType: .parakeet, supportsLanguageDetection: false,
+      polishModel: .singleModel(for: .none), polishWireModel: "", fixLearnedWords: true)
+    let armed = try #require(result)
+    let directive = try JSONDecoder().decode(RecoverySpoolDirective.self, from: armed.payload)
+    let folder = URL(fileURLWithPath: directive.spoolPath).deletingLastPathComponent()
+    #expect(FileManager.default.fileExists(atPath: folder.path))
+    #expect(!threads.withLock { $0 }.isEmpty)
+    #expect(threads.withLock { $0 }.allSatisfy { !$0 })
+  }
+
   @Test("recovery off ⇒ no directive")
   func disabledReturnsNil() async {
     let h = Self.makeHarness()

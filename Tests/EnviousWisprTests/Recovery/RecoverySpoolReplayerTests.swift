@@ -4,6 +4,7 @@ import EnviousWisprCore
 import Foundation
 import Security
 import Testing
+import os
 
 @testable import EnviousWisprASR
 @testable import EnviousWisprAppKit
@@ -165,7 +166,8 @@ struct RecoverySpoolReplayerTests {
     onReplayWillTranscribe: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
     onReplayFinished: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
     currentCloudModelList: @escaping @MainActor () -> CloudModelList? = { nil },
-    activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil
+    activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil,
+    spoolStoreProbe: (@Sendable () -> Void)? = nil
   ) -> Harness {
     let spoolDir = tempDir()
     let keyStore = RecoveryKeyStore(backend: .file, fileDirectory: tempDir())
@@ -181,7 +183,10 @@ struct RecoverySpoolReplayerTests {
         },
         hardCancel: {}),
       keyStore: keyStore,
-      makeSpoolStore: { RecoverySpoolStore(directory: spoolDir) },
+      makeSpoolStore: {
+        spoolStoreProbe?()
+        return RecoverySpoolStore(directory: spoolDir)
+      },
       transcriptStore: transcriptStore,
       transcriptCoordinator: transcriptCoordinator,
       keychainManager: KeychainManager(), localPolishers: .llamaForTests,
@@ -226,6 +231,26 @@ struct RecoverySpoolReplayerTests {
       return box
     }
   #endif
+
+  /// #4930 phase 4b: the store is built off the main actor, and a Discard that lands during
+  /// that await must not spend the spool's one recovery attempt.
+  @Test("a discard during store preparation aborts before the attempt marker")
+  func discardDuringPreparationWritesNoAttemptMarker() async throws {
+    let aborted = OSAllocatedUnfairLock(initialState: false)
+    let builtOnMain = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+    let h = Self.makeHarness(spoolStoreProbe: {
+      let onMain = Thread.isMainThread
+      builtOnMain.withLock { if $0 == nil { $0 = onMain } }
+      aborted.withLock { $0 = true }
+    })
+    let id = "abort-\(UUID().uuidString)"
+    try await Self.seedSpool(h, id: id, samples: [0.1, 0.2, 0.3])
+    let outcome = await h.replayer.replay(
+      recoverySessionID: id, isAborted: { aborted.withLock { $0 } })
+    #expect(outcome == .aborted)
+    #expect(!h.spoolStore.hasAttemptMarker(for: id))
+    #expect(builtOnMain.withLock { $0 } == false)
+  }
 
   @Test("happy path: orphan recovered → saved as isRecovered; replayer does NOT delete")
   func happyPath() async throws {
