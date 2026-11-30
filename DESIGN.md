@@ -79,6 +79,11 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Settings accent", "usage": "FILLED selected surfaces that carry white text (#7c3aed / #8b46f0).",
       "note": "Solid brand purple for FILLED selected surfaces that carry white text/glyphs (segmented pills, filled check badges). Stays the darker brand #7c3aed in BOTH modes — the desaturated lavender `stAccent` is for text/outlines only; as a fill under white it reads washed-out (founder, 2026-07-03). Dark mode lifts it a hair (#8b46f0) so the pill still pops on the night surface."
     },
+    "Color.stAccentSolidHover": {
+      "light": [0.427, 0.157, 0.851, 1], "dark": [0.459, 0.208, 0.878, 1],
+      "group": "Settings accent", "usage": "A filled button's fill while the pointer is on it (#6d28d9 / #7535e0).",
+      "note": "One step darker than `stAccentSolid` in both modes, so the white label keeps 7.1:1 (light) and 6.3:1 (dark). The old hover fill was the lavender `stAccent`, which gave the white label 2.7:1 in dark and no visible change in light (founder approved the darker hover, #4906)."
+    },
     "Color.stToggleOn": {
       "light": [0.0, 0.639, 0.400, 1], "dark": [0.361, 0.788, 0.604, 1],
       "group": "Settings toggle", "usage": "Switch track when on (#00a366 / #5cc99a)."
@@ -358,7 +363,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
 ## Colors
 
 - **Light is light and airy; dark is night-comfort.** Dark is not a straight invert: low-chroma violet-neutral surfaces, off-white text capped below pure white, a desaturated lavender accent and muted status colors (#1047).
-- **Two accent tokens (founder, 2026-07-03).** `stAccent` (lavender in dark) is for text and outlines only. A filled selected surface that carries white text uses `stAccentSolid`.
+- **Two accent tokens (founder, 2026-07-03).** `stAccent` (lavender in dark) is for text and outlines only. A filled selected surface that carries white text uses `stAccentSolid`; a filled button under the pointer uses the darker `stAccentSolidHover`, never the lavender `stAccent` (#4906).
 - **Speaker colors tell speakers apart.** A transcript or meeting turn shows its speaker's name in `stSpeaker1`...`stSpeaker6` with a thin bar of the same color beside the words (`speakerColor(forIndex:)`). They mean "who", never "how it went".
 - **Status colors are semantic.** Use `stSuccess`, `stWarning`, `stError`, never raw `.red`, `.green` or `.orange`.
 - **One control fill.** Every field, picker box and segmented track uses `stInputBg` with the `stInputBorder` hairline, so a typable field never looks like a label.
