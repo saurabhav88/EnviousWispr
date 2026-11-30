@@ -3,7 +3,7 @@
 The single source for how the macOS app looks. Every Claude or Codex session reads this file before it designs, builds or changes any app screen, card, control, icon or animation.
 
 - **Scope:** the macOS app (Settings window, onboarding, the recording pill and its notices). The website is not covered yet (#4508). Marketing visuals follow `.claude/skills/brand-guide/SKILL.md`.
-- **Authority:** the values block below is the only place token values are edited. `scripts/design/generate-tokens.py` writes `Sources/EnviousWisprAppKit/Views/Design/DesignTokens.generated.swift` from it. Never edit the generated file. `DesignTokensSyncTests` fails when the two disagree.
+- **Authority:** the values block below is the only place token values are edited. `scripts/design/generate-tokens.py` writes `Sources/EnviousWisprAppKit/Views/Design/DesignTokens.generated.swift` from it. Never edit the generated file. `DesignTokensSyncTests` fails when the two disagree. When adding a color, font, layout or motion token, also add it to the matching `compiled*` table in `DesignTokensSyncTests.swift`.
 - **The look is approved.** It came out of many founder review rounds. Reuse it. Do not redesign, "improve" or restyle a part while building a feature. A visible change needs the founder's approval as its own change.
 
 ## How to use this book

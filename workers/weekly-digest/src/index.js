@@ -603,8 +603,8 @@ const hostFilter = `properties.$host IN (${SITE_HOSTS.map((h) => `'${h}'`).join(
  * the weekly headline a different metric from the daily report's, which has
  * always counted successful dictators.
  *
- * FRESH is `onboarding.started`, an EVENT fired once when the user taps "Get
- * Started" (OnboardingV2View.swift:670). It replaced `is_fresh_install`, which
+ * FRESH is `onboarding.started`, emitted when the user starts Setup
+ * (OnboardingTelemetryObserver.setupStarted). It replaced `is_fresh_install`, which
  * is a STATE - `onboardingState != .completed` - and therefore stayed true on
  * every launch until setup finished, re-counting anyone who never finished as a
  * new install every single day and week. Measured over 30 days: 21 ids were
