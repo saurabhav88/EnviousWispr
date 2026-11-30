@@ -105,6 +105,11 @@ enum LivePreviewSettingsCopy {
   static let keptFull = String(
     localized: "To download another language, remove one first.",
     comment: "Live Preview languages sheet: the kept limit is reached.")
+  static func skippedAtLimit(_ name: String) -> String {
+    String(
+      localized: "\(name) was not downloaded because the list was full. You can download it now.",
+      comment: "Live Preview languages sheet: a queued download refused at the kept limit, after a place was freed. The argument is the language name.")
+  }
   static let keptZeroCapacity = String(
     localized: "This Mac can't keep more languages right now.",
     comment: "Live Preview languages sheet: macOS allows no kept languages right now.")

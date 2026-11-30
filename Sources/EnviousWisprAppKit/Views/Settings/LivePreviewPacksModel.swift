@@ -72,8 +72,8 @@ final class LivePreviewPacksModel {
   enum Notice: Equatable {
     /// Downloaded, but macOS holds no claim for us, so it may delete it.
     case unsecured(name: String)
-    /// The user keeps as many languages as allowed.
-    case limitReached
+    /// The user keeps as many languages as allowed; `name` is the language refused.
+    case limitReached(name: String)
     /// This Mac can keep no languages for us right now.
     case zeroCapacity
     /// Apple refused another claim.
@@ -415,7 +415,7 @@ final class LivePreviewPacksModel {
         let (refreshed, kept, limit) = (fresh.packs, fresh.kept, fresh.limit)
         // #5123: a refusal is not a failed download, so it gets its own sentence, not "did not
         // finish".
-        let refusal = Self.notice(for: error, limit: limit)
+        let refusal = Self.notice(for: error, limit: limit, tag: tag)
         // **Every write happens AFTER the last suspension, in one guarded step.** The earlier
         // version cleared `installingTag` first and only then awaited the refresh, which unlocked
         // the Download button while this task was still parked: a quick retry that SUCCEEDED
@@ -488,9 +488,10 @@ final class LivePreviewPacksModel {
   }
 
   /// The sentence a typed refusal deserves (#5123); nil for a genuine failure.
-  static func notice(for error: any Error, limit: Int) -> Notice? {
+  static func notice(for error: any Error, limit: Int, tag: String) -> Notice? {
     switch error as? ApplePackCatalogError {
-    case .keepLimitReached?: return limit == 0 ? .zeroCapacity : .limitReached
+    case .keepLimitReached?:
+      return limit == 0 ? .zeroCapacity : .limitReached(name: ApplePackCatalog.localizedName(for: tag))
     case .noFreeSlot?: return .noFreeSlot
     case .downloadInProgress?: return .downloadInProgress
     case .moduleUnavailable?, .notInstalled?, nil: return nil

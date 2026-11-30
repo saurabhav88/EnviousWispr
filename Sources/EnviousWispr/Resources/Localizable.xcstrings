@@ -90755,6 +90755,29 @@
           }
         }
       }
+    },
+    "%@ was not downloaded because the list was full. You can download it now." : {
+      "comment" : "Live Preview languages sheet: a queued download refused at the kept limit, after a place was freed. The argument is the language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde nicht heruntergeladen, weil die Liste voll war. Du kannst die Sprache jetzt laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La langue %@ n’a pas été téléchargée, car la liste était pleine. Vous pouvez la télécharger maintenant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El idioma %@ no se descargó porque la lista estaba llena. Ya puedes descargarlo."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

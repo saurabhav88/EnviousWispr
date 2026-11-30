@@ -218,7 +218,11 @@ struct LivePreviewPackCatalogSheet: View {
     case .unsecured?: return nil  // shown in the kept section, once
     // Said here even after a Remove freed a place, so a queued download refused at the limit
     // never just turns back into a Download button with no reason.
-    case .limitReached?: return LivePreviewSettingsCopy.keptFull
+    case .limitReached(let name)?:
+      // Still full: say how to make room. A place freed since (a Remove ran): say this language
+      // was skipped and can be downloaded now, never "remove one first" beside a working button.
+      return packs.isAtKeepLimit
+        ? LivePreviewSettingsCopy.keptFull : LivePreviewSettingsCopy.skippedAtLimit(name)
     case .zeroCapacity?: return nil
     case .noFreeSlot?: return LivePreviewSettingsCopy.packNoFreeSlot
     case .downloadInProgress?: return LivePreviewSettingsCopy.packDownloadInProgress

@@ -431,7 +431,7 @@ final class MeetingLiveWordsRowModel {
         // Apple can install and then throw: the system's list is the authority.
         let fresh = await catalog.state()
         landed = fresh.packs.contains { $0.tag == tag && $0.isInstalled }
-        switch LivePreviewPacksModel.notice(for: error, limit: fresh.limit) {
+        switch LivePreviewPacksModel.notice(for: error, limit: fresh.limit, tag: tag) {
         case .limitReached?: notice = LivePreviewSettingsCopy.meetingKeptFull
         case .zeroCapacity?: notice = LivePreviewSettingsCopy.keptZeroCapacity
         case .noFreeSlot?: notice = LivePreviewSettingsCopy.packNoFreeSlot
