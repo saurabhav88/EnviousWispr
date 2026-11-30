@@ -9,18 +9,20 @@ import Testing
 /// gray part shows a stale or wrong figure, keeps redrawing on a quiet Mac, or keeps reading
 /// memory while the window is hidden.
 @MainActor
-@Suite("MacMemorySampler: reads every 2 s while visible, publishes only shown changes (#4525)",
+@Suite("MacMemorySampler: reads every 2 s while visible, publishes changed readings (#4525)",
   .tags(.productOutcome))
 struct MacMemorySamplerTests {
   @MainActor final class Rig {
     var value: UInt64? = 10 << 30
     var visible = true
     var reads = 0
+    var footprint: MacMemorySampler.ModelFootprint?
     lazy var sampler = MacMemorySampler(
       read: { [unowned self] in
         self.reads += 1
         return self.value
       },
+      readModel: { [unowned self] in self.footprint },
       isVisible: { [unowned self] in self.visible })
   }
 
@@ -30,18 +32,32 @@ struct MacMemorySamplerTests {
   @Test("the first visible tick reads and publishes")
   func firstTickPublishes() {
     let rig = Rig()
+    rig.footprint = (.egOne(.mini), 2 << 30)
     rig.sampler.tick()
     #expect(rig.reads == 1)
     #expect(rig.sampler.usedBytes == 10 << 30)
+    #expect(rig.sampler.modelFootprint?.model == .egOne(.mini))
+    // Other apps can take the released memory: the Mac-wide counter can stay the same.
+    rig.footprint = (.egOne(.mini), 1 << 27)
+    rig.sampler.tick()
+    #expect(rig.sampler.modelFootprint?.bytes == 1 << 27)
+    // Even when both displayed GB values round the same, their difference can cross 90%.
+    rig.value = (10 << 30) + 1
+    rig.footprint = (.egOne(.mini), (1 << 27) - 1)
+    rig.sampler.tick()
+    #expect(rig.sampler.usedBytes == rig.value && rig.sampler.modelFootprint?.bytes == (1 << 27) - 1)
+    rig.footprint = nil
+    rig.sampler.tick()
+    #expect(rig.sampler.modelFootprint == nil)
   }
 
-  @Test("a move inside the shown 0.1 GB keeps the published value; a move past it publishes")
-  func publishesOnlyShownChanges() {
+  @Test("a move within the shown 0.1 GB can change a fit warning even without a helper reading")
+  func publishesExactUsageWhenTheHelperCannotBeRead() {
     let rig = Rig()
     rig.sampler.tick()
     rig.value = Self.bytes(gib: 10.04)
     rig.sampler.tick()
-    #expect(rig.sampler.usedBytes == 10 << 30)
+    #expect(rig.sampler.usedBytes == Self.bytes(gib: 10.04))
     rig.value = Self.bytes(gib: 10.06)
     rig.sampler.tick()
     #expect(rig.sampler.usedBytes == Self.bytes(gib: 10.06))

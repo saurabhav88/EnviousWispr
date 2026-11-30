@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 import Observation
 
@@ -9,8 +10,8 @@ import Observation
 /// cadence Activity Monitor and Stats use. A hidden window (occluded or minimized) skips the
 /// read but keeps the wake-up, and reads at once on the first tick it is visible again.
 ///
-/// It publishes only when the displayed value (0.1 GB, binary) changes or the read starts or
-/// stops failing, so a quiet Mac causes no redraw.
+/// The exact readings drive the fit warnings, including changes too small to alter the
+/// rounded GB labels. An unchanged reading needs no redraw.
 @MainActor
 @Observable
 final class MacMemorySampler {
@@ -18,17 +19,22 @@ final class MacMemorySampler {
 
   /// Bytes in use now; nil before the first read or when the last read failed.
   private(set) var usedBytes: UInt64?
+  typealias ModelFootprint = (model: LocalPolishModelID, bytes: UInt64)
+  private(set) var modelFootprint: ModelFootprint?
 
   @ObservationIgnored private let read: @MainActor () -> UInt64?
+  @ObservationIgnored private let readModel: @MainActor () -> ModelFootprint?
   @ObservationIgnored private let isVisible: @MainActor () -> Bool
   @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
 
   init(
     read: @escaping @MainActor () -> UInt64? = { MacMemoryReader.usedBytes() },
+    readModel: @escaping @MainActor () -> ModelFootprint? = { nil },
     isVisible: @escaping @MainActor () -> Bool,
     sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) {
     self.read = read
+    self.readModel = readModel
     self.isVisible = isVisible
     self.sleep = sleep
   }
@@ -37,14 +43,11 @@ final class MacMemorySampler {
   func tick() {
     guard isVisible() else { return }
     let bytes = read()
-    switch (usedBytes, bytes) {
-    case (nil, nil):
-      return
-    case (.some(let old), .some(let new)) where Self.shown(old) == Self.shown(new):
-      return
-    default:
-      usedBytes = bytes
+    let model = bytes == nil ? nil : readModel()
+    if modelFootprint?.model != model?.model || modelFootprint?.bytes != model?.bytes {
+      modelFootprint = model
     }
+    if usedBytes != bytes { usedBytes = bytes }
   }
 
   /// Ticks now, then every `interval`, until the calling task is cancelled.
@@ -55,8 +58,4 @@ final class MacMemorySampler {
     }
   }
 
-  /// The value the card shows, in tenths of a binary gigabyte.
-  nonisolated static func shown(_ bytes: UInt64) -> Int {
-    Int((Double(bytes) / Double(1 << 30) * 10).rounded())
-  }
 }
