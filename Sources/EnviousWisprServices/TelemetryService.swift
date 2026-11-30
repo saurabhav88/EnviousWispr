@@ -5426,8 +5426,8 @@ public final class TelemetryService {
   /// relocation handoff and on normal termination. Queues `telemetry.flush_requested`
   /// (carrying `reason`, `active_recording`, `app_phase`) and then PostHog `flush()`
   /// on the PostHog lane behind every earlier capture (#4930); it never waits for
-  /// the disk write. Durability before exit comes from `drainForTermination`, which
-  /// only committed termination calls. PostHog `flush()` only schedules async
+  /// the disk write. Only committed termination waits, through `drainForTermination`,
+  /// for a bounded time. PostHog `flush()` only schedules async
   /// delivery — it exposes no delivery result
   /// (G3 is not observable app-side, and nothing app-side watches delivery
   /// health: the worker that carried that heartbeat was retired with #1838,
@@ -5482,8 +5482,9 @@ public final class TelemetryService {
   }
 
   /// #4930: waits, at most `timeout`, until every PostHog call queued before it (earlier
-  /// captures, the quit marker, the flush request) has run on the lane, so they reach the SDK's
-  /// disk queue before the process exits. Only committed termination calls this
+  /// capture attempts, the quit marker, the flush request) has run on the lane. That confirms
+  /// the SDK calls finished, not that every event was stored: the SDK can still filter or evict
+  /// an event or fail its disk write, as before. Only committed termination calls this
   /// (`applicationWillTerminate`, which cannot be refused); every other flush stays non-blocking.
   /// The SDK work runs on the lane, never on the waiting thread. On timeout it returns `false`
   /// and quit continues; calls still queued may be lost. Two seconds matches the quit-time model
