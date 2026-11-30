@@ -893,4 +893,41 @@ struct LivePreviewPacksModelTests {
       "nor may Italian's failure that follows")
     #expect(model.failedTags == ["it-IT"])
   }
+
+  /// #5123 UAT: right after a Remove macOS still listed Dutch, then deleted it 19 s later; the open
+  /// sheet kept the stale list until it was reopened.
+  @Test("After a Remove the sheet re-reads until macOS has deleted the language")
+  func removeRechecksUntilTheLanguageIsGone() async throws {
+    let installed = OSAllocatedUnfairLock(initialState: ["en-US"])
+    let reads = OSAllocatedUnfairLock(initialState: 0)
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "fr-FR"] },
+        installedTags: {
+          // After the Remove, macOS keeps listing French for two more reads, then purges it.
+          let n = reads.withLock { $0 += 1; return $0 }
+          if n == 6 { installed.withLock { $0.removeAll { $0 == "fr-FR" } } }
+          return installed.withLock { $0 }
+        },
+        install: { tag in installed.withLock { $0.append(tag) } }),
+      claims: fakeClaims())
+    let model = LivePreviewPacksModel(
+      catalog: catalog, resolveActive: Self.stubResolve,
+      removalRecheck: (.milliseconds(1), 5))
+    await model.load()  // read 1
+    model.install(tag: "fr-FR")  // reads 2-3
+    await model.installTask?.value
+    model.remove(tag: "fr-FR")  // read 4: still listed
+    await model.installTask?.value
+    if case .loaded(let rows) = model.state {
+      #expect(rows.first { $0.tag == "fr-FR" }?.isInstalled == true, "control: still listed right after")
+    }
+
+    await model.removalWatch?.value  // reads 5, 6 (gone), then the reload
+    guard case .loaded(let rows) = model.state else {
+      Issue.record("not loaded")
+      return
+    }
+    #expect(rows.first { $0.tag == "fr-FR" }?.isInstalled == false, "offered for Download again")
+  }
 }

@@ -151,13 +151,22 @@ final class LivePreviewPacksModel {
     currentMode = source
   }
 
+  /// How often, and for how long, the sheet re-reads after a Remove until macOS has deleted the
+  /// language (#5123 UAT: Dutch was still listed by the read right after the release and gone
+  /// seconds later; the original measurement saw 5 to 25 s). Stops at the first read without it.
+  private let removalRecheck: (interval: Duration, attempts: Int)
+  /// Readable so a test can join the re-check instead of sleeping.
+  private(set) var removalWatch: Task<Void, Never>?
+
   init(
     catalog: ApplePackCatalog,
     resolveActive: @escaping @Sendable (LanguageMode) async -> ActiveLanguage =
-      LivePreviewPacksModel.liveResolve
+      LivePreviewPacksModel.liveResolve,
+    removalRecheck: (interval: Duration, attempts: Int) = (.seconds(5), 12)
   ) {
     self.catalog = catalog
     self.resolveActive = resolveActive
+    self.removalRecheck = removalRecheck
   }
 
   /// Re-read the list. Called on every appearance, not only the first.
@@ -361,6 +370,9 @@ final class LivePreviewPacksModel {
       if result == .refusedInProgress { self.notice = .downloadInProgress }
       self.removingTag = nil
       self.advance()
+      if result == .released, fresh.packs.contains(where: { $0.tag == tag && $0.isInstalled }) {
+        self.watchRemoval(of: tag)
+      }
       await self.reloadIfStale(resolvedFor)
     }
   }
@@ -473,6 +485,24 @@ final class LivePreviewPacksModel {
         self.advance()
         if landed {
           await self.reloadIfStale(resolvedFor)
+        }
+      }
+    }
+  }
+
+  /// After a released Remove, re-read until macOS stops listing the language, then reload once, so
+  /// the open sheet offers it for Download again and the page's count drops without a reopen.
+  /// Bounded; ends early on the first read without it; `load()` keeps its own busy guard.
+  private func watchRemoval(of tag: String) {
+    let (interval, attempts) = removalRecheck
+    removalWatch = Task { [weak self, catalog] in
+      for _ in 0..<attempts {
+        try? await Task.sleep(for: interval)
+        guard self != nil else { return }
+        let stillThere = await catalog.state().packs.contains { $0.tag == tag && $0.isInstalled }
+        if !stillThere {
+          await self?.load()
+          return
         }
       }
     }
