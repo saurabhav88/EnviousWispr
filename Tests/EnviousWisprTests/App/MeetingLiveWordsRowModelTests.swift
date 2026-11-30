@@ -114,6 +114,7 @@ struct MeetingLiveWordsRowModelTests {
     let settings: SettingsManager
     let choice: Choice.Initializer
     let model: MeetingLiveWordsRowModel
+    let catalog: ApplePackCatalog
 
     @MainActor
     init(
@@ -131,7 +132,7 @@ struct MeetingLiveWordsRowModelTests {
           appleEquivalent: { code in
             ["de": "de-DE", "en": "en-US", "fr": "fr-FR"][Choice.baseCode(code)]
           }))
-      let catalog = ApplePackCatalog(
+      catalog = ApplePackCatalog(
         dependencies: .init(
           supportedTags: { mac.lock.withLock { mac.supported } },
           installedTags: { mac.lock.withLock { mac.installed } },
@@ -371,6 +372,24 @@ struct MeetingLiveWordsRowModelTests {
     rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "fr-FR")
     await rig.model.refresh()
     #expect(rig.model.visibleAppleNotice == nil)
+  }
+
+  @Test("the kept-limit sentence clears once a language is removed elsewhere")
+  func limitRefusalClearsWhenRoomIsMade() async throws {
+    let rig = Rig(claimsMaximum: 2)  // limit 1
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "de-DE")
+    await rig.model.refresh()
+    #expect(rig.model.download() == .started)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "fr-FR")
+    await rig.model.refresh()
+    #expect(rig.model.download() == .started)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(rig.model.visibleAppleNotice == LivePreviewSettingsCopy.meetingKeptFull)
+
+    _ = await rig.catalog.remove(tag: "de-DE")  // the user's Remove in Live Preview settings
+    await rig.model.refresh()
+    #expect(rig.model.visibleAppleNotice == nil, "no \"remove a language\" once there is room")
   }
 
   /// Every read state against every transfer state (Codex chunk 6 r2: precedence defects in two

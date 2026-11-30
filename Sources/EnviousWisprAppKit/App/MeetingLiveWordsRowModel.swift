@@ -97,7 +97,7 @@ final class MeetingLiveWordsRowModel {
   /// #5123: a sentence about the last Apple download that is not a failure: refused at the kept
   /// limit, no free claim, already downloading elsewhere, or downloaded but not held. Shown beside
   /// the card's own state; readiness stays the inventory's.
-  private(set) var appleNotice: (tag: String, text: String)?
+  private(set) var appleNotice: (tag: String, text: String, isLimitRefusal: Bool)?
 
   /// The notice, only while the card's choice is still the language it is about: switching
   /// language or engine must not leave a sentence about another language beside the new one.
@@ -159,6 +159,13 @@ final class MeetingLiveWordsRowModel {
     // A failure the system has since resolved (the language is installed) is history.
     if let failed = appleFailedTag, inventory.appleInstalledTags.contains(failed) {
       appleFailedTag = nil
+    }
+    // #5123: "remove a language" is history once the user made room (in Live Preview settings).
+    // Only the limit refusal clears this way; a may-be-removed warning stays.
+    if appleNotice?.isLimitRefusal == true {
+      let room = await environment.appleCatalog.state()
+      guard mine == refreshGeneration, appleNotice?.isLimitRefusal == true else { return }
+      if room.kept.count < room.limit { appleNotice = nil }
     }
   }
 
@@ -421,6 +428,7 @@ final class MeetingLiveWordsRowModel {
     appleDownloadTask = Task { [weak self, catalog = environment.appleCatalog] in
       let landed: Bool
       var notice: String?
+      var isLimitRefusal = false
       do {
         let result = try await catalog.install(tag: tag)
         landed = result.packs.contains { $0.tag == tag && $0.isInstalled }
@@ -432,7 +440,9 @@ final class MeetingLiveWordsRowModel {
         let fresh = await catalog.state()
         landed = fresh.packs.contains { $0.tag == tag && $0.isInstalled }
         switch LivePreviewPacksModel.notice(for: error, limit: fresh.limit, tag: tag) {
-        case .limitReached?: notice = LivePreviewSettingsCopy.meetingKeptFull
+        case .limitReached?:
+          notice = LivePreviewSettingsCopy.meetingKeptFull
+          isLimitRefusal = true
         case .zeroCapacity?: notice = LivePreviewSettingsCopy.keptZeroCapacity
         case .noFreeSlot?: notice = LivePreviewSettingsCopy.packNoFreeSlot
         case .downloadInProgress?: notice = LivePreviewSettingsCopy.packDownloadInProgress
@@ -448,7 +458,7 @@ final class MeetingLiveWordsRowModel {
       await self.refresh()
       // Released only after the refresh settled, so a retry never races this task's results.
       self.appleDownloadingTag = nil
-      self.appleNotice = notice.map { (tag: tag, text: $0) }
+      self.appleNotice = notice.map { (tag: tag, text: $0, isLimitRefusal: isLimitRefusal) }
       // A refusal is not a failed download: no "Try again" beside a sentence that says why.
       self.appleFailedTag = (landed || notice != nil) ? nil : tag
       if landed { _ = await self.environment.choice.materializeIfUnset() }
