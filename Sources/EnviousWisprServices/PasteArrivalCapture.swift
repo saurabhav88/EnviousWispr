@@ -1015,19 +1015,20 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     // #3305: a potential miss that is still observable may be rescued by a valid witness positive,
     // seen early or by one verdict-time sample of the original field.
     if shadowObservable, landing == .absent, let witness = markerWitness {
-      // A zero budget refuses the keyboard-focus read, so the token holds only the front app. Only
-      // the front app is compared: when the destination was the focus owner behind another front
-      // app, the fresh primary read above has just confirmed it still is (continuity).
+      witness.sampleAtVerdict(
+        after: attempt, invalidators: witnessInvalidators,
+        headroomMs: PasteRevealPatience.capMs - (scheduler.nowMs - committedAtMs),
+        payload: context.payload, committedAtMs: committedAtMs, ax: ax, scheduler: scheduler)
+      // Immediately before a positive is used, after any sample. A zero budget refuses the
+      // keyboard-focus read, so the token holds only the front app. Only the front app is
+      // compared: when the destination was the focus owner behind another front app, the fresh
+      // primary read above has just confirmed it still is (continuity).
       witness.confirmDestination(invalidators: witnessInvalidators) {
         let noAccessibilityRead = PasteLandingPrepareBudget(
           totalMs: 0, scheduler: self.scheduler, ax: self.ax)
         return self.ax.destinationSwitchToken(pid: self.context.pid, budget: noAccessibilityRead)
           .frontPID == self.switchTokenBefore?.frontPID
       }
-      witness.sampleAtVerdict(
-        after: attempt, invalidators: witnessInvalidators,
-        headroomMs: PasteRevealPatience.capMs - (scheduler.nowMs - committedAtMs),
-        payload: context.payload, committedAtMs: committedAtMs, ax: ax, scheduler: scheduler)
       if witness.hasValidPositive(witnessInvalidators) {
         resolveRetention(.found(.sameField), byWitness: true)
         return

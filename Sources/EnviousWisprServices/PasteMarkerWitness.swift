@@ -180,10 +180,11 @@ final class PasteMarkerWitness {
         verdictSample = "skipped"
         return
       }
-      read(
+      let counted = read(
         payload: payload, committedAtMs: committedAtMs, limitMs: limit, ax: ax,
         scheduler: scheduler)
-      verdictSample = foundMs == nil ? "no_new_match" : "found"
+      // `no_new_match` only for a completed count; a failed read is not evidence of absence.
+      verdictSample = !counted ? "unreadable" : (foundMs == nil ? "no_new_match" : "found")
     }
   }
 
@@ -219,7 +220,7 @@ final class PasteMarkerWitness {
       } else if !readsEnabled || baselineCount == nil {
         outcome = .unavailable
       } else if pendingMiss {
-        outcome = samples > 0 || verdictSample != nil ? .noPositive : .unavailable
+        outcome = samples > 0 ? .noPositive : .unavailable
       } else {
         outcome = samples > 0 ? .noPositive : .notNeeded
       }
@@ -248,17 +249,20 @@ final class PasteMarkerWitness {
 
   // MARK: Reads
 
+  /// One counted sample; false when the read could not complete a count.
+  @discardableResult
   private func read(
     payload: String, committedAtMs: Int, limitMs: Int,
     ax: any PastedRegionAXOperations, scheduler: any PastedRegionScheduling
-  ) {
+  ) -> Bool {
     guard let original, let baselineCount,
       let count = readCount(
         original, payload: payload, ax: ax, scheduler: scheduler, limitMs: limitMs,
         checkingRole: false)
-    else { return }
+    else { return false }
     samples += 1
     if count > baselineCount { foundMs = scheduler.nowMs - committedAtMs }
+    return true
   }
 
   private func readCount(

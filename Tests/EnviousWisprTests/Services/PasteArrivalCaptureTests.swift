@@ -1353,6 +1353,19 @@ struct PasteArrivalCaptureTests {
     #expect(row.contains("verdict_sample=found"))
   }
 
+  @Test("An unreadable verdict sample is reported as unreadable, never as no match")
+  func witnessUnreadableVerdictSample() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.markerReads = [.unstable]
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(await session.retentionVerdict() == .absent)
+    let row = try witnessRow(lines)
+    #expect(row.contains("verdict_sample=unreadable"))
+  }
+
   @Test("No new marker occurrence keeps today's recovery")
   func witnessNoRiseRetains() async throws {
     let lines = Lines()
@@ -1432,8 +1445,9 @@ struct PasteArrivalCaptureTests {
     let before = ax.keyboardFocusReads
     scheduler.advance(ms: 1)
     let atVerdict = ax.keyboardFocusReads - before
-    #expect(await session.retentionVerdict() == .absent, "the primary verdict stands")
+    #expect(session.retentionSettled, "settled at the verdict tick")
     scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(await session.retentionVerdict() == .absent, "the primary verdict stands")
     return atVerdict
   }
 
@@ -1461,9 +1475,9 @@ struct PasteArrivalCaptureTests {
       let before = ax.keyboardFocusReads
       scheduler.advance(ms: 1)
       let atVerdict = ax.keyboardFocusReads - before
-      let verdict = await session.retentionVerdict()
+      #expect(session.retentionSettled, "settled at the verdict tick")
       scheduler.advance(ms: PasteRevealPatience.capMs)
-      return (verdict, atVerdict)
+      return (await session.retentionVerdict(), atVerdict)
     }
     let (controlVerdict, controlReads) = try await run(bundle: "com.apple.TextEdit", lines: Lines())
     #expect(controlVerdict == .absent)
@@ -1626,8 +1640,9 @@ struct PasteArrivalCaptureTests {
       work.action()
     }
     #expect(ax.markerStringCalls == reads + 1, "exactly one verdict sample")
-    #expect(await session.retentionVerdict() == .found(.sameField))
+    #expect(session.retentionSettled, "settled at 300 ms, without waiting for a later timer")
     scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(await session.retentionVerdict() == .found(.sameField))
     #expect(try witnessRow(lines).contains("verdict_sample=found"))
   }
 
