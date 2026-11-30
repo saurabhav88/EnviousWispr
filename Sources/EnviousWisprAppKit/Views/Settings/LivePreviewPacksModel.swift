@@ -252,7 +252,7 @@ final class LivePreviewPacksModel {
     // be dead code and the model would leak for the life of the process.
     installTask = Task { [weak self, catalog] in
       do {
-        let refreshed = try await catalog.install(tag: tag)
+        let refreshed = try await catalog.install(tag: tag).packs
         guard let self, !Task.isCancelled, self.generation == mine else { return }
         let (resolved, resolvedFor) = await self.resolveSettledActive()
         guard !Task.isCancelled, self.generation == mine else { return }

@@ -14,14 +14,29 @@ package struct LivePreviewPack: Sendable, Equatable, Identifiable {
   package let nativeName: String
   /// Name in the user's own language, e.g. `French`.
   package let localizedName: String
+  /// Installed for THIS catalogue's module (dictation or meeting).
   package let isInstalled: Bool
+  /// #5123: set when the user keeps this language, judged across BOTH modules, so a language kept
+  /// from the meeting card still reaches the dictation sheet's Remove without reading as installed
+  /// for dictation.
+  package let keptStatus: KeptStatus?
 
-  package init(tag: String, nativeName: String, localizedName: String, isInstalled: Bool) {
+  package init(
+    tag: String, nativeName: String, localizedName: String, isInstalled: Bool,
+    keptStatus: KeptStatus? = nil
+  ) {
     self.tag = tag
     self.nativeName = nativeName
     self.localizedName = localizedName
     self.isInstalled = isInstalled
+    self.keptStatus = keptStatus
   }
+}
+
+/// What one Download press ended with (#5123): the keep decision and the system's fresh list.
+package struct PackInstallResult: Sendable, Equatable {
+  package let outcome: KeepCommit
+  package let packs: [LivePreviewPack]
 }
 
 /// Reports which Apple speech packs exist and installs one on request (#2080).
@@ -51,15 +66,21 @@ package actor ApplePackCatalog {
     package var supportedTags: @Sendable () async -> [String]
     package var installedTags: @Sendable () async -> [String]
     package var install: @Sendable (String) async throws -> Void
+    /// #5123: installed tags across BOTH Apple modules, for kept status. A kept language is kept
+    /// at the locale level (one claim covers it), so a meeting-only download must not read as
+    /// missing from the dictation catalogue. Nil means this catalogue's own list.
+    package var anyModuleInstalledTags: (@Sendable () async -> [String])?
 
     package init(
       supportedTags: @escaping @Sendable () async -> [String],
       installedTags: @escaping @Sendable () async -> [String],
-      install: @escaping @Sendable (String) async throws -> Void
+      install: @escaping @Sendable (String) async throws -> Void,
+      anyModuleInstalledTags: (@Sendable () async -> [String])? = nil
     ) {
       self.supportedTags = supportedTags
       self.installedTags = installedTags
       self.install = install
+      self.anyModuleInstalledTags = anyModuleInstalledTags
     }
   }
 
@@ -74,8 +95,8 @@ package actor ApplePackCatalog {
   /// the tests. Requiring the argument makes that unwriteable rather than merely unlikely.
   private let claims: LocaleClaims
 
-  /// Debug-log sink for the #5123 diagnosis (a language listed as installed, then gone). No-op by
-  /// default so test catalogues stay silent; the live factories pass `ApplePackCatalog.appLog`.
+  /// Debug-log sink (#5123: downloads, keeps, removals). No-op by default so test catalogues stay
+  /// silent; the live factories pass `ApplePackCatalog.appLog`.
   private let log: @Sendable (String) async -> Void
 
   package init(
@@ -92,20 +113,21 @@ package actor ApplePackCatalog {
     { await AppLogger.shared.log("LIVE_PREVIEW pack \(label) \($0)", category: "LivePreview") }
   }
 
-  /// After a download, re-read the installed list at these delays and log whether the language is
-  /// still there (#5123: a customer saw a fresh download listed, then gone minutes later).
-  static let recheckDelays: [Duration] = [.seconds(30), .seconds(120), .seconds(600)]
-
   /// Every supported language with its current installed state.
   ///
   /// Read live every time. macOS stages these as auto-assets and may PURGE one to reclaim disk,
   /// so a pack that was installed last month can be gone; caching installed-ness would show the
   /// user a state the system no longer agrees with. This list is the same asset set System
   /// Settings shows, and if the two disagree we are the ones who are wrong.
+  ///
+  /// Read-only: never reserves, so opening the page cannot take a slot (#5123).
   package func snapshot() async -> [LivePreviewPack] {
     let installed = Set(await deps.installedTags())
     let supported = await deps.supportedTags()
-    await log("snapshot installed=\(installed.count) supported=\(supported.count) tags=\(installed.sorted().joined(separator: ","))")
+    var anyModule = installed
+    if let readAll = deps.anyModuleInstalledTags { anyModule = Set(await readAll()) }
+    let kept = await claims.keptStatus(installed: anyModule)
+    await log("snapshot installed=\(installed.count) supported=\(supported.count) kept=\(kept.count)")
     return
       supported
       .map { tag in
@@ -113,7 +135,8 @@ package actor ApplePackCatalog {
           tag: tag,
           nativeName: Self.nativeName(for: tag),
           localizedName: Self.localizedName(for: tag),
-          isInstalled: installed.contains(tag)
+          isInstalled: installed.contains(tag),
+          keptStatus: kept[tag]
         )
       }
       .sorted {
@@ -121,77 +144,86 @@ package actor ApplePackCatalog {
       }
   }
 
-  /// Install one pack, claiming the locale only for as long as the install needs it.
+  /// Install one pack and keep its claim, so macOS does not delete it (#5123).
   ///
-  /// **Claim, install, finish — on EVERY exit path**, including the throwing one and cancellation.
-  /// Releasing does not uninstall (measured: 8 installed before and after), so holding the claim
-  /// afterwards would buy nothing while consuming one of five MACHINE-WIDE slots. That is why the
-  /// cap never reaches the UI — it is not a limit on how many languages a user may keep — but it is
-  /// also why a table filled by OTHER processes can still make this fail at capacity, which the
-  /// model surfaces rather than swallowing.
+  /// **Begin, install, end — on EVERY exit path after admission**, including the throwing one and
+  /// cancellation: `LocaleClaims` pairs one `endKeepDownload` with each successful begin, and an
+  /// unpaired begin would leave the app-wide download slot taken for the rest of the run.
   ///
-  /// Returns a fresh snapshot rather than reporting success, so the caller renders what the
-  /// system now says instead of what we assume it should say.
+  /// Releasing used to follow every download, on the reading that "release does not uninstall"
+  /// (8 installed before and after, an immediate read). #5123 measured the opposite in the bundled
+  /// app: macOS deleted the language within seconds of the release, and holding the claim kept it
+  /// across relaunch. So the claim stays until the user presses Remove.
   ///
-  /// **The claim is registered as IN USE for the whole transfer, not just while it is taken.**
-  /// Claiming and then losing it before `downloadAndInstall` consumes it would fail the download
-  /// for no visible reason, and a recording starting mid-transfer is exactly the thing that would
-  /// take it — Apple's five slots are shared machine-wide.
+  /// **The claim is registered as IN USE for the whole transfer.** A recording starting
+  /// mid-transfer must not take it away before `downloadAndInstall` consumes it.
   ///
-  /// **Both halves go through `LocaleClaims` and nothing else.** This type used to carry its own
-  /// reserve and release seams; #2145 found them making decisions the recognizer's copy made
-  /// differently, on a claim neither of them owned. One transaction, one owner.
-  package func install(tag: String) async throws -> [LivePreviewPack] {
+  /// Returns a fresh snapshot rather than assuming success, so the caller renders what the system
+  /// now says.
+  package func install(tag: String) async throws -> PackInstallResult {
     let locale = Locale(identifier: tag)
     let started = ContinuousClock.now
     await log("install start tag=\(tag)")
     let claim: ClaimResult
     do {
-      claim = try await claims.claim(locale, purpose: "download")
+      claim = try await claims.beginKeepDownload(locale)
+    } catch let error as KeepAdmissionError {
+      await log("install refused tag=\(tag) reason=\(error)")
+      switch error {
+      case .limitReached: throw ApplePackCatalogError.keepLimitReached
+      case .downloadInProgress: throw ApplePackCatalogError.downloadInProgress
+      }
     } catch {
       await log("install claim_failed tag=\(tag) error=\(String(reflecting: error))")
+      if Self.isCapacityRefusal(error) { throw ApplePackCatalogError.noFreeSlot }
       throw error
     }
+    var installError: (any Error)?
     do {
       try await deps.install(tag)
     } catch {
-      await claims.finish(locale)
-      await log(
-        "install failed tag=\(tag) claim=\(claim.rawValue) error=\(String(reflecting: error)) elapsed_ms=\(Self.ms(since: started))"
-      )
-      scheduleRechecks(tag: tag)
-      throw error
+      installError = error
     }
-    await claims.finish(locale)
+    let outcome: InstallOutcome
+    if installError is CancellationError || Task.isCancelled {
+      outcome = .cancelled
+    } else if installError != nil {
+      outcome = .failed
+    } else {
+      outcome = Set(await deps.installedTags()).contains(tag) ? .installed : .missing
+    }
+    let commit = await claims.endKeepDownload(locale, outcome: outcome)
     let packs = await snapshot()
-    let listed = packs.contains { $0.tag == tag && $0.isInstalled }
     await log(
-      "install end tag=\(tag) claim=\(claim.rawValue) listed=\(listed) installed=\(packs.filter(\.isInstalled).count) elapsed_ms=\(Self.ms(since: started))"
+      "install end tag=\(tag) claim=\(claim.rawValue) install=\(outcome.rawValue) keep=\(commit.rawValue) elapsed_ms=\(Self.ms(since: started))"
     )
-    scheduleRechecks(tag: tag)
+    if let installError { throw installError }
+    if outcome == .cancelled { throw CancellationError() }
     // #4937: with no claim Apple can return without fetching; say so instead of ending silently.
-    if claim == .unclaimed, !packs.contains(where: { $0.tag == tag && $0.isInstalled }) {
-      throw ApplePackCatalogError.notInstalled
-    }
-    return packs
+    if outcome == .missing { throw ApplePackCatalogError.notInstalled }
+    return PackInstallResult(outcome: commit, packs: packs)
   }
 
-  /// Detached on purpose: the page may close and a new install may start; neither should wait on
-  /// or cancel these reads, which only log.
-  private func scheduleRechecks(tag: String) {
-    let installedTags = deps.installedTags
-    let log = self.log
-    Task.detached(priority: .utility) {
-      var waited: Duration = .zero
-      for delay in Self.recheckDelays {
-        try? await Task.sleep(for: delay - waited)
-        waited = delay
-        let installed = await installedTags()
-        await log(
-          "recheck tag=\(tag) after_s=\(delay.components.seconds) listed=\(installed.contains(tag)) installed=\(installed.count)"
-        )
-      }
-    }
+  /// The user's Remove (#5123): stop keeping `tag`, then report what the system now lists.
+  package func remove(tag: String) async -> (result: RemoveResult, packs: [LivePreviewPack]) {
+    let result = await claims.remove(Locale(identifier: tag))
+    await log("remove tag=\(tag) result=\(result.rawValue)")
+    return (result, await snapshot())
+  }
+
+  /// Once at launch (#5123): finish interrupted removals and re-take missing kept claims. The
+  /// installed list is read here, OUTSIDE the claim transaction, across both Apple modules.
+  package static func restoreKeptAtLaunch(
+    claims: LocaleClaims, anyModuleInstalledTags: @Sendable () async -> [String]
+  ) async {
+    let installed = Set(await anyModuleInstalledTags())
+    await claims.restoreKept(installed: installed)
+  }
+
+  /// Apple's "too many reserved locales" refusal (`SFSpeechErrorDomain` 11), measured for #2145.
+  static func isCapacityRefusal(_ error: any Error) -> Bool {
+    let ns = error as NSError
+    return ns.domain == "SFSpeechErrorDomain" && ns.code == 11
   }
 
   private static func ms(since start: ContinuousClock.Instant) -> Int64 {
@@ -251,8 +283,19 @@ package actor ApplePackCatalog {
           await ApplePackCatalog.appLog(kind.rawValue)("request download tag=\(tag)")
           try await request.downloadAndInstall()
           await ApplePackCatalog.appLog(kind.rawValue)("request done tag=\(tag)")
-        }
+        },
+        anyModuleInstalledTags: { await anyModuleInstalledTags() }
       )
+    }
+
+    /// Installed tags across both Apple modules (#5123): kept status and launch restoration judge
+    /// a kept language at the locale level.
+    package static func anyModuleInstalledTags() async -> [String] {
+      var tags = Set<String>()
+      for kind in [AppleTranscriberKind.dictation, .meeting] where AppleTranscriberFactory.isAvailable(kind) {
+        tags.formUnion(await AppleTranscriberFactory.installedLocales(kind).map { $0.identifier(.bcp47) })
+      }
+      return tags.sorted()
     }
   }
 #endif
@@ -261,6 +304,12 @@ package actor ApplePackCatalog {
 package enum ApplePackCatalogError: Error, Equatable {
   /// This Mac cannot run the requested module (`SpeechTranscriber.isAvailable` is false).
   case moduleUnavailable
-  /// An install that ran without a locale claim and left the pack missing (#4937).
+  /// The installer returned but the pack is still missing (#4937: typically after an unclaimed run).
   case notInstalled
+  /// #5123: the user already keeps as many languages as macOS allows us; Remove one first.
+  case keepLimitReached
+  /// #5123: Apple refused another claim (every slot on this Mac is taken).
+  case noFreeSlot
+  /// #5123: another language download is running; one at a time across the app.
+  case downloadInProgress
 }

@@ -401,7 +401,9 @@ final class MeetingLiveWordsRowModel {
     appleDownloadTask = Task { [weak self, catalog = environment.appleCatalog] in
       let landed: Bool
       do {
-        landed = try await catalog.install(tag: tag).contains { $0.tag == tag && $0.isInstalled }
+        landed = try await catalog.install(tag: tag).packs.contains {
+          $0.tag == tag && $0.isInstalled
+        }
       } catch {
         // Apple can install and then throw: the system's list is the authority.
         landed = await catalog.snapshot().contains { $0.tag == tag && $0.isInstalled }
