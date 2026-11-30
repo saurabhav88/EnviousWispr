@@ -51,6 +51,7 @@ MEMBERS=(
   "seed-cleanup-contracts|python3|build-check"
   "download-link-lint|bash|build-check"
   "runtime-uat-self-tests|python3|build-check"
+  "cloud-model-self-tests|python3 git PyYAML|build-check"
   "judge-contracts|python3|build-check"
   "eval-harness-self-tests|python3|build-check"
   "language-data-generator|python3|build-check"
@@ -71,6 +72,13 @@ MEMBERS=(
 # Members. Bodies are the former pr-check.yml `run:` blocks, verbatim with their
 # causal comments (minus `set -euo pipefail`, which the runner applies).
 # ---------------------------------------------------------------------------
+
+member_cloud_model_self_tests() {
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
+  python3 scripts/cloud-models/propose.py --self-test
+  python3 scripts/cloud-models/workflow.py --self-test
+}
 
 # CI step: CI self-tests (classify-changes + fetch-depth + compile cache + cache paths + metrics)
 member_ci_self_tests() {
@@ -429,14 +437,20 @@ on_interrupt() {
   exit 130
 }
 
-have_tool() { command -v "$1" > /dev/null 2>&1; }
+have_tool() {
+  case "$1" in
+    PyYAML) python3 -c 'import yaml' > /dev/null 2>&1 ;;
+    xcodebuild) xcodebuild -version > /dev/null 2>&1 ;;
+    *) command -v "$1" > /dev/null 2>&1 ;;
+  esac
+}
 
 # run_member <name> <tools> <function> <tree>; prints the outcome line.
 # Returns 0 for PASS and SKIP, 1 for FAIL.
 run_member() {
   local name="$1" tools="$2" fn="$3" tree="$4" tool rc started elapsed
   for tool in $tools; do
-    if ! command -v "$tool" > /dev/null 2>&1 || { [ "$tool" = "xcodebuild" ] && ! xcodebuild -version > /dev/null 2>&1; }; then
+    if ! have_tool "$tool"; then
       echo "==> $name: SKIP (missing tool: $tool)"
       return 0
     fi
@@ -552,7 +566,7 @@ run_all() {
 
 # The member list, frozen independently of MEMBERS. Adding or removing a member
 # is a deliberate edit to both.
-EXPECTED_MEMBERS="ci-self-tests dependency-direction lane-verdict-self-test dev-app-lock-self-test seed-cleanup-contracts download-link-lint runtime-uat-self-tests judge-contracts eval-harness-self-tests language-data-generator l10n-receipt-self-test ci-action-pins ci-script-refs ci-yaml release-notes-self-test appcast-shellcheck appcast-self-test settings-map-catalog l10n-build-with-receipt-self-test third-party-notices worker-tests"
+EXPECTED_MEMBERS="ci-self-tests dependency-direction lane-verdict-self-test dev-app-lock-self-test seed-cleanup-contracts download-link-lint runtime-uat-self-tests cloud-model-self-tests judge-contracts eval-harness-self-tests language-data-generator l10n-receipt-self-test ci-action-pins ci-script-refs ci-yaml release-notes-self-test appcast-shellcheck appcast-self-test settings-map-catalog l10n-build-with-receipt-self-test third-party-notices worker-tests"
 
 member_names() { local r; for r in "$@"; do printf '%s ' "${r%%|*}"; done; }
 
@@ -597,8 +611,8 @@ self_test() {
   for name in $EXPECTED_MEMBERS; do
     check "member function exists for $name" "$(declare -F "member_${name//-/_}" > /dev/null && echo yes || echo no)" "yes"
   done
-  check "default selection has exactly twenty-one members" "$(selected_members 0 | wc -l | tr -d ' ')" "21"
-  check "--ci leaves out exactly the other-job members" "$(selected_members 1 | cut -d'|' -f1 | grep -c -e l10n-build-with-receipt-self-test -e third-party-notices -e worker-tests)|$(selected_members 1 | wc -l | tr -d ' ')" "0|18"
+  check "default selection has exactly twenty-two members" "$(selected_members 0 | wc -l | tr -d ' ')" "22"
+  check "--ci leaves out exactly the other-job members" "$(selected_members 1 | cut -d'|' -f1 | grep -c -e l10n-build-with-receipt-self-test -e third-party-notices -e worker-tests)|$(selected_members 1 | wc -l | tr -d ' ')" "0|19"
 
   # Exercise the real entrypoint and member body against a distinct tree. A
   # checkout-absolute fixture or helper path could still pass its own suite;

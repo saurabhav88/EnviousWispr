@@ -390,12 +390,36 @@ class Publication(Case):
 
 
 class Outcomes(Case):
-    def test_partial_is_preserved_and_failed_models_get_one_issue(self):
-        self.stage(self.receipt(build=lambda r: (r.fallback_pass(), r.failed_candidate())))
+    def test_all_search_results_reach_existing_tracker_once_per_attempt(self):
+        github = FakeGitHub()
+        facts = workflow.authorize(self.env())
+        workflow.report_once(github, workflow.CALL_RECIPE_ISSUE, BOT,
+                             "<!-- cloud-model-routine run=101 attempt=1 -->", "Older report")
+        receipt = {"providers": [{"provider": "gemini", "candidates": [
+            {"id": model, "outcome": "fail", "errorClass": "requestRejected",
+             "search": {"outcome": "requestRejectedSearchExhausted"}}
+            for model in ("first", "second")]}]}
+        for attempt in ("1", "1", "2"):
+            workflow.file_candidate_issues(github, receipt, dict(facts, runAttempt=attempt), BOT)
+        self.assertEqual(len(github.issues), 1)
+        comments = github.issues[0]["comments"]
+        self.assertEqual(len(comments), 2)
+        for comment in comments:
+            for model in ("first", "second"):
+                self.assertIn(f"`gemini/{model}`: `requestRejected` (search: `requestRejectedSearchExhausted`)",
+                              comment["body"])
+
+    def test_partial_sweep_collects_all_failed_models_and_reruns_write_nothing(self):
+        self.stage(self.receipt(build=lambda r: (r.fallback_pass(), r.failed_candidate("gpt-first"),
+                                                r.failed_candidate("gpt-second"))))
         summary, github = self.publish()
         self.assertEqual((summary["outcome"], summary["pr"]), ("partial", 7))
         titles = [i["title"] for i in github.issues]
-        self.assertEqual(titles, ["Cloud model routine: openAI/gpt-bad failed"])
+        self.assertEqual(titles, ["Cloud model routine: call recipe"])
+        body = github.issues[0]["body"]
+        for model in ("gpt-first", "gpt-second"):
+            self.assertIn(f"`openAI/{model}`: `keyRejected`", body)
+        self.assertNotIn("gpt-new", body)
         self.publish(github)
         self.assertEqual(len(github.issues), 1)
         self.assertEqual(github.issues[0]["comments"], [])
