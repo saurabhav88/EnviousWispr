@@ -480,10 +480,10 @@ final class DictationLifecycleCoordinator {
     // binds to that pill.
     updateSilentMicTracker(newState, driver: kernelDriver)
     // #1707 Phase 3 (GitHub cloud review, PR #1732 round 6): a `.complete`
-    // whose History save failed retains its spool, but `onSessionEndedWithoutSave`
-    // never fires for `.complete` — protect it from THIS SAME transition's own
-    // `onDictationEndedForRecovery` wake-up (fired moments later by the kernel's
-    // single `fireStateChangeIfNeeded()` turn) before that wake-up runs.
+    // whose History save failed has its spool destroyed (#1740), but `onSessionEndedWithoutSave`
+    // never fires for `.complete` — the destruction is marked here, protecting it from THIS
+    // SAME transition's own `onDictationEndedForRecovery` wake-up (fired moments later by the
+    // kernel's single `fireStateChangeIfNeeded()` turn) before that wake-up runs.
     if case .complete = newState, !kernelDriver.lastHistorySaved,
       let sid = kernelDriver.currentTranscript?.recoverySessionID
     {
@@ -714,7 +714,9 @@ final class DictationLifecycleCoordinator {
         schedulePostCompletionWarning: { [weak self] reason in
           self?.schedulePostCompletionWarning(reason: reason)
         },
-        appendTranscript: { [weak self] t in self?.transcriptCoordinator.append(t) },
+        refreshTranscript: { [weak self] t, publication in
+          self?.transcriptCoordinator.refreshFinishedTake(publication, with: t)
+        },
         onDurableSave: { [weak self] sid in self?.onDurableSave(sid) },
         inputMode: { [weak self] in self?.settings.recordingMode.rawValue },
         driver: driver,
@@ -747,11 +749,11 @@ final class DictationLifecycleCoordinator {
                 revealPatience: self.revealPatience,
                 report: EscapeRecoveryWiring.restoreReporter(source: .pill))))
         },
-        // The SAME `append` an ordinary completion uses. A held row differs by
-        // carrying an expiry stamp, not by needing a second insertion path, and
-        // History's read-time filter is what decides whether it is shown.
-        appendPendingTranscript: { [weak self] transcript in
-          self?.transcriptCoordinator.append(transcript)
+        // The SAME refresh an ordinary completion uses. A held row differs by carrying an
+        // expiry stamp, not by needing a second path, and History's read-time filter is what
+        // decides whether it is shown. A coordinator already gone answers not-live: no offer.
+        refreshPendingTranscript: { [weak self] transcript, publication in
+          self?.transcriptCoordinator.refreshFinishedTake(publication, with: transcript) ?? false
         },
         // `lastTakeID` is the driver's CONCLUDED key — what a failed recovery
         // still has when there is no row to read one from.

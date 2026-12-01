@@ -143,7 +143,7 @@ struct Issue1358EmptyRecoveryTests {
     steps.llmPolish.llmModel = "gpt-4o-mini"
     steps.llmPolish.makePolisher = { _, _, _, _ in EmptyPolisher() }
     let wiring = makeWiring(
-      outcome: outcome, steps: steps, save: { transcript, _ in saved.transcript = transcript })
+      outcome: outcome, steps: steps, save: { transcript, _ in saved.transcript = transcript; return nil })
 
     let input = "please clean up this sentence now"
     let result = try await wiring.processText(input) {}
@@ -237,7 +237,8 @@ struct Issue1358EmptyRecoveryTests {
   private func makeWiring(
     outcome: KernelFinalizationOutcome = KernelFinalizationOutcome(),
     steps: LimbSteps? = nil,
-    save: @escaping @MainActor (Transcript, FinalizationDisposition) throws -> Void = { _, _ in }
+    save: @escaping @MainActor (Transcript, FinalizationDisposition) async throws
+      -> FinishedTakePublication? = { _, _ in nil }
   ) -> KernelFinalizationWiring {
     let context = KernelSessionContext()
     context.config = .testDefault(autoPasteToActiveApp: true)

@@ -84,7 +84,7 @@ struct CancellationSilentUnwindTests {
         asrManager: asrManager,
         parakeetUpgrade: .legacyForTesting(),
         vadSignalSource: vad,
-        transcriptStore: TranscriptStore(),
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()),
         keychainManager: KeychainManager(),
         localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),

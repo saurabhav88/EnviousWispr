@@ -141,6 +141,21 @@ enum RouterTestError: Error { case unexpected }
 
 @MainActor
 enum DictationRuntimeFixtures {
+  /// #4930 phase 2: a History commit that writes straight into `store` (no coordinator), for
+  /// fixtures that only need a finished take's file to land. Answers a fresh publication.
+  @MainActor
+  static func historyCommit(writingTo store: TranscriptStore) -> HistoryCommit {
+    { transcript, pending in
+      do {
+        if pending { try store.savePending(transcript) } else { try store.save(transcript) }
+        let publication = FinishedTakePublication(rowID: transcript.id, pending: pending, token: 1)
+        return pending ? .savedPending(publication) : .saved(publication)
+      } catch {
+        return .failed(error)
+      }
+    }
+  }
+
   static func tempStore() -> TranscriptStore {
     let tempDir = TestTemporaryDirectory.url
       .appendingPathComponent("router-tests-\(UUID().uuidString)")
@@ -165,7 +180,7 @@ enum DictationRuntimeFixtures {
         asrManager: asrManager,
         parakeetUpgrade: .legacyForTesting(),
         vadSignalSource: vad,
-        transcriptStore: store,
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: store),
         keychainManager: keychainManager,
         localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),
@@ -205,7 +220,7 @@ enum DictationRuntimeFixtures {
           driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
         languageDetector: detector,
         vadSignalSource: vad,
-        transcriptStore: store,
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: store),
         keychainManager: keychainManager,
         localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),

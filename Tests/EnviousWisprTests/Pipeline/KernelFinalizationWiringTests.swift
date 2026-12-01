@@ -153,7 +153,8 @@ import os
     let context = KernelSessionContext()
     context.config = .testDefault(autoPasteToActiveApp: true)
     let wiring = makeWiring(
-      outcome: outcome, context: context, save: { transcript, _ in saved.transcript = transcript })
+      outcome: outcome, context: context,
+      save: { transcript, _ in saved.transcript = transcript; return nil })
 
     let floored = try await wiring.processText(
       "call me at two one two five five five zero one four seven"
@@ -177,7 +178,7 @@ import os
     let context = KernelSessionContext()
     context.config = .testDefault(autoPasteToActiveApp: true)
     context.focusOwnerState = state
-    let wiring = makeWiring(outcome: outcome, context: context, save: { _, _ in })
+    let wiring = makeWiring(outcome: outcome, context: context, save: { _, _ in nil })
 
     let result = try await wiring.processText("hello there friend") {}
     try await wiring.store(result, UUID(), .ordinary)
@@ -194,7 +195,8 @@ import os
     let context = KernelSessionContext()
     context.config = .testDefault(autoPasteToActiveApp: true)
     let wiring = makeWiring(
-      outcome: outcome, context: context, save: { transcript, _ in saved.transcript = transcript })
+      outcome: outcome, context: context,
+      save: { transcript, _ in saved.transcript = transcript; return nil })
 
     let result = try await wiring.processText("hello there friend") {}
     try await wiring.store(result, UUID(), .ordinary)
@@ -216,7 +218,7 @@ import os
     let context = KernelSessionContext()
     context.config = .testDefault(
       autoPasteToActiveApp: true, languageMode: .locked("en"), englishSpelling: .british)
-    let wiring = makeWiring(outcome: outcome, context: context, save: { _, _ in })
+    let wiring = makeWiring(outcome: outcome, context: context, save: { _, _ in nil })
 
     let result = try await wiring.processText("the color of the center") {}
     #expect(result == "the colour of the centre")
@@ -231,7 +233,7 @@ import os
     americanContext.config = .testDefault(
       autoPasteToActiveApp: true, languageMode: .locked("en"), englishSpelling: .american)
     let americanWiring = makeWiring(
-      outcome: american, context: americanContext, save: { _, _ in })
+      outcome: american, context: americanContext, save: { _, _ in nil })
     let americanResult = try await americanWiring.processText("the color of the center") {}
     #expect(americanResult == "the color of the center")
     try await americanWiring.store(americanResult, UUID(), .ordinary)
@@ -307,7 +309,8 @@ import os
     steps.llmPolish.llmModel = "gpt-4o-mini"
     steps.llmPolish.makePolisher = { _, _, _, _ in CannedPolisher() }
     let wiring = makeWiring(
-      outcome: outcome, steps: steps, save: { transcript, _ in saved.transcript = transcript })
+      outcome: outcome, steps: steps,
+      save: { transcript, _ in saved.transcript = transcript; return nil })
 
     let result = try await wiring.processText("Other apps") {}
     try await wiring.store(result, UUID(), .ordinary)
@@ -329,7 +332,7 @@ import os
     outcome.llmModel = "gpt-4o-mini"
     let saved = SavedTranscriptBox()
     let wiring = makeWiring(
-      outcome: outcome, save: { transcript, _ in saved.transcript = transcript })
+      outcome: outcome, save: { transcript, _ in saved.transcript = transcript; return nil })
 
     let rowID = UUID()
     try await wiring.store("polished text", rowID, .ordinary)
@@ -369,7 +372,7 @@ import os
     let pressedAt = Date(timeIntervalSince1970: 1_700_000_000)
     let saved = SavedTranscriptBox()
     let wiring = makeWiring(
-      outcome: outcome, save: { transcript, _ in saved.transcript = transcript })
+      outcome: outcome, save: { transcript, _ in saved.transcript = transcript; return nil })
 
     try await wiring.store("kept text", UUID(), .escapeRecovery(triggeredAt: pressedAt))
     // #3147: a held (pending) row never gets a saved recording, even after a later Keep.
@@ -726,6 +729,7 @@ import os
       save: { transcript, _ in
         saves.count += 1
         saves.last = transcript
+        return nil
       })
 
     // 4+ words: production's `LLMPolishStep` skips polish at 3 words or fewer
@@ -924,7 +928,7 @@ import os
     // without inventing an error type. The terminal mapping itself is covered by
     // KernelLifecycleTelemetrySinkTests and TerminalNoticeReasonMappingTests.
     let saves = SaveCountBox()
-    let wiring = makeWiring(save: { _, _ in saves.count += 1 })
+    let wiring = makeWiring(save: { _, _ in saves.count += 1; return nil })
 
     let text = try await wiring.processText("   \n\t  ") {}
 
@@ -973,6 +977,50 @@ import os
     #expect(
       delivered.payloads == ["hello world "],
       "delivery runs exactly once, with the legacy trailing space appended exactly once")
+  }
+
+  @Test("#4930: a save answering after a newer take began never writes that take's save fields")
+  func lateSaveAnswerIsIgnoredForANewerTake() async throws {
+    let outcome = KernelFinalizationOutcome()
+    outcome.rawText = "hello world"
+    let telemetryState = KernelTelemetryState()
+    telemetryState.takeID = "TAKE-A"
+    let (held, release) = AsyncStream.makeStream(of: Void.self)
+    let saving = BoundedWait.Signal()
+    let wiring = makeWiring(
+      outcome: outcome,
+      save: { _, _ in
+        saving.fire()
+        for await _ in held { break }
+        throw WiringTestError.storage
+      },
+      telemetryState: telemetryState)
+
+    let storing = Task { try await wiring.store("hello world", UUID(), .ordinary) }
+    try await BoundedWait.until(saving)
+    // The driver's per-session reset of the next take lands while the first save is suspended.
+    telemetryState.takeID = "TAKE-B"
+    outcome.historySaved = true
+    release.finish()
+    try await storing.value
+
+    #expect(outcome.historySaved, "the earlier take's failure overwrote the newer take")
+    #expect(outcome.historySaveError == nil)
+    #expect(!telemetryState.historySaveFailed)
+  }
+
+  @Test("#4930: a saved take keeps the publication its History commit answered")
+  func savedTakeKeepsItsPublication() async throws {
+    let outcome = KernelFinalizationOutcome()
+    outcome.rawText = "hello world"
+    let id = UUID()
+    let publication = FinishedTakePublication(rowID: id, pending: false, token: 7)
+    let wiring = makeWiring(outcome: outcome, save: { _, _ in publication })
+
+    try await wiring.store("hello world", id, .ordinary)
+
+    #expect(outcome.historyPublication == publication && outcome.historySaved)
+    #expect(outcome.permanentSaveRowID == id)
   }
 
   /// Holds the session WEAKLY, so only the wiring can be what keeps it alive.
@@ -1079,6 +1127,7 @@ import os
       save: { transcript, _ in
         saves.count += 1
         saves.last = transcript
+        return nil
       },
       deliverPaste: { request in
         delivered.payloads.append(request.legacyText)
@@ -1410,7 +1459,7 @@ import os
     context.targetElement = Self.stubCaretElement()
     let wiring = makeWiring(
       context: context,
-      save: { transcript, _ in saved.transcript = transcript },
+      save: { transcript, _ in saved.transcript = transcript; return nil },
       deliverPaste: { request in
         captured.requests.append(request)
         return Self.deliveredResult
@@ -2420,7 +2469,8 @@ import os
     outcome: KernelFinalizationOutcome = KernelFinalizationOutcome(),
     context: KernelSessionContext = KernelSessionContext(),
     steps: LimbSteps? = nil,
-    save: @escaping @MainActor (Transcript, FinalizationDisposition) throws -> Void = { _, _ in },
+    save: @escaping @MainActor (Transcript, FinalizationDisposition) async throws
+      -> FinishedTakePublication? = { _, _ in nil },
     deliverPaste: @escaping @MainActor (PasteDeliveryRequest) async -> PasteDeliveryResult = {
       _ in Self.deliveredResult
     },
@@ -3025,7 +3075,7 @@ import os
         steps: makeSteps(),
         textProcessingRunner: TextProcessingRunner(
           timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run),
-        save: { _, _ in },
+        save: { _, _ in nil },
         deliverPaste: { _ in Self.deliveredResult },
         readCaretContext: { _, _, _ in Self.midSentenceCaret },
         // `seamCasingOracle` is deliberately NOT passed. The production default
@@ -3176,7 +3226,7 @@ import os
         steps: makeSteps(),
         textProcessingRunner: TextProcessingRunner(
           timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run),
-        save: { _, _ in },
+        save: { _, _ in nil },
         deliverPaste: { request in
           captured.request = request
           return Self.deliveredResult
@@ -3347,7 +3397,7 @@ import os
         steps: makeSteps(),
         textProcessingRunner: TextProcessingRunner(
           timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run),
-        save: { _, _ in },
+        save: { _, _ in nil },
         deliverPaste: { _ in Self.deliveredResult },
         readCaretContext: { _, _, _ in Self.midSentenceCaret },
         // Production `seamCasingOracle` AND production `releaseOracleLease`.
@@ -3492,7 +3542,7 @@ import os
         steps: makeSteps(),
         textProcessingRunner: TextProcessingRunner(
           timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run),
-        save: { _, _ in },
+        save: { _, _ in nil },
         deliverPaste: { request in
           captured.request = request
           return Self.deliveredResult

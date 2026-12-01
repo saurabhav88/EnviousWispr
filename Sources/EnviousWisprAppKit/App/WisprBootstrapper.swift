@@ -888,13 +888,21 @@ package final class WisprBootstrapper {
     // #4426: ONE estimate of how long each app takes to reveal a paste, for the whole process:
     // both engines' deliveries and Escape Recovery Undo learn into and read from the same table.
     let revealPatience = PasteRevealPatience()
+    // #4930 phase 2: ONE History commit for both engines. The row is written on History's
+    // storage worker and published inside the same admitted command, in order with Delete All.
+    // The ticket (and its receipt, which Quit will wait on) is taken here, synchronously at
+    // admission, before this closure first suspends.
+    let historyCommit: HistoryCommit = { [transcriptCoordinator] transcript, pending in
+      let ticket = transcriptCoordinator.enqueueFinishedTakeCommit(transcript, pending: pending)
+      return await ticket.result()
+    }
     let kernelDriver = KernelDictationDriverFactory.makeForParakeet(
       inputs: KernelDictationDriverFactory.ParakeetInputs(
         audioCapture: audioCapture,
         asrManager: asrManager,
         parakeetUpgrade: parakeetUpgrade,
         vadSignalSource: vadSource,
-        transcriptStore: transcriptStore,
+        historyCommit: historyCommit,
         keychainManager: keychainManager,
         localPolishers: localPolishers,
         captureTelemetry: captureTelemetry,
@@ -965,7 +973,7 @@ package final class WisprBootstrapper {
         whisperBackend: whisperBackend,
         languageDetector: languageDetector,
         vadSignalSource: vadSource,
-        transcriptStore: transcriptStore,
+        historyCommit: historyCommit,
         keychainManager: keychainManager,
         localPolishers: localPolishers,
         captureTelemetry: captureTelemetry,

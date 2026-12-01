@@ -21,12 +21,14 @@ enum PipelineStateSideEffect: Equatable, Sendable {
   /// Render this intent on the overlay. Always emitted exactly once per call.
   case showOverlay(OverlayIntent)
 
-  /// Append the just-completed transcript to the in-memory history cache
-  /// (no disk I/O — finalizer already persisted before `.complete` fires).
-  /// Emitted only when `hasCurrentTranscript` is true; `.complete` with
-  /// `nil` transcript is treated as a transient stale-cache condition and
-  /// no append is emitted.
-  case appendCompletedTranscript
+  /// Refresh the just-completed take's row with its post-paste delivery metrics, and run the
+  /// durable-save spool cleanup (#4930 phase 2). The row was already written AND shown by the
+  /// finalizer's History commit before `.complete` fires, so this inserts nothing: it updates
+  /// the metrics of that same live publication, and does nothing to a row Delete All, a
+  /// deletion or a promotion has since removed or replaced. Emitted only when
+  /// `hasCurrentTranscript` is true; `.complete` with `nil` transcript is treated as a
+  /// transient stale-cache condition and nothing is emitted.
+  case refreshCompletedTranscript
 
   /// Call `TelemetryService.shared.reportDictationCompleted(transcript:inputMode:)`
   /// using the caller's current transcript. Emitted only when `.complete` AND
@@ -40,15 +42,17 @@ enum PipelineStateSideEffect: Equatable, Sendable {
   // handler retains the real payload and requires it non-nil before presenting;
   // the plan only ever says THAT a pill is due, never what it points at.
 
-  /// Append the just-saved PENDING row to the in-memory history cache.
+  /// Refresh the just-saved PENDING row's delivery metrics (same live publication only) and
+  /// run the durable-save spool cleanup.
   ///
-  /// Distinct from `appendCompletedTranscript`, and a saved Escape completion
+  /// Distinct from `refreshCompletedTranscript`, and a saved Escape completion
   /// emits this one INSTEAD. They differ in what the row is: an ordinary
   /// completion is permanent History, while a pending row is temporary and
   /// separately presented (chunks 9 and 10 own its lifetime and its badge).
-  /// Emitting both would put one dictation in History twice under two different
+  /// Emitting both would run the cleanup twice and count one dictation under two
   /// identities — which is the reason the two are exclusive rather than ordered.
-  case appendPendingTranscript
+  /// The handler shows the Escape offer only while this refresh found its row live.
+  case refreshPendingTranscript
 
   /// Present the Escape Recovery pill (chunk 8 owns its dwell).
   ///
@@ -255,29 +259,25 @@ enum PipelineStateChangePlanner {
     }
     effects.append(.showOverlay(resolvedOverlayIntent))
 
-    // Step 2 — complete-path: append to in-memory history + telemetry.
-    // Phase C: replaced an unconditional disk-backed reload with an in-memory
-    // append that only fires when the pipeline has a current transcript.
-    // Storage is BEST-EFFORT (#1167): a successful save means the row is
-    // already on disk, and the failure branch below deliberately skips the
-    // append rather than showing a phantom row. The in-memory append keeps the
-    // history cache visibly fresh without an O(n) disk scan.
+    // Step 2 — complete-path: refresh the delivered row's metrics + telemetry.
+    // Storage is BEST-EFFORT (#1167): a successful save means the row is already on disk and
+    // already shown (the History commit publishes it, #4930 phase 2), and the failure branch
+    // below deliberately skips the refresh because there is no row.
     //
     // #2087: an Escape Recovery takes this path over completely (Step 2b). The
     // two are mutually exclusive rather than additive — the row is written to
-    // `pending/`, not to History, so emitting the ordinary append as well would
+    // `pending/`, not to History, so emitting the ordinary refresh as well would
     // put one dictation in the list twice under two identities, and
     // `reportDictationCompleted` would count a cancelled take as a delivered one.
     if case .complete = newState.activity, escapeRecoveryOutcome == nil {
       if hasCurrentTranscript {
-        // #1167: skip the in-memory history append on a save failure — the row
-        // was never persisted, so the append would show a phantom entry that
-        // vanishes on restart (it reappears as a "Recovered" entry via the
-        // retained crash-recovery spool). Skipping the append also skips the
-        // `onDurableSave` spool cleanup wired inside that handler, so the spool
-        // is retained. Instead, schedule the reason pill. Telemetry still fires.
+        // #1167: skip the refresh on a save failure, because there is no row. Skipping it also
+        // skips the `onDurableSave` spool cleanup wired inside that handler; the failed save's
+        // own cleanup is `handleHistorySaveFailed`, which DESTROYS the spool (#1740), so
+        // nothing is retained for a later launch to recover. Instead, schedule the reason
+        // pill. Telemetry still fires.
         if historySaved {
-          effects.append(.appendCompletedTranscript)
+          effects.append(.refreshCompletedTranscript)
         } else if let reason = historySaveReason {
           effects.append(.scheduleHistorySaveFailedWarning(reason: reason))
         }
@@ -297,7 +297,7 @@ enum PipelineStateChangePlanner {
     // asked for nothing to be given back — all four report and stop.
     if let outcome = escapeRecoveryOutcome {
       if outcome == .saved {
-        effects.append(.appendPendingTranscript)
+        effects.append(.refreshPendingTranscript)
         effects.append(.presentEscapeRecoveryPill)
       }
       // A FAILED WRITE has to say so, and it is the only one of the four that

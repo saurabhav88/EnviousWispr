@@ -60,7 +60,7 @@ struct PipelineStateChangeHandlerTests {
         callbacks.scheduleWarningCount += 1
         callbacks.polishWarningReason = reason
       },
-      appendCompletedTranscript: { callbacks.appendedCalls.append($0) },
+      refreshCompletedTranscript: { t, _ in callbacks.appendedCalls.append(t) },
       reportDictationCompleted: { callbacks.completedCalls.append($0) },
       reportPipelineFailed: { callbacks.failedCalls.append($0) },
       scheduleHistorySaveFailedWarning: { callbacks.historySaveWarnings.append($0) },

@@ -1,5 +1,6 @@
 import CryptoKit
 import EnviousWisprCore
+import EnviousWisprPipeline
 import EnviousWisprServices
 import EnviousWisprStorage
 import Foundation
@@ -659,6 +660,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       // it in memory kept `lapsedPendingCount` above zero — so the pulse
       // re-walked the directory every minute for a file that was already gone.
       if !swept.deletedIDs.isEmpty {
+        for id in swept.deletedIDs { finishedTakePublications[id] = nil }
         transcripts.removeAll { swept.deletedIDs.contains($0.id) }
       }
       // `walkComplete` FIRST, and it is not a formality: `unremovable == 0` has
@@ -1123,6 +1125,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// saw the file cannot leave two rows. Stamped with the publication, with no read applied in
   /// between, so an in-flight `load()` cannot publish the version it read BEFORE this write.
   private func publishWritten(_ transcript: Transcript, versions: [HistoryCatalog.SourceVersion]?) {
+    // Any other write to the row replaces what a finished take's refresh would target; the
+    // live commit records its own token after this call.
+    finishedTakePublications[transcript.id] = nil
     diskReconciler.noteWritten(transcript.id)
     if let existing = transcripts.firstIndex(where: { $0.id == transcript.id }) {
       recordPublishedVersion(transcript.id)
@@ -1136,18 +1141,10 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
 
   // MARK: - Finished dictation commit (#4930 phase 2)
 
-  /// The publication a finished dictation's commit made.
-  struct FinishedTakePublication: Equatable, Sendable {
-    let rowID: UUID
-    let pending: Bool
-    let token: UInt64
-  }
-
-  enum FinishedTakeCommit: Sendable {
-    case saved(FinishedTakePublication)
-    case savedPending(FinishedTakePublication)
-    case failed(any Error)
-  }
+  /// The publication a finished dictation's commit made, and the commit's answer (both defined
+  /// in Pipeline, where the kernel's wiring consumes them).
+  typealias FinishedTakePublication = EnviousWisprPipeline.FinishedTakePublication
+  typealias FinishedTakeCommit = EnviousWisprPipeline.FinishedTakeCommit
 
   /// What `enqueueFinishedTakeCommit` hands back: a refusal decided at admission, or the
   /// admitted command's receipt, retained before the caller first suspends (quit waits on it).
@@ -1207,6 +1204,34 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     return FinishedTakeCommitTicket(receipt: receipt, refusal: nil)
   }
 
+  /// Whether a finished take's publication is still the live one: its token is the row's
+  /// recorded token, the row is still listed and not removed, and it is still in the namespace
+  /// the commit wrote (a promoted Escape row has left `pending`).
+  private func isLive(_ publication: FinishedTakePublication) -> Bool {
+    guard finishedTakePublications[publication.rowID] == publication.token,
+      !removedRowIDs.contains(publication.rowID),
+      let row = transcripts.first(where: { $0.id == publication.rowID })
+    else { return false }
+    return (row.escapeRecoveredAt != nil) == publication.pending
+  }
+
+  /// #4930 phase 2: after delivery, refresh the delivered row's metrics. Metrics only, and
+  /// only for the live publication the commit made: a row Delete All, a deletion, a
+  /// replacement or a promotion has since removed or changed is never inserted or overwritten
+  /// by this late callback. Answers whether the publication was live (the Escape offer is shown
+  /// only then). A synchronous main-actor turn, so it cannot interleave with a History command's
+  /// publication.
+  @discardableResult
+  func refreshFinishedTake(_ publication: FinishedTakePublication?, with delivered: Transcript)
+    -> Bool
+  {
+    guard let publication, publication.rowID == delivered.id, isLive(publication),
+      let index = transcripts.firstIndex(where: { $0.id == publication.rowID })
+    else { return false }
+    transcripts[index].metrics = delivered.metrics
+    return true
+  }
+
   /// Re-reads, validates, and atomically replaces a permanent row under the shared
   /// transcript-root lock so concurrent external instances' edits are never overwritten (#5044).
   private func performConditionalReplacement(
@@ -1221,6 +1246,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
         id: id, expectedRootIdentity: expectedRootIdentity, canWrite: canWrite,
         transform: transform)
     else { return false }
+    finishedTakePublications[writtenRow.id] = nil
     diskReconciler.noteWritten(writtenRow.id)
     if let existing = transcripts.firstIndex(where: { $0.id == writtenRow.id }) {
       recordPublishedVersion(writtenRow.id)
@@ -1314,6 +1340,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       PendingSpeakerNamingSummary(proposed: incoming, reconciled: transcript, pass: $0)
     }
     try await transactionExecutor.writeDurably(transcript)
+    finishedTakePublications[transcript.id] = nil
     diskReconciler.noteWritten(transcript.id)
     if let existing = transcripts.firstIndex(where: { $0.id == transcript.id }) {
       recordPublishedVersion(transcript.id)
@@ -2515,6 +2542,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
         // Keep disappear from the count it belongs in.
         recordEscapeRecoveryKeep("kept-unreported", nil)
       }
+      finishedTakePublications[id] = nil
       guard let index = transcripts.firstIndex(where: { $0.id == id }) else { return }
       diskReconciler.noteWritten(id)
       recordPublishedVersion(id)
@@ -2597,6 +2625,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     }
     await releaseAllPendingTimingJournalLocks(forRowID: id)
     let existed = try await transactionExecutor.remove(id: id)
+    // The files are gone: a late delivery refresh must not touch the row while the recording
+    // cleanup below suspends and the old list is still visible.
+    finishedTakePublications[id] = nil
     // #3147: a dictation's recording goes with it, also when the text was already gone (a
     // leftover). A failure is reported, never hidden behind the text's removal; launch
     // reconciliation removes the leftover later.
@@ -2659,6 +2690,10 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     for row in allRows where row.isImported { onImportedContentWillChange?(row.id) }
     replacementTickets.withLock { $0.removeAll() }
     await releaseAllPendingTimingJournalLocks()
+    // Before the files go, with no suspension between: every finished take's publication is
+    // void, so a delivery refresh landing in the gap while the recordings are removed and the
+    // old list is still visible touches nothing.
+    finishedTakePublications.removeAll()
     do {
       try transactionExecutor.deleteAll()
       // #3147: every recording goes with the rows. A failure is reported as a failed Delete All

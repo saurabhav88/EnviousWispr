@@ -130,7 +130,7 @@ public enum KernelDictationDriverFactory {
     package let audioCapture: any AudioCaptureInterface
     package let asrManager: any ASRManagerInterface
     package let vadSignalSource: CaptureVADSignalSource
-    package let transcriptStore: TranscriptStore
+    package let historyCommit: HistoryCommit
     package let keychainManager: KeychainManager
     /// #4473: the bundled models' connectors, supplied by the composition root.
     package let localPolishers: BundledLocalPolisherFactories
@@ -221,7 +221,7 @@ public enum KernelDictationDriverFactory {
       asrManager: any ASRManagerInterface,
       parakeetUpgrade: ParakeetUpgradeCoordinator,
       vadSignalSource: CaptureVADSignalSource,
-      transcriptStore: TranscriptStore,
+      historyCommit: @escaping HistoryCommit,
       keychainManager: KeychainManager,
       localPolishers: BundledLocalPolisherFactories,
       captureTelemetry: CaptureTelemetryState,
@@ -252,7 +252,7 @@ public enum KernelDictationDriverFactory {
       self.asrManager = asrManager
       self.parakeetUpgrade = parakeetUpgrade
       self.vadSignalSource = vadSignalSource
-      self.transcriptStore = transcriptStore
+      self.historyCommit = historyCommit
       self.keychainManager = keychainManager
       self.localPolishers = localPolishers
       self.captureTelemetry = captureTelemetry
@@ -284,7 +284,7 @@ public enum KernelDictationDriverFactory {
     package let whisperBackend: LiveTranscribeCppWhisperBackend
     package let languageDetector: LanguageDetector
     package let vadSignalSource: CaptureVADSignalSource
-    package let transcriptStore: TranscriptStore
+    package let historyCommit: HistoryCommit
     package let keychainManager: KeychainManager
     /// #4473: the bundled models' connectors, supplied by the composition root.
     package let localPolishers: BundledLocalPolisherFactories
@@ -366,7 +366,7 @@ public enum KernelDictationDriverFactory {
       whisperBackend: LiveTranscribeCppWhisperBackend,
       languageDetector: LanguageDetector,
       vadSignalSource: CaptureVADSignalSource,
-      transcriptStore: TranscriptStore,
+      historyCommit: @escaping HistoryCommit,
       keychainManager: KeychainManager,
       localPolishers: BundledLocalPolisherFactories,
       captureTelemetry: CaptureTelemetryState,
@@ -396,7 +396,7 @@ public enum KernelDictationDriverFactory {
       self.vendorDecodeOccupancy = vendorDecodeOccupancy
       self.languageDetector = languageDetector
       self.vadSignalSource = vadSignalSource
-      self.transcriptStore = transcriptStore
+      self.historyCommit = historyCommit
       self.keychainManager = keychainManager
       self.localPolishers = localPolishers
       self.captureTelemetry = captureTelemetry
@@ -493,7 +493,7 @@ public enum KernelDictationDriverFactory {
       adapter: adapter,
       audioCapture: inputs.audioCapture,
       vadSignalSource: inputs.vadSignalSource,
-      transcriptStore: inputs.transcriptStore,
+      historyCommit: inputs.historyCommit,
       keychainManager: inputs.keychainManager,
       localPolishers: inputs.localPolishers,
       captureTelemetry: inputs.captureTelemetry,
@@ -550,7 +550,7 @@ public enum KernelDictationDriverFactory {
       adapter: adapter,
       audioCapture: inputs.audioCapture,
       vadSignalSource: inputs.vadSignalSource,
-      transcriptStore: inputs.transcriptStore,
+      historyCommit: inputs.historyCommit,
       keychainManager: inputs.keychainManager,
       localPolishers: inputs.localPolishers,
       captureTelemetry: inputs.captureTelemetry,
@@ -580,7 +580,7 @@ public enum KernelDictationDriverFactory {
     adapter: any ASREngineAdapter,
     audioCapture: any AudioCaptureInterface,
     vadSignalSource: CaptureVADSignalSource,
-    transcriptStore: TranscriptStore,
+    historyCommit: @escaping HistoryCommit,
     keychainManager: KeychainManager,
     localPolishers: BundledLocalPolisherFactories,
     captureTelemetry: CaptureTelemetryState,
@@ -708,11 +708,16 @@ public enum KernelDictationDriverFactory {
         // lands in. Exhaustive on purpose — a new disposition must come here
         // and choose, rather than defaulting into permanent History, which is
         // the failure this feature cannot have.
+        let pending: Bool
         switch disposition {
-        case .ordinary:
-          try transcriptStore.save(transcript)
-        case .escapeRecovery, .abandonedEscapeRecovery:
-          try transcriptStore.savePending(transcript)
+        case .ordinary: pending = false
+        case .escapeRecovery, .abandonedEscapeRecovery: pending = true
+        }
+        // #4930 phase 2: both backends write through the app's History command (admitted in
+        // order with Delete All, on History's storage worker) instead of a main-thread save.
+        switch await historyCommit(transcript, pending) {
+        case .saved(let publication), .savedPending(let publication): return publication
+        case .failed(let error): throw error
         }
       },
       // #2170 — the ONE place the real board is handed to the paste cascade.

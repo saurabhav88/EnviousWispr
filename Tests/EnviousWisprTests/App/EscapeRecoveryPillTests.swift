@@ -449,7 +449,7 @@ struct EscapeRecoveryPillTests {
       showOverlay: { box.intents.append($0) },
       cancelPendingWarning: {},
       schedulePostCompletionWarning: { _ in },
-      appendTranscript: { _ in },
+      refreshTranscript: { _, _ in },
       onDurableSave: { _ in },
       inputMode: { nil },
       driver: driver,
