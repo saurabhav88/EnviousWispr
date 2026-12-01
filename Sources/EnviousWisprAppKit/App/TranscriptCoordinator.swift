@@ -145,6 +145,12 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// refresh of that row is valid only while its token is still recorded here.
   @ObservationIgnored private var finishedTakePublications: [UUID: UInt64] = [:]
   @ObservationIgnored private var nextFinishedTakePublication: UInt64 = 0
+  /// The newest admitted live commit that has not finished, kept from the admission turn so Quit
+  /// can wait on that exact commit. History runs commands in order, so the newest finishing
+  /// means every earlier live commit has.
+  @ObservationIgnored private var latestLiveCommit:
+    (serial: UInt64, receipt: SerialCommandDrain.Receipt<FinishedTakeCommit>)?
+  @ObservationIgnored private var nextLiveCommitSerial: UInt64 = 0
   @ObservationIgnored private var publishedImportProofs: [UUID: [HistoryCatalog.SourceVersion]] =
     [:]
 
@@ -1182,26 +1188,60 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     if transactionExecutor.isDurableWriteInFlight(transcript.id) {
       return FinishedTakeCommitTicket(receipt: nil, refusal: .durableWriteInFlight)
     }
+    let admittedAt = ContinuousClock.now
+    nextLiveCommitSerial &+= 1
+    let serial = nextLiveCommitSerial
     let receipt = transactionExecutor.enqueue { [self] () async -> FinishedTakeCommit in
+      let startedAt = ContinuousClock.now
+      func timing() -> HistoryCommitTiming {
+        HistoryCommitTiming(
+          queueMs: Self.milliseconds(startedAt - admittedAt),
+          commitMs: Self.milliseconds(ContinuousClock.now - startedAt))
+      }
+      let commit: FinishedTakeCommit
+      var measured: HistoryCommitTiming?
       do {
         switch try await transactionExecutor.writeFinishedTake(transcript, pending: pending) {
         case .saved(let versions):
           publishWritten(transcript, versions: versions)
           nextFinishedTakePublication &+= 1
           finishedTakePublications[transcript.id] = nextFinishedTakePublication
+          let landed = timing()
+          measured = landed
           let publication = FinishedTakePublication(
-            rowID: transcript.id, pending: pending, token: nextFinishedTakePublication)
-          return pending ? .savedPending(publication) : .saved(publication)
+            rowID: transcript.id, pending: pending, token: nextFinishedTakePublication,
+            timing: landed)
+          commit = pending ? .savedPending(publication) : .saved(publication)
         case .staleRoot:
-          return .failed(FinishedTakeCommitError.staleRoot)
+          commit = .failed(FinishedTakeCommitError.staleRoot)
         case .lockContended:
-          return .failed(FinishedTakeCommitError.lockContended)
+          commit = .failed(FinishedTakeCommitError.lockContended)
         }
       } catch {
-        return .failed(error)
+        commit = .failed(error)
       }
+      let elapsed = measured ?? timing()
+      Task {
+        await AppLogger.shared.log(
+          "History commit timing: queue=\(elapsed.queueMs)ms commit=\(elapsed.commitMs)ms "
+            + "(\(pending ? "pending" : "permanent"), \(measured == nil ? "failed" : "saved"))",
+          level: .info, category: "PipelineTiming")
+      }
+      if latestLiveCommit?.serial == serial { latestLiveCommit = nil }
+      return commit
     }
+    latestLiveCommit = (serial, receipt)
     return FinishedTakeCommitTicket(receipt: receipt, refusal: nil)
+  }
+
+  /// The admitted live commit Quit waits on, nil when none is in flight (#4930 phase 2).
+  var liveCommitReceiptForQuit: SerialCommandDrain.Receipt<FinishedTakeCommit>? {
+    latestLiveCommit?.receipt
+  }
+
+  nonisolated private static func milliseconds(_ duration: Duration) -> Int {
+    let (seconds, attoseconds) = duration.components
+    return Int(seconds) * 1_000 + Int(attoseconds / 1_000_000_000_000_000)
   }
 
   /// Whether a finished take's publication is still the live one: its token is the row's
@@ -2870,6 +2910,93 @@ enum HistoryListItem: Identifiable, Sendable {
     case .transcript(let row): return row
     case .meeting(let meeting): return meeting.row
     case .catalog: return nil
+    }
+  }
+}
+
+/// #4930 phase 2: Quit's bounded wait for an admitted live History commit, composed with the
+/// existing asynchronous AppKit quit reply.
+///
+/// With a live commit in flight the wait answers "later", closes new takes, and ends when that
+/// commit's receipt completes or the one-shot deadline (monotonic) passes, whichever is first.
+/// It then forwards to the existing quit owner (the dictionary), which keeps its refusal
+/// behaviour, and the one reply goes to AppKit. It never waits for other History work beyond the
+/// commit's own place in History's order, and never for `untilIdle`. A late completion after the
+/// deadline finds the wait already over; a repeated Quit joins the pending one.
+@MainActor
+final class LiveCommitQuitWait {
+  typealias Reply = @MainActor (Bool) -> Void
+
+  private let deadline: Duration
+  private let sleep: @Sendable (Duration) async throws -> Void
+  private var pending = false
+
+  init(
+    deadline: Duration = .seconds(2),
+    sleep: @escaping @Sendable (Duration) async throws -> Void = {
+      try await ContinuousClock().sleep(for: $0)
+    }
+  ) {
+    self.deadline = deadline
+    self.sleep = sleep
+  }
+
+  /// Resumes its continuation once (the receipt waiter and the deadline both call `fire`), and
+  /// records that the reply was given.
+  @MainActor private final class OneShot {
+    var continuation: UnsafeContinuation<Void, Never>?
+    /// Marks the one reply as given.
+    var spent = false
+    func fire() {
+      continuation?.resume()
+      continuation = nil
+    }
+  }
+
+  /// Returns true when Quit may proceed now (no live commit, and the owner says so). Otherwise
+  /// false, and `reply` is called once: `forward` is the existing quit owner's `requestQuit`.
+  /// `reopenAdmission` runs when the final answer is a denial.
+  func request(
+    waitingOn receipt: SerialCommandDrain.Receipt<FinishedTakeCommit>?,
+    closeAdmission: @MainActor () -> Void,
+    reopenAdmission: @escaping @MainActor () -> Void,
+    forward: @escaping @MainActor (@escaping Reply) -> Bool,
+    reply: @escaping Reply
+  ) -> Bool {
+    guard !pending else { return false }
+    guard let receipt else { return forward(reply) }
+    pending = true
+    closeAdmission()
+    let answered = OneShot()
+    let answer: Reply = { [self] proceed in
+      guard !answered.spent else { return }
+      answered.spent = true
+      pending = false
+      if !proceed { reopenAdmission() }
+      reply(proceed)
+    }
+    Task { @MainActor [self] in
+      await waitForCommitOrDeadline(receipt)
+      if forward(answer) { answer(true) }
+    }
+    return false
+  }
+
+  private func waitForCommitOrDeadline(
+    _ receipt: SerialCommandDrain.Receipt<FinishedTakeCommit>
+  ) async {
+    await withUnsafeContinuation { (continuation: UnsafeContinuation<Void, Never>) in
+      let once = OneShot()
+      once.continuation = continuation
+      let timer = Task { @MainActor [deadline, sleep] in
+        try? await sleep(deadline)
+        if !Task.isCancelled { once.fire() }
+      }
+      Task { @MainActor in
+        _ = await receipt.result()
+        timer.cancel()
+        once.fire()
+      }
     }
   }
 }

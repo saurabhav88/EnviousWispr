@@ -55,7 +55,7 @@ custom_words.replacement_applied	ungraded	ungraded	-	pre-#2987
 custom_words.timeout_fired	ungraded	ungraded	-	pre-#2987
 custom_words_imported	per_user_action	keep	analytics-operations.md FACT: app-posthog-events (imports by source HogQL, #2951)	#2951
 dictation.canceled	ungraded	ungraded	-	pre-#2987
-dictation.completed	ungraded	ungraded	-	pre-#2987
+dictation.completed	per_take	keep	posthog-events.md FACT: app-posthog-events (one row per completed take; #4930 phase 2 reader: `history_commit_queue_ms` and `history_commit_ms` give the History commit wait and run time per take, read at the phase 2 release review as the #4604 freeze follow-up; other fields keep their own readers there)	#4930
 dictation.invoked	ungraded	ungraded	-	pre-#2987
 dictation.last_reused	per_user_action	keep	analytics-operations.md FACT: app-posthog-events ("Last dictation reuse" insight: weekly users with a dispatched or copied outcome over users with a dictation.completed, read at the first release review, #3106)	#3106
 feedback.help_check_terminal	per_user_action	keep	analytics-operations.md FACT: app-posthog-events (in-app help check: helped vs still_sent vs dismissed vs not_saved, fallback and split-failure reasons, card and solved counts by kb/threshold version; founder review after release and the daily-report help line, #3275)	#3275

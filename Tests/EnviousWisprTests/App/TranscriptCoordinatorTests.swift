@@ -151,6 +151,7 @@ struct TranscriptCoordinatorTests {
       return
     }
     #expect(publication.rowID == take.id && !publication.pending)
+    #expect(publication.timing != nil, "the commit's queue and run time were measured")
     #expect(coordinator.visibleTranscripts.filter { $0.id == take.id }.count == 1)
     #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("\(take.id.uuidString).json").path))
   }
@@ -246,6 +247,124 @@ struct TranscriptCoordinatorTests {
         return
       }
       #expect(error as? TranscriptCoordinator.FinishedTakeCommitError == .durableWriteInFlight)
+    }
+
+    // MARK: Quit's bounded wait for the live commit (#4930 phase 2)
+
+    /// Quit asked of the real wait while a real History command holds the queue. `deadline` ends
+    /// the wait when yielded; `dictionaryDenies` makes the dictionary answer "later, no".
+    @MainActor private final class QuitRig {
+      let wait: LiveCommitQuitWait
+      let deadline: AsyncStream<Void>.Continuation
+      let replied = BoundedWait.Signal()
+      let forwarded = BoundedWait.Signal()
+      var replies: [Bool] = []
+      var closed = 0, reopened = 0, forwards = 0
+      var dictionaryDenies = false
+      var deniedReply: LiveCommitQuitWait.Reply?
+
+      init() {
+        let (stream, ends) = AsyncStream.makeStream(of: Void.self)
+        deadline = ends
+        wait = LiveCommitQuitWait(sleep: { _ in for await _ in stream { break } })
+      }
+
+      func ask(_ coordinator: TranscriptCoordinator) -> Bool {
+        wait.request(
+          waitingOn: coordinator.liveCommitReceiptForQuit,
+          closeAdmission: { [self] in closed += 1 },
+          reopenAdmission: { [self] in reopened += 1 },
+          forward: { [self] reply in
+            forwards += 1
+            forwarded.fire()
+            guard dictionaryDenies else { return true }
+            deniedReply = reply
+            return false
+          },
+          reply: { [self] proceed in
+            replies.append(proceed)
+            replied.fire()
+          })
+      }
+    }
+
+    /// A commit queued behind a held History command; `release` lets the queue run.
+    private static func heldCommit(_ coordinator: TranscriptCoordinator) async throws -> (
+      ticket: TranscriptCoordinator.FinishedTakeCommitTicket, release: () -> Void
+    ) {
+      let parked = BoundedWait.Signal()
+      let (gate, open) = AsyncStream.makeStream(of: Void.self)
+      _ = coordinator.transactionExecutorForTesting.enqueue {
+        parked.fire()
+        for await _ in gate { break }
+        return true
+      }
+      let ticket = coordinator.enqueueFinishedTakeCommit(makeTranscript(text: "quit"), pending: false)
+      try await BoundedWait.until(parked)
+      return (ticket, { open.finish() })
+    }
+
+    @Test("Quit waits for the live commit, then replies once; a repeated Quit joins the wait")
+    func quitWaitsForLiveCommit() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (ticket, release) = try await Self.heldCommit(coordinator)
+      let rig = QuitRig()
+
+      #expect(rig.ask(coordinator) == false)
+      #expect(rig.ask(coordinator) == false)
+      #expect(rig.closed == 1 && rig.forwards == 0 && rig.replies.isEmpty, "new takes closed, no answer yet")
+      release()
+      try await BoundedWait.until(rig.replied)
+      guard case .saved = await ticket.result() else {
+        Issue.record("the commit did not save")
+        return
+      }
+      #expect(rig.replies == [true] && rig.forwards == 1 && rig.reopened == 0)
+    }
+
+    @Test("a held commit past the deadline gets one reply, and its late completion adds none")
+    func quitDeadlineRepliesOnce() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (ticket, release) = try await Self.heldCommit(coordinator)
+      let rig = QuitRig()
+
+      #expect(rig.ask(coordinator) == false)
+      rig.deadline.yield()
+      try await BoundedWait.until(rig.replied)
+      #expect(rig.replies == [true], "Quit proceeded with the commit still held")
+      release()
+      guard case .saved = await ticket.result() else {
+        Issue.record("the late commit did not save")
+        return
+      }
+      // A negative has no signal to wait on: this yield is weaker than the waits above.
+      for _ in 0..<5 { await Task.yield() }
+      #expect(rig.replies == [true] && rig.forwards == 1, "the late completion answered again")
+    }
+
+    @Test("a denied Quit reopens new takes and the next Quit asks again")
+    func quitDeniedRestoresAdmission() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (ticket, release) = try await Self.heldCommit(coordinator)
+      let rig = QuitRig()
+      rig.dictionaryDenies = true
+
+      #expect(rig.ask(coordinator) == false)
+      release()
+      try await BoundedWait.until(rig.forwarded)
+      _ = await ticket.result()
+      rig.deniedReply?(false)
+      #expect(rig.replies == [false] && rig.reopened == 1)
+
+      rig.dictionaryDenies = false
+      #expect(rig.ask(coordinator) == true, "no live commit now: the dictionary's answer stands")
+      #expect(rig.closed == 1, "a Quit with no commit to wait for leaves takes alone")
     }
   #endif
 

@@ -227,6 +227,9 @@ final class DictationRuntime {
   /// before meeting teardown releases the engine, so that release cannot wake a start.
   func closeDictationRequests() { pendingRequests.endForQuit() }
 
+  /// #4930 phase 2: Quit was denied after `closeDictationRequests`, so presses are admitted again.
+  func reopenDictationRequestsAfterDeniedQuit() { pendingRequests.reopenAfterDeniedQuit() }
+
   /// #3973 C1: what re-arms dictation's unload timers when a press given the engine turn by a
   /// meeting gives it back without recording (the meeting skipped that re-arm at the hand-off).
   func onTurnGivenBackUnused(_ rearm: @escaping @MainActor () -> Void) {

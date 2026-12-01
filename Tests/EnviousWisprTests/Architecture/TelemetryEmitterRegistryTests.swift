@@ -47,7 +47,7 @@ struct TelemetryEmitterRegistryTests {
 
   /// Grandfathered rows at the freeze. The count must EQUAL this: grade a row, lower the
   /// number in the same change. Slack here is a free `ungraded` slot for a new emitter.
-  static let ungradedCeiling = 105
+  static let ungradedCeiling = 104
   /// SHA-256 of the sorted, newline-joined `ungraded` event names. The count alone lets a
   /// retired row be swapped for a new `ungraded` one; the fingerprint pins the IDENTITIES.
   /// The failure message prints the new value; paste it only when grading or retiring.
@@ -316,12 +316,16 @@ struct TelemetryEmitterRegistryTests {
   /// #5109: `hotkeyPressed` gained `recordRole:` and `dictationCompleted`/`dictationTerminal`
   /// gained `polishIntent:` (existing sites, same cadences; closed strings only, no key codes or
   /// content; registry rows unchanged).
+  /// #4930 phase 2: `dictationCompleted`/`reportDictationCompleted` gained `historyCommitQueueMs:`
+  /// and `historyCommitMs:` (existing single site, same per-take cadence; optional Int ms
+  /// properties, no content or paths, `take_id` unchanged, zero new rows).
   static let sitesFingerprint =
-    "95c61ecfda5841782b3f0080693718e3dcac01dc4dab65c367930ef0c800f046"
+    "11c20b75d4bbb4c2fc7fbe23e73f99688e46bae546067c187d131469044f0bbd"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
-  /// added `source=launch`; ceiling 106 -> 105.
+  /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
+  /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.
   static let ungradedFingerprint =
-    "ca38571027084be0602e8a51e30333a8587307ae0982c55fdbd01f1635d20286"
+    "10f024e49339e65ef8fd51bd5f5477bac737f8ee32f3056812a95b97cec4fcee"
 
   /// The closed cadence vocabulary. Deliberately no `per_chunk`, `per_buffer`, `per_frame`,
   /// `per_second`: an event finer than a take folds into the take's terminal row.

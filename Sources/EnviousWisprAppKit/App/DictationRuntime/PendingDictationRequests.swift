@@ -183,6 +183,10 @@ final class PendingDictationRequests {
     if let current = pending { end(current, outcome: .cancelled) }
   }
 
+  /// #4930 phase 2: Quit was denied after it had closed admission to wait for a History commit,
+  /// so new presses start again. Never called once the app is terminating.
+  func reopenAfterDeniedQuit() { isClosed = false }
+
   private func end(_ request: Pending, outcome: Outcome) {
     pending = nil
     if let reservation = request.reservation { access.cancelReservation(reservation) }

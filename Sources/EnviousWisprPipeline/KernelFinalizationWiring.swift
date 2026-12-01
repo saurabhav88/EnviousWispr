@@ -25,11 +25,28 @@ package struct FinishedTakePublication: Equatable, Sendable {
   package let rowID: UUID
   package let pending: Bool
   package let token: UInt64
+  /// How long this take's commit queued and ran, measured on a monotonic clock. It travels with
+  /// the publication, which the wiring sets only for the originating take.
+  package let timing: HistoryCommitTiming?
 
-  package init(rowID: UUID, pending: Bool, token: UInt64) {
+  package init(rowID: UUID, pending: Bool, token: UInt64, timing: HistoryCommitTiming? = nil) {
     self.rowID = rowID
     self.pending = pending
     self.token = token
+    self.timing = timing
+  }
+}
+
+/// #4930 phase 2: the two intervals of a finished take's History commit, in whole milliseconds.
+package struct HistoryCommitTiming: Equatable, Sendable {
+  /// Admission to the command starting: the paste's wait behind earlier History commands.
+  package let queueMs: Int
+  /// The command starting to its result.
+  package let commitMs: Int
+
+  package init(queueMs: Int, commitMs: Int) {
+    self.queueMs = queueMs
+    self.commitMs = commitMs
   }
 }
 

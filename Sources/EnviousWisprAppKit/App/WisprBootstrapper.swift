@@ -91,6 +91,8 @@ package final class WisprBootstrapper {
     /// #4254 runtime checkpoint: holds Quit until its detection witness is written.
     private let quitWitnessGate = QuitWitnessGate(write: QuitWitnessGate.appLog)
   #endif
+  /// #4930 phase 2: Quit's bounded wait for an admitted live History commit.
+  private let liveCommitQuitWait = LiveCommitQuitWait()
   let liveRecordingState: LiveRecordingState
   let lastRecordingResult: LastRecordingResult
   let backendMetadata: BackendMetadata
@@ -4237,8 +4239,8 @@ package final class WisprBootstrapper {
     sparkleUpdateController.updateCoordinator?.checkForUpdatesProactively(trigger: "foreground")
   }
 
-  /// #4086: dictionary saves already queued finish before the app quits. Nothing else
-  /// asks to finish first today.
+  /// #4086: dictionary saves already queued finish before the app quits. #4930 phase 2: so does
+  /// an admitted live History commit, for at most two seconds.
   package func applicationShouldTerminate(reply: @escaping @MainActor (Bool) -> Void) -> Bool {
     #if DEBUG
       // #4254 runtime checkpoint: the meeting speech detections running when Quit was asked,
@@ -4247,11 +4249,24 @@ package final class WisprBootstrapper {
       let list = tokens.isEmpty ? "none" : tokens.map(String.init).joined(separator: ",")
       return quitWitnessGate.request(
         line: "whisper_meeting_vad_active request=quit id=none tokens=\(list) uptime_raw_ns=\(uptime)",
-        forward: { [customWordsCoordinator] in customWordsCoordinator.requestQuit(reply: $0) },
+        forward: { [self] in requestQuitAfterHistoryCommit(reply: $0) },
         reply: reply)
     #else
-      return customWordsCoordinator.requestQuit(reply: reply)
+      return requestQuitAfterHistoryCommit(reply: reply)
     #endif
+  }
+
+  /// #4930 phase 2: waits (bounded) for the admitted live History commit, closing new takes
+  /// meanwhile, then asks the dictionary as before.
+  private func requestQuitAfterHistoryCommit(reply: @escaping @MainActor (Bool) -> Void) -> Bool {
+    liveCommitQuitWait.request(
+      waitingOn: transcriptCoordinator.liveCommitReceiptForQuit,
+      closeAdmission: { [dictationRuntime] in dictationRuntime.closeDictationRequests() },
+      reopenAdmission: { [dictationRuntime] in
+        dictationRuntime.reopenDictationRequestsAfterDeniedQuit()
+      },
+      forward: { [customWordsCoordinator] in customWordsCoordinator.requestQuit(reply: $0) },
+      reply: reply)
   }
 
   package func applicationWillTerminate() {

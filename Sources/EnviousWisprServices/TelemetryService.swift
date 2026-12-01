@@ -327,6 +327,7 @@ public final class TelemetryService {
     model: ASRModelAttribution?,
     recordingSeconds: Double? = nil, stopReason: String? = nil,
     historySaveStatus: String? = nil, historySaveErrorClass: String? = nil,
+    historyCommitQueueMs: Int? = nil, historyCommitMs: Int? = nil,
     selectedTransport: String? = nil, effectiveTransport: String? = nil,
     routeReason: String? = nil, routeFallbackReason: String? = nil,
     inputSelectionMode: String? = nil, outputTransport: String? = nil,
@@ -459,6 +460,8 @@ public final class TelemetryService {
       stopReason: stopReason,
       historySaveStatus: historySaveStatus,
       historySaveErrorClass: historySaveErrorClass,
+      historyCommitQueueMs: historyCommitQueueMs,
+      historyCommitMs: historyCommitMs,
       selectedTransport: selectedTransport,
       effectiveTransport: effectiveTransport,
       routeReason: routeReason,
@@ -2331,6 +2334,7 @@ public final class TelemetryService {
     englishSpelling: String? = nil, spellingSwaps: Int? = nil,
     recordingSeconds: Double? = nil, stopReason: String? = nil,
     historySaveStatus: String? = nil, historySaveErrorClass: String? = nil,
+    historyCommitQueueMs: Int? = nil, historyCommitMs: Int? = nil,
     selectedTransport: String? = nil, effectiveTransport: String? = nil,
     routeReason: String? = nil, routeFallbackReason: String? = nil,
     inputSelectionMode: String? = nil, outputTransport: String? = nil,
@@ -2450,6 +2454,10 @@ public final class TelemetryService {
     // The top-line success metric is "completed AND history_save_status != failed".
     if let hss = historySaveStatus { props["history_save_status"] = hss }
     if let hec = historySaveErrorClass { props["history_save_error_class"] = hec }
+    // #4930 phase 2: how long this take's History commit queued behind earlier History work and
+    // then ran (Int ms, monotonic clock). Present only when the commit landed and was measured.
+    if let queued = historyCommitQueueMs { props["history_commit_queue_ms"] = queued }
+    if let commit = historyCommitMs { props["history_commit_ms"] = commit }
     // #1376: effective-device telemetry — which mic was selected vs actually
     // used, plus route reason + selection mode + output transport. Metadata only
     // (low-cardinality transport/reason strings, `telemetry-privacy-boundary`).

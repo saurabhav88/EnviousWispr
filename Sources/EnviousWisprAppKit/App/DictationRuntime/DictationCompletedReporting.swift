@@ -20,6 +20,7 @@ enum DictationCompletedReporting {
     // #3546 §3.7 T1: the take and model recorded for THIS row when it was written, so a
     // late report cannot borrow a newer take's. Absent for a row the kernel did not record.
     let concluded = driver.concludedTake(forTranscriptID: transcript.id)
+    let commitTiming = commitTiming(driver.lastHistoryPublication, for: transcript.id)
     TelemetryService.shared.reportDictationCompleted(
       transcript: transcript, inputMode: inputMode,
       model: concluded?.model,
@@ -27,6 +28,8 @@ enum DictationCompletedReporting {
       stopReason: driver.lastStopReason,
       historySaveStatus: driver.lastHistorySaved ? "succeeded" : "failed",  // #1167
       historySaveErrorClass: driver.lastHistorySaveErrorClass,
+      historyCommitQueueMs: commitTiming?.queueMs,
+      historyCommitMs: commitTiming?.commitMs,
       // #1376: effective-device telemetry — which mic was selected vs used.
       selectedTransport: route?.selected,
       effectiveTransport: route?.effective,
@@ -77,6 +80,14 @@ enum DictationCompletedReporting {
       afmPrewarm: driver.lastAFMPrewarm,
       // #5109: `configured` / `skip_polish` frozen on the minted take; omitted when unknown.
       polishIntent: concluded?.polishIntent?.rawValue)
+  }
+
+  /// #4930 phase 2: the commit timing rides only when the publication is THIS row's, so a late
+  /// report never carries another take's measurement. Nil when unmeasured.
+  static func commitTiming(_ publication: FinishedTakePublication?, for rowID: UUID)
+    -> HistoryCommitTiming?
+  {
+    publication.flatMap { $0.rowID == rowID ? $0.timing : nil }
   }
 
   private static func positive(_ value: Int?) -> Int? {
