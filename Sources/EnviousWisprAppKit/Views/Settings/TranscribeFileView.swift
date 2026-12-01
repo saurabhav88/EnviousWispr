@@ -280,9 +280,9 @@ struct TranscribeFileView: View {
         if done {
           Image(systemName: "checkmark")
             .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(canGo ? Color.white : Color.stPageBg)
             .frame(width: 19, height: 19)
-            .background(Circle().fill(Color.stAccentSolid))
+            .background(Circle().fill(canGo ? Color.stAccentSolid : Color.stTextSecondary))
         } else {
           Text("\(step.rawValue)")
             .font(.system(size: 11, weight: .bold))
