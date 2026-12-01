@@ -516,6 +516,7 @@ final class MeetingSummaryOwner {
   private struct Ending {
     let end: End
     var savedMark = false
+    var generationFailure: String?
   }
 
   private func run(
@@ -602,7 +603,8 @@ final class MeetingSummaryOwner {
     // Read after that wait: a newer attempt may have replaced this one meanwhile.
     finish(
       meetingID, attempt: attempt, end: settled ? ending.end : .problem(.storageFailed),
-      kind: kind, settled: settled, current: currentAttempt[meetingID] == attempt)
+      kind: kind, generationFailure: ending.generationFailure, settled: settled,
+      current: currentAttempt[meetingID] == attempt)
   }
 
   private func attemptOnce(
@@ -829,8 +831,12 @@ final class MeetingSummaryOwner {
           reason: failure == .tooLong ? .tooLong : .truncated,
           provider: selection.provider, attempt: attempt))))
       case .windowTooSmall: return Ending(end: .problem(.notForSummaries))
-      case .providerFailed, .empty, .timedOut:
-        return Ending(end: .problem(.providerFailed))
+      case .providerFailed:
+        return Ending(end: .problem(.providerFailed), generationFailure: "providerFailed")
+      case .empty:
+        return Ending(end: .problem(.providerFailed), generationFailure: "empty")
+      case .timedOut:
+        return Ending(end: .problem(.providerFailed), generationFailure: "timedOut")
       case .rejected(let reason):
         // #4353 D9: a cloud model problem only when the shared reading says this attempt's
         // captured model cannot be used; anything else keeps its existing explanation.
@@ -1240,7 +1246,8 @@ final class MeetingSummaryOwner {
 
   private func finish(
     _ meetingID: UUID, attempt: UUID, end: End,
-    kind: MeetingSummaryFinishedTelemetry.ProviderKind, settled: Bool, current: Bool
+    kind: MeetingSummaryFinishedTelemetry.ProviderKind, generationFailure: String?,
+    settled: Bool, current: Bool
   ) {
     if current { currentAttempt[meetingID] = nil }
     if settled {
@@ -1268,7 +1275,8 @@ final class MeetingSummaryOwner {
       deps.emitFinished(
         MeetingSummaryFinishedTelemetry(
           outcome: outcome, providerKind: outcome == .noProvider ? .none : kind))
-      deps.log("meeting summary finished outcome=\(outcome.rawValue) provider=\(kind.rawValue)")
+      let reason = generationFailure.map { " reason=\($0)" } ?? ""
+      deps.log("meeting summary finished outcome=\(outcome.rawValue) provider=\(kind.rawValue)\(reason)")
     } else {
       deps.log("meeting summary unsettled; stays owed")
     }
