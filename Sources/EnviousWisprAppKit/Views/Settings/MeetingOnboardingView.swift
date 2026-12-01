@@ -637,6 +637,7 @@ private struct MeetingSetupPermissionRow: View {
 
 private struct MeetingSetupDone: View {
   @Environment(MeetingOnboardingModel.self) private var model
+  @Environment(MeetingSpeakerLabelsModel.self) private var speakerLabels
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -678,6 +679,14 @@ private struct MeetingSetupDone: View {
         .foregroundStyle(Color.obWarning)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, 18)
+      }
+
+      if let notice = MeetingSpeakerLabelsCopy.setupDownloadNotice(speakerLabels.downloadBytes) {
+        Text(notice)
+          .font(.setupRowLine)
+          .foregroundStyle(Color.obTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.bottom, DesignSpacing.xl)
       }
 
       Button {
