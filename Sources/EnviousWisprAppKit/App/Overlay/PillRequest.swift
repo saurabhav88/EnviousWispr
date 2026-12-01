@@ -49,7 +49,7 @@ enum PillAction: Equatable, Sendable {
   /// #5043: Not now on the meeting summary limit card.
   case dismissMeetingSummaryLimit
   /// discardRecoveryHandler.
-  case discardRecovery
+  case discardRecovery(RecoveryDiscardOffer?)
   /// onEscapeRecoveryPaste, which takes the `CancelUndoPayload`.
   ///
   /// **Carries the transcript id, and the first version did not.** The director
@@ -156,6 +156,20 @@ struct RecordingPillInput {
   }
 }
 
+/// A real notice keeps the attempt it offered. A preview has only a harmless local handler.
+struct RecoveryDiscardControl {
+  let offer: RecoveryDiscardOffer?
+  let isStillWanted: (() -> Bool)?
+  let perform: () -> Bool
+
+  static func preview(_ action: @escaping () -> Void) -> Self {
+    Self(offer: nil, isStillWanted: nil) {
+      action()
+      return true
+    }
+  }
+}
+
 /// One thing to put on screen, carrying everything that presentation needs.
 ///
 /// **Interactive cases carry their callbacks as non-optional associated values,
@@ -197,7 +211,7 @@ enum PillRequest {
     onChooseEngine: @MainActor () -> Void
   )
   case accessibilityNotice
-  case recoveryNotice(onDiscard: () -> Void)
+  case recoveryNotice(RecoveryDiscardControl)
   case languageChip(
     payload: LanguageChipPayload,
     onLock: () -> Void,

@@ -197,12 +197,13 @@ struct OverlayDirectorTests {
   }
 
   private static func deferrableDirector(
-    _ host: RefusingWindowlessHost, _ deferral: Deferral
+    _ host: RefusingWindowlessHost, _ deferral: Deferral,
+    announce: @escaping @MainActor (OverlayAnnouncement) -> Void = { _ in }
   ) -> OverlayDirector {
     OverlayDirector(
       host: host,
       scheduler: .manual { _ in },
-      announce: { _ in },
+      announce: announce,
       livePreview: .disabled,
       grantAccessibility: {}, openMicrophoneSettings: {}, openMicrophoneHelp: {},
       advisoryHint: { _ in nil },
@@ -496,7 +497,7 @@ struct OverlayDirectorTests {
 
     // A request that carries its OWN owner, so the observation is the callback
     // the caller supplied rather than a test closure the ingress used to take.
-    let notice = try #require(d.present(.recoveryNotice(onDiscard: { discards += 1 })))
+    let notice = try #require(d.present(.recoveryNotice(.preview { discards += 1 })))
 
     Self.record(d, level: 0.3)
 
@@ -504,7 +505,7 @@ struct OverlayDirectorTests {
     // up as a callback firing for a pill nobody can see. The
     // `hasActiveBindingForTesting` read that used to precede it asked about the
     // field instead of the effect, and could not fail while the press passed.
-    try host.sendUserActionThroughRoot(.discardRecovery, for: notice)
+    try host.sendUserActionThroughRoot(.discardRecovery(nil), for: notice)
     #expect(discards == 0, "an action from a replaced pill reached its old handler")
   }
 
@@ -2519,6 +2520,49 @@ struct OverlayDirectorTests {
   }
 
   // MARK: - #5047 menu bar mirror: only a host-accepted card is answerable, once, by its choices
+
+  @Test("a recovery notice speaks and accepts Discard only for a live host-accepted offer")
+  func acceptedRecoveryDiscard() throws {
+    guard case .granted(let token) = EngineLease().admit(.crashRecovery) else {
+      Issue.record("Expected an engine admission")
+      return
+    }
+    let offer = RecoveryDiscardOffer(token: token)
+    let host = RefusingWindowlessHost()
+    let deferred = Deferral()
+    var announcements: [String] = []
+    let director = Self.deferrableDirector(host, deferred) { announcements.append($0.text) }
+    var eligible = false
+    var presses = 0
+    let request = PillRequest.recoveryNotice(RecoveryDiscardControl(
+      offer: offer, isStillWanted: { eligible }, perform: { presses += 1; return true }))
+    _ = director.present(request)
+    deferred.fireAll()
+    #expect(director.visiblePresentation == nil && announcements.isEmpty)
+    var previews = 0
+    let preview = try #require(director.present(.recoveryNotice(.preview { previews += 1 })))
+    let base = DictationNarrator.announcement(for: .recoveringLastRecording)
+    #expect(announcements == [base])
+    eligible = true
+    host.onPresent = {
+      guard let id = director.renderModel.state.presentation?.id else {
+        Issue.record("Missing queued notice")
+        return
+      }
+      do { try host.press(.discardRecovery(offer), over: PillReceipt(presentationID: id)) }
+      catch { Issue.record(error) }
+    }
+    let receipt = try #require(director.present(request))
+    #expect(presses == 0)
+    #expect(announcements == [base, base + " " + OverlayCardMenu.menuHint])
+    try host.press(.discardRecovery(nil), over: preview)
+    #expect(previews == 0 && director.isCurrent(receipt))
+    try host.press(.discardRecovery(nil), over: receipt)
+    #expect(presses == 0)
+    try host.press(.discardRecovery(offer), over: receipt)
+    try host.press(.discardRecovery(offer), over: receipt)
+    #expect(presses == 1 && director.visiblePresentation == nil)
+  }
 
   @Test("the visible card is the one the host accepted, never an attempt")
   func visiblePresentationFollowsTheHostVerdict() throws {

@@ -2007,6 +2007,10 @@ package final class WisprBootstrapper {
     }
     // #1171 — after a recovery scan finishes (engine free again), poke the
     // coordinator so an engine switch deferred while recovery held the engine applies.
+    recoveryCoordinator.onDiscardOfferEnded = { [weak recordingOverlay, menuBarControllerHolder] offer in
+      recordingOverlay?.dismissRecoveryNotice(for: offer)
+      menuBarControllerHolder.controller?.removeRecoveryDiscard(offer)
+    }
     recoveryCoordinator.onRecoveryComplete = { [weak engineCoordinator] in
       engineCoordinator?.poke(.recoveryComplete)
     }
@@ -2350,6 +2354,8 @@ package final class WisprBootstrapper {
             installState: runtime?.installState
           ) { runtime?.startDownload() }
         },
+        recoveryDiscard: { recoveryCoordinator.offeredDiscard },
+        performRecoveryDiscard: { offer in recoveryCoordinator.discardActiveRecovery(offer) },
         // #5047: the menu repeats the persistent overlay card the host is showing.
         overlayCard: { [recordingOverlay] in
           OverlayCardMenu.make(from: recordingOverlay.visiblePresentation)

@@ -4,6 +4,11 @@ import EnviousWisprServices
 import EnviousWisprStorage
 import Foundation
 
+/// A single engine admission, including when the same spool is retried later.
+struct RecoveryDiscardOffer: Equatable, Sendable {
+  let token: EngineLease.Token
+}
+
 /// Host-side owner of the crash-recovery limb (#1063).
 ///
 /// Responsibilities:
@@ -230,7 +235,16 @@ final class RecoveryCoordinator {
 
   /// The orphan id currently being replayed, so Discard can delete exactly the
   /// recording the user is waiting on. nil when the scan is between orphans.
-  private var activeRecoveryID: String?
+  private var activeRecovery: (id: String, offer: RecoveryDiscardOffer)?
+
+  /// Available only after this replay blocked a requested dictation.
+  var offeredDiscard: RecoveryDiscardOffer? {
+    pendingLiveStartSignal ? activeRecovery?.offer : nil
+  }
+
+  /// Hide only the controls that belonged to the ended offer. This fires at consumption
+  /// even when the replay is still draining and cannot yet release the engine.
+  var onDiscardOfferEnded: ((RecoveryDiscardOffer) -> Void)?
 
   /// Hard-reset the shared engine (the #445 service-kill: kills any in-flight
   /// load/transcribe and marks the engine for reinit). Lets Discard return the
@@ -1478,7 +1492,7 @@ final class RecoveryCoordinator {
       }
       isRecovering = true
 
-      activeRecoveryID = id
+      activeRecovery = (id, RecoveryDiscardOffer(token: engineTokenForThisItem))
       let generationAtStart = recoveryGeneration
       // Per-item — not per-scan (§3.1) — so a switch deferred behind THIS item
       // can retry as soon as THIS item's claim releases, not only after the
@@ -1487,7 +1501,6 @@ final class RecoveryCoordinator {
       // error, or `break` — so a stuck `isRecovering = true` can never brick
       // recording.
       defer {
-        activeRecoveryID = nil
         isRecovering = false
         recoveryEngineClaim.end()
         // #2648 — released after `replayer.replay` returns. **This bounds
@@ -1517,6 +1530,10 @@ final class RecoveryCoordinator {
         // replay. Coordinator gone ⇒ treat as aborted (safe).
         self?.recoveryGeneration != generationAtStart
       }
+      let endedOffer = offeredDiscard
+      activeRecovery = nil
+      if let endedOffer { onDiscardOfferEnded?(endedOffer) }
+
       // #1707 Phase 3 (§3.3): a marker-clear failure under either deferred
       // outcome means only a genuinely new launch may safely re-check this id.
       switch outcome {
@@ -1593,15 +1610,18 @@ final class RecoveryCoordinator {
   /// stop a running Core ML transcribe, so the call finishes (a few seconds) before
   /// the gate opens — preventing a new recording from contending with it. Either
   /// way the gate opens exactly when the shared engine is actually free.
-  func discardActiveRecovery() {
-    guard isRecovering, let id = activeRecoveryID else { return }
+  @discardableResult
+  func discardActiveRecovery(_ offer: RecoveryDiscardOffer) -> Bool {
+    guard let active = activeRecovery, offeredDiscard == offer else { return false }
+    activeRecovery = nil
     recoveryGeneration &+= 1
     resetEngine()
     // Route through the sole destructor (#1464). The post-replay predicate sees
     // `.aborted` for this id and does NO second delete.
-    destroySpoolAndKey(id: id, source: .userDiscard)
-    activeRecoveryID = nil
+    destroySpoolAndKey(id: active.id, source: .userDiscard)
     TelemetryService.shared.recoveryCompleted(outcome: "discarded")
+    onDiscardOfferEnded?(offer)
+    return true
   }
 }
 

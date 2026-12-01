@@ -632,6 +632,9 @@ enum DictationNarrator {
   static let accessibilityToastText = String(
     localized: "Auto-paste needs Accessibility",
     comment: "Pill: macOS Accessibility permission is needed to paste.")
+  static let discardRecoveringRecordingLabel = String(
+    localized: "Discard recovering recording",
+    comment: "VoiceOver label of the Discard button on the recovery pill.")
   static let recoveryTitle = String(
     localized: "Recovering your last recording…",
     comment: "Pill title while a recording interrupted by a crash is recovered.")

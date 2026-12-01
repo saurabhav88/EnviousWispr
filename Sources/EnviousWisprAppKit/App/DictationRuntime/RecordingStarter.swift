@@ -83,26 +83,16 @@ final class RecordingStarter {
     /// not-ready gate.
     let isRecovering: @MainActor () -> Bool
 
-    /// #1707 Phase 3 (§3.1) — set on every recovery-refusal read site so a
-    /// multi-item scan yields the engine BETWEEN items rather than only after
-    /// the whole scan.
-    let signalPendingLiveStart: @MainActor () -> Void
-
-    /// What the recovery notice's Discard button does (#2292 C4b).
-    ///
-    /// Required, and it arrives on the notice's own `PillRequest`. It used to
-    /// travel out through the overlay's settable effect sink to a router holding
-    /// a WEAK recovery target, so an unset target left a rendered button that
-    /// reached nobody.
-    let discardActive: @MainActor () -> Void
+    /// Signal the scan to yield between items, and bind Discard to the attempt that
+    /// actually blocked this press. An already discarded replay can still be draining.
+    let offerDiscardForBlockedStart: @MainActor () -> RecoveryDiscardControl?
 
     /// The recovery-off shape, for construction that is not about recovery.
     static let disabled = RecoveryAccess(
       makeDirective: { _, _, _, _, _, _ in nil },
       cleanupArm: { _ in },
       isRecovering: { false },
-      signalPendingLiveStart: {},
-      discardActive: {})
+      offerDiscardForBlockedStart: { nil })
   }
 
   let recovery: RecoveryAccess
@@ -234,8 +224,11 @@ final class RecordingStarter {
     // the overlay's settable effect sink to a router that held a weak recovery
     // target — a route that could be unset, leaving a rendered button that
     // reached nobody. Required here, so the omission does not compile.
-    _ = recordingOverlay.present(.recoveryNotice(onDiscard: recovery.discardActive))
-    recovery.signalPendingLiveStart()
+    if let control = recovery.offerDiscardForBlockedStart() {
+      _ = recordingOverlay.present(.recoveryNotice(control))
+    } else {
+      _ = recordingOverlay.present(.warning(reason: .sharedEngineBusy(holder: .crashRecovery)))
+    }
     if pendingBlockedPressInfo == nil {
       pendingBlockedPressInfo = (backend.rawValue, ContinuousClock.now)
     }

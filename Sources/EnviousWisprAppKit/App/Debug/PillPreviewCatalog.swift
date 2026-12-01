@@ -475,7 +475,7 @@
       rows.append(
         row("recoveryNotice", .recoveryNotice, "Cards and chips", "Crash recovery notice") {
           note in
-          .recoveryNotice(onDiscard: { note("Discard pressed (preview only)") })
+          .recoveryNotice(.preview { note("Discard pressed (preview only)") })
         })
 
       // Notices.

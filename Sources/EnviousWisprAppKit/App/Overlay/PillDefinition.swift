@@ -482,6 +482,7 @@ enum OverlayContent: Equatable, Sendable {
   /// #3106 PR B: the late clipboard notice too. It arrives about 0.3 s after the paste, and by the
   /// deferred first render a newer take or the user's own copy can make it untrue.
   var reChecksOwnerBeforeRender: Bool {
+    if case .discardRecovery(.some)? = recoveryDiscardAction { return true }
     if case .correctionLearned(let model) = self, case .learned = model.phase { return true }
     if case .retainedClipboardFallback = self { return true }
     if case .meetingSummaryLimit = self { return true }
@@ -494,6 +495,14 @@ enum OverlayContent: Equatable, Sendable {
     // and distinguish host refusal / pre-render ineligibility from explicit dismissal.
     if case .remoteDesktopDiscovery = self { return true }
     return false
+  }
+}
+
+extension OverlayContent {
+  var recoveryDiscardAction: PillAction? {
+    guard case .notice(let notice) = self, let action = notice.action?.action,
+      case .discardRecovery = action else { return nil }
+    return action
   }
 }
 

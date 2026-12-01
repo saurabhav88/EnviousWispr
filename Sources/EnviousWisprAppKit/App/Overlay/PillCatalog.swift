@@ -385,31 +385,7 @@ enum PillCatalog {
         expiry: .after(seconds: 1.5))  // :657
 
     case .recoveringLastRecording:
-      return notice(
-        id: id, kind: .recovery, text: DictationNarrator.recoveryTitle,
-        secondary: DictationNarrator.recoverySubtitle,
-        // Deliberately NOT the title. The spoken label drops the title's
-        // ellipsis, and `DictationNarratorTests` pins the two as different
-        // strings — the leaf used to read this constant itself, which is the
-        // duplication this chunk removes.
-        accessibilityLabel: DictationNarrator.recoveryAccessibilityLabel,
-        width: .fixed(messageWidth),  // #3912; was 320 x 56 (:530)
-        // that site gives it a 6-second dwell. The first version said `.untilReplaced`,
-        // which would have left the recovery pill on screen forever.
-        expiry: .after(seconds: 6), isMultiline: true,
-        action: NoticeAction(
-          label: String(
-            localized: "Discard",
-            comment:
-              "Button to discard pending work, including a recovering recording or an uncommitted word or snippet import."
-          ),
-          // The button's own spoken label, which the leaf used to spell as a bare
-          // literal with no model field behind it. "Discard" alone is ambiguous
-          // out of context; this says what is being discarded.
-          accessibilityLabel: String(
-            localized: "Discard recovering recording",
-            comment: "VoiceOver label of the Discard button on the recovery pill."),
-          action: .discardRecovery))
+      return recoveryNotice(id: id, offer: nil)
 
     case .recoverySucceeded:
       // `.ready`, NOT `.notification`. The shipped site draws
@@ -546,6 +522,35 @@ enum PillCatalog {
   }
 
   // MARK: - Shared shape
+
+  static func offeredRecoveryAnnouncement() -> OverlayAnnouncement {
+    let base = DictationNarrator.announcement(for: .recoveringLastRecording)
+    return .high("\(base) \(OverlayCardMenu.menuHint)")
+  }
+
+  /// Discard carries the sampled engine admission only for a genuine blocked record request.
+  static func recoveryNotice(id: PresentationID, offer: RecoveryDiscardOffer?) -> PillDefinition {
+    return notice(
+      id: id, kind: .recovery, text: DictationNarrator.recoveryTitle,
+      secondary: DictationNarrator.recoverySubtitle,
+      // Deliberately NOT the title. The spoken label drops the title's
+      // ellipsis, and `DictationNarratorTests` pins the two as different
+      // strings — the leaf used to read this constant itself, which is the
+      // duplication this chunk removes.
+      accessibilityLabel: DictationNarrator.recoveryAccessibilityLabel,
+      width: .fixed(messageWidth),  // #3912; was 320 x 56 (:530)
+      // that site gives it a 6-second dwell. The first version said `.untilReplaced`,
+      // which would have left the recovery pill on screen forever.
+      expiry: .after(seconds: 6), isMultiline: true,
+      action: NoticeAction(
+        label: String(
+          localized: "Discard",
+          comment:
+            "Button to discard pending work, including a recovering recording or an uncommitted word or snippet import."
+        ),
+        accessibilityLabel: DictationNarrator.discardRecoveringRecordingLabel,
+        action: .discardRecovery(offer)))
+  }
 
   /// **The widest a message pill gets, and it never stretches past it (#3912).**
   /// Warnings, errors, interruptions and the two-line notices wrap at this width

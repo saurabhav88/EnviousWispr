@@ -23,6 +23,7 @@ enum OverlayEvent: Equatable {
   /// vocabulary must not learn (the multi-input device's name). Reduced through
   /// the SAME arm as `.pipeline(.advisory(reason:))` — same admission, same
   /// priority, same dedup — with the hint threaded to the catalog request.
+  case recoveryNotice(RecoveryDiscardOffer?)
   case advisory(reason: TerminalAdvisoryReason, hint: MultiInputAdvisoryHint)
   /// A bulk-import progress pill. A feature, so it takes the slot only while
   /// the pipeline is idle, and only from ITSELF.
@@ -301,6 +302,8 @@ struct OverlayReducer {
     switch event {
     case .pipeline(let intent):
       return reducePipeline(intent)
+    case .recoveryNotice(let offer):
+      return reducePipeline(.recoveringLastRecording, recoveryOffer: offer)
     case .advisory(let reason, let hint):
       return reducePipeline(.advisory(reason: reason), advisoryHint: hint)
     case .importStatus(let message):
@@ -489,7 +492,8 @@ struct OverlayReducer {
   // MARK: - Pipeline
 
   private mutating func reducePipeline(
-    _ intent: OverlayIntent, advisoryHint: MultiInputAdvisoryHint? = nil
+    _ intent: OverlayIntent, advisoryHint: MultiInputAdvisoryHint? = nil,
+    recoveryOffer: RecoveryDiscardOffer? = nil
   ) -> OverlayPlan {
     // **Announce on a CHANGE of intent, which is the shipped dedup guard's own
     // condition.** The shipped post sits after `guard intent != currentIntent`,
@@ -503,13 +507,17 @@ struct OverlayReducer {
     // hands-free. The lock is its own event here, so that path does not exist,
     // and re-announcing a recording that never stopped is not behaviour worth
     // porting.
-    let isNewIntent = state.pipelineIntent != intent
+    let replacedRecovery = intent == .recoveringLastRecording
+      && state.current?.content.recoveryDiscardAction != .discardRecovery(recoveryOffer)
+    let isNewIntent = state.pipelineIntent != intent || replacedRecovery
     // #2664: a hinted advisory must be SPOKEN with the device name too, and the
     // intent alone cannot say it — so the announcement comes from the hinted
     // catalog request on that one path. Every other intent is unchanged.
     let announcement: OverlayAnnouncement?
     if !isNewIntent {
       announcement = nil
+    } else if intent == .recoveringLastRecording, recoveryOffer != nil {
+      announcement = PillCatalog.offeredRecoveryAnnouncement()
     } else if case .advisory(let reason) = intent, let advisoryHint {
       announcement = PillCatalog.announcement(
         for: PillCatalogRequest.advisory(reason: reason, hint: advisoryHint))
@@ -567,7 +575,8 @@ struct OverlayReducer {
     }
 
     guard
-      var presentation = Self.presentation(for: intent, id: makeID(), advisoryHint: advisoryHint)
+      var presentation = Self.presentation(
+        for: intent, id: makeID(), advisoryHint: advisoryHint, recoveryOffer: recoveryOffer)
     else {
       // `.hidden`, and anything with no presentation, empties the slot.
       // `didChange` is read BEFORE the mutation: emptying an already-empty slot
@@ -1238,7 +1247,8 @@ struct OverlayReducer {
   /// Listing the other fifteen rather than writing `default` is deliberate: a new
   /// pipeline intent must fail to compile here as well as in the catalog.
   private static func presentation(
-    for intent: OverlayIntent, id: PresentationID, advisoryHint: MultiInputAdvisoryHint? = nil
+    for intent: OverlayIntent, id: PresentationID, advisoryHint: MultiInputAdvisoryHint? = nil,
+    recoveryOffer: RecoveryDiscardOffer? = nil
   )
     -> PillDefinition?
   {
@@ -1246,7 +1256,7 @@ struct OverlayReducer {
     case .hidden, .processing, .clipboardFallback, .remoteClipboardFallback,
       .screenSharingClipboardNotice,
       .accessibilityToast, .warning, .error, .advisory, .interruption, .passiveChip, .cachingModel,
-      .engineReady, .recoveringLastRecording, .recoverySucceeded, .bluetoothAwareness,
+      .engineReady, .recoverySucceeded, .bluetoothAwareness,
       .escapeRecovery:
       guard var request = PillCatalogRequest(nonRecording: intent) else {
         // Unreachable: the initialiser refuses `.recording` only, and that arm
@@ -1260,6 +1270,9 @@ struct OverlayReducer {
         request = .advisory(reason: reason, hint: advisoryHint)
       }
       return PillCatalog.entry(for: request, id: id).definition
+
+    case .recoveringLastRecording:
+      return PillCatalog.recoveryNotice(id: id, offer: recoveryOffer)
 
     case .recording:
       // **The reducer no longer mints a recording pill, and this is the whole of
