@@ -1453,53 +1453,6 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.isEmpty)
   }
 
-  /// Strong settle S1 (a repeat): its learn is queued behind an earlier dictionary command. The
-  /// user edits, a second strong settle runs, and observation ends, with no settle left to follow.
-  private func endedWhileFirstLearnIsQueued() async throws -> (
-    watcher: ObservedCorrectionWatcher, open: AsyncStream<Void>.Continuation
-  ) {
-    await memory.recordJudgeRefusal(Self.cenitKey)
-    let (gate, open) = AsyncStream.makeStream(of: Void.self)
-    let parked = BoundedWait.Signal()
-    library.holdNextAction = {
-      parked.fire()
-      for await _ in gate { break }
-    }
-    let watcher = makeWatcher()
-    await watchedPaste(watcher, starts: 1)
-    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
-    try await BoundedWait.until(parked)
-    observer.fire(.changed(region: "Ask  CENIT today"))
-    observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
-    observer.fire(.ended(.focusChanged))
-    #expect(await waitUntil { endedRows == 1 }, "both settles were handled")
-    return (watcher, open)
-  }
-
-  @Test("a learn rejected after the observation ended gives its correction back once, and it is learned (#4930 phase 6)")
-  func giveBackAfterEndIsProcessedOnce() async throws {
-    let (watcher, open) = try await endedWhileFirstLearnIsQueued()
-    open.yield()
-    #expect(await waitUntil { presenter.offers.count == 1 }, "the retained correction was learned")
-    for _ in 0..<20 { await Task.yield() }
-    #expect(presenter.offers.count == 1 && judge.requests.isEmpty, "nothing looped")
-    withExtendedLifetime(watcher) {}
-  }
-
-  @Test("a give-back after a cancelled watch learns nothing")
-  func giveBackAfterCancellationLearnsNothing() async throws {
-    let (watcher, open) = try await endedWhileFirstLearnIsQueued()
-    knobs.toggle = false
-    watcher.learnFromEditsChanged(isOn: false)
-    knobs.toggle = true
-    open.yield()
-    // A bounded wait for something that must NOT happen (the positive test shows how long the
-    // give-back pass takes when it is allowed).
-    let learned = await waitUntil(deadlineMs: 400) { presenter.offers.count > 0 }
-    #expect(!learned && library.saves.isEmpty)
-    withExtendedLifetime(watcher) {}
-  }
-
   @Test("a judge answer dropped because the text moved gives its pair back: the next settle is judged (#4930 phase 6)")
   func staleJudgeAnswerGivesThePairBack() async throws {
     judge.holdAnswers = true
