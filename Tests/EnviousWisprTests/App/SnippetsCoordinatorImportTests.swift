@@ -221,8 +221,9 @@ struct SnippetsCoordinatorImportTests {
       _ = try? other.upsert(early)
       manager.afterTransactionForTesting = nil
     }
-    let coordinator = SnippetsCoordinator(manager: manager)
-    await coordinator.started()
+    let coordinator = SnippetsCoordinator(manager: manager, startup: ManualDeadline().gate())
+    // Readiness itself (not a later refresh) must come with the verified list.
+    #expect(await coordinator.startup.wait() == .ready)
     #expect(coordinator.snippets.map(\.trigger).contains("after startup read"), "readiness waited for the verified list")
 
     let late = Snippet(trigger: "after refresh read", expansion: "b")
