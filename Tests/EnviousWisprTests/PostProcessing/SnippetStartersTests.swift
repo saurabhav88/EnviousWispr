@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprPostProcessing
 import EnviousWisprAppKitTestSupport
@@ -299,5 +300,20 @@ struct SnippetStartupGateTests {
     gate.markReady()
 
     #expect(await gate.wait() == .ready)
+  }
+
+  @Test("startup that arrives after the budget but before the timer's turn is expired, not ready")
+  func lateStartupBeforeTheTimerIsExpired() async throws {
+    let deadline = ManualDeadline()
+    let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+    let gate = SnippetStartupGate(now: { clock.withLock { $0 } }, deadline: { _ in await deadline.wait() })
+    let parked = Task { await gate.wait() }
+    try await BoundedWait.until(deadline.reached)
+
+    clock.withLock { $0 = $0.advanced(by: SnippetStartupGate.readinessBudget + .seconds(1)) }
+    gate.markReady()
+
+    #expect(await parked.value == .expired)
+    #expect(await gate.wait() == .ready, "later operations are ready")
   }
 }

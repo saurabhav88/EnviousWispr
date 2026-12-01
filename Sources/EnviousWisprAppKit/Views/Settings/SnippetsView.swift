@@ -199,10 +199,10 @@ struct SnippetsView: View {
   }
 
   private func commitKeyword() {
-    guard keywordField != coordinator.keyword else { return }
-    // Admitted at the submission, before the field can change again.
+    // Admitted at the submission, before the field can change again. The coordinator compares
+    // it with the pending submission too, so the last one wins.
     let submitted = keywordField
-    let receipt = coordinator.admitKeyword(submitted)
+    guard let receipt = coordinator.submitKeyword(submitted) else { return }
     let action = UUID()
     keywordAction = action
     Task {

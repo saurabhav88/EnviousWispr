@@ -54,8 +54,9 @@ struct SnippetEditSheet: View {
         Divider().overlay(Color.stDivider)
       }
 
-      triggerField
-      expansionField
+      // Frozen while a write is pending: what was submitted is what the receipt answers for.
+      triggerField.disabled(pendingAction != nil)
+      expansionField.disabled(pendingAction != nil)
       SnippetSpeechPreview(keyword: keyword, trigger: trigger, layoutProbe: layoutProbe)
 
       footer
@@ -69,6 +70,8 @@ struct SnippetEditSheet: View {
       load()
       onLoadedForTesting?(save)
     }
+    // A closed sheet takes no late answer.
+    .onDisappear { pendingAction = nil }
   }
 
   private func load() {
@@ -220,6 +223,7 @@ struct SnippetEditSheet: View {
       HStack(spacing: 8) {
         if let existing = draft.snippet {
           Button(role: .destructive) {
+            guard pendingAction == nil else { return }
             run(coordinator.admitDelete(existing))
           } label: {
             EnviousButtonLabel("Delete")
@@ -260,19 +264,36 @@ struct SnippetEditSheet: View {
     run(coordinator.admitSave(snippet))
   }
 
+  /// What a receipt does to the sheet: a save closes it only when the draft is still what was
+  /// submitted, so text typed after the click is never discarded; a refusal shows its sentence.
+  enum Answer: Equatable {
+    case dismiss, keepOpen
+    case show(String)
+  }
+
+  static func answer(
+    to outcome: SnippetsCoordinator.MutationOutcome, submitted: [String], current: [String]
+  ) -> Answer {
+    switch outcome {
+    case .saved: return submitted == current ? .dismiss : .keepOpen
+    case .failed(let message): return .show(message)
+    }
+  }
+
   /// Waits for an admitted write (queued at the click) and applies its answer to THIS sheet
   /// only if it is still the action in flight. The draft stays as typed on a refusal.
   private func run(_ receipt: SerialCommandDrain.Receipt<SnippetsCoordinator.MutationOutcome>) {
     let action = UUID()
+    let submitted = [trigger, expansion]
     pendingAction = action
     Task {
       let outcome = await receipt.result()
       guard pendingAction == action else { return }
       pendingAction = nil
-      switch outcome {
-      case .saved:
-        dismiss()
-      case .failed(let message):
+      switch Self.answer(to: outcome, submitted: submitted, current: [trigger, expansion]) {
+      case .dismiss: dismiss()
+      case .keepOpen: break
+      case .show(let message):
         // Held locally as well as on the coordinator: the sheet stays open on a refusal, and
         // the message has to be visible where the user is looking rather than behind it.
         error = message

@@ -99,7 +99,7 @@ struct AudioEventRouterTests {
       keychainManager: KeychainManager(), localPolishers: .llamaForTests,
       captureTelemetry: CaptureTelemetryState(),
       pasteCompletionRegistry: PasteCompletionRegistry(),
-      engineMutationScope: .alwaysAllowedForTesting, revealPatience: PasteRevealPatience(), isSharedEngineHeldByOtherWorkload: { false })
+      engineMutationScope: .alwaysAllowedForTesting, revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady, isSharedEngineHeldByOtherWorkload: { false })
     let driver = KernelDictationDriverFactory.makeForParakeet(inputs: inputs)
 
     // Signal-based state-change waiter. Resumes the instant the driver

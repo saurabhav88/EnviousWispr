@@ -198,6 +198,7 @@ public enum KernelDictationDriverFactory {
     /// `onTakeAccepted`.
     package let onRetained: RetainedCallback
     /// #4930 phase 6: the snippet store's startup, awaited (bounded) once per finalization.
+    /// Required: production passes the coordinator's gate; a fixture passes `.alreadyReady`.
     package let snippetStartup: SnippetStartupGate
 
     /// #4426: the shared per-app paste patience. Required, no default: one instance from the
@@ -244,7 +245,7 @@ public enum KernelDictationDriverFactory {
       onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
       revealPatience: PasteRevealPatience,
       onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
-      snippetStartup: SnippetStartupGate = .alreadyReady,
+      snippetStartup: SnippetStartupGate,
       isSharedEngineHeldByOtherWorkload: @escaping @MainActor () -> Bool,
       currentTime: @escaping @MainActor () -> TimeInterval =
         KernelFinalizationWiring.InsertionSeams.live.currentTime
@@ -353,6 +354,7 @@ public enum KernelDictationDriverFactory {
     /// `onTakeAccepted`.
     package let onRetained: RetainedCallback
     /// #4930 phase 6: the snippet store's startup, awaited (bounded) once per finalization.
+    /// Required: production passes the coordinator's gate; a fixture passes `.alreadyReady`.
     package let snippetStartup: SnippetStartupGate
 
     /// #4426: the shared per-app paste patience. Required, no default: one instance from the
@@ -395,7 +397,7 @@ public enum KernelDictationDriverFactory {
       onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
       revealPatience: PasteRevealPatience,
       onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
-      snippetStartup: SnippetStartupGate = .alreadyReady
+      snippetStartup: SnippetStartupGate
     ) {
       self.whisperModelIdentity = whisperModelIdentity
       self.audioCapture = audioCapture
@@ -612,7 +614,7 @@ public enum KernelDictationDriverFactory {
     onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
     revealPatience: PasteRevealPatience,
     onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
-    snippetStartup: SnippetStartupGate = .alreadyReady
+    snippetStartup: SnippetStartupGate
   ) -> KernelDictationDriver {
     // #1803: prepare the English word oracle off the heart path. Its one-time
     // setup measures 105.6 ms cold — language resolution plus a tag-scheme

@@ -172,8 +172,12 @@ import Testing
         snippetsKeywordIsDefault: { coordinator.keyword == SnippetVocabulary.defaultKeyword },
         afterSnippetStartup: { coordinator.afterStartupPublished($0) })
       let box = EventBox()
+      let emitted = BoundedWait.Signal()
       TelemetryService.shared.testEventHook = { @Sendable event in
-        if event.name == "settings.snapshot" { box.set(event) }
+        if event.name == "settings.snapshot" {
+          box.set(event)
+          emitted.fire()
+        }
       }
       defer { TelemetryService.shared.testEventHook = nil }
       try await BoundedWait.until(held.hold.reached)
@@ -181,7 +185,7 @@ import Testing
       builder.emit()
       #expect(box.value == nil, "nothing is emitted from before the load")
       held.hold.open()
-      await coordinator.started()
+      try await BoundedWait.until(emitted)
 
       let event = try #require(box.value)
       #expect(event.intProps["snippets_count"] == SnippetStarters.all.count)

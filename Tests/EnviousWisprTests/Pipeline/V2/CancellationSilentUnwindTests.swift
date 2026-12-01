@@ -92,7 +92,7 @@ struct CancellationSilentUnwindTests {
         engineMutationScope: .alwaysAllowedForTesting,
         captureErrorSink: { _, category, stage, _, _ in
           spy.record(.init(category: category, stage: stage))
-        }, revealPatience: PasteRevealPatience(), isSharedEngineHeldByOtherWorkload: { false }
+        }, revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady, isSharedEngineHeldByOtherWorkload: { false }
       ))
     let stateWaiter = PipelineStateWaiter(pipeline)
 

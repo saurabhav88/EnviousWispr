@@ -211,6 +211,36 @@ public final class SnippetsManager: @unchecked Sendable {
     case indeterminate
   }
 
+  /// Test seam: runs on the worker after a local transaction and before it is verified, so a
+  /// test can replace the file from another manager in exactly that window.
+  package var afterTransactionForTesting: (@Sendable () -> Void)?
+
+  /// Verifies what a local write left on disk, for the coordinator's publication (#4930 phase 6).
+  /// The write's own return value is what THIS process saved; another app copy may have replaced
+  /// the file since the lock was released. Rereads (blocking, on the worker) until two reads in a
+  /// row agree, at most `attempts` times, and answers that disk state. Nil when it kept changing:
+  /// the caller then publishes nothing and the next refresh reconciles. The local receipt is not
+  /// affected either way.
+  package func verifiedReading(attempts: Int = 3) -> StoreReading? {
+    afterTransactionForTesting?()
+    var previous = refreshReading()
+    for _ in 0..<attempts {
+      let next = refreshReading()
+      if Self.sameContent(previous, next) { return next }
+      previous = next
+    }
+    return nil
+  }
+
+  private static func sameContent(_ a: StoreReading, _ b: StoreReading) -> Bool {
+    switch (a, b) {
+    case (.vocabulary(let x), .vocabulary(let y)):
+      return x.snippets == y.snippets && x.keyword == y.keyword
+    case (.unreadable, .unreadable), (.indeterminate, .indeterminate): return true
+    default: return false
+    }
+  }
+
   private var emptyVocabulary: SnippetVocabulary {
     SnippetVocabulary(
       snippets: [], keyword: SnippetVocabulary.defaultKeyword, generation: generation)
@@ -631,7 +661,7 @@ package final class SnippetStartupGate {
   /// worst case (a stuck startup) delays one paste by no more than a second. A budget, not a
   /// latency target. The lead confirms it on the dev app in Live UAT; app launch to ready is
   /// not measured here.
-  package static let readinessBudget: Duration = .seconds(1)
+  nonisolated package static let readinessBudget: Duration = .seconds(1)
 
   /// For a path with no snippet store behind it, and for tests that are not about startup.
   package static let alreadyReady = SnippetStartupGate(isReady: true)
@@ -639,43 +669,56 @@ package final class SnippetStartupGate {
   private struct Waiter {
     let continuation: UnsafeContinuation<Wait, Never>
     let timer: Task<Void, Never>
+    /// Fixed when the wait began, on the monotonic clock.
+    let limit: ContinuousClock.Instant
   }
 
-  private let deadline: @Sendable () async -> Void
+  private let now: @Sendable () -> ContinuousClock.Instant
+  private let budget: Duration
+  /// Returns when the clock reaches the instant it is given.
+  private let deadline: @Sendable (ContinuousClock.Instant) async -> Void
   private var waiters: [Int: Waiter] = [:]
   private var lastWaiter = 0
   package private(set) var isReady: Bool
 
-  /// `deadline` returns when one wait's budget is spent; the default sleeps `readinessBudget`.
+  /// `deadline` returns when its instant is reached; the default sleeps until it.
   package init(
     isReady: Bool = false,
-    deadline: @escaping @Sendable () async -> Void = {
-      try? await Task.sleep(for: SnippetStartupGate.readinessBudget)
+    budget: Duration = SnippetStartupGate.readinessBudget,
+    now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
+    deadline: @escaping @Sendable (ContinuousClock.Instant) async -> Void = {
+      try? await ContinuousClock().sleep(until: $0)
     }
   ) {
     self.isReady = isReady
+    self.budget = budget
+    self.now = now
     self.deadline = deadline
   }
 
-  /// Startup was published. Every waiting operation continues with expansion, and later ones
-  /// do not wait at all.
+  /// Startup was published. A waiting operation whose budget has not run out continues with
+  /// expansion; one whose budget already ran out is expired even though its timer has not had
+  /// its turn yet, so no operation waits or expands past its budget. Later waits do not wait.
   package func markReady() {
     isReady = true
-    for id in Array(waiters.keys) { finish(id, with: .ready) }
+    let instant = now()
+    for (id, waiter) in waiters { finish(id, with: instant < waiter.limit ? .ready : .expired) }
   }
 
   /// Returns at once when ready, otherwise when startup is published or the budget is spent.
+  /// The limit is an absolute monotonic instant taken here, before anything suspends.
   package func wait() async -> Wait {
     guard !isReady else { return .ready }
     lastWaiter += 1
     let id = lastWaiter
+    let limit = now().advanced(by: budget)
     let deadline = deadline
     return await withUnsafeContinuation { continuation in
       let timer = Task { @MainActor [weak self] in
-        await deadline()
+        await deadline(limit)
         self?.finish(id, with: .expired)
       }
-      waiters[id] = Waiter(continuation: continuation, timer: timer)
+      waiters[id] = Waiter(continuation: continuation, timer: timer, limit: limit)
     }
   }
 

@@ -55,6 +55,9 @@ final class SnippetsCoordinator {
   @ObservationIgnored private var lastAdmitted = 0
   /// Startup's publication, once it ran, and what is waiting on it (telemetry snapshots).
   @ObservationIgnored private(set) var hasPublishedStartup = false
+  /// The newest keyword submission still waiting for its receipt (see `submitKeyword`).
+  @ObservationIgnored private var pendingKeyword: String?
+  @ObservationIgnored private var pendingKeywordSerial = 0
   @ObservationIgnored private var startupActions: [@MainActor () -> Void] = []
 
   /// Touches no disk: the first admitted command, startup, prepares the folder on the worker.
@@ -125,6 +128,23 @@ final class SnippetsCoordinator {
     admitMutation { try $0.setKeyword(keyword) }
   }
 
+  /// The keyword field's submission. Compared with the newest PENDING submission when there is
+  /// one, not only with the published keyword, so a later submission that equals the published
+  /// value still cancels an earlier one that is waiting (the last submission wins). Nil when it
+  /// changes nothing. A failure, including one refused during Quit, reaches `errorMessage`.
+  func submitKeyword(_ text: String) -> SerialCommandDrain.Receipt<MutationOutcome>? {
+    guard text != (pendingKeyword ?? keyword) else { return nil }
+    pendingKeyword = text
+    pendingKeywordSerial &+= 1
+    let serial = pendingKeywordSerial
+    let receipt = admitKeyword(text)
+    receipt.observe { [self] outcome in
+      if pendingKeywordSerial == serial { pendingKeyword = nil }
+      if case .failed(let message) = outcome { errorMessage = message }
+    }
+    return receipt
+  }
+
   /// A fresh, blocking read in queue order, adopted when it differs. The receipt carries the
   /// published list after this command, so the export and the import review read what is on
   /// disk now, never a stale snapshot. After Quit closed admission it answers the published
@@ -150,7 +170,8 @@ final class SnippetsCoordinator {
       }
     ) { manager -> Ran<SnippetImportCommitError?> in
       do {
-        return Ran(outcome: nil, reading: .saved(try body(manager)))
+        let saved = try body(manager)
+        return Ran(outcome: nil, reading: Self.reconciled(afterWriting: saved, manager))
       } catch {
         let failure = SnippetImportCommitError(error)
         return Ran(
@@ -180,7 +201,9 @@ final class SnippetsCoordinator {
       manager in
       do {
         let receipt = try manager.importSnippets(plan.additions, reviewedAgainst: plan.baseline)
-        return Ran(outcome: .committed(receipt), reading: .saved(receipt.vocabulary))
+        return Ran(
+          outcome: .committed(receipt),
+          reading: Self.reconciled(afterWriting: receipt.vocabulary, manager))
       } catch SnippetStoreError.listChangedDuringReview {
         // Nothing was written. The sheet refreshes its list itself.
         return Ran(outcome: .stale)
@@ -190,6 +213,22 @@ final class SnippetsCoordinator {
           outcome: .failed(failure),
           reading: failure == .store(.existingFileUnreadable) ? .unreadable : .none)
       }
+    }
+  }
+
+  /// What to publish after a local write: the disk as verified on the worker, never just the
+  /// vocabulary the local write returned, because another app copy may have replaced the file
+  /// after the lock was released. The command's own receipt keeps reporting the local outcome.
+  private nonisolated static func reconciled(
+    afterWriting saved: SnippetVocabulary, _ manager: SnippetsManager
+  ) -> Reading {
+    switch manager.verifiedReading() {
+    case .vocabulary(let onDisk): return .saved(onDisk)
+    case .unreadable: return .unreadable
+    // The lock could not be taken: we did write, so the local result stands.
+    case .indeterminate: return .saved(saved)
+    // The file kept changing: publish nothing, and the next refresh reconciles.
+    case nil: return .none
     }
   }
 
@@ -238,16 +277,24 @@ final class SnippetsCoordinator {
     case .unreadable:
       storeUnreadable = true
     case .startup(let reading):
+      // A terminal failure still publishes the empty list WITH the default keyword, so the
+      // screen and both drivers never run on the blank keyword of `SnippetVocabulary.empty`.
+      let fallback = SnippetVocabulary(
+        snippets: [], keyword: SnippetVocabulary.defaultKeyword, generation: 0)
       switch reading {
       case .vocabulary(let loaded): adopt(loaded)
-      case .unreadable: storeUnreadable = true
-      case .indeterminate: break
+      case .unreadable:
+        storeUnreadable = true
+        adopt(fallback)
+      case .indeterminate: adopt(fallback)
       }
       hasPublishedStartup = true
       startup.markReady()
+      // Not in this turn: a snapshot reads the Keychain synchronously, and the publication
+      // turn completes the startup receipt. It runs as its own main-actor task after it.
       let waiting = startupActions
       startupActions = []
-      for action in waiting { action() }
+      if !waiting.isEmpty { Task { @MainActor in for action in waiting { action() } } }
     }
   }
 

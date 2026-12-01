@@ -51,7 +51,7 @@ final class ManualDeadline: @unchecked Sendable {
   }
 
   /// A gate whose waits end only through this deadline or `markReady()`.
-  @MainActor func gate() -> SnippetStartupGate { SnippetStartupGate { await self.wait() } }
+  @MainActor func gate() -> SnippetStartupGate { SnippetStartupGate(deadline: { _ in await self.wait() }) }
 }
 
 /// Holds the snippet worker inside its lock seam while armed, and records whether any lock
@@ -160,6 +160,97 @@ struct SnippetsCoordinatorImportTests {
     heldAgain.hold.open()
     #expect(await saving.result() == .saved)
     #expect(held.mainThreadLockCalls == 0 && heldAgain.mainThreadLockCalls == 0, "no disk read on main")
+  }
+
+  @Test("A terminal startup failure still publishes the empty list with the default keyword, and readiness")
+  func terminalStartupFailuresKeepTheDefaultKeyword() async throws {
+    // An unreadable file: the banner, an empty list, the default keyword.
+    let url = Self.url()
+    try FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Self.newerVersionFile.write(to: url)
+    let unreadable = SnippetsCoordinator(manager: SnippetsManager(fileURL: url))
+    await unreadable.started()
+    #expect(unreadable.storeUnreadable && unreadable.snippets.isEmpty && unreadable.startup.isReady)
+    #expect(unreadable.keyword == SnippetVocabulary.defaultKeyword)
+
+    // A store whose folder cannot exist (its parent is a file): the lock cannot be taken.
+    let blocker = TestTemporaryDirectory.url.appendingPathComponent("blocker-\(UUID().uuidString)")
+    try Data([0]).write(to: blocker)
+    let indeterminate = SnippetsCoordinator(
+      manager: SnippetsManager(fileURL: blocker.appendingPathComponent("snippets.json")))
+    await indeterminate.started()
+    #expect(indeterminate.storeUnreadable == false && indeterminate.startup.isReady)
+    #expect(indeterminate.keyword == SnippetVocabulary.defaultKeyword)
+  }
+
+  @Test("The published list follows the disk when another copy replaces the file after the local write")
+  func publicationIsVerifiedAgainstTheDisk() async throws {
+    let (coordinator, manager) = await makeCoordinator()
+    let other = SnippetsManager(fileURL: manager.storageURL)
+    let theirs = Snippet(trigger: "theirs", expansion: "y")
+    manager.afterTransactionForTesting = {
+      _ = try? other.upsert(theirs)
+      manager.afterTransactionForTesting = nil
+    }
+    #expect(await coordinator.admitSave(Snippet(trigger: "mine", expansion: "x")).result() == .saved)
+    #expect(Set(coordinator.snippets.map(\.trigger)) == ["mine", "theirs"])
+
+    let more = Snippet(trigger: "imported", expansion: "z")
+    let again = Snippet(trigger: "theirs again", expansion: "w")
+    manager.afterTransactionForTesting = {
+      _ = try? other.upsert(again)
+      manager.afterTransactionForTesting = nil
+    }
+    let outcome = await coordinator.admitImport(plan(coordinator, additions: [more])).result()
+    guard case .committed(let receipt) = outcome else {
+      Issue.record("not committed: \(outcome)")
+      return
+    }
+    #expect(receipt.addedIDs == [more.id], "the receipt keeps the local outcome")
+    #expect(Set(coordinator.snippets.map(\.trigger)) == ["mine", "theirs", "imported", "theirs again"])
+  }
+
+  @Test("The last keyword submission wins over a pending one; a refused one reports")
+  func lastKeywordSubmissionWins() async throws {
+    let held = SnippetWorkerHold()
+    let manager = held.manager(at: Self.url())
+    let coordinator = SnippetsCoordinator(manager: manager)
+    await coordinator.started()
+    held.arm()
+    let first = try #require(coordinator.submitKeyword("alpha"))
+    try await BoundedWait.until(held.hold.reached)
+    // Equal to the PUBLISHED keyword, but not to the pending one: still a submission.
+    let second = try #require(coordinator.submitKeyword(SnippetVocabulary.defaultKeyword))
+    held.hold.open()
+    _ = await first.result()
+    _ = await second.result()
+    #expect(coordinator.keyword == SnippetVocabulary.defaultKeyword)
+    #expect(manager.load().keyword == SnippetVocabulary.defaultKeyword)
+
+    coordinator.closeAdmission()
+    let refused = try #require(coordinator.submitKeyword("beta"))
+    #expect(await refused.result() != .saved)
+    #expect(coordinator.errorMessage != nil, "a Quit-refused keyword is not silently dropped")
+  }
+
+  @Test("Startup work runs after the publication turn, not inside it")
+  func startupActionsRunAfterThePublicationTurn() async throws {
+    let held = SnippetWorkerHold()
+    held.arm()
+    let coordinator = SnippetsCoordinator(
+      manager: held.manager(at: Self.url()), startup: ManualDeadline().gate())
+    try await BoundedWait.until(held.hold.reached)
+    var startupStillRunning: Bool?
+    let fired = BoundedWait.Signal()
+    coordinator.afterStartupPublished {
+      // Nothing pending means the startup command (and its receipt) has already completed.
+      startupStillRunning = coordinator.observeAcceptedTail {} != nil
+      fired.fire()
+    }
+    held.hold.open()
+    try await BoundedWait.until(fired)
+    #expect(startupStillRunning == false, "the callback ran inside the startup publication turn")
   }
 
   @Test("A committed import is published once, to the list and to the drivers")
