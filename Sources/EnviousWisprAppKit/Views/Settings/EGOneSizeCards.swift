@@ -487,14 +487,26 @@ private struct EGOneSizeCardView: View {
   private func factRow(_ label: String, value: String, mark: String?, tint: Color = .stTextPrimary)
     -> some View
   {
-    HStack(alignment: .firstTextBaseline, spacing: 6) {
-      Text(label).font(.stHelper).foregroundStyle(Color.stTextSecondary).lineLimit(1)
-      Spacer(minLength: 6)
+    let title = Text(label).font(.stHelper).foregroundStyle(Color.stTextSecondary)
+    let detail = HStack(alignment: .firstTextBaseline, spacing: 6) {
       Text(value).font(.stHelper).fontWeight(.semibold).monospacedDigit().foregroundStyle(tint)
         .lineLimit(1).fixedSize()
       if let mark {
         Text(verbatim: "· \(mark)").font(.stHelper).foregroundStyle(Color.stSuccess)
       }
+    }
+
+    return ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        title.fixedSize()
+        Spacer(minLength: 6)
+        detail.fixedSize()
+      }
+      VStack(alignment: .leading, spacing: 4) {
+        title
+        detail
+      }
+      .fixedSize(horizontal: false, vertical: true)
     }
   }
 
