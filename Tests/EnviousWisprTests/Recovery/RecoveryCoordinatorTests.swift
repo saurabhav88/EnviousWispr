@@ -179,6 +179,8 @@ struct RecoveryCoordinatorTests {
       let onMain = Thread.isMainThread
       threads.withLock { $0.append(onMain) }
     })
+    // The harness prepared the folder already; remove it so the directive must create it.
+    try FileManager.default.removeItem(at: h.spoolStore.directoryURL)
     let result = await h.coordinator.makeDirective(
       settings: Self.freshSettings(crashRecoveryEnabled: true),
       backendType: .parakeet, supportsLanguageDetection: false,
@@ -186,7 +188,9 @@ struct RecoveryCoordinatorTests {
     let armed = try #require(result)
     let directive = try JSONDecoder().decode(RecoverySpoolDirective.self, from: armed.payload)
     let folder = URL(fileURLWithPath: directive.spoolPath).deletingLastPathComponent()
-    #expect(FileManager.default.fileExists(atPath: folder.path))
+    var isDirectory: ObjCBool = false
+    #expect(FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory))
+    #expect(isDirectory.boolValue)
     #expect(!threads.withLock { $0 }.isEmpty)
     #expect(threads.withLock { $0 }.allSatisfy { !$0 })
   }

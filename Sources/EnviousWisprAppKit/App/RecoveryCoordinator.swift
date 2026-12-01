@@ -345,7 +345,8 @@ final class RecoveryCoordinator {
 
     // Constructing the store prepares the spool directory before the helper
     // opens the file at this path. #4930: that folder work runs off the main
-    // actor and is awaited, so the folder exists before the path is handed out.
+    // actor and is awaited, so the preparation attempt has finished (it is
+    // best-effort, as before) before the path is handed out.
     let spoolPath = await Self.prepareSpoolStore(makeSpoolStore)
       .spoolURL(for: recoverySessionID).path
 
