@@ -64,7 +64,8 @@ import Testing
         pasteCompletionRegistry: PasteCompletionRegistry(),
         engineMutationScope: .alwaysAllowedForTesting,
         vendorDecodeOccupancy: VendorDecodeOccupancy(),
-        whisperModelIdentity: nil, revealPatience: PasteRevealPatience())
+        whisperModelIdentity: nil, revealPatience: PasteRevealPatience(),
+        snippetStartup: .alreadyReady)
       return KernelDictationDriverFactory.makeForWhisper(inputs: inputs)
     }
 
@@ -101,7 +102,8 @@ import Testing
         pasteCompletionRegistry: PasteCompletionRegistry(),
         engineMutationScope: .alwaysAllowedForTesting,
         vendorDecodeOccupancy: VendorDecodeOccupancy(),
-        whisperModelIdentity: nil, revealPatience: PasteRevealPatience())
+        whisperModelIdentity: nil, revealPatience: PasteRevealPatience(),
+        snippetStartup: .alreadyReady)
       _ = KernelDictationDriverFactory.makeForWhisper(inputs: inputs)
       // Factory construction is synchronous and pure — no warm-up dispatch.
       // Backend's `isReady` flips to true only after `prepare()` completes.
@@ -139,7 +141,7 @@ import Testing
         vendorDecodeOccupancy: VendorDecodeOccupancy(),
         whisperModelIdentity: nil,
         egOneRuntime: ReadyEGOneRuntime(), s1MiniRuntime: ReadyEGOneRuntime(),
-        revealPatience: PasteRevealPatience())
+        revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady)
       let driver = KernelDictationDriverFactory.makeForWhisper(inputs: inputs)
       driver.llmPolish.setPolish(provider: provider)
       driver.llmPolish.llmModel = LLMProvider.localModel(for: provider, ollamaModel: "") ?? ""

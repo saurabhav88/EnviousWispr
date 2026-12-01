@@ -114,7 +114,7 @@ struct HeartPathTelemetryWiringTests {
         captureTelemetry: CaptureTelemetryState(),
         pasteCompletionRegistry: PasteCompletionRegistry(),
         engineMutationScope: .alwaysAllowedForTesting,
-        captureErrorSink: captureErrorSink, revealPatience: PasteRevealPatience(), isSharedEngineHeldByOtherWorkload: { false }
+        captureErrorSink: captureErrorSink, revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady, isSharedEngineHeldByOtherWorkload: { false }
       ))
   }
 
@@ -232,7 +232,7 @@ struct HeartPathTelemetryWiringTests {
         engineMutationScope: .alwaysAllowedForTesting,
         // Asserts on STATE, not Sentry — no-op sink keeps the stall captureError
         // off the process-global delegate (#875).
-        captureErrorSink: { _, _, _, _, _ in }, revealPatience: PasteRevealPatience(), isSharedEngineHeldByOtherWorkload: { false }
+        captureErrorSink: { _, _, _, _, _ in }, revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady, isSharedEngineHeldByOtherWorkload: { false }
       ))
     let stateWaiter = PipelineStateWaiter(pipeline)
 
@@ -380,6 +380,7 @@ struct HeartPathTelemetryWiringTests {
           pasteCompletionRegistry: PasteCompletionRegistry(),
           engineMutationScope: .alwaysAllowedForTesting,
           captureErrorSink: { _, _, _, _, _ in }, revealPatience: PasteRevealPatience(),
+          snippetStartup: .alreadyReady,
           isSharedEngineHeldByOtherWorkload: { false },
           currentTime: { clock.now }
         ))

@@ -42,7 +42,7 @@ struct SwitchingFromAnotherAppTests {
   {
     SnippetImportFlowModel.Dependencies(
       existingSnippets: { [] },
-      commit: { _ in .stale },
+      commit: { _ in { .stale } },
       report: { _, _ in },
       fileReviewCommitMismatch: { _, _ in },
       detectInstalled: { spy.detect() })

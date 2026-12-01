@@ -182,7 +182,7 @@ enum DictationRuntimeFixtures {
         localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),
         pasteCompletionRegistry: PasteCompletionRegistry(),
-        engineMutationScope: .alwaysAllowedForTesting, revealPatience: PasteRevealPatience(), isSharedEngineHeldByOtherWorkload: { false }
+        engineMutationScope: .alwaysAllowedForTesting, revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady, isSharedEngineHeldByOtherWorkload: { false }
       ))
   }
 
@@ -225,7 +225,7 @@ enum DictationRuntimeFixtures {
         engineMutationScope: .alwaysAllowedForTesting,
         vendorDecodeOccupancy: VendorDecodeOccupancy(),
         whisperModelIdentity: nil,
-        revealPatience: PasteRevealPatience()
+        revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady
       ))
   }
 

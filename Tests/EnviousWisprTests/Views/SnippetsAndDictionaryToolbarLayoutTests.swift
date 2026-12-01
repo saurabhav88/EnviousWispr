@@ -112,6 +112,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
   func snippetsToolbarGeometry() async throws {
     let home = try SettingsMapRenderingTests.Home()
     let coordinator = SnippetsCoordinator(manager: SnippetsManager(fileURL: home.directory.appending(path: "snippets.json")))
+    await coordinator.started()
     let lineH = lineHeight("Import", size: .medium, image: "square.and.arrow.down")
     let placeholderW = ceil(NSAttributedString(
       string: String(localized: SettingsItemCopy.Snippets.search),
@@ -158,7 +159,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       }
       #expect(sawStacked && firstInline != nil)
 
-      for s in coordinator.snippets { coordinator.delete(s) }
+      for s in coordinator.snippets { _ = coordinator.admitDelete(s) }
       try await pumpUntil(host, window: window, state: state, width: w750) { state.anchors.rects[.snippetsSearch] == nil && state.anchors.rects[.snippetsImport] != nil }
       try await pumpUntil(host, window: window, state: state, width: w1100) { state.anchors.rects[.snippetsSearch] == nil && state.anchors.rects[.snippetsImport] != nil }
       let wideImp = try #require(state.anchors.rects[.snippetsImport]), wideAdd = try #require(state.anchors.rects[.snippetsAdd])

@@ -22,6 +22,8 @@ struct SnippetsStoreSafetyTests {
     let dir = TestTemporaryDirectory.url
       .appendingPathComponent("ew-snip-safety-\(UUID().uuidString)", isDirectory: true)
     let url = dir.appendingPathComponent("snippets.json")
+    // The store prepares its folder on first use now; these tests write the file first.
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return (SnippetsManager(fileURL: url), url)
   }
 

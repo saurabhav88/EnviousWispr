@@ -82,6 +82,8 @@ struct SnippetImportFlowModelTests {
   @MainActor
   final class CommitSpy {
     var plans: [Plan] = []
+    /// Commits admitted at the click, before any waiter runs (#4930 phase 6).
+    var admissions = 0
     var results: [Outcome] = []
     var gate: Gate?
 
@@ -113,7 +115,10 @@ struct SnippetImportFlowModelTests {
     Model(
       dependencies: .init(
         existingSnippets: { disk.snippets },
-        commit: { await commit.commit($0) },
+        commit: { plan in
+          commit.admissions += 1
+          return { await commit.commit(plan) }
+        },
         report: { attempt, r in report.reports.append((attempt, r)) },
         fileReviewCommitMismatch: { a, b in report.mismatches.append((a, b)) }))
   }
@@ -511,14 +516,18 @@ struct SnippetImportFlowModelTests {
       .appendingPathComponent("ew-snippets-flow-\(UUID().uuidString)", isDirectory: true)
     let manager = SnippetsManager(fileURL: dir.appendingPathComponent("snippets.json"))
     let coordinator = SnippetsCoordinator(manager: manager)
-    for starter in coordinator.snippets { coordinator.delete(starter) }
+    await coordinator.started()
+    for starter in coordinator.snippets { await coordinator.delete(starter) }
     var published: [SnippetVocabulary] = []
     coordinator.onVocabularyChanged = { published.append($0) }
     let report = ReportSpy()
     let model = Model(
       dependencies: .init(
-        existingSnippets: { coordinator.refreshFromDisk().snippets },
-        commit: { await coordinator.commitImport($0) },
+        existingSnippets: { await coordinator.admitRefresh().result().snippets },
+        commit: { plan in
+          let receipt = coordinator.admitImport(plan)
+          return { await receipt.result() }
+        },
         report: { attempt, r in report.reports.append((attempt, r)) },
         fileReviewCommitMismatch: { a, b in report.mismatches.append((a, b)) }))
     await Self.reachReview(
@@ -574,6 +583,32 @@ struct SnippetImportFlowModelTests {
 
     #expect(report.reports.map(\.1.outcome) == [.completed])
     if case .result = model.step { Issue.record("the result is not shown to a dismissed sheet") }
+  }
+
+  @Test("Confirm admits its commit at the click, before the waiter task has run (#4930 phase 6)")
+  func confirmAdmitsBeforeTheWaiterRuns() async {
+    let commit = CommitSpy()
+    commit.results = [.stale]
+    let model = Self.makeModel(commit: commit)
+    await Self.reachReview(model, source: StubSource(candidates: [Self.candidate("sig")]))
+
+    model.confirm()
+
+    #expect(commit.admissions == 1, "queued at the click, in the same turn")
+    #expect(commit.plans.isEmpty, "the waiter has not started")
+  }
+
+  @Test("A review whose refresh could not be verified fails instead of comparing against a cached list")
+  func unverifiedRefreshFailsTheReview() async {
+    let model = Model(
+      dependencies: .init(
+        existingSnippets: { throw SnippetsCoordinator.RefreshNotVerified() },
+        commit: { _ in { .stale } }, report: { _, _ in }, fileReviewCommitMismatch: { _, _ in }))
+    await Self.reachReview(model, source: StubSource(candidates: [Self.candidate("sig")]))
+    guard case .result(.failed) = model.step else {
+      Issue.record("not failed: \(model.step)")
+      return
+    }
   }
 
   // MARK: - Drafts and copy
@@ -673,7 +708,7 @@ struct SnippetImportReviewCeilingTests {
       trigger: lastExisting.trigger, expansion: "x")
     let model = SnippetImportFlowModel(
       dependencies: .init(
-        existingSnippets: { existing }, commit: { _ in .stale },
+        existingSnippets: { existing }, commit: { _ in { .stale } },
         report: { _, _ in }, fileReviewCommitMismatch: { _, _ in }))
     return (model, candidates, lastExisting.trigger)
   }

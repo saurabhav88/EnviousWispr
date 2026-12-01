@@ -158,6 +158,14 @@ struct LimbSteps {
     orderedChain.filter { !($0 is SnippetExpansionStep) }
   }
 
+  /// #4930 phase 6: the chain a LIVE take runs. `orderedChain` itself, or `orderedChain` minus
+  /// snippet expansion when the snippet store's startup was not published within the take's
+  /// readiness wait. Derived from `orderedChain`, never spelled out again.
+  @MainActor
+  func orderedChainForLiveTake(expandingSnippets: Bool) -> [any TextProcessingStep] {
+    expandingSnippets ? orderedChain : orderedChain.filter { !($0 is SnippetExpansionStep) }
+  }
+
   /// The configured polish INSTANCE is the boundary, not a second list of step names. Retaining
   /// the same instances keeps each part's step-owned outcomes attached when execution resumes.
   @MainActor

@@ -2990,22 +2990,35 @@ enum HistoryListItem: Identifiable, Sendable {
 /// It never waits for other History work beyond the commit's own place in History's order, and
 /// never for `untilIdle`. The commit's finish is observed through a callback that the deadline
 /// cancels, so nothing stays parked on the commit afterwards.
+///
+/// #4930 phase 6 adds the learning memory as a second participant of the same wait. The first
+/// request also closes the dictionary and the memory (reopened on denial) and selects the
+/// memory's accepted tail beside the History commit. Both are observed at once against the one
+/// absolute deadline. At the deadline both observers are detached and `expire` releases the
+/// dictionary actions already waiting on the memory; the accepted writes may finish on their
+/// own. A memory that is slow or failed adds no veto: only the dictionary's own reply can say no.
+/// The snippet store is the third participant, selected and observed the same way; its save
+/// finishing before or after the cutoff changes only how long Quit waits, never its answer.
 @MainActor
 final class LiveCommitQuitWait {
   typealias Reply = @MainActor (Bool) -> Void
 
   private let deadline: Duration
   private let sleep: @Sendable (ContinuousClock.Instant) async throws -> Void
+  /// The clock the absolute deadline is compared with (tests move it).
+  private let now: @MainActor () -> ContinuousClock.Instant
   private var pending = false
 
   init(
     deadline: Duration = .seconds(2),
     sleep: @escaping @Sendable (ContinuousClock.Instant) async throws -> Void = {
       try await ContinuousClock().sleep(until: $0)
-    }
+    },
+    now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
   ) {
     self.deadline = deadline
     self.sleep = sleep
+    self.now = now
   }
 
   /// The wait's one-shot: `fire` (the commit finished, or the deadline) resumes the waiter once
@@ -3014,6 +3027,12 @@ final class LiveCommitQuitWait {
     var continuation: UnsafeContinuation<Void, Never>?
     var timer: Task<Void, Never>?
     var fired = false
+    /// Participants still unfinished; the wait ends when the last one finishes.
+    var remaining = 0
+    func finishOne() {
+      remaining -= 1
+      if remaining <= 0 { fire() }
+    }
     func fire() {
       fired = true
       timer?.cancel()
@@ -3029,13 +3048,21 @@ final class LiveCommitQuitWait {
   }
 
   /// Returns true when Quit may proceed now. Otherwise false, and `reply` is called once.
-  /// `observeFinish` is `TranscriptCoordinator.observeLiveCommitFinish`; `forward` is the
-  /// existing quit owner's `requestQuit`. `reopenAdmission` runs when a request that closed new
-  /// takes ends in a denial.
+  /// `observeFinish` is `TranscriptCoordinator.observeLiveCommitFinish` and `observeMemory`
+  /// `LearnMemory.observeAcceptedTail`, `observeSnippets` the snippet store's; each returns nil
+  /// when nothing is pending. `forward` is
+  /// the existing quit owner's `requestQuit`. `closeAdmission` closes dictation, the dictionary
+  /// and the memory; `reopenAdmission` runs when a request that closed them ends in a denial.
+  /// `expire` runs at the deadline only, to release waits on the memory.
   func request(
     observeFinish: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
-    closeAdmission: @MainActor () -> Void,
+    observeMemory: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
+    observeSnippets: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
+    closeAdmission: @MainActor (
+      _ deadline: ContinuousClock.Instant, _ now: @escaping @MainActor () -> ContinuousClock.Instant
+    ) -> Void,
     reopenAdmission: @escaping @MainActor () -> Void,
+    expire: @escaping @MainActor () -> Void,
     forward: @escaping @MainActor (@escaping Reply) -> Bool,
     reply: @escaping Reply
   ) -> Bool {
@@ -3051,10 +3078,37 @@ final class LiveCommitQuitWait {
     }
     // Every pending Quit refuses new takes, so none can start while AppKit awaits the reply.
     state.closedAdmission = true
-    closeAdmission()
+    // The deadline instant is fixed now, with the commit selected, so a busy main actor delaying
+    // the timer Task cannot stretch the wait. The stores that hold waits enforce it themselves.
+    let deadlineAt = now().advanced(by: deadline)
+    closeAdmission(deadlineAt, now)
     let wait = OneShot()
-    guard let cancel = observeFinish({ wait.fire() }) else {
-      // No commit in flight: ask the dictionary now, but keep owning this request until it
+    var cancels: [@MainActor () -> Void] = []
+    // A completion that arrives after the deadline, before the timer callback got its turn, is
+    // an expiry: waits on the memory are released in the same turn, before they resume.
+    func completed() {
+      if now() >= deadlineAt, !wait.fired {
+        for cancel in cancels { cancel() }
+        expire()
+        wait.fire()
+        return
+      }
+      wait.finishOne()
+    }
+    // Every participant is selected now, in this turn, before anything can be admitted after.
+    func select(_ observe: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?) {
+      wait.remaining += 1
+      if let cancel = observe({ completed() }) {
+        cancels.append(cancel)
+      } else {
+        wait.remaining -= 1
+      }
+    }
+    select(observeFinish)
+    select(observeMemory)
+    select(observeSnippets)
+    guard !cancels.isEmpty else {
+      // Nothing in flight: ask the dictionary now, but keep owning this request until it
       // replies, so a repeated Quit joins it instead of starting a wait nobody answers.
       if forward(answer) {
         pending = false
@@ -3062,13 +3116,11 @@ final class LiveCommitQuitWait {
       }
       return false
     }
-    // The deadline instant is fixed now, with the commit selected, so a busy main actor delaying
-    // the timer Task cannot stretch the wait.
-    let deadlineAt = ContinuousClock.now.advanced(by: deadline)
     wait.timer = Task { @MainActor [sleep] in
       try? await sleep(deadlineAt)
       guard !Task.isCancelled else { return }
-      cancel()
+      for cancel in cancels { cancel() }
+      expire()
       wait.fire()
     }
     Task { @MainActor [self] in

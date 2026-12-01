@@ -26,6 +26,15 @@ struct SnippetsView: View {
   /// The row under the pointer, so its chevron can light up with the shared row tint.
   @State private var hoveredSnippetID: Snippet.ID?
   @State private var keywordField = ""
+  /// The newest keyword submission. Only its receipt may reset the field (#4930 phase 6).
+  @State private var keywordAction: UUID?
+  /// The text the app last put in the field (opening, a published keyword, a reset). The
+  /// field is "edited" only when it differs from this.
+  @State private var keywordSetByApp = ""
+  /// True once the person typed in the field since the app last set it. Only a dirty field can
+  /// submit on focus loss, whatever it shows, so an untouched field that has not yet caught up
+  /// with a published keyword can never write itself back.
+  @State private var keywordDirty = false
   /// Held here rather than on the coordinator: an export never changes the store, so a failed
   /// one must not sit in the same slot as a failed save and read as though a snippet was lost.
   @State private var exportMessage: String?
@@ -47,12 +56,25 @@ struct SnippetsView: View {
       listCard
     }
     .environment(\.settingsPR1Density, true)
-    .onAppear { keywordField = coordinator.keyword }
+    .onAppear {
+      setKeywordField(coordinator.keyword)
+      // Another copy of the app may have changed or broken the file; the ordered refresh
+      // updates the list and the banner without reading the disk on the main actor.
+      _ = coordinator.admitRefresh()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
+      _ in _ = coordinator.admitRefresh()
+    }
     // A refresh from disk (an import's review, an export) can adopt a keyword another
     // EnviousWispr process changed; the field follows unless the user is typing in it, or
     // leaving the untouched field would write the old keyword back.
     .onChange(of: coordinator.keyword) { _, keyword in
-      if !keywordFocused { keywordField = keyword }
+      if let shown = Self.fieldUpdate(
+        published: keyword, focused: keywordFocused, submissionPending: keywordAction != nil,
+        edited: keywordDirty)
+      {
+        setKeywordField(shown)
+      }
     }
     // The page behind an open sheet dims, as in mockup 15 (founder, 2026-10-03).
     .overlay {
@@ -80,8 +102,11 @@ struct SnippetsView: View {
   {
     SnippetImportSheet(
       dependencies: .live(
-        existingSnippets: { coordinator.refreshFromDisk().snippets },
-        commit: { await coordinator.commitImport($0) }),
+        existingSnippets: { try await coordinator.admitRefresh().result().snippetsForReview() },
+        commit: { plan in
+          let receipt = coordinator.admitImport(plan)
+          return { await receipt.result() }
+        }),
       startingWith: method)
   }
 
@@ -141,8 +166,19 @@ struct SnippetsView: View {
       .settingsFieldChrome(focused: $keywordFocused)
       .frame(width: 200)
       .onSubmit { commitKeyword() }
+      // An app assignment arrives here equal to `keywordSetByApp`; anything else was typed.
+      .onChange(of: keywordField) { _, text in
+        if text != keywordSetByApp { keywordDirty = true }
+      }
       .onChange(of: keywordFocused) { _, focused in
-        if !focused { commitKeyword() }
+        // Leaving an untouched field submits nothing: it may still hold a value from before
+        // startup published the saved keyword.
+        if !focused,
+          Self.submitsOnFocusLoss(
+            field: keywordField, willBeSaved: coordinator.effectiveKeyword, dirty: keywordDirty)
+        {
+          commitKeyword()
+        }
       }
   }
 
@@ -185,12 +221,61 @@ struct SnippetsView: View {
     }
   }
 
+  /// What a PUBLISHED keyword does to the field: it replaces the text unless a submission is
+  /// waiting for its receipt (an older value must not overwrite that draft; the newer receipt
+  /// resets the field itself) or the person is typing in it (focused and edited). An untouched
+  /// field takes the published keyword even while focused.
+  static func fieldUpdate(
+    published: String, focused: Bool, submissionPending: Bool, edited: Bool
+  ) -> String? {
+    (submissionPending || (focused && edited)) ? nil : published
+  }
+
+  /// Focus loss submits only a field the person typed in (`dirty`) AND that differs from the
+  /// value that will end up saved: the newest pending submission when there is one, otherwise
+  /// the published keyword. An untouched field never submits, whatever it shows or has not yet
+  /// caught up to; typing the previous keyword back over a pending edit does (it is dirty and
+  /// differs from the pending value).
+  static func submitsOnFocusLoss(field: String, willBeSaved: String, dirty: Bool) -> Bool {
+    dirty && field != willBeSaved
+  }
+
+  /// What the NEWEST submission's receipt does to the field: show the saved keyword, unless the
+  /// person typed again since submitting (that text is theirs and blur will submit it) or a
+  /// newer submission owns the field.
+  static func fieldAfterReceipt(
+    field: String, submitted: String, isNewest: Bool, published: String
+  ) -> String? {
+    (isNewest && field == submitted) ? published : nil
+  }
+
+  private func setKeywordField(_ text: String) {
+    keywordSetByApp = text
+    keywordField = text
+    keywordDirty = false
+  }
+
   private func commitKeyword() {
-    guard keywordField != coordinator.keyword else { return }
-    _ = coordinator.setKeyword(keywordField)
-    // Read back rather than keeping what was typed: a blank field becomes the default, so the
-    // field must show what was actually saved, not what the user last had on screen.
-    keywordField = coordinator.keyword
+    // Admitted at the submission, before the field can change again. The coordinator compares
+    // it with the pending submission too, so the last one wins.
+    let submitted = keywordField
+    guard let receipt = coordinator.submitKeyword(submitted) else { return }
+    let action = UUID()
+    keywordAction = action
+    Task {
+      _ = await receipt.result()
+      let isNewest = keywordAction == action
+      if isNewest { keywordAction = nil }
+      // Read back the PUBLISHED keyword rather than keeping what was typed: a blank field
+      // becomes the default and a refused one stays as it was, so the field must show what
+      // was actually saved.
+      if let shown = Self.fieldAfterReceipt(
+        field: keywordField, submitted: submitted, isNewest: isNewest,
+        published: coordinator.keyword)
+      {
+        setKeywordField(shown)
+      }
+    }
   }
 
   // MARK: - List
@@ -279,7 +364,7 @@ struct SnippetsView: View {
         exportMessage = SnippetsExportAction.message(
           for: await SnippetsExportAction.run(
             vocabulary: vocabulary,
-            currentVocabulary: { coordinator.refreshFromDisk() }))
+            currentVocabulary: { await coordinator.admitRefresh().result() }))
       }
     } label: {
       EnviousButtonLabel(

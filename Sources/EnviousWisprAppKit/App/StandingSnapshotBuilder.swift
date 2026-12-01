@@ -24,6 +24,11 @@ struct StandingSnapshotBuilder {
   /// this builder keeps one coordinator dependency.
   private let snippetsCount: @MainActor () -> Int
   private let snippetsKeywordIsDefault: @MainActor () -> Bool
+  /// #4930 phase 6: runs its argument once the snippet store's startup is published (at once
+  /// when it already is). The snapshot reports the real stored count and keyword, never the
+  /// empty list a launch moment before the load would show, and never waits on the live
+  /// drivers' delivery budget.
+  private let afterSnippetStartup: @MainActor (@escaping @MainActor () -> Void) -> Void
   /// #4353 D6: the cloud model list in use now, read once per snapshot.
   private let cloudModelList: @MainActor () -> CloudModelList?
 
@@ -34,7 +39,8 @@ struct StandingSnapshotBuilder {
     permissions: PermissionsService,
     cloudModelList: @escaping @MainActor () -> CloudModelList?,
     snippetsCount: @escaping @MainActor () -> Int,
-    snippetsKeywordIsDefault: @escaping @MainActor () -> Bool
+    snippetsKeywordIsDefault: @escaping @MainActor () -> Bool,
+    afterSnippetStartup: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void
   ) {
     self.settings = settings
     self.keychainManager = keychainManager
@@ -43,10 +49,16 @@ struct StandingSnapshotBuilder {
     self.cloudModelList = cloudModelList
     self.snippetsCount = snippetsCount
     self.snippetsKeywordIsDefault = snippetsKeywordIsDefault
+    self.afterSnippetStartup = afterSnippetStartup
   }
 
-  /// Build the current snapshot values and emit `settings.snapshot`.
+  /// Build the current snapshot values and emit `settings.snapshot`, once the snippet store's
+  /// startup is published.
   func emit() {
+    afterSnippetStartup { emitNow() }
+  }
+
+  private func emitNow() {
     let s = settings
     let hasKeys =
       (try? keychainManager.retrieve(key: KeychainManager.openAIKeyID)) != nil

@@ -4,6 +4,7 @@ import os
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprPostProcessing
 @testable import EnviousWisprStorage
 import EnviousWisprAppKitTestSupport
 
@@ -262,24 +263,54 @@ struct TranscriptCoordinatorTests {
       let replied = BoundedWait.Signal()
       let forwarded = BoundedWait.Signal()
       var replies: [Bool] = []
-      var closed = 0, reopened = 0, forwards = 0
+      var closed = 0, reopened = 0, forwards = 0, expired = 0
       var dictionaryDenies = false
       var deniedReply: LiveCommitQuitWait.Reply?
+      /// The real dictionary as the quit owner (#4930 phase 6); nil keeps `dictionaryDenies`.
+      var dictionary: CustomWordsCoordinator?
+
+      /// Moves the clock the wait compares with its absolute deadline (the timer never runs here).
+      final class ClockOffset { var seconds = 0.0 }
+      let offset = ClockOffset()
 
       init() {
         let (stream, ends) = AsyncStream.makeStream(of: Void.self)
         deadline = ends
-        wait = LiveCommitQuitWait(sleep: { _ in for await _ in stream { break } })
+        let offset = offset
+        wait = LiveCommitQuitWait(
+          sleep: { _ in for await _ in stream { break } },
+          now: { ContinuousClock.now.advanced(by: .seconds(offset.seconds)) })
       }
 
-      func ask(_ coordinator: TranscriptCoordinator) -> Bool {
+      /// `memory` is the learning memory taking part in the wait (#4930 phase 6).
+      func ask(
+        _ coordinator: TranscriptCoordinator, memory: LearnMemory? = nil,
+        snippets: SnippetsCoordinator? = nil
+      ) -> Bool {
         wait.request(
           observeFinish: { coordinator.observeLiveCommitFinish($0) },
-          closeAdmission: { [self] in closed += 1 },
-          reopenAdmission: { [self] in reopened += 1 },
+          observeMemory: { memory?.observeAcceptedTail($0) },
+          observeSnippets: { snippets?.observeAcceptedTail($0) },
+          closeAdmission: { [self] deadline, now in
+            closed += 1
+            memory?.closeAdmission(deadline: deadline, now: now)
+            snippets?.closeAdmission()
+            dictionary?.closeForQuit()
+          },
+          reopenAdmission: { [self] in
+            reopened += 1
+            memory?.reopenAdmission()
+            snippets?.reopenAdmission()
+            dictionary?.reopenAfterDeniedQuit()
+          },
+          expire: { [self] in
+            expired += 1
+            memory?.releaseWaiters()
+          },
           forward: { [self] reply in
             forwards += 1
             forwarded.fire()
+            if let dictionary { return dictionary.requestQuit(reply: reply) }
             guard dictionaryDenies else { return true }
             deniedReply = reply
             return false
@@ -407,6 +438,186 @@ struct TranscriptCoordinatorTests {
       rig.dictionaryDenies = false
       #expect(rig.ask(coordinator) == true, "no live commit now: the dictionary's answer stands")
       #expect(rig.closed == 2, "every pending Quit refuses new takes")
+    }
+
+    @Test(
+      "Quit with History and the memory held: the one deadline releases a dictionary action waiting on the memory, the dictionary's veto stands, one reply, everything reopens (#4930 phase 6)"
+    )
+    func quitDeadlineReleasesDictionaryWaitOnMemory() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let wordsURL = dir.appendingPathComponent("custom-words.json")
+      let words = CustomWordsCoordinator(manager: CustomWordsManager(fileURL: wordsURL))
+      let learned = CustomWord(canonical: "Kwmala", aliases: ["kumala"], learnedAliases: ["kumala"])
+      #expect(await words.add(learned) == nil)
+      let memory = words.learnMemory
+      let (commit, releaseCommit) = try await Self.heldCommit(coordinator)
+      let hold = WorkerHold()
+      memory.afterCommitForTesting = { hold.park() }
+      let deleted = BoundedWait.Signal()
+      let addAdmitted = BoundedWait.Signal()
+      let addFailed = BoundedWait.Signal()
+      words.probe = CustomWordsProbe { event, _ in
+        switch event {
+        case .published(_, .remove): deleted.fire()
+        case .admitted(_, .add): addAdmitted.fire()
+        case .storageReturned(_, .add, .failed): addFailed.fire()
+        default: break
+        }
+      }
+
+      // An admitted dictionary action: its delete is saved and it now waits on the held memory.
+      // The delete's publication is followed, in the same turn, by its refusal's admission and
+      // its releasable wait, so once the test sees it the wait is registered.
+      let delete = Task { await words.deleteByUser(shownAs: learned) }
+      try await BoundedWait.until(hold.reached)
+      try await BoundedWait.until(deleted)
+      // Another app copy holds the dictionary, so an admitted add fails once it runs.
+      let lockPath = wordsURL.appendingPathExtension("lock").path
+      let fd = open(lockPath, O_RDWR | O_CREAT, 0o600)
+      try #require(fd >= 0)
+      defer { close(fd) }
+      try #require(flock(fd, LOCK_EX) == 0)
+      let queued = Task { await words.add(CustomWord(canonical: "Zed")) }
+      try await BoundedWait.until(addAdmitted)  // admitted behind the waiting delete before Quit asks
+
+      let rig = QuitRig()
+      rig.dictionary = words
+      #expect(rig.ask(coordinator, memory: memory) == false)
+      #expect(rig.ask(coordinator, memory: memory) == false, "a repeated Quit joins the first")
+      #expect(rig.closed == 1 && rig.forwards == 0 && rig.replies.isEmpty)
+      #expect(await words.add(CustomWord(canonical: "Late")) == CustomWordsCoordinator.quittingMessage)
+      let refused = await memory.admitJudgeRefusal(CorrectionPairKey.make(original: "a", corrected: "B"))
+        .result()
+      #expect(refused == .notRemembered, "late memory admission is refused")
+
+      rig.deadline.yield()
+      try await BoundedWait.until(rig.replied)
+      #expect(rig.replies == [false] && rig.expired == 1 && rig.forwards == 1)
+      #expect(rig.reopened == 1, "the denial reopened every admission")
+      #expect(coordinator.liveCommitWaiterCountForTesting == 0, "nothing stays parked on History")
+      #expect(await delete.value == nil)
+      #expect(!words.customWords.contains { $0.id == learned.id }, "the completed delete stays saved")
+      #expect(await queued.value != nil, "the admitted add failed and vetoed Quit")
+      #expect(addFailed.hasFired, "the failure came from the admitted save, not a closing refusal")
+
+      hold.open()
+      #expect(await memory.admitRefresh().result(), "the memory takes commands again")
+      flock(fd, LOCK_UN)
+      #expect(await words.add(CustomWord(canonical: "Again")) == nil, "the dictionary reopened")
+      releaseCommit()
+      _ = await commit.result()
+    }
+
+    /// A snippet save held on the real worker, behind a Quit that has been asked (#4930 phase 6).
+    private static func heldSnippetSave(_ dir: URL) async throws -> (
+      snippets: SnippetsCoordinator, held: SnippetWorkerHold,
+      save: SerialCommandDrain.Receipt<SnippetsCoordinator.MutationOutcome>
+    ) {
+      let held = SnippetWorkerHold()
+      let snippets = SnippetsCoordinator(
+        manager: held.manager(at: dir.appendingPathComponent("snippets.json")))
+      await snippets.started()
+      held.arm()
+      let save = snippets.admitSave(Snippet(trigger: "quit", expansion: "saved"))
+      try await BoundedWait.until(held.hold.reached)
+      return (snippets, held, save)
+    }
+
+    @Test("Quit waits for a snippet save that finishes before the cutoff, replies once, and gains no veto (#4930 phase 6)")
+    func quitWaitsForSnippetSaveBeforeCutoff() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (snippets, held, save) = try await Self.heldSnippetSave(dir)
+      let rig = QuitRig()
+
+      #expect(rig.ask(coordinator, snippets: snippets) == false)
+      #expect(rig.ask(coordinator, snippets: snippets) == false, "a repeated Quit joins the first")
+      #expect(rig.closed == 1 && rig.forwards == 0 && rig.replies.isEmpty)
+      let late = await snippets.admitSave(Snippet(trigger: "late", expansion: "x")).result()
+      #expect(late != .saved, "late snippet admission is refused")
+      held.hold.open()
+      try await BoundedWait.until(rig.replied)
+      #expect(await save.result() == .saved)
+      #expect(snippets.snippets.map(\.trigger).contains("quit"), "the accepted save was published")
+      #expect(rig.replies == [true] && rig.expired == 0 && rig.forwards == 1)
+    }
+
+    @Test("a snippet save held past the cutoff does not delay or veto Quit; a denial reopens admission (#4930 phase 6)")
+    func quitDeadlineLeavesSnippetSaveToFinish() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (snippets, held, save) = try await Self.heldSnippetSave(dir)
+      let rig = QuitRig()
+      rig.dictionaryDenies = true
+
+      #expect(rig.ask(coordinator, snippets: snippets) == false)
+      rig.deadline.yield()
+      try await BoundedWait.until(rig.forwarded)
+      #expect(rig.expired == 1 && rig.replies.isEmpty, "the dictionary alone decides the answer")
+      #expect(!snippets.snippets.map(\.trigger).contains("quit"), "the held save has not published")
+      rig.deniedReply?(false)
+      #expect(rig.replies == [false] && rig.reopened == 1)
+
+      held.hold.open()
+      #expect(await save.result() == .saved, "the accepted save finished on its own")
+      let again = await snippets.admitSave(Snippet(trigger: "again", expansion: "y")).result()
+      #expect(again == .saved, "snippet admission reopened")
+      #expect(rig.replies == [false], "the late completion answered again")
+    }
+
+    @Test("a memory completion after the deadline, before the timer ran, is an expiry: the waiting learn is released (#4930 phase 6)")
+    func completionAfterDeadlineIsExpiry() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let memory = LearnMemory(fileURL: dir.appendingPathComponent(LearnMemory.fileName))
+      let hold = WorkerHold()
+      memory.afterCommitForTesting = { hold.park() }
+      let accepted = memory.admitUndo(CorrectionPairKey.make(original: "a", corrected: "B"))
+      try await BoundedWait.until(hold.reached)
+      let waiter = Task { await memory.wait(for: accepted) }
+      await Task.yield()
+      let rig = QuitRig()
+      #expect(rig.ask(coordinator, memory: memory) == false)
+      rig.offset.seconds = 3  // the deadline has passed; its timer has not run
+      hold.open()
+      #expect(await waiter.value == nil, "released as an expiry, not answered as a completion")
+      #expect(rig.expired == 1)
+      try await BoundedWait.until(rig.replied)
+      #expect(rig.replies == [true])
+    }
+
+    @Test("a learn waiting on an EARLIER receipt gets nil after the deadline, with a later command still queued and the timer not run (#4930 phase 6)")
+    func earlierReceiptAfterDeadlineGetsNil() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let memory = LearnMemory(fileURL: dir.appendingPathComponent(LearnMemory.fileName))
+      let (first, second) = (WorkerHold(), WorkerHold())
+      let calls = LockedCounter()
+      memory.afterCommitForTesting = { calls.next() == 1 ? first.park() : second.park() }
+      let earlier = memory.admitRefresh()
+      try await BoundedWait.until(first.reached)
+      _ = memory.admitUndo(CorrectionPairKey.make(original: "a", corrected: "B"))  // the accepted tail
+      let waiter = Task { await memory.wait(for: earlier) }
+      await Task.yield()
+      let rig = QuitRig()
+      #expect(rig.ask(coordinator, memory: memory) == false)
+      rig.offset.seconds = 3  // the deadline has passed; its timer has not run
+      first.open()  // the earlier answer arrives; the tail is still held
+      #expect(await waiter.value == nil, "an answer after the deadline is a release, whatever it waited on")
+      #expect(rig.expired == 0, "the timer and the tail have not run")
+      second.open()
+    }
+
+    private final class LockedCounter: @unchecked Sendable {
+      private let lock = NSLock()
+      private var count = 0
+      func next() -> Int { lock.withLock { count += 1; return count } }
     }
 
     @Test("a disk read that replaces the take's row voids its refresh")

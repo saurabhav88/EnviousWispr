@@ -654,8 +654,8 @@ struct SettingsMapRenderingTests {
     if searching { try await #require(words.add(CustomWord(canonical: "Envious")) == nil) }
     if learnMemoryStored {
       let key = CorrectionPairKey.make(original: "kumala", corrected: "Kwmala")
-      words.learnMemory.recordUndo(key)
-      words.learnMemory.recordUndo(key)
+      await words.learnMemory.recordUndo(key)
+      await words.learnMemory.recordUndo(key)
     }
     let content: AnyView =
       switch tab {
@@ -718,9 +718,10 @@ struct SettingsMapRenderingTests {
     let home = try Home()
     let coordinator = SnippetsCoordinator(
       manager: SnippetsManager(fileURL: home.directory.appending(path: "snippets.json")))
+    await coordinator.started()
     let state = label.split(separator: ".").dropFirst().first.map(String.init) ?? ""
     if state == "empty" {
-      for snippet in coordinator.vocabulary.snippets { _ = coordinator.delete(snippet) }
+      for snippet in coordinator.vocabulary.snippets { await coordinator.delete(snippet) }
       try #require(coordinator.vocabulary.snippets.isEmpty)
     } else {
       try #require(!coordinator.vocabulary.snippets.isEmpty, "the starters were not seeded")
