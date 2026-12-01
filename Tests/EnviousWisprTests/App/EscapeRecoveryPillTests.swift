@@ -324,7 +324,7 @@ struct EscapeRecoveryPillTests {
       ("interruption", { $0.present(.interruption(reason: .deviceRemoved)) }),
       ("caching model", { $0.present(.cachingModel(engineLabel: "Parakeet v3")) }),
       ("engine ready", { $0.present(.engineReady) }),
-      ("recovery notice", { $0.present(.recoveryNotice(onDiscard: {})) }),
+      ("recovery notice", { $0.present(.recoveryNotice(.preview {})) }),
       ("recovery succeeded", { $0.present(.recoverySucceeded) }),
     ]
 

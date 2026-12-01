@@ -495,6 +495,10 @@ final class OverlayDirector {
   private func handle(
     _ event: OverlayEvent, binding: BindingInput, relay: PresentationRelay? = nil
   ) {
+    if case .action(let id, let action) = event, case .discardRecovery = action {
+      guard let visible = visiblePresentation, visible.id == id,
+        visible.content.recoveryDiscardAction == action, activeBinding?.id == id else { return }
+    }
     if case .pipeline(.recording) = event {
       // **The wrong ORDER is what this refuses, not the wrong event.** A bare
       // event carries no providers and resolves no design or position.
@@ -1724,16 +1728,18 @@ extension OverlayDirector: OverlayPresenting {
     // replaces ran `recovery?.discardActiveRecovery()` followed by
     // `overlay?.dismissSilently()`; calling the owner and leaving the notice on
     // screen is a pill the user already answered.
-    case .recoveryNotice(let onDiscard):
+    case .recoveryNotice(let control):
       handle(
-        .pipeline(.recoveringLastRecording),
+        .recoveryNotice(control.offer),
         binding: .install(
           deliver: { [weak self] action in
-            guard case .discardRecovery = action else { return }
-            onDiscard()
-            self?.dismissSilently()
+            guard let self, let visible = self.visiblePresentation,
+              action == .discardRecovery(control.offer),
+              visible.content.recoveryDiscardAction == action else { return }
+            let receipt = PillReceipt(presentationID: visible.id)
+            if control.perform() { self.dismissIfCurrent(receipt) }
           },
-          onExpire: nil),
+          onExpire: nil, isStillWanted: control.isStillWanted),
         relay: relay)
     // **The chip travels as a PIPELINE intent, and the Bluetooth card does not.**
     // The shipped path routes the chip through the pipeline, so it sets
@@ -2087,6 +2093,13 @@ extension OverlayDirector: OverlayPresenting {
       return nil
     }
     return current
+  }
+
+  /// End only the visible notice for this particular recovery. A preview has no real offer.
+  func dismissRecoveryNotice(for offer: RecoveryDiscardOffer) {
+    guard let visible = visiblePresentation, visible.content.recoveryDiscardAction == .discardRecovery(offer)
+    else { return }
+    dismissIfCurrent(PillReceipt(presentationID: visible.id))
   }
 
   /// A card choice made somewhere other than the card itself (#5047: the menu bar

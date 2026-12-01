@@ -107,8 +107,7 @@ import Testing
           await duringRecoveryArm?()
           return nil
         },
-        cleanupArm: { _ in }, isRecovering: { false }, signalPendingLiveStart: {},
-        discardActive: {}),
+        cleanupArm: { _ in }, isRecovering: { false }, offerDiscardForBlockedStart: { nil }),
       engineAdmission: engineAdmission,
       pendingRequests: pendingRequests
     )

@@ -54,7 +54,7 @@ struct NoticeLeafModelTests {
     case .recovery:
       return NoticeModel(
         kind: .recovery, text: "Recovering", accessibilityLabel: "Recovering",
-        action: NoticeAction(label: "Discard", action: .discardRecovery))
+        action: NoticeAction(label: "Discard", action: .discardRecovery(nil)))
     case .accessibilityToast:
       return NoticeModel(
         kind: .accessibilityToast, text: "Needs access",

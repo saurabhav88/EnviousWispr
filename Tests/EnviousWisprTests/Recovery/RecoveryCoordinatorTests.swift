@@ -1621,12 +1621,15 @@ struct RecoveryCoordinatorTests {
       await access.isRecovering(),
       "isRecovering is not reading the coordinator: a replay holds the engine")
 
-    await access.signalPendingLiveStart()
+    #expect(h.coordinator.offeredDiscard == nil)
+    let control = try #require(await access.offerDiscardForBlockedStart())
     #expect(
       h.coordinator.pendingLiveStartSignal,
       "signalPendingLiveStart is not reaching the coordinator")
 
-    await access.discardActive()
+    #expect(await control.perform())
+    #expect(await control.perform() == false)
+    #expect(h.coordinator.offeredDiscard == nil)
     #expect(
       h.resetEngineCount.value == 1,
       "Discard reached nobody — the button is bound to something that is not the coordinator")
@@ -1644,7 +1647,8 @@ struct RecoveryCoordinatorTests {
     try h.keyStore.store(keyData: RecoveryKeyStore.makeKey(), for: id)
     // Simulate the user hitting Discard WHILE this orphan is mid-replay.
     h.replayer.onReplay = { [coordinator = h.coordinator] _ in
-      coordinator.discardActiveRecovery()
+      let control = RecoveryWiring.access(binding: coordinator).offerDiscardForBlockedStart()
+      #expect(control?.perform() == true)
     }
     await h.coordinator.scanAndRecover()
     // The replay saw the post-discard generation bump → reported aborted.
@@ -1672,7 +1676,8 @@ struct RecoveryCoordinatorTests {
     while h.replayer.gateContinuation == nil { await Task.yield() }
     #expect(h.coordinator.isRecovering, "gate closed while the replay holds the engine")
 
-    h.coordinator.discardActiveRecovery()
+    let control = try #require(RecoveryWiring.access(binding: h.coordinator).offerDiscardForBlockedStart())
+    #expect(control.perform())
 
     // Discard hard-resets the engine immediately. The gate stays closed until the
     // replay returns — so a backend whose work the reset can't kill never contends
@@ -1751,11 +1756,42 @@ struct RecoveryCoordinatorTests {
       "a failure spool retained after the scan snapshot keeps its key (else undecryptable)")
   }
 
+  @Test("an old menu command cannot discard a later attempt on the very same spool")
+  func discardOfferDoesNotFollowARetry() async throws {
+    let h = Self.makeHarness()
+    let id = "retry-\(UUID().uuidString)"
+    try Self.writeSpool(h.spoolStore, id)
+    h.replayer.outcomeByDefault = .deferred
+    let access = RecoveryWiring.access(binding: h.coordinator)
+    var controls: [RecoveryDiscardControl] = []
+    var ended: [RecoveryDiscardOffer] = []
+    h.coordinator.onDiscardOfferEnded = { ended.append($0) }
+    h.replayer.onReplay = { _ in
+      #expect(h.coordinator.offeredDiscard == nil)
+      if let control = access.offerDiscardForBlockedStart() { controls.append(control) }
+      if controls.count == 2 {
+        #expect(controls[0].perform() == false)
+        #expect(h.resetEngineCount.value == 0)
+        #expect(FileManager.default.fileExists(atPath: h.spoolStore.spoolURL(for: id).path))
+        #expect(controls[1].perform())
+      }
+    }
+    await h.coordinator.scanAndRecover()
+    let first = try #require(controls.first)
+    #expect(first.perform() == false)
+    await h.coordinator.scanAndRecover()
+    #expect(controls.count == 2 && ended.count == 2)
+    #expect(ended == controls.compactMap(\.offer))
+    #expect(ended.first != ended.last)
+    #expect(h.resetEngineCount.value == 1)
+  }
+
   @Test("Discard is a no-op when nothing is recovering")
   func discardNoopWhenIdle() {
     let h = Self.makeHarness()
-    h.coordinator.discardActiveRecovery()
-    #expect(!h.coordinator.isRecovering)
+    #expect(RecoveryWiring.access(binding: h.coordinator).offerDiscardForBlockedStart() == nil)
+    #expect(h.resetEngineCount.value == 0)
+    #expect(h.coordinator.isRecovering == false)
   }
 
   @Test("a key-store failure leaves nothing armed")

@@ -185,6 +185,48 @@ struct MenuBarControllerTests {
         == ["First", "Second"], "the polish tick disturbed the card section")
   }
 
+  @Test("the recording menu offers one exact recovery and retires only its own item")
+  func recoveryDiscardCarriesItsAttempt() async throws {
+    let lease = EngineLease()
+    guard case .granted(let token) = lease.admit(.crashRecovery) else {
+      Issue.record("Expected the first recovery to have the engine")
+      return
+    }
+    let offer = RecoveryDiscardOffer(token: token)
+    let spy = ActionSpy()
+    let controller = makeController(spy: spy)
+    let menu = NSMenu()
+    var state = fixture(pipelineState: .idle)
+    controller.renderMenu(into: menu, state: state)
+    #expect(menu.items.contains { $0.identifier == MenuBarItemID.recoveryDiscard } == false)
+    state.recoveryDiscard = offer
+    controller.renderMenu(into: menu, state: state)
+    let item = try #require(menu.items.first { $0.identifier == MenuBarItemID.recoveryDiscard })
+    #expect(item.title == "Discard recovering recording")
+    #expect(item.keyEquivalent.isEmpty && item.keyEquivalentModifierMask.isEmpty)
+    let index = menu.index(of: item)
+    #expect(menu.items[index + 1].isSeparatorItem)
+    let record = try #require(menu.items.first { $0.identifier == MenuBarItemID.record })
+    #expect(menu.index(of: record) < index)
+    try #require(record.action != item.action)
+    let toggled = BoundedWait.Signal()
+    spy.onToggleRecording = { toggled.fire() }
+    perform(record)
+    try await BoundedWait.until(toggled)
+    #expect(spy.fired == ["toggleRecording"] && spy.recoveryDiscards.isEmpty)
+    perform(item)
+    #expect(spy.recoveryDiscards == [offer])
+    #expect(lease.release(token))
+    guard case .granted(let other) = lease.admit(.crashRecovery) else {
+      Issue.record("Expected a new recovery admission")
+      return
+    }
+    controller.removeRecoveryDiscard(RecoveryDiscardOffer(token: other), from: menu)
+    #expect(menu.items.contains(item))
+    controller.removeRecoveryDiscard(offer, from: menu)
+    #expect(menu.items.contains(item) == false)
+  }
+
   @Test("iconState: update cue never overrides recording")
   func iconStateUpdateIgnoredWhileRecording() {
     let s = fixture(pipelineState: .recording, updateAvailable: true)
@@ -1793,7 +1835,10 @@ struct MenuBarControllerTests {
           spy.fired.append("openAIPolish")
           spy.openedAIPolishFor.append($0)
         },
-        toggleRecording: { spy.fired.append("toggleRecording") },
+        toggleRecording: {
+          spy.fired.append("toggleRecording")
+          spy.onToggleRecording?()
+        },
         meetingPhase: { spy.meetingPhase },
         requestMeetingStart: { spy.fired.append("requestMeetingStart") },
         stopMeeting: { spy.fired.append("stopMeeting") },
@@ -1815,6 +1860,7 @@ struct MenuBarControllerTests {
         polishDownload: { spy.polishDownload },
         openAIPolishForDownload: { spy.fired.append("openAIPolishForDownload") },
         resumePolishDownload: { spy.resumed.append($0) },
+        performRecoveryDiscard: { spy.recoveryDiscards.append($0) },
         overlayCard: { nil },
         performOverlayCardAction: { id, action in
           spy.fired.append("overlayCard:\(id.rawValue.uuidString):\(action)")
@@ -1993,6 +2039,8 @@ struct QuickAddMenuItemTests {
 /// Records which `MenuBarActions` closure fired, in order.
 @MainActor
 final class ActionSpy {
+  var onToggleRecording: (() -> Void)?
+  var recoveryDiscards: [RecoveryDiscardOffer] = []
   var fired: [String] = []
   /// #3972: what `meetingPhase` reports; nil means EnviousMeet is not there.
   var meetingPhase: MeetingCoordinator.Phase?

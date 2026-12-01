@@ -278,10 +278,11 @@ import Testing
         makeDirective: makeRecoveryDirective,
         cleanupArm: { _ in },
         isRecovering: { recovering },
-        signalPendingLiveStart: {},
-        discardActive: {
-          discards.count += 1
-          discards.noticeWasStillUp.append(Self.showsRecoveryOffer(overlay))
+        offerDiscardForBlockedStart: {
+          .preview {
+            discards.count += 1
+            discards.noticeWasStillUp.append(Self.showsRecoveryOffer(overlay))
+          }
         }),
       // #2648: a REAL lease, not the always-allow seam. The admission rows hold
       // it as another workload and assert both start routes refuse, which a seam
@@ -514,7 +515,7 @@ import Testing
     fx.asr.activeBackendType = .parakeet
     _ = await fx.starter.start()
 
-    try fx.overlayHost.sendCurrentUserActionThroughRoot(.discardRecovery)
+    try fx.overlayHost.sendCurrentUserActionThroughRoot(.discardRecovery(nil))
 
     #expect(fx.discards.count == 1, "Discard reached nobody")
     #expect(

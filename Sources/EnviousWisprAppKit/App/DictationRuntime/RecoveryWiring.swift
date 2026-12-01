@@ -7,26 +7,10 @@ import Foundation
 /// surface to get there.
 enum RecoveryWiring {
 
-  /// The five recovery seams, bound to one collaborator.
-  ///
-  /// **Extracted so a test can reach the WIRE, which nothing did** (#2356). Both
-  /// halves were well covered and the line between them was not:
-  /// `RecoveryCoordinatorTests` drives `discardActiveRecovery()` directly, and
-  /// `RecordingStarterStartPathTests` builds its own `RecoveryAccess` with a probe
-  /// closure — so the composition root's binding was the one site no test named.
-  /// Replacing `discardActive:` with `{}` here left every suite green, which is
-  /// the whole failure: Discard would reach nobody and crash recovery would keep
-  /// the engine while the user watched a button do nothing.
-  ///
-  /// A source-text guard was the alternative and was rejected: this repo has
-  /// spent several rounds learning that a check over spelling is evadable, and
-  /// the honest repair for an untested site is to make it REACHABLE rather than
-  /// to assert what it looks like.
-  ///
-  /// Every closure below binds the SAME coordinator; they were five separate
-  /// arguments until the architectural ceiling caught the accretion. Still bare
-  /// closures, so the starter stays off its collaborator cap and the kernel never
-  /// sees the coordinator.
+  /// Keep the composition itself reachable from a test (#2356). A coordinator test and a
+  /// starter test with separate fakes once both passed when the live Discard wire was cut.
+  /// A user then saw the button go away while the recovery kept the engine.
+  /// The kernel does not need to know the coordinator or its engine admission.
   static func access(
     binding recoveryCoordinator: RecoveryCoordinator
   ) -> RecordingStarter.RecoveryAccess {
@@ -49,11 +33,15 @@ enum RecoveryWiring {
     // #1063 PR2: the recording gate — a press while recovery holds the shared
     // engine mints no session (shows the "recovering" pill).
     isRecovering: { recoveryCoordinator.isRecovering },
-    // #1707 Phase 3 (§3.1): a refused press yields the engine BETWEEN a
-    // multi-item recovery scan's items, not only after the whole scan.
-    signalPendingLiveStart: { recoveryCoordinator.pendingLiveStartSignal = true },
-    // #2292 C4b: the recovery notice's Discard button, bound at its own
-    // presentation rather than routed through a settable overlay sink.
-    discardActive: { recoveryCoordinator.discardActiveRecovery() })
+    // A blocked recording asks the scan to yield between items (#1707). Capture the
+    // particular attempt before giving the presenter a button that can destroy it (#5071).
+    offerDiscardForBlockedStart: {
+      recoveryCoordinator.pendingLiveStartSignal = true
+      guard let offer = recoveryCoordinator.offeredDiscard else { return nil }
+      return RecoveryDiscardControl(
+        offer: offer,
+        isStillWanted: { recoveryCoordinator.offeredDiscard == offer },
+        perform: { recoveryCoordinator.discardActiveRecovery(offer) })
+    })
   }
 }
