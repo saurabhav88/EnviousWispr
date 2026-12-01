@@ -1085,8 +1085,8 @@ struct CallSpeakerCaptureTests {
     #expect(copy.completeness == .unreadable)
   }
 
-  @Test("Zoom records the first strict failure, including the closing window title and native window list")
-  func zoomFailureOrigins() throws {
+  @Test("Zoom records the first strict failure, including the closing window title")
+  func zoomFailureOrigins() {
     let tree = Tree()
     tree.node(1, "AXWindow", children: [2])
     tree.node(2, "AXOutline", children: [3])
@@ -1111,6 +1111,11 @@ struct CallSpeakerCaptureTests {
     let closing = CallSpeakerCapture.capture(windows: [1], access: access, bounds: .standard,
       policy: .zoomApp, keepPage: { _ in true }, hostTime: mach_absolute_time)
     #expect(closing.firstZoomReadFailure?.token == "AXTitle.AXWindow.window")
+  }
+
+  @Test("a trusted native window-list read of a vanished Zoom process reports its fixed category",
+    .tags(.realBoundary), .realBoundaryRun, .enabled(if: AXIsProcessTrusted()))
+  func vanishedZoomWindowList() throws {
     let absentPID: pid_t = 901247
     try #require(kill(absentPID, 0) == -1 && errno == ESRCH)
     let windows = CallSpeakerCapture.live(pid: absentPID, bounds: .standard, policy: .zoomApp,
