@@ -5,7 +5,7 @@ import EnviousWisprLLM
 import EnviousWisprLlamaEngine
 import EnviousWisprLocalPolish
 import EnviousWisprModelDelivery
-import EnviousWisprPostProcessing
+@testable import EnviousWisprPostProcessing
 import Foundation
 import SwiftUI
 import Testing
@@ -181,7 +181,7 @@ struct LearnFromEditsRowTests {
   }
 
   @Test("the Learning row renders enabled and disabled without a Contacts coordinator crash")
-  @MainActor func learningRowRenders() throws {
+  @MainActor func learningRowRenders() async throws {
     func host<V: View>(_ view: V) -> NSHostingView<AnyView> {
       let host = NSHostingView(rootView: AnyView(view.frame(width: 640)))
       host.layoutSubtreeIfNeeded()
@@ -237,23 +237,69 @@ struct LearnFromEditsRowTests {
     // straight to the memory, as Undo and the watcher do, with no manual
     // refresh: an open tab follows them.
     let key = CorrectionPairKey.make(original: "kumala", corrected: "Kwmala")
-    words.learnMemory.recordJudgeRefusal(key)
+    // The hosted views follow the memory live now, so take the height before it changes.
+    let heightWithoutMemory = enabled.fittingSize.height
+    await words.learnMemory.recordJudgeRefusal(key)
     #expect(words.learnMemoryStored && words.learnMemoryBlockedCount == 0)
-    words.learnMemory.recordUndo(key)
-    words.learnMemory.recordUndo(key)
+    await words.learnMemory.recordUndo(key)
+    await words.learnMemory.recordUndo(key)
     #expect(words.learnMemoryStored && words.learnMemoryBlockedCount == 1)
     let withMemory = host(
       LearningSection().environment(settings).environment(contacts).environment(checker)
         .environment(words)
         .environment(LearnFromEditsAvailability(presentation: LearnFromEditsSettingsPresentation(selection: .arm(.rules)))))
-    #expect(withMemory.fittingSize.height > enabled.fittingSize.height, "the memory row adds a line")
-    words.forgetLearnMemory()
+    #expect(withMemory.fittingSize.height > heightWithoutMemory, "the memory row adds a line")
+    await words.forgetLearnMemory().result()
     #expect(!words.learnMemoryStored && words.learnMemoryBlockedCount == 0)
     #expect(!words.learnMemoryForgetFailed)
     #expect(
       !FileManager.default.fileExists(atPath: dir.appendingPathComponent(LearnMemory.fileName).path))
     #expect(
       [0, 1, 5].map(LearnFromEditsSettingsPresentation.blockedCount) == ["0 blocked", "1 blocked", "5 blocked"])
+  }
+
+  // MARK: Blocked words window (#4930 phase 6)
+
+  /// The window's three memory actions, each answered when the test completes its receipt.
+  @MainActor private final class ScriptedBlockedWords: BlockedWordsActions {
+    typealias Receipt = SerialCommandDrain.Receipt
+    var blockedPairs: [LearnMemory.BlockedPair] = []
+    var unblocks: [Receipt<CustomWordsCoordinator.UnblockResult>] = []
+    var forgets: [Receipt<Bool>] = []
+    func unblock(_ pair: LearnMemory.BlockedPair) -> Receipt<CustomWordsCoordinator.UnblockResult> {
+      unblocks.append(Receipt())
+      return unblocks[unblocks.count - 1]
+    }
+    func undoUnblock(_ token: LearnMemory.UnblockToken) -> Receipt<
+      CustomWordsCoordinator.UndoUnblockResult
+    > { Receipt() }
+    func forgetLearnMemory() -> Receipt<Bool> {
+      forgets.append(Receipt())
+      return forgets[forgets.count - 1]
+    }
+    func canUndoUnblock(_ token: LearnMemory.UnblockToken) -> Bool { true }
+  }
+
+  @Test("a Remove answered after Forget was clicked offers no Undo; a Remove with no Forget does")
+  @MainActor func lateRemoveAnswerAfterForgetOffersNoUndo() async {
+    let store = ScriptedBlockedWords()
+    let model = BlockedWordsModel(store: store)
+    let pair = LearnMemory.BlockedPair(key: "k", heard: "senate", fixed: "CENIT")
+    let entry = LearnMemory.Entry(judgeRefusals: 0, userNos: 2, blocked: true, lastSeen: Date())
+    let token = LearnMemory.UnblockToken(key: "k", entry: entry, fileID: UUID())
+
+    model.remove(pair, next: nil)
+    store.unblocks[0].complete(.removed(token))
+    #expect(await waitUntil { !model.isBusy })
+    #expect(model.undoToken == token, "control: an answered Remove offers its Undo")
+
+    model.remove(pair, next: nil)
+    model.forgetAll()
+    store.forgets[0].complete(true)
+    #expect(await waitUntil { !model.isForgetting })
+    store.unblocks[1].complete(.removed(token))
+    #expect(await waitUntil { !model.isBusy })
+    #expect(model.undoToken == nil, "Forget cleared the Undo and the late answer offered none")
   }
 }
 

@@ -108,7 +108,7 @@ struct LearnFromEditsCompositionTests {
     let key = CorrectionPairKey.make(original: "kumala", corrected: "Kwmala")
     // The learned coordinator sees the same store: its save-time check refuses
     // once the second no lands.
-    f.customWords.learnMemory.recordUndo(key)
+    await f.customWords.learnMemory.recordUndo(key)
     await #expect(
       f.wiring.coordinator.learn(original: "kumala", corrected: "Kwmala", expectedTarget: .newWord)
         == .blocked)

@@ -76,6 +76,17 @@ import Foundation
 //                                |   the answer as one stale result. A pill that replaces
 //                                |   the previous pill does not stop later saves.
 //
+// Ordered settles (#4930 phase 6). Reading the learning memory never touches the disk on
+// the main actor, so a settled snapshot is handled in two steps. At ingress, synchronously,
+// `handle` books everything the snapshot decides: the dedupe and judge budget, strong
+// promotion evidence, which settles are strong (what they release is taken in order, when
+// they run) and (for an end) the row's data. The rest (weak release, burst filtering, repeat saves, the judge reservation) runs
+// later, in ingress order, after a fresh read of the memory admitted at that point, so a
+// later settle's read follows every earlier settle's refusals. A normal end closes ingress
+// only: a settle accepted before it still runs, and its refusals are admitted even when a
+// newer paste has taken the watch. Every step after a suspension rechecks generation,
+// revision and cancellation; an unverified memory never authorizes a repeat or a learn.
+//
 // T sets `cancelled` even after E: the observation row was emitted once and
 // is not repeated, and a pending answer about text the user asked us to stop
 // watching is never applied. D no longer cancels (#996 cursor-aware settling,
@@ -169,6 +180,41 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let via: TelemetryService.LearnFromEditsTelemetry.LearnVia
   }
 
+  /// The watch's state that its ordered work reads and writes. A reference, so a settle (or the
+  /// ended row) that runs after a newer paste took the watch still sees the final state.
+  @MainActor private final class WatchBooks {
+    /// Distinct runs withheld as deletion-only half-typed fixes (#3105), per paste: keyed by
+    /// pair so a run still present in the second settled snapshot is not counted twice.
+    var unfinishedPairKeys: Set<String> = []
+    /// #3101: corrections the judge accepted but weak evidence held back. The next strong
+    /// settle saves each one whose pair is still in the text (other words may have been edited
+    /// since), with no new judge call.
+    var weakHeld: [HeldCorrection] = []
+    /// #3975: pairs the judge refused on weak evidence. The next strong settle remembers each
+    /// refusal whose pair is still in the text, as a refusal on a finished edit.
+    var weakRefusedKeys: Set<String> = []
+  }
+
+  /// What a strong settle releases, taken from the books when it runs.
+  private struct WeakRelease {
+    let held: [HeldCorrection]
+    let refusedKeys: Set<String>
+  }
+
+  /// One accepted settled snapshot, booked at ingress and run in order (see the header).
+  private struct Settle {
+    let generation: UInt64
+    let region: String
+    let evidence: SettleEvidence
+    let revision: UInt64
+    let target: PastedRegionTarget?
+    /// nil: the text was judged already, only the release remains. Otherwise whether the snapshot
+    /// is inside the judge budget.
+    let judgeable: Bool?
+    /// The watch's books; a strong settle releases from them when it runs.
+    let books: WatchBooks
+  }
+
   private struct Watch {
     let generation: UInt64
     let event: PasteCompletionEvent
@@ -179,24 +225,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     var revision: UInt64 = 0
     var settledSnapshots: Set<String> = []
     var settledBursts = 0
-    /// Distinct runs withheld as deletion-only half-typed fixes (#3105), per
-    /// paste: keyed by pair so a run still present in the second settled
-    /// snapshot is not counted twice.
-    var unfinishedPairKeys: Set<String> = []
+    let books = WatchBooks()
     var judgeCalls = 0
     /// Pairs already reserved for the judge, or handled as a repeat, in this
     /// paste; a later burst never re-sends them.
     var sentPairKeys: Set<String> = []
     /// #3975: blocked pairs already counted as `learn_blocked_seen` in this paste.
     var blockedSeenKeys: Set<String> = []
-    /// #3101: corrections the judge accepted but weak evidence held back. The
-    /// next strong settle saves each one whose pair is still in the text (other
-    /// words may have been edited since), with no new judge call.
-    var weakHeld: [HeldCorrection] = []
-    /// #3975: pairs the judge refused on weak evidence. The next strong settle
-    /// remembers each refusal whose pair is still in the text, as a refusal
-    /// on a finished edit.
-    var weakRefusedKeys: Set<String> = []
     /// #3101: strong evidence that arrived for text a weak settle is still
     /// being judged on; a judge answer for that region and revision that
     /// arrives later is treated as strong.
@@ -211,6 +246,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   }
 
   private let deps: ObservedCorrectionWatcherDependencies
+  /// Accepted settles and ended rows, run one at a time in ingress order.
+  private let settles = SerialCommandDrain()
   private var watch: Watch?
   private var generation: UInt64 = 0
   /// Diagnostics: reserved judge calls not asked, or answers dropped, because
@@ -438,18 +475,17 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     case .settled(let region, let evidence):
       // #3101: strong evidence for text a weak settle already judged saves
       // what the weak evidence held back; no second judge call.
-      // Strong evidence first saves what weak evidence held back and is still
-      // in this text; for text already judged it is also remembered, so an
+      // Strong evidence first releases what weak evidence held back (when it runs, in order,
+      // for what is still in this text); for text already judged it is also remembered, so an
       // answer still on its way counts as strong.
-      if evidence == .strong {
-        if !w.weakHeld.isEmpty || !w.weakRefusedKeys.isEmpty {
-          releaseWeakHeld(presentIn: region, generation: gen)
-        }
-        if w.settledSnapshots.contains(region) {
-          watch?.strongRegion = region
-          watch?.strongRevision = w.revision
-          return
-        }
+      if evidence == .strong, w.settledSnapshots.contains(region) {
+        watch?.strongRegion = region
+        watch?.strongRevision = w.revision
+        accept(
+          Settle(
+            generation: gen, region: region, evidence: evidence, revision: w.revision,
+            target: w.target, judgeable: nil, books: w.books))
+        return
       }
       guard !w.settledSnapshots.contains(region) else { return }
       watch?.settledSnapshots.insert(region)
@@ -459,15 +495,71 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       // hide a repeat, and ordinary learning is unchanged.
       let judgeable = w.settledBursts < Self.maxJudgeCallsPerPaste
       if judgeable { watch?.settledBursts += 1 }
-      judgeBurst(
-        region: region, evidence: evidence, judgeable: judgeable, generation: gen,
-        revision: w.revision)
+      accept(
+        Settle(
+          generation: gen, region: region, evidence: evidence, revision: w.revision,
+          target: w.target, judgeable: judgeable, books: w.books))
     case .ended(let reason):
       watch?.ended = true
       // Only an end the OBSERVER delivered carries its loss detail; a
-      // capture-time end never started an observation (#3105).
-      emitEnded(reason: reason, generation: gen, detail: Self.lossDetail(reason, from: deps.observer))
+      // capture-time end never started an observation (#3105). The row follows every settle
+      // accepted before it, so its counts are final.
+      emitEndedInOrder(
+        reason: reason, watch: w, detail: Self.lossDetail(reason, from: deps.observer))
     }
+  }
+
+  /// Queues an accepted settle behind the earlier ones; they run after the end of the
+  /// observation too.
+  private func accept(_ settle: Settle) {
+    _ = settles.enqueue { [weak self] in await self?.process(settle) }
+  }
+
+  /// The ordered half of a settle: a fresh read of the memory admitted now, then the weak
+  /// release and the burst. A second read follows a release that admitted refusals, so the
+  /// burst sees them as repeats, as it did when they were recorded in place.
+  private func process(_ settle: Settle) async {
+    var fresh = false
+    let books = settle.books
+    if settle.evidence == .strong, let target = settle.target,
+      !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty
+    {
+      // Taken now, after every earlier settle ran: a weak hold or refusal they booked is seen.
+      let release = WeakRelease(held: books.weakHeld, refusedKeys: books.weakRefusedKeys)
+      books.weakHeld = []
+      books.weakRefusedKeys = []
+      _ = await deps.memory.admitRefresh().result()
+      fresh = true
+      if !deps.isLearnFromEditsOn() { cancelForToggleOff(generation: settle.generation) }
+      // A newer paste does not drop what this settle decided; a cancelled watch does.
+      let current = watch?.generation == settle.generation
+      if deps.isLearnFromEditsOn(), !(current && watch?.cancelled == true) {
+        if releaseWeakHeld(release, presentIn: settle, target: target) { fresh = false }
+      }
+    }
+    guard let judgeable = settle.judgeable else { return }
+    if !fresh { _ = await deps.memory.admitRefresh().result() }
+    judgeBurst(
+      region: settle.region, evidence: settle.evidence, judgeable: judgeable,
+      generation: settle.generation, revision: settle.revision)
+  }
+
+  /// The ended row, run in order with the settles before it. Its data is taken now, so a newer
+  /// paste cannot drop it.
+  private func emitEndedInOrder(
+    reason: PastedRegionEndReason, watch w: Watch, detail: PastedRegionEndDetail?
+  ) {
+    let durationMs = max(0, deps.nowMs() - w.pastedAtMs)
+    let telemetry = deps.telemetry
+    let emit: @MainActor () -> Void = {
+      telemetry.learnObservationEnded(
+        reason: reason, settledBursts: w.settledBursts, appClass: w.appClass,
+        durationMs: durationMs, unfinishedEdits: w.books.unfinishedPairKeys.count, takeID: w.event.takeID,
+        regionDetail: detail)
+    }
+    // Nothing accepted before it is still running: the row goes out now, as it always did.
+    guard settles.isBusy else { return emit() }
+    _ = settles.enqueue { emit() }
   }
 
   private func emitEnded(
@@ -476,7 +568,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     guard let w = watch, w.generation == gen else { return }
     deps.telemetry.learnObservationEnded(
       reason: reason, settledBursts: w.settledBursts, appClass: w.appClass,
-      durationMs: max(0, deps.nowMs() - w.pastedAtMs), unfinishedEdits: w.unfinishedPairKeys.count,
+      durationMs: max(0, deps.nowMs() - w.pastedAtMs), unfinishedEdits: w.books.unfinishedPairKeys.count,
       takeID: w.event.takeID, regionDetail: detail)
   }
 
@@ -502,7 +594,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     region: String, evidence: SettleEvidence, judgeable: Bool, generation gen: UInt64,
     revision: UInt64
   ) {
-    guard let w = watch, w.generation == gen, w.isLive, let selected = w.selected,
+    // Not `isLive`: a settle accepted before the observer ended still runs (see the header).
+    guard let w = watch, w.generation == gen, !w.cancelled, let selected = w.selected,
       let target = w.target
     else { return }
     let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
@@ -520,7 +613,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     }
     if judgeable {
       for run in filtered where run.disposition == .ineligible(.unfinishedEdit) {
-        watch?.unfinishedPairKeys.insert(run.pairKey)
+        w.books.unfinishedPairKeys.insert(run.pairKey)
       }
     }
     let eligible = filtered.filter {
@@ -534,7 +627,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     var judged: [CorrectionCandidateFilter.Filtered] = []
     for f in eligible {
       guard case .candidate(let expectedTarget) = f.disposition,
-        deps.memory.isRepeat(f.pairKey),
+        deps.memory.isVerified, deps.memory.isRepeat(f.pairKey),
         RepeatShapeGuard.passes(
           corrected: f.run.coreReplacement, startToken: f.run.originalRange.lowerBound,
           pasted: target.pastedText)
@@ -542,7 +635,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         judged.append(f)
         continue
       }
-      guard stillWanted(generation: gen, revision: revision) else { return }
+      // The text may have changed since this settle was accepted: its holds and reservations
+      // stand (as they did when they were made in place); a save asks `stillWanted` itself.
+      guard stillWatching(generation: gen) else { return }
       guard watch?.sentPairKeys.contains(f.pairKey) == false else { continue }
       watch?.sentPairKeys.insert(f.pairKey)
       switch evidence {
@@ -551,7 +646,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           original: f.run.coreOriginal, corrected: f.run.coreReplacement,
           expectedTarget: expectedTarget, via: .repeat, generation: gen, revision: revision)
       case .weak:
-        watch?.weakHeld.append(
+        w.books.weakHeld.append(
           HeldCorrection(pairKey: f.pairKey, expectedTarget: expectedTarget, via: .repeat))
       }
     }
@@ -567,7 +662,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let arm = selected.arm
     let judge = selected.judge
     for group in Self.windowGroups(judged, in: target.pastedText) {
-      guard let live = watch, live.generation == gen, live.isLive,
+      guard let live = watch, live.generation == gen, !live.cancelled,
         live.judgeCalls < Self.maxJudgeCallsPerPaste
       else { return }
       let prepared = CorrectionCandidateFilter.prepare(group)
@@ -640,8 +735,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     for decision in decisions where !decision.verdict.vocabularyCorrection {
       guard let f = prepared.byID[decision.id], case .candidate = f.disposition else { continue }
       switch evidence {
-      case .strong: deps.memory.recordJudgeRefusal(f.pairKey)
-      case .weak: watch?.weakRefusedKeys.insert(f.pairKey)
+      case .strong: _ = deps.memory.admitJudgeRefusal(f.pairKey)
+      case .weak: watch?.books.weakRefusedKeys.insert(f.pairKey)
       }
     }
     #if DEBUG
@@ -665,7 +760,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         else { return nil }
         return HeldCorrection(pairKey: f.pairKey, expectedTarget: target, via: .judge)
       }
-      if !held.isEmpty { watch?.weakHeld += held }
+      if !held.isEmpty { watch?.books.weakHeld += held }
     }
     for decision in decisions where Self.accepts(decision, evidence: evidence) {
       guard let f = prepared.byID[decision.id], case .candidate(let expectedTarget) = f.disposition
@@ -700,7 +795,11 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       let outcome = await deps.coordinator.learn(
         original: original, corrected: corrected, expectedTarget: expectedTarget, via: via,
         stillWanted: { [weak self] in
-          self?.stillWanted(generation: gen, revision: revision) ?? false
+          // Asked again after the learn's final read of the memory: a repeat is learned without
+          // a judge only while that read still says the judge refused it.
+          guard let self, stillWanted(generation: gen, revision: revision) else { return false }
+          return via != .repeat
+            || deps.memory.isRepeat(CorrectionPairKey.make(original: original, corrected: corrected))
         })
       if outcome == .blocked {
         countBlocked(
@@ -744,11 +843,15 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   }
 
   /// #3101: save the corrections weak evidence held back whose pair is still
-  /// in `region`, now that the text ended in a strong way. Each is saved once;
+  /// in `settle.region`, now that the text ended in a strong way. Each is saved once;
   /// a held pair the text no longer contains (the user undid it) is dropped.
-  /// #3975: weak refusals still in `region` are remembered here too.
-  private func releaseWeakHeld(presentIn region: String, generation gen: UInt64) {
-    guard let w = watch, w.generation == gen, let target = w.target else { return }
+  /// #3975: weak refusals still in the region are remembered here too (admitted, receipt
+  /// discarded). Returns whether a refusal was admitted.
+  @discardableResult
+  private func releaseWeakHeld(
+    _ release: WeakRelease, presentIn settle: Settle, target: PastedRegionTarget
+  ) -> Bool {
+    let (gen, region) = (settle.generation, settle.region)
     let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
     // Save the spelling the text holds NOW (a later case fix wins), matched by
     // pair key: whole changed runs first, then single-word steps, so an edit to
@@ -780,32 +883,43 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // #3975: a pair blocked meanwhile is dropped from both maps; a repeat
     // hold saves only if its CURRENT spelling and position still pass the
     // shape guard ("CENIT" retyped as "cenit" is not saved).
-    for h in w.weakHeld where blocked.contains(h.pairKey) && current[h.pairKey] != nil {
+    for h in release.held where blocked.contains(h.pairKey) && current[h.pairKey] != nil {
       countBlocked(h.pairKey, generation: gen)
     }
     current = current.filter { !blocked.contains($0.key) }
     // #3975: the text ended in a strong way, so a weak refusal whose pair is
     // still here was a refusal of a finished edit.
-    for key in w.weakRefusedKeys where current[key] != nil {
-      deps.memory.recordJudgeRefusal(key)
+    var admitted = false
+    for key in release.refusedKeys where current[key] != nil {
+      _ = deps.memory.admitJudgeRefusal(key)
+      admitted = true
     }
-    watch?.weakRefusedKeys = []
-    let held = w.weakHeld.compactMap { h in current[h.pairKey].map { (h, $0) } }.filter { h, run in
+    let held = release.held.compactMap { h in current[h.pairKey].map { (h, $0) } }.filter { h, run in
       h.via == .judge
         || RepeatShapeGuard.passes(
           corrected: run.corrected, startToken: run.start, pasted: target.pastedText)
     }
-    watch?.weakHeld = []
     #if DEBUG
       LearnedCorrectionCoordinator.debugLog(
-        "learn_weak_released pairs=\(held.count) dropped=\(w.weakHeld.count - held.count)")
+        "learn_weak_released pairs=\(held.count) dropped=\(release.held.count - held.count)")
     #endif
     for (h, run) in held {
-      guard stillWanted(generation: gen, revision: w.revision) else { return }
+      guard stillWanted(generation: gen, revision: settle.revision) else { return admitted }
       save(
         original: run.original, corrected: run.corrected, expectedTarget: h.expectedTarget,
-        via: h.via, generation: gen, revision: w.revision)
+        via: h.via, generation: gen, revision: settle.revision)
     }
+    return admitted
+  }
+
+  /// `stillWanted` without the revision: the toggle, the paste and cancellation only.
+  private func stillWatching(generation gen: UInt64) -> Bool {
+    if !deps.isLearnFromEditsOn() { cancelForToggleOff(generation: gen) }
+    guard let w = watch, w.generation == gen, !w.cancelled else {
+      staleResults += 1
+      return false
+    }
+    return true
   }
 
   /// The B4/B5 check: the toggle is re-read first (off cancels through the

@@ -654,8 +654,8 @@ struct SettingsMapRenderingTests {
     if searching { try await #require(words.add(CustomWord(canonical: "Envious")) == nil) }
     if learnMemoryStored {
       let key = CorrectionPairKey.make(original: "kumala", corrected: "Kwmala")
-      words.learnMemory.recordUndo(key)
-      words.learnMemory.recordUndo(key)
+      await words.learnMemory.recordUndo(key)
+      await words.learnMemory.recordUndo(key)
     }
     let content: AnyView =
       switch tab {

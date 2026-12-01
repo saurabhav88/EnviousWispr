@@ -310,6 +310,12 @@ struct ObservedCorrectionWatcherTests {
     coordinator.attach(presenter: presenter)
   }
 
+  /// Ended rows so far. A row follows every settle accepted before it, so once the next one is
+  /// out, those settles were handled (#4930 phase 6).
+  var endedRows: Int {
+    telemetry.events.filter { if case .observationEnded = $0 { true } else { false } }.count
+  }
+
   /// The live "Saira" word after a learn: the sound-alike landed and is marked.
   func learnedSaira() -> CustomWord? { library.userWords.first { $0.id == saira.id } }
 
@@ -669,7 +675,8 @@ struct ObservedCorrectionWatcherTests {
     await Task.yield()
     #expect(judge.requests.count == 1)
     observer.fire(.ended(.focusChanged))
-    #expect(telemetry.events.last == .observationEnded(.focusChanged, 1, .native))
+    // The row follows the settles accepted before it, which now run after a read of the memory.
+    #expect(await waitUntil { telemetry.events.last == .observationEnded(.focusChanged, 1, .native) })
     #expect(watcher.isWatching == false)
   }
 
@@ -809,7 +816,7 @@ struct ObservedCorrectionWatcherTests {
     await Task.yield()
     observer.fire(.ended(.focusChanged))
     #expect(await waitUntil { !watcher.isWatching })
-    #expect(telemetry.unfinishedEditCounts.last == 1)
+    #expect(await waitUntil { telemetry.unfinishedEditCounts.last == 1 })
   }
 
   @Test(
@@ -835,7 +842,7 @@ struct ObservedCorrectionWatcherTests {
     await Task.yield()
     #expect(judge.requests.count == 2)
     observer.fire(.ended(.ceilingElapsed))
-    #expect(telemetry.events.last == .observationEnded(.ceilingElapsed, 2, .native))
+    #expect(await waitUntil { telemetry.events.last == .observationEnded(.ceilingElapsed, 2, .native) })
   }
 
   @Test(
@@ -1077,7 +1084,7 @@ struct ObservedCorrectionWatcherTests {
     // evidence about THIS paste; the next dictation does not change that
     // (Wispr Flow's second stop signal, Codex r30).
     watcher.recordingStarted()
-    #expect(telemetry.events == [.observationEnded(.nextDictationStarted, 1, .native)])
+    #expect(await waitUntil { telemetry.events.first == .observationEnded(.nextDictationStarted, 1, .native) })
     #expect(observer.finishes == [.nextDictationStarted])
     #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(presenter.offers.first?.canonical == "Saira")
@@ -1096,7 +1103,7 @@ struct ObservedCorrectionWatcherTests {
     observer.pendingRegionOnFinish = "Ask Saira today"
     watcher.recordingStarted()
     #expect(observer.finishes == [.nextDictationStarted])
-    #expect(telemetry.events == [.observationEnded(.nextDictationStarted, 1, .native)])
+    #expect(await waitUntil { telemetry.events.first == .observationEnded(.nextDictationStarted, 1, .native) })
     #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(presenter.offers.first?.canonical == "Saira")
     // A second recordingStarted after the end is a no-op: one row, no cancel.
@@ -1157,6 +1164,7 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask Saira today"))
     observer.fire(.ended(.focusChanged))
     #expect(await waitUntil { !watcher.isWatching })
+    #expect(await waitForEvents(telemetry, count: 1), "the end row follows the settle's filtering")
     #expect(judge.requests.isEmpty, "nothing eligible remained after the filter")
     #expect(presenter.offers.isEmpty && library.saves.isEmpty)
 
@@ -1226,8 +1234,7 @@ struct ObservedCorrectionWatcherTests {
     let first = makeWatcher()
     await watchedPaste(first, starts: 1)
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
-    #expect(await waitForEvents(telemetry, count: 1))
-    #expect(memory.entry(Self.cenitKey)?.judgeRefusals == 1)
+    #expect(await waitUntil { memory.entry(Self.cenitKey)?.judgeRefusals == 1 })
     #expect(presenter.offers.isEmpty)
     observer.fire(.ended(.focusChanged))
     #expect(await waitUntil { !first.isWatching })
@@ -1275,7 +1282,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(await waitUntil { memory.entry(Self.cenitKey)?.judgeRefusals == 1 })
     observer.fire(.ended(.focusChanged))
     #expect(await waitUntil { !answerFirst.isWatching })
-    memory.forgetAll()
+    await memory.forgetAll()
 
     // The send arrives while the judge is still thinking.
     judge.holdAnswers = true
@@ -1288,7 +1295,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(await waitUntil { memory.entry(Self.cenitKey)?.judgeRefusals == 1 })
     observer.fire(.ended(.focusChanged))
     #expect(await waitUntil { !sendFirst.isWatching })
-    memory.forgetAll()
+    await memory.forgetAll()
     judge.holdAnswers = false
 
     // The user retyped before sending: the refused pair is gone, nothing is remembered.
@@ -1302,8 +1309,39 @@ struct ObservedCorrectionWatcherTests {
       })
     observer.fire(.changed(region: "Ask senate today"))
     observer.fire(.settled(region: "Ask senate today", evidence: .strong))
-    for _ in 0..<5 { await Task.yield() }
+    let rows = endedRows
+    observer.fire(.ended(.focusChanged))
+    #expect(await waitUntil { endedRows > rows })
     #expect(memory.entry(Self.cenitKey) == nil)
+  }
+
+  @Test(
+    "a final strong settle held behind the memory, then the end, still records its weak refusal: the next paste's repeat bypasses the judge (#4930 phase 6)"
+  )
+  func finalSettleThenEndBehindHeldMemory() async throws {
+    judge.answer = { _ in false }
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1)
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .weak))
+    #expect(await waitForEvents(telemetry, count: 1))
+    #expect(memory.entry(Self.cenitKey) == nil, "a weak refusal waits for a strong settle")
+
+    let hold = WorkerHold()
+    memory.afterCommitForTesting = { hold.park() }
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    observer.fire(.ended(.focusChanged))
+    try await BoundedWait.until(hold.reached)
+    #expect(!watcher.isWatching, "the end closed ingress")
+    #expect(telemetry.events.count == 1, "the ended row waits behind the held settle")
+
+    // The next paste, with the memory still held: its settle queues behind the first.
+    await watchedPaste(watcher, starts: 2)
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    hold.open()
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(judge.requests.count == 1, "the refusal was remembered, so the repeat skipped the judge")
+    #expect(telemetry.events.contains(.added(.newWord, .repeat)))
+    #expect(memory.entry(Self.cenitKey)?.judgeRefusals == 1)
   }
 
   @Test("a repeated lowercase rewrite is never learned by repeat: it is judged again as today")
@@ -1312,8 +1350,10 @@ struct ObservedCorrectionWatcherTests {
     let first = makeWatcher()
     await watchedPaste(first, starts: 1, pasted: "I got the file")
     observer.fire(.settled(region: "I received the file", evidence: .strong))
-    #expect(await waitForEvents(telemetry, count: 1))
-    #expect(memory.isRepeat(CorrectionPairKey.make(original: "got", corrected: "received")))
+    #expect(
+      await waitUntil {
+        memory.isRepeat(CorrectionPairKey.make(original: "got", corrected: "received"))
+      })
     observer.fire(.ended(.focusChanged))
     #expect(await waitUntil { !first.isWatching })
 
@@ -1328,7 +1368,7 @@ struct ObservedCorrectionWatcherTests {
     "a repeat on weak evidence is held with no judge call and saved by the next strong settle as via=repeat"
   )
   func weakRepeatIsHeldThenSaved() async {
-    memory.recordJudgeRefusal(Self.cenitKey)
+    await memory.recordJudgeRefusal(Self.cenitKey)
     let watcher = makeWatcher()
     await watchedPaste(watcher, starts: 1)
     observer.fire(.settled(region: "Ask CENIT today", evidence: .weak))
@@ -1344,24 +1384,25 @@ struct ObservedCorrectionWatcherTests {
     "at release a held repeat is rechecked: retyped in lowercase it is not saved, and a pair blocked meanwhile is dropped and counted"
   )
   func heldRepeatRechecksAtRelease() async {
-    memory.recordJudgeRefusal(Self.cenitKey)
+    await memory.recordJudgeRefusal(Self.cenitKey)
     let casing = makeWatcher()
     await watchedPaste(casing, starts: 1)
     observer.fire(.settled(region: "Ask CENIT today", evidence: .weak))
     await Task.yield()
     observer.fire(.changed(region: "Ask cenit today"))
     observer.fire(.settled(region: "Ask cenit today", evidence: .strong))
-    for _ in 0..<5 { await Task.yield() }
-    #expect(presenter.offers.isEmpty && library.saves.isEmpty && judge.requests.isEmpty)
+    let rows = endedRows
     observer.fire(.ended(.focusChanged))
+    #expect(await waitUntil { endedRows > rows })
+    #expect(presenter.offers.isEmpty && library.saves.isEmpty && judge.requests.isEmpty)
     #expect(await waitUntil { !casing.isWatching })
 
     let blocked = makeWatcher()
     await watchedPaste(blocked, starts: 2, takeID: "TAKE-B")
     observer.fire(.settled(region: "Ask CENIT today", evidence: .weak))
     await Task.yield()
-    memory.recordUndo(Self.cenitKey)
-    memory.recordUndo(Self.cenitKey)
+    await memory.recordUndo(Self.cenitKey)
+    await memory.recordUndo(Self.cenitKey)
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
     #expect(await waitUntil { telemetry.events.contains(.blockedSeen("TAKE-B")) })
     #expect(presenter.offers.isEmpty && library.saves.isEmpty)
@@ -1377,13 +1418,14 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask senate today.", evidence: .strong))
     observer.fire(.settled(region: "Ask senate, today.", evidence: .strong))
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
-    for _ in 0..<5 { await Task.yield() }
-    #expect(judge.requests.isEmpty && presenter.offers.isEmpty, "not a repeat: not judged")
     observer.fire(.ended(.focusChanged))
     #expect(await waitUntil { !ordinary.isWatching })
-    #expect(telemetry.events.last == .observationEnded(.focusChanged, 2, .native))
+    // The row follows all three settles, so they were handled when it is out.
+    #expect(
+      await waitUntil { telemetry.events.last == .observationEnded(.focusChanged, 2, .native) })
+    #expect(judge.requests.isEmpty && presenter.offers.isEmpty, "not a repeat: not judged")
 
-    memory.recordJudgeRefusal(Self.cenitKey)
+    await memory.recordJudgeRefusal(Self.cenitKey)
     let repeated = makeWatcher()
     await watchedPaste(repeated, starts: 2)
     observer.fire(.settled(region: "Ask senate today.", evidence: .strong))
@@ -1395,7 +1437,7 @@ struct ObservedCorrectionWatcherTests {
 
   @Test("a repeat arriving after both judge calls were spent is still learned")
   func repeatAfterTwoJudgeCalls() async {
-    memory.recordJudgeRefusal(Self.cenitKey)
+    await memory.recordJudgeRefusal(Self.cenitKey)
     judge.answer = { _ in false }
     let watcher = makeWatcher()
     await watchedPaste(watcher, starts: 1, pasted: "Ask sarah about the invoice and senate")
@@ -1414,15 +1456,17 @@ struct ObservedCorrectionWatcherTests {
     "a blocked pair is filtered out and counted once per paste with its take, never judged"
   )
   func blockedPairCountedOncePerPaste() async {
-    memory.recordUndo(Self.cenitKey)
-    memory.recordUndo(Self.cenitKey)
+    await memory.recordUndo(Self.cenitKey)
+    await memory.recordUndo(Self.cenitKey)
     let watcher = makeWatcher()
     await watchedPaste(watcher, starts: 1, takeID: "TAKE-1")
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
     // A second, different snapshot holding the same pair (an extra space).
     observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
     #expect(await waitUntil { telemetry.events.contains(.blockedSeen("TAKE-1")) })
-    for _ in 0..<5 { await Task.yield() }
+    let rows = endedRows
+    observer.fire(.ended(.focusChanged))
+    #expect(await waitUntil { endedRows > rows })
     #expect(telemetry.events.filter { $0 == .blockedSeen("TAKE-1") }.count == 1)
     #expect(judge.requests.isEmpty && presenter.offers.isEmpty)
   }
@@ -1437,8 +1481,8 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
     #expect(await waitUntil { judge.requests.count == 1 })
     observer.fire(.ended(.focusChanged))
-    memory.recordUndo(Self.cenitKey)
-    memory.recordUndo(Self.cenitKey)
+    await memory.recordUndo(Self.cenitKey)
+    await memory.recordUndo(Self.cenitKey)
     judge.release()
     #expect(await waitUntil { telemetry.events.contains(.blockedSeen("TAKE-L")) })
     #expect(presenter.offers.isEmpty && library.saves.isEmpty)

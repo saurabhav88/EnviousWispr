@@ -31,6 +31,8 @@ import Foundation
   @MainActor package final class Receipt<Value: Sendable> {
     private var value: Value?
     private var waiters: [UnsafeContinuation<Value, Never>] = []
+    private var observers: [Int: @MainActor (Value) -> Void] = [:]
+    private var lastObserver = 0
 
     package init() {}
 
@@ -39,6 +41,24 @@ import Foundation
       let ready = waiters
       waiters = []
       for waiter in ready { waiter.resume(returning: result) }
+      let seen = observers.sorted { $0.key < $1.key }
+      observers = [:]
+      for (_, observer) in seen { observer(result) }
+    }
+
+    /// Calls `observer` once with the result: at once when it exists, otherwise when the
+    /// command completes. Unlike `result()` the returned cancel detaches it, so a deadline can
+    /// stop watching without leaving anything parked on the command.
+    @discardableResult
+    package func observe(_ observer: @escaping @MainActor (Value) -> Void) -> @MainActor () -> Void {
+      if let value {
+        observer(value)
+        return {}
+      }
+      lastObserver += 1
+      let id = lastObserver
+      observers[id] = observer
+      return { [weak self] in self?.observers[id] = nil }
     }
 
     package func result() async -> Value {

@@ -205,7 +205,7 @@ import Testing
     let f = try await fixture(seed: [learned])
     let key = CorrectionPairKey.make(original: "kumala", corrected: "Kwmala")
     // One earlier no: the delete's no is the second, which blocks the pair.
-    f.words.learnMemory.recordUndo(key)
+    await f.words.learnMemory.recordUndo(key)
     #expect(f.words.learnMemory.isBlocked(key) == false)
     let gate = WorkerGate()
     f.manager.fileWorkWillStartForTesting = gate.hook

@@ -265,7 +265,9 @@ final class LearnedCorrectionCoordinator {
   /// only; the save is identical). Returns after the write is proven (or
   /// refused) and the pill offered. `stillWanted` runs first inside the
   /// command, so a learn that waited behind an earlier command is dropped when
-  /// its caller no longer wants it (#4086).
+  /// its caller no longer wants it (#4086). The learn also waits for a fresh, verified read of
+  /// the learning memory (#4930 phase 6) and asks `stillWanted` again after it: a memory that
+  /// could not be verified, or a Quit that released the wait, never authorizes a learn.
   @discardableResult
   func learn(
     original: String, corrected: String, expectedTarget: LearnTargetState,
@@ -274,6 +276,12 @@ final class LearnedCorrectionCoordinator {
     let result = ActionResult<LearnOutcome>(.noLongerWanted)
     await vocabulary.perform { [self] in
       guard stillWanted() else {
+        result.value = .noLongerWanted
+        return
+      }
+      guard await memory.wait(for: memory.admitRefresh()) == true, memory.isVerified,
+        stillWanted()
+      else {
         result.value = .noLongerWanted
         return
       }
@@ -542,12 +550,14 @@ final class LearnedCorrectionCoordinator {
       return .failed
     }
     // #3975: only a proven Undo is the user's "no". The memory key and the
-    // refusal row ride only when the memory write committed.
+    // refusal row ride only when the memory write committed; a wait Quit's deadline
+    // released counts nothing (#4930 phase 6).
     let memoryResult: T.UndoMemory?
-    switch memory.recordUndo(record.pairKey, display: (record.heard, record.fixed)) {
-    case .committed(.watching): memoryResult = .watching
-    case .committed(.blocked): memoryResult = .blocked
-    case .notRemembered: memoryResult = nil
+    let noted = memory.admitUndo(record.pairKey, display: (record.heard, record.fixed))
+    switch await memory.wait(for: noted) {
+    case .committed(.watching)?: memoryResult = .watching
+    case .committed(.blocked)?: memoryResult = .blocked
+    case .notRemembered?, nil: memoryResult = nil
     }
     telemetry.learnUndone(
       kind: record.kind, outcome: .undone, via: record.via, memory: memoryResult)

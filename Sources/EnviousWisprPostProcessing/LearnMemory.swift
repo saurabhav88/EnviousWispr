@@ -24,16 +24,15 @@ import Foundation
 // in one instance can never be resurrected by another. A dropped event only
 // means the app behaves for it exactly as it did before #3975.
 //
-// Reads are fresh: before each answer the memory compares the file's identity,
-// size and modification date with what it last read and reloads only on a
-// change.
-//
-// Two entry points share ONE disk implementation (`LearnMemoryDisk`, #4930
-// phase 6): the synchronous methods (production today) run it on the calling
-// actor; the `admit...` methods run it on a private serial worker, in
-// admission order, and publish a coherent snapshot on the main actor before
-// each receipt completes. A held lock or a slow disk never holds the main
-// actor on the `admit...` path.
+// One ordered path (#4930 phase 6): every disk step (directory preparation,
+// stat, listing, lock, decode, repair, write, verification) runs on a private
+// serial worker, in admission order, through the `admit...` methods. Each is
+// admitted synchronously on the main actor and returns a typed receipt; the
+// command publishes a coherent snapshot and its diagnostics on the main actor
+// before the receipt completes. The reads below answer from that published
+// snapshot only, never from the disk; a caller that needs a fresh one admits a
+// refresh and reads after its receipt. An unverified snapshot (a check that
+// could not confirm the file) never authorizes learning.
 
 /// The result of a mutation that may not be remembered.
 package enum LearnMemoryMutation<Value: Equatable & Sendable>: Equatable, Sendable {
@@ -148,26 +147,37 @@ package final class LearnMemory {
   private var pairs: [String: Entry] = [:]
   /// `StoreFile.fileID` of the last successful read; nil when absent or none.
   private var lastReadFileID: UUID?
-  /// The identity of the file `pairs` was read from; nil means "read again".
-  private var stamp: Probe?
   private var archives: ArchiveStatus = .none
+  /// False until a check could not confirm the file. Nothing is known before the first read, and
+  /// nothing relies on that: every decision that needs the file admits a read first.
   private var isStale = false
+  /// Quit closes admission; a refused command completes at once with its failure answer.
+  private var isAdmissionOpen = true
+  /// Observes the newest accepted command, nil when none is pending (see `observeAcceptedTail`).
+  private var tail: (@MainActor (@escaping @MainActor () -> Void) -> @MainActor () -> Void)?
+  private var lastAdmitted = 0
+  /// Waits a Quit deadline can release (see `wait(for:)`).
+  private var releasers: [Int: @MainActor () -> Void] = [:]
+  private var lastWaiter = 0
+  private var waitsReleased = false
   /// Test seam: runs after a read and before the file is stat-ed again, so a
   /// test can commit from another instance in exactly that window.
-  var afterReadForTesting: (() -> Void)? {
+  package var afterReadForTesting: (() -> Void)? {
     get { disk.afterReadForTesting }
     set { disk.afterReadForTesting = newValue }
   }
   /// Test seam: runs on the worker after a command's local transaction and
   /// before it is verified, so a test can replace the file in that window.
-  var afterCommitForTesting: (() -> Void)? {
+  package var afterCommitForTesting: (() -> Void)? {
     get { disk.afterCommitForTesting }
     set { disk.afterCommitForTesting = newValue }
   }
-  /// Runs after this instance committed a change or tried a Forget, outside
-  /// the lock, so a screen showing the memory (Settings) re-reads it (#3975).
+  /// Runs on the main actor after a command published a changed snapshot or wrote (or tried a
+  /// Forget), so a screen showing the memory (Settings) takes the new summary (#3975). It reads
+  /// `snapshot`, never the disk.
   package var onChange: (() -> Void)?
 
+  /// Touches no disk: the first admitted command prepares the folder on the worker.
   /// - Parameters:
   ///   - lockSyscall: test seam for the companion-file lock; production
   ///     passes the real `flock`.
@@ -180,35 +190,33 @@ package final class LearnMemory {
     self.fileURL = fileURL
     self.disk = LearnMemoryDisk(fileURL: fileURL, now: now, lockSyscall: lockSyscall)
     self.report = report
-    disk.prepare()
   }
 
-  // MARK: Reads
+  // MARK: Reads (published state only, never the disk)
+
+  /// An entry that is not past its lifetime: expired ones answer as a fresh launch would.
+  private func live(_ pairKey: String) -> Entry? {
+    guard let entry = pairs[pairKey] else { return nil }
+    let cutoff = now().addingTimeInterval(-Self.unblockedLifetime)
+    return entry.blocked || entry.lastSeen >= cutoff ? entry : nil
+  }
 
   /// The judge refused this pair on a finished edit, and the user has not
   /// blocked it.
   package func isRepeat(_ pairKey: String) -> Bool {
-    refreshIfChanged()
-    guard let entry = pairs[pairKey] else { return false }
+    guard let entry = live(pairKey) else { return false }
     return entry.judgeRefusals >= 1 && !entry.blocked
   }
 
-  package func isBlocked(_ pairKey: String) -> Bool {
-    refreshIfChanged()
-    return pairs[pairKey]?.blocked ?? false
-  }
+  package func isBlocked(_ pairKey: String) -> Bool { live(pairKey)?.blocked ?? false }
 
-  package var blockedKeys: Set<String> {
-    refreshIfChanged()
-    return Set(pairs.filter { $0.value.blocked }.keys)
-  }
+  package var blockedKeys: Set<String> { Set(pairs.filter { $0.value.blocked }.keys) }
 
   /// Every blocked pair the list can name, newest first (#5006). An entry
   /// with no `display` whose key does not parse is left out, so the list and
   /// its count always agree; Forget all still clears it.
   package var blockedPairs: [BlockedPair] {
-    refreshIfChanged()
-    return pairs.filter(\.value.blocked)
+    pairs.filter(\.value.blocked)
       .sorted { ($0.value.lastSeen, $1.key) > ($1.value.lastSeen, $0.key) }
       .compactMap { key, entry in
         if let shown = entry.display, shown.count == 2 {
@@ -219,26 +227,19 @@ package final class LearnMemory {
       }
   }
 
-  package var blockedCount: Int {
-    refreshIfChanged()
-    return pairs.values.filter(\.blocked).count
-  }
+  package var blockedCount: Int { pairs.values.filter(\.blocked).count }
 
-  /// Something is stored that "Forget learning memory" would delete: entries,
-  /// or a corrupt copy set aside earlier.
-  package var hasStoredMemory: Bool {
-    refreshIfChanged()
-    // A folder that cannot be listed may still hold a copy: show the control.
-    return !pairs.isEmpty || disk.listArchives() != .none
-  }
+  /// Something is stored that "Forget learning memory" would delete, or that is not known
+  /// (see `Snapshot.hasStoredMemory`).
+  package var hasStoredMemory: Bool { snapshot.hasStoredMemory }
 
-  package func entry(_ pairKey: String) -> Entry? {
-    refreshIfChanged()
-    return pairs[pairKey]
-  }
+  package func entry(_ pairKey: String) -> Entry? { live(pairKey) }
 
-  /// The last published state, from memory only: expired entries are left out
-  /// as `refreshIfChanged` leaves them out. Use after an `admit...` receipt.
+  /// False until a check confirmed the file, and after one that could not.
+  package var isVerified: Bool { !isStale }
+
+  /// The last published state, from memory only: expired entries are left out as they would
+  /// be after a fresh launch.
   package var snapshot: Snapshot {
     let cutoff = disk.now().addingTimeInterval(-Self.unblockedLifetime)
     return Snapshot(
@@ -246,93 +247,68 @@ package final class LearnMemory {
       fileID: lastReadFileID, archives: archives, isVerified: !isStale)
   }
 
-  // MARK: Mutations
-
-  /// The judge refused this pair on a finished (strong) edit.
-  @discardableResult
-  package func recordJudgeRefusal(_ pairKey: String) -> LearnMemoryMutation<Bool> {
-    run(Self.judgeRefusal(pairKey, at: now()))
-  }
-
-  /// One user "no" for this pair (Undo, deleting the learned word, removing
-  /// the learned sound-alike). The second blocks it. `display` is how the
-  /// pair was written (#5006): kept for the Blocked words list, latest wins;
-  /// an already blocked pair writes only when its spelling changed.
-  @discardableResult
-  package func recordUndo(
-    _ pairKey: String, display: (heard: String, fixed: String)? = nil
-  ) -> LearnMemoryMutation<LearnUserNoResult> {
-    run(Self.undo(pairKey, display: display, at: now()))
-  }
-
-  /// Removes one blocked pair (#5006): the whole entry goes, so the next "no"
-  /// for it counts as the first, as after Forget all. Nil, with nothing
-  /// written, when the pair is gone or no longer blocked.
-  @discardableResult
-  package func removeBlocked(_ pairKey: String) -> LearnMemoryMutation<UnblockToken?> {
-    run(Self.removal(pairKey))
-  }
-
-  /// Undo of `removeBlocked` (#5006): puts the removed entry back only into
-  /// the same memory (no Forget all, reset or older-app rewrite since; see
-  /// `StoreFile.fileID`) and only while the pair is absent. Never recovers or
-  /// sets aside an unreadable file. False, with nothing written, otherwise.
-  @discardableResult
-  package func restoreBlocked(_ token: UnblockToken) -> LearnMemoryMutation<Bool> {
-    run(Self.restoration(token))
-  }
-
-  /// Deletes the memory file and every corrupt copy. True only when the file
-  /// and every copy are proven gone; any failure leaves the state to be read
-  /// again.
-  @discardableResult
-  package func forgetAll() -> Bool {
-    // A failed Forget may still have deleted some files: re-read either way.
-    publish(disk.forget())
+  /// Whether Undo of this Remove may still be offered: the current verified publication is the
+  /// memory the pair was removed from, and the pair is absent from it.
+  package func isRestorable(_ token: UnblockToken) -> Bool {
+    isVerified && lastReadFileID == token.fileID && pairs[token.key] == nil
   }
 
   // MARK: Ordered commands (#4930 phase 6)
 
   // Each is admitted on the main actor before the caller suspends and returns
-  // its receipt at once. The command runs the same disk implementation on the
-  // worker, in admission order, verifies the result there, publishes the
-  // snapshot and diagnostics on the main actor, then completes its receipt. A
-  // receipt reports what ITS command did; the reconciled state is `snapshot`.
+  // its receipt at once. The command runs the disk implementation on the worker, in
+  // admission order, verifies the result there, publishes the snapshot and diagnostics on
+  // the main actor, then completes its receipt. A receipt reports what ITS command did; the
+  // reconciled state is `snapshot`. After Quit closed admission each answers at once, as an
+  // event that was not remembered.
 
+  /// The judge refused this pair on a finished (strong) edit.
   package func admitJudgeRefusal(_ pairKey: String) -> SerialCommandDrain.Receipt<
     LearnMemoryMutation<Bool>
   > {
     admit(Self.judgeRefusal(pairKey, at: now()))
   }
 
+  /// One user "no" for this pair (Undo, deleting the learned word, removing
+  /// the learned sound-alike). The second blocks it. `display` is how the
+  /// pair was written (#5006): kept for the Blocked words list, latest wins;
+  /// an already blocked pair writes only when its spelling changed.
   package func admitUndo(
     _ pairKey: String, display: (heard: String, fixed: String)? = nil
   ) -> SerialCommandDrain.Receipt<LearnMemoryMutation<LearnUserNoResult>> {
     admit(Self.undo(pairKey, display: display, at: now()))
   }
 
+  /// Removes one blocked pair (#5006): the whole entry goes, so the next "no"
+  /// for it counts as the first, as after Forget all. Nil, with nothing
+  /// written, when the pair is gone or no longer blocked.
   package func admitRemoveBlocked(_ pairKey: String) -> SerialCommandDrain.Receipt<
     LearnMemoryMutation<UnblockToken?>
   > {
     admit(Self.removal(pairKey))
   }
 
+  /// Undo of `admitRemoveBlocked` (#5006): puts the removed entry back only into
+  /// the same memory (no Forget all, reset or older-app rewrite since; see
+  /// `StoreFile.fileID`) and only while the pair is absent. Never recovers or
+  /// sets aside an unreadable file. False, with nothing written, otherwise.
   package func admitRestoreBlocked(_ token: UnblockToken) -> SerialCommandDrain.Receipt<
     LearnMemoryMutation<Bool>
   > {
     admit(Self.restoration(token))
   }
 
-  /// True only when the file and every copy are proven gone; afterwards the
-  /// snapshot holds whatever actually survived, including an unknown archive status.
+  /// Deletes the memory file and every corrupt copy. True only when the file and every copy
+  /// are proven gone; afterwards the snapshot holds whatever actually survived, including an
+  /// unknown archive status.
   package func admitForgetAll() -> SerialCommandDrain.Receipt<Bool> {
-    admitWork { $0.reconciled($0.forget()) }
+    admitWork(refused: false) { $0.reconciled($0.forget()) }
   }
 
   /// A fresh, verified read (and the repair of an unreadable file, under the
   /// lock) in queue order. True when the file was confirmed.
   package func admitRefresh() -> SerialCommandDrain.Receipt<Bool> {
-    admitWork { disk in
+    admitWork(refused: false) { disk in
       disk.afterCommitForTesting?()
       let observation = disk.freshObservation()
       return Executed(outcome: observation.probe != .indeterminate, effect: .adopt(observation))
@@ -343,21 +319,90 @@ package final class LearnMemory {
     LearnMemoryMutation<T>
   > {
     // Restore never sets an unreadable file aside, so neither does its reconciliation.
-    admitWork { $0.reconciled($0.transact(recipe), repairing: recipe.unreadableAnswer == nil) }
+    admitWork(refused: .notRemembered) {
+      $0.reconciled($0.transact(recipe), repairing: recipe.unreadableAnswer == nil)
+    }
   }
 
   private func admitWork<Outcome: Sendable>(
-    _ work: @escaping @Sendable (LearnMemoryDisk) -> Executed<Outcome>
+    refused: Outcome, _ work: @escaping @Sendable (LearnMemoryDisk) -> Executed<Outcome>
   ) -> SerialCommandDrain.Receipt<Outcome> {
+    guard isAdmissionOpen else {
+      let receipt = SerialCommandDrain.Receipt<Outcome>()
+      receipt.complete(refused)
+      return receipt
+    }
     let disk = disk
     let queue = worker
-    return commands.enqueue { [self] in
+    let receipt = commands.enqueue { [self] in
       let executed = await withUnsafeContinuation {
         (continuation: UnsafeContinuation<Executed<Outcome>, Never>) in
-        queue.async { continuation.resume(returning: work(disk)) }
+        queue.async {
+          disk.prepareOnce()
+          continuation.resume(returning: work(disk))
+        }
       }
       return publish(executed)
     }
+    lastAdmitted &+= 1
+    let serial = lastAdmitted
+    tail = { handler in receipt.observe { _ in handler() } }
+    receipt.observe { [self] _ in if lastAdmitted == serial { tail = nil } }
+    return receipt
+  }
+
+  // MARK: Quit (#4930 phase 6)
+
+  /// Refuses every command admitted from now on. Accepted ones still run.
+  package func closeAdmission() { isAdmissionOpen = false }
+
+  /// Admission and waits are normal again (a denied Quit).
+  package func reopenAdmission() {
+    isAdmissionOpen = true
+    waitsReleased = false
+  }
+
+  /// Calls `finished` once when the newest command accepted NOW has completed (a command
+  /// admitted later is not waited for; the queue is ordered, so that finishes every earlier
+  /// one). Returns a cancel, or nil when nothing is pending.
+  package func observeAcceptedTail(_ finished: @escaping @MainActor () -> Void)
+    -> (@MainActor () -> Void)?
+  {
+    tail?(finished)
+  }
+
+  /// A wait on `receipt` that Quit's deadline can end: nil when it was released (or released
+  /// already), otherwise the receipt's answer. The command itself is untouched and may finish
+  /// independently.
+  package func wait<Value: Sendable>(for receipt: SerialCommandDrain.Receipt<Value>) async
+    -> Value?
+  {
+    guard !waitsReleased else { return nil }
+    return await withUnsafeContinuation { (continuation: UnsafeContinuation<Value?, Never>) in
+      lastWaiter += 1
+      let id = lastWaiter
+      var resumed = false
+      let cancel = receipt.observe { [self] answer in
+        guard !resumed else { return }
+        resumed = true
+        releasers[id] = nil
+        continuation.resume(returning: answer)
+      }
+      guard !resumed else { return }
+      releasers[id] = { [self] in
+        guard !resumed else { return }
+        resumed = true
+        releasers[id] = nil
+        cancel()
+        continuation.resume(returning: nil)
+      }
+    }
+  }
+
+  /// Ends every wait made through `wait(for:)`, now and until `reopenAdmission`.
+  package func releaseWaiters() {
+    waitsReleased = true
+    for release in releasers.values { release() }
   }
 
   // MARK: Recipes
@@ -425,56 +470,41 @@ package final class LearnMemory {
 
   // MARK: Publication
 
-  private func run<T: Equatable & Sendable>(_ recipe: Recipe<T>) -> LearnMemoryMutation<T> {
-    publish(disk.transact(recipe))
-  }
-
   /// Takes what the disk work found into memory and reports its diagnostics;
-  /// `onChange` fires only after a write landed (or a Forget was tried).
+  /// `onChange` fires after a write landed (or a Forget was tried) or the published state changed.
   @discardableResult
   private func publish<Outcome: Sendable>(_ executed: Executed<Outcome>) -> Outcome {
+    var changed = false
     switch executed.effect {
     case .none: break
-    case .adopt(let observation): adopt(observation)
-    case .invalidate: stamp = nil
+    case .adopt(let observation): changed = adopt(observation)
+    case .invalidate:
+      changed = !isStale
+      isStale = true
     }
     executed.diagnostics.forEach(report)
-    if executed.wrote { onChange?() }
+    if executed.wrote || changed { onChange?() }
     return executed.outcome
   }
 
   /// A stale observation keeps the last verified pairs and marks them stale;
   /// only a confirmed observation (a file, or confirmed absence) replaces them.
-  private func adopt(_ observation: Observation) {
+  /// Returns whether the published state changed.
+  private func adopt(_ observation: Observation) -> Bool {
+    let (oldPairs, oldID, oldArchives, oldStale) = (pairs, lastReadFileID, archives, isStale)
     archives = observation.archives
     observation.diagnostics.forEach(report)
-    guard observation.probe != .indeterminate else {
+    if observation.probe == .indeterminate {
       isStale = true
-      stamp = nil
-      return
+    } else {
+      isStale = false
+      pairs = observation.pairs
+      lastReadFileID = observation.fileID
     }
-    isStale = false
-    pairs = observation.pairs
-    lastReadFileID = observation.fileID
-    stamp = observation.probe
+    return oldPairs != pairs || oldID != lastReadFileID || oldArchives != archives
+      || oldStale != isStale
   }
 
-  // MARK: Loading
-
-  /// Reloads when the file changed (see `LearnMemoryDisk.observe`).
-  private func refreshIfChanged() {
-    // An unchanged file is not re-read, so an entry that aged past its
-    // lifetime since the last read is dropped here: every read answers as a
-    // fresh launch would.
-    let cutoff = now().addingTimeInterval(-Self.unblockedLifetime)
-    if pairs.values.contains(where: { !$0.blocked && $0.lastSeen < cutoff }) {
-      pairs = pairs.filter { $0.value.blocked || $0.value.lastSeen >= cutoff }
-    }
-    if let observation = disk.observe(since: stamp) { adopt(observation) }
-  }
-
-  /// Throws when the folder cannot be listed: "could not look" is never "none".
-  package func corruptedCopies() throws -> [URL] { try disk.corruptedCopies() }
 
   // MARK: Format
 
@@ -566,10 +596,9 @@ fileprivate struct Executed<Outcome: Sendable>: Sendable {
   var diagnostics: [LearnMemoryDiagnostic] = []
 }
 
-/// Every filesystem step of the learning memory, with no state of its own, so the
-/// synchronous entry points (calling actor) and the ordered commands (worker)
-/// run the same code. Unchecked Sendable: the clock and lock seams are pure,
-/// and the test seams are set only before a command is admitted.
+/// Every filesystem step of the learning memory, run by the ordered commands on the worker.
+/// Unchecked Sendable: the clock and lock seams are pure, `prepared` is touched only on the
+/// worker, and the test seams are set only before a command is admitted.
 fileprivate final class LearnMemoryDisk: @unchecked Sendable {
   let fileURL: URL
   let now: () -> Date
@@ -583,7 +612,11 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
     self.lockSyscall = lockSyscall
   }
 
-  func prepare() {
+  /// Worker only: the folder is prepared and the file tightened before the first command.
+  private var prepared = false
+  func prepareOnce() {
+    guard !prepared else { return }
+    prepared = true
     DurableJSONFile.prepareDirectory(at: fileURL.deletingLastPathComponent())
     DurableJSONFile.tightenFileIfPresent(at: fileURL)
   }

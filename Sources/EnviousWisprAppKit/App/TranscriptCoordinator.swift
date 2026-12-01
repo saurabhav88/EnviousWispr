@@ -2990,6 +2990,13 @@ enum HistoryListItem: Identifiable, Sendable {
 /// It never waits for other History work beyond the commit's own place in History's order, and
 /// never for `untilIdle`. The commit's finish is observed through a callback that the deadline
 /// cancels, so nothing stays parked on the commit afterwards.
+///
+/// #4930 phase 6 adds the learning memory as a second participant of the same wait. The first
+/// request also closes the dictionary and the memory (reopened on denial) and selects the
+/// memory's accepted tail beside the History commit. Both are observed at once against the one
+/// absolute deadline. At the deadline both observers are detached and `expire` releases the
+/// dictionary actions already waiting on the memory; the accepted writes may finish on their
+/// own. A memory that is slow or failed adds no veto: only the dictionary's own reply can say no.
 @MainActor
 final class LiveCommitQuitWait {
   typealias Reply = @MainActor (Bool) -> Void
@@ -3014,6 +3021,12 @@ final class LiveCommitQuitWait {
     var continuation: UnsafeContinuation<Void, Never>?
     var timer: Task<Void, Never>?
     var fired = false
+    /// Participants still unfinished; the wait ends when the last one finishes.
+    var remaining = 0
+    func finishOne() {
+      remaining -= 1
+      if remaining <= 0 { fire() }
+    }
     func fire() {
       fired = true
       timer?.cancel()
@@ -3029,13 +3042,17 @@ final class LiveCommitQuitWait {
   }
 
   /// Returns true when Quit may proceed now. Otherwise false, and `reply` is called once.
-  /// `observeFinish` is `TranscriptCoordinator.observeLiveCommitFinish`; `forward` is the
-  /// existing quit owner's `requestQuit`. `reopenAdmission` runs when a request that closed new
-  /// takes ends in a denial.
+  /// `observeFinish` is `TranscriptCoordinator.observeLiveCommitFinish` and `observeMemory`
+  /// `LearnMemory.observeAcceptedTail`; each returns nil when nothing is pending. `forward` is
+  /// the existing quit owner's `requestQuit`. `closeAdmission` closes dictation, the dictionary
+  /// and the memory; `reopenAdmission` runs when a request that closed them ends in a denial.
+  /// `expire` runs at the deadline only, to release waits on the memory.
   func request(
     observeFinish: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
+    observeMemory: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
     closeAdmission: @MainActor () -> Void,
     reopenAdmission: @escaping @MainActor () -> Void,
+    expire: @escaping @MainActor () -> Void,
     forward: @escaping @MainActor (@escaping Reply) -> Bool,
     reply: @escaping Reply
   ) -> Bool {
@@ -3053,8 +3070,20 @@ final class LiveCommitQuitWait {
     state.closedAdmission = true
     closeAdmission()
     let wait = OneShot()
-    guard let cancel = observeFinish({ wait.fire() }) else {
-      // No commit in flight: ask the dictionary now, but keep owning this request until it
+    var cancels: [@MainActor () -> Void] = []
+    // Both participants are selected now, in this turn, before anything can be admitted after.
+    func select(_ observe: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?) {
+      wait.remaining += 1
+      if let cancel = observe({ wait.finishOne() }) {
+        cancels.append(cancel)
+      } else {
+        wait.remaining -= 1
+      }
+    }
+    select(observeFinish)
+    select(observeMemory)
+    guard !cancels.isEmpty else {
+      // Nothing in flight: ask the dictionary now, but keep owning this request until it
       // replies, so a repeated Quit joins it instead of starting a wait nobody answers.
       if forward(answer) {
         pending = false
@@ -3068,7 +3097,8 @@ final class LiveCommitQuitWait {
     wait.timer = Task { @MainActor [sleep] in
       try? await sleep(deadlineAt)
       guard !Task.isCancelled else { return }
-      cancel()
+      for cancel in cancels { cancel() }
+      expire()
       wait.fire()
     }
     Task { @MainActor [self] in

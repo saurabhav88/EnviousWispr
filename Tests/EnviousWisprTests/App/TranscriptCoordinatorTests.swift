@@ -4,6 +4,7 @@ import os
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprPostProcessing
 @testable import EnviousWisprStorage
 import EnviousWisprAppKitTestSupport
 
@@ -262,9 +263,11 @@ struct TranscriptCoordinatorTests {
       let replied = BoundedWait.Signal()
       let forwarded = BoundedWait.Signal()
       var replies: [Bool] = []
-      var closed = 0, reopened = 0, forwards = 0
+      var closed = 0, reopened = 0, forwards = 0, expired = 0
       var dictionaryDenies = false
       var deniedReply: LiveCommitQuitWait.Reply?
+      /// The real dictionary as the quit owner (#4930 phase 6); nil keeps `dictionaryDenies`.
+      var dictionary: CustomWordsCoordinator?
 
       init() {
         let (stream, ends) = AsyncStream.makeStream(of: Void.self)
@@ -272,14 +275,29 @@ struct TranscriptCoordinatorTests {
         wait = LiveCommitQuitWait(sleep: { _ in for await _ in stream { break } })
       }
 
-      func ask(_ coordinator: TranscriptCoordinator) -> Bool {
+      /// `memory` is the learning memory taking part in the wait (#4930 phase 6).
+      func ask(_ coordinator: TranscriptCoordinator, memory: LearnMemory? = nil) -> Bool {
         wait.request(
           observeFinish: { coordinator.observeLiveCommitFinish($0) },
-          closeAdmission: { [self] in closed += 1 },
-          reopenAdmission: { [self] in reopened += 1 },
+          observeMemory: { memory?.observeAcceptedTail($0) },
+          closeAdmission: { [self] in
+            closed += 1
+            memory?.closeAdmission()
+            dictionary?.closeForQuit()
+          },
+          reopenAdmission: { [self] in
+            reopened += 1
+            memory?.reopenAdmission()
+            dictionary?.reopenAfterDeniedQuit()
+          },
+          expire: { [self] in
+            expired += 1
+            memory?.releaseWaiters()
+          },
           forward: { [self] reply in
             forwards += 1
             forwarded.fire()
+            if let dictionary { return dictionary.requestQuit(reply: reply) }
             guard dictionaryDenies else { return true }
             deniedReply = reply
             return false
@@ -407,6 +425,62 @@ struct TranscriptCoordinatorTests {
       rig.dictionaryDenies = false
       #expect(rig.ask(coordinator) == true, "no live commit now: the dictionary's answer stands")
       #expect(rig.closed == 2, "every pending Quit refuses new takes")
+    }
+
+    @Test(
+      "Quit with History and the memory held: the one deadline releases a dictionary action waiting on the memory, the dictionary's veto stands, one reply, everything reopens (#4930 phase 6)"
+    )
+    func quitDeadlineReleasesDictionaryWaitOnMemory() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let wordsURL = dir.appendingPathComponent("custom-words.json")
+      let words = CustomWordsCoordinator(manager: CustomWordsManager(fileURL: wordsURL))
+      let learned = CustomWord(canonical: "Kwmala", aliases: ["kumala"], learnedAliases: ["kumala"])
+      #expect(await words.add(learned) == nil)
+      let memory = words.learnMemory
+      let (commit, releaseCommit) = try await Self.heldCommit(coordinator)
+      let hold = WorkerHold()
+      memory.afterCommitForTesting = { hold.park() }
+
+      // An admitted dictionary action: its delete is saved and it now waits on the held memory.
+      let delete = Task { await words.deleteByUser(shownAs: learned) }
+      try await BoundedWait.until(hold.reached)
+      #expect(await waitUntil { !words.customWords.contains { $0.id == learned.id } })
+      // Another app copy holds the dictionary, so an admitted add fails once it runs.
+      let lockPath = wordsURL.appendingPathExtension("lock").path
+      let fd = open(lockPath, O_RDWR | O_CREAT, 0o600)
+      try #require(fd >= 0)
+      defer { close(fd) }
+      try #require(flock(fd, LOCK_EX) == 0)
+      let queued = Task { await words.add(CustomWord(canonical: "Zed")) }
+      await Task.yield()  // admitted behind the waiting delete before Quit asks
+
+      let rig = QuitRig()
+      rig.dictionary = words
+      #expect(rig.ask(coordinator, memory: memory) == false)
+      #expect(rig.ask(coordinator, memory: memory) == false, "a repeated Quit joins the first")
+      #expect(rig.closed == 1 && rig.forwards == 0 && rig.replies.isEmpty)
+      #expect(await words.add(CustomWord(canonical: "Late")) == CustomWordsCoordinator.quittingMessage)
+      let refused = await memory.admitJudgeRefusal(CorrectionPairKey.make(original: "a", corrected: "B"))
+        .result()
+      #expect(refused == .notRemembered, "late memory admission is refused")
+
+      rig.deadline.yield()
+      try await BoundedWait.until(rig.replied)
+      #expect(rig.replies == [false] && rig.expired == 1 && rig.forwards == 1)
+      #expect(rig.reopened == 1, "the denial reopened every admission")
+      #expect(coordinator.liveCommitWaiterCountForTesting == 0, "nothing stays parked on History")
+      #expect(await delete.value == nil)
+      #expect(!words.customWords.contains { $0.id == learned.id }, "the completed delete stays saved")
+      #expect(await queued.value != nil, "the admitted add failed and vetoed Quit")
+
+      hold.open()
+      #expect(await memory.admitRefresh().result(), "the memory takes commands again")
+      flock(fd, LOCK_UN)
+      #expect(await words.add(CustomWord(canonical: "Again")) == nil, "the dictionary reopened")
+      releaseCommit()
+      _ = await commit.result()
     }
 
     @Test("a disk read that replaces the take's row voids its refresh")

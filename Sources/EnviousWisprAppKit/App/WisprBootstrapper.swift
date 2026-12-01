@@ -4269,17 +4269,29 @@ package final class WisprBootstrapper {
   }
 
   /// #4930 phase 2: closes new takes and waits (bounded) for the admitted live History commit,
-  /// then runs `afterHistory` (the DEBUG witness and the dictionary's quit).
+  /// then runs `afterHistory` (the DEBUG witness and the dictionary's quit). Phase 6: the same
+  /// first request closes the dictionary and the learning memory, and the wait covers the
+  /// memory's accepted writes too, against the one deadline.
   private func requestQuitAfterHistoryCommit(
     reply: @escaping @MainActor (Bool) -> Void,
     afterHistory: @escaping @MainActor (@escaping @MainActor (Bool) -> Void) -> Bool
   ) -> Bool {
     liveCommitQuitWait.request(
       observeFinish: { [transcriptCoordinator] in transcriptCoordinator.observeLiveCommitFinish($0) },
-      closeAdmission: { [dictationRuntime] in dictationRuntime.closeDictationRequests() },
-      reopenAdmission: { [dictationRuntime] in
-        dictationRuntime.reopenDictationRequestsAfterDeniedQuit()
+      observeMemory: { [customWordsCoordinator] in
+        customWordsCoordinator.learnMemory.observeAcceptedTail($0)
       },
+      closeAdmission: { [dictationRuntime, customWordsCoordinator] in
+        dictationRuntime.closeDictationRequests()
+        customWordsCoordinator.closeForQuit()
+        customWordsCoordinator.learnMemory.closeAdmission()
+      },
+      reopenAdmission: { [dictationRuntime, customWordsCoordinator] in
+        dictationRuntime.reopenDictationRequestsAfterDeniedQuit()
+        customWordsCoordinator.reopenAfterDeniedQuit()
+        customWordsCoordinator.learnMemory.reopenAdmission()
+      },
+      expire: { [customWordsCoordinator] in customWordsCoordinator.learnMemory.releaseWaiters() },
       forward: afterHistory,
       reply: reply)
   }

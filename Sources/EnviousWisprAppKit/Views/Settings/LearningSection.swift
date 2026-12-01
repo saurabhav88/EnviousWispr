@@ -165,7 +165,10 @@ struct LearningSection: View {
       }
     }
     .settingsMapRegistration(.learnFrom)
-    .onAppear { customWords.refreshLearnMemorySummary() }
+    .onAppear {
+      customWords.refreshLearnMemorySummary()
+      customWords.requestLearnMemoryRefresh()
+    }
     .sheet(isPresented: confirmSheetBinding) {
       if let preview = contactsImport.pendingPreview {
         ContactsImportConfirm(

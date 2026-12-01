@@ -1,6 +1,147 @@
 import AppKit
+import EnviousWisprCore
 import EnviousWisprPostProcessing
+import Observation
 import SwiftUI
+
+/// What the Blocked words window asks of the learning memory (#5006, #4930 phase 6):
+/// `CustomWordsCoordinator` in production, a script in tests. Each action is admitted at the click
+/// and answers on its receipt.
+@MainActor
+protocol BlockedWordsActions: AnyObject {
+  var blockedPairs: [LearnMemory.BlockedPair] { get }
+  func unblock(_ pair: LearnMemory.BlockedPair) -> SerialCommandDrain.Receipt<
+    CustomWordsCoordinator.UnblockResult
+  >
+  func undoUnblock(_ token: LearnMemory.UnblockToken) -> SerialCommandDrain.Receipt<
+    CustomWordsCoordinator.UndoUnblockResult
+  >
+  func forgetLearnMemory() -> SerialCommandDrain.Receipt<Bool>
+  func canUndoUnblock(_ token: LearnMemory.UnblockToken) -> Bool
+}
+
+extension CustomWordsCoordinator: BlockedWordsActions {
+  func canUndoUnblock(_ token: LearnMemory.UnblockToken) -> Bool {
+    learnMemory.isRestorable(token)
+  }
+}
+
+/// The window's own state: the one Undo token, the note, and which controls are busy. Every
+/// action admits at the click and its feedback lands only while the window is still the one
+/// that asked (`close`) and, for Remove and Undo, no Forget was clicked since: a late answer can
+/// never offer an Undo that a Forget already made impossible.
+@MainActor @Observable
+final class BlockedWordsModel {
+  private typealias Copy = LearnFromEditsSettingsPresentation
+
+  enum Focus: Equatable {
+    case row(String)
+    case search
+  }
+  struct FocusRequest: Equatable {
+    let target: Focus
+    let serial: Int
+  }
+
+  /// What the latest Remove took away; Undo puts exactly that back.
+  private(set) var undoToken: LearnMemory.UnblockToken?
+  private(set) var undoWord = ""
+  private(set) var note: LocalizedStringResource?
+  private(set) var focusRequest: FocusRequest?
+  /// A Remove or an Undo is waiting for its answer: they share the one token, so one at a time.
+  private(set) var isBusy = false
+  private(set) var isForgetting = false
+
+  @ObservationIgnored weak var store: (any BlockedWordsActions)?
+  @ObservationIgnored private var isOpen = true
+  /// Bumped by every Forget click; Remove and Undo feedback from before it is dropped.
+  @ObservationIgnored private var epoch = 0
+  @ObservationIgnored private var focusSerial = 0
+
+  init(store: (any BlockedWordsActions)? = nil) {
+    self.store = store
+  }
+
+  /// The window is gone: no answer lands on it any more.
+  func close() { isOpen = false }
+
+  func remove(_ pair: LearnMemory.BlockedPair, next: LearnMemory.BlockedPair?) {
+    guard isOpen, !isBusy, let store else { return }
+    isBusy = true
+    let asked = epoch
+    let receipt = store.unblock(pair)
+    Task { @MainActor [weak self] in
+      let result = await receipt.result()
+      guard let self else { return }
+      isBusy = false
+      guard isOpen, epoch == asked else { return }
+      switch result {
+      case .removed(let token):
+        if store.canUndoUnblock(token) {
+          undoToken = token
+          undoWord = pair.fixed
+        } else {
+          undoToken = nil
+        }
+        note = nil
+      case .alreadyGone:
+        note = nil
+      case .notRemembered:
+        note = Copy.removeFailed
+        return
+      }
+      // Focus follows what is listed now, not what was listed at the click.
+      if let next, store.blockedPairs.contains(next) {
+        focus(.row(next.key))
+      } else {
+        focus(.search)
+      }
+    }
+  }
+
+  func undo() {
+    guard isOpen, !isBusy, let token = undoToken, let store else { return }
+    isBusy = true
+    let asked = epoch
+    let receipt = store.undoUnblock(token)
+    Task { @MainActor [weak self] in
+      let result = await receipt.result()
+      guard let self else { return }
+      isBusy = false
+      guard isOpen, epoch == asked else { return }
+      switch result {
+      case .restored:
+        undoToken = nil
+        note = nil
+      case .expired:
+        undoToken = nil
+        note = Copy.undoExpired
+      case .notRemembered:
+        note = Copy.undoFailed
+      }
+    }
+  }
+
+  func forgetAll() {
+    guard isOpen, !isForgetting, let store else { return }
+    epoch += 1
+    isForgetting = true
+    let receipt = store.forgetLearnMemory()
+    Task { @MainActor [weak self] in
+      let deleted = await receipt.result()
+      guard let self else { return }
+      isForgetting = false
+      guard isOpen, deleted else { return }
+      undoToken = nil
+      note = nil
+    }
+  }
+
+  private func focus(_ target: Focus) {
+    focusSerial += 1
+    focusRequest = FocusRequest(target: target, serial: focusSerial)
+  }
+}
 
 /// The Blocked words window (#5006): every fix the user said no to twice, as
 /// heard → fixed, with a local search, Remove (one Undo, for the latest
@@ -15,12 +156,9 @@ struct BlockedWordsSheet: View {
 
   @State private var searchText = ""
   @FocusState private var searchFocused: Bool
-  /// What the latest Remove took away; Undo puts exactly that back. Command-Z
-  /// reaches it only while the search field is not being edited, so typing
+  /// Command-Z reaches Undo only while the search field is not being edited, so typing
   /// keeps its own text undo.
-  @State private var undoToken: LearnMemory.UnblockToken?
-  @State private var undoWord = ""
-  @State private var note: LocalizedStringResource?
+  @State private var model = BlockedWordsModel()
   @State private var confirmingForget = false
   /// Moves keyboard focus to the next Remove after a Remove.
   @FocusState private var focusedRow: String?
@@ -48,12 +186,21 @@ struct BlockedWordsSheet: View {
     .frame(minWidth: 460, minHeight: 420)
     .background(Color.stPageBg)
     .onAppear {
-      customWords.refreshLearnMemorySummary()
+      model.store = customWords
+      customWords.requestLearnMemoryRefresh()
       searchFocused = true
+    }
+    .onDisappear { model.close() }
+    .onChange(of: model.focusRequest) { _, request in
+      switch request?.target {
+      case .row(let key): focusedRow = key
+      case .search: searchFocused = true
+      case nil: break
+      }
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
     { _ in
-      customWords.refreshLearnMemorySummary()
+      customWords.requestLearnMemoryRefresh()
     }
     .onExitCommand {
       if confirmingForget { confirmingForget = false } else { dismiss() }
@@ -125,11 +272,11 @@ struct BlockedWordsSheet: View {
         .font(.stBody)
         .frame(maxWidth: .infinity, alignment: .leading)
         Button {
-          remove(pair, next: next)
+          model.remove(pair, next: next)
         } label: {
           EnviousButtonLabel(Copy.removeTitle)
         }
-        .settingsButton(isEnabled: true)
+        .settingsButton(isEnabled: !model.isBusy)
         .focused($focusedRow, equals: pair.key)
         .accessibilityLabel(Copy.removeAccessibility(heard: pair.heard, fixed: pair.fixed))
       }
@@ -141,19 +288,20 @@ struct BlockedWordsSheet: View {
     HStack(spacing: DesignSpacing.lg) {
       // A failure note sits beside Undo while the token is still valid, so a
       // failed Undo (or a failed later Remove) can still be retried.
-      if let note {
+      if let note = model.note {
         Text(note).font(.stHelper).foregroundStyle(.stTextSecondary)
-      } else if undoToken != nil {
-        Text(Copy.canLearnAgain(undoWord)).font(.stHelper).foregroundStyle(.stTextSecondary)
+      } else if model.undoToken != nil {
+        Text(Copy.canLearnAgain(model.undoWord)).font(.stHelper).foregroundStyle(.stTextSecondary)
       }
-      if undoToken != nil {
+      if model.undoToken != nil {
         Button {
-          undo()
+          model.undo()
         } label: {
           EnviousButtonLabel(Copy.undoTitle)
         }
         .settingsButton(
-          .quiet, isEnabled: true, shortcut: searchFocused ? nil : KeyboardShortcut("z", modifiers: .command))
+          .quiet, isEnabled: !model.isBusy,
+          shortcut: searchFocused ? nil : KeyboardShortcut("z", modifiers: .command))
       }
       if customWords.learnMemoryForgetFailed {
         Text(Copy.forgetFailed).font(.stHelper).foregroundStyle(.stTextSecondary)
@@ -164,7 +312,7 @@ struct BlockedWordsSheet: View {
       } label: {
         EnviousButtonLabel(Copy.forgetAllTitle)
       }
-      .settingsButton(isEnabled: customWords.learnMemoryStored)
+      .settingsButton(isEnabled: customWords.learnMemoryStored && !model.isForgetting)
       Button {
         dismiss()
       } label: {
@@ -189,62 +337,17 @@ struct BlockedWordsSheet: View {
         }
         .settingsButton(.quiet, isEnabled: true)
         Button(role: .destructive) {
-          forgetAll()
+          confirmingForget = false
+          model.forgetAll()
         } label: {
           EnviousButtonLabel(verbatim: Copy.forgetConfirm)
         }
-        .settingsButton(isEnabled: true)
+        .settingsButton(isEnabled: !model.isForgetting)
       }
     }
     .padding(.horizontal, Self.inset)
     .padding(.vertical, DesignSpacing.xl)
     .background(Color.stWarningSoft)
-  }
-
-  // MARK: - Actions
-
-  private func remove(_ pair: LearnMemory.BlockedPair, next: LearnMemory.BlockedPair?) {
-    switch customWords.unblock(pair) {
-    case .removed(let token):
-      undoToken = token
-      undoWord = pair.fixed
-      note = nil
-    case .alreadyGone:
-      note = nil
-    case .notRemembered:
-      note = Copy.removeFailed
-      return
-    }
-    // The list was just refreshed: a neighbour another app copy removed meanwhile is gone.
-    if let next, customWords.blockedPairs.contains(next) {
-      focusedRow = next.key
-    } else {
-      searchFocused = true
-    }
-  }
-
-  private func undo() {
-    guard let token = undoToken else { return }
-    switch customWords.undoUnblock(token) {
-    case .restored:
-      undoToken = nil
-      note = nil
-    case .expired:
-      undoToken = nil
-      note = Copy.undoExpired
-    case .notRemembered:
-      note = Copy.undoFailed
-    }
-  }
-
-  private func forgetAll() {
-    confirmingForget = false
-    customWords.forgetLearnMemory()
-    customWords.refreshLearnMemorySummary()
-    if !customWords.learnMemoryForgetFailed {
-      undoToken = nil
-      note = nil
-    }
   }
 }
 
