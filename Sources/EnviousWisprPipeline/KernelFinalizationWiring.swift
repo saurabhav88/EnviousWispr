@@ -665,7 +665,14 @@ struct KernelFinalizationWiring {
       // after this closure returns; checking here as well stops a take that ended during the
       // wait from running the chain at all.
       let waitingTake = telemetryState.takeID
+      let waitBegan = ContinuousClock.now
       let startup = await snippetStartup.wait()
+      let waitedMs = Int((ContinuousClock.now - waitBegan) / .milliseconds(1))
+      Task {
+        await AppLogger.shared.log(
+          "Snippet readiness: \(startup == .ready ? "ready" : "expired") after \(waitedMs)ms",
+          level: .info, category: "PipelineTiming")
+      }
       guard telemetryState.takeID == waitingTake else { throw CancellationError() }
       // Expired: this take runs without snippet expansion. The next one waits again, or not
       // at all once startup was published.

@@ -63,6 +63,8 @@ final class SnippetsCoordinator {
   @ObservationIgnored private var pendingKeyword: String?
   @ObservationIgnored private var pendingKeywordSerial = 0
   @ObservationIgnored private var startupActions: [@MainActor () -> Void] = []
+  /// #4930 phase 6: when startup was admitted, for the launch-to-published timing line.
+  @ObservationIgnored private let startupBegan = ContinuousClock.now
 
   /// Touches no disk: the first admitted command, startup, prepares the folder on the worker.
   init(
@@ -77,11 +79,23 @@ final class SnippetsCoordinator {
     _ = enqueue(refused: (), finish: { (_: Void) in }) { manager in
       // Startup reads and seeds, then verifies the result like every other publication; what
       // cannot be verified publishes as the empty default list, never an unverified one.
+      Self.uatDelay("EW_FAULT_SNIPPET_STARTUP_DELAY_MS")
       let first = manager.startupReading()
       let observed = manager.verifiedObservation(first: first, blocking: true)
       if case .verified(let reading) = observed { return Ran(outcome: (), reading: .startup(reading)) }
       return Ran(outcome: (), reading: .startup(.indeterminate))
     }
+  }
+
+  /// #4930 Live UAT: with `EW_FAULT_INJECTION=1`, `<key>=<ms>` holds this worker step (capped at
+  /// 10 s) to stage a slow snippet startup or save. Compiled out of Release.
+  private nonisolated static func uatDelay(_ key: String) {
+    #if DEBUG
+      let env = ProcessInfo.processInfo.environment
+      if env["EW_FAULT_INJECTION"] == "1", let ms = env[key].flatMap(UInt32.init), ms > 0 {
+        usleep(min(ms, 10_000) * 1_000)
+      }
+    #endif
   }
 
   var snippets: [Snippet] { vocabulary.snippets }
@@ -128,7 +142,10 @@ final class SnippetsCoordinator {
 
   /// Admits a save of one snippet (add or edit), behind every earlier command.
   func admitSave(_ snippet: Snippet) -> SerialCommandDrain.Receipt<MutationOutcome> {
-    admitMutation { try $0.upsert(snippet) }
+    admitMutation {
+      Self.uatDelay("EW_FAULT_STORE_SAVE_DELAY_MS")
+      return try $0.upsert(snippet)
+    }
   }
 
   func admitDelete(_ snippet: Snippet) -> SerialCommandDrain.Receipt<MutationOutcome> {
@@ -363,6 +380,18 @@ final class SnippetsCoordinator {
       }
       hasPublishedStartup = true
       startup.markReady()
+      let kind: String
+      switch reading {
+      case .vocabulary: kind = "verified"
+      case .unreadable: kind = "unreadable"
+      case .indeterminate: kind = "default"
+      }
+      let publishedMs = Int((ContinuousClock.now - startupBegan) / .milliseconds(1))
+      Task {
+        await AppLogger.shared.log(
+          "Snippet startup published in \(publishedMs)ms (\(kind))", level: .info,
+          category: "PipelineTiming")
+      }
       // Not in this turn: a snapshot reads the Keychain synchronously, and the publication
       // turn completes the startup receipt. It runs as its own main-actor task after it.
       let waiting = startupActions

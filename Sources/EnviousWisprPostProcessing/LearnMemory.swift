@@ -352,6 +352,16 @@ package final class LearnMemory {
         (continuation: UnsafeContinuation<Executed<Outcome>, Never>) in
         queue.async {
           disk.prepareOnce()
+          #if DEBUG
+            // #4930 Live UAT: `EW_FAULT_INJECTION=1 EW_FAULT_STORE_SAVE_DELAY_MS=<ms>` holds this
+            // memory command on the worker (capped at 10 s) to stage a slow save at Quit.
+            let env = ProcessInfo.processInfo.environment
+            if env["EW_FAULT_INJECTION"] == "1",
+              let ms = env["EW_FAULT_STORE_SAVE_DELAY_MS"].flatMap(UInt32.init), ms > 0
+            {
+              usleep(min(ms, 10_000) * 1_000)
+            }
+          #endif
           continuation.resume(returning: work(disk))
         }
       }
