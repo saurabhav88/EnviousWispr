@@ -28,6 +28,9 @@ struct SnippetsView: View {
   @State private var keywordField = ""
   /// The newest keyword submission. Only its receipt may reset the field (#4930 phase 6).
   @State private var keywordAction: UUID?
+  /// The text the app last put in the field (opening, a published keyword, a reset). The
+  /// field is "edited" only when it differs from this.
+  @State private var keywordSetByApp = ""
   /// Held here rather than on the coordinator: an export never changes the store, so a failed
   /// one must not sit in the same slot as a failed save and read as though a snippet was lost.
   @State private var exportMessage: String?
@@ -50,7 +53,7 @@ struct SnippetsView: View {
     }
     .environment(\.settingsPR1Density, true)
     .onAppear {
-      keywordField = coordinator.keyword
+      setKeywordField(coordinator.keyword)
       // Another copy of the app may have changed or broken the file; the ordered refresh
       // updates the list and the banner without reading the disk on the main actor.
       _ = coordinator.admitRefresh()
@@ -63,9 +66,10 @@ struct SnippetsView: View {
     // leaving the untouched field would write the old keyword back.
     .onChange(of: coordinator.keyword) { _, keyword in
       if let shown = Self.fieldUpdate(
-        published: keyword, focused: keywordFocused, submissionPending: keywordAction != nil)
+        published: keyword, focused: keywordFocused, submissionPending: keywordAction != nil,
+        edited: keywordField != keywordSetByApp)
       {
-        keywordField = shown
+        setKeywordField(shown)
       }
     }
     // The page behind an open sheet dims, as in mockup 15 (founder, 2026-10-03).
@@ -94,15 +98,7 @@ struct SnippetsView: View {
   {
     SnippetImportSheet(
       dependencies: .live(
-        existingSnippets: {
-          switch await coordinator.admitRefresh().result() {
-          case .verified(let list): return list.snippets
-          // Unreadable: the review proceeds on the published list and the store's own locked
-          // check refuses the import with the unreadable sentence.
-          case .unreadable(let list): return list.snippets
-          case .notVerified: throw SnippetsCoordinator.RefreshNotVerified()
-          }
-        },
+        existingSnippets: { try await coordinator.admitRefresh().result().snippetsForReview() },
         commit: { plan in
           let receipt = coordinator.admitImport(plan)
           return { await receipt.result() }
@@ -167,7 +163,11 @@ struct SnippetsView: View {
       .frame(width: 200)
       .onSubmit { commitKeyword() }
       .onChange(of: keywordFocused) { _, focused in
-        if !focused { commitKeyword() }
+        // Leaving an untouched field submits nothing: it may still hold a value from before
+        // startup published the saved keyword.
+        if !focused, Self.submitsOnFocusLoss(field: keywordField, setByApp: keywordSetByApp) {
+          commitKeyword()
+        }
       }
   }
 
@@ -210,12 +210,22 @@ struct SnippetsView: View {
     }
   }
 
-  /// What a PUBLISHED keyword does to the field: it replaces the text only when the person is
-  /// not typing and no submission is waiting for its receipt. An older value arriving while a
-  /// newer submission is pending must not overwrite that draft; the newer receipt resets the
-  /// field itself.
-  static func fieldUpdate(published: String, focused: Bool, submissionPending: Bool) -> String? {
-    (focused || submissionPending) ? nil : published
+  /// What a PUBLISHED keyword does to the field: it replaces the text unless a submission is
+  /// waiting for its receipt (an older value must not overwrite that draft; the newer receipt
+  /// resets the field itself) or the person is typing in it (focused and edited). An untouched
+  /// field takes the published keyword even while focused.
+  static func fieldUpdate(
+    published: String, focused: Bool, submissionPending: Bool, edited: Bool
+  ) -> String? {
+    (submissionPending || (focused && edited)) ? nil : published
+  }
+
+  /// Focus loss submits only a field the person changed.
+  static func submitsOnFocusLoss(field: String, setByApp: String) -> Bool { field != setByApp }
+
+  private func setKeywordField(_ text: String) {
+    keywordField = text
+    keywordSetByApp = text
   }
 
   private func commitKeyword() {
@@ -234,7 +244,7 @@ struct SnippetsView: View {
       // Read back the PUBLISHED keyword rather than keeping what was typed: a blank field
       // becomes the default and a refused one stays as it was, so the field must show what
       // was actually saved.
-      keywordField = coordinator.keyword
+      setKeywordField(coordinator.keyword)
     }
   }
 

@@ -22,36 +22,52 @@ extension SnippetsCoordinator {
 }
 
 /// A controlled readiness deadline (#4930 phase 6): a wait's budget ends when `fire()` is
-/// called, never by elapsed time. `reached` signals that a wait has started its timer.
+/// called, never by elapsed time, and a cancelled wait returns. `reached` signals that a wait
+/// has started its timer.
 final class ManualDeadline: @unchecked Sendable {
   let reached = BoundedWait.Signal()
   private let lock = NSLock()
   private var fired = false
-  private var waiters: [CheckedContinuation<Void, Never>] = []
+  private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+  /// The gate's clock never advances: only `fire()` ends a wait, so a slow runner cannot turn
+  /// a ready startup into an expired one.
+  private let instant = ContinuousClock.now
 
   func wait() async {
     reached.fire()
-    await withCheckedContinuation { continuation in
-      let now = lock.withLock { () -> Bool in
-        if fired { return true }
-        waiters.append(continuation)
-        return false
+    let id = UUID()
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { continuation in
+        let ended = lock.withLock { () -> Bool in
+          if fired { return true }
+          waiters[id] = continuation
+          return false
+        }
+        if ended { continuation.resume() } else if Task.isCancelled { release(id) }
       }
-      if now { continuation.resume() }
+    } onCancel: {
+      release(id)
     }
+  }
+
+  private func release(_ id: UUID) {
+    lock.withLock { waiters.removeValue(forKey: id) }?.resume()
   }
 
   func fire() {
     let ready = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
       fired = true
-      defer { waiters = [] }
-      return waiters
+      defer { waiters = [:] }
+      return Array(waiters.values)
     }
     for waiter in ready { waiter.resume() }
   }
 
   /// A gate whose waits end only through this deadline or `markReady()`.
-  @MainActor func gate() -> SnippetStartupGate { SnippetStartupGate(deadline: { _ in await self.wait() }) }
+  @MainActor func gate() -> SnippetStartupGate {
+    let instant = instant
+    return SnippetStartupGate(now: { instant }, deadline: { _ in await self.wait() })
+  }
 }
 
 /// Holds the snippet worker inside its lock seam while armed, and records whether any lock
@@ -235,7 +251,7 @@ struct SnippetsCoordinatorImportTests {
     #expect(handedToReview.snippets.map(\.trigger).contains("after refresh read"))
   }
 
-  @Test("A save completes while another copy holds the lock after the commit; the local result is published")
+  @Test("A save completes while another copy holds the lock after the commit; the last verified list stays, marked stale, until a refresh")
   func saveDoesNotWaitForALockTakenAfterTheCommit() async throws {
     let (coordinator, manager) = await makeCoordinator()
     let lockPath = manager.storageURL.appendingPathExtension("lock").path
@@ -251,15 +267,43 @@ struct SnippetsCoordinatorImportTests {
     ).get()
     flock(fd, LOCK_UN)
     close(fd)
-    #expect(outcome == .saved)
-    #expect(coordinator.snippets.map(\.trigger).contains("mine"))
+    #expect(outcome == .saved, "the receipt reports the local write")
+    #expect(!coordinator.snippets.map(\.trigger).contains("mine"), "not published as current")
+    #expect(coordinator.isPublicationStale)
+    #expect(await coordinator.admitRefresh().result().snippets.map(\.trigger).contains("mine"))
+    #expect(coordinator.isPublicationStale == false, "the refresh reconciled it")
   }
 
   @Test("A published keyword never overwrites the field while a submission is pending")
   func publicationDoesNotOverwriteAPendingKeywordDraft() {
-    #expect(SnippetsView.fieldUpdate(published: "old", focused: false, submissionPending: true) == nil)
-    #expect(SnippetsView.fieldUpdate(published: "old", focused: true, submissionPending: false) == nil)
-    #expect(SnippetsView.fieldUpdate(published: "old", focused: false, submissionPending: false) == "old")
+    typealias View = SnippetsView
+    #expect(View.fieldUpdate(published: "old", focused: false, submissionPending: true, edited: false) == nil)
+    #expect(View.fieldUpdate(published: "old", focused: true, submissionPending: false, edited: true) == nil)
+    #expect(View.fieldUpdate(published: "old", focused: false, submissionPending: false, edited: true) == "old")
+  }
+
+  @Test("An untouched keyword field takes the published keyword while focused, and leaving it submits nothing")
+  func untouchedFocusedFieldFollowsPublicationAndSubmitsNothing() {
+    // Focused while startup was pending, then startup publishes the saved keyword.
+    #expect(SnippetsView.fieldUpdate(published: "saved", focused: true, submissionPending: false, edited: false) == "saved")
+    #expect(SnippetsView.submitsOnFocusLoss(field: "", setByApp: "") == false)
+    #expect(SnippetsView.submitsOnFocusLoss(field: "saved", setByApp: "saved") == false)
+    #expect(SnippetsView.submitsOnFocusLoss(field: "typed", setByApp: "saved"))
+  }
+
+  @Test("Import Review compares only against a verified list; unreadable fails with the existing sentence")
+  func reviewNeedsAVerifiedList() throws {
+    let list = SnippetVocabulary(snippets: [Snippet(trigger: "a", expansion: "b")], keyword: "k", generation: 1)
+    #expect(try SnippetsCoordinator.RefreshResult.verified(list).snippetsForReview().count == 1)
+    #expect(throws: SnippetsCoordinator.RefreshNotVerified.self) {
+      try SnippetsCoordinator.RefreshResult.notVerified(list).snippetsForReview()
+    }
+    do {
+      _ = try SnippetsCoordinator.RefreshResult.unreadable(list).snippetsForReview()
+      Issue.record("an unreadable store produced a review list")
+    } catch {
+      #expect(error.localizedDescription == SnippetsCoordinator.message(for: SnippetStoreError.existingFileUnreadable))
+    }
   }
 
   @Test("The last keyword submission wins over a pending one; a refused one reports")

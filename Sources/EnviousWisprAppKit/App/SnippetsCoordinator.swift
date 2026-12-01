@@ -33,6 +33,10 @@ final class SnippetsCoordinator {
   /// act on by adding snippets over the top of ones that still exist.
   private(set) var storeUnreadable = false
 
+  /// True after a write that could not be verified left the last verified list published. The
+  /// next verified publication or refresh clears it.
+  private(set) var isPublicationStale = false
+
   /// Called after every successful change, with the new vocabulary.
   ///
   /// A closure rather than a propagator with weak boxes: snippets have exactly ONE live
@@ -113,6 +117,8 @@ final class SnippetsCoordinator {
     /// The file exists and cannot be read.
     case unreadable
     case startup(SnippetsManager.StoreReading)
+    /// A write could not be verified: keep the last verified publication, marked stale.
+    case stale
   }
 
   private struct Ran<Raw: Sendable>: Sendable {
@@ -164,6 +170,17 @@ final class SnippetsCoordinator {
 
     var snippets: [Snippet] { vocabulary.snippets }
 
+    /// The list an import Review compares against: only a verified one. An unreadable store
+    /// fails the review with the existing unreadable sentence rather than classifying collisions
+    /// against cached rows; the store's locked check at Confirm still guards the write.
+    @MainActor func snippetsForReview() throws -> [Snippet] {
+      switch self {
+      case .verified(let list): return list.snippets
+      case .unreadable: throw RefreshNotVerified(.existingFileUnreadable)
+      case .notVerified: throw RefreshNotVerified()
+      }
+    }
+
     /// The list to show, whatever its status.
     var vocabulary: SnippetVocabulary {
       switch self {
@@ -175,8 +192,8 @@ final class SnippetsCoordinator {
   /// Thrown where a review needs the current list and the refresh could not verify it.
   struct RefreshNotVerified: LocalizedError {
     let errorDescription: String?
-    @MainActor init() {
-      errorDescription = SnippetsCoordinator.message(for: SnippetStoreError.busy)
+    @MainActor init(_ reason: SnippetStoreError = .busy) {
+      errorDescription = SnippetsCoordinator.message(for: reason)
     }
   }
 
@@ -274,11 +291,11 @@ final class SnippetsCoordinator {
     switch manager.verifiedObservation(first: .vocabulary(saved), blocking: false) {
     case .verified(.vocabulary(let onDisk)): return .saved(onDisk)
     case .verified(.unreadable): return .unreadable
-    // The lock was held: we did write, so the local result is published and the next refresh
-    // reconciles it.
-    case .unavailable, .verified(.indeterminate): return .saved(saved)
-    // The file kept changing: publish nothing, and the next refresh reconciles.
-    case .changing: return .none
+    // Not verifiable (the lock is held, or the file keeps changing): the local write is not
+    // published as current, since another copy may have replaced the file. The last verified
+    // publication stays, marked stale, and the next refresh reconciles. The receipt still
+    // reports the local outcome.
+    case .unavailable, .verified(.indeterminate), .changing: return .stale
     }
   }
 
@@ -318,10 +335,13 @@ final class SnippetsCoordinator {
   private func publish(_ reading: Reading) {
     switch reading {
     case .none: break
+    case .stale: isPublicationStale = true
     case .saved(let saved):
+      isPublicationStale = false
       storeUnreadable = false
       adopt(saved)
     case .refreshed(let fresh):
+      isPublicationStale = false
       storeUnreadable = false
       if fresh != vocabulary { adopt(fresh) }
     case .unreadable:
@@ -349,7 +369,7 @@ final class SnippetsCoordinator {
   }
 
   /// Runs `action` once startup's result is published: at once when it already is, otherwise in
-  /// the same turn that publishes it. For the launch and onboarding snapshots, which report the
+  /// its own main-actor task right after the publication turn. For the launch and onboarding snapshots, which report the
   /// stored count and keyword and must not report the list from before the load. Unbounded on
   /// purpose: telemetry is a limb, and it never delays or alters a dictation.
   func afterStartupPublished(_ action: @escaping @MainActor () -> Void) {
