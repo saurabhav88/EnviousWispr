@@ -3292,7 +3292,10 @@ public final class TelemetryService {
     error: (any Error)?
   ) {
     let event = "live_preview.pack_install"
-    if outcome == "kept" { livePreviewMissingBudget.rearm(tag: language) }
+    // The language is on the Mac again, so a later absence is a new loss.
+    if outcome == "kept" || outcome == "installed_unsecured" {
+      livePreviewMissingBudget.rearm(tag: language)
+    }
     var properties: [String: Any] = ["surface": surface, "language": language, "outcome": outcome]
     if let keptCount { properties["kept_count"] = keptCount }
     if let keptLimit { properties["kept_limit"] = keptLimit }
@@ -3305,6 +3308,7 @@ public final class TelemetryService {
         CapturedTelemetryEvent(
           name: event, stringProps: properties.compactMapValues { $0 as? String },
           intProps: properties.compactMapValues { $0 as? Int }))
+      testRawPropertiesHook?(event, properties)
     #endif
     postHogLane.capture(event, properties: properties)
   }

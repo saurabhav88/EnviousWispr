@@ -20,12 +20,19 @@ struct LivePreviewPackTelemetryTests {
   #if DEBUG  // testEventHook and CapturedTelemetryEvent exist only in Debug builds
   @Test("An install row carries counts and a closed error identity, never the error's message")
   func installProperties() {
-    @MainActor final class Box { var events: [CapturedTelemetryEvent] = [] }
+    @MainActor final class Box {
+      var events: [CapturedTelemetryEvent] = []
+      var keys: [Set<String>] = []
+    }
     let box = Box()
     let lane = PostHogLane(
       label: "test.pack-telemetry", sdk: .init(capture: { _, _, _ in }, flush: {}), clock: { Date() })
     let service = TelemetryService(takeStages: TakeStageLedger(), postHogLane: lane)
     service.testEventHook = { event in MainActor.assumeIsolated { box.events.append(event) } }
+    service.testRawPropertiesHook = { _, props in
+      let keys = Set(props.keys)
+      MainActor.assumeIsolated { box.keys.append(keys) }
+    }
     let error = NSError(
       domain: "SFSpeechErrorDomain", code: 7,
       userInfo: [NSLocalizedDescriptionKey: "/Users/someone/Library/fr-FR.asset failed"])
@@ -41,6 +48,11 @@ struct LivePreviewPackTelemetryTests {
       ["surface": "dictation", "language": "de-DE", "outcome": "refused_busy"],
     ])
     #expect(rows.map(\.intProps) == [["kept_count": 1, "kept_limit": 4, "error_code": 7], [:]])
+    // Every key the SDK receives, whatever its type: no message, userInfo or path can ride along.
+    #expect(box.keys == [
+      ["surface", "language", "outcome", "kept_count", "kept_limit", "error_domain", "error_code"],
+      ["surface", "language", "outcome"],
+    ])
   }
   #endif
 }
