@@ -266,7 +266,7 @@ struct TranscribeFileView: View {
     .overlay(alignment: .bottom) { Divider() }
   }
 
-  /// The chip draws progress and availability. A disabled plain button would dim it a second time.
+  /// Keep unavailable progress text readable. The native plain style dims a disabled button.
   private struct DisabledStepButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
   }
@@ -276,7 +276,7 @@ struct TranscribeFileView: View {
     let current = step == coordinator.step
     // The design's tab: a numbered ring that FILLS once the step is
     // behind you, and a 2pt underline on the one you are standing in.
-    let tint: Color = current ? .stAccent : (done ? .stTextSecondary : .stTextTertiary)
+    let tint: Color = current ? .stAccent : (canGo ? .stTextPrimary : .stTextSecondary)
     return HStack(spacing: 8) {
       Group {
         if done {
@@ -308,7 +308,6 @@ struct TranscribeFileView: View {
     .overlay(alignment: .bottom) {
       Rectangle().fill(current ? Color.stAccent : Color.clear).frame(height: 2)
     }
-    .opacity(current || canGo ? 1 : 0.5)
     .contentShape(Rectangle())
   }
 
