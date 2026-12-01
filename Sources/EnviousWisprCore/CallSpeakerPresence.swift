@@ -116,7 +116,56 @@ public struct CallNamePresence: Sendable, Equatable, Codable {
   }
 }
 
-/// How one segment's captures went, as counts only: no names, no content (#4013 13B). Kept on
+/// A closed diagnostic for one failed Zoom read. An unrecognized saved value is unavailable
+/// without making the surrounding speaker evidence unreadable.
+package struct ZoomReadFailure: Codable, Sendable, Equatable {
+  package enum Place: String {
+    case window, tileOrList = "tile_or_list", other
+  }
+
+  private enum Attribute: String {
+    case windows = "AXWindows", role = "AXRole", title = "AXTitle", description = "AXDescription"
+    case value = "AXValue", identifier = "AXIdentifier", classes = "AXDOMClassList", size = "AXSize"
+    case url = "AXURL", children = "AXChildren", other
+  }
+
+  private enum Role: String {
+    case app = "AXApplication", window = "AXWindow", unknown = "AXUnknown", tile = "AXTabGroup"
+    case list = "AXOutline", cell = "AXCell", button = "AXButton", menuButton = "AXMenuButton"
+    case text = "AXStaticText", webArea = "AXWebArea", other
+  }
+
+  package let token: String?
+
+  package init(attribute: String, role: String?, place: Place) {
+    let attribute = Attribute(rawValue: attribute) ?? .other
+    let role = role.flatMap(Role.init(rawValue:)) ?? .other
+    token = [attribute.rawValue, role.rawValue, place.rawValue].joined(separator: ".")
+  }
+
+  package init(from decoder: any Decoder) throws {
+    let container = try decoder.singleValueContainer()
+    guard let stored = try? container.decode(String.self), stored.utf8.count <= 64 else {
+      token = nil
+      return
+    }
+    let parts = stored.split(separator: ".", omittingEmptySubsequences: false)
+    guard parts.count == 3, let attribute = Attribute(rawValue: String(parts[0])),
+      let role = Role(rawValue: String(parts[1])), let place = Place(rawValue: String(parts[2]))
+    else {
+      token = nil
+      return
+    }
+    token = [attribute.rawValue, role.rawValue, place.rawValue].joined(separator: ".")
+  }
+
+  package func encode(to encoder: any Encoder) throws {
+    var container = encoder.singleValueContainer()
+    try container.encode(token)
+  }
+}
+
+/// How one segment's captures went, as counts and a closed diagnostic: no names, no content (#4013 13B). Kept on
 /// this Mac with the evidence. Counters overlap: an attempt is complete, truncated or unreadable;
 /// a complete one may still be out of scope or withheld; admitted ones are speaking or quiet.
 public struct CallCaptureHealth: Sendable, Equatable, Codable {
@@ -124,6 +173,7 @@ public struct CallCaptureHealth: Sendable, Equatable, Codable {
   public var completeCaptures = 0
   public var truncatedCaptures = 0
   public var unreadableCaptures = 0
+  package var firstZoomReadFailure: ZoomReadFailure?
   public var unresolvedScopeCaptures = 0
   public var admittedSpeakingObservations = 0
   public var admittedQuietObservations = 0

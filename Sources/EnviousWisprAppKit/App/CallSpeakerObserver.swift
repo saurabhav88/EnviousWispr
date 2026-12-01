@@ -447,7 +447,8 @@ final class CallSpeakerObserver {
     {
       deps.readingAdmitted(taken.binding, facts)
     }
-    naming?.accumulator.add(parsed.reading, context: parsed.context, observationMs: ms)
+    naming?.accumulator.add(
+      parsed.reading, context: parsed.context, observationMs: ms, firstZoomReadFailure: copy.firstZoomReadFailure)
   }
 
   /// The session saw a different answer about the live call, perhaps only for a moment: copies

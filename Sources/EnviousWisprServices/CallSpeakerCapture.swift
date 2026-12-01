@@ -232,6 +232,7 @@ package struct CallAXCapture: Sendable, Equatable {
   /// The failed reads the policy tolerated (`CallAXCapturePolicy.tolerates`), also counted in
   /// `failedReads`; they never decide completeness.
   package let toleratedFailures: Int
+  package let firstZoomReadFailure: ZoomReadFailure?
   package let prunedControls: Int
   /// Visited web pages left unread because `keepPage` refused their address (#4436). A page
   /// with no readable address and pages inside a refused one are not counted.
@@ -254,8 +255,10 @@ package struct CallAXCapture: Sendable, Equatable {
     completeness: CallCaptureContext.Completeness, readStartHostTime: UInt64,
     readEndHostTime: UInt64, nodesVisited: Int = 0, failedReads: Int = 0,
     prunedControls: Int = 0, skippedWindows: Int = 0, toleratedFailures: Int = 0,
-    skippedPages: Int = 0, accountTitles: [String]? = nil, cost: CallAXCopyCost = .init()
+    skippedPages: Int = 0, accountTitles: [String]? = nil, cost: CallAXCopyCost = .init(),
+    firstZoomReadFailure: ZoomReadFailure? = nil
   ) {
+    self.firstZoomReadFailure = firstZoomReadFailure
     self.skippedPages = skippedPages
     self.toleratedFailures = toleratedFailures
     self.accountTitles = accountTitles
@@ -360,20 +363,15 @@ package enum CallSpeakerCapture {
       }
       if policy != .standard {
         // Only a window positively known not to be the call is skipped; a failed read keeps it.
-        let identifier = walk.text(window, .identifier)
-        let title = walk.text(window, .title)
+        let identifier = walk.windowText(window, .identifier)
+        let title = walk.windowText(window, .title)
         if !walk.unreadable, policy.skipsWindow(identifier: identifier, title: title) {
           skippedWindows += 1
           continue
         }
       }
       guard let root = walk.node(window, depth: 0, insideEvidence: false) else { continue }
-      var title: String?
-      switch walk.read(window, .title) {
-      case .text(let text)?: title = text
-      case .failed?: walk.unreadable = true
-      default: break
-      }
+      let title = walk.windowText(window, .title, role: root.role)
       copied.append(CallAXWindow(title: title, root: root))
     }
     // The budget covers every read, the last element's included, not only node entry.
@@ -410,7 +408,7 @@ package enum CallSpeakerCapture {
         cost.messageTime = walk.messageTime
         cost.byKind = walk.byKind
         return cost
-      }())
+      }(), firstZoomReadFailure: walk.firstZoomReadFailure)
   }
 
   private struct Walk<Element> {
@@ -424,6 +422,7 @@ package enum CallSpeakerCapture {
     var count = 0
     var truncated = false
     var unreadable = false
+    var firstZoomReadFailure: ZoomReadFailure?
     var failedReads = 0
     var toleratedFailures = 0
     var prunedControls = 0
@@ -489,19 +488,32 @@ package enum CallSpeakerCapture {
 
     /// A text attribute from a batch: a failed read makes the copy unreadable, unless
     /// `tolerated`, when it is counted and copied as nothing.
-    mutating func text(_ read: CallAXRead<Element>?, tolerated: Bool = false) -> String? {
+    mutating func text(
+      _ read: CallAXRead<Element>?, _ attribute: CallAXAttribute, role: String?,
+      place: ZoomReadFailure.Place, tolerated: Bool = false
+    ) -> String? {
       switch read {
       case .text(let text)?: return text
       case .failed?:
-        failed(tolerated: tolerated)
+        failed(attribute, role: role, place: place, tolerated: tolerated)
         return nil
       default: return nil
       }
     }
 
     /// A failed read already counted in `failedReads`: tolerated, or the copy is unreadable.
-    mutating func failed(tolerated: Bool) {
-      if tolerated { toleratedFailures += 1 } else { unreadable = true }
+    mutating func failed(
+      _ attribute: CallAXAttribute, role: String?, place: ZoomReadFailure.Place,
+      tolerated: Bool = false
+    ) {
+      if tolerated {
+        toleratedFailures += 1
+        return
+      }
+      if !unreadable, policy == .zoomApp {
+        firstZoomReadFailure = ZoomReadFailure(attribute: attribute.rawValue, role: role, place: place)
+      }
+      unreadable = true
     }
 
     /// Whether `element` was copied already; records it when not.
@@ -512,14 +524,11 @@ package enum CallSpeakerCapture {
       return false
     }
 
-    mutating func text(_ element: Element, _ attribute: CallAXAttribute) -> String? {
-      switch read(element, attribute) {
-      case .text(let text)?: return text
-      case .failed?:
-        unreadable = true
-        return nil
-      default: return nil
-      }
+    mutating func windowText(_ element: Element, _ attribute: CallAXAttribute, role: String? = nil)
+      -> String?
+    {
+      let result = read(element, attribute)
+      return text(result, attribute, role: role, place: .window)
     }
 
     mutating func node(_ element: Element, depth: Int, insideEvidence: Bool) -> CallAXNode? {
@@ -535,8 +544,11 @@ package enum CallSpeakerCapture {
         .role, .title, .description, .value, .identifier, .domClassList, .size,
       ]
       guard let first = readMany(element, common) else { return nil }
-      guard case .text(let role) = first[0] else {
-        unreadable = true
+      let role: String? = if case .text(let name) = first[0] { name } else { nil }
+      let inside = insideEvidence || role.map { policy.isEvidence(role: $0) } == true
+      let place: ZoomReadFailure.Place = depth == 0 ? .window : (inside ? .tileOrList : .other)
+      guard let role else {
+        failed(.role, role: nil, place: place)
         return nil
       }
       // Whether a failed read of `attribute` on this element may be copied as nothing. A window
@@ -546,15 +558,15 @@ package enum CallSpeakerCapture {
           attribute: attribute, role: role, insideEvidence: insideEvidence, isWindow: depth == 0,
           protectedRoles: protectedRoles)
       }
-      let title = text(first[1], tolerated: tolerates(.title))
-      let description = text(first[2], tolerated: tolerates(.description))
-      let value = text(first[3], tolerated: tolerates(.value))
-      let identifier = text(first[4], tolerated: tolerates(.identifier))
+      let title = text(first[1], .title, role: role, place: place, tolerated: tolerates(.title))
+      let description = text(first[2], .description, role: role, place: place, tolerated: tolerates(.description))
+      let value = text(first[3], .value, role: role, place: place, tolerated: tolerates(.value))
+      let identifier = text(first[4], .identifier, role: role, place: place, tolerated: tolerates(.identifier))
       var classes: [String] = []
       switch first[5] {
       case .texts(let list): classes = list
       case .text(let one): classes = [one]
-      case .failed: failed(tolerated: tolerates(.domClassList))
+      case .failed: failed(.domClassList, role: role, place: place, tolerated: tolerates(.domClassList))
       default: break
       }
       var width: Double?
@@ -563,7 +575,7 @@ package enum CallSpeakerCapture {
       case .size(let w, let h):
         width = w
         height = h
-      case .failed: failed(tolerated: tolerates(.size))
+      case .failed: failed(.size, role: role, place: place, tolerated: tolerates(.size))
       default: break
       }
       // Message 2: what the role allows. A DOM id is asked only where the policy reads it; a
@@ -580,12 +592,13 @@ package enum CallSpeakerCapture {
       func answer(_ attribute: CallAXAttribute) -> CallAXRead<Element>? {
         second.firstIndex(of: attribute).flatMap { index in answers.map { $0[index] } }
       }
-      let domIdentifier = text(answer(.domIdentifier), tolerated: tolerates(.domIdentifier))
+      let domIdentifier = text(answer(.domIdentifier), .domIdentifier, role: role, place: place,
+        tolerated: tolerates(.domIdentifier))
       var url: String?
       var keptPage = true
       var childrenRead = answer(.children)
       if isPage {
-        url = text(answer(.url))
+        url = text(answer(.url), .url, role: role, place: place)
         keptPage = url.map(keepPage) ?? false
         if url != nil, !keptPage { skippedPages += 1 }
         // Message 3: a kept page's children, after its address decided.
@@ -593,7 +606,6 @@ package enum CallSpeakerCapture {
       }
       var children: [CallAXNode] = []
       if keptPage, !pruned {
-        let inside = insideEvidence || policy.isEvidence(role: role)
         switch childrenRead {
         case .elements(let list)?:
           for child in list {
@@ -603,7 +615,7 @@ package enum CallSpeakerCapture {
             if unreadable || truncated { break }
           }
         case .missing?, nil: break
-        default: unreadable = true
+        default: failed(.children, role: role, place: place)
         }
       }
       let copy = CallAXNode(
@@ -748,7 +760,9 @@ package enum CallSpeakerCapture {
       let now = mach_absolute_time()
       return CallAXCapture(
         windows: [], documents: [], completeness: .unreadable, readStartHostTime: now,
-        readEndHostTime: now)
+        readEndHostTime: now, firstZoomReadFailure: policy == .zoomApp
+          ? ZoomReadFailure(attribute: CallAXAttribute.windows.rawValue, role: "AXApplication", place: .other)
+          : nil)
     }
   }
 }

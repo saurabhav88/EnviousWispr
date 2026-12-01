@@ -1050,12 +1050,16 @@ struct CallSpeakerCaptureTests {
 
   @Test("under the Zoom policy a failed read the call needs still makes the copy unreadable")
   func zoomPolicyKeepsRealFailures() {
-    for failing in ["6.AXValue", "5.AXChildren", "8.AXChildren", "2.AXRole", "11.AXChildren"] {
+    for (failing, expected) in [
+      ("6.AXValue", "AXValue.AXStaticText.tile_or_list"), ("5.AXChildren", "AXChildren.AXOutline.tile_or_list"),
+      ("8.AXChildren", "AXChildren.AXButton.tile_or_list"), ("2.AXRole", "AXRole.other.other"),
+      ("11.AXChildren", "AXChildren.AXButton.other"), ("2.AXTitle", "AXTitle.AXTabGroup.tile_or_list"),
+    ] {
       let tree = Self.zoomTree()
       tree.failing.insert(failing)
-      #expect(
-        capture(tree, windows: [1, 20], policy: .zoomApp).completeness == .unreadable,
-        "\(failing)")
+      let copy = capture(tree, windows: [1, 20], policy: .zoomApp)
+      #expect(copy.completeness == .unreadable)
+      #expect(copy.firstZoomReadFailure?.token == expected)
     }
     // A window that only looks like home (it has an identifier) is walked. Its banner's failed
     // identifier is a label no reader uses, so it is tolerated and counted (#4013 reading
@@ -1066,6 +1070,7 @@ struct CallSpeakerCaptureTests {
     #expect(tree.queried.contains("21.AXIdentifier"))
     #expect(walked.completeness == .complete)
     #expect(walked.toleratedFailures == 1)
+    #expect(walked.firstZoomReadFailure == nil)
     let broken = Self.zoomTree()
     broken.texts[20] = [.title: "Zoom Workplace", .identifier: "zm.other"]
     broken.failing.insert("21.AXChildren")
@@ -1076,7 +1081,41 @@ struct CallSpeakerCaptureTests {
     let copy = capture(titled, windows: [1, 20], policy: .zoomApp)
     let failedQueries = titled.queried.intersection(titled.failing).count
     #expect(copy.failedReads == failedQueries)
+    #expect(copy.firstZoomReadFailure?.token == "AXTitle.other.window")
     #expect(copy.completeness == .unreadable)
+  }
+
+  @Test("Zoom records the first strict failure, including the closing window title and native window list")
+  func zoomFailureOrigins() throws {
+    let tree = Tree()
+    tree.node(1, "AXWindow", children: [2])
+    tree.node(2, "AXOutline", children: [3])
+    tree.node(3, "synthetic-private-role")
+    tree.failing = ["3.AXDescription", "3.AXIdentifier"]
+    #expect(capture(tree, policy: .zoomApp).firstZoomReadFailure?.token == "AXDescription.other.tile_or_list")
+    #expect(capture(tree, policy: .standard).firstZoomReadFailure == nil)
+    tree.node(3, "AXWebArea")
+    tree.failing = ["3.AXURL"]
+    #expect(capture(tree, policy: .zoomApp).firstZoomReadFailure?.token == "AXURL.AXWebArea.tile_or_list")
+    tree.failing = []
+    var access = tree.access()
+    let read = access.read
+    var titles = 0
+    access.read = { element, attribute in
+      if element == 1, attribute == .title {
+        titles += 1
+        if titles == 2 { return .failed }
+      }
+      return read(element, attribute)
+    }
+    let closing = CallSpeakerCapture.capture(windows: [1], access: access, bounds: .standard,
+      policy: .zoomApp, keepPage: { _ in true }, hostTime: mach_absolute_time)
+    #expect(closing.firstZoomReadFailure?.token == "AXTitle.AXWindow.window")
+    let absentPID: pid_t = 901247
+    try #require(kill(absentPID, 0) == -1 && errno == ESRCH)
+    let windows = CallSpeakerCapture.live(pid: absentPID, bounds: .standard, policy: .zoomApp,
+      opensWebContent: false, keepPage: { _ in true })
+    #expect(windows.firstZoomReadFailure?.token == "AXWindows.AXApplication.other")
   }
 
   @Test("a health object written before the newer counters reads them as unknown")
