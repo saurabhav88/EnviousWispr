@@ -1428,6 +1428,47 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.isEmpty)
   }
 
+  /// Counts the memory commands a test has seen.
+  private final class CommandCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func next() -> Int { lock.withLock { count += 1; return count } }
+  }
+
+  @Test("an edit during the dictionary action's final read rejects the learn but keeps the pair: the next settle learns it (#4930 phase 6)")
+  func editDuringFinalReadKeepsThePair() async throws {
+    await memory.recordJudgeRefusal(Self.cenitKey)
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1)
+    let hold = WorkerHold()
+    let commands = CommandCount()
+    // Command 1 is the settle's read; command 2 is the learn's final read, held.
+    memory.afterCommitForTesting = { if commands.next() == 2 { hold.park() } }
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    try await BoundedWait.until(hold.reached)
+    observer.fire(.changed(region: "Ask  CENIT today"))
+    observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
+    hold.open()
+    #expect(await waitUntil { presenter.offers.count == 1 }, "the retained correction learned")
+    #expect(judge.requests.isEmpty)
+  }
+
+  @Test("a judge answer dropped because the text moved gives its pair back: the next settle is judged (#4930 phase 6)")
+  func staleJudgeAnswerGivesThePairBack() async throws {
+    judge.holdAnswers = true
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1)
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    #expect(await waitUntil { judge.requests.count == 1 })
+    observer.fire(.changed(region: "Ask  CENIT today"))
+    judge.holdAnswers = false
+    judge.release()
+    #expect(await waitUntil { watcher.staleResults > 0 }, "the answer was dropped as stale")
+    observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 }, "the pair was judged again and saved")
+    #expect(judge.requests.count == 2)
+  }
+
   @Test("a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)")
   func cancellationStaysWithTheSettlesWatch() async throws {
     let (watcher, hold) = try await heldStrongSettle()

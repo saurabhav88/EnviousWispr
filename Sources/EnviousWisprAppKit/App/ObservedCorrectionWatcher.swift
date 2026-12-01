@@ -533,8 +533,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private func process(_ settle: Settle) async {
     var fresh = false
     let books = settle.books
+    // A strong settle reads first and looks at the books after: a learn still in flight can give
+    // its correction back while this read is waiting.
     if settle.evidence == .strong, let target = settle.target,
-      !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty
+      settle.judgeable != nil || !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty
     {
       _ = await deps.memory.admitRefresh().result()
       fresh = true
@@ -545,7 +547,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       let textMoved = watch?.generation == settle.generation && watch?.revision != settle.revision
       // A newer paste does not drop what this settle decided; the settle's own watch being
       // cancelled does, whoever holds the watch now.
-      if deps.isLearnFromEditsOn(), !books.cancelled, !textMoved {
+      if deps.isLearnFromEditsOn(), !books.cancelled, !textMoved,
+        !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty
+      {
         let release = WeakRelease(held: books.weakHeld, refusedKeys: books.weakRefusedKeys)
         books.weakHeld = []
         books.weakRefusedKeys = [:]
@@ -726,7 +730,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   ) async {
     // B4: the queued call may run after the watch moved on. A reserved call
     // that is no longer about the current text is not asked at all.
-    guard stillWanted(generation: gen, revision: revision) else { return }
+    guard stillWanted(generation: gen, revision: revision) else {
+      giveBack(prepared, generation: gen, refundCall: true)
+      return
+    }
     let started = deps.nowMs()
     let outcome =
       await withDeadline(seconds: deps.judgeDeadlineSeconds) { await judge.judge(request) }
@@ -734,7 +741,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let latency = max(0, deps.nowMs() - started)
     // B5: the paste, the watch, the toggle or the text may have moved on while
     // the judge thought; a superseded, cancelled or revised watch drops the answer.
-    guard stillWanted(generation: gen, revision: revision) else { return }
+    guard stillWanted(generation: gen, revision: revision) else {
+      giveBack(prepared, generation: gen, refundCall: false)
+      return
+    }
     // #3101: strong evidence for this same text may have arrived while the
     // judge thought (a send inside the judge's ~40 ms).
     let evidence: SettleEvidence =
@@ -789,7 +799,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }
       if !held.isEmpty { watch?.books.weakHeld += held }
     }
-    for decision in decisions where Self.accepts(decision, evidence: evidence) {
+    var toSave = decisions.filter { Self.accepts($0, evidence: evidence) }[...]
+    while let decision = toSave.popFirst() {
       guard let f = prepared.byID[decision.id], case .candidate(let expectedTarget) = f.disposition
       else {
         continue
@@ -799,11 +810,48 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       // have cancelled or superseded the watch, and a stale watch saves no
       // more. A save that merely replaced the previous pill is not a reason
       // to stop: the settled evidence for the next pair is still valid.
-      guard stillWanted(generation: gen, revision: revision) else { return }
+      guard stillWanted(generation: gen, revision: revision) else {
+        // Not saved, and not decided: this pair and the rest wait for the next strong settle.
+        for rest in [decision] + toSave {
+          if let g = prepared.byID[rest.id], case .candidate(let target) = g.disposition {
+            keepForNextSettle(
+              HeldCorrection(pairKey: g.pairKey, expectedTarget: target, via: .judge),
+              generation: gen)
+          }
+        }
+        return
+      }
       save(
         original: f.run.coreOriginal, corrected: f.run.coreReplacement,
         expectedTarget: expectedTarget, via: .judge, generation: gen, revision: revision)
     }
+  }
+
+  // MARK: Reservations are consumed only by a terminal outcome
+  //
+  // A pair reserved for a settle (and a weak hold) ends only by a terminal outcome: learned,
+  // already covered, a failed or refused save the person was told about, blocked, refused by the
+  // judge, a judge bypass (bounded by the judge budget), the pair gone from the text, or the
+  // watch cancelled. Anything else (the text or revision moved, an unverified read, a Quit that
+  // released the wait) gives the reservation or the hold back, so the next settle can process
+  // the pair.
+
+  /// A decided-but-unsaved correction stays held for the next strong settle (its reservation stands).
+  private func keepForNextSettle(_ held: HeldCorrection, generation gen: UInt64) {
+    guard let w = watch, w.generation == gen, !w.books.cancelled,
+      !w.books.weakHeld.contains(where: { $0.pairKey == held.pairKey })
+    else { return }
+    w.books.weakHeld.append(held)
+  }
+
+  /// A judge request that was not asked or whose answer was dropped: its pairs may be judged
+  /// again by the next settle.
+  private func giveBack(
+    _ prepared: CorrectionCandidateFilter.Prepared, generation gen: UInt64, refundCall: Bool
+  ) {
+    guard let w = watch, w.generation == gen, !w.books.cancelled else { return }
+    for key in prepared.byID.values.map(\.pairKey) { watch?.sentPairKeys.remove(key) }
+    if refundCall, w.judgeCalls > 0 { watch?.judgeCalls -= 1 }
   }
 
   /// Every watcher save goes through here: a pair blocked since it was
@@ -828,9 +876,15 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           return via != .repeat
             || deps.memory.isRepeat(CorrectionPairKey.make(original: original, corrected: corrected))
         })
-      if outcome == .blocked {
-        countBlocked(
-          CorrectionPairKey.make(original: original, corrected: corrected), generation: gen)
+      let pairKey = CorrectionPairKey.make(original: original, corrected: corrected)
+      switch outcome {
+      case .blocked: countBlocked(pairKey, generation: gen)
+      // Rejected without a decision (text moved, unverified read, Quit): keep it for next time.
+      case .noLongerWanted:
+        keepForNextSettle(
+          HeldCorrection(pairKey: pairKey, expectedTarget: expectedTarget, via: via),
+          generation: gen)
+      default: break
       }
     }
   }
@@ -931,8 +985,11 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       LearnedCorrectionCoordinator.debugLog(
         "learn_weak_released pairs=\(held.count) dropped=\(release.held.count - held.count)")
     #endif
-    for (h, run) in held {
-      guard stillWanted(generation: gen, revision: settle.revision) else { return admitted }
+    for (index, (h, run)) in held.enumerated() {
+      guard stillWanted(generation: gen, revision: settle.revision) else {
+        for (rest, _) in held[index...] { keepForNextSettle(rest, generation: gen) }
+        return admitted
+      }
       save(
         original: run.original, corrected: run.corrected, expectedTarget: h.expectedTarget,
         via: h.via, generation: gen, revision: settle.revision)
