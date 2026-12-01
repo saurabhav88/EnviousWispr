@@ -54,4 +54,34 @@ struct SnippetsExportRoundTripTests {
       validated.candidates.map(\.expansion).contains(
         "Filed {{DATE}} at {{time}} from {{CLIPBOARD}}"))
   }
+
+  /// #4930 phase 6: the post-panel refresh decides what is exported. When this fails a backup
+  /// holds snippets deleted while the panel was open, or reports success from a cached list.
+  @Test("An export after the panel writes nothing for a verified empty list, and fails when the list cannot be verified")
+  @MainActor func exportUsesOnlyTheVerifiedPostPanelList() async throws {
+    let dir = TestTemporaryDirectory.url
+      .appendingPathComponent("ew-snippets-export-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let destination = dir.appendingPathComponent(SnippetsExportAction.defaultFilename)
+    let stale = SnippetVocabulary(
+      snippets: [Snippet(trigger: "deleted meanwhile", expansion: "x")], keyword: "hey", generation: 1)
+    let empty = SnippetVocabulary(snippets: [], keyword: "hey", generation: 2)
+
+    let verifiedEmpty = await SnippetsExportAction.complete(
+      to: destination, currentVocabulary: { .verified(empty) })
+    #expect(verifiedEmpty == .nothingToExport)
+    #expect(!FileManager.default.fileExists(atPath: destination.path), "no backup of the old list")
+
+    let unverified = await SnippetsExportAction.complete(
+      to: destination, currentVocabulary: { .notVerified(stale) })
+    guard case .failed = unverified else {
+      Issue.record("not a failure: \(unverified)")
+      return
+    }
+    #expect(!FileManager.default.fileExists(atPath: destination.path))
+
+    let verified = await SnippetsExportAction.complete(
+      to: destination, currentVocabulary: { .verified(stale) })
+    #expect(verified == .written(destination, count: 1))
+  }
 }

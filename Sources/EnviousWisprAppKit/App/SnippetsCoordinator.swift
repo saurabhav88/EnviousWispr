@@ -150,21 +150,59 @@ final class SnippetsCoordinator {
     return receipt
   }
 
-  /// A fresh, blocking read in queue order, adopted when it differs. The receipt carries the
-  /// published list after this command, so the export and the import review read what is on
-  /// disk now, never a stale snapshot. After Quit closed admission it answers the published
-  /// list without reading.
-  func admitRefresh() -> SerialCommandDrain.Receipt<SnippetVocabulary> {
-    enqueue(refused: vocabulary, finish: { [self] _ in vocabulary }) { manager in
-      // Verified like every publication. Unavailable or changing keeps what is published; the
-      // next refresh reconciles.
+  /// What an explicit refresh found, so a caller that needs the CURRENT list (export, import
+  /// review) can tell a verified list from a retained one. Settings may keep showing the
+  /// carried list in every case.
+  enum RefreshResult: Sendable, Equatable {
+    /// Two reads in a row agreed: this is the store.
+    case verified(SnippetVocabulary)
+    /// The file exists and cannot be read; the carried list is the last published one.
+    case unreadable(SnippetVocabulary)
+    /// The lock could not be taken, the file kept changing, or Quit closed admission; the
+    /// carried list is the last published one and is not known to be current.
+    case notVerified(SnippetVocabulary)
+
+    var snippets: [Snippet] { vocabulary.snippets }
+
+    /// The list to show, whatever its status.
+    var vocabulary: SnippetVocabulary {
+      switch self {
+      case .verified(let list), .unreadable(let list), .notVerified(let list): return list
+      }
+    }
+  }
+
+  /// Thrown where a review needs the current list and the refresh could not verify it.
+  struct RefreshNotVerified: LocalizedError {
+    let errorDescription: String?
+    @MainActor init() {
+      errorDescription = SnippetsCoordinator.message(for: SnippetStoreError.busy)
+    }
+  }
+
+  private enum RefreshKind: Sendable { case verified, unreadable, notVerified }
+
+  /// A fresh, blocking read in queue order, verified like every publication and adopted when it
+  /// differs. The receipt says whether what it carries is verified (see `RefreshResult`). After
+  /// Quit closed admission it answers the published list as not verified, without reading.
+  func admitRefresh() -> SerialCommandDrain.Receipt<RefreshResult> {
+    enqueue(
+      refused: .notVerified(vocabulary),
+      finish: { [self] (kind: RefreshKind) -> RefreshResult in
+        switch kind {
+        case .verified: return .verified(vocabulary)
+        case .unreadable: return .unreadable(vocabulary)
+        case .notVerified: return .notVerified(vocabulary)
+        }
+      }
+    ) { manager -> Ran<RefreshKind> in
       guard case .verified(let reading) = manager.verifiedObservation(
         first: manager.refreshReading(), blocking: true)
-      else { return Ran(outcome: ()) }
+      else { return Ran(outcome: .notVerified) }
       switch reading {
-      case .vocabulary(let fresh): return Ran(outcome: (), reading: .refreshed(fresh))
-      case .unreadable: return Ran(outcome: (), reading: .unreadable)
-      case .indeterminate: return Ran(outcome: ())
+      case .vocabulary(let fresh): return Ran(outcome: .verified, reading: .refreshed(fresh))
+      case .unreadable: return Ran(outcome: .unreadable, reading: .unreadable)
+      case .indeterminate: return Ran(outcome: .notVerified)
       }
     }
   }

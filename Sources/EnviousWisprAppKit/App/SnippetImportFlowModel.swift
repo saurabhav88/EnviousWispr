@@ -25,7 +25,7 @@ final class SnippetImportFlowModel {
   struct Dependencies {
     /// The live list, refreshed FROM DISK at each comparison so a stale-triggered rebuild sees
     /// what another process wrote (`SnippetsCoordinator.admitRefresh`, awaited).
-    var existingSnippets: @MainActor () async -> [Snippet]
+    var existingSnippets: @MainActor () async throws -> [Snippet]
     /// Admits the write NOW, synchronously, and returns what waits for its answer (#4930 phase
     /// 6): Confirm queues its commit at the click, before the waiter task exists, so a later
     /// edit or refresh cannot overtake it.
@@ -45,7 +45,7 @@ final class SnippetImportFlowModel {
 
     /// Production wiring: one reporter for the sheet's lifetime.
     @MainActor static func live(
-      existingSnippets: @escaping @MainActor () async -> [Snippet],
+      existingSnippets: @escaping @MainActor () async throws -> [Snippet],
       commit: @escaping @MainActor (SnippetsCoordinator.SnippetImportCommitPlan) ->
         (@MainActor () async -> SnippetsCoordinator.SnippetImportCommitOutcome)
     ) -> Dependencies {
@@ -380,9 +380,9 @@ final class SnippetImportFlowModel {
   private func compare(
     candidates: [SnippetImportCandidate], run: Attempt, generation: Int
   ) async {
-    let existing = await dependencies.existingSnippets()
-    guard isCurrent(generation) else { return }
     do {
+      let existing = try await dependencies.existingSnippets()
+      guard isCurrent(generation) else { return }
       let built = try await SnippetImportRowBuilder.rows(candidates: candidates, existing: existing)
       guard isCurrent(generation) else { return }
       baseline = existing

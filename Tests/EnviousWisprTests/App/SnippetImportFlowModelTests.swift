@@ -598,6 +598,19 @@ struct SnippetImportFlowModelTests {
     #expect(commit.plans.isEmpty, "the waiter has not started")
   }
 
+  @Test("A review whose refresh could not be verified fails instead of comparing against a cached list")
+  func unverifiedRefreshFailsTheReview() async {
+    let model = Model(
+      dependencies: .init(
+        existingSnippets: { throw SnippetsCoordinator.RefreshNotVerified() },
+        commit: { _ in { .stale } }, report: { _, _ in }, fileReviewCommitMismatch: { _, _ in }))
+    await Self.reachReview(model, source: StubSource(candidates: [Self.candidate("sig")]))
+    guard case .result(.failed) = model.step else {
+      Issue.record("not failed: \(model.step)")
+      return
+    }
+  }
+
   // MARK: - Drafts and copy
 
   @Test("A typed paste draft is protected until it is committed")

@@ -94,7 +94,15 @@ struct SnippetsView: View {
   {
     SnippetImportSheet(
       dependencies: .live(
-        existingSnippets: { await coordinator.admitRefresh().result().snippets },
+        existingSnippets: {
+          switch await coordinator.admitRefresh().result() {
+          case .verified(let list): return list.snippets
+          // Unreadable: the review proceeds on the published list and the store's own locked
+          // check refuses the import with the unreadable sentence.
+          case .unreadable(let list): return list.snippets
+          case .notVerified: throw SnippetsCoordinator.RefreshNotVerified()
+          }
+        },
         commit: { plan in
           let receipt = coordinator.admitImport(plan)
           return { await receipt.result() }
