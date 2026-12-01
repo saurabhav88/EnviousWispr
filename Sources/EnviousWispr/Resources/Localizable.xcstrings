@@ -25683,6 +25683,29 @@
         }
       }
     },
+    "Finishing setup lets EnviousMeet download the missing speaker label models in the background (about %@)." : {
+      "comment" : "EnviousMeet setup: approximate total size of the missing speaker label models. A resumed download may transfer less.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach der Einrichtung kann EnviousMeet die fehlenden Modelle für die Sprecherkennzeichnung im Hintergrund herunterladen (etwa %@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois la configuration terminée, EnviousMeet pourra télécharger en arrière-plan les modèles manquants pour les libellés des intervenants (environ %@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al finalizar la configuración, EnviousMeet podrá descargar en segundo plano los modelos que faltan para las etiquetas de participantes (unos %@)."
+          }
+        }
+      }
+    },
     "Finishing the previous key check. You can check this provider next." : {
       "localizations" : {
         "de" : {

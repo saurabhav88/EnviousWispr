@@ -736,6 +736,14 @@ enum MeetingSpeakerLabelsCopy {
     "Not enough free space for speaker labels. Free up some space and try again.",
     comment: "EnviousMeet Models page, Speaker labels: the download failed because the disk is full.")
 
+  static func setupDownloadNotice(_ bytes: Int64?) -> LocalizedStringResource? {
+    guard let bytes, bytes > 0 else { return nil }
+    let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    return LocalizedStringResource(
+      "Finishing setup lets EnviousMeet download the missing speaker label models in the background (about \(size)).",
+      comment: "EnviousMeet setup: approximate total size of the missing speaker label models. A resumed download may transfer less.")
+  }
+
   static func downloadSize(_ bytes: Int64) -> String {
     let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     return String(
