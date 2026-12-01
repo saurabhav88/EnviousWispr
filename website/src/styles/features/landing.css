@@ -98,12 +98,10 @@ html[data-motion=paused] :is(.landing-product-card,.loop-feature-card) *{animati
 .mini-fix{font-size:21px;line-height:1.35;color:var(--ink)}
 .mini-caret{display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-.1em;background:var(--ink)}
 .mini-fix ins{text-decoration:none;color:var(--green);font-weight:600}
-.mini-pill{display:inline-flex;align-items:center;gap:8px;width:fit-content;max-width:100%;padding:6px 10px;border-radius:999px;background:#211a2c;color:#f4eff9;font-size:12px;font-weight:500}
+.mini-pill{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;width:fit-content;max-width:100%;padding:6px 10px;border-radius:999px;background:#211a2c;color:#f4eff9;font-size:12px;font-weight:500}
 .mini-pill svg{width:14px;height:14px;color:#9be3c5;flex:none}
-.mini-pill b{font-weight:600;padding:1px 7px;border-radius:999px;background:#ffffff1f}
 html[data-theme=dark] .mini-pill{background:#f3eefa;color:#211a2c}
 html[data-theme=dark] .mini-pill svg{color:#287a63}
-html[data-theme=dark] .mini-pill b{background:#211a2c14}
 /* Ten cards (2.5 added Paste Last Dictation, Smart Formatting and Languages): two wide
    cards fill four rows of three; at two columns both wide cards span the row, so the
    other eight pair up. */
