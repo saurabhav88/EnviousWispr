@@ -3,6 +3,7 @@
 // card_previews.py card_preview(kind).
 import { SCENES, NATIVE_PREVIEW_SNAPSHOT_BARS } from '../../data/features/films.js';
 import DemoIcon from './DemoIcon.astro';
+import LearnedWordPreview from './LearnedWordPreview.astro';
 interface Props {
   kind: string;
 }
@@ -21,6 +22,7 @@ const dictionary = SCENES.dictionary[2];
 const snippet = SCENES.snippets[0];
 const formatting = SCENES.formatting[1];
 const british = SCENES.languages[0];
+const learned = SCENES.selflearn[0];
 const audio = ['MP3', 'M4A', 'WAV', 'AIFF', 'CAF', 'FLAC'];
 const video = ['MP4', 'MOV'];
 ---
@@ -86,12 +88,10 @@ const video = ['MP4', 'MOV'];
           <small>You fixed</small>
         </div>
         <div class="mini-fix">
-          Send it to <ins>Saoirse</ins><i class="mini-caret" />
+          Send it to <ins>{learned.fixed}</ins><i class="mini-caret" />
         </div>
         <div class="mini-pill">
-          <DemoIcon name="check" />
-          <span>Added “Saoirse” to Dictionary</span>
-          <b>Undo</b>
+          <LearnedWordPreview word={learned.fixed} subtitle={learned.subtitle} />
         </div>
       </>
     )

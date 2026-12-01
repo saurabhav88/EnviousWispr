@@ -4,6 +4,7 @@
 // the scenes ride in data-scenes for scripts/features/film-director.js.
 import { SCENES, NATIVE_PREVIEW_SNAPSHOT_BARS } from '../../data/features/films.js';
 import DemoIcon from './DemoIcon.astro';
+import LearnedWordPreview from './LearnedWordPreview.astro';
 interface Props {
   kind: 'dictionary' | 'snippets' | 'quickadd' | 'correction' | 'preview' | 'selflearn' | 'formatting' | 'languages';
 }
@@ -91,10 +92,7 @@ const encoded = JSON.stringify(scenes);
               </p>
             </div>
             <div class="sl-pill">
-              <DemoIcon name="check" />
-              <span data-sl-pill>{s.pill}</span>
-              <span class="sl-undo">Undo</span>
-              <i class="sl-timer" />
+              <LearnedWordPreview word={s.fixed} subtitle={s.subtitle} />
             </div>
             <div class="result-well sl-next">
               <div class="well-label">
