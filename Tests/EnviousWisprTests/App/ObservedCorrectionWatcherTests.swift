@@ -1371,6 +1371,28 @@ struct ObservedCorrectionWatcherTests {
     #expect(memory.entry(Self.cenitKey) == nil, "the refusal did not recreate what Forget cleared")
   }
 
+  @Test("a strong settle held before its judge, then Forget: the judge's refusal is not written; a settle accepted after Forget records (#4930 phase 6)")
+  func forgetBeforeHeldJudgeRefusal() async throws {
+    judge.answer = { _ in false }
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1)
+    let hold = WorkerHold()
+    memory.afterCommitForTesting = { hold.park() }
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    try await BoundedWait.until(hold.reached)
+    let forget = memory.admitForgetAll()
+    hold.open()
+    #expect(await forget.result())
+    #expect(await waitForEvents(telemetry, count: 1), "the judge answered after Forget")
+    _ = await memory.admitRefresh().result()  // behind any refusal the answer admitted
+    #expect(memory.entry(Self.cenitKey) == nil, "the pre-Forget settle's refusal was dropped")
+
+    observer.fire(.ended(.focusChanged))
+    await watchedPaste(watcher, starts: 2)
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    #expect(await waitUntil { memory.entry(Self.cenitKey)?.judgeRefusals == 1 }, "a new settle records")
+  }
+
   @Test("a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)")
   func cancellationStaysWithTheSettlesWatch() async throws {
     let (watcher, hold) = try await heldStrongSettle()

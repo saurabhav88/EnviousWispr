@@ -754,6 +754,9 @@ struct LearnMemoryTests {
     memory.closeAdmission()
     #expect(await memory.admitUndo(Self.sify).result() == .notRemembered, "late admission is refused")
     #expect(await memory.admitRefresh().result() == false)
+    let epoch = memory.forgetEpoch
+    #expect(await memory.admitForgetAll().result() == false)
+    #expect(memory.forgetEpoch == epoch, "a Forget refused during Quit ran nothing")
 
     let waiter = Task { await memory.wait(for: accepted) }
     await Task.yield()
@@ -764,6 +767,8 @@ struct LearnMemoryTests {
     #expect(await accepted.result() == .committed(.watching), "the accepted write still landed")
     #expect(finished == 1 && memory.observeAcceptedTail { } == nil)
     memory.reopenAdmission()
+    _ = memory.admitForgetAll()
+    #expect(memory.forgetEpoch == epoch + 1, "an accepted Forget counts")
     #expect(await memory.admitUndo(Self.sify).result() == .committed(.watching))
     #expect(await memory.wait(for: memory.admitRefresh()) == true, "waits work again after a denial")
   }

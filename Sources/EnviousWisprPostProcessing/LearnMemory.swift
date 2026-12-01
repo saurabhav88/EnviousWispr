@@ -305,7 +305,8 @@ package final class LearnMemory {
   /// are proven gone; afterwards the snapshot holds whatever actually survived, including an
   /// unknown archive status.
   package func admitForgetAll() -> SerialCommandDrain.Receipt<Bool> {
-    forgetEpoch &+= 1
+    // Counted only when Forget is accepted: one refused during Quit ran nothing.
+    if isAdmissionOpen { forgetEpoch &+= 1 }
     return admitWork(refused: false) { $0.reconciled($0.forget()) }
   }
 
