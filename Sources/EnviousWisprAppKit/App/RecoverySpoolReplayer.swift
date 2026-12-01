@@ -216,7 +216,10 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     // #4353 D6: the replay's cloud model list, captured before any decrypt or transcribe
     // await and carried to the polish below; a refresh during the replay does not reach it.
     let cloudModelList = currentCloudModelList()
-    let spoolStore = makeSpoolStore()
+    // #4930 phase 4b: building the store prepares its folder; that disk work runs off the main
+    // actor. Discard can run during this await, so check before spending the one attempt.
+    let spoolStore = await RecoveryCoordinator.prepareSpoolStore(makeSpoolStore)
+    if isAborted() { return .aborted }
 
     // One-attempt guard: a marker already present means a recovery attempt was
     // already STARTED for this spool and may not run again — whether it crashed,

@@ -344,8 +344,11 @@ final class RecoveryCoordinator {
       casualModeEnabled: settings.casualModeEnabled)
 
     // Constructing the store prepares the spool directory before the helper
-    // opens the file at this path. Cheap local FS (not securityd IPC).
-    let spoolPath = makeSpoolStore().spoolURL(for: recoverySessionID).path
+    // opens the file at this path. #4930: that folder work runs off the main
+    // actor and is awaited, so the preparation attempt has finished (it is
+    // best-effort, as before) before the path is handed out.
+    let spoolPath = await Self.prepareSpoolStore(makeSpoolStore)
+      .spoolURL(for: recoverySessionID).path
 
     let directive = RecoverySpoolDirective(
       enabled: true,
@@ -628,7 +631,7 @@ final class RecoveryCoordinator {
   private func performSpoolAndKeyDestruction(
     id: String, source: DestructionSource, markerCommitted: Bool
   ) -> Task<Void, Never> {
-    let store = makeSpoolStore()
+    let makeSpoolStore = self.makeSpoolStore
     let audioOverride = destructionSpoolDeleteForTesting
     let keyStore = self.keyStore
     let keyOverride = destructionKeyDeleteForTesting
@@ -636,6 +639,8 @@ final class RecoveryCoordinator {
       let crashBoundaryController = self.crashBoundaryController
     #endif
     return Task { @MainActor [self] in
+      // #4930: building the store prepares its folder; that disk work runs off the main actor.
+      let store = await Self.prepareSpoolStore(makeSpoolStore)
       #if DEBUG
         crashBoundaryController.boundaryReached(.beforeSpoolDelete)
       #endif
@@ -765,9 +770,11 @@ final class RecoveryCoordinator {
     recoverySessionID id: String, source: DestructionSource
   ) -> Task<Bool, Never> {
     if durableDiscardEvidenceIDs.contains(id) { return Task { true } }
-    let store = makeSpoolStore()
+    let makeSpoolStore = self.makeSpoolStore
     let override = destructionMarkerWriteForTesting
     return Task.detached(priority: .utility) { [self] in
+      // #4930: built here, off the main actor (building prepares the folder).
+      let store = makeSpoolStore()
       do {
         if let override {
           try override(id)
@@ -1226,6 +1233,13 @@ final class RecoveryCoordinator {
   ) async -> (store: RecoverySpoolStore, listing: Result<[String], any Error>) {
     let store = makeSpoolStore()
     return (store, Result { try store.listSpoolSessionIDs() })
+  }
+
+  /// #4930 phase 4b: builds a spool store (which prepares its folder) off the main actor.
+  @concurrent static func prepareSpoolStore(
+    _ makeSpoolStore: @Sendable () -> RecoverySpoolStore
+  ) async -> RecoverySpoolStore {
+    makeSpoolStore()
   }
 
   /// One full discovery + per-item-replay pass. Returns `true` exactly when
