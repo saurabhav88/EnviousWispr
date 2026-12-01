@@ -271,7 +271,7 @@ struct TranscriptCoordinatorTests {
 
       func ask(_ coordinator: TranscriptCoordinator) -> Bool {
         wait.request(
-          waitingOn: coordinator.liveCommitReceiptForQuit,
+          observeFinish: { coordinator.observeLiveCommitFinish($0) },
           closeAdmission: { [self] in closed += 1 },
           reopenAdmission: { [self] in reopened += 1 },
           forward: { [self] reply in
@@ -336,14 +336,30 @@ struct TranscriptCoordinatorTests {
       rig.deadline.yield()
       try await BoundedWait.until(rig.replied)
       #expect(rig.replies == [true], "Quit proceeded with the commit still held")
+      #expect(coordinator.liveCommitWaiterCountForTesting == 0, "nothing stays parked on the commit")
       release()
       guard case .saved = await ticket.result() else {
         Issue.record("the late commit did not save")
         return
       }
-      // A negative has no signal to wait on: this yield is weaker than the waits above.
-      for _ in 0..<5 { await Task.yield() }
       #expect(rig.replies == [true] && rig.forwards == 1, "the late completion answered again")
+    }
+
+    @Test("a Quit asked with no commit stays the one owner when a commit then arrives")
+    func quitWithoutCommitOwnsRequestAcrossLaterCommit() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let rig = QuitRig()
+      rig.dictionaryDenies = true
+      #expect(rig.ask(coordinator) == false)
+      let (_, release) = try await Self.heldCommit(coordinator)
+      defer { release() }
+
+      #expect(rig.ask(coordinator) == false)
+      #expect(rig.forwards == 1 && rig.closed == 0, "the repeat joined the first request")
+      rig.deniedReply?(false)
+      #expect(rig.replies == [false] && rig.reopened == 0 && rig.closed == 0)
     }
 
     @Test("a denied Quit reopens new takes and the next Quit asks again")
@@ -374,11 +390,12 @@ struct TranscriptCoordinatorTests {
     let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
     Self.cleanup(dir)
     let take = Self.makeTranscript(text: "no root")
-    let result = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
-    guard case .failed = result else {
+    let ticket = coordinator.enqueueFinishedTakeCommit(take, pending: false)
+    guard case .failed = await ticket.result() else {
       Issue.record("commit saved without a transcript root")
       return
     }
+    #expect(ticket.measured.timing != nil, "a failed command is still measured")
     #expect(coordinator.visibleTranscripts.isEmpty)
     #expect(!FileManager.default.fileExists(atPath: dir.path))
   }

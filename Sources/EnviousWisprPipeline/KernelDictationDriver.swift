@@ -906,6 +906,12 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// failed or never ran. Delivery refreshes and the Escape offer are valid only for it.
   package var lastHistoryPublication: FinishedTakePublication? { outcome.historyPublication }
 
+  /// #4930 phase 2: the commit intervals of the take that wrote row `transcriptID`; nil when
+  /// unmeasured or when the outcome belongs to another row.
+  package func historyCommitTiming(forTranscriptID transcriptID: UUID) -> HistoryCommitTiming? {
+    outcome.transcript?.id == transcriptID ? outcome.historyCommitTiming : nil
+  }
+
   /// #5073: non-nil when the last dictation copied only because a recognized third-party remote
   /// desktop app was targeted while `remoteDesktopPasteMode == .off`. Empty string when the app's
   /// localized name was unavailable.
@@ -1435,6 +1441,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         // #3147: no take starts with a save receipt.
         outcome.permanentSaveRowID = nil
         outcome.historyPublication = nil
+        outcome.historyCommitTiming = nil
         context.config = config
         // #3438: freeze the AI polish setup at the same boundary as `config`, and only when it
         // describes the same provider and model this recording will ask for.

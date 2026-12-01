@@ -37,6 +37,18 @@ package struct FinishedTakePublication: Equatable, Sendable {
   }
 }
 
+/// #4930 phase 2: a failed commit that ran, with its measured intervals. The store step unwraps it:
+/// the error keeps its own classification and the timing goes to the take's outcome.
+package struct HistoryCommitFailure: Error {
+  package let underlying: any Error
+  package let timing: HistoryCommitTiming
+
+  package init(underlying: any Error, timing: HistoryCommitTiming) {
+    self.underlying = underlying
+    self.timing = timing
+  }
+}
+
 /// #4930 phase 2: the two intervals of a finished take's History commit, in whole milliseconds.
 package struct HistoryCommitTiming: Equatable, Sendable {
   /// Admission to the command starting: the paste's wait behind earlier History commands.
@@ -227,6 +239,9 @@ final class KernelFinalizationOutcome {
   /// The delivery refresh and the Escape offer read it, so a deleted, replaced or promoted row
   /// is never touched by a stale callback.
   var historyPublication: FinishedTakePublication?
+  /// #4930 phase 2: the originating take's commit intervals, set for a saved or a measured failed
+  /// commit; nil when no command ran. Reset per session by the driver.
+  var historyCommitTiming: HistoryCommitTiming?
 
   init() {}
 }
@@ -872,6 +887,7 @@ struct KernelFinalizationWiring {
       outcome.transcript = transcript
       outcome.permanentSaveRowID = nil
       outcome.historyPublication = nil
+      outcome.historyCommitTiming = nil
       // #4930 phase 2: the save suspends while History's worker writes. The transcript and
       // disposition above are frozen locals, and the take identity is snapshotted here; the
       // result below is applied only if this take still owns the outcome, so a later take's
@@ -886,11 +902,17 @@ struct KernelFinalizationWiring {
         outcome.historySaved = true
         outcome.historySaveError = nil
         outcome.historyPublication = publication
+        outcome.historyCommitTiming = publication?.timing
         if disposition == .ordinary { outcome.permanentSaveRowID = transcriptID }
       } catch {
         guard stillOriginatingTake() else { return }
         outcome.historySaved = false
-        outcome.historySaveError = error
+        if let failure = error as? HistoryCommitFailure {
+          outcome.historySaveError = failure.underlying
+          outcome.historyCommitTiming = failure.timing
+        } else {
+          outcome.historySaveError = error
+        }
         // Mirror the failure onto the telemetry side-channel so the lifecycle
         // sink can withhold the "transcript durably saved" success marker on a
         // degraded-save completion (#1167).

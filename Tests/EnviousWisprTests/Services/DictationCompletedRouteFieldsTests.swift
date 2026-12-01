@@ -2,8 +2,6 @@ import EnviousWisprCore
 import Foundation
 import Testing
 
-@testable import EnviousWisprAppKit
-@testable import EnviousWisprPipeline
 @testable import EnviousWisprServices
 
 // #1376 — locks that the App layer's effective-device fields thread through
@@ -50,32 +48,23 @@ struct DictationCompletedRouteFieldsTests {
 
     // MARK: - #4930 History commit timing
 
-    @Test("commit timing travels as Int ms for a measured take and is absent for an unmeasured one")
+    @Test("commit timing travels as Int ms when measured and is absent when not")
     func commitTimingTravelsAsNumbers() {
       let box = Box()
       TelemetryService.shared.testEventHook = { @Sendable event in
         MainActor.assumeIsolated { if event.name == "dictation.completed" { box.event = event } }
       }
       defer { TelemetryService.shared.testEventHook = nil }
-      let row = UUID()
-      let landed = FinishedTakePublication(
-        rowID: row, pending: false, token: 1, timing: HistoryCommitTiming(queueMs: 7, commitMs: 3))
-      let measured = DictationCompletedReporting.commitTiming(landed, for: row)
       TelemetryService.shared.reportDictationCompleted(
         transcript: Transcript(text: "hello"), inputMode: "ptt", model: nil,
-        historyCommitQueueMs: measured?.queueMs, historyCommitMs: measured?.commitMs)
+        historyCommitQueueMs: 7, historyCommitMs: 3)
       #expect(box.event?.intProps["history_commit_queue_ms"] == 7)
       #expect(box.event?.intProps["history_commit_ms"] == 3)
 
-      // Another take's publication, or none, leaves both keys out.
-      for other in [landed, nil] {
-        let unmeasured = DictationCompletedReporting.commitTiming(other, for: UUID())
-        TelemetryService.shared.reportDictationCompleted(
-          transcript: Transcript(text: "hello"), inputMode: "ptt", model: nil,
-          historyCommitQueueMs: unmeasured?.queueMs, historyCommitMs: unmeasured?.commitMs)
-        #expect(box.event?.intProps["history_commit_queue_ms"] == nil)
-        #expect(box.event?.intProps["history_commit_ms"] == nil)
-      }
+      TelemetryService.shared.reportDictationCompleted(
+        transcript: Transcript(text: "hello"), inputMode: "ptt", model: nil)
+      #expect(box.event?.intProps["history_commit_queue_ms"] == nil)
+      #expect(box.event?.intProps["history_commit_ms"] == nil)
     }
 
     // MARK: - #2970 seconds travel as numbers

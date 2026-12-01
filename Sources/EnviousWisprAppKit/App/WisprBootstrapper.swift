@@ -896,7 +896,12 @@ package final class WisprBootstrapper {
     // admission, before this closure first suspends.
     let historyCommit: HistoryCommit = { [transcriptCoordinator] transcript, pending in
       let ticket = transcriptCoordinator.enqueueFinishedTakeCommit(transcript, pending: pending)
-      return await ticket.result()
+      let commit = await ticket.result()
+      // A measured failure keeps its error and carries its timing to the take's store step.
+      if case .failed(let error) = commit, let timing = ticket.measured.timing {
+        return .failed(HistoryCommitFailure(underlying: error, timing: timing))
+      }
+      return commit
     }
     let kernelDriver = KernelDictationDriverFactory.makeForParakeet(
       inputs: KernelDictationDriverFactory.ParakeetInputs(
@@ -4260,7 +4265,7 @@ package final class WisprBootstrapper {
   /// meanwhile, then asks the dictionary as before.
   private func requestQuitAfterHistoryCommit(reply: @escaping @MainActor (Bool) -> Void) -> Bool {
     liveCommitQuitWait.request(
-      waitingOn: transcriptCoordinator.liveCommitReceiptForQuit,
+      observeFinish: { [transcriptCoordinator] in transcriptCoordinator.observeLiveCommitFinish($0) },
       closeAdmission: { [dictationRuntime] in dictationRuntime.closeDictationRequests() },
       reopenAdmission: { [dictationRuntime] in
         dictationRuntime.reopenDictationRequestsAfterDeniedQuit()

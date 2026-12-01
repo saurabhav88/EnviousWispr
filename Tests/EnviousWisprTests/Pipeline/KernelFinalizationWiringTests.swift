@@ -411,6 +411,19 @@ import os
     #expect(telemetryState.historySaveFailed)
   }
 
+  @Test("a measured failed commit keeps its error and records its timing on the take (#4930)")
+  func measuredFailureKeepsErrorAndTiming() async throws {
+    let outcome = KernelFinalizationOutcome()
+    let timing = HistoryCommitTiming(queueMs: 9, commitMs: 4)
+    let wiring = makeWiring(
+      outcome: outcome,
+      save: { _, _ in throw HistoryCommitFailure(underlying: WiringTestError.storage, timing: timing) })
+    try await wiring.store("words", UUID(), .ordinary)
+    #expect(outcome.historySaved == false)
+    #expect(outcome.historySaveError as? WiringTestError == .storage)
+    #expect(outcome.historyCommitTiming == timing)
+  }
+
   // MARK: emoji-restore telemetry never leaks across dictations (#761)
 
   @Test(
