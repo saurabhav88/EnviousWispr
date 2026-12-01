@@ -197,6 +197,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// Cancelled (toggle off, model removed, capture never began). Kept with the watch's own
     /// books, so a newer paste that replaces the `Watch` cannot hide it from a settle still running.
     var cancelled = false
+    /// The text of the latest accepted settle: what a give-back after the end is checked against.
+    var lastRegion = ""
   }
 
   /// What a strong settle releases, taken from the books when it runs.
@@ -524,6 +526,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// Queues an accepted settle behind the earlier ones; they run after the end of the
   /// observation too.
   private func accept(_ settle: Settle) {
+    settle.books.lastRegion = settle.region
     _ = settles.enqueue { [weak self] in await self?.process(settle) }
   }
 
@@ -560,7 +563,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     if !fresh { _ = await deps.memory.admitRefresh().result() }
     judgeBurst(
       region: settle.region, evidence: settle.evidence, judgeable: judgeable,
-      generation: settle.generation, revision: settle.revision, forgetEpoch: settle.forgetEpoch)
+      generation: settle.generation, revision: settle.revision, forgetEpoch: settle.forgetEpoch,
+      finalPass: false)
   }
 
   /// The ONE place a watcher refusal is admitted to the memory. `epoch` is the Forget epoch of
@@ -619,7 +623,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// only (#3975).
   private func judgeBurst(
     region: String, evidence: SettleEvidence, judgeable: Bool, generation gen: UInt64,
-    revision: UInt64, forgetEpoch: Int
+    revision: UInt64, forgetEpoch: Int, finalPass: Bool
   ) {
     // Not `isLive`: a settle accepted before the observer ended still runs (see the header).
     guard let w = watch, w.generation == gen, !w.cancelled, let selected = w.selected,
@@ -717,7 +721,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       Task { @MainActor [weak self] in
         await self?.ask(
           judge, arm: arm, request: request, prepared: prepared, region: region,
-          evidence: evidence, generation: gen, revision: revision, forgetEpoch: forgetEpoch)
+          evidence: evidence, generation: gen, revision: revision, forgetEpoch: forgetEpoch,
+          finalPass: finalPass)
       }
     }
   }
@@ -726,12 +731,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     _ judge: any CorrectionJudging, arm: TelemetryService.LearnFromEditsTelemetry.Arm,
     request: CorrectionJudgeRequest, prepared: CorrectionCandidateFilter.Prepared,
     region: String, evidence: SettleEvidence, generation gen: UInt64, revision: UInt64,
-    forgetEpoch: Int
+    forgetEpoch: Int, finalPass: Bool
   ) async {
     // B4: the queued call may run after the watch moved on. A reserved call
     // that is no longer about the current text is not asked at all.
     guard stillWanted(generation: gen, revision: revision) else {
-      giveBack(prepared, generation: gen, refundCall: true)
+      giveBack(prepared, generation: gen, refundCall: true, evidence: evidence, finalPass: finalPass)
       return
     }
     let started = deps.nowMs()
@@ -742,7 +747,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // B5: the paste, the watch, the toggle or the text may have moved on while
     // the judge thought; a superseded, cancelled or revised watch drops the answer.
     guard stillWanted(generation: gen, revision: revision) else {
-      giveBack(prepared, generation: gen, refundCall: false)
+      giveBack(prepared, generation: gen, refundCall: false, evidence: evidence, finalPass: finalPass)
       return
     }
     // #3101: strong evidence for this same text may have arrived while the
@@ -816,14 +821,15 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           if let g = prepared.byID[rest.id], case .candidate(let target) = g.disposition {
             keepForNextSettle(
               HeldCorrection(pairKey: g.pairKey, expectedTarget: target, via: .judge),
-              generation: gen)
+              generation: gen, finalPass: finalPass)
           }
         }
         return
       }
       save(
         original: f.run.coreOriginal, corrected: f.run.coreReplacement,
-        expectedTarget: expectedTarget, via: .judge, generation: gen, revision: revision)
+        expectedTarget: expectedTarget, via: .judge, generation: gen, revision: revision,
+        finalPass: finalPass)
     }
   }
 
@@ -834,24 +840,60 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   // judge, a judge bypass (bounded by the judge budget), the pair gone from the text, or the
   // watch cancelled. Anything else (the text or revision moved, an unverified read, a Quit that
   // released the wait) gives the reservation or the hold back, so the next settle can process
-  // the pair.
+  // the pair. A give-back that lands after the observation ENDED (no settle will follow) is
+  // processed once by the give-back itself (`processAfterEnd`), against a fresh read, the
+  // current text and the current revision; if that pass is rejected too it is terminal (`finalPass`),
+  // so nothing loops.
 
   /// A decided-but-unsaved correction stays held for the next strong settle (its reservation stands).
-  private func keepForNextSettle(_ held: HeldCorrection, generation gen: UInt64) {
-    guard let w = watch, w.generation == gen, !w.books.cancelled,
+  private func keepForNextSettle(
+    _ held: HeldCorrection, generation gen: UInt64, finalPass: Bool = false
+  ) {
+    guard !finalPass, let w = watch, w.generation == gen, !w.books.cancelled,
       !w.books.weakHeld.contains(where: { $0.pairKey == held.pairKey })
     else { return }
     w.books.weakHeld.append(held)
+    if w.ended { processAfterEnd(generation: gen, rejudge: nil) }
+  }
+
+  /// The one pass a give-back makes when no settle can follow it: the release a strong settle
+  /// would run (and, for a judge request that was given back, the burst), on the latest text.
+  private func processAfterEnd(generation gen: UInt64, rejudge evidence: SettleEvidence?) {
+    guard let w = watch, w.generation == gen, w.ended, !w.books.cancelled, let target = w.target
+    else { return }
+    let books = w.books
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+        _ = await deps.memory.admitRefresh().result()
+        guard deps.isLearnFromEditsOn(), !books.cancelled, let live = watch, live.generation == gen
+      else { return }
+      let settle = Settle(
+        generation: gen, region: books.lastRegion, evidence: .strong, revision: live.revision,
+        target: target, judgeable: nil, books: books, forgetEpoch: deps.memory.forgetEpoch)
+      if !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty {
+        let release = WeakRelease(held: books.weakHeld, refusedKeys: books.weakRefusedKeys)
+        books.weakHeld = []
+        books.weakRefusedKeys = [:]
+        releaseWeakHeld(release, presentIn: settle, target: target, finalPass: true)
+      }
+      if let evidence {
+        judgeBurst(
+          region: settle.region, evidence: evidence, judgeable: true, generation: gen,
+          revision: live.revision, forgetEpoch: settle.forgetEpoch, finalPass: true)
+      }
+    }
   }
 
   /// A judge request that was not asked or whose answer was dropped: its pairs may be judged
   /// again by the next settle.
   private func giveBack(
-    _ prepared: CorrectionCandidateFilter.Prepared, generation gen: UInt64, refundCall: Bool
+    _ prepared: CorrectionCandidateFilter.Prepared, generation gen: UInt64, refundCall: Bool,
+    evidence: SettleEvidence, finalPass: Bool
   ) {
-    guard let w = watch, w.generation == gen, !w.books.cancelled else { return }
+    guard !finalPass, let w = watch, w.generation == gen, !w.books.cancelled else { return }
     for key in prepared.byID.values.map(\.pairKey) { watch?.sentPairKeys.remove(key) }
     if refundCall, w.judgeCalls > 0 { watch?.judgeCalls -= 1 }
+    if w.ended { processAfterEnd(generation: gen, rejudge: evidence) }
   }
 
   /// Every watcher save goes through here: a pair blocked since it was
@@ -863,7 +905,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private func save(
     original: String, corrected: String, expectedTarget: LearnTargetState,
     via: TelemetryService.LearnFromEditsTelemetry.LearnVia, generation gen: UInt64,
-    revision: UInt64
+    revision: UInt64, finalPass: Bool = false
   ) {
     Task { @MainActor [weak self] in
       guard let self else { return }
@@ -883,7 +925,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       case .noLongerWanted:
         keepForNextSettle(
           HeldCorrection(pairKey: pairKey, expectedTarget: expectedTarget, via: via),
-          generation: gen)
+          generation: gen, finalPass: finalPass)
       default: break
       }
     }
@@ -930,7 +972,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// discarded). Returns whether a refusal was admitted.
   @discardableResult
   private func releaseWeakHeld(
-    _ release: WeakRelease, presentIn settle: Settle, target: PastedRegionTarget
+    _ release: WeakRelease, presentIn settle: Settle, target: PastedRegionTarget,
+    finalPass: Bool = false
   ) -> Bool {
     let (gen, region) = (settle.generation, settle.region)
     let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
@@ -987,12 +1030,14 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     #endif
     for (index, (h, run)) in held.enumerated() {
       guard stillWanted(generation: gen, revision: settle.revision) else {
-        for (rest, _) in held[index...] { keepForNextSettle(rest, generation: gen) }
+        for (rest, _) in held[index...] {
+          keepForNextSettle(rest, generation: gen, finalPass: finalPass)
+        }
         return admitted
       }
       save(
         original: run.original, corrected: run.corrected, expectedTarget: h.expectedTarget,
-        via: h.via, generation: gen, revision: settle.revision)
+        via: h.via, generation: gen, revision: settle.revision, finalPass: finalPass)
     }
     return admitted
   }
