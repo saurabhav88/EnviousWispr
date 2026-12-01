@@ -573,6 +573,11 @@ struct OverlayScreenResolver {
       let frontApp = NSWorkspace.shared.frontmostApplication
     else { return false }
     let axApp = AXUIElementCreateApplication(frontApp.processIdentifier)
+    // Both reads run on the main thread. Share one allowance so a slow front
+    // app falls back to Dock-safe placement without delaying the pill twice.
+    let timeout: TimeInterval = 0.1
+    let deadline = ProcessInfo.processInfo.systemUptime + timeout
+    guard AXUIElementSetMessagingTimeout(axApp, Float(timeout)) == .success else { return false }
     var focusedWindow: AnyObject?
     guard
       AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &focusedWindow)
@@ -587,6 +592,11 @@ struct OverlayScreenResolver {
     // AX call is what actually fails gracefully if that contract is ever broken.
     // swift-format-ignore: NeverForceUnwrap
     let window = focusedWindow as! AXUIElement
+    let remaining = deadline - ProcessInfo.processInfo.systemUptime
+    // A positive timeout below one millisecond can use the default AX wait.
+    guard remaining >= 0.001,
+      AXUIElementSetMessagingTimeout(window, Float(remaining)) == .success
+    else { return false }
     var fullScreenValue: AnyObject?
     guard
       AXUIElementCopyAttributeValue(window, "AXFullScreen" as CFString, &fullScreenValue)
