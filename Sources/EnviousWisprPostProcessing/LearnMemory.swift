@@ -27,6 +27,13 @@ import Foundation
 // Reads are fresh: before each answer the memory compares the file's identity,
 // size and modification date with what it last read and reloads only on a
 // change.
+//
+// Two entry points share ONE disk implementation (`LearnMemoryDisk`, #4930
+// phase 6): the synchronous methods (production today) run it on the calling
+// actor; the `admit...` methods run it on a private serial worker, in
+// admission order, and publish a coherent snapshot on the main actor before
+// each receipt completes. A held lock or a slow disk never holds the main
+// actor on the `admit...` path.
 
 /// The result of a mutation that may not be remembered.
 package enum LearnMemoryMutation<Value: Equatable & Sendable>: Equatable, Sendable {
@@ -64,15 +71,15 @@ package enum LearnMemoryDiagnostic: Equatable, Sendable {
 package final class LearnMemory {
 
   /// Entries without a block that may be kept; past this the oldest go first.
-  package static let unblockedCap = 2_000
+  package nonisolated static let unblockedCap = 2_000
   /// Blocks are deliberate user acts and are never evicted or expired; past
   /// this a new block is refused (`.notRemembered`).
-  package static let blockedCap = 10_000
+  package nonisolated static let blockedCap = 10_000
   /// An unblocked entry unseen for this long is dropped.
-  package static let unblockedLifetime: TimeInterval = 90 * 24 * 60 * 60
-  package static let currentVersion = 1
-  package static let fileName = "learn-memory.json"
-  static let corruptedMarker = ".corrupted-"
+  package nonisolated static let unblockedLifetime: TimeInterval = 90 * 24 * 60 * 60
+  package nonisolated static let currentVersion = 1
+  package nonisolated static let fileName = "learn-memory.json"
+  nonisolated static let corruptedMarker = ".corrupted-"
 
   package struct Entry: Codable, Equatable, Sendable {
     package var judgeRefusals: Int
@@ -101,7 +108,7 @@ package final class LearnMemory {
     let fileID: UUID
   }
 
-  private struct StoreFile: Codable {
+  fileprivate struct StoreFile: Codable {
     var version: Int
     var pairs: [String: Entry]
     /// Names this memory since the last Forget all or reset (#5006): minted
@@ -111,32 +118,51 @@ package final class LearnMemory {
     var fileID: UUID?
   }
 
-  /// One transaction's decision: write the new pairs, answer without writing,
-  /// or refuse (a cap; the event is not remembered).
-  private enum Step<T> {
-    case write(T)
-    case keep(T)
-    case refuse
+  /// Whether a corrupt copy set aside earlier is on disk. `.unknown` when the
+  /// folder could not be listed: "could not look" is never "none".
+  package enum ArchiveStatus: Equatable, Sendable {
+    case none, present, unknown
   }
 
-  /// What was on disk at the last read: absent, or a file with this identity.
-  private enum Stamp: Equatable {
-    case absent
-    case file(fileNumber: Int, size: Int, modified: Date)
+  /// What the memory knows, read from memory only (never the disk).
+  package struct Snapshot: Equatable, Sendable {
+    package let pairs: [String: Entry]
+    package let fileID: UUID?
+    package let archives: ArchiveStatus
+    /// False after a check that could not confirm the file (a failed stat, a
+    /// busy lock for a repair, persistent churn): `pairs` are the last
+    /// verified ones. An unverified snapshot never authorizes learning.
+    package let isVerified: Bool
+    /// What "Forget learning memory" would delete; true while that is unknown.
+    package var hasStoredMemory: Bool { !pairs.isEmpty || archives != .none }
   }
 
   package let fileURL: URL
-  private let now: () -> Date
-  private let lockSyscall: (Int32, Int32) -> Int32
+  private let disk: LearnMemoryDisk
   private let report: (LearnMemoryDiagnostic) -> Void
+  /// The ordered queue of the `admit...` commands, and the one worker their
+  /// filesystem work runs on.
+  private let commands = SerialCommandDrain()
+  private let worker = DispatchQueue(label: "com.enviouswispr.learn-memory", qos: .userInitiated)
   private var pairs: [String: Entry] = [:]
   /// `StoreFile.fileID` of the last successful read; nil when absent or none.
   private var lastReadFileID: UUID?
   /// The identity of the file `pairs` was read from; nil means "read again".
-  private var stamp: Stamp?
+  private var stamp: Probe?
+  private var archives: ArchiveStatus = .none
+  private var isStale = false
   /// Test seam: runs after a read and before the file is stat-ed again, so a
   /// test can commit from another instance in exactly that window.
-  var afterReadForTesting: (() -> Void)?
+  var afterReadForTesting: (() -> Void)? {
+    get { disk.afterReadForTesting }
+    set { disk.afterReadForTesting = newValue }
+  }
+  /// Test seam: runs on the worker after a command's local transaction and
+  /// before it is verified, so a test can replace the file in that window.
+  var afterCommitForTesting: (() -> Void)? {
+    get { disk.afterCommitForTesting }
+    set { disk.afterCommitForTesting = newValue }
+  }
   /// Runs after this instance committed a change or tried a Forget, outside
   /// the lock, so a screen showing the memory (Settings) re-reads it (#3975).
   package var onChange: (() -> Void)?
@@ -151,11 +177,9 @@ package final class LearnMemory {
     report: @escaping (LearnMemoryDiagnostic) -> Void = { _ in }
   ) {
     self.fileURL = fileURL
-    self.now = now
-    self.lockSyscall = lockSyscall
+    self.disk = LearnMemoryDisk(fileURL: fileURL, now: now, lockSyscall: lockSyscall)
     self.report = report
-    DurableJSONFile.prepareDirectory(at: fileURL.deletingLastPathComponent())
-    DurableJSONFile.tightenFileIfPresent(at: fileURL)
+    disk.prepare()
   }
 
   // MARK: Reads
@@ -204,7 +228,7 @@ package final class LearnMemory {
   package var hasStoredMemory: Bool {
     refreshIfChanged()
     // A folder that cannot be listed may still hold a copy: show the control.
-    return !pairs.isEmpty || ((try? corruptedCopies()).map { !$0.isEmpty } ?? true)
+    return !pairs.isEmpty || disk.listArchives() != .none
   }
 
   package func entry(_ pairKey: String) -> Entry? {
@@ -212,20 +236,21 @@ package final class LearnMemory {
     return pairs[pairKey]
   }
 
+  /// The last published state, from memory only: expired entries are left out
+  /// as `refreshIfChanged` leaves them out. Use after an `admit...` receipt.
+  package var snapshot: Snapshot {
+    let cutoff = disk.now().addingTimeInterval(-Self.unblockedLifetime)
+    return Snapshot(
+      pairs: pairs.filter { $0.value.blocked || $0.value.lastSeen >= cutoff },
+      fileID: lastReadFileID, archives: archives, isVerified: !isStale)
+  }
+
   // MARK: Mutations
 
   /// The judge refused this pair on a finished (strong) edit.
   @discardableResult
   package func recordJudgeRefusal(_ pairKey: String) -> LearnMemoryMutation<Bool> {
-    let at = now()
-    return transact { pairs in
-      var entry =
-        pairs[pairKey] ?? Entry(judgeRefusals: 0, userNos: 0, blocked: false, lastSeen: at)
-      entry.judgeRefusals = 1
-      entry.lastSeen = at
-      pairs[pairKey] = entry
-      return true
-    }
+    run(Self.judgeRefusal(pairKey, at: now()))
   }
 
   /// One user "no" for this pair (Undo, deleting the learned word, removing
@@ -236,9 +261,121 @@ package final class LearnMemory {
   package func recordUndo(
     _ pairKey: String, display: (heard: String, fixed: String)? = nil
   ) -> LearnMemoryMutation<LearnUserNoResult> {
-    let at = now()
+    run(Self.undo(pairKey, display: display, at: now()))
+  }
+
+  /// Removes one blocked pair (#5006): the whole entry goes, so the next "no"
+  /// for it counts as the first, as after Forget all. Nil, with nothing
+  /// written, when the pair is gone or no longer blocked.
+  @discardableResult
+  package func removeBlocked(_ pairKey: String) -> LearnMemoryMutation<UnblockToken?> {
+    run(Self.removal(pairKey))
+  }
+
+  /// Undo of `removeBlocked` (#5006): puts the removed entry back only into
+  /// the same memory (no Forget all, reset or older-app rewrite since; see
+  /// `StoreFile.fileID`) and only while the pair is absent. Never recovers or
+  /// sets aside an unreadable file. False, with nothing written, otherwise.
+  @discardableResult
+  package func restoreBlocked(_ token: UnblockToken) -> LearnMemoryMutation<Bool> {
+    run(Self.restoration(token))
+  }
+
+  /// Deletes the memory file and every corrupt copy. True only when the file
+  /// and every copy are proven gone; any failure leaves the state to be read
+  /// again.
+  @discardableResult
+  package func forgetAll() -> Bool {
+    // A failed Forget may still have deleted some files: re-read either way.
+    publish(disk.forget())
+  }
+
+  // MARK: Ordered commands (#4930 phase 6)
+
+  // Each is admitted on the main actor before the caller suspends and returns
+  // its receipt at once. The command runs the same disk implementation on the
+  // worker, in admission order, verifies the result there, publishes the
+  // snapshot and diagnostics on the main actor, then completes its receipt. A
+  // receipt reports what ITS command did; the reconciled state is `snapshot`.
+
+  package func admitJudgeRefusal(_ pairKey: String) -> SerialCommandDrain.Receipt<
+    LearnMemoryMutation<Bool>
+  > {
+    admit(Self.judgeRefusal(pairKey, at: now()))
+  }
+
+  package func admitUndo(
+    _ pairKey: String, display: (heard: String, fixed: String)? = nil
+  ) -> SerialCommandDrain.Receipt<LearnMemoryMutation<LearnUserNoResult>> {
+    admit(Self.undo(pairKey, display: display, at: now()))
+  }
+
+  package func admitRemoveBlocked(_ pairKey: String) -> SerialCommandDrain.Receipt<
+    LearnMemoryMutation<UnblockToken?>
+  > {
+    admit(Self.removal(pairKey))
+  }
+
+  package func admitRestoreBlocked(_ token: UnblockToken) -> SerialCommandDrain.Receipt<
+    LearnMemoryMutation<Bool>
+  > {
+    admit(Self.restoration(token))
+  }
+
+  /// True only when the file and every copy are proven gone; afterwards the
+  /// snapshot holds whatever actually survived, including an unknown archive status.
+  package func admitForgetAll() -> SerialCommandDrain.Receipt<Bool> {
+    admitWork { $0.reconciled($0.forget()) }
+  }
+
+  /// A fresh, verified read (and the repair of an unreadable file, under the
+  /// lock) in queue order. True when the file was confirmed.
+  package func admitRefresh() -> SerialCommandDrain.Receipt<Bool> {
+    admitWork { disk in
+      disk.afterCommitForTesting?()
+      let observation = disk.freshObservation()
+      return Executed(outcome: observation.probe != .indeterminate, effect: .adopt(observation))
+    }
+  }
+
+  private func admit<T: Equatable & Sendable>(_ recipe: Recipe<T>) -> SerialCommandDrain.Receipt<
+    LearnMemoryMutation<T>
+  > {
+    admitWork { $0.reconciled($0.transact(recipe)) }
+  }
+
+  private func admitWork<Outcome: Sendable>(
+    _ work: @escaping @Sendable (LearnMemoryDisk) -> Executed<Outcome>
+  ) -> SerialCommandDrain.Receipt<Outcome> {
+    let disk = disk
+    let queue = worker
+    return commands.enqueue { [self] in
+      let executed = await withUnsafeContinuation {
+        (continuation: UnsafeContinuation<Executed<Outcome>, Never>) in
+        queue.async { continuation.resume(returning: work(disk)) }
+      }
+      return publish(executed)
+    }
+  }
+
+  // MARK: Recipes
+
+  private static func judgeRefusal(_ pairKey: String, at: Date) -> Recipe<Bool> {
+    Recipe { pairs, _ in
+      var entry =
+        pairs[pairKey] ?? Entry(judgeRefusals: 0, userNos: 0, blocked: false, lastSeen: at)
+      entry.judgeRefusals = 1
+      entry.lastSeen = at
+      pairs[pairKey] = entry
+      return .write(true)
+    }
+  }
+
+  private static func undo(
+    _ pairKey: String, display: (heard: String, fixed: String)?, at: Date
+  ) -> Recipe<LearnUserNoResult> {
     let shown = display.map { [$0.heard, $0.fixed] }
-    return transactSteps { pairs, _ in
+    return Recipe { pairs, _ in
       var entry =
         pairs[pairKey] ?? Entry(judgeRefusals: 0, userNos: 0, blocked: false, lastSeen: at)
       if entry.blocked {
@@ -252,8 +389,7 @@ package final class LearnMemory {
       if let shown { entry.display = shown }
       if entry.userNos >= 2 {
         guard pairs.values.filter(\.blocked).count < Self.blockedCap else {
-          report(.notRemembered(.blockCap))
-          return .refuse
+          return .refuse(.blockCap)
         }
         entry.blocked = true
       }
@@ -262,150 +398,68 @@ package final class LearnMemory {
     }
   }
 
-  /// Removes one blocked pair (#5006): the whole entry goes, so the next "no"
-  /// for it counts as the first, as after Forget all. Nil, with nothing
-  /// written, when the pair is gone or no longer blocked.
-  @discardableResult
-  package func removeBlocked(_ pairKey: String) -> LearnMemoryMutation<UnblockToken?> {
-    transactSteps { pairs, fileID in
+  private static func removal(_ pairKey: String) -> Recipe<UnblockToken?> {
+    Recipe { pairs, fileID in
       guard let entry = pairs[pairKey], entry.blocked else { return .keep(nil) }
       pairs[pairKey] = nil
       return .write(UnblockToken(key: pairKey, entry: entry, fileID: fileID))
     }
   }
 
-  /// Undo of `removeBlocked` (#5006): puts the removed entry back only into
-  /// the same memory (no Forget all, reset or older-app rewrite since; see
-  /// `StoreFile.fileID`) and only while the pair is absent. Never recovers or
-  /// sets aside an unreadable file. False, with nothing written, otherwise.
-  @discardableResult
-  package func restoreBlocked(_ token: UnblockToken) -> LearnMemoryMutation<Bool> {
+  private static func restoration(_ token: UnblockToken) -> Recipe<Bool> {
     // An unreadable memory means this Undo is no longer available (§3.3),
     // not a retryable failure, and restore never sets the file aside.
-    transactSteps(unreadableAnswer: false) { pairs, fileID in
+    Recipe(unreadableAnswer: false) { pairs, fileID in
       guard fileID == token.fileID, pairs[token.key] == nil else { return .keep(false) }
       guard pairs.values.filter(\.blocked).count < Self.blockedCap else {
-        report(.notRemembered(.blockCap))
-        return .refuse
+        return .refuse(.blockCap)
       }
       pairs[token.key] = token.entry
       return .write(true)
     }
   }
 
-  /// Deletes the memory file and every corrupt copy. True only when the file
-  /// and every copy are proven gone; any failure leaves the state to be read
-  /// again.
+  private var now: () -> Date { disk.now }
+
+  // MARK: Publication
+
+  private func run<T: Equatable & Sendable>(_ recipe: Recipe<T>) -> LearnMemoryMutation<T> {
+    publish(disk.transact(recipe))
+  }
+
+  /// Takes what the disk work found into memory and reports its diagnostics;
+  /// `onChange` fires only after a write landed (or a Forget was tried).
   @discardableResult
-  package func forgetAll() -> Bool {
-    // A failed Forget may still have deleted some files: re-read either way.
-    defer { onChange?() }
-    do {
-      return try DurableJSONFile.withExclusiveLock(on: fileURL, lockSyscall: lockSyscall) {
-        let fm = FileManager.default
-        if fm.fileExists(atPath: fileURL.path) {
-          try fm.removeItem(at: fileURL)
-        }
-        for copy in try corruptedCopies() { try fm.removeItem(at: copy) }
-        guard !fm.fileExists(atPath: fileURL.path), try corruptedCopies().isEmpty else {
-          stamp = nil
-          return false
-        }
-        pairs = [:]
-        stamp = .absent
-        return true
-      }
-    } catch {
+  private func publish<Outcome: Sendable>(_ executed: Executed<Outcome>) -> Outcome {
+    switch executed.effect {
+    case .none: break
+    case .adopt(let observation): adopt(observation)
+    case .invalidate: stamp = nil
+    }
+    executed.diagnostics.forEach(report)
+    if executed.wrote { onChange?() }
+    return executed.outcome
+  }
+
+  /// A stale observation keeps the last verified pairs and marks them stale;
+  /// only a confirmed observation (a file, or confirmed absence) replaces them.
+  private func adopt(_ observation: Observation) {
+    archives = observation.archives
+    observation.diagnostics.forEach(report)
+    guard observation.probe != .indeterminate else {
+      isStale = true
       stamp = nil
-      return false
+      return
     }
-  }
-
-  // MARK: Transaction
-
-  /// Lock, reload, prune, apply, write; publish only after the write landed.
-  /// `apply` returns nil to refuse the event (a cap).
-  private func transact<T: Equatable & Sendable>(
-    _ apply: (inout [String: Entry]) -> T?
-  ) -> LearnMemoryMutation<T> {
-    transactSteps { pairs, _ in apply(&pairs).map(Step.write) ?? .refuse }
-  }
-
-  /// `onChange` fires only after a write landed.
-  /// With `unreadableAnswer`, an unreadable file is left exactly as it is and
-  /// that answer returned; without it, the file is set aside as on any read.
-  private func transactSteps<T: Equatable & Sendable>(
-    unreadableAnswer: T? = nil,
-    _ apply: (inout [String: Entry], UUID) -> Step<T>
-  ) -> LearnMemoryMutation<T> {
-    var wrote = false
-    let result = lockedTransact(unreadableAnswer: unreadableAnswer, wrote: &wrote, apply)
-    if wrote { onChange?() }
-    return result
-  }
-
-  /// `apply` sees the memory's id: the file's, or a new one a write will mint.
-  private func lockedTransact<T: Equatable & Sendable>(
-    unreadableAnswer: T?, wrote: inout Bool,
-    _ apply: (inout [String: Entry], UUID) -> Step<T>
-  ) -> LearnMemoryMutation<T> {
-    do {
-      return try DurableJSONFile.withExclusiveLock(on: fileURL, lockSyscall: lockSyscall) {
-        var fresh: [String: Entry]
-        if unreadableAnswer == nil {
-          fresh = loadWhileLocked()
-        } else {
-          switch read() {
-          case .absent: fresh = [:]
-          case .loaded(var loaded):
-            Self.prune(&loaded, now: now())
-            fresh = loaded
-          case .unreadable:
-            guard let unreadableAnswer else { return .notRemembered }
-            return .committed(unreadableAnswer)
-          }
-        }
-        let fileID = lastReadFileID ?? UUID()
-        let value: T
-        switch apply(&fresh, fileID) {
-        case .refuse: return .notRemembered
-        case .keep(let kept):
-          pairs = fresh
-          stamp = currentStamp()
-          return .committed(kept)
-        case .write(let written): value = written
-        }
-        Self.prune(&fresh, now: now())
-        do {
-          let data = try Self.encoder().encode(
-            StoreFile(version: Self.currentVersion, pairs: fresh, fileID: fileID))
-          try DurableJSONFile.write(data: data, to: fileURL, tempPrefix: ".learn-memory")
-        } catch {
-          report(.notRemembered(.writeFailed))
-          stamp = nil
-          return .notRemembered
-        }
-        pairs = fresh
-        lastReadFileID = fileID
-        stamp = currentStamp()
-        wrote = true
-        return .committed(value)
-      }
-    } catch DurableJSONFile.LockFailure.busy {
-      report(.notRemembered(.lockBusy))
-      return .notRemembered
-    } catch {
-      report(.notRemembered(.lockUnavailable))
-      return .notRemembered
-    }
+    isStale = false
+    pairs = observation.pairs
+    lastReadFileID = observation.fileID
+    stamp = observation.probe
   }
 
   // MARK: Loading
 
-  /// Reloads when the file changed. The stamp kept is the one taken BEFORE
-  /// the read, and the read counts only if the file still has that stamp
-  /// after it: a commit from another instance in between makes the read
-  /// stale, so it is read again (a few times, then left for the next call).
+  /// Reloads when the file changed (see `LearnMemoryDisk.observe`).
   private func refreshIfChanged() {
     // An unchanged file is not re-read, so an entry that aged past its
     // lifetime since the last read is dropped here: every read answers as a
@@ -414,113 +468,23 @@ package final class LearnMemory {
     if pairs.values.contains(where: { !$0.blocked && $0.lastSeen < cutoff }) {
       pairs = pairs.filter { $0.value.blocked || $0.value.lastSeen >= cutoff }
     }
-    for _ in 0..<3 {
-      let before = currentStamp()
-      guard before != stamp else { return }
-      let result = read()
-      afterReadForTesting?()
-      guard currentStamp() == before else { continue }
-      switch result {
-      case .absent:
-        pairs = [:]
-        stamp = before
-      case .loaded(var loaded):
-        Self.prune(&loaded, now: now())
-        pairs = loaded
-        stamp = before
-      case .unreadable:
-        refreshUnreadableUnderLock()
-      }
-      return
-    }
-    stamp = nil
-  }
-
-  /// The file read as unreadable: decide again under the lock, where no other
-  /// instance can replace it, and set it aside only if it is still unreadable.
-  private func refreshUnreadableUnderLock() {
-    do {
-      try DurableJSONFile.withExclusiveLock(on: fileURL, lockSyscall: lockSyscall) {
-        pairs = loadWhileLocked()
-        stamp = currentStamp()
-      }
-    } catch {
-      // Busy: no valid memory can be read now; the next call tries again.
-      pairs = [:]
-      stamp = nil
-    }
-  }
-
-  /// Caller holds the lock.
-  private func loadWhileLocked() -> [String: Entry] {
-    switch read() {
-    case .absent: return [:]
-    case .loaded(var loaded):
-      Self.prune(&loaded, now: now())
-      return loaded
-    case .unreadable:
-      moveAsideCorrupt()
-      report(.memoryReset)
-      return [:]
-    }
-  }
-
-  private enum ReadResult {
-    case absent
-    case loaded([String: Entry])
-    case unreadable
-  }
-
-  private func read() -> ReadResult {
-    lastReadFileID = nil
-    guard FileManager.default.fileExists(atPath: fileURL.path) else { return .absent }
-    guard let data = try? Data(contentsOf: fileURL),
-      let file = try? Self.decoder().decode(StoreFile.self, from: data),
-      file.version == Self.currentVersion
-    else { return .unreadable }
-    lastReadFileID = file.fileID
-    return .loaded(file.pairs)
-  }
-
-  /// Keeps at most one corrupt copy: older copies go before the new one is set
-  /// aside.
-  private func moveAsideCorrupt() {
-    let fm = FileManager.default
-    for copy in (try? corruptedCopies()) ?? [] { try? fm.removeItem(at: copy) }
-    let aside = fileURL.deletingLastPathComponent()
-      .appendingPathComponent(Self.fileName + Self.corruptedMarker + UUID().uuidString)
-    try? fm.moveItem(at: fileURL, to: aside)
+    if let observation = disk.observe(since: stamp) { adopt(observation) }
   }
 
   /// Throws when the folder cannot be listed: "could not look" is never "none".
-  package func corruptedCopies() throws -> [URL] {
-    let dir = fileURL.deletingLastPathComponent()
-    let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
-    return names.filter { $0.hasPrefix(Self.fileName + Self.corruptedMarker) }
-      .map { dir.appendingPathComponent($0) }
-  }
-
-  private func currentStamp() -> Stamp {
-    guard let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path) else {
-      return .absent
-    }
-    return .file(
-      fileNumber: (attrs[.systemFileNumber] as? NSNumber)?.intValue ?? -1,
-      size: (attrs[.size] as? NSNumber)?.intValue ?? -1,
-      modified: attrs[.modificationDate] as? Date ?? .distantPast)
-  }
+  package func corruptedCopies() throws -> [URL] { try disk.corruptedCopies() }
 
   // MARK: Format
 
   /// Dates are ISO 8601 (plan §3.1 schema), whole seconds.
-  static func encoder() -> JSONEncoder {
+  nonisolated static func encoder() -> JSONEncoder {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     encoder.dateEncodingStrategy = .iso8601
     return encoder
   }
 
-  static func decoder() -> JSONDecoder {
+  nonisolated static func decoder() -> JSONDecoder {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     return decoder
@@ -530,7 +494,7 @@ package final class LearnMemory {
 
   /// Drops unblocked entries unseen for `unblockedLifetime`, then the oldest
   /// unblocked entries past `unblockedCap`. Blocks are never touched.
-  static func prune(_ pairs: inout [String: Entry], now: Date) {
+  nonisolated static func prune(_ pairs: inout [String: Entry], now: Date) {
     let cutoff = now.addingTimeInterval(-unblockedLifetime)
     pairs = pairs.filter { $0.value.blocked || $0.value.lastSeen >= cutoff }
     let unblocked = pairs.filter { !$0.value.blocked }
@@ -538,5 +502,315 @@ package final class LearnMemory {
     let oldest = unblocked.sorted { $0.value.lastSeen < $1.value.lastSeen }
       .prefix(unblocked.count - unblockedCap)
     for (key, _) in oldest { pairs[key] = nil }
+  }
+}
+
+// MARK: - Disk implementation
+
+/// One transaction's decision: write the new pairs, answer without writing,
+/// or refuse (a cap; the event is not remembered).
+fileprivate enum Step<T> {
+  case write(T)
+  case keep(T)
+  case refuse(LearnMemoryDiagnostic.Reason?)
+}
+
+/// One mutation: its answer for an unreadable file (nil: set the file aside as
+/// any read does) and the decision. Immutable inputs only; it runs on a worker.
+fileprivate struct Recipe<T: Equatable & Sendable>: Sendable {
+  var unreadableAnswer: T?
+  let apply: @Sendable (inout [String: LearnMemory.Entry], UUID) -> Step<T>
+
+  init(
+    unreadableAnswer: T? = nil,
+    _ apply: @escaping @Sendable (inout [String: LearnMemory.Entry], UUID) -> Step<T>
+  ) {
+    self.unreadableAnswer = unreadableAnswer
+    self.apply = apply
+  }
+}
+
+/// What a stat said about the primary file. `.indeterminate` is a stat that
+/// failed for any reason but "no such file": it is never "absent", so it never
+/// clears a verified snapshot or proves a Forget.
+fileprivate enum Probe: Equatable, Sendable {
+  case absent
+  case file(fileNumber: Int, size: Int, modified: Date)
+  case indeterminate
+}
+
+/// A coherent view of the disk. `probe == .indeterminate` means it could not be
+/// confirmed (a failed stat, a busy lock for a repair, persistent churn): then
+/// `pairs` and `fileID` mean nothing and only `archives` is evidence.
+fileprivate struct Observation: Sendable {
+  var pairs: [String: LearnMemory.Entry] = [:]
+  var fileID: UUID?
+  var probe: Probe
+  var archives: LearnMemory.ArchiveStatus
+  var diagnostics: [LearnMemoryDiagnostic] = []
+}
+
+fileprivate enum Effect: Sendable {
+  case none
+  case adopt(Observation)
+  /// The disk may differ from what memory holds: read again.
+  case invalidate
+}
+
+fileprivate struct Executed<Outcome: Sendable>: Sendable {
+  var outcome: Outcome
+  var wrote = false
+  var effect: Effect = .none
+  var diagnostics: [LearnMemoryDiagnostic] = []
+}
+
+/// Every filesystem step of the learning memory, with no state of its own, so the
+/// synchronous entry points (calling actor) and the ordered commands (worker)
+/// run the same code. Unchecked Sendable: the clock and lock seams are pure,
+/// and the test seams are set only before a command is admitted.
+fileprivate final class LearnMemoryDisk: @unchecked Sendable {
+  let fileURL: URL
+  let now: () -> Date
+  private let lockSyscall: (Int32, Int32) -> Int32
+  var afterReadForTesting: (() -> Void)?
+  var afterCommitForTesting: (() -> Void)?
+
+  init(fileURL: URL, now: @escaping () -> Date, lockSyscall: @escaping (Int32, Int32) -> Int32) {
+    self.fileURL = fileURL
+    self.now = now
+    self.lockSyscall = lockSyscall
+  }
+
+  func prepare() {
+    DurableJSONFile.prepareDirectory(at: fileURL.deletingLastPathComponent())
+    DurableJSONFile.tightenFileIfPresent(at: fileURL)
+  }
+
+  // MARK: Transaction
+
+  /// Lock, reload, prune, apply, write. The effect is what memory should take
+  /// in afterwards; nothing is published here.
+  func transact<T: Equatable & Sendable>(_ recipe: Recipe<T>) -> Executed<LearnMemoryMutation<T>> {
+    var diagnostics: [LearnMemoryDiagnostic] = []
+    func notRemembered(
+      _ reason: LearnMemoryDiagnostic.Reason?, _ effect: Effect = .none
+    ) -> Executed<LearnMemoryMutation<T>> {
+      if let reason { diagnostics.append(.notRemembered(reason)) }
+      return Executed(outcome: .notRemembered, effect: effect, diagnostics: diagnostics)
+    }
+    do {
+      return try DurableJSONFile.withExclusiveLock(on: fileURL, lockSyscall: lockSyscall) {
+        let loaded = loadWhileLocked(repairing: recipe.unreadableAnswer == nil, &diagnostics)
+        var fresh: [String: LearnMemory.Entry]
+        var readID: UUID?
+        switch loaded {
+        case .loaded(let pairs, let id): (fresh, readID) = (pairs, id)
+        case .unreadable:
+          guard let answer = recipe.unreadableAnswer else { return notRemembered(.writeFailed) }
+          return Executed(outcome: .committed(answer), diagnostics: diagnostics)
+        case .indeterminate: return notRemembered(.writeFailed, .invalidate)
+        }
+        let fileID = readID ?? UUID()
+        let value: T
+        switch recipe.apply(&fresh, fileID) {
+        case .refuse(let reason): return notRemembered(reason)
+        case .keep(let kept):
+          let seen = Observation(
+            pairs: fresh, fileID: readID, probe: probe(), archives: listArchives())
+          return Executed(
+            outcome: .committed(kept), effect: .adopt(seen), diagnostics: diagnostics)
+        case .write(let written): value = written
+        }
+        LearnMemory.prune(&fresh, now: now())
+        do {
+          let data = try LearnMemory.encoder().encode(
+            LearnMemory.StoreFile(
+              version: LearnMemory.currentVersion, pairs: fresh, fileID: fileID))
+          try DurableJSONFile.write(data: data, to: fileURL, tempPrefix: ".learn-memory")
+        } catch {
+          return notRemembered(.writeFailed, .invalidate)
+        }
+        let seen = Observation(
+          pairs: fresh, fileID: fileID, probe: probe(), archives: listArchives())
+        return Executed(
+          outcome: .committed(value), wrote: true, effect: .adopt(seen),
+          diagnostics: diagnostics)
+      }
+    } catch DurableJSONFile.LockFailure.busy {
+      return notRemembered(.lockBusy)
+    } catch {
+      return notRemembered(.lockUnavailable)
+    }
+  }
+
+  /// Deletes the memory file and every corrupt copy; the outcome is true only
+  /// when all are proven gone. A failed Forget may still have deleted some files.
+  func forget() -> Executed<Bool> {
+    let fm = FileManager.default
+    let proven =
+      (try? DurableJSONFile.withExclusiveLock(on: fileURL, lockSyscall: lockSyscall) {
+        if fm.fileExists(atPath: fileURL.path) { try fm.removeItem(at: fileURL) }
+        for copy in try corruptedCopies() { try fm.removeItem(at: copy) }
+        let copiesGone = try corruptedCopies().isEmpty
+        return !fm.fileExists(atPath: fileURL.path) && copiesGone
+      }) ?? false
+    return Executed(
+      outcome: proven, wrote: true,
+      effect: proven ? .adopt(Observation(probe: .absent, archives: .none)) : .invalidate)
+  }
+
+  /// Runs on the worker after the local transaction: a result another instance
+  /// replaced meanwhile (the primary file or the set-aside copies) is read
+  /// again here, not published as is. The outcome still describes the command.
+  func reconciled<Outcome: Sendable>(_ executed: Executed<Outcome>) -> Executed<Outcome> {
+    afterCommitForTesting?()
+    var result = executed
+    switch executed.effect {
+    case .none: break
+    case .adopt(let seen):
+      if probe() != seen.probe || listArchives() != seen.archives {
+        result.effect = .adopt(freshObservation())
+      }
+    case .invalidate: result.effect = .adopt(freshObservation())
+    }
+    return result
+  }
+
+  // MARK: Loading
+
+  enum LockedLoad {
+    case loaded([String: LearnMemory.Entry], UUID?)
+    case unreadable
+    case indeterminate
+  }
+
+  /// Caller holds the lock. An unreadable file is set aside only when `repairing`.
+  func loadWhileLocked(
+    repairing: Bool, _ diagnostics: inout [LearnMemoryDiagnostic]
+  ) -> LockedLoad {
+    switch read() {
+    case .absent: return .loaded([:], nil)
+    case .loaded(var loaded, let id):
+      LearnMemory.prune(&loaded, now: now())
+      return .loaded(loaded, id)
+    case .indeterminate: return .indeterminate
+    case .unreadable:
+      guard repairing else { return .unreadable }
+      moveAsideCorrupt()
+      diagnostics.append(.memoryReset)
+      return .loaded([:], nil)
+    }
+  }
+
+  /// A verified view of the disk, or nil while the file still has `previous`'s
+  /// stamp. The stamp kept is the one taken BEFORE the read, and the read
+  /// counts only if the file and its set-aside copies still look the same
+  /// after it: a commit from another instance in between makes the read
+  /// stale, so it is read again (a few times, then reported unconfirmed).
+  func observe(since previous: Probe?) -> Observation? {
+    for _ in 0..<3 {
+      let before = probe()
+      guard before != .indeterminate else {
+        return Observation(probe: .indeterminate, archives: listArchives())
+      }
+      guard before != previous else { return nil }
+      let archivesBefore = listArchives()
+      let result = read()
+      afterReadForTesting?()
+      guard probe() == before, listArchives() == archivesBefore else { continue }
+      switch result {
+      case .absent:
+        return Observation(probe: before, archives: archivesBefore)
+      case .loaded(var loaded, let id):
+        LearnMemory.prune(&loaded, now: now())
+        return Observation(pairs: loaded, fileID: id, probe: before, archives: archivesBefore)
+      case .indeterminate:
+        return Observation(probe: .indeterminate, archives: archivesBefore)
+      case .unreadable:
+        return repairedUnderLock()
+      }
+    }
+    return Observation(probe: .indeterminate, archives: listArchives())
+  }
+
+  func freshObservation() -> Observation {
+    observe(since: nil) ?? Observation(probe: .indeterminate, archives: listArchives())
+  }
+
+  /// The file read as unreadable: decide again under the lock, where no other
+  /// instance can replace it, and set it aside only if it is still unreadable.
+  private func repairedUnderLock() -> Observation {
+    var diagnostics: [LearnMemoryDiagnostic] = []
+    do {
+      return try DurableJSONFile.withExclusiveLock(on: fileURL, lockSyscall: lockSyscall) {
+        guard case .loaded(let pairs, let id) = loadWhileLocked(repairing: true, &diagnostics)
+        else { return Observation(probe: .indeterminate, archives: listArchives()) }
+        return Observation(
+          pairs: pairs, fileID: id, probe: probe(), archives: listArchives(),
+          diagnostics: diagnostics)
+      }
+    } catch {
+      // Busy: no valid memory can be confirmed now; the next call tries again.
+      return Observation(probe: .indeterminate, archives: listArchives())
+    }
+  }
+
+  enum ReadResult {
+    case absent
+    case loaded([String: LearnMemory.Entry], UUID?)
+    case unreadable
+    /// The file could not be read for a reason other than being missing.
+    case indeterminate
+  }
+
+  func read() -> ReadResult {
+    let data: Data
+    do { data = try Data(contentsOf: fileURL) } catch {
+      return Self.isMissing(error) ? .absent : .indeterminate
+    }
+    guard let file = try? LearnMemory.decoder().decode(LearnMemory.StoreFile.self, from: data),
+      file.version == LearnMemory.currentVersion
+    else { return .unreadable }
+    return .loaded(file.pairs, file.fileID)
+  }
+
+  /// Keeps at most one corrupt copy: older copies go before the new one is set
+  /// aside.
+  private func moveAsideCorrupt() {
+    let fm = FileManager.default
+    for copy in (try? corruptedCopies()) ?? [] { try? fm.removeItem(at: copy) }
+    let aside = fileURL.deletingLastPathComponent()
+      .appendingPathComponent(
+        LearnMemory.fileName + LearnMemory.corruptedMarker + UUID().uuidString)
+    try? fm.moveItem(at: fileURL, to: aside)
+  }
+
+  /// Throws when the folder cannot be listed: "could not look" is never "none".
+  func corruptedCopies() throws -> [URL] {
+    let dir = fileURL.deletingLastPathComponent()
+    let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+    return names.filter { $0.hasPrefix(LearnMemory.fileName + LearnMemory.corruptedMarker) }
+      .map { dir.appendingPathComponent($0) }
+  }
+
+  func listArchives() -> LearnMemory.ArchiveStatus {
+    guard let copies = try? corruptedCopies() else { return .unknown }
+    return copies.isEmpty ? .none : .present
+  }
+
+  func probe() -> Probe {
+    let attrs: [FileAttributeKey: Any]
+    do { attrs = try FileManager.default.attributesOfItem(atPath: fileURL.path) } catch {
+      return Self.isMissing(error) ? .absent : .indeterminate
+    }
+    return .file(
+      fileNumber: (attrs[.systemFileNumber] as? NSNumber)?.intValue ?? -1,
+      size: (attrs[.size] as? NSNumber)?.intValue ?? -1,
+      modified: attrs[.modificationDate] as? Date ?? .distantPast)
+  }
+
+  private static func isMissing(_ error: Error) -> Bool {
+    let code = (error as? CocoaError)?.code
+    return code == .fileNoSuchFile || code == .fileReadNoSuchFile
   }
 }
