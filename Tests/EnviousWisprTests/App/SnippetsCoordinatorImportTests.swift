@@ -211,6 +211,56 @@ struct SnippetsCoordinatorImportTests {
     #expect(Set(coordinator.snippets.map(\.trigger)) == ["mine", "theirs", "imported", "theirs again"])
   }
 
+  @Test("Startup and a refresh publish what verification found when another copy replaces the file after the read")
+  func startupAndRefreshAreVerified() async throws {
+    let url = Self.url()
+    let manager = SnippetsManager(fileURL: url)
+    let other = SnippetsManager(fileURL: url)
+    let early = Snippet(trigger: "after startup read", expansion: "a")
+    manager.afterTransactionForTesting = {
+      _ = try? other.upsert(early)
+      manager.afterTransactionForTesting = nil
+    }
+    let coordinator = SnippetsCoordinator(manager: manager)
+    await coordinator.started()
+    #expect(coordinator.snippets.map(\.trigger).contains("after startup read"), "readiness waited for the verified list")
+
+    let late = Snippet(trigger: "after refresh read", expansion: "b")
+    manager.afterTransactionForTesting = {
+      _ = try? other.upsert(late)
+      manager.afterTransactionForTesting = nil
+    }
+    let handedToReview = await coordinator.admitRefresh().result()
+    #expect(handedToReview.snippets.map(\.trigger).contains("after refresh read"))
+  }
+
+  @Test("A save completes while another copy holds the lock after the commit; the local result is published")
+  func saveDoesNotWaitForALockTakenAfterTheCommit() async throws {
+    let (coordinator, manager) = await makeCoordinator()
+    let lockPath = manager.storageURL.appendingPathExtension("lock").path
+    let fd = Foundation.open(lockPath, O_RDWR | O_CREAT, 0o600)
+    try #require(fd >= 0)
+    manager.afterTransactionForTesting = {
+      flock(fd, LOCK_EX)
+      manager.afterTransactionForTesting = nil
+    }
+    let saving = Task { await coordinator.admitSave(Snippet(trigger: "mine", expansion: "x")).result() }
+    let outcome = try await BoundedWait.result(
+      of: saving, deadline: .seconds(5), onExpiry: { flock(fd, LOCK_UN) }
+    ).get()
+    flock(fd, LOCK_UN)
+    close(fd)
+    #expect(outcome == .saved)
+    #expect(coordinator.snippets.map(\.trigger).contains("mine"))
+  }
+
+  @Test("A published keyword never overwrites the field while a submission is pending")
+  func publicationDoesNotOverwriteAPendingKeywordDraft() {
+    #expect(SnippetsView.fieldUpdate(published: "old", focused: false, submissionPending: true) == nil)
+    #expect(SnippetsView.fieldUpdate(published: "old", focused: true, submissionPending: false) == nil)
+    #expect(SnippetsView.fieldUpdate(published: "old", focused: false, submissionPending: false) == "old")
+  }
+
   @Test("The last keyword submission wins over a pending one; a refused one reports")
   func lastKeywordSubmissionWins() async throws {
     let held = SnippetWorkerHold()
@@ -494,7 +544,11 @@ private final class RefreshLockFixture: @unchecked Sendable {
   func observe(flags: Int32, result: Int32?, error: Int32?) {
     guard state.withLock({ armed }) else { return }
     if let result {
-      if result == 0 { record("acquired") }
+      if result == 0 {
+        record("acquired")
+        // Only the first acquisition is contended; the verification reread after it is not.
+        state.withLock { armed = false }
+      }
       else if flags & LOCK_NB != 0 {
         if result != -1 || error != EWOULDBLOCK { fail("unexpected nonblocking result") }
         release.signal()

@@ -215,21 +215,37 @@ public final class SnippetsManager: @unchecked Sendable {
   /// test can replace the file from another manager in exactly that window.
   package var afterTransactionForTesting: (@Sendable () -> Void)?
 
-  /// Verifies what a local write left on disk, for the coordinator's publication (#4930 phase 6).
-  /// The write's own return value is what THIS process saved; another app copy may have replaced
-  /// the file since the lock was released. Rereads (blocking, on the worker) until two reads in a
-  /// row agree, at most `attempts` times, and answers that disk state. Nil when it kept changing:
-  /// the caller then publishes nothing and the next refresh reconciles. The local receipt is not
-  /// affected either way.
-  package func verifiedReading(attempts: Int = 3) -> StoreReading? {
+  /// What the one verification policy found (#4930 phase 6). Every publication that comes from
+  /// a disk read or a write goes through `verifiedObservation`: another app copy may replace the
+  /// file after any lock is released, so a single read or a write's own result is never
+  /// published as the disk state.
+  package enum Observation: Equatable, Sendable {
+    /// Two reads in a row agreed (the first may be a write's own result).
+    case verified(StoreReading)
+    /// The lock could not be taken, so nothing could be verified.
+    case unavailable
+    /// The file kept changing for every attempt.
+    case changing
+  }
+
+  /// Verifies `first`: a read the caller just made, or the vocabulary a write just saved.
+  /// Rereads (at most `attempts` times, each a full locked read on the worker) until a reread
+  /// agrees with the previous one. `blocking` false is for after a write: a lock another copy
+  /// holds then answers `.unavailable` at once instead of stopping this queue. An explicit
+  /// refresh and startup read blocking, as they always did.
+  package func verifiedObservation(first: StoreReading, blocking: Bool, attempts: Int = 3)
+    -> Observation
+  {
     afterTransactionForTesting?()
-    var previous = refreshReading()
+    if first == .indeterminate { return .unavailable }
+    var previous = first
     for _ in 0..<attempts {
-      let next = refreshReading()
-      if Self.sameContent(previous, next) { return next }
+      let next = refreshReading(blocking: blocking)
+      if next == .indeterminate { return .unavailable }
+      if Self.sameContent(previous, next) { return .verified(next) }
       previous = next
     }
-    return nil
+    return .changing
   }
 
   private static func sameContent(_ a: StoreReading, _ b: StoreReading) -> Bool {
@@ -253,8 +269,8 @@ public final class SnippetsManager: @unchecked Sendable {
   /// BLOCKING: an explicit refresh (the export's re-read after the save panel, the import's
   /// review) waits for an in-progress writer rather than silently answering with an older
   /// snapshot, which the export would then write as a backup (cloud review, PR #3006).
-  package func refreshReading() -> StoreReading {
-    guard let result = try? withLock(blocking: true, { loadWhileLocked() }) else {
+  package func refreshReading(blocking: Bool = true) -> StoreReading {
+    guard let result = try? withLock(blocking: blocking, { loadWhileLocked() }) else {
       return .indeterminate
     }
     switch result {

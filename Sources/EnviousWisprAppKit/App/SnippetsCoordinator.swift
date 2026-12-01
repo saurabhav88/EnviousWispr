@@ -71,7 +71,12 @@ final class SnippetsCoordinator {
     // `onVocabularyChanged` in the same turn, before this command can run, so startup's result
     // reaches them through the same single publisher as every later change.
     _ = enqueue(refused: (), finish: { (_: Void) in }) { manager in
-      Ran(outcome: (), reading: .startup(manager.startupReading()))
+      // Startup reads and seeds, then verifies the result like every other publication; what
+      // cannot be verified publishes as the empty default list, never an unverified one.
+      let first = manager.startupReading()
+      let observed = manager.verifiedObservation(first: first, blocking: true)
+      if case .verified(let reading) = observed { return Ran(outcome: (), reading: .startup(reading)) }
+      return Ran(outcome: (), reading: .startup(.indeterminate))
     }
   }
 
@@ -151,7 +156,12 @@ final class SnippetsCoordinator {
   /// list without reading.
   func admitRefresh() -> SerialCommandDrain.Receipt<SnippetVocabulary> {
     enqueue(refused: vocabulary, finish: { [self] _ in vocabulary }) { manager in
-      switch manager.refreshReading() {
+      // Verified like every publication. Unavailable or changing keeps what is published; the
+      // next refresh reconciles.
+      guard case .verified(let reading) = manager.verifiedObservation(
+        first: manager.refreshReading(), blocking: true)
+      else { return Ran(outcome: ()) }
+      switch reading {
       case .vocabulary(let fresh): return Ran(outcome: (), reading: .refreshed(fresh))
       case .unreadable: return Ran(outcome: (), reading: .unreadable)
       case .indeterminate: return Ran(outcome: ())
@@ -222,13 +232,15 @@ final class SnippetsCoordinator {
   private nonisolated static func reconciled(
     afterWriting saved: SnippetVocabulary, _ manager: SnippetsManager
   ) -> Reading {
-    switch manager.verifiedReading() {
-    case .vocabulary(let onDisk): return .saved(onDisk)
-    case .unreadable: return .unreadable
-    // The lock could not be taken: we did write, so the local result stands.
-    case .indeterminate: return .saved(saved)
+    // Non-blocking: a lock another copy took after our commit must not hold this queue.
+    switch manager.verifiedObservation(first: .vocabulary(saved), blocking: false) {
+    case .verified(.vocabulary(let onDisk)): return .saved(onDisk)
+    case .verified(.unreadable): return .unreadable
+    // The lock was held: we did write, so the local result is published and the next refresh
+    // reconciles it.
+    case .unavailable, .verified(.indeterminate): return .saved(saved)
     // The file kept changing: publish nothing, and the next refresh reconciles.
-    case nil: return .none
+    case .changing: return .none
     }
   }
 

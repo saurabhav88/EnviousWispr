@@ -62,7 +62,11 @@ struct SnippetsView: View {
     // EnviousWispr process changed; the field follows unless the user is typing in it, or
     // leaving the untouched field would write the old keyword back.
     .onChange(of: coordinator.keyword) { _, keyword in
-      if !keywordFocused { keywordField = keyword }
+      if let shown = Self.fieldUpdate(
+        published: keyword, focused: keywordFocused, submissionPending: keywordAction != nil)
+      {
+        keywordField = shown
+      }
     }
     // The page behind an open sheet dims, as in mockup 15 (founder, 2026-10-03).
     .overlay {
@@ -196,6 +200,14 @@ struct SnippetsView: View {
         "Say your keyword, then the words you saved a snippet under, and that snippet is pasted."
       )
     }
+  }
+
+  /// What a PUBLISHED keyword does to the field: it replaces the text only when the person is
+  /// not typing and no submission is waiting for its receipt. An older value arriving while a
+  /// newer submission is pending must not overwrite that draft; the newer receipt resets the
+  /// field itself.
+  static func fieldUpdate(published: String, focused: Bool, submissionPending: Bool) -> String? {
+    (focused || submissionPending) ? nil : published
   }
 
   private func commitKeyword() {
