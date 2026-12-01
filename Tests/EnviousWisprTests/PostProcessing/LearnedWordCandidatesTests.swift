@@ -218,6 +218,23 @@ struct LearnedWordCandidatesTests {
     #expect(twist.rewritten == "We use cotton daily. The plot Tuist surprised me.")
   }
 
+  @Test("a pasted accented word keeps the complete checker sentence", .bug("https://github.com/saurabhav88/EnviousWispr/issues/5124"))
+  func bridgedAccentedWordKeepsSentenceEnding() throws {
+    // JSONSerialization supplies a Foundation-backed word, as pasting into a text editor can.
+    let decoded = try JSONSerialization.jsonObject(with: Data(#"["Jesús"]"#.utf8))
+    let word = try #require((decoded as? [String])?.first)
+    let learned = [LearnedWord(canonical: word, observedMisspellings: ["Jesus"])]
+    for (text, expected) in [
+      ("Jesus was here. Later we spoke.", "Jesús was here."),
+      ("Jesus met Rene\u{301}. Later we spoke.", "Jesús met Rene\u{301}."),
+    ] {
+      let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+      try #require(questions.count == 1)
+      #expect(questions[0].contextRewritten.utf8.elementsEqual(expected.utf8))
+      #expect(questions[0].rewritten.utf8.elementsEqual((expected + " Later we spoke.").utf8))
+    }
+  }
+
   @Test("a dotted term stays in the spot's sentence")
   func dottedTermContext() throws {
     let text = "We opened mug.io with toast today. Then we left."
