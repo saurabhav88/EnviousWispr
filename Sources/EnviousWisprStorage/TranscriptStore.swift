@@ -1438,6 +1438,7 @@ public final class TranscriptStore {
       let fh = FileHandle(fileDescriptor: tmpFD, closeOnDealloc: true)
       try fh.write(contentsOf: data)
       try fh.close()
+      Self.historyWriteKillPointForUAT("before_rename")
       guard renameat(writeFD, tmpName, writeFD, finalName) == 0 else {
         let code = errno
         _ = unlinkat(writeFD, tmpName, 0)
@@ -1468,7 +1469,21 @@ public final class TranscriptStore {
       _ = unlinkat(writeFD, finalName, 0)
       return false
     }
+    Self.historyWriteKillPointForUAT("after_rename")
     return true
+  }
+
+  /// #4930 Live UAT: `EW_FAULT_INJECTION=1 EW_FAULT_HISTORY_COMMIT_KILL=before_rename|after_rename`
+  /// ends the process with SIGKILL at that point of a pinned row write, to stage a forced exit
+  /// on each side of the atomic rename. Compiled out of Release.
+  private nonisolated static func historyWriteKillPointForUAT(_ point: String) {
+    #if DEBUG
+      let env = ProcessInfo.processInfo.environment
+      guard env["EW_FAULT_INJECTION"] == "1", env["EW_FAULT_HISTORY_COMMIT_KILL"] == point else {
+        return
+      }
+      kill(getpid(), SIGKILL)
+    #endif
   }
 
   /// Shared 0600 temp-then-rename write used by `save` and `savePending`.

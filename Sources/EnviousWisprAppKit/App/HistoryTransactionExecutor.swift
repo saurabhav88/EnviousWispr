@@ -66,6 +66,17 @@ import Foundation
     let operations = store.operations()
     let timing = store.timingOperations()
     return try await runOnStorageWorker {
+      #if DEBUG
+        // #4930 Live UAT: `EW_FAULT_INJECTION=1 EW_FAULT_HISTORY_COMMIT_DELAY_MS=<ms>` holds a
+        // finished take's write on the storage worker, to stage a slow commit (Quit before and
+        // past its deadline, paste waiting on History).
+        let env = ProcessInfo.processInfo.environment
+        if env["EW_FAULT_INJECTION"] == "1",
+          let ms = env["EW_FAULT_HISTORY_COMMIT_DELAY_MS"].flatMap(UInt32.init), ms > 0
+        {
+          usleep(min(ms, 10_000) * 1_000)
+        }
+      #endif
       guard let root = timing.directoryIdentity() else { return .staleRoot }
       return pending
         ? try operations.savePendingWithProof(transcript, expectedRootIdentity: root)
