@@ -117,7 +117,8 @@ final class LivePreviewPacksModel {
   static func liveCatalog() -> ApplePackCatalog {
     if #available(macOS 26.0, *) {
       return ApplePackCatalog(
-        dependencies: .live(.dictation), claims: .shared, log: ApplePackCatalog.appLog("dictation"))
+        dependencies: .live(.dictation), claims: .shared, log: ApplePackCatalog.appLog("dictation"),
+        report: LivePreviewPackTelemetry.sink(surface: "dictation"))
     }
     // Unreachable: the page gates on `isSupportedOnThisSystem`. Kept total rather than
     // force-unwrapping a version check, and an empty catalogue renders the honest
@@ -176,13 +177,16 @@ final class LivePreviewPacksModel {
   /// Clears the last failure: the page is reappearing with a fresh read, and a "Try again" left
   /// over from a previous visit would sit next to a row the system now reports as Ready — the
   /// same contradiction the re-read is the authority against.
-  func load() async {
-    await reload(keepingFailures: false)
+  ///
+  /// `reportMissing` (#5140): only the language sheet's own presentation passes true, so each
+  /// fresh visit reports kept languages Apple no longer lists, and no other read does.
+  func load(reportMissing: Bool = false) async {
+    await reload(keepingFailures: false, reportMissing: reportMissing)
   }
 
   /// `keepingFailures`: a background refresh (after a Remove) keeps each still-missing language's
   /// "did not finish"; only a fresh visit clears them.
-  private func reload(keepingFailures: Bool) async {
+  private func reload(keepingFailures: Bool, reportMissing: Bool = false) async {
     // **Do not reload at all while a download is running.** Watching the generation was not
     // enough: a reload that STARTS during an install captures the install's own generation, so
     // the check still passes when its older snapshot lands after the install published, and an
@@ -194,7 +198,7 @@ final class LivePreviewPacksModel {
     // cannot win.
     generation &+= 1
     let mine = generation
-    let fresh = await catalog.state()
+    let fresh = await catalog.state(reportMissing: reportMissing)
     let (packs, kept, limit) = (fresh.packs, fresh.kept, fresh.limit)
     // Ask the resolver the same question a recording asks, so the page reports what will really
     // happen rather than a second opinion assembled from the settings.

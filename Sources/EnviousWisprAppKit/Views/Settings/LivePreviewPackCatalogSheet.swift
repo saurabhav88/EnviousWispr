@@ -97,8 +97,9 @@ struct LivePreviewPackCatalogSheet: View {
     // **Every presentation re-reads (#5123).** It used to reload only on `.failed`, so a
     // language kept from the meeting card while this sheet was closed never appeared here
     // with its Remove. `load()` refuses while a Download or Remove runs; that command
-    // publishes its own refresh when it ends.
-    .task { await packs.load() }
+    // publishes its own refresh when it ends. #5140: this visit, and no other read, reports
+    // kept languages Apple no longer lists.
+    .task { await packs.load(reportMissing: true) }
   }
 
   // MARK: - Title bar
