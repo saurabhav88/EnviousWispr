@@ -162,70 +162,140 @@ struct TranscriptCoordinatorTests {
     let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
     let take = Self.makeTranscript(text: "kept after cancel")
     let result = await coordinator.enqueueFinishedTakeCommit(take, pending: true).result()
-    guard case .saved(let publication) = result else {
-      Issue.record("pending commit did not save: \(result)")
+    guard case .savedPending(let publication) = result else {
+      Issue.record("pending commit did not save pending: \(result)")
       return
     }
-    #expect(publication.pending)
+    #expect(publication.pending && publication.rowID == take.id)
     let pendingFile = dir.appendingPathComponent(AppConstants.pendingTranscriptsDir)
       .appendingPathComponent("\(take.id.uuidString).json")
     #expect(FileManager.default.fileExists(atPath: pendingFile.path))
+    #expect(!FileManager.default.fileExists(atPath: Self.rowFile(dir, take).path))
   }
 
-  @Test("Delete All queued after a commit removes it; queued before, the commit still lands")
-  func finishedTakeCommitOrdersWithDeleteAll() async throws {
-    let dir = Self.makeTempDir()
-    defer { Self.cleanup(dir) }
-    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
-    let first = Self.makeTranscript(text: "before delete all")
-    let receipt = coordinator.enqueueFinishedTakeCommit(first, pending: false)
-    await coordinator.deleteAll()
-    if case .failed(let error) = await receipt.result() { Issue.record("commit failed: \(error)") }
-    #expect(coordinator.visibleTranscripts.isEmpty, "Delete All queued after the commit kept it")
+  @Test("a commit fails closed for both kinds when the History lock cannot be opened")
+  func finishedTakeCommitFailsClosedWhenLockUnavailable() async throws {
+    for pending in [false, true] {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let lockURL = TranscriptStore.sharedRootLockURL(besides: dir)
+      // A folder at the lock path makes open() fail: the lock is unavailable, the root is valid.
+      try FileManager.default.createDirectory(at: lockURL, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: lockURL) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let take = Self.makeTranscript(text: "lock unavailable")
+      let result = await coordinator.enqueueFinishedTakeCommit(take, pending: pending).result()
+      guard case .failed(let error) = result,
+        case .lockContended? = error as? TranscriptCoordinator.FinishedTakeCommitError
+      else {
+        Issue.record("pending=\(pending): commit did not fail closed: \(result)")
+        continue
+      }
+      #expect(coordinator.visibleTranscripts.isEmpty, "pending=\(pending): a row was listed")
+      #expect(!FileManager.default.fileExists(atPath: Self.rowFile(dir, take).path))
+      let pendingFile = dir.appendingPathComponent(AppConstants.pendingTranscriptsDir)
+        .appendingPathComponent("\(take.id.uuidString).json")
+      #expect(!FileManager.default.fileExists(atPath: pendingFile.path))
+    }
+  }
 
-    #if DEBUG
-      // Wait for Delete All to take its place in the queue before the commit is admitted.
-      let (admitted, signal) = AsyncStream.makeStream(of: Int.self)
-      coordinator.transactionExecutorForTesting.didAdmitForTesting = { signal.yield($0) }
+  #if DEBUG
+    @Test("Delete All queued after a commit removes it; queued before, the commit still lands")
+    func finishedTakeCommitOrdersWithDeleteAll() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let executor = coordinator.transactionExecutorForTesting
+      let first = Self.makeTranscript(text: "before delete all")
+      let ticket = coordinator.enqueueFinishedTakeCommit(first, pending: false)
+      await coordinator.deleteAll()
+      guard case .saved = await ticket.result() else {
+        Issue.record("the commit queued before Delete All did not save")
+        return
+      }
+      #expect(coordinator.visibleTranscripts.isEmpty, "Delete All queued after the commit kept it")
+      #expect(!FileManager.default.fileExists(atPath: Self.rowFile(dir, first).path))
+
+      let admittedBefore = executor.commandsAdmittedForTesting
+      let deleteAdmitted = BoundedWait.Signal()
+      executor.didAdmitForTesting = { count in
+        if count == admittedBefore + 1 { deleteAdmitted.fire() }
+      }
+      defer { executor.didAdmitForTesting = nil }
       let deleting = Task { await coordinator.deleteAll() }
-      for await _ in admitted { break }
-      coordinator.transactionExecutorForTesting.didAdmitForTesting = nil
-    #else
-      let deleting = Task { await coordinator.deleteAll() }
-    #endif
-    let second = Self.makeTranscript(text: "after delete all")
-    let later = coordinator.enqueueFinishedTakeCommit(second, pending: false)
-    await deleting.value
-    guard case .saved = await later.result() else {
-      Issue.record("a commit queued behind Delete All did not save")
-      return
+      try await BoundedWait.until(deleteAdmitted)
+      let second = Self.makeTranscript(text: "after delete all")
+      let later = coordinator.enqueueFinishedTakeCommit(second, pending: false)
+      await deleting.value
+      guard case .saved = await later.result() else {
+        Issue.record("a commit queued behind Delete All did not save")
+        return
+      }
+      #expect(coordinator.visibleTranscripts.map(\.id) == [second.id])
+      #expect(FileManager.default.fileExists(atPath: Self.rowFile(dir, second).path))
+      #expect(!FileManager.default.fileExists(atPath: Self.rowFile(dir, first).path))
     }
-    #expect(coordinator.visibleTranscripts.map(\.id) == [second.id])
-  }
 
-  @Test("a commit waits behind an earlier History command")
-  func finishedTakeCommitWaitsItsTurn() async throws {
-    let dir = Self.makeTempDir()
-    defer { Self.cleanup(dir) }
-    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
-    let (held, release) = AsyncStream.makeStream(of: Void.self)
-    let head = coordinator.transactionExecutorForTesting.enqueue {
-      for await _ in held { break }
-      return true
+    @Test("a commit waits behind an earlier History command")
+    func finishedTakeCommitWaitsItsTurn() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let parked = BoundedWait.Signal()
+      let (held, release) = AsyncStream.makeStream(of: Void.self)
+      let head = coordinator.transactionExecutorForTesting.enqueue {
+        parked.fire()
+        for await _ in held { break }
+        return true
+      }
+      let take = Self.makeTranscript(text: "queued take")
+      let ticket = coordinator.enqueueFinishedTakeCommit(take, pending: false)
+      try await BoundedWait.until(parked)
+      // The head command is running and holds the queue, so the commit cannot have started.
+      #expect(coordinator.visibleTranscripts.isEmpty, "the commit ran before the earlier command")
+      #expect(!FileManager.default.fileExists(atPath: Self.rowFile(dir, take).path))
+      release.yield()
+      release.finish()
+      _ = await head.result()
+      guard case .saved = await ticket.result() else {
+        Issue.record("the queued commit did not save")
+        return
+      }
+      #expect(coordinator.visibleTranscripts.map(\.id) == [take.id])
+      #expect(FileManager.default.fileExists(atPath: Self.rowFile(dir, take).path))
     }
-    let take = Self.makeTranscript(text: "queued take")
-    let receipt = coordinator.enqueueFinishedTakeCommit(take, pending: false)
-    await Task.yield()
-    #expect(coordinator.visibleTranscripts.isEmpty, "the commit ran before the earlier command")
-    release.yield()
-    release.finish()
-    _ = await head.result()
-    guard case .saved = await receipt.result() else {
-      Issue.record("the queued commit did not save")
-      return
+
+    @Test("a commit for a row with a durable write in flight is refused without queueing")
+    func finishedTakeCommitRefusesInFlightRow() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let executor = coordinator.transactionExecutorForTesting
+      let row = Transcript(text: "meeting", backendType: .parakeet, meetingID: UUID())
+      let entered = DispatchSemaphore(value: 0)
+      let release = DispatchSemaphore(value: 0)
+      executor.durableWriteWillStartForTesting = {
+        entered.signal()
+        _ = release.wait(timeout: .now() + 10)
+      }
+      defer { executor.durableWriteWillStartForTesting = nil }
+      let write = Task { @MainActor in try await coordinator.saveAndShowDurably(row) }
+      #expect(await Task.detached { TranscriptCoordinatorMeetingTests.waitBlocking(entered) }.value == .success)
+      let admittedBefore = executor.commandsAdmittedForTesting
+      let ticket = coordinator.enqueueFinishedTakeCommit(row, pending: false)
+      #expect(ticket.receipt == nil, "the refused commit was queued")
+      #expect(executor.commandsAdmittedForTesting == admittedBefore)
+      guard case .failed(let error) = await ticket.result(),
+        case .durableWriteInFlight? = error as? TranscriptCoordinator.FinishedTakeCommitError
+      else {
+        Issue.record("the in-flight row was not refused")
+        release.signal()
+        return
+      }
+      release.signal()
+      try await write.value
     }
-    #expect(coordinator.visibleTranscripts.map(\.id) == [take.id])
-  }
+  #endif
 
   @Test("a commit fails closed and lists nothing when the transcript root is gone")
   func finishedTakeCommitFailsClosed() async throws {
@@ -240,6 +310,10 @@ struct TranscriptCoordinatorTests {
     }
     #expect(coordinator.visibleTranscripts.isEmpty)
     #expect(!FileManager.default.fileExists(atPath: dir.path))
+  }
+
+  static func rowFile(_ dir: URL, _ transcript: Transcript) -> URL {
+    dir.appendingPathComponent("\(transcript.id.uuidString).json")
   }
 
   @Test("append inserts at index 0")

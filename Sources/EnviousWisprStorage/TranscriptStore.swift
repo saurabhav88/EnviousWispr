@@ -179,11 +179,17 @@ public final class TranscriptStore {
       guard TranscriptTimingStore.directoryIdentity(of: directory) == expectedRootIdentity else {
         return .staleRoot
       }
+      try writePendingFile(transcript)
+      return .saved(nil)
+    }
+
+    /// The pending row's file work, shared by `savePending` (synchronous, unlocked, its replay
+    /// and kernel callers unchanged) and `savePendingWithProof`.
+    package func writePendingFile(_ transcript: Transcript) throws {
       historyChanges?.begin()
       defer { historyChanges?.finish(.transcript(transcript.id)) }
       TranscriptStore.prepareDirectory(at: pendingDirectory, dropSpotlightMarker: false)
       try TranscriptStore.write(transcript, into: pendingDirectory)
-      return .saved(nil)
     }
 
     package enum RootCheckedSaveOutcome: Sendable {
@@ -750,10 +756,7 @@ public final class TranscriptStore {
   /// Save a not-yet-permanent Escape Recovery row. Same 0600 temp-then-rename
   /// write as `save`, into the 0700 pending child.
   public func savePending(_ transcript: Transcript) throws {
-    historyChanges?.begin()
-    defer { historyChanges?.finish(.transcript(transcript.id)) }
-    Self.prepareDirectory(at: pendingDirectory, dropSpotlightMarker: false)
-    try Self.write(transcript, into: pendingDirectory)
+    try operations().writePendingFile(transcript)
   }
 
   /// Pending rows that are still restorable at `now`, newest first.

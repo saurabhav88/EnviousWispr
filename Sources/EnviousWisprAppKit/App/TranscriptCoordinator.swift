@@ -1145,7 +1145,21 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
 
   enum FinishedTakeCommit: Sendable {
     case saved(FinishedTakePublication)
+    case savedPending(FinishedTakePublication)
     case failed(any Error)
+  }
+
+  /// What `enqueueFinishedTakeCommit` hands back: a refusal decided at admission, or the
+  /// admitted command's receipt, retained before the caller first suspends (quit waits on it).
+  struct FinishedTakeCommitTicket {
+    let receipt: SerialCommandDrain.Receipt<FinishedTakeCommit>?
+    fileprivate let refusal: FinishedTakeCommitError?
+
+    func result() async -> FinishedTakeCommit {
+      if let refusal { return .failed(refusal) }
+      guard let receipt else { return .failed(FinishedTakeCommitError.durableWriteInFlight) }
+      return await receipt.result()
+    }
   }
 
   enum FinishedTakeCommitError: Error, Equatable {
@@ -1167,22 +1181,20 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// write in flight is refused at admission, as History's own writes are.
   func enqueueFinishedTakeCommit(
     _ transcript: Transcript, pending: Bool
-  ) -> SerialCommandDrain.Receipt<FinishedTakeCommit> {
+  ) -> FinishedTakeCommitTicket {
     if transactionExecutor.isDurableWriteInFlight(transcript.id) {
-      return transactionExecutor.enqueue {
-        FinishedTakeCommit.failed(FinishedTakeCommitError.durableWriteInFlight)
-      }
+      return FinishedTakeCommitTicket(receipt: nil, refusal: .durableWriteInFlight)
     }
-    return transactionExecutor.enqueue { [self] in
+    let receipt = transactionExecutor.enqueue { [self] () async -> FinishedTakeCommit in
       do {
         switch try await transactionExecutor.writeFinishedTake(transcript, pending: pending) {
         case .saved(let versions):
           publishWritten(transcript, versions: versions)
           nextFinishedTakePublication &+= 1
           finishedTakePublications[transcript.id] = nextFinishedTakePublication
-          return .saved(
-            FinishedTakePublication(
-              rowID: transcript.id, pending: pending, token: nextFinishedTakePublication))
+          let publication = FinishedTakePublication(
+            rowID: transcript.id, pending: pending, token: nextFinishedTakePublication)
+          return pending ? .savedPending(publication) : .saved(publication)
         case .staleRoot:
           return .failed(FinishedTakeCommitError.staleRoot)
         case .lockContended:
@@ -1192,6 +1204,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
         return .failed(error)
       }
     }
+    return FinishedTakeCommitTicket(receipt: receipt, refusal: nil)
   }
 
   /// Re-reads, validates, and atomically replaces a permanent row under the shared
