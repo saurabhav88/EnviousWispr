@@ -283,18 +283,21 @@ struct SnippetsCoordinatorImportTests {
   }
 
   /// The keyword field's decision table (published K, newest pending P, will-be-saved V = P ?? K):
-  /// blur submits iff field != V; a published value fills the field unless a submission is
+  /// blur submits iff the field is dirty (typed in) and field != V; a published value fills the field unless a submission is
   /// pending or it is focused and edited; the newest receipt shows K only if the field is still
   /// what was submitted.
   @Test("Keyword field decisions: blur, publication and receipt, including reverting a pending edit")
   func keywordFieldDecisionTable() {
     typealias V = SnippetsView
-    // Blur (field, will-be-saved): untouched, edited, pending equal, REVERTED over a pending, other.
-    #expect(V.submitsOnFocusLoss(field: "k", willBeSaved: "k") == false)
-    #expect(V.submitsOnFocusLoss(field: "x", willBeSaved: "k"))
-    #expect(V.submitsOnFocusLoss(field: "alpha", willBeSaved: "alpha") == false)
-    #expect(V.submitsOnFocusLoss(field: "k", willBeSaved: "alpha"), "the revert case submits")
-    #expect(V.submitsOnFocusLoss(field: "x", willBeSaved: "alpha"))
+    // Blur (field, will-be-saved, dirty): submits iff the person typed AND field != V.
+    #expect(V.submitsOnFocusLoss(field: "k", willBeSaved: "k", dirty: false) == false)
+    #expect(V.submitsOnFocusLoss(field: "x", willBeSaved: "k", dirty: true))
+    #expect(V.submitsOnFocusLoss(field: "alpha", willBeSaved: "alpha", dirty: true) == false)
+    #expect(V.submitsOnFocusLoss(field: "k", willBeSaved: "alpha", dirty: true), "the revert case submits")
+    #expect(V.submitsOnFocusLoss(field: "x", willBeSaved: "alpha", dirty: true))
+    #expect(
+      V.submitsOnFocusLoss(field: "", willBeSaved: "custom", dirty: false) == false,
+      "untouched and not caught up to the published custom keyword: nothing is submitted")
     // Publication (focused, pending, edited): everything except pending and focused-edited fills.
     for (focused, pending, edited, fills) in [
       (false, false, false, true), (false, false, true, true), (true, false, false, true),

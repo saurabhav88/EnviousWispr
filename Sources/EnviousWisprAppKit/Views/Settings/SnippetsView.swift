@@ -31,6 +31,10 @@ struct SnippetsView: View {
   /// The text the app last put in the field (opening, a published keyword, a reset). The
   /// field is "edited" only when it differs from this.
   @State private var keywordSetByApp = ""
+  /// True once the person typed in the field since the app last set it. Only a dirty field can
+  /// submit on focus loss, whatever it shows, so an untouched field that has not yet caught up
+  /// with a published keyword can never write itself back.
+  @State private var keywordDirty = false
   /// Held here rather than on the coordinator: an export never changes the store, so a failed
   /// one must not sit in the same slot as a failed save and read as though a snippet was lost.
   @State private var exportMessage: String?
@@ -67,7 +71,7 @@ struct SnippetsView: View {
     .onChange(of: coordinator.keyword) { _, keyword in
       if let shown = Self.fieldUpdate(
         published: keyword, focused: keywordFocused, submissionPending: keywordAction != nil,
-        edited: keywordField != keywordSetByApp)
+        edited: keywordDirty)
       {
         setKeywordField(shown)
       }
@@ -162,11 +166,16 @@ struct SnippetsView: View {
       .settingsFieldChrome(focused: $keywordFocused)
       .frame(width: 200)
       .onSubmit { commitKeyword() }
+      // An app assignment arrives here equal to `keywordSetByApp`; anything else was typed.
+      .onChange(of: keywordField) { _, text in
+        if text != keywordSetByApp { keywordDirty = true }
+      }
       .onChange(of: keywordFocused) { _, focused in
         // Leaving an untouched field submits nothing: it may still hold a value from before
         // startup published the saved keyword.
         if !focused,
-          Self.submitsOnFocusLoss(field: keywordField, willBeSaved: coordinator.effectiveKeyword)
+          Self.submitsOnFocusLoss(
+            field: keywordField, willBeSaved: coordinator.effectiveKeyword, dirty: keywordDirty)
         {
           commitKeyword()
         }
@@ -222,12 +231,13 @@ struct SnippetsView: View {
     (submissionPending || (focused && edited)) ? nil : published
   }
 
-  /// Focus loss submits whenever the field differs from the value that will end up saved: the
-  /// newest pending submission when there is one, otherwise the published keyword. So typing
-  /// the previous keyword back over a pending edit submits it, and an untouched field (which
-  /// `fieldUpdate` keeps equal to the published keyword) submits nothing.
-  static func submitsOnFocusLoss(field: String, willBeSaved: String) -> Bool {
-    field != willBeSaved
+  /// Focus loss submits only a field the person typed in (`dirty`) AND that differs from the
+  /// value that will end up saved: the newest pending submission when there is one, otherwise
+  /// the published keyword. An untouched field never submits, whatever it shows or has not yet
+  /// caught up to; typing the previous keyword back over a pending edit does (it is dirty and
+  /// differs from the pending value).
+  static func submitsOnFocusLoss(field: String, willBeSaved: String, dirty: Bool) -> Bool {
+    dirty && field != willBeSaved
   }
 
   /// What the NEWEST submission's receipt does to the field: show the saved keyword, unless the
@@ -240,8 +250,9 @@ struct SnippetsView: View {
   }
 
   private func setKeywordField(_ text: String) {
-    keywordField = text
     keywordSetByApp = text
+    keywordField = text
+    keywordDirty = false
   }
 
   private func commitKeyword() {
