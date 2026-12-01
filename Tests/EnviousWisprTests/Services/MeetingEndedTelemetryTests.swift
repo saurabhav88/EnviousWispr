@@ -256,6 +256,23 @@ import Testing
           walkDurationCount: walks, skippedPageCaptures: skippedPages))
     }
 
+    @Test("a classified Zoom refusal adds exactly one approved property to meeting.ended")
+    func firstZoomFailureField() throws {
+      var health = CallCaptureHealth()
+      health.captureAttempts = 1
+      health.unreadableCaptures = 1
+      health.firstZoomReadFailure = ZoomReadFailure(attribute: "AXDescription", role: "AXButton", place: .tileOrList)
+      let segment = CallSpeakerSegment(startMs: 0, endMs: 1, endReason: .sourceChanged, surface: .zoomApp,
+        source: .app, status: .unreadable, lag: nil, roster: .empty, rosterFromParticipantList: false,
+        observations: [], health: health)
+      let summary = SpeakerNamingSummary(surface: .zoomApp, outcome: .noSignal, autoNamedCount: 0,
+        readHealth: SpeakerReadHealth(log: CallSpeakerLog(rules: nil, segments: [segment])))
+      let props = TelemetryService.meetingEndedProperties(event(speakerNaming: summary))
+      #expect(props["speaker_reads_first_zoom_failure"] as? String == "AXDescription.AXButton.tile_or_list")
+      #expect(Set(props.keys) == Self.approvedKeys.union(Self.speakerNameKeys).union(Self.readHealthKeys)
+        .union(["speaker_reads_first_zoom_failure"]))
+    }
+
     @Test("#4436: the skipped-page share is walks with a refused page over walks, or omitted")
     func skippedPageShare() throws {
       let row = try #require(

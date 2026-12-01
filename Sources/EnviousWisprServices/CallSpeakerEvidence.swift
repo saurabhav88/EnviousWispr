@@ -415,7 +415,8 @@ package struct CallSpeakerAccumulator: Sendable, Equatable {
 
   /// Adds one reading of a capture taken at `observationMs`.
   package mutating func add(
-    _ reading: CallSpeakerReading?, context: CallCaptureContext, observationMs: Int
+    _ reading: CallSpeakerReading?, context: CallCaptureContext, observationMs: Int,
+    firstZoomReadFailure: ZoomReadFailure? = nil
   ) {
     health.captureAttempts += 1
     let followed = names.follow
@@ -430,7 +431,11 @@ package struct CallSpeakerAccumulator: Sendable, Equatable {
     switch context.completeness {
     case .complete: health.completeCaptures += 1
     case .truncated: health.truncatedCaptures += 1
-    case .unreadable, .unknown: health.unreadableCaptures += 1
+    case .unreadable, .unknown:
+      if surface == .zoomApp, context.completeness == .unreadable, health.unreadableCaptures == 0 {
+        health.firstZoomReadFailure = firstZoomReadFailure
+      }
+      health.unreadableCaptures += 1
     }
     guard context.completeness == .complete, context.scope == .resolved else {
       if context.completeness == .complete { health.unresolvedScopeCaptures += 1 }

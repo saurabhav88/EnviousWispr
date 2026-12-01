@@ -31,9 +31,9 @@ struct SpeakerReadHealthTests {
     return health
   }
 
-  private func segment(_ startMs: Int, _ health: CallCaptureHealth?) -> CallSpeakerSegment {
+  private func segment(_ startMs: Int, _ health: CallCaptureHealth?, surface: CallSpeakerSurface = .zoomApp) -> CallSpeakerSegment {
     CallSpeakerSegment(
-      startMs: startMs, endMs: startMs + 1_000, endReason: .sourceChanged, surface: .zoomApp,
+      startMs: startMs, endMs: startMs + 1_000, endReason: .sourceChanged, surface: surface,
       source: .app, status: .observed, lag: CallSpeakerLag(milliseconds: 0), roster: .empty,
       rosterFromParticipantList: false, observations: [], health: health)
   }
@@ -42,6 +42,38 @@ struct SpeakerReadHealthTests {
     CallSpeakerLog(
       rules: nil,
       segments: healths.enumerated().map { index, health in segment(index * 2_000, health) })
+  }
+
+  @Test("only the first counted Zoom failure from a recognized saved value reaches analytics")
+  func firstZoomFailure() throws {
+    var known = health(attempts: 1, unreadable: 1)
+    known.firstZoomReadFailure = ZoomReadFailure(attribute: "AXValue", role: "AXStaticText", place: .tileOrList)
+    var later = known
+    later.firstZoomReadFailure = ZoomReadFailure(attribute: "AXTitle", role: nil, place: .window)
+    func token(_ healths: [CallCaptureHealth?]) -> String? {
+      SpeakerReadHealth(log: log(healths))?.firstZoomReadFailure?.token
+    }
+    #expect(token([health(attempts: 1), known, later]) == "AXValue.AXStaticText.tile_or_list")
+    #expect(token([health(attempts: 1, unreadable: 1), later]) == nil)
+    #expect(token([nil, later]) == nil)
+    let mixed = CallSpeakerLog(rules: nil, segments: [segment(0, known), segment(2_000, later, surface: .meet)])
+    #expect(SpeakerReadHealth(log: mixed)?.firstZoomReadFailure == nil)
+    for incoming in [CallCaptureContext.Completeness.unknown, .unreadable] {
+      var accumulator = CallSpeakerAccumulator(surface: .zoomApp, rules: nil, lag: nil)
+      accumulator.add(nil, context: .init(completeness: incoming, scope: .unknown), observationMs: 0,
+        firstZoomReadFailure: known.firstZoomReadFailure)
+      accumulator.add(nil, context: .init(completeness: .unreadable, scope: .unknown), observationMs: 1,
+        firstZoomReadFailure: later.firstZoomReadFailure)
+      #expect(SpeakerReadHealth(log: accumulator.log)?.firstZoomReadFailure?.token ==
+        (incoming == .unknown ? nil : "AXValue.AXStaticText.tile_or_list"))
+    }
+    var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(known)) as? [String: Any])
+    for invalid: Any in ["AXValue.PrivateRole.tile_or_list", ["private": "sample"]] {
+      object["firstZoomReadFailure"] = invalid
+      let decoded = try JSONDecoder().decode(CallCaptureHealth.self, from: JSONSerialization.data(withJSONObject: object))
+      #expect(decoded.unreadableCaptures == 1)
+      #expect(token([decoded, later]) == nil)
+    }
   }
 
   @Test("segments are summed before any share; skipped ticks are not attempts")

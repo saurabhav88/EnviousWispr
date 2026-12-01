@@ -214,30 +214,43 @@ import os
     /// what each delivered copy tolerated.
     @Test("each delivered copy's tolerated failures add up in the segment's health")
     func toleratedFailuresAccumulate() async throws {
-      let base = Self.meetCopy()
-      let copy = CallAXCapture(
-        windows: base.windows, documents: base.documents, completeness: .complete,
-        readStartHostTime: base.readStartHostTime, readEndHostTime: base.readEndHostTime,
-        failedReads: 3, toleratedFailures: 2)
-      let copies = Copies([copy])
+      let tree = CallSpeakerCaptureTests.Tree()
+      tree.node(1, "AXWindow", children: [3])
+      tree.node(3, "AXOutline", children: [4])
+      tree.node(4, "AXButton")
+      func copy(failing attribute: String, window: Int = 1) -> CallAXCapture {
+        tree.failing = ["1.AXDescription", "1.AXValue", "4.\(attribute)"]
+        return CallSpeakerCapture.capture(windows: [window], access: tree.access(), bounds: .standard,
+          policy: .zoomApp, keepPage: { _ in true }, hostTime: mach_absolute_time)
+      }
+      let stale = copy(failing: "AXTitle", window: 99)
+      #expect(stale.firstZoomReadFailure?.token == "AXRole.other.window")
+      let copies = Copies([stale, copy(failing: "AXDescription"), copy(failing: "AXTitle")])
       let trusted = World().trustedLock
       let observer = CallSpeakerObserver(
-        surface: .meet, anchor: 0, startMs: 0, rules: try Self.bundled(),
+        surface: .zoomApp, anchor: 0, startMs: 0, rules: try Self.bundled(),
         presencePolicy: .current, lag: CallSpeakerLag(milliseconds: 500),
         dependencies: .init(
           binding: {
             CallCaptureBinding(
               source: .init(
-                family: .googleMeet, target: CallSpeakerTarget(pid: 1, rule: .browser(.chrome))),
-              surface: .meet, generation: 1, mute: false)
+                family: .zoom, target: CallSpeakerTarget(pid: 1, rule: .callApp(.zoom))),
+              surface: .zoomApp, generation: 1, mute: false)
           },
           capture: { _, _ in copies.take() }, muteRules: .testPackaged, isTrusted: { trusted.withLock { $0 } },
           isDictationIdle: { true }, lane: .init()))
       observer.tick()
+      observer.noteSourceInterruption()
       await eventually("first copy delivered") { observer.deliveriesForTesting == 1 }
       observer.tick()
       await eventually("second copy delivered") { observer.deliveriesForTesting == 2 }
-      let health = try #require(observer.currentSegment?.health)
+      observer.tick()
+      await eventually("third copy delivered") { observer.deliveriesForTesting == 3 }
+      let segment = try #require(observer.currentSegment)
+      let health = try #require(segment.health)
+      #expect(health.firstZoomReadFailure?.token == "AXDescription.AXButton.tile_or_list")
+      let log = CallSpeakerLog(rules: nil, segments: [segment])
+      Attachment.record(try JSONEncoder().encode(log), named: "synthetic-zoom-read.json")
       #expect(health.toleratedFailures == 4)
       #expect(health.failedReads == 6)
       #expect(health.captureAttempts == 2)

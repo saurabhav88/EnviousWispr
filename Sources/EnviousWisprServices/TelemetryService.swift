@@ -4530,6 +4530,9 @@ public final class TelemetryService {
     if let reads = event.speakerReadHealth {
       props["speaker_reads_unusable_share_bucket"] = meetingShareBucket(reads.unusableShare)
       props["speaker_reads_unusable_reason"] = reads.unusableReason.rawValue
+      if let failure = reads.firstZoomReadFailure?.token {
+        props["speaker_reads_first_zoom_failure"] = failure
+      }
       if let tolerated = reads.toleratedFailures {
         props["speaker_reads_tolerated_bucket"] = speakerToleratedBucket(tolerated)
       }
