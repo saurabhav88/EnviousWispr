@@ -1,3 +1,5 @@
+import EnviousWisprAppKitTestSupport
+import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
 import Testing
@@ -37,7 +39,7 @@ import Testing
         keychainManager: KeychainManager(),
         customWordsCoordinator: customWords,
         permissions: permissions, cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
       )
 
       let box = EventBox()
@@ -99,7 +101,7 @@ import Testing
         keychainManager: keychain,
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
       )
 
       let box = EventBox()
@@ -129,7 +131,7 @@ import Testing
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 7 }, snippetsKeywordIsDefault: { false }
+        snippetsCount: { 7 }, snippetsKeywordIsDefault: { false }, afterSnippetStartup: { $0() }
       )
 
       let box = EventBox()
@@ -146,6 +148,43 @@ import Testing
       }
       #expect(event.intProps["snippets_count"] == 7)
       #expect(event.boolProps["snippets_keyword_is_default"] == false)
+    }
+
+    /// #4930 phase 6: a launch or onboarding snapshot taken while the snippet store is still
+    /// loading waits for the published startup and reports the stored count, not zero.
+    @MainActor
+    @Test("A snapshot asked during snippet startup is emitted after it, with the published count")
+    func snapshotWaitsForPublishedSnippetStartup() async throws {
+      let suite = TestDefaults.suite("StandingSnapshotBuilderTests-\(UUID().uuidString)")!
+      let held = SnippetWorkerHold()
+      held.arm()
+      let url = TestTemporaryDirectory.url
+        .appendingPathComponent("ew-snapshot-\(UUID().uuidString)", isDirectory: true)
+        .appendingPathComponent("snippets.json")
+      let coordinator = SnippetsCoordinator(manager: held.manager(at: url))
+      let builder = StandingSnapshotBuilder(
+        settings: SettingsManager(defaults: suite),
+        keychainManager: KeychainManager(),
+        customWordsCoordinator: CustomWordsCoordinator(),
+        permissions: PermissionsService(accessibilityReader: { true }),
+        cloudModelList: { CloudModelListSeed.current },
+        snippetsCount: { coordinator.snippets.count },
+        snippetsKeywordIsDefault: { coordinator.keyword == SnippetVocabulary.defaultKeyword },
+        afterSnippetStartup: { coordinator.afterStartupPublished($0) })
+      let box = EventBox()
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        if event.name == "settings.snapshot" { box.set(event) }
+      }
+      defer { TelemetryService.shared.testEventHook = nil }
+      try await BoundedWait.until(held.hold.reached)
+
+      builder.emit()
+      #expect(box.value == nil, "nothing is emitted from before the load")
+      held.hold.open()
+      await coordinator.started()
+
+      let event = try #require(box.value)
+      #expect(event.intProps["snippets_count"] == SnippetStarters.all.count)
     }
   }
 

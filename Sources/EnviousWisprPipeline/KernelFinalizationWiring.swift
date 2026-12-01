@@ -589,6 +589,11 @@ struct KernelFinalizationWiring {
     // Defaulted (fresh, tail fields nil) so other construction sites stay
     // source-compatible; the factory passes the shared instance.
     telemetryState: KernelTelemetryState = KernelTelemetryState(),
+    // #4930 phase 6: the snippet store's startup. Each finalization waits on it once, bounded,
+    // before the chain runs; at expiry that take skips snippet expansion and carries on.
+    // Defaulted to an already-ready gate for tests that are not about startup; production
+    // passes the coordinator's gate through the factory inputs.
+    snippetStartup: SnippetStartupGate = .alreadyReady,
     // #2146 clipboard seam. REQUIRED — deliberately not defaulted, and this is
     // the whole point of the parameter.
     //
@@ -655,6 +660,18 @@ struct KernelFinalizationWiring {
         // #3124: frozen with the lock at session start; a context without a config is
         // American, today's behaviour.
         englishSpelling: context.config?.englishSpelling ?? .american)
+      // #4930 phase 6: the one bounded wait for the snippet store's startup, after everything
+      // this take froze above and before any text is processed. The kernel rechecks the take
+      // after this closure returns; checking here as well stops a take that ended during the
+      // wait from running the chain at all.
+      let waitingTake = telemetryState.takeID
+      let startup = await snippetStartup.wait()
+      guard telemetryState.takeID == waitingTake else { throw CancellationError() }
+      // Expired: this take runs without snippet expansion. The next one waits again, or not
+      // at all once startup was published.
+      let chain =
+        startup == .ready
+        ? steps.orderedChain : steps.orderedChain.filter { !($0 is SnippetExpansionStep) }
       let start = CFAbsoluteTimeGetCurrent()
       // #145: ITN runs BEFORE polish so it doubles as the raw-fallback floor —
       // polish-rejected/disabled both deliver the post-ITN text.
@@ -662,7 +679,7 @@ struct KernelFinalizationWiring {
         rawText: raw,
         evidence: evidence,
         targetAppName: context.targetApp?.localizedName,
-        steps: steps.orderedChain,
+        steps: chain,
         frozenCorrectorVocabulary: frozenCorrectorVocabulary,
         fixLearnedWords: fixLearnedWords,
         polishSetup: Self.polishSetupProbe(

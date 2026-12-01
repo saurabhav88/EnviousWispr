@@ -3,6 +3,7 @@ import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
 import EnviousWisprPipeline
+import EnviousWisprPostProcessing
 import EnviousWisprServices
 import EnviousWisprStorage
 import Foundation
@@ -129,6 +130,11 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
   /// called it, so recovered speech kept "backslash my email" as literal words. A default here
   /// is exactly what would let the next path go unwired the same way.
   private let currentSnippets: @MainActor () -> SnippetVocabulary
+  /// #4930 phase 6: the snippet store's startup. A replay waits on it once, bounded, after the
+  /// transcription and before its text is processed. At the budget that replay saves without
+  /// snippet expansion; it does not spend another attempt, because the wait sits inside the
+  /// one attempt the marker already counted.
+  private let snippetStartup: SnippetStartupGate
 
   /// Test-only observation seam (GitHub cloud review, PR #1732): fires right
   /// after the attempt marker write succeeds, before the Keychain retrieve
@@ -168,7 +174,8 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     currentVocabulary: @escaping @MainActor () -> (
       corrector: CorrectorVocabulary, polish: PolishVocabulary
     ),
-    currentSnippets: @escaping @MainActor () -> SnippetVocabulary
+    currentSnippets: @escaping @MainActor () -> SnippetVocabulary,
+    snippetStartup: SnippetStartupGate
   ) {
     self.now = now
     self.activeEngine = activeEngine
@@ -188,6 +195,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     self.activeEngineMissing = activeEngineMissing
     self.currentVocabulary = currentVocabulary
     self.currentSnippets = currentSnippets
+    self.snippetStartup = snippetStartup
     self.currentCloudModelList = currentCloudModelList
   }
 
@@ -489,7 +497,13 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     if let settings = recovered.settings { processor.applySettings(settings) }
     let vocab = currentVocabulary()
     processor.applyCustomWordsVocabulary(corrector: vocab.corrector, polish: vocab.polish)
-    processor.applySnippetVocabulary(currentSnippets())
+    // #4930 phase 6: the one bounded wait for the snippet store. The processor starts with an
+    // empty vocabulary, so an expired wait is simply no `applySnippetVocabulary`: this replay
+    // saves the recovered text without expansion. A Discard that landed during the wait stops
+    // the replay before any text is processed.
+    let startup = await snippetStartup.wait()
+    if isAborted() { return .aborted }
+    if startup == .ready { processor.applySnippetVocabulary(currentSnippets()) }
     let textOutcome = await processor.process(rawText: result.text)
     if isAborted() { return .aborted }
 

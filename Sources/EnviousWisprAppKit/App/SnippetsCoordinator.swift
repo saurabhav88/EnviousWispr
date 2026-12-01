@@ -9,6 +9,14 @@ import Observation
 /// import, auto-learn, the debounced usage counter — which is why `CustomWordsCoordinator` is
 /// large. Snippets are written only from the Snippets screen, so this stays a thin observable
 /// wrapper over `SnippetsManager` and gains nothing from mirroring that machinery.
+///
+/// One ordered path (#4930 phase 6): every disk step (folder preparation, the startup load and
+/// seed, a refresh, a save, a delete, the keyword, an import) runs on one private serial worker,
+/// in admission order. A command is admitted synchronously on the main actor, where it returns
+/// a typed receipt at once; its result is published on the main actor (the list, the
+/// unreadable banner, the drivers) BEFORE its receipt completes. Everything the screen reads
+/// answers from that published state, never from the disk. Startup is the first command, and
+/// `startup` is marked ready only after its result reached Settings and both live drivers.
 @MainActor @Observable
 final class SnippetsCoordinator {
   /// The live vocabulary. The single source the list, the sheet and the pipeline all read, so
@@ -20,6 +28,11 @@ final class SnippetsCoordinator {
   /// happen must say so.
   var errorMessage: String?
 
+  /// True when a file exists that could not be read. Published with the list; the screen
+  /// shows a banner instead of an empty list, because an empty list is a lie the user would
+  /// act on by adding snippets over the top of ones that still exist.
+  private(set) var storeUnreadable = false
+
   /// Called after every successful change, with the new vocabulary.
   ///
   /// A closure rather than a propagator with weak boxes: snippets have exactly ONE live
@@ -27,23 +40,36 @@ final class SnippetsCoordinator {
   /// four consumers would be four-fifths ceremony. The bootstrapper owns the wiring.
   var onVocabularyChanged: ((SnippetVocabulary) -> Void)?
 
-  private let manager: SnippetsManager
+  /// Whether startup's result is published; the live drivers and recovery wait on it, bounded.
+  @ObservationIgnored let startup: SnippetStartupGate
 
-  /// Test seam: runs on the main actor after an import's store write has returned and before
-  /// its publication. The window it opens is the one an edit sheet's save can land in; a
-  /// test stages that save here. Never set in production.
-  var importWriteDidReturn: (@MainActor () -> Void)?
+  @ObservationIgnored private let manager: SnippetsManager
+  @ObservationIgnored private let commands = SerialCommandDrain()
+  @ObservationIgnored private let worker = DispatchQueue(
+    label: "com.enviouswispr.snippets", qos: .userInitiated)
+  /// Quit closes admission; a refused command completes at once with its failure answer.
+  @ObservationIgnored private var isAdmissionOpen = true
+  /// Observes the newest accepted command, nil when none is pending (see `observeAcceptedTail`).
+  @ObservationIgnored
+  private var tail: (@MainActor (@escaping @MainActor () -> Void) -> @MainActor () -> Void)?
+  @ObservationIgnored private var lastAdmitted = 0
+  /// Startup's publication, once it ran, and what is waiting on it (telemetry snapshots).
+  @ObservationIgnored private(set) var hasPublishedStartup = false
+  @ObservationIgnored private var startupActions: [@MainActor () -> Void] = []
 
-  init(manager: SnippetsManager = SnippetsManager()) {
+  /// Touches no disk: the first admitted command, startup, prepares the folder on the worker.
+  init(
+    manager: SnippetsManager = SnippetsManager(),
+    startup: SnippetStartupGate = SnippetStartupGate()
+  ) {
     self.manager = manager
-    // Assigned directly, not through `adopt`: nothing has registered a listener yet, and the
-    // bootstrapper seeds both drivers from `vocabulary` immediately after construction. This is
-    // the ONE site that may write it without publishing, and it is one line from the property.
-    //
-    // `loadOrSeedStarters` rather than `load`: a first launch writes the example snippets here,
-    // before either driver is seeded, so the examples are live in the very first dictation
-    // rather than after a restart.
-    vocabulary = manager.loadOrSeedStarters()
+    self.startup = startup
+    // The bootstrapper seeds both drivers from `vocabulary` right after construction and sets
+    // `onVocabularyChanged` in the same turn, before this command can run, so startup's result
+    // reaches them through the same single publisher as every later change.
+    _ = enqueue(refused: (), finish: { (_: Void) in }) { manager in
+      Ran(outcome: (), reading: .startup(manager.startupReading()))
+    }
   }
 
   var snippets: [Snippet] { vocabulary.snippets }
@@ -61,46 +87,203 @@ final class SnippetsCoordinator {
     }
   }
 
-  // MARK: - Mutations
+  // MARK: - Ordered commands
 
-  @discardableResult
-  func save(_ snippet: Snippet) -> Bool {
-    apply { try manager.upsert(snippet) }
+  /// A mutation's answer: saved, or the sentence the user should read.
+  enum MutationOutcome: Sendable, Equatable {
+    case saved
+    case failed(String)
   }
 
-  @discardableResult
-  func delete(_ snippet: Snippet) -> Bool {
-    apply { try manager.remove(id: snippet.id) }
+  /// What the worker found, published on the main actor before the receipt completes.
+  private enum Reading: Sendable {
+    case none
+    /// A write landed: this is the saved list.
+    case saved(SnippetVocabulary)
+    /// A fresh read: adopt only when it differs from what is published.
+    case refreshed(SnippetVocabulary)
+    /// The file exists and cannot be read.
+    case unreadable
+    case startup(SnippetsManager.StoreReading)
   }
 
-  @discardableResult
-  func setKeyword(_ keyword: String) -> Bool {
-    apply { try manager.setKeyword(keyword) }
+  private struct Ran<Raw: Sendable>: Sendable {
+    var outcome: Raw
+    var reading: Reading = .none
   }
 
-  /// Run a store mutation, adopt its result, publish it, and turn any failure into a sentence
-  /// the user can act on. Returns whether it succeeded, so a sheet knows whether to close.
-  ///
-  /// Every mutation goes through here so the adopt-and-publish pair can never be done by one
-  /// caller and forgotten by the next — a screen that saved without publishing would leave the
-  /// user's next dictation running against the previous list.
-  private func apply(_ mutation: () throws -> SnippetVocabulary) -> Bool {
-    do {
-      adopt(try mutation())
-      errorMessage = nil
-      return true
-    } catch let error as SnippetValidationError {
-      errorMessage = Self.message(for: error)
-      return false
-    } catch let error as SnippetStoreError {
-      errorMessage = Self.message(for: error)
-      return false
-    } catch {
-      errorMessage = String(
-        localized: "That could not be saved. \(error.localizedDescription)",
-        comment: "Snippets: an error. %@ is the system's reason, already in the user's language.")
-      return false
+  /// Admits a save of one snippet (add or edit), behind every earlier command.
+  func admitSave(_ snippet: Snippet) -> SerialCommandDrain.Receipt<MutationOutcome> {
+    admitMutation { try $0.upsert(snippet) }
+  }
+
+  func admitDelete(_ snippet: Snippet) -> SerialCommandDrain.Receipt<MutationOutcome> {
+    admitMutation { try $0.remove(id: snippet.id) }
+  }
+
+  func admitKeyword(_ keyword: String) -> SerialCommandDrain.Receipt<MutationOutcome> {
+    admitMutation { try $0.setKeyword(keyword) }
+  }
+
+  /// A fresh, blocking read in queue order, adopted when it differs. The receipt carries the
+  /// published list after this command, so the export and the import review read what is on
+  /// disk now, never a stale snapshot. After Quit closed admission it answers the published
+  /// list without reading.
+  func admitRefresh() -> SerialCommandDrain.Receipt<SnippetVocabulary> {
+    enqueue(refused: vocabulary, finish: { [self] _ in vocabulary }) { manager in
+      switch manager.refreshReading() {
+      case .vocabulary(let fresh): return Ran(outcome: (), reading: .refreshed(fresh))
+      case .unreadable: return Ran(outcome: (), reading: .unreadable)
+      case .indeterminate: return Ran(outcome: ())
+      }
     }
+  }
+
+  private func admitMutation(
+    _ body: @escaping @Sendable (SnippetsManager) throws -> SnippetVocabulary
+  ) -> SerialCommandDrain.Receipt<MutationOutcome> {
+    enqueue(
+      refused: .failed(Self.message(for: SnippetStoreError.coordinationUnavailable)),
+      finish: { [self] (failure: SnippetImportCommitError?) -> MutationOutcome in
+        errorMessage = failure?.message
+        return failure.map { .failed($0.message) } ?? .saved
+      }
+    ) { manager -> Ran<SnippetImportCommitError?> in
+      do {
+        return Ran(outcome: nil, reading: .saved(try body(manager)))
+      } catch {
+        let failure = SnippetImportCommitError(error)
+        return Ran(
+          outcome: failure,
+          reading: failure == .store(.existingFileUnreadable) ? .unreadable : .none)
+      }
+    }
+  }
+
+  /// Admits a reviewed import, behind every earlier command. An empty plan changes nothing,
+  /// takes no lock, and answers at once. The page's error slot is never touched: the sheet's
+  /// result screen shows an import failure.
+  func admitImport(_ plan: SnippetImportCommitPlan)
+    -> SerialCommandDrain.Receipt<SnippetImportCommitOutcome>
+  {
+    guard !plan.isEmpty else {
+      let receipt = SerialCommandDrain.Receipt<SnippetImportCommitOutcome>()
+      receipt.complete(
+        .committed(
+          SnippetImportReceipt(
+            vocabulary: SnippetVocabulary(
+              snippets: plan.baseline, keyword: keyword, generation: vocabulary.generation),
+            addedIDs: [])))
+      return receipt
+    }
+    return enqueue(refused: .failed(.store(.coordinationUnavailable)), finish: { $0 }) {
+      manager in
+      do {
+        let receipt = try manager.importSnippets(plan.additions, reviewedAgainst: plan.baseline)
+        return Ran(outcome: .committed(receipt), reading: .saved(receipt.vocabulary))
+      } catch SnippetStoreError.listChangedDuringReview {
+        // Nothing was written. The sheet refreshes its list itself.
+        return Ran(outcome: .stale)
+      } catch {
+        let failure = SnippetImportCommitError(error)
+        return Ran(
+          outcome: .failed(failure),
+          reading: failure == .store(.existingFileUnreadable) ? .unreadable : .none)
+      }
+    }
+  }
+
+  /// The one admission point. Synchronous: the command is queued before the caller can
+  /// suspend. It runs `work` on the worker, publishes what that found, then completes its
+  /// receipt with `finish`'s answer. After Quit closed admission nothing is queued and the
+  /// receipt completes at once with `refused`.
+  private func enqueue<Raw: Sendable, Outcome: Sendable>(
+    refused: Outcome, finish: @escaping @MainActor (Raw) -> Outcome,
+    _ work: @escaping @Sendable (SnippetsManager) -> Ran<Raw>
+  ) -> SerialCommandDrain.Receipt<Outcome> {
+    guard isAdmissionOpen else {
+      let receipt = SerialCommandDrain.Receipt<Outcome>()
+      receipt.complete(refused)
+      return receipt
+    }
+    let manager = manager
+    let queue = worker
+    let receipt = commands.enqueue { [self] in
+      let ran = await withUnsafeContinuation {
+        (continuation: UnsafeContinuation<Ran<Raw>, Never>) in
+        queue.async { continuation.resume(returning: work(manager)) }
+      }
+      publish(ran.reading)
+      return finish(ran.outcome)
+    }
+    lastAdmitted &+= 1
+    let serial = lastAdmitted
+    tail = { handler in receipt.observe { _ in handler() } }
+    receipt.observe { [self] _ in if lastAdmitted == serial { tail = nil } }
+    return receipt
+  }
+
+  /// Takes what the worker found into memory and publishes it: the list to Settings and both
+  /// drivers (one publisher), the unreadable state to the banner. Startup's readiness is
+  /// marked last, so a waiter resumed by it sees the published list.
+  private func publish(_ reading: Reading) {
+    switch reading {
+    case .none: break
+    case .saved(let saved):
+      storeUnreadable = false
+      adopt(saved)
+    case .refreshed(let fresh):
+      storeUnreadable = false
+      if fresh != vocabulary { adopt(fresh) }
+    case .unreadable:
+      storeUnreadable = true
+    case .startup(let reading):
+      switch reading {
+      case .vocabulary(let loaded): adopt(loaded)
+      case .unreadable: storeUnreadable = true
+      case .indeterminate: break
+      }
+      hasPublishedStartup = true
+      startup.markReady()
+      let waiting = startupActions
+      startupActions = []
+      for action in waiting { action() }
+    }
+  }
+
+  /// Runs `action` once startup's result is published: at once when it already is, otherwise in
+  /// the same turn that publishes it. For the launch and onboarding snapshots, which report the
+  /// stored count and keyword and must not report the list from before the load. Unbounded on
+  /// purpose: telemetry is a limb, and it never delays or alters a dictation.
+  func afterStartupPublished(_ action: @escaping @MainActor () -> Void) {
+    if hasPublishedStartup { action() } else { startupActions.append(action) }
+  }
+
+  /// Adopt a vocabulary and publish it. THE ONLY writer of `vocabulary`.
+  ///
+  /// A comment asking callers to remember to publish is not a mechanism; a single private
+  /// writer is. Nothing else in this type assigns `vocabulary`, and `publish` is the only
+  /// caller, so the list on screen and the lists both dictation drivers hold cannot differ.
+  private func adopt(_ updated: SnippetVocabulary) {
+    vocabulary = updated
+    onVocabularyChanged?(updated)
+  }
+
+  // MARK: - Quit (#4930 phase 6)
+
+  /// Refuses every command admitted from now on. Accepted ones still run.
+  func closeAdmission() { isAdmissionOpen = false }
+
+  /// Admission is normal again (a denied Quit).
+  func reopenAdmission() { isAdmissionOpen = true }
+
+  /// Calls `finished` once when the newest command accepted NOW has completed (a command
+  /// admitted later is not waited for; the queue is ordered, so that finishes every earlier
+  /// one). Returns a cancel, or nil when nothing is pending.
+  func observeAcceptedTail(_ finished: @escaping @MainActor () -> Void)
+    -> (@MainActor () -> Void)?
+  {
+    tail?(finished)
   }
 
   /// One sentence per closed-set case, written for the person who typed the thing.
@@ -154,7 +337,7 @@ final class SnippetsCoordinator {
         localized: "That could not be saved. \(reason)",
         comment: "Snippets: an error. %@ is the system's reason, already in the user's language.")
     case .listChangedDuringReview:
-      // Reached only if an import's stale refusal ever surfaces as a message; `commitImport`
+      // Reached only if an import's stale refusal ever surfaces as a message; `admitImport`
       // maps it to `.stale` and the sheet recompares instead of showing this.
       return String(
         localized:
@@ -183,6 +366,15 @@ final class SnippetsCoordinator {
     case store(SnippetStoreError)
     case other(String)
 
+    /// Classifies a store error from the worker.
+    init(_ error: any Error) {
+      switch error {
+      case let error as SnippetValidationError: self = .validation(error)
+      case let error as SnippetStoreError: self = .store(error)
+      default: self = .other(error.localizedDescription)
+      }
+    }
+
     @MainActor var message: String {
       switch self {
       case .validation(let error): return SnippetsCoordinator.message(for: error)
@@ -202,104 +394,4 @@ final class SnippetsCoordinator {
     case stale
     case failed(SnippetImportCommitError)
   }
-
-  /// Write a reviewed import in one atomic store write, then publish what is on disk.
-  ///
-  /// The store call runs off the main actor: the lock wait, the validation of up to 5,000
-  /// snippets and the fsync would otherwise freeze the settings window. What gets PUBLISHED
-  /// afterwards is the disk state, not the receipt: between the store call returning and the
-  /// main actor resuming, an edit sheet can save and publish a newer list, and adopting the
-  /// older receipt over it would publish stale state. The lock serialises the two writes;
-  /// reading disk at publication time serialises the two publications in the same order
-  /// (`apply` mutates and publishes synchronously on the main actor, so a reload-and-adopt
-  /// cannot interleave with an edit).
-  ///
-  /// Never assigns `errorMessage`: an import failure is shown by the sheet's result screen,
-  /// not in the page's save-error slot (`SnippetsView` records why the export message is kept
-  /// out of that slot; the same reason applies). Once the store call has started, nothing
-  /// rolls it back; the sheet's own generation only decides whether the result is shown.
-  func commitImport(_ plan: SnippetImportCommitPlan) async -> SnippetImportCommitOutcome {
-    // An empty plan publishes nothing: no disk re-read and no `adopt`, so the drivers are not
-    // re-seeded with a list that did not change.
-    guard !plan.isEmpty else {
-      return .committed(SnippetImportReceipt(
-        vocabulary: SnippetVocabulary(
-          snippets: plan.baseline, keyword: keyword, generation: vocabulary.generation),
-        addedIDs: []))
-    }
-    do {
-      let receipt = try await Self.write(plan, to: manager)
-      importWriteDidReturn?()
-      publishAfterImport(receipt)
-      return .committed(receipt)
-    } catch SnippetStoreError.listChangedDuringReview {
-      // Nothing was written. The sheet re-reads the list from disk itself (its
-      // `existingSnippets` dependency is `refreshFromDisk`), so no adopt happens here.
-      return .stale
-    } catch let error as SnippetValidationError {
-      return .failed(.validation(error))
-    } catch let error as SnippetStoreError {
-      return .failed(.store(error))
-    } catch {
-      return .failed(.other(error.localizedDescription))
-    }
-  }
-
-  /// `@concurrent` is load-bearing: entering it leaves the main actor for the lock wait,
-  /// validation and fsync. `SnippetsManager` is `@unchecked Sendable` by design.
-  @concurrent private static func write(
-    _ plan: SnippetImportCommitPlan, to manager: SnippetsManager
-  ) async throws -> SnippetImportReceipt {
-    try manager.importSnippets(plan.additions, reviewedAgainst: plan.baseline)
-  }
-
-  /// Publish the DISK state after an import, never `.empty`.
-  ///
-  /// `loadedVocabulary()` is nil when the file is unreadable right after our own write, or was
-  /// archived. `load()` would answer empty there, and publishing empty would silently switch
-  /// every snippet off for the session. On nil the generations decide: the same manager mints
-  /// them monotonically on every save, so a published generation ABOVE the receipt's means a
-  /// later edit has already been published and is kept; otherwise the receipt is adopted.
-  private func publishAfterImport(_ receipt: SnippetImportReceipt) {
-    if let onDisk = manager.loadedVocabulary() {
-      adopt(onDisk)
-    } else if vocabulary.generation <= receipt.vocabulary.generation {
-      adopt(receipt.vocabulary)
-    }
-  }
-
-  /// Re-read the store and adopt what is on disk.
-  ///
-  /// For the export, which asks the user for a destination first: another EnviousWispr process
-  /// can change the store while that panel is open, and a backup written from the pre-panel
-  /// snapshot would omit or resurrect snippets without saying so. And for the import's review
-  /// (#2997), which compares against what another process may have written.
-  ///
-  /// An UNREADABLE file adopts nothing and returns the list already published: `load()` reads
-  /// that file as empty, and publishing empty would switch every snippet off for the session
-  /// while the snippets still sit on disk. The import then fails at the store with the
-  /// unreadable sentence; the export writes the list it already had.
-  @discardableResult
-  func refreshFromDisk() -> SnippetVocabulary {
-    guard let onDisk = manager.refreshedVocabulary() else { return vocabulary }
-    return adopt(onDisk)
-  }
-
-  /// Adopt a vocabulary and publish it. THE ONLY writer of `vocabulary`.
-  ///
-  /// `apply` below already carried a comment saying the adopt-and-publish pair must never be
-  /// done by one caller and forgotten by the next — and then `refreshFromDisk` was added and
-  /// forgot the publish, leaving the settings screen showing one list while both dictation
-  /// drivers still held the previous one. A comment asking callers to remember is not a
-  /// mechanism; a single private writer is. Nothing else in this type assigns `vocabulary`.
-  @discardableResult
-  private func adopt(_ updated: SnippetVocabulary) -> SnippetVocabulary {
-    vocabulary = updated
-    onVocabularyChanged?(updated)
-    return updated
-  }
-
-  /// True when a file exists that could not be read. The screen shows this instead of an empty
-  /// list, because an empty list is a lie the user would act on by adding snippets over the top.
-  var storeUnreadable: Bool { manager.unreadableExisting }
 }

@@ -26,6 +26,8 @@ struct SnippetsView: View {
   /// The row under the pointer, so its chevron can light up with the shared row tint.
   @State private var hoveredSnippetID: Snippet.ID?
   @State private var keywordField = ""
+  /// The newest keyword submission. Only its receipt may reset the field (#4930 phase 6).
+  @State private var keywordAction: UUID?
   /// Held here rather than on the coordinator: an export never changes the store, so a failed
   /// one must not sit in the same slot as a failed save and read as though a snippet was lost.
   @State private var exportMessage: String?
@@ -47,7 +49,15 @@ struct SnippetsView: View {
       listCard
     }
     .environment(\.settingsPR1Density, true)
-    .onAppear { keywordField = coordinator.keyword }
+    .onAppear {
+      keywordField = coordinator.keyword
+      // Another copy of the app may have changed or broken the file; the ordered refresh
+      // updates the list and the banner without reading the disk on the main actor.
+      _ = coordinator.admitRefresh()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
+      _ in _ = coordinator.admitRefresh()
+    }
     // A refresh from disk (an import's review, an export) can adopt a keyword another
     // EnviousWispr process changed; the field follows unless the user is typing in it, or
     // leaving the untouched field would write the old keyword back.
@@ -80,8 +90,11 @@ struct SnippetsView: View {
   {
     SnippetImportSheet(
       dependencies: .live(
-        existingSnippets: { coordinator.refreshFromDisk().snippets },
-        commit: { await coordinator.commitImport($0) }),
+        existingSnippets: { await coordinator.admitRefresh().result().snippets },
+        commit: { plan in
+          let receipt = coordinator.admitImport(plan)
+          return { await receipt.result() }
+        }),
       startingWith: method)
   }
 
@@ -187,10 +200,22 @@ struct SnippetsView: View {
 
   private func commitKeyword() {
     guard keywordField != coordinator.keyword else { return }
-    _ = coordinator.setKeyword(keywordField)
-    // Read back rather than keeping what was typed: a blank field becomes the default, so the
-    // field must show what was actually saved, not what the user last had on screen.
-    keywordField = coordinator.keyword
+    // Admitted at the submission, before the field can change again.
+    let submitted = keywordField
+    let receipt = coordinator.admitKeyword(submitted)
+    let action = UUID()
+    keywordAction = action
+    Task {
+      _ = await receipt.result()
+      // A newer submission owns the field, and text typed since is not overwritten.
+      guard keywordAction == action else { return }
+      keywordAction = nil
+      guard keywordField == submitted else { return }
+      // Read back the PUBLISHED keyword rather than keeping what was typed: a blank field
+      // becomes the default and a refused one stays as it was, so the field must show what
+      // was actually saved.
+      keywordField = coordinator.keyword
+    }
   }
 
   // MARK: - List
@@ -279,7 +304,7 @@ struct SnippetsView: View {
         exportMessage = SnippetsExportAction.message(
           for: await SnippetsExportAction.run(
             vocabulary: vocabulary,
-            currentVocabulary: { coordinator.refreshFromDisk() }))
+            currentVocabulary: { await coordinator.admitRefresh().result() }))
       }
     } label: {
       EnviousButtonLabel(

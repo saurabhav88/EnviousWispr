@@ -2997,6 +2997,8 @@ enum HistoryListItem: Identifiable, Sendable {
 /// absolute deadline. At the deadline both observers are detached and `expire` releases the
 /// dictionary actions already waiting on the memory; the accepted writes may finish on their
 /// own. A memory that is slow or failed adds no veto: only the dictionary's own reply can say no.
+/// The snippet store is the third participant, selected and observed the same way; its save
+/// finishing before or after the cutoff changes only how long Quit waits, never its answer.
 @MainActor
 final class LiveCommitQuitWait {
   typealias Reply = @MainActor (Bool) -> Void
@@ -3043,13 +3045,15 @@ final class LiveCommitQuitWait {
 
   /// Returns true when Quit may proceed now. Otherwise false, and `reply` is called once.
   /// `observeFinish` is `TranscriptCoordinator.observeLiveCommitFinish` and `observeMemory`
-  /// `LearnMemory.observeAcceptedTail`; each returns nil when nothing is pending. `forward` is
+  /// `LearnMemory.observeAcceptedTail`, `observeSnippets` the snippet store's; each returns nil
+  /// when nothing is pending. `forward` is
   /// the existing quit owner's `requestQuit`. `closeAdmission` closes dictation, the dictionary
   /// and the memory; `reopenAdmission` runs when a request that closed them ends in a denial.
   /// `expire` runs at the deadline only, to release waits on the memory.
   func request(
     observeFinish: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
     observeMemory: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
+    observeSnippets: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
     closeAdmission: @MainActor () -> Void,
     reopenAdmission: @escaping @MainActor () -> Void,
     expire: @escaping @MainActor () -> Void,
@@ -3071,7 +3075,7 @@ final class LiveCommitQuitWait {
     closeAdmission()
     let wait = OneShot()
     var cancels: [@MainActor () -> Void] = []
-    // Both participants are selected now, in this turn, before anything can be admitted after.
+    // Every participant is selected now, in this turn, before anything can be admitted after.
     func select(_ observe: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?) {
       wait.remaining += 1
       if let cancel = observe({ wait.finishOne() }) {
@@ -3082,6 +3086,7 @@ final class LiveCommitQuitWait {
     }
     select(observeFinish)
     select(observeMemory)
+    select(observeSnippets)
     guard !cancels.isEmpty else {
       // Nothing in flight: ask the dictionary now, but keep owning this request until it
       // replies, so a repeated Quit joins it instead of starting a wait nobody answers.

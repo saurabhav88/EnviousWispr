@@ -268,3 +268,36 @@ struct SnippetStartersCatalogTests {
         Snippet(trigger: "my email", expansion: "john.doe@example.com")))
   }
 }
+
+/// #4930 phase 6: the snippet startup gate. `.productOutcome`: when it fails, a dictation
+/// right after launch pastes trigger words instead of snippets, or waits without end.
+@MainActor
+@Suite("Snippet startup gate (#4930 phase 6)", .tags(.productOutcome))
+struct SnippetStartupGateTests {
+  @Test("a parked wait resumes ready when startup publishes, and later waits do not park")
+  func readyReleasesAndSticks() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let parked = Task { await gate.wait() }
+    try await BoundedWait.until(deadline.reached)
+
+    gate.markReady()
+
+    #expect(await parked.value == .ready)
+    #expect(await gate.wait() == .ready)
+  }
+
+  @Test("the budget ends a wait as expired; startup finishing later makes every later wait ready")
+  func expiryThenLateReady() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let parked = Task { await gate.wait() }
+    try await BoundedWait.until(deadline.reached)
+
+    deadline.fire()
+    #expect(await parked.value == .expired)
+    gate.markReady()
+
+    #expect(await gate.wait() == .ready)
+  }
+}

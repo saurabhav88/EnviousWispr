@@ -329,7 +329,7 @@ import Testing
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true })
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let box = DeltaBox()
       TelemetryService.shared.testEventHook = { @Sendable event in
         if event.name == "settings.snapshot" { box.add(event) }
@@ -593,7 +593,7 @@ import Testing
           keychainManager: KeychainManager(),
           customWordsCoordinator: CustomWordsCoordinator(),
           permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
-          snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }
+          snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
         ).emit()
         return box.value
       }

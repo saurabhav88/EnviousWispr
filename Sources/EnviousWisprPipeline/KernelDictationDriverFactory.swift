@@ -197,6 +197,8 @@ public enum KernelDictationDriverFactory {
     /// the board, with that take and the board's change count at that moment. Defaulted like
     /// `onTakeAccepted`.
     package let onRetained: RetainedCallback
+    /// #4930 phase 6: the snippet store's startup, awaited (bounded) once per finalization.
+    package let snippetStartup: SnippetStartupGate
 
     /// #4426: the shared per-app paste patience. Required, no default: one instance from the
     /// composition root, shared with the other engine and Escape Recovery Undo.
@@ -242,6 +244,7 @@ public enum KernelDictationDriverFactory {
       onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
       revealPatience: PasteRevealPatience,
       onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
+      snippetStartup: SnippetStartupGate = .alreadyReady,
       isSharedEngineHeldByOtherWorkload: @escaping @MainActor () -> Bool,
       currentTime: @escaping @MainActor () -> TimeInterval =
         KernelFinalizationWiring.InsertionSeams.live.currentTime
@@ -271,6 +274,7 @@ public enum KernelDictationDriverFactory {
       self.transcriptionCheckpoint = transcriptionCheckpoint
       self.onTakeAccepted = onTakeAccepted
       self.onRetained = onRetained
+      self.snippetStartup = snippetStartup
       self.revealPatience = revealPatience
     }
   }
@@ -348,6 +352,8 @@ public enum KernelDictationDriverFactory {
     /// the board, with that take and the board's change count at that moment. Defaulted like
     /// `onTakeAccepted`.
     package let onRetained: RetainedCallback
+    /// #4930 phase 6: the snippet store's startup, awaited (bounded) once per finalization.
+    package let snippetStartup: SnippetStartupGate
 
     /// #4426: the shared per-app paste patience. Required, no default: one instance from the
     /// composition root, shared with the other engine and Escape Recovery Undo.
@@ -388,7 +394,8 @@ public enum KernelDictationDriverFactory {
       },
       onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
       revealPatience: PasteRevealPatience,
-      onRetained: @escaping RetainedCallback = { _, _, report in report(false) }
+      onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
+      snippetStartup: SnippetStartupGate = .alreadyReady
     ) {
       self.whisperModelIdentity = whisperModelIdentity
       self.audioCapture = audioCapture
@@ -415,6 +422,7 @@ public enum KernelDictationDriverFactory {
       self.transcriptionCheckpoint = transcriptionCheckpoint
       self.onTakeAccepted = onTakeAccepted
       self.onRetained = onRetained
+      self.snippetStartup = snippetStartup
       self.revealPatience = revealPatience
     }
   }
@@ -512,7 +520,8 @@ public enum KernelDictationDriverFactory {
       escapeRecovery: inputs.escapeRecovery,
       transcriptionCheckpoint: inputs.transcriptionCheckpoint,
       onTakeAccepted: inputs.onTakeAccepted,
-      revealPatience: inputs.revealPatience, onRetained: inputs.onRetained)
+      revealPatience: inputs.revealPatience, onRetained: inputs.onRetained,
+      snippetStartup: inputs.snippetStartup)
   }
 
   /// Build the driver stack for the Whisper engine. PR-5 Rung 5 flips the
@@ -568,7 +577,8 @@ public enum KernelDictationDriverFactory {
       escapeRecovery: inputs.escapeRecovery,
       transcriptionCheckpoint: inputs.transcriptionCheckpoint,
       onTakeAccepted: inputs.onTakeAccepted,
-      revealPatience: inputs.revealPatience, onRetained: inputs.onRetained)
+      revealPatience: inputs.revealPatience, onRetained: inputs.onRetained,
+      snippetStartup: inputs.snippetStartup)
   }
 
   /// Engine-agnostic assembler. The two package entry points construct their
@@ -601,7 +611,8 @@ public enum KernelDictationDriverFactory {
     transcriptionCheckpoint: @escaping @MainActor (TranscriptionCheckpointEvent) -> Void = { _ in },
     onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
     revealPatience: PasteRevealPatience,
-    onRetained: @escaping RetainedCallback = { _, _, report in report(false) }
+    onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
+    snippetStartup: SnippetStartupGate = .alreadyReady
   ) -> KernelDictationDriver {
     // #1803: prepare the English word oracle off the heart path. Its one-time
     // setup measures 105.6 ms cold — language resolution plus a tag-scheme
@@ -765,6 +776,7 @@ public enum KernelDictationDriverFactory {
       // #950 — share the SAME telemetry state the kernel stamps so the metrics
       // builder reads the tail-trim diagnostic for `dictation.completed`.
       telemetryState: telemetryState,
+      snippetStartup: snippetStartup,
       // #2146 — the ONE place the real clipboard is written from the delivery
       // path. Required rather than defaulted so a test can never inherit it by
       // omission; this is the production wiring, so here it is passed explicitly.

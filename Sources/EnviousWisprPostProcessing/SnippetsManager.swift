@@ -120,6 +120,8 @@ public final class SnippetsManager: @unchecked Sendable {
     }
   }
 
+  /// Touches no disk (#4930 phase 6): the folder is prepared by the first locked operation,
+  /// which the coordinator runs on its private worker.
   public init() {
     lockObserver = nil
     let base =
@@ -127,9 +129,7 @@ public final class SnippetsManager: @unchecked Sendable {
       .urls(for: .applicationSupportDirectory, in: .userDomainMask).first
       ?? FileManager.default.temporaryDirectory
     let directory = base.appendingPathComponent("EnviousWispr", isDirectory: true)
-    DurableJSONFile.prepareDirectory(at: directory)
     fileURL = directory.appendingPathComponent(Self.fileName)
-    DurableJSONFile.tightenFileIfPresent(at: fileURL)
   }
 
   /// Test seam: a per-test temp file instead of the production Application Support path.
@@ -142,8 +142,19 @@ public final class SnippetsManager: @unchecked Sendable {
   init(fileURL: URL, lockObserver: (@Sendable (Int32, Int32?, Int32?) -> Void)?) {
     self.fileURL = fileURL
     self.lockObserver = lockObserver
-    DurableJSONFile.prepareDirectory(at: fileURL.deletingLastPathComponent())
-    DurableJSONFile.tightenFileIfPresent(at: fileURL)
+  }
+
+  /// Folder and file permissions, done once by the first locked operation instead of the
+  /// initializer, so constructing the store never touches the disk on the main actor.
+  private let preparation = OSAllocatedUnfairLock(initialState: false)
+
+  private func ensurePrepared() {
+    preparation.withLock { done in
+      guard !done else { return }
+      DurableJSONFile.prepareDirectory(at: fileURL.deletingLastPathComponent())
+      DurableJSONFile.tightenFileIfPresent(at: fileURL)
+      done = true
+    }
   }
 
   package var storageURL: URL { fileURL }
@@ -163,6 +174,7 @@ public final class SnippetsManager: @unchecked Sendable {
   /// Read the store for DISPLAY. An unreadable file reads as empty here, because the screen has
   /// to render something — but `unreadableExisting` tells it to say so, and every mutation is
   /// refused until the file can be read.
+  // periphery:ignore - the disk reader the coordinator's worker no longer uses; tests read with it.
   public func load() -> SnippetVocabulary {
     let empty = SnippetVocabulary(
       snippets: [], keyword: SnippetVocabulary.defaultKeyword, generation: generation)
@@ -180,6 +192,7 @@ public final class SnippetsManager: @unchecked Sendable {
   /// A caller about to PUBLISH cannot use that answer: publishing empty would silently switch
   /// every snippet off for the session. Three-valued in, two-valued out, with the empty case
   /// kept out of reach.
+  // periphery:ignore - test reader; production publishes from the worker's own result.
   public func loadedVocabulary() -> SnippetVocabulary? {
     // Non-blocking: this runs on the main actor, and another process holding the lock must
     // not freeze the window. Contention reads as nil, and the caller's fallback holds.
@@ -188,25 +201,36 @@ public final class SnippetsManager: @unchecked Sendable {
     return nil
   }
 
+  /// What one locked read of the store found, for the coordinator's publication (#4930 phase 6).
+  /// `unreadable` is its own answer: a publisher that adopted an empty list for it would switch
+  /// every snippet off while the snippets still sit on disk. `indeterminate` is a lock that could
+  /// not be taken, which says nothing about the file.
+  package enum StoreReading: Equatable, Sendable {
+    case vocabulary(SnippetVocabulary)
+    case unreadable
+    case indeterminate
+  }
+
+  private var emptyVocabulary: SnippetVocabulary {
+    SnippetVocabulary(
+      snippets: [], keyword: SnippetVocabulary.defaultKeyword, generation: generation)
+  }
+
   /// Read the store for a REFRESH of the published list (#2997): the vocabulary when the
-  /// file is readable, EMPTY when there is none (missing, or archived as corrupt), and nil
+  /// file is readable, EMPTY when there is none (missing, or archived as corrupt), `unreadable`
   /// when the file exists and cannot be read.
   ///
-  /// The difference from `load()` is the nil: a publisher that adopted `load()`'s empty
-  /// answer for an unreadable file would switch every snippet off for the session while the
-  /// user's snippets still sit on disk. Missing and archived ARE empty, and are adopted.
-  public func refreshedVocabulary() -> SnippetVocabulary? {
-    // BLOCKING, unlike `loadedVocabulary`: an explicit refresh (the export's re-read after
-    // the save panel, the import's review) waits for an in-progress writer rather than
-    // silently answering with an older published snapshot, which the export would then
-    // write as a backup (cloud review, PR #3006).
-    guard let result = try? withLock(blocking: true, { loadWhileLocked() }) else { return nil }
+  /// BLOCKING: an explicit refresh (the export's re-read after the save panel, the import's
+  /// review) waits for an in-progress writer rather than silently answering with an older
+  /// snapshot, which the export would then write as a backup (cloud review, PR #3006).
+  package func refreshReading() -> StoreReading {
+    guard let result = try? withLock(blocking: true, { loadWhileLocked() }) else {
+      return .indeterminate
+    }
     switch result {
-    case .loaded(let vocabulary): return vocabulary
-    case .missing, .archivedCorrupt:
-      return SnippetVocabulary(
-        snippets: [], keyword: SnippetVocabulary.defaultKeyword, generation: generation)
-    case .unreadable: return nil
+    case .loaded(let vocabulary): return .vocabulary(vocabulary)
+    case .missing, .archivedCorrupt: return .vocabulary(emptyVocabulary)
+    case .unreadable: return .unreadable
     }
   }
 
@@ -227,35 +251,41 @@ public final class SnippetsManager: @unchecked Sendable {
   /// Showing a list the store does not hold is how the next delete writes a file with the other
   /// five missing; the honest outcome is an empty screen now and the examples on the next
   /// launch that can write.
-  public func loadOrSeedStarters() -> SnippetVocabulary {
-    let empty = SnippetVocabulary(
-      snippets: [], keyword: SnippetVocabulary.defaultKeyword, generation: generation)
-    let result = try? withLock(blocking: true) { () -> SnippetVocabulary in
+  package func loadOrSeedStarters() -> SnippetVocabulary {
+    if case .vocabulary(let vocabulary) = startupReading() { return vocabulary }
+    return emptyVocabulary
+  }
+
+  /// `loadOrSeedStarters` with the unreadable answer kept, for the startup publication.
+  package func startupReading() -> StoreReading {
+    let result = try? withLock(blocking: true) { () -> StoreReading in
       switch loadWhileLocked() {
       case .loaded(let vocabulary):
-        return vocabulary
-      case .unreadable, .archivedCorrupt:
-        // Neither is a new install. `archivedCorrupt` is the one that looks like one and is not:
+        return .vocabulary(vocabulary)
+      case .unreadable:
+        return .unreadable
+      case .archivedCorrupt:
+        // Not a new install. `archivedCorrupt` is the one that looks like one and is not:
         // the user HAD snippets, they were just moved aside, and writing six John Doe examples
         // into that moment presents sample data as recovered content.
-        return empty
+        return .vocabulary(emptyVocabulary)
       case .missing:
         // `missing` means no file HERE, NOW. It does not mean this install never had one: the
         // corrupt-file archive moves the store aside, so the same read reports `missing` for a
         // user who just lost their snippets. Ask the disk the question actually being asked.
-        guard !hasStoreHistoryOnDisk() else { return empty }
+        guard !hasStoreHistoryOnDisk() else { return .vocabulary(emptyVocabulary) }
         let seeded = SnippetVocabulary(
           snippets: SnippetStarters.all,
           keyword: SnippetVocabulary.defaultKeyword,
           generation: generation)
         guard let saved = try? saveWhileLocked(seeded) else {
           Self.logger.error("Starter snippets could not be written; starting empty.")
-          return empty
+          return .vocabulary(emptyVocabulary)
         }
-        return saved
+        return .vocabulary(saved)
       }
     }
-    return result ?? empty
+    return result ?? .indeterminate
   }
 
   /// Whether anything on disk says this install has EVER held a snippets store.
@@ -283,6 +313,7 @@ public final class SnippetsManager: @unchecked Sendable {
 
   /// True when a file exists that could not be read. The screen shows a banner, and saves are
   /// refused, rather than a silent empty list the next edit would make permanent.
+  // periphery:ignore - test reader; the published banner state replaced the live read.
   public var unreadableExisting: Bool {
     (try? withLock(blocking: true) { loadWhileLocked() }) == .unreadable
   }
@@ -401,6 +432,7 @@ public final class SnippetsManager: @unchecked Sendable {
   }
 
   private func withLock<T>(blocking: Bool = false, _ body: () throws -> T) throws -> T {
+    ensurePrepared()
     do {
       return try DurableJSONFile.withExclusiveLock(
         on: fileURL, blocking: blocking,
@@ -573,5 +605,83 @@ public final class SnippetsManager: @unchecked Sendable {
   public static func validateKeyword(_ keyword: String) throws {
     let words = keyword.split(whereSeparator: { $0.isWhitespace })
     guard words.count <= 1 else { throw SnippetValidationError.keywordNotOneWord }
+  }
+}
+
+
+/// Whether the snippet store's startup load and seed has been published (#4930 phase 6).
+///
+/// The first live finalization and the first recovery replay each make ONE bounded wait on it,
+/// so a dictation in the first moments after launch expands its snippets instead of racing the
+/// load. At the budget the wait gives up (`.expired`) and that operation skips snippet
+/// expansion; startup itself is untouched and, finishing later, makes every later operation
+/// `.ready`. There is no unbounded wait: the timer starts with the wait.
+@MainActor
+package final class SnippetStartupGate {
+  package enum Wait: Equatable, Sendable {
+    case ready
+    case expired
+  }
+
+  /// PROVISIONAL: one second. Measured on this Mac (M5 Max, Debug build, idle, 10 runs each,
+  /// `SnippetsManager.startupReading()` on a temp store, 2026-12-01): the first-launch seed
+  /// 7.8 to 8.0 ms (17.7 ms for the very first, cold run), a 500-snippet store 0.7 ms, a
+  /// 50,000-snippet store (the import ceiling) 63.7 to 68.0 ms. One second is about 15 times
+  /// the largest of those, so a slower disk or an M1 still finishes well inside it, while the
+  /// worst case (a stuck startup) delays one paste by no more than a second. A budget, not a
+  /// latency target. The lead confirms it on the dev app in Live UAT; app launch to ready is
+  /// not measured here.
+  package static let readinessBudget: Duration = .seconds(1)
+
+  /// For a path with no snippet store behind it, and for tests that are not about startup.
+  package static let alreadyReady = SnippetStartupGate(isReady: true)
+
+  private struct Waiter {
+    let continuation: UnsafeContinuation<Wait, Never>
+    let timer: Task<Void, Never>
+  }
+
+  private let deadline: @Sendable () async -> Void
+  private var waiters: [Int: Waiter] = [:]
+  private var lastWaiter = 0
+  package private(set) var isReady: Bool
+
+  /// `deadline` returns when one wait's budget is spent; the default sleeps `readinessBudget`.
+  package init(
+    isReady: Bool = false,
+    deadline: @escaping @Sendable () async -> Void = {
+      try? await Task.sleep(for: SnippetStartupGate.readinessBudget)
+    }
+  ) {
+    self.isReady = isReady
+    self.deadline = deadline
+  }
+
+  /// Startup was published. Every waiting operation continues with expansion, and later ones
+  /// do not wait at all.
+  package func markReady() {
+    isReady = true
+    for id in Array(waiters.keys) { finish(id, with: .ready) }
+  }
+
+  /// Returns at once when ready, otherwise when startup is published or the budget is spent.
+  package func wait() async -> Wait {
+    guard !isReady else { return .ready }
+    lastWaiter += 1
+    let id = lastWaiter
+    let deadline = deadline
+    return await withUnsafeContinuation { continuation in
+      let timer = Task { @MainActor [weak self] in
+        await deadline()
+        self?.finish(id, with: .expired)
+      }
+      waiters[id] = Waiter(continuation: continuation, timer: timer)
+    }
+  }
+
+  private func finish(_ id: Int, with outcome: Wait) {
+    guard let waiter = waiters.removeValue(forKey: id) else { return }
+    waiter.timer.cancel()
+    waiter.continuation.resume(returning: outcome)
   }
 }

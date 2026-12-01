@@ -2452,6 +2452,65 @@ import os
       "a custom word present at processing time IS honoured")
   }
 
+  // MARK: - Snippet startup readiness (#4930 phase 6)
+
+  /// The first take after launch can reach finalization before the snippet store has published.
+  /// When this fails the user's first dictation pastes the trigger words instead of the
+  /// snippet, or a stuck startup holds every paste.
+  private static let emailSnippets = SnippetVocabulary(
+    snippets: [Snippet(trigger: "my email address", expansion: "sam@example.com")],
+    keyword: SnippetVocabulary.defaultKeyword, generation: 1)
+  private static let spoken = "please email backslash my email address now"
+
+  @Test("A take held at startup expands as soon as startup publishes; the wait is one bounded wait")
+  func takeWaitsForStartupThenExpands() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let steps = makeSteps()
+    let wiring = makeWiring(steps: steps, snippetStartup: gate)
+    let take = Task { try await wiring.processText(Self.spoken) {} }
+    try await BoundedWait.until(deadline.reached)
+
+    steps.snippetExpansion.snippetVocabulary = Self.emailSnippets
+    gate.markReady()
+
+    #expect(try await take.value.contains("sam@example.com"))
+  }
+
+  @Test("At the budget the take still delivers without expansion; once startup publishes, the next take expands")
+  func expiredTakeDeliversThenLaterTakeExpands() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let steps = makeSteps()
+    steps.snippetExpansion.snippetVocabulary = Self.emailSnippets
+    let wiring = makeWiring(steps: steps, snippetStartup: gate)
+    let first = Task { try await wiring.processText(Self.spoken) {} }
+    try await BoundedWait.until(deadline.reached)
+
+    deadline.fire()
+    let expired = try await first.value
+    #expect(expired.contains("my email address") && !expired.contains("sam@example.com"))
+
+    gate.markReady()
+    #expect(try await wiring.processText(Self.spoken) {}.contains("sam@example.com"))
+  }
+
+  @Test("A take that ended while it waited does not process its text")
+  func endedTakeIsNotProcessedAfterTheWait() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let telemetry = KernelTelemetryState()
+    telemetry.takeID = "first"
+    let wiring = makeWiring(telemetryState: telemetry, snippetStartup: gate)
+    let take = Task { try await wiring.processText(Self.spoken) {} }
+    try await BoundedWait.until(deadline.reached)
+
+    telemetry.takeID = "second"
+    gate.markReady()
+
+    await #expect(throws: CancellationError.self) { try await take.value }
+  }
+
   // MARK: - Private helpers
 
   private func makeSteps(polish: LLMPolishStep? = nil) -> LimbSteps {
@@ -2479,6 +2538,7 @@ import os
       _ in Self.deliveredResult
     },
     telemetryState: KernelTelemetryState = KernelTelemetryState(),
+    snippetStartup: SnippetStartupGate = .alreadyReady,
     registry: PasteCompletionRegistry? = nil,
     currentTime: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
     // Defaults to UNREADABLE, so every pre-existing test in this suite keeps
@@ -2578,6 +2638,7 @@ import os
       pasteCompletionRegistry: registry,
       currentTime: currentTime,
       telemetryState: telemetryState,
+      snippetStartup: snippetStartup,
       copyToClipboard: copyToClipboard)
   }
 

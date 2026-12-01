@@ -276,18 +276,24 @@ struct TranscriptCoordinatorTests {
       }
 
       /// `memory` is the learning memory taking part in the wait (#4930 phase 6).
-      func ask(_ coordinator: TranscriptCoordinator, memory: LearnMemory? = nil) -> Bool {
+      func ask(
+        _ coordinator: TranscriptCoordinator, memory: LearnMemory? = nil,
+        snippets: SnippetsCoordinator? = nil
+      ) -> Bool {
         wait.request(
           observeFinish: { coordinator.observeLiveCommitFinish($0) },
           observeMemory: { memory?.observeAcceptedTail($0) },
+          observeSnippets: { snippets?.observeAcceptedTail($0) },
           closeAdmission: { [self] in
             closed += 1
             memory?.closeAdmission()
+            snippets?.closeAdmission()
             dictionary?.closeForQuit()
           },
           reopenAdmission: { [self] in
             reopened += 1
             memory?.reopenAdmission()
+            snippets?.reopenAdmission()
             dictionary?.reopenAfterDeniedQuit()
           },
           expire: { [self] in
@@ -495,6 +501,65 @@ struct TranscriptCoordinatorTests {
       #expect(await words.add(CustomWord(canonical: "Again")) == nil, "the dictionary reopened")
       releaseCommit()
       _ = await commit.result()
+    }
+
+    /// A snippet save held on the real worker, behind a Quit that has been asked (#4930 phase 6).
+    private static func heldSnippetSave(_ dir: URL) async throws -> (
+      snippets: SnippetsCoordinator, held: SnippetWorkerHold,
+      save: SerialCommandDrain.Receipt<SnippetsCoordinator.MutationOutcome>
+    ) {
+      let held = SnippetWorkerHold()
+      let snippets = SnippetsCoordinator(
+        manager: held.manager(at: dir.appendingPathComponent("snippets.json")))
+      await snippets.started()
+      held.arm()
+      let save = snippets.admitSave(Snippet(trigger: "quit", expansion: "saved"))
+      try await BoundedWait.until(held.hold.reached)
+      return (snippets, held, save)
+    }
+
+    @Test("Quit waits for a snippet save that finishes before the cutoff, replies once, and gains no veto (#4930 phase 6)")
+    func quitWaitsForSnippetSaveBeforeCutoff() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (snippets, held, save) = try await Self.heldSnippetSave(dir)
+      let rig = QuitRig()
+
+      #expect(rig.ask(coordinator, snippets: snippets) == false)
+      #expect(rig.ask(coordinator, snippets: snippets) == false, "a repeated Quit joins the first")
+      #expect(rig.closed == 1 && rig.forwards == 0 && rig.replies.isEmpty)
+      let late = await snippets.admitSave(Snippet(trigger: "late", expansion: "x")).result()
+      #expect(late != .saved, "late snippet admission is refused")
+      held.hold.open()
+      try await BoundedWait.until(rig.replied)
+      #expect(await save.result() == .saved)
+      #expect(snippets.snippets.map(\.trigger).contains("quit"), "the accepted save was published")
+      #expect(rig.replies == [true] && rig.expired == 0 && rig.forwards == 1)
+    }
+
+    @Test("a snippet save held past the cutoff does not delay or veto Quit; a denial reopens admission (#4930 phase 6)")
+    func quitDeadlineLeavesSnippetSaveToFinish() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (snippets, held, save) = try await Self.heldSnippetSave(dir)
+      let rig = QuitRig()
+      rig.dictionaryDenies = true
+
+      #expect(rig.ask(coordinator, snippets: snippets) == false)
+      rig.deadline.yield()
+      try await BoundedWait.until(rig.forwarded)
+      #expect(rig.expired == 1 && rig.replies.isEmpty, "the dictionary alone decides the answer")
+      #expect(!snippets.snippets.map(\.trigger).contains("quit"), "the held save has not published")
+      rig.deniedReply?(false)
+      #expect(rig.replies == [false] && rig.reopened == 1)
+
+      held.hold.open()
+      #expect(await save.result() == .saved, "the accepted save finished on its own")
+      let again = await snippets.admitSave(Snippet(trigger: "again", expansion: "y")).result()
+      #expect(again == .saved, "snippet admission reopened")
+      #expect(rig.replies == [false], "the late completion answered again")
     }
 
     @Test("a disk read that replaces the take's row voids its refresh")

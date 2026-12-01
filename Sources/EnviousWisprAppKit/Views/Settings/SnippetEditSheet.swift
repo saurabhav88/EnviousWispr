@@ -24,6 +24,9 @@ struct SnippetEditSheet: View {
   @State private var expansion = ""
   @State private var error: String?
   @State private var didLoad = false
+  /// The one write this sheet has in flight. Its receipt may update the sheet; a late answer
+  /// to anything else may not, and a second click while it is pending does nothing.
+  @State private var pendingAction: UUID?
   @FocusState private var triggerFocused: Bool
 
   private var isEditing: Bool { draft.snippet != nil }
@@ -217,11 +220,11 @@ struct SnippetEditSheet: View {
       HStack(spacing: 8) {
         if let existing = draft.snippet {
           Button(role: .destructive) {
-            if coordinator.delete(existing) { dismiss() } else { error = coordinator.errorMessage }
+            run(coordinator.admitDelete(existing))
           } label: {
             EnviousButtonLabel("Delete")
           }
-          .settingsButton(isEnabled: true)
+          .settingsButton(isEnabled: pendingAction == nil)
           .background { layoutProbe?("Delete") }
         }
         Spacer(minLength: 0)
@@ -236,13 +239,15 @@ struct SnippetEditSheet: View {
         Button { save() } label: {
           EnviousButtonLabel(isEditing ? "Save" : "Add snippet", size: .medium)
         }
-        .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: canSave)
+        .settingsButton(
+          .filled, shape: .roundedRect, size: .medium, isEnabled: canSave && pendingAction == nil)
           .background { layoutProbe?("Save") }
       }
     }
   }
 
   private func save() {
+    guard pendingAction == nil else { return }
     let snippet = Snippet(
       id: draft.snippet?.id ?? UUID(),
       trigger: trigger.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -252,12 +257,26 @@ struct SnippetEditSheet: View {
       expansion: expansion,
       createdAt: draft.snippet?.createdAt ?? Date())
 
-    if coordinator.save(snippet) {
-      dismiss()
-    } else {
-      // Held locally as well as on the coordinator: the sheet stays open on a refusal, and the
-      // message has to be visible where the user is looking rather than behind it.
-      error = coordinator.errorMessage
+    run(coordinator.admitSave(snippet))
+  }
+
+  /// Waits for an admitted write (queued at the click) and applies its answer to THIS sheet
+  /// only if it is still the action in flight. The draft stays as typed on a refusal.
+  private func run(_ receipt: SerialCommandDrain.Receipt<SnippetsCoordinator.MutationOutcome>) {
+    let action = UUID()
+    pendingAction = action
+    Task {
+      let outcome = await receipt.result()
+      guard pendingAction == action else { return }
+      pendingAction = nil
+      switch outcome {
+      case .saved:
+        dismiss()
+      case .failed(let message):
+        // Held locally as well as on the coordinator: the sheet stays open on a refusal, and
+        // the message has to be visible where the user is looking rather than behind it.
+        error = message
+      }
     }
   }
 }

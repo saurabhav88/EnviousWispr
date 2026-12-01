@@ -935,6 +935,8 @@ package final class WisprBootstrapper {
           retainedPasteNotice.retained(
             takeID: takeID, changeCount: changeCount, reportShown: reportShown)
         },
+        // #4930 phase 6: each finalization waits (bounded) for the snippet store's startup.
+        snippetStartup: snippetsCoordinator.startup,
         // #4052: the adapter's wedge recovery leaves a model EnviousMeet is decoding on alone.
         isSharedEngineHeldByOtherWorkload: { [engineLease] in
           engineLease.currentHolder == .meeting
@@ -1008,7 +1010,8 @@ package final class WisprBootstrapper {
         onRetained: { [retainedPasteNotice] takeID, changeCount, reportShown in
           retainedPasteNotice.retained(
             takeID: takeID, changeCount: changeCount, reportShown: reportShown)
-        }
+        },
+        snippetStartup: snippetsCoordinator.startup
       ))
 
     // Phase F (#501) — `SetupCoordinator` needs `asrManager` + the Whisper
@@ -1507,6 +1510,9 @@ package final class WisprBootstrapper {
       snippetsCount: { [snippetsCoordinator] in snippetsCoordinator.snippets.count },
       snippetsKeywordIsDefault: { [snippetsCoordinator] in
         snippetsCoordinator.keyword == SnippetVocabulary.defaultKeyword
+      },
+      afterSnippetStartup: { [snippetsCoordinator] emit in
+        snippetsCoordinator.afterStartupPublished(emit)
       })
     let settingsChangeTelemetry = SettingsChangeTelemetry(
       settings: settings,
@@ -1813,7 +1819,8 @@ package final class WisprBootstrapper {
           customWordsCoordinator.customWords,
           generation: UInt64(customWordsCoordinator.customWords.count) &+ 1)
       },
-      currentSnippets: { [snippetsCoordinator] in snippetsCoordinator.vocabulary })
+      currentSnippets: { [snippetsCoordinator] in snippetsCoordinator.vocabulary },
+      snippetStartup: snippetsCoordinator.startup)
     // #1741 Chunk 2 — the recovery-side capability, required at construction
     // (replacing the post-init `tryBeginRecoveryClaim`/`endRecoveryClaim`
     // closure assignments this plan removes below).
@@ -4281,15 +4288,18 @@ package final class WisprBootstrapper {
       observeMemory: { [customWordsCoordinator] in
         customWordsCoordinator.learnMemory.observeAcceptedTail($0)
       },
-      closeAdmission: { [dictationRuntime, customWordsCoordinator] in
+      observeSnippets: { [snippetsCoordinator] in snippetsCoordinator.observeAcceptedTail($0) },
+      closeAdmission: { [dictationRuntime, customWordsCoordinator, snippetsCoordinator] in
         dictationRuntime.closeDictationRequests()
         customWordsCoordinator.closeForQuit()
         customWordsCoordinator.learnMemory.closeAdmission()
+        snippetsCoordinator.closeAdmission()
       },
-      reopenAdmission: { [dictationRuntime, customWordsCoordinator] in
+      reopenAdmission: { [dictationRuntime, customWordsCoordinator, snippetsCoordinator] in
         dictationRuntime.reopenDictationRequestsAfterDeniedQuit()
         customWordsCoordinator.reopenAfterDeniedQuit()
         customWordsCoordinator.learnMemory.reopenAdmission()
+        snippetsCoordinator.reopenAdmission()
       },
       expire: { [customWordsCoordinator] in customWordsCoordinator.learnMemory.releaseWaiters() },
       forward: afterHistory,

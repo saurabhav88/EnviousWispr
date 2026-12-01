@@ -265,7 +265,8 @@ struct ReadinessRetryTelemetryContractTests {
         now: { Date() },
         currentCloudModelList: { nil },
         currentVocabulary: { (.empty, .empty) },
-        currentSnippets: { .empty })
+        currentSnippets: { .empty },
+        snippetStartup: .alreadyReady)
       var store = RecoverySpoolStore(directory: spoolDir)
       store.readinessRetryFileOps = ops
       let id = "readiness-\(UUID().uuidString)"
