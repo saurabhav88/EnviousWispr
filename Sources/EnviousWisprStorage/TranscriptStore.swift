@@ -191,8 +191,8 @@ public final class TranscriptStore {
       return .saved(nil)
     }
 
-    /// The pending row's file work, shared by `savePending` (synchronous, unlocked, its replay
-    /// and kernel callers unchanged) and `savePendingWithProof`.
+    /// The pending row's file work for `savePending`: the synchronous, unlocked path replay uses.
+    /// The live kernel writes through `savePendingWithProof`'s pinned path instead.
     package func writePendingFile(_ transcript: Transcript) throws {
       historyChanges?.begin()
       defer { historyChanges?.finish(.transcript(transcript.id)) }
@@ -1451,6 +1451,18 @@ public final class TranscriptStore {
     } catch {
       _ = unlinkat(writeFD, tmpName, 0)
       throw error
+    }
+    // The held child folder must still be the root's own `pending` entry: a folder moved
+    // mid-write would take the renamed file with it and report a save nobody can find.
+    var held = stat()
+    var named = stat()
+    if let subdirectory,
+      fstat(writeFD, &held) != 0
+        || fstatat(dirFD, subdirectory, &named, AT_SYMLINK_NOFOLLOW) != 0
+        || held.st_dev != named.st_dev || held.st_ino != named.st_ino
+    {
+      _ = unlinkat(writeFD, finalName, 0)
+      return false
     }
     if TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity {
       _ = unlinkat(writeFD, finalName, 0)

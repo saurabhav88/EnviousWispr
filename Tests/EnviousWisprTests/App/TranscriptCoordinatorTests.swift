@@ -496,6 +496,18 @@ struct TranscriptCoordinatorTests {
     #expect(coordinator.visibleTranscripts.isEmpty, "a late refresh revived a deleted row")
   }
 
+  @Test("a row command voids the take's publication on entry, before its disk work lands")
+  func rowCommandVoidsPublicationAtEntry() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: false)
+    else { return }
+    let removing = Task { try await coordinator.removeRow(id: take.id) }
+    await Task.yield()  // runs the command to its first suspension, the gap under test
+    #expect(!coordinator.refreshFinishedTake(publication, with: delivered))
+    try await removing.value
+  }
+
   #if DEBUG
     @Test("a refused Delete All keeps the take's publication, so a pending refresh still answers live")
     func finishedTakeSurvivesRefusedDeleteAll() async throws {
