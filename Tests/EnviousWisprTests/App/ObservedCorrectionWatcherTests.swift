@@ -1344,6 +1344,48 @@ struct ObservedCorrectionWatcherTests {
     #expect(memory.entry(Self.cenitKey)?.judgeRefusals == 1)
   }
 
+  /// A weak refusal booked, then a strong settle held at its read of the memory (#4930 phase 6).
+  private func heldStrongSettle() async throws -> (watcher: ObservedCorrectionWatcher, hold: WorkerHold) {
+    judge.answer = { _ in false }
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1)
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .weak))
+    #expect(await waitForEvents(telemetry, count: 1))
+    let hold = WorkerHold()
+    memory.afterCommitForTesting = { hold.park() }
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    try await BoundedWait.until(hold.reached)
+    return (watcher, hold)
+  }
+
+  @Test("a Forget admitted while a settle waits for its read goes first: the old refusal is not written after it (#4930 phase 6)")
+  func forgetBeforeHeldRefusal() async throws {
+    let (_, hold) = try await heldStrongSettle()
+    let forget = memory.admitForgetAll()
+    observer.fire(.ended(.focusChanged))
+    hold.open()
+    #expect(await forget.result())
+    #expect(await waitUntil { endedRows == 1 }, "the end row follows the held settle")
+    // A refusal admitted by the settle would be ahead of this read in the memory's order.
+    _ = await memory.admitRefresh().result()
+    #expect(memory.entry(Self.cenitKey) == nil, "the refusal did not recreate what Forget cleared")
+  }
+
+  @Test("a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)")
+  func cancellationStaysWithTheSettlesWatch() async throws {
+    let (watcher, hold) = try await heldStrongSettle()
+    knobs.toggle = false
+    watcher.learnFromEditsChanged(isOn: false)
+    knobs.toggle = true
+    await watchedPaste(watcher, starts: 2)
+    observer.fire(.ended(.focusChanged))
+    hold.open()
+    #expect(await waitUntil { endedRows == 1 }, "the new watch's end row follows the held settle")
+    // A refusal admitted by the settle would be ahead of this read in the memory's order.
+    _ = await memory.admitRefresh().result()
+    #expect(memory.entry(Self.cenitKey) == nil, "the cancelled watch's refusal was not written")
+  }
+
   @Test("a repeated lowercase rewrite is never learned by repeat: it is judged again as today")
   func lowercaseRepeatIsStillJudged() async {
     judge.answer = { _ in false }

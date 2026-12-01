@@ -442,11 +442,24 @@ struct TranscriptCoordinatorTests {
       let (commit, releaseCommit) = try await Self.heldCommit(coordinator)
       let hold = WorkerHold()
       memory.afterCommitForTesting = { hold.park() }
+      let deleted = BoundedWait.Signal()
+      let addAdmitted = BoundedWait.Signal()
+      let addFailed = BoundedWait.Signal()
+      words.probe = CustomWordsProbe { event, _ in
+        switch event {
+        case .published(_, .remove): deleted.fire()
+        case .admitted(_, .add): addAdmitted.fire()
+        case .storageReturned(_, .add, .failed): addFailed.fire()
+        default: break
+        }
+      }
 
       // An admitted dictionary action: its delete is saved and it now waits on the held memory.
+      // The delete's publication is followed, in the same turn, by its refusal's admission and
+      // its releasable wait, so once the test sees it the wait is registered.
       let delete = Task { await words.deleteByUser(shownAs: learned) }
       try await BoundedWait.until(hold.reached)
-      #expect(await waitUntil { !words.customWords.contains { $0.id == learned.id } })
+      try await BoundedWait.until(deleted)
       // Another app copy holds the dictionary, so an admitted add fails once it runs.
       let lockPath = wordsURL.appendingPathExtension("lock").path
       let fd = open(lockPath, O_RDWR | O_CREAT, 0o600)
@@ -454,7 +467,7 @@ struct TranscriptCoordinatorTests {
       defer { close(fd) }
       try #require(flock(fd, LOCK_EX) == 0)
       let queued = Task { await words.add(CustomWord(canonical: "Zed")) }
-      await Task.yield()  // admitted behind the waiting delete before Quit asks
+      try await BoundedWait.until(addAdmitted)  // admitted behind the waiting delete before Quit asks
 
       let rig = QuitRig()
       rig.dictionary = words
@@ -474,6 +487,7 @@ struct TranscriptCoordinatorTests {
       #expect(await delete.value == nil)
       #expect(!words.customWords.contains { $0.id == learned.id }, "the completed delete stays saved")
       #expect(await queued.value != nil, "the admitted add failed and vetoed Quit")
+      #expect(addFailed.hasFired, "the failure came from the admitted save, not a closing refusal")
 
       hold.open()
       #expect(await memory.admitRefresh().result(), "the memory takes commands again")

@@ -193,6 +193,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// #3975: pairs the judge refused on weak evidence. The next strong settle remembers each
     /// refusal whose pair is still in the text, as a refusal on a finished edit.
     var weakRefusedKeys: Set<String> = []
+    /// Cancelled (toggle off, model removed, capture never began). Kept with the watch's own
+    /// books, so a newer paste that replaces the `Watch` cannot hide it from a settle still running.
+    var cancelled = false
   }
 
   /// What a strong settle releases, taken from the books when it runs.
@@ -213,6 +216,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let judgeable: Bool?
     /// The watch's books; a strong settle releases from them when it runs.
     let books: WatchBooks
+    /// `LearnMemory.forgetEpoch` when the settle was accepted: a Forget admitted since means the
+    /// settle's refusals must not be written (they would recreate what the user cleared).
+    let forgetEpoch: Int
   }
 
   private struct Watch {
@@ -303,6 +309,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       return
     }
     watch?.cancelled = true
+    watch?.books.cancelled = true
     w.event.editCapture?.cancelEditWatchCapture()
     deps.observer.stop()
     emitEnded(reason: .nextDictationStarted, generation: w.generation)
@@ -330,6 +337,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     watch?.selected = nil
     guard let w = watch, !w.cancelled else { return }
     watch?.cancelled = true
+    watch?.books.cancelled = true
     guard !w.ended else { return }
     w.event.editCapture?.cancelEditWatchCapture()
     deps.observer.stop()
@@ -344,6 +352,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private func cancelForToggleOff(generation gen: UInt64) {
     guard let w = watch, w.generation == gen, !w.cancelled else { return }
     watch?.cancelled = true
+    watch?.books.cancelled = true
     guard !w.ended else { return }
     // A pending capture stops reading for a watch that no longer exists.
     w.event.editCapture?.cancelEditWatchCapture()
@@ -484,7 +493,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         accept(
           Settle(
             generation: gen, region: region, evidence: evidence, revision: w.revision,
-            target: w.target, judgeable: nil, books: w.books))
+            target: w.target, judgeable: nil, books: w.books,
+            forgetEpoch: deps.memory.forgetEpoch))
         return
       }
       guard !w.settledSnapshots.contains(region) else { return }
@@ -498,7 +508,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       accept(
         Settle(
           generation: gen, region: region, evidence: evidence, revision: w.revision,
-          target: w.target, judgeable: judgeable, books: w.books))
+          target: w.target, judgeable: judgeable, books: w.books,
+          forgetEpoch: deps.memory.forgetEpoch))
     case .ended(let reason):
       watch?.ended = true
       // Only an end the OBSERVER delivered carries its loss detail; a
@@ -531,9 +542,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       _ = await deps.memory.admitRefresh().result()
       fresh = true
       if !deps.isLearnFromEditsOn() { cancelForToggleOff(generation: settle.generation) }
-      // A newer paste does not drop what this settle decided; a cancelled watch does.
-      let current = watch?.generation == settle.generation
-      if deps.isLearnFromEditsOn(), !(current && watch?.cancelled == true) {
+      // A newer paste does not drop what this settle decided; the settle's own watch being
+      // cancelled does, whoever holds the watch now.
+      if deps.isLearnFromEditsOn(), !books.cancelled {
         if releaseWeakHeld(release, presentIn: settle, target: target) { fresh = false }
       }
     }
@@ -890,7 +901,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // #3975: the text ended in a strong way, so a weak refusal whose pair is
     // still here was a refusal of a finished edit.
     var admitted = false
-    for key in release.refusedKeys where current[key] != nil {
+    // A Forget admitted while this settle waited for its read comes first: no refusal after it.
+    let forgotten = deps.memory.forgetEpoch != settle.forgetEpoch
+    for key in release.refusedKeys where current[key] != nil && !forgotten {
       _ = deps.memory.admitJudgeRefusal(key)
       admitted = true
     }

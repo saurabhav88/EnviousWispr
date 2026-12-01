@@ -148,9 +148,12 @@ package final class LearnMemory {
   /// `StoreFile.fileID` of the last successful read; nil when absent or none.
   private var lastReadFileID: UUID?
   private var archives: ArchiveStatus = .none
-  /// False until a check could not confirm the file. Nothing is known before the first read, and
-  /// nothing relies on that: every decision that needs the file admits a read first.
+  /// False until a check could not confirm the file. Before the first read the snapshot is empty
+  /// and reports verified; that does not authorize a learn, because the watcher and `learn`
+  /// always admit a fresh read before deciding.
   private var isStale = false
+  /// Counts Forgets admitted, so work that decided something before one can tell it came first.
+  package private(set) var forgetEpoch = 0
   /// Quit closes admission; a refused command completes at once with its failure answer.
   private var isAdmissionOpen = true
   /// Observes the newest accepted command, nil when none is pending (see `observeAcceptedTail`).
@@ -302,7 +305,8 @@ package final class LearnMemory {
   /// are proven gone; afterwards the snapshot holds whatever actually survived, including an
   /// unknown archive status.
   package func admitForgetAll() -> SerialCommandDrain.Receipt<Bool> {
-    admitWork(refused: false) { $0.reconciled($0.forget()) }
+    forgetEpoch &+= 1
+    return admitWork(refused: false) { $0.reconciled($0.forget()) }
   }
 
   /// A fresh, verified read (and the repair of an unreadable file, under the

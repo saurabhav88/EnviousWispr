@@ -66,7 +66,7 @@ final class BlockedWordsModel {
   func close() { isOpen = false }
 
   func remove(_ pair: LearnMemory.BlockedPair, next: LearnMemory.BlockedPair?) {
-    guard isOpen, !isBusy, let store else { return }
+    guard isOpen, !isBusy, !isForgetting, let store else { return }
     isBusy = true
     let asked = epoch
     let receipt = store.unblock(pair)
@@ -100,7 +100,7 @@ final class BlockedWordsModel {
   }
 
   func undo() {
-    guard isOpen, !isBusy, let token = undoToken, let store else { return }
+    guard isOpen, !isBusy, !isForgetting, let token = undoToken, let store else { return }
     isBusy = true
     let asked = epoch
     let receipt = store.undoUnblock(token)
@@ -276,7 +276,7 @@ struct BlockedWordsSheet: View {
         } label: {
           EnviousButtonLabel(Copy.removeTitle)
         }
-        .settingsButton(isEnabled: !model.isBusy)
+        .settingsButton(isEnabled: !model.isBusy && !model.isForgetting)
         .focused($focusedRow, equals: pair.key)
         .accessibilityLabel(Copy.removeAccessibility(heard: pair.heard, fixed: pair.fixed))
       }
@@ -300,7 +300,7 @@ struct BlockedWordsSheet: View {
           EnviousButtonLabel(Copy.undoTitle)
         }
         .settingsButton(
-          .quiet, isEnabled: !model.isBusy,
+          .quiet, isEnabled: !model.isBusy && !model.isForgetting,
           shortcut: searchFocused ? nil : KeyboardShortcut("z", modifiers: .command))
       }
       if customWords.learnMemoryForgetFailed {

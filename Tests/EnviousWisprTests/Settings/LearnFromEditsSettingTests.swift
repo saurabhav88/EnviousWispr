@@ -266,13 +266,17 @@ struct LearnFromEditsRowTests {
     var blockedPairs: [LearnMemory.BlockedPair] = []
     var unblocks: [Receipt<CustomWordsCoordinator.UnblockResult>] = []
     var forgets: [Receipt<Bool>] = []
+    var undos = 0
     func unblock(_ pair: LearnMemory.BlockedPair) -> Receipt<CustomWordsCoordinator.UnblockResult> {
       unblocks.append(Receipt())
       return unblocks[unblocks.count - 1]
     }
     func undoUnblock(_ token: LearnMemory.UnblockToken) -> Receipt<
       CustomWordsCoordinator.UndoUnblockResult
-    > { Receipt() }
+    > {
+      undos += 1
+      return Receipt()
+    }
     func forgetLearnMemory() -> Receipt<Bool> {
       forgets.append(Receipt())
       return forgets[forgets.count - 1]
@@ -300,6 +304,21 @@ struct LearnFromEditsRowTests {
     store.unblocks[1].complete(.removed(token))
     #expect(await waitUntil { !model.isBusy })
     #expect(model.undoToken == nil, "Forget cleared the Undo and the late answer offered none")
+  }
+
+  @Test("while Forget is pending, Remove and Undo are refused")
+  @MainActor func removeAndUndoWaitForForget() async {
+    let store = ScriptedBlockedWords()
+    let model = BlockedWordsModel(store: store)
+    let pair = LearnMemory.BlockedPair(key: "k", heard: "senate", fixed: "CENIT")
+    let entry = LearnMemory.Entry(judgeRefusals: 0, userNos: 2, blocked: true, lastSeen: Date())
+    model.remove(pair, next: nil)
+    store.unblocks[0].complete(.removed(LearnMemory.UnblockToken(key: "k", entry: entry, fileID: UUID())))
+    #expect(await waitUntil { !model.isBusy })
+    model.forgetAll()
+    model.remove(pair, next: nil)
+    model.undo()
+    #expect(store.unblocks.count == 1 && store.undos == 0, "neither was admitted behind Forget")
   }
 }
 
