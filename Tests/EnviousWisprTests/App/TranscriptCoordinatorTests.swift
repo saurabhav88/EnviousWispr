@@ -297,7 +297,10 @@ struct TranscriptCoordinatorTests {
     defer { Self.cleanup(dir) }
     guard let (coordinator, take, delivered, first) = await Self.committedTake(dir, pending: false),
       case .saved(let second) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
-    else { return }
+    else {
+      Issue.record("the take or its second commit did not save")
+      return
+    }
 
     #expect(!coordinator.refreshFinishedTake(first, with: delivered), "the replaced publication")
     #expect(coordinator.refreshFinishedTake(second, with: delivered))
