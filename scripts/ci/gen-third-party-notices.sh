@@ -294,7 +294,7 @@ if [[ "$MODE" == "check" ]]; then
   # (same reason), so the gate names it too; #3482 adds multilingual-e5-small's.
   # #4355 PR C: OpenMDW-1.1 requires its text and the notices of origin with the
   # speaker model, so the gate names the model, NVIDIA's origin and the agreement.
-  for needle in 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
+  for needle in 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
     if ! grep -qF "$needle" "$NOTICES"; then
       echo "error: THIRD-PARTY-NOTICES.txt is missing '$needle' — regenerate it (scripts/ci/gen-third-party-notices.sh > THIRD-PARTY-NOTICES.txt)." >&2
       stale=1
@@ -476,24 +476,18 @@ printf '\n'
 cat "$S1_LICENSE"
 printf '\n'
 
-# #996 phase D: the correction judge's weights are ours (trained by Envious
-# Labs), but its base model is mmBERT-small by JHU CLSP under Apache-2.0, and we
-# SERVE the derived weights from models.enviouswispr.com, so the attribution
-# travels with the notices exactly as S1-mini's does. The Apache-2.0 text is
-# already reproduced above (S1-MINI-LICENSE.txt is the unmodified licence plus
-# the publisher's naming term); it is not repeated.
+# The pinned mmBERT-small model card declares MIT. Its linked JHU-CLSP/mmBERT
+# project supplies the verbatim LICENSE at 3c25f01713dc73a013f0a67c5d4336c42345fd07.
 printf '\n'
 printf -- '--------------------------------------------------------------------------------\n'
 printf 'mmBERT-small by JHU CLSP (base of the correction judge, downloaded at runtime from Envious Labs)\n'
-printf '  License: Apache-2.0\n'
-printf '  Source:  https://huggingface.co/jhu-clsp/mmBERT-small\n'
+printf '  License: MIT (base model weights)\n'
+printf '  Source:  https://huggingface.co/jhu-clsp/mmBERT-small/tree/abc32620dd4f6ab06f5fbe905dc25f310618e09f\n'
 printf -- '--------------------------------------------------------------------------------\n\n'
-printf 'EnviousWispr downloads its correction judge after the speech model. The\n'
-printf 'judge is a small classifier Envious Labs trained on top of mmBERT-small;\n'
-printf 'the file is served from models.enviouswispr.com and is not distributed\n'
-printf 'inside this disk image. mmBERT-small is Copyright the Johns Hopkins\n'
-printf 'Center for Language and Speech Processing, licensed under the Apache\n'
-printf 'License, Version 2.0, reproduced in full in the S1-mini section above.\n'
+printf 'Envious Labs trained its correction judge on the mmBERT-small base weights.\n'
+printf 'EnviousWispr downloads the judge from models.enviouswispr.com. The base\n'
+printf 'weights carry the following license.\n\n'
+cat "${PROJ_ROOT}/Sources/EnviousWispr/Resources/mmbert-small-LICENSE.txt"
 
 # #3482: the Settings search meaning model. Envious Labs fine-tuned it on the Settings search
 # keywords, but its base is multilingual-e5-small (Microsoft; MIT), and its tokenizer vocabulary,
