@@ -1,8 +1,8 @@
 import Foundation
 
 /// #5140: `live_preview.pack_missing` sends at most one row per absence of a kept language per app
-/// run. The language is re-armed when a sheet read sees it present again or a download of it ends,
-/// so a second loss is still seen.
+/// run. The language is re-armed when a sheet read sees it present again or an admitted download
+/// of it ends, so a second loss is still seen.
 /// TelemetryService owns one value. An observation while usage capture is off is not remembered,
 /// so the same language still reports once capture is on (the `SettingsHelpCaptureBudget` shape).
 struct LivePreviewMissingBudget {
