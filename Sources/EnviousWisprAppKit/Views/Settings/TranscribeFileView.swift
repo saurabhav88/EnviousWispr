@@ -239,24 +239,21 @@ struct TranscribeFileView: View {
   private func stepBarRow(compact: Bool) -> some View {
     HStack(spacing: 2) {
       ForEach(FileImportCoordinator.Step.allCases, id: \.self) { step in
+        let canGo = coordinator.canGo(to: step)
+        let chip = stepChip(step, compact: compact, canGo: canGo)
+        let title = SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title
         // Working is never reached by navigation (`canGo(to: .working)` is always false),
         // so it is drawn as a label: a button that can never be pressed is a dead control.
         if step == .working {
-          stepChip(step, compact: compact)
+          chip
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-              SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title)
+            .accessibilityLabel(title)
             .accessibilityAddTraits(.isStaticText)
         } else {
-          Button {
-            coordinator.jump(to: step)
-          } label: {
-            stepChip(step, compact: compact)
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(
-            SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title)
-          .disabled(!coordinator.canGo(to: step))
+          Button { coordinator.jump(to: step) } label: { chip }
+            .buttonStyle(StepButtonStyle())
+            .accessibilityLabel(title)
+            .disabled(!canGo)
         }
       }
     }
@@ -265,20 +262,27 @@ struct TranscribeFileView: View {
     .overlay(alignment: .bottom) { Divider() }
   }
 
-  private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool) -> some View {
+  /// Match a plain button's press feedback without dimming its readable progress text when disabled.
+  private struct StepButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+      configuration.label.opacity(configuration.isPressed ? 0.75 : 1)
+    }
+  }
+
+  private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool, canGo: Bool) -> some View {
     let done = step.rawValue < coordinator.step.rawValue
     let current = step == coordinator.step
     // The design's tab: a numbered ring that FILLS once the step is
     // behind you, and a 2pt underline on the one you are standing in.
-    let tint: Color = current ? .stAccent : (done ? .stTextSecondary : .stTextTertiary)
+    let tint: Color = current ? .stAccent : (canGo ? .stTextPrimary : .stTextSecondary)
     return HStack(spacing: 8) {
       Group {
         if done {
           Image(systemName: "checkmark")
             .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(canGo ? Color.white : Color.stPageBg)
             .frame(width: 19, height: 19)
-            .background(Circle().fill(Color.stAccentSolid))
+            .background(Circle().fill(canGo ? Color.stAccentSolid : Color.stTextSecondary))
         } else {
           Text("\(step.rawValue)")
             .font(.system(size: 11, weight: .bold))
@@ -317,6 +321,7 @@ struct TranscribeFileView: View {
       .background(RoundedRectangle(cornerRadius: radius).fill(Color.stAccentLight))
       .overlay(
         RoundedRectangle(cornerRadius: radius).strokeBorder(Color.stAccent.opacity(0.32)))
+      .accessibilityHidden(true)
   }
 
   private func stepHeading(_ title: String) -> some View {
