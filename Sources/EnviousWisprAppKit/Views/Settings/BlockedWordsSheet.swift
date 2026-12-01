@@ -63,7 +63,7 @@ final class BlockedWordsModel {
   }
 
   /// The window is gone: no answer lands on it any more.
-  func close() { isOpen = false }
+  func markClosed() { isOpen = false }
 
   func remove(_ pair: LearnMemory.BlockedPair, next: LearnMemory.BlockedPair?) {
     guard isOpen, !isBusy, !isForgetting, let store else { return }
@@ -190,7 +190,7 @@ struct BlockedWordsSheet: View {
       customWords.requestLearnMemoryRefresh()
       searchFocused = true
     }
-    .onDisappear { model.close() }
+    .onDisappear { model.markClosed() }
     .onChange(of: model.focusRequest) { _, request in
       switch request?.target {
       case .row(let key): focusedRow = key

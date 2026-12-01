@@ -676,9 +676,6 @@ struct KernelFinalizationWiring {
       guard telemetryState.takeID == waitingTake else { throw CancellationError() }
       // Expired: this take runs without snippet expansion. The next one waits again, or not
       // at all once startup was published.
-      let chain =
-        startup == .ready
-        ? steps.orderedChain : steps.orderedChain.filter { !($0 is SnippetExpansionStep) }
       let start = CFAbsoluteTimeGetCurrent()
       // #145: ITN runs BEFORE polish so it doubles as the raw-fallback floor —
       // polish-rejected/disabled both deliver the post-ITN text.
@@ -686,7 +683,7 @@ struct KernelFinalizationWiring {
         rawText: raw,
         evidence: evidence,
         targetAppName: context.targetApp?.localizedName,
-        steps: chain,
+        steps: steps.orderedChainForLiveTake(expandingSnippets: startup == .ready),
         frozenCorrectorVocabulary: frozenCorrectorVocabulary,
         fixLearnedWords: fixLearnedWords,
         polishSetup: Self.polishSetupProbe(
