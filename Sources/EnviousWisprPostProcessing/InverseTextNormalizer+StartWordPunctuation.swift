@@ -237,12 +237,15 @@ extension InverseTextNormalizer {
     guard !start.isEmpty, LanguageNormalizer.baseCode(language) == "pt",
       text.contains("-") || text.contains("\u{2010}")
     else { return text }
-    let compoundCharacter = #"[\p{L}\p{M}\p{N}\p{Pc}\x{002D}\x{2010}\x{2011}]"#
+    // Admit a standalone spoken phrase, optionally inside quotes/brackets or before sentence
+    // punctuation. A URL, email address or path can contain the exact same hyphenated spelling.
+    let opening = #"[\p{Ps}\p{Pi}"']*"#
+    let closing = #"[\p{Pe}\p{Pf}"'.,;:!?…]*(?=\s|\z)"#
     let forms = alternation(rules.flatMap(\.spokenForms))
     // Choose the longest form that ends on a WORD boundary, then check the compound boundary
     // without backtracking. "ponto finalmente" permits "ponto"; "ponto final-extra" permits neither.
-    let wholeForm = "(?>(?:" + forms + #")\b)(?!"# + compoundCharacter + ")"
-    let pattern = "(?<!" + compoundCharacter + ")(" + literal(start) + #")[-\x{2010}](?="# + wholeForm + ")"
+    let wholeForm = "(?>(?:" + forms + #")\b)"#
+    let pattern = #"(?<!\S)("# + opening + literal(start) + #")[-\x{2010}](?="# + wholeForm + closing + ")"
     return reSub(pattern, text) { match in match.g(1).map { $0 + " " } }
   }
 

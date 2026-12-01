@@ -176,6 +176,9 @@ struct MultilingualSpokenPunctuationTests {
       ("pt", "Escreva", "Escreva-me no meu-escreva-ponto Escreva-ponto final-extra", "Escreva-me no meu-escreva-ponto Escreva-ponto final-extra", 0, false),
       ("pt", "Escreva", "já escreva-vírgula escreva-ponto e vírgula‑extra", "já, escreva-ponto e vírgula‑extra", 1, false),
       ("pt", "Escreva", "um Escreva-abrir aspas oi Escreva-fechar aspas Escreva-ponto. Escreva-ponto.", "um “oi”.", 3, true),
+      ("pt", "Escreva", "Veja https://escreva-ponto.com e x+escreva-ponto@exemplo.pt", "Veja https://escreva-ponto.com e x+escreva-ponto@exemplo.pt", 0, false),
+      ("pt", "Escreva", "/tmp/escreva-ponto.txt Escreva-ponto final.com", "/tmp/escreva-ponto.txt Escreva-ponto final.com", 0, false),
+      ("pt", "Escreva", "Ela diz “Escreva-ponto”.", "Ela diz “.”.", 1, false),
       ("de", "Diktiere", "um Diktiere-Punkt", "um Diktiere-Punkt", 0, false),
       ("pt", "", "um Escreva-ponto", "um Escreva-.", 1, true),
     ])
