@@ -34,7 +34,6 @@ struct EscapeRecoveryPlanRoutingTests {
       escapeRecoveryOutcome: .saved)
 
     #expect(plan.effects.contains(.refreshPendingTranscript))
-    #expect(plan.effects.contains(.presentEscapeRecoveryPill))
     #expect(plan.effects.contains(.reportEscapeRecoveryCompleted(outcome: .saved)))
     #expect(
       !plan.effects.contains(.refreshCompletedTranscript),
@@ -62,7 +61,6 @@ struct EscapeRecoveryPlanRoutingTests {
     #expect(plan.effects.contains(.refreshCompletedTranscript))
     #expect(plan.effects.contains(.reportDictationCompleted))
     #expect(!plan.effects.contains(.refreshPendingTranscript))
-    #expect(!plan.effects.contains(.presentEscapeRecoveryPill))
   }
 
   /// Enumerated over the closed set rather than spot-checked, so a SIXTH
@@ -82,9 +80,6 @@ struct EscapeRecoveryPlanRoutingTests {
         escapeRecoveryOutcome: outcome)
 
       #expect(plan.effects.contains(.reportEscapeRecoveryCompleted(outcome: outcome)))
-      #expect(
-        !plan.effects.contains(.presentEscapeRecoveryPill),
-        "\(outcome.rawValue) has nothing to give back")
       #expect(
         !plan.effects.contains(.refreshPendingTranscript),
         "\(outcome.rawValue) wrote no row")
@@ -116,9 +111,6 @@ struct EscapeRecoveryPlanRoutingTests {
       escapeRecoveryOutcome: .saveFailed)
 
     #expect(plan.effects.contains(.scheduleHistorySaveFailedWarning(reason: "disk full")))
-    #expect(
-      !plan.effects.contains(.presentEscapeRecoveryPill),
-      "control: there is still nothing to offer, so the pill must stay away")
   }
 
   @Test("the other outcomes raise no save-failure warning")
@@ -159,7 +151,6 @@ struct EscapeRecoveryPlanRoutingTests {
       escapeRecoveryOutcome: .abandoned)
 
     #expect(plan.effects.contains(.reportEscapeRecoveryCompleted(outcome: .abandoned)))
-    #expect(!plan.effects.contains(.presentEscapeRecoveryPill))
   }
 
   // MARK: Handler
@@ -246,7 +237,7 @@ struct EscapeRecoveryPlanRoutingTests {
       reportDictationCompleted: { _ in },
       reportPipelineFailed: { _ in },
       scheduleHistorySaveFailedWarning: { _ in },
-      refreshPendingTranscript: { t, _ in r.pendingAppends.append(t); return true },
+      refreshPendingTranscript: { t, _, onLive in r.pendingAppends.append(t); onLive?() },
       presentEscapeRecoveryPill: { r.pillPayloads.append($0) },
       reportEscapeRecoveryCompleted: { outcome, _ in r.outcomes.append(outcome) })
   }

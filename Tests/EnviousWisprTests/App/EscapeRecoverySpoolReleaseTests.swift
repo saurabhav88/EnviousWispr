@@ -75,7 +75,10 @@ struct EscapeRecoverySpoolReleaseTests {
       inputMode: { nil },
       driver: driver,
       presentEscapeRecoveryPill: { _ in spy.offers += 1 },
-      refreshPendingTranscript: { t, _ in spy.pendingAppends.append(t); return spy.pendingLive })
+      refreshPendingTranscript: { t, _, onLive in
+        spy.pendingAppends.append(t)
+        if spy.pendingLive { onLive?() }
+      })
     return PipelineStateChangeHandlerFactory.make(backendLabel: "parakeet", deps: deps)
   }
 

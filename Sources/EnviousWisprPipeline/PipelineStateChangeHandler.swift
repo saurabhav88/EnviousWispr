@@ -2,6 +2,12 @@ import EnviousWisprCore
 import EnviousWisprLLM
 import Foundation
 
+/// #4930: enqueues the pending row's delivery refresh; the closure runs inside the History command
+/// when the row is still live (the Escape offer).
+package typealias PendingTranscriptRefresh = @MainActor (
+  Transcript, FinishedTakePublication?, (@MainActor () -> Void)?
+) -> Void
+
 /// Executes the side-effect plan produced by `PipelineStateChangePlanner`.
 ///
 /// One instance per pipeline (Parakeet / Whisper). The handler holds no
@@ -50,9 +56,9 @@ public final class PipelineStateChangeHandler {
   /// #2087: refresh the just-saved PENDING row (same live publication only) and run the
   /// durable-save spool cleanup. Distinct from the completed refresh because the row is
   /// temporary and separately presented; chunks 9 and 10 own its lifetime and its badge.
-  /// Answers whether the row is still live: the Escape offer is shown only then (#4930).
-  private let refreshPendingTranscript:
-    @MainActor (Transcript, FinishedTakePublication?) -> Bool
+  /// #4930: enqueues the refresh as a History command; the Escape offer (`onLive`) runs inside
+  /// it, only while the row is still live.
+  private let refreshPendingTranscript: PendingTranscriptRefresh
   /// #2087: present the Escape Recovery pill for a durably saved row. Takes the
   /// payload the plan cannot carry, so a pill can never be raised pointing at
   /// nothing. Chunk 8 supplies the implementation and owns the dwell.
@@ -86,9 +92,7 @@ public final class PipelineStateChangeHandler {
     // #2087: no-op defaults, so a call site supplying none of the three behaves
     // exactly as it did. `PipelineStateChangeHandlerFactory` supplies all three.
     // Fails closed: a caller that supplies none never offers a row it cannot show is live.
-    refreshPendingTranscript: @escaping @MainActor (Transcript, FinishedTakePublication?) -> Bool = {
-      _, _ in false
-    },
+    refreshPendingTranscript: @escaping PendingTranscriptRefresh = { _, _, _ in },
     presentEscapeRecoveryPill: @escaping @MainActor (CancelUndoPayload) -> Void = { _ in },
     reportEscapeRecoveryCompleted: @escaping @MainActor (
       EscapeRecoveryTerminalOutcome, Transcript?
@@ -171,7 +175,6 @@ public final class PipelineStateChangeHandler {
       lastPolishNotice?.isTranslationFailure == true
       ? .translationFailed(message: PolishNotice.translationFailureText)
       : nil
-    var pendingRowIsLive = false
     for effect in plan.effects {
       switch effect {
       case .cancelPendingWarning:
@@ -207,21 +210,10 @@ public final class PipelineStateChangeHandler {
         scheduleInterruptionWarning(disclosure, alsoTrimmedLead)
       case .refreshPendingTranscript:
         if let t = currentTranscript {
-          pendingRowIsLive = refreshPendingTranscript(t, historyPublication)
-        }
-      case .presentEscapeRecoveryPill:
-        // #2087: the unwrap is the ONLY thing standing between this marker and a
-        // pill, and it needs no runtime guarantee behind it — a nil payload here
-        // means `escapeRecoveryCompletion` was `.nothingToRestore` or absent, and
-        // `EscapeRecoveryCompletion` cannot express `.saved` without a target in
-        // any build configuration. Silence rather than a placeholder: a pill the
-        // user presses to no effect leaves them unable to tell whether the
-        // feature or their own text is broken.
-        //
-        // #4930 phase 2: and only while the pending row is still live. A row Delete All or a
-        // deletion removed between the commit and now is not offered back.
-        if pendingRowIsLive, let payload = escapeRecoveryCompletion?.payload {
-          presentEscapeRecoveryPill(payload)
+          let payload = escapeRecoveryCompletion?.payload
+          refreshPendingTranscript(t, historyPublication) { [presentEscapeRecoveryPill] in
+            if let payload { presentEscapeRecoveryPill(payload) }
+          }
         }
       case .reportEscapeRecoveryCompleted(let outcome):
         reportEscapeRecoveryCompleted(outcome, currentTranscript)

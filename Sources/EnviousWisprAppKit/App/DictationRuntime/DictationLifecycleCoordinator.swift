@@ -65,6 +65,9 @@ final class DictationLifecycleCoordinator {
   /// capture).
   enum LastCapturingBackend { case parakeet, whisper }
   var lastCapturingBackend: LastCapturingBackend = .parakeet
+  /// #4930: advanced when a new take starts on either engine; a queued Escape offer from an
+  /// earlier take shows only while it still matches.
+  private var escapeOfferGeneration: UInt64 = 0
 
   /// Previous active-state of each pipeline, tracked so we flip
   /// `lastCapturingBackend` only on inactive→active transitions. Without this,
@@ -471,6 +474,7 @@ final class DictationLifecycleCoordinator {
     let nowActive = newState.isActive
     if nowActive && !prevParakeetActive {
       lastCapturingBackend = .parakeet
+      escapeOfferGeneration &+= 1
     }
     prevParakeetActive = nowActive
     // The argument assembly lives in `PipelineStateChangeDispatch` so this path
@@ -547,6 +551,7 @@ final class DictationLifecycleCoordinator {
     let nowActive = newState.isActive
     if nowActive && !prevWhisperActive {
       lastCapturingBackend = .whisper
+      escapeOfferGeneration &+= 1
     }
     prevWhisperActive = nowActive
     PipelineStateChangeDispatch.run(
@@ -719,7 +724,7 @@ final class DictationLifecycleCoordinator {
           self?.schedulePostCompletionWarning(reason: reason)
         },
         refreshTranscript: { [weak self] t, publication in
-          self?.transcriptCoordinator.refreshFinishedTake(publication, with: t)
+          self?.transcriptCoordinator.enqueueFinishedTakeRefresh(publication, with: t)
         },
         onDurableSave: { [weak self] sid in self?.onDurableSave(sid) },
         inputMode: { [weak self] in self?.settings.recordingMode.rawValue },
@@ -756,8 +761,19 @@ final class DictationLifecycleCoordinator {
         // The SAME refresh an ordinary completion uses. A held row differs by carrying an
         // expiry stamp, not by needing a second path, and History's read-time filter is what
         // decides whether it is shown. A coordinator already gone answers not-live: no offer.
-        refreshPendingTranscript: { [weak self] transcript, publication in
-          self?.transcriptCoordinator.refreshFinishedTake(publication, with: transcript) ?? false
+        refreshPendingTranscript: { [weak self] transcript, publication, onLive in
+          guard let self else { return }
+          let generation = self.escapeOfferGeneration
+          let backend: LastCapturingBackend = backendLabel == "whisper" ? .whisper : .parakeet
+          // The offer runs inside the History command, and only while no newer take started,
+          // the same backend still owns the last capture, and nothing is capturing now.
+          self.transcriptCoordinator.enqueueFinishedTakeRefresh(publication, with: transcript) {
+            [weak self] in
+            guard let self, self.escapeOfferGeneration == generation,
+              self.lastCapturingBackend == backend, self.activeCaptureBackend() == nil
+            else { return }
+            onLive?()
+          }
         },
         // `lastTakeID` is the driver's CONCLUDED key — what a failed recovery
         // still has when there is no row to read one from.

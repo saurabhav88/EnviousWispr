@@ -54,16 +54,6 @@ enum PipelineStateSideEffect: Equatable, Sendable {
   /// The handler shows the Escape offer only while this refresh found its row live.
   case refreshPendingTranscript
 
-  /// Present the Escape Recovery pill (chunk 8 owns its dwell).
-  ///
-  /// Emitted only for `.saved`, because the pill is an offer to restore something
-  /// that exists. Whoever produces the completion must therefore not report
-  /// `.saved` until the write has actually landed — #1897 is what happens when a
-  /// recovery path promises a save it did not make. The handler additionally
-  /// unwraps a payload, so this marker alone cannot raise a pill pointing at
-  /// nothing.
-  case presentEscapeRecoveryPill
-
   /// Emit `escape_recovery.completed` with its terminal outcome.
   ///
   /// Carries the outcome because `saved` / `empty` / `transcription_failed` /
@@ -298,7 +288,6 @@ enum PipelineStateChangePlanner {
     if let outcome = escapeRecoveryOutcome {
       if outcome == .saved {
         effects.append(.refreshPendingTranscript)
-        effects.append(.presentEscapeRecoveryPill)
       }
       // A FAILED WRITE has to say so, and it is the only one of the four that
       // does (cloud review). `empty`, `transcriptionFailed` and `abandoned` all

@@ -420,7 +420,7 @@ struct TranscriptCoordinatorTests {
       coordinator.load()
       await coordinator.diskReconcilerForTesting.waitForLoadForTesting()
 
-      #expect(!coordinator.refreshFinishedTake(publication, with: delivered))
+      #expect(await !Self.refreshed(coordinator, publication, delivered))
       #expect(coordinator.visibleTranscripts.first?.text == "edited elsewhere")
       #expect(coordinator.visibleTranscripts.first?.metrics?.pasteLatencyMs == nil)
     }
@@ -440,6 +440,14 @@ struct TranscriptCoordinatorTests {
     #expect(ticket.measured.timing != nil, "a failed command is still measured")
     #expect(coordinator.visibleTranscripts.isEmpty)
     #expect(!FileManager.default.fileExists(atPath: dir.path))
+  }
+
+  /// The delivery refresh as the History command it is, awaited to its answer.
+  private static func refreshed(
+    _ coordinator: TranscriptCoordinator, _ publication: TranscriptCoordinator.FinishedTakePublication?,
+    _ delivered: Transcript
+  ) async -> Bool {
+    await coordinator.enqueueFinishedTakeRefresh(publication, with: delivered).result()
   }
 
   /// One committed take (`pending`: Escape namespace) and the copy delivery hands back.
@@ -480,11 +488,11 @@ struct TranscriptCoordinatorTests {
       return
     }
 
-    #expect(!coordinator.refreshFinishedTake(first, with: delivered), "the replaced publication")
-    #expect(coordinator.refreshFinishedTake(second, with: delivered))
+    #expect(await !Self.refreshed(coordinator, first, delivered), "the replaced publication")
+    #expect(await Self.refreshed(coordinator, second, delivered))
     let row = coordinator.visibleTranscripts.first
     #expect(row?.metrics?.pasteLatencyMs == 42 && row?.text == "delivered")
-    #expect(!coordinator.refreshFinishedTake(second, with: delivered), "consumed by completion")
+    #expect(await !Self.refreshed(coordinator, second, delivered), "consumed by completion")
 
     guard case .saved(let third) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
     else {
@@ -492,20 +500,8 @@ struct TranscriptCoordinatorTests {
       return
     }
     await coordinator.delete(take)
-    #expect(!coordinator.refreshFinishedTake(third, with: delivered), "refreshed a deleted row")
+    #expect(await !Self.refreshed(coordinator, third, delivered), "refreshed a deleted row")
     #expect(coordinator.visibleTranscripts.isEmpty, "a late refresh revived a deleted row")
-  }
-
-  @Test("a row command voids the take's publication on entry, before its disk work lands")
-  func rowCommandVoidsPublicationAtEntry() async throws {
-    let dir = Self.makeTempDir()
-    defer { Self.cleanup(dir) }
-    guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: false)
-    else { return }
-    let removing = Task { try await coordinator.removeRow(id: take.id) }
-    await Task.yield()  // runs the command to its first suspension, the gap under test
-    #expect(!coordinator.refreshFinishedTake(publication, with: delivered))
-    try await removing.value
   }
 
   #if DEBUG
@@ -522,7 +518,43 @@ struct TranscriptCoordinatorTests {
       defer { try? FileManager.default.removeItem(at: lock) }
       await coordinator.deleteAll()
 
-      #expect(coordinator.refreshFinishedTake(publication, with: delivered), "the refusal voided it")
+      #expect(await Self.refreshed(coordinator, publication, delivered), "the refusal voided it")
+    }
+
+    /// A refresh enqueued behind an earlier row command runs after it. `command` is admitted first.
+    private static func refreshBehind(
+      _ command: @escaping @MainActor (TranscriptCoordinator, UUID) async throws -> Void
+    ) async throws -> Bool? {
+      let dir = makeTempDir()
+      defer { cleanup(dir) }
+      guard let (coordinator, take, delivered, publication) = await committedTake(dir, pending: false)
+      else { return nil }
+      let executor = coordinator.transactionExecutorForTesting
+      let (held, release) = AsyncStream.makeStream(of: Void.self)
+      defer { release.finish(); executor.didAdmitForTesting = nil }
+      _ = executor.enqueue { for await _ in held {}; return true }
+      let admitted = BoundedWait.Signal()
+      executor.didAdmitForTesting = { _ in admitted.fire() }
+      let running = Task { try await command(coordinator, take.id) }
+      try await BoundedWait.until(admitted)
+      let refresh = coordinator.enqueueFinishedTakeRefresh(publication, with: delivered)
+      release.finish()
+      try await running.value
+      return await refresh.result()
+    }
+
+    @Test("a refresh queued behind a removal finds the row gone")
+    func refreshRunsAfterEarlierRemoval() async throws {
+      let live = try await Self.refreshBehind { coordinator, id in try await coordinator.removeRow(id: id) }
+      #expect(live == false)
+    }
+
+    @Test("control: a refresh queued behind a no-op row command still refreshes")
+    func refreshRunsAfterNoOpCommand() async throws {
+      let live = try await Self.refreshBehind { coordinator, id in
+        _ = try await coordinator.setHistoryPreferredVersion(nil, for: id)
+      }
+      #expect(live == true)
     }
 
     @Test("a refresh survives a History read that captured the row before its metrics existed")
@@ -532,12 +564,14 @@ struct TranscriptCoordinatorTests {
         defer { Self.cleanup(dir) }
         guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: pending)
         else { return }
+        var receipt: SerialCommandDrain.Receipt<Bool>?
         coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = { _ in
           coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = nil
-          #expect(coordinator.refreshFinishedTake(publication, with: delivered))
+          receipt = coordinator.enqueueFinishedTakeRefresh(publication, with: delivered)
         }
         coordinator.load()
         await coordinator.diskReconcilerForTesting.waitForLoadForTesting()
+        #expect(await receipt?.result() == true)
 
         let row = coordinator.rawTranscriptsForTesting.first { $0.id == take.id }
         #expect(row?.metrics?.pasteLatencyMs == 42, "pending=\(pending): the read wiped the metrics")
@@ -550,16 +584,17 @@ struct TranscriptCoordinatorTests {
       defer { Self.cleanup(dir) }
       guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: false, audio: true)
       else { return }
-      var inGap: (listed: Bool, refreshed: Bool)?
+      var inGap: (listed: Bool, refresh: SerialCommandDrain.Receipt<Bool>)?
       coordinator.recordings?.allRemovalWillRunForTesting = {
         inGap = (
           coordinator.visibleTranscripts.contains { $0.id == take.id },
-          coordinator.refreshFinishedTake(publication, with: delivered))
+          coordinator.enqueueFinishedTakeRefresh(publication, with: delivered))
       }
 
       await coordinator.deleteAll()
 
-      #expect(inGap?.listed == true && inGap?.refreshed == false, "\(String(describing: inGap))")
+      #expect(inGap?.listed == true, "the old list was still shown in the gap")
+      #expect(await inGap?.refresh.result() == false, "a late refresh touched the row")
       #expect(coordinator.visibleTranscripts.isEmpty)
     }
   #endif

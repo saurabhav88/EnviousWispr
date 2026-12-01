@@ -454,7 +454,7 @@ struct EscapeRecoveryPillTests {
       inputMode: { nil },
       driver: driver,
       presentEscapeRecoveryPill: { box.payloads.append($0) },
-      refreshPendingTranscript: { _, _ in true })
+      refreshPendingTranscript: { _, _, onLive in onLive?() })
     return PipelineStateChangeHandlerFactory.make(backendLabel: "parakeet", deps: deps)
   }
 }

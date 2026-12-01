@@ -796,7 +796,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   func saveAndShow(
     _ transcript: Transcript, timingSidecar: TranscriptTimingSidecar? = nil
   ) async throws {
-    voidPublication(transcript.id)
     // #3972 C4a: refused at admission, so ordinary writes admitted before a durable one stay
     // valid while later ones are refused until it lands.
     guard !transactionExecutor.isDurableWriteInFlight(transcript.id) else {
@@ -1307,10 +1306,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// by this late callback. Answers whether the publication was live (the Escape offer is shown
   /// only then). A synchronous main-actor turn, so it cannot interleave with a History command's
   /// publication.
-  @discardableResult
-  func refreshFinishedTake(_ publication: FinishedTakePublication?, with delivered: Transcript)
-    -> Bool
-  {
+  private func applyFinishedTakeRefresh(
+    _ publication: FinishedTakePublication?, with delivered: Transcript
+  ) -> Bool {
     guard let publication, publication.rowID == delivered.id, isLive(publication),
       let index = transcripts.firstIndex(where: { $0.id == publication.rowID })
     else { return false }
@@ -1323,17 +1321,32 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     return true
   }
 
-  /// #4930 phase 2: every command that can change, move, promote, remove or replace a row calls
-  /// this synchronously at its entry, before its first suspension or worker hop, so no delivery
-  /// refresh lands in the gap between its disk change and its main-actor continuation.
-  private func voidPublication(_ id: UUID) { finishedTakePublications[id] = nil }
+  /// #4930 phase 2: the delivery refresh as a History command, enqueued synchronously, so every
+  /// earlier and later row command is ordered against it. `onLive` (the Escape offer) runs INSIDE
+  /// the command when the publication was live, so no later command can delete or promote the
+  /// row before the offer is shown. The receipt answers whether the publication was live.
+  @discardableResult
+  func enqueueFinishedTakeRefresh(
+    _ publication: FinishedTakePublication?, with delivered: Transcript,
+    onLive: (@MainActor () -> Void)? = nil
+  ) -> SerialCommandDrain.Receipt<Bool> {
+    transactionExecutor.enqueue { [self] in
+      let live = applyFinishedTakeRefresh(publication, with: delivered)
+      if live { onLive?() }
+      return live
+    }
+  }
 
   /// A take that ended without consuming its publication (no completion, abandoned) can no
   /// longer use it.
   func retireFinishedTake(_ publication: FinishedTakePublication?) {
-    guard let publication, finishedTakePublications[publication.rowID] == publication.token
-    else { return }
-    finishedTakePublications[publication.rowID] = nil
+    guard let publication else { return }
+    // Queued, so the clear cannot run ahead of the take's own refresh.
+    _ = transactionExecutor.enqueue { [self] in
+      if finishedTakePublications[publication.rowID] == publication.token {
+        finishedTakePublications[publication.rowID] = nil
+      }
+    }
   }
 
   /// Re-reads, validates, and atomically replaces a permanent row under the shared
@@ -1516,7 +1529,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// this actor, and the list is what the user is looking at.
   @discardableResult
   func updateExistingRow(_ transcript: Transcript) async throws -> Bool {
-    voidPublication(transcript.id)
     guard !transactionExecutor.isDurableWriteInFlight(transcript.id) else {
       throw RowWriteInFlight()
     }
@@ -1552,7 +1564,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
 
   /// Keep new in History. Compare the displayed version in the same queue that commits it.
   func keepHistoryPolish(_ candidate: HistoryPolishCandidate) async throws -> Bool {
-    voidPublication(candidate.base.id)
     let id = candidate.base.id
     guard !transactionExecutor.isDurableWriteInFlight(id) else { throw RowWriteInFlight() }
     try Task.checkCancellation()
@@ -1587,7 +1598,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     id: UUID, analysis: TranscriptSpeakerAnalysis, turns: [Turn]?,
     explicitRename: (speakerId: String, name: String)? = nil
   ) async throws -> Bool {
-    voidPublication(id)
     guard !transactionExecutor.isDurableWriteInFlight(id) else { throw RowWriteInFlight() }
     try Task.checkCancellation()
     let rename = explicitRename.map { RenamePair(speakerId: $0.speakerId, name: $0.name) }
@@ -1781,7 +1791,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   func renameSpeaker(id transcriptID: UUID, speakerId: String, name: String, isMeeting: Bool)
     async -> RenameFailure?
   {
-    voidPublication(transcriptID)
     let emitRenameTelemetry: (TelemetryService.FileImportRenameOutcome) -> Void =
       isMeeting ? { _ in } : self.emitRenameTelemetry
     // #3972 C4a: refused at admission while a durable meeting write to this row is queued.
@@ -1937,7 +1946,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   func setHistoryPreferredVersion(
     _ version: Transcript.PreferredVersion?, for rowID: UUID
   ) async throws -> HistoryPreferenceChange? {
-    voidPublication(rowID)
     guard !transactionExecutor.isDurableWriteInFlight(rowID) else { throw RowWriteInFlight() }
     try Task.checkCancellation()
     return try await transactionExecutor.admit { [self] in
@@ -1965,7 +1973,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// Puts back what `change` replaced, only while the row still holds `change.after`: a later
   /// different choice is never overwritten. False when nothing was put back.
   func undoHistoryPreference(_ change: HistoryPreferenceChange) async throws -> Bool {
-    voidPublication(change.rowID)
     guard !transactionExecutor.isDurableWriteInFlight(change.rowID) else {
       throw RowWriteInFlight()
     }
@@ -2038,7 +2045,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
 
   /// The removal command with its announcement, returning its outcome instead of reporting it.
   private func removeRowReporting(_ id: UUID) async -> HistoryDeleteOutcome {
-    voidPublication(id)
     guard !Task.isCancelled else { return .failed }
     return await transactionExecutor.admit { [self] in
       await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
@@ -2058,7 +2064,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// Delete recordings only for one row: a dictation's recording goes and its text stays. An
   /// import has no recording to delete; a dictation without one is already absent.
   private func deleteRecordingReporting(_ rowID: UUID) async -> HistoryDeleteOutcome {
-    voidPublication(rowID)
     guard let recordings else { return .skipped }
     guard !Task.isCancelled else { return .failed }
     return await transactionExecutor.admit { [self] in
@@ -2345,7 +2350,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// gone or is not an import, or the save fails. No telemetry: titles stay on the Mac.
   @discardableResult
   func renameTitle(id: UUID, title: String) async -> Bool {
-    voidPublication(id)
     guard !transactionExecutor.isDurableWriteInFlight(id), !Task.isCancelled else { return false }
     return await transactionExecutor.admit { [self] () async -> Bool in
       do {
@@ -2384,7 +2388,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// One removal command with its announcement. A row already absent from History and from
   /// both folders is a no-op: nothing is published and nothing is announced.
   private func removeRowAnnouncing(_ id: UUID) async {
-    voidPublication(id)
     guard !Task.isCancelled else { return }
     // #4075 S1: the announcement and the failure are handled inside the command, before the
     // next command prepares, so a queued re-insertion cannot run ahead of them.
@@ -2598,7 +2601,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// replaced rather than mutated because `Transcript` is immutable. Idempotent:
   /// a second Keep finds no pending file and changes nothing.
   func keep(_ transcript: Transcript) async {
-    voidPublication(transcript.id)
     guard transcript.escapeRecoveredAt != nil, !Task.isCancelled else { return }
     // #4075 S1: the press time, for the kept event's age; eligibility is judged when the
     // command runs.
@@ -2705,7 +2707,6 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// there.
   /// Removes a row without announcing it (EnviousMeet's own removals). One queued command.
   func removeRow(id: UUID) async throws {
-    voidPublication(id)
     try Task.checkCancellation()
     _ = try await transactionExecutor.admit { [self] in
       await transactionExecutor.capture {

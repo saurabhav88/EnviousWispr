@@ -43,9 +43,8 @@ enum PipelineStateChangeHandlerFactory {
     /// #2087 / #4930 phase 2: refresh the held row's delivery metrics. The row is already on
     /// disk AND in History's list by the time this runs (the kernel's History commit wrote it to
     /// the pending namespace and published it), so this inserts nothing. Answers whether the
-    /// pending row is still live; the Escape offer is shown only then.
-    var refreshPendingTranscript:
-      @MainActor (Transcript, FinishedTakePublication?) -> Bool = { _, _ in false }
+    /// pending row is still live; the Escape offer (`onLive`) runs inside that command.
+    var refreshPendingTranscript: PendingTranscriptRefresh = { _, _, _ in }
     /// #2087: the completion half of the funnel. Takes the terminal outcome AND
     /// the row it describes, and reads every number from that row rather than
     /// from the driver — the driver holds whatever take is current at emission
@@ -115,17 +114,16 @@ enum PipelineStateChangeHandlerFactory {
       // either defaulted here is the shape of bug this feature cannot have: a
       // held row nobody can see, or a funnel missing the event that says it
       // worked.
-      refreshPendingTranscript: { transcript, publication in
-        let live = deps.refreshPendingTranscript(transcript, publication)
+      refreshPendingTranscript: { transcript, publication, onLive in
+        deps.refreshPendingTranscript(transcript, publication, onLive)
         // #2087: the pending row is durable by the time this effect is emitted
         // — the planner only emits it for `.saved`, and `.saved` now requires a
         // successful write — so this take's spool and its Escape marker have
         // nothing left to protect. The ordinary refresh above deletes them via
         // the same call; a held row that skipped it would keep the ENCRYPTED
         // AUDIO alive until some later launch, which is the one thing the
-        // setting's own copy promises does not happen. Independent of `live`.
+        // setting's own copy promises does not happen. Independent of the refresh.
         if let sid = transcript.recoverySessionID { deps.onDurableSave(sid) }
-        return live
       },
       presentEscapeRecoveryPill: { payload in deps.presentEscapeRecoveryPill(payload) },
       reportEscapeRecoveryCompleted: { outcome, transcript in
