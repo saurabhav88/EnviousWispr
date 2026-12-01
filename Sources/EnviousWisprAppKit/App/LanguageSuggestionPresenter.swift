@@ -150,7 +150,12 @@ final class LanguageSuggestionPresenter {
   ///
   /// The buffered trigger is consumed regardless of outcome (a stale trigger
   /// should not roll over into the next dictation).
-  func surfaceBufferedChipIfPossible(currentLanguageMode: LanguageMode) {
+  /// `slotReservedForEscapeOffer` (#4930 phase 2): an Escape Recovery offer will take the slot
+  /// from its queued History refresh, after this call. The chip is refused exactly as a busy slot
+  /// refuses it (the previous-language reset still persists), without being attempted.
+  func surfaceBufferedChipIfPossible(
+    currentLanguageMode: LanguageMode, slotReservedForEscapeOffer: Bool = false
+  ) {
     guard let trigger = bufferedTrigger else { return }
     bufferedTrigger = nil
     guard let rawLang = trigger.lang else { return }
@@ -228,6 +233,10 @@ final class LanguageSuggestionPresenter {
     // rather than left as an unwritten ordering assumption — without it a chip
     // admitted before the first render would be uncancellable by every path
     // below, all of which key on `currentChip` or `currentReceipt`.
+    if slotReservedForEscapeOffer {
+      if prevLangChanged { persistState() }
+      return
+    }
     overlay.present(
       .languageChip(
         payload: payload,

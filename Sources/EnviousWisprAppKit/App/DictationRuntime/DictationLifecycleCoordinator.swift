@@ -500,7 +500,8 @@ final class DictationLifecycleCoordinator {
     lastRecordingResult.polishError = kernelDriver.lastPolishError
     dispatchChipLifecycle(
       newState: newState, lastPolishError: kernelDriver.lastPolishError,
-      escapeOfferMayFollow: kernelDriver.currentTranscript?.escapeRecoveredAt != nil)
+      escapeOfferMayFollow: kernelDriver.lastHistorySaved
+        && kernelDriver.currentTranscript?.escapeRecoveredAt != nil)
   }
 
   /// PR-5 Rung 5 (#827): Whisper recordings now flow through a second
@@ -574,7 +575,8 @@ final class DictationLifecycleCoordinator {
     dispatchChipLifecycle(
       newState: newState,
       lastPolishError: whisperKernelDriver.lastPolishError,
-      escapeOfferMayFollow: whisperKernelDriver.currentTranscript?.escapeRecoveredAt != nil
+      escapeOfferMayFollow: whisperKernelDriver.lastHistorySaved
+        && whisperKernelDriver.currentTranscript?.escapeRecoveredAt != nil
     )
   }
 
@@ -588,12 +590,13 @@ final class DictationLifecycleCoordinator {
     case .recording:
       languageSuggestionPresenter?.clearBuffer()
     case .complete:
-      // #4930 phase 2: an Escape Recovery row's offer is presented from its queued History
-      // refresh, after this dispatch. It used to take the slot first and the chip was refused;
-      // drop the buffered chip so it does not flash and count as shown ahead of the offer.
-      if lastPolishError == nil, !escapeOfferMayFollow {
+      // #4930 phase 2: a saved Escape Recovery row's offer is presented from its queued History
+      // refresh, after this dispatch. It used to take the slot first and refuse the chip; keep
+      // that refusal so the chip neither flashes nor counts as shown ahead of the offer.
+      if lastPolishError == nil {
         languageSuggestionPresenter?.surfaceBufferedChipIfPossible(
-          currentLanguageMode: settings.languageMode)
+          currentLanguageMode: settings.languageMode,
+          slotReservedForEscapeOffer: escapeOfferMayFollow)
       } else {
         languageSuggestionPresenter?.clearBuffer()
       }
