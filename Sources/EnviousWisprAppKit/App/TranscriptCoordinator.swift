@@ -1229,7 +1229,20 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       let index = transcripts.firstIndex(where: { $0.id == publication.rowID })
     else { return false }
     transcripts[index].metrics = delivered.metrics
+    // The old completion append advanced the reconciler here: a History read that captured the
+    // row before these metrics existed must not overwrite them when it applies.
+    diskReconciler.noteWritten(publication.rowID)
+    // Completion consumed the publication: the map holds in-flight takes only.
+    finishedTakePublications[publication.rowID] = nil
     return true
+  }
+
+  /// A take that ended without consuming its publication (no completion, abandoned) can no
+  /// longer use it.
+  func retireFinishedTake(_ publication: FinishedTakePublication?) {
+    guard let publication, finishedTakePublications[publication.rowID] == publication.token
+    else { return }
+    finishedTakePublications[publication.rowID] = nil
   }
 
   /// Re-reads, validates, and atomically replaces a permanent row under the shared
@@ -2690,12 +2703,13 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     for row in allRows where row.isImported { onImportedContentWillChange?(row.id) }
     replacementTickets.withLock { $0.removeAll() }
     await releaseAllPendingTimingJournalLocks()
-    // Before the files go, with no suspension between: every finished take's publication is
-    // void, so a delivery refresh landing in the gap while the recordings are removed and the
-    // old list is still visible touches nothing.
-    finishedTakePublications.removeAll()
     do {
       try transactionExecutor.deleteAll()
+      // Only once the delete is confirmed (a refusal, e.g. lock contention, moved no file and
+      // leaves every row live), with no suspension since it returned: every publication is
+      // void, so a delivery refresh landing while the recordings are removed and the old list
+      // is still visible touches nothing.
+      finishedTakePublications.removeAll()
       // #3147: every recording goes with the rows. A failure is reported as a failed Delete All
       // after the text is gone; launch reconciliation removes what is left.
       do {

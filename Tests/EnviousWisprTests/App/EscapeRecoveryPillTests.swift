@@ -453,7 +453,8 @@ struct EscapeRecoveryPillTests {
       onDurableSave: { _ in },
       inputMode: { nil },
       driver: driver,
-      presentEscapeRecoveryPill: { box.payloads.append($0) })
+      presentEscapeRecoveryPill: { box.payloads.append($0) },
+      refreshPendingTranscript: { _, _ in true })
     return PipelineStateChangeHandlerFactory.make(backendLabel: "parakeet", deps: deps)
   }
 }

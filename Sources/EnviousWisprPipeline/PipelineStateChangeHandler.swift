@@ -71,7 +71,7 @@ public final class PipelineStateChangeHandler {
   /// remote clipboard fallback pill when eligible. Returns `true` if the card took the slot.
   private let presentRemoteDesktopDiscovery: @MainActor (String) -> Bool
 
-  public init(
+  package init(
     showOverlay: @escaping ShowOverlay,
     cancelPendingWarning: @escaping @MainActor () -> Void,
     schedulePolishFailedWarning: @escaping @MainActor (RecordingWarningReason) -> Void,
@@ -85,8 +85,9 @@ public final class PipelineStateChangeHandler {
     ) -> Void = { _, _ in },
     // #2087: no-op defaults, so a call site supplying none of the three behaves
     // exactly as it did. `PipelineStateChangeHandlerFactory` supplies all three.
+    // Fails closed: a caller that supplies none never offers a row it cannot show is live.
     refreshPendingTranscript: @escaping @MainActor (Transcript, FinishedTakePublication?) -> Bool = {
-      _, _ in true
+      _, _ in false
     },
     presentEscapeRecoveryPill: @escaping @MainActor (CancelUndoPayload) -> Void = { _ in },
     reportEscapeRecoveryCompleted: @escaping @MainActor (
@@ -119,7 +120,7 @@ public final class PipelineStateChangeHandler {
   /// #3438: answers whether the executed plan scheduled a data-loss disclosure, so the AI
   /// polish setup card does not spend its one showing on a moment that disclosure replaces.
   @discardableResult
-  public func handle(
+  package func handle(
     to newState: any PipelineStateProtocol,
     pipelineOverlayIntent: OverlayIntent,
     lastPolishNotice: PolishNotice?,

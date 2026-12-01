@@ -270,9 +270,11 @@ struct TranscriptCoordinatorTests {
     defer { Self.cleanup(dir) }
     let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
     let take = Self.makeTranscript(text: "delivered")
-    var delivered = take
-    delivered.metrics = ExecutionMetrics(targetApp: "com.apple.TextEdit")
-    delivered.metrics?.pasteLatencyMs = 42
+    var metrics = ExecutionMetrics(targetApp: "com.apple.TextEdit")
+    metrics.pasteLatencyMs = 42
+    let delivered = Transcript(
+      id: take.id, text: "a whole-row replacement would show this", backendType: .parakeet,
+      metrics: metrics)
     guard case .saved(let first) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result(),
       case .saved(let second) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
     else {
@@ -284,13 +286,61 @@ struct TranscriptCoordinatorTests {
     #expect(coordinator.refreshFinishedTake(second, with: delivered))
     #expect(coordinator.visibleTranscripts.first?.metrics?.pasteLatencyMs == 42)
     #expect(coordinator.visibleTranscripts.first?.text == "delivered")
+    #expect(!coordinator.refreshFinishedTake(second, with: delivered), "consumed by completion")
 
     await coordinator.delete(take)
-    #expect(!coordinator.refreshFinishedTake(second, with: delivered))
     #expect(coordinator.visibleTranscripts.isEmpty, "a late refresh revived a deleted row")
   }
 
   #if DEBUG
+    @Test("a refused Delete All keeps the take's publication, so a pending refresh still answers live")
+    func finishedTakeSurvivesRefusedDeleteAll() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let rows = dir.appendingPathComponent("rows")
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: rows))
+      let take = Transcript(
+        text: "kept after cancel", backendType: .parakeet, escapeRecoveredAt: Date(),
+        escapeRecoveryTakeID: "take-1")
+      guard case .savedPending(let publication) = await coordinator.enqueueFinishedTakeCommit(take, pending: true).result()
+      else {
+        Issue.record("the pending commit did not save")
+        return
+      }
+      // A folder at the Delete All lock path makes the lock unavailable: it throws before any file moves.
+      let lock = TranscriptStore.sharedRootLockURL(besides: rows)
+      try? FileManager.default.removeItem(at: lock)
+      try FileManager.default.createDirectory(at: lock, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: lock) }
+      await coordinator.deleteAll()
+
+      #expect(coordinator.refreshFinishedTake(publication, with: take), "the refused Delete All voided it")
+    }
+
+    @Test("a refresh survives a History read that captured the row before its metrics existed")
+    func finishedTakeRefreshSurvivesOverlappingRead() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let take = Self.makeTranscript(text: "delivered")
+      var metrics = ExecutionMetrics(targetApp: "com.apple.TextEdit")
+      metrics.pasteLatencyMs = 42
+      let delivered = Transcript(id: take.id, text: "delivered", backendType: .parakeet, metrics: metrics)
+      guard case .saved(let publication) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
+      else {
+        Issue.record("the commit did not save")
+        return
+      }
+      coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = { _ in
+        coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = nil
+        #expect(coordinator.refreshFinishedTake(publication, with: delivered))
+      }
+      coordinator.load()
+      await coordinator.diskReconcilerForTesting.waitForLoadForTesting()
+
+      #expect(coordinator.visibleTranscripts.first?.metrics?.pasteLatencyMs == 42, "the read wiped the metrics")
+    }
+
     @Test("Delete All's gap, files gone and the old list still shown, lets no late refresh touch the row")
     func finishedTakeRefreshInDeleteAllGap() async throws {
       let dir = Self.makeTempDir()

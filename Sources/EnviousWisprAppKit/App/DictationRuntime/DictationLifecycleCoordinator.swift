@@ -476,6 +476,7 @@ final class DictationLifecycleCoordinator {
     // The argument assembly lives in `PipelineStateChangeDispatch` so this path
     // and the Whisper one below cannot drift apart (#2087).
     PipelineStateChangeDispatch.run(parakeetStateHandler, driver: kernelDriver, to: newState)
+    if !newState.isActive { transcriptCoordinator.retireFinishedTake(kernelDriver.lastHistoryPublication) }
     // #4841: AFTER the dispatch, which draws the recording pill for this state; the tracker
     // binds to that pill.
     updateSilentMicTracker(newState, driver: kernelDriver)
@@ -550,6 +551,9 @@ final class DictationLifecycleCoordinator {
     prevWhisperActive = nowActive
     PipelineStateChangeDispatch.run(
       whisperStateHandler, driver: whisperKernelDriver, to: newState)
+    if !newState.isActive {
+      transcriptCoordinator.retireFinishedTake(whisperKernelDriver.lastHistoryPublication)
+    }
     // #4841: after the dispatch, as in the Parakeet handler.
     updateSilentMicTracker(newState, driver: whisperKernelDriver)
     // #1707 Phase 3 (GitHub cloud review, PR #1732 round 6) — see the Parakeet

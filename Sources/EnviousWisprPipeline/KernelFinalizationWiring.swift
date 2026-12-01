@@ -21,12 +21,12 @@ import os
 
 /// #4930 phase 2: the publication a finished dictation's History commit made. A later delivery
 /// refresh of that row is valid only while its token is still the live one for the row.
-public struct FinishedTakePublication: Equatable, Sendable {
-  public let rowID: UUID
-  public let pending: Bool
-  public let token: UInt64
+package struct FinishedTakePublication: Equatable, Sendable {
+  package let rowID: UUID
+  package let pending: Bool
+  package let token: UInt64
 
-  public init(rowID: UUID, pending: Bool, token: UInt64) {
+  package init(rowID: UUID, pending: Bool, token: UInt64) {
     self.rowID = rowID
     self.pending = pending
     self.token = token

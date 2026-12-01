@@ -45,7 +45,7 @@ enum PipelineStateChangeHandlerFactory {
     /// the pending namespace and published it), so this inserts nothing. Answers whether the
     /// pending row is still live; the Escape offer is shown only then.
     var refreshPendingTranscript:
-      @MainActor (Transcript, FinishedTakePublication?) -> Bool = { _, _ in true }
+      @MainActor (Transcript, FinishedTakePublication?) -> Bool = { _, _ in false }
     /// #2087: the completion half of the funnel. Takes the terminal outcome AND
     /// the row it describes, and reads every number from that row rather than
     /// from the driver — the driver holds whatever take is current at emission
