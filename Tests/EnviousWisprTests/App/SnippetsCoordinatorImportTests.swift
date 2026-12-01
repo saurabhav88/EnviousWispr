@@ -282,13 +282,32 @@ struct SnippetsCoordinatorImportTests {
     #expect(View.fieldUpdate(published: "old", focused: false, submissionPending: false, edited: true) == "old")
   }
 
-  @Test("An untouched keyword field takes the published keyword while focused, and leaving it submits nothing")
-  func untouchedFocusedFieldFollowsPublicationAndSubmitsNothing() {
-    // Focused while startup was pending, then startup publishes the saved keyword.
-    #expect(SnippetsView.fieldUpdate(published: "saved", focused: true, submissionPending: false, edited: false) == "saved")
-    #expect(SnippetsView.submitsOnFocusLoss(field: "", setByApp: "") == false)
-    #expect(SnippetsView.submitsOnFocusLoss(field: "saved", setByApp: "saved") == false)
-    #expect(SnippetsView.submitsOnFocusLoss(field: "typed", setByApp: "saved"))
+  /// The keyword field's decision table (published K, newest pending P, will-be-saved V = P ?? K):
+  /// blur submits iff field != V; a published value fills the field unless a submission is
+  /// pending or it is focused and edited; the newest receipt shows K only if the field is still
+  /// what was submitted.
+  @Test("Keyword field decisions: blur, publication and receipt, including reverting a pending edit")
+  func keywordFieldDecisionTable() {
+    typealias V = SnippetsView
+    // Blur (field, will-be-saved): untouched, edited, pending equal, REVERTED over a pending, other.
+    #expect(V.submitsOnFocusLoss(field: "k", willBeSaved: "k") == false)
+    #expect(V.submitsOnFocusLoss(field: "x", willBeSaved: "k"))
+    #expect(V.submitsOnFocusLoss(field: "alpha", willBeSaved: "alpha") == false)
+    #expect(V.submitsOnFocusLoss(field: "k", willBeSaved: "alpha"), "the revert case submits")
+    #expect(V.submitsOnFocusLoss(field: "x", willBeSaved: "alpha"))
+    // Publication (focused, pending, edited): everything except pending and focused-edited fills.
+    for (focused, pending, edited, fills) in [
+      (false, false, false, true), (false, false, true, true), (true, false, false, true),
+      (true, false, true, false), (false, true, false, false), (true, true, true, false),
+    ] {
+      let shown = V.fieldUpdate(
+        published: "p", focused: focused, submissionPending: pending, edited: edited)
+      #expect((shown == "p") == fills, "focused \(focused) pending \(pending) edited \(edited)")
+    }
+    // Receipt (field, newest): only the newest receipt over an unchanged field shows the saved value.
+    #expect(V.fieldAfterReceipt(field: "a", submitted: "a", isNewest: true, published: "p") == "p")
+    #expect(V.fieldAfterReceipt(field: "k", submitted: "a", isNewest: true, published: "p") == nil)
+    #expect(V.fieldAfterReceipt(field: "a", submitted: "a", isNewest: false, published: "p") == nil)
   }
 
   @Test("Import Review compares only against a verified list; unreadable fails with the existing sentence")

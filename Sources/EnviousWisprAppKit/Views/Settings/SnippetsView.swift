@@ -165,7 +165,9 @@ struct SnippetsView: View {
       .onChange(of: keywordFocused) { _, focused in
         // Leaving an untouched field submits nothing: it may still hold a value from before
         // startup published the saved keyword.
-        if !focused, Self.submitsOnFocusLoss(field: keywordField, setByApp: keywordSetByApp) {
+        if !focused,
+          Self.submitsOnFocusLoss(field: keywordField, willBeSaved: coordinator.effectiveKeyword)
+        {
           commitKeyword()
         }
       }
@@ -220,8 +222,22 @@ struct SnippetsView: View {
     (submissionPending || (focused && edited)) ? nil : published
   }
 
-  /// Focus loss submits only a field the person changed.
-  static func submitsOnFocusLoss(field: String, setByApp: String) -> Bool { field != setByApp }
+  /// Focus loss submits whenever the field differs from the value that will end up saved: the
+  /// newest pending submission when there is one, otherwise the published keyword. So typing
+  /// the previous keyword back over a pending edit submits it, and an untouched field (which
+  /// `fieldUpdate` keeps equal to the published keyword) submits nothing.
+  static func submitsOnFocusLoss(field: String, willBeSaved: String) -> Bool {
+    field != willBeSaved
+  }
+
+  /// What the NEWEST submission's receipt does to the field: show the saved keyword, unless the
+  /// person typed again since submitting (that text is theirs and blur will submit it) or a
+  /// newer submission owns the field.
+  static func fieldAfterReceipt(
+    field: String, submitted: String, isNewest: Bool, published: String
+  ) -> String? {
+    (isNewest && field == submitted) ? published : nil
+  }
 
   private func setKeywordField(_ text: String) {
     keywordField = text
@@ -237,14 +253,17 @@ struct SnippetsView: View {
     keywordAction = action
     Task {
       _ = await receipt.result()
-      // A newer submission owns the field, and text typed since is not overwritten.
-      guard keywordAction == action else { return }
-      keywordAction = nil
-      guard keywordField == submitted else { return }
+      let isNewest = keywordAction == action
+      if isNewest { keywordAction = nil }
       // Read back the PUBLISHED keyword rather than keeping what was typed: a blank field
       // becomes the default and a refused one stays as it was, so the field must show what
       // was actually saved.
-      setKeywordField(coordinator.keyword)
+      if let shown = Self.fieldAfterReceipt(
+        field: keywordField, submitted: submitted, isNewest: isNewest,
+        published: coordinator.keyword)
+      {
+        setKeywordField(shown)
+      }
     }
   }
 

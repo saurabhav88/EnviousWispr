@@ -139,6 +139,9 @@ final class SnippetsCoordinator {
     admitMutation { try $0.setKeyword(keyword) }
   }
 
+  /// The keyword that will end up saved: the newest pending submission, else the published one.
+  var effectiveKeyword: String { pendingKeyword ?? keyword }
+
   /// The keyword field's submission. Compared with the newest PENDING submission when there is
   /// one, not only with the published keyword, so a later submission that equals the published
   /// value still cancels an earlier one that is waiting (the last submission wins). Nil when it
