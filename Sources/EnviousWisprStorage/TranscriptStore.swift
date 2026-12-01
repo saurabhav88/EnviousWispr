@@ -1478,7 +1478,7 @@ public final class TranscriptStore {
   }
 
   /// #4930 Live UAT: `EW_FAULT_INJECTION=1 EW_FAULT_HISTORY_COMMIT_KILL=before_rename|after_rename`
-  /// ends the process with SIGKILL at that point of a live dictation commit's row write (not a
+  /// ends the process at once at that point of a live dictation commit's row write (not a
   /// later rewrite of the row), to stage a forced exit on each side of the atomic rename.
   /// Compiled out of Release.
   private nonisolated static func historyWriteKillPointForUAT(_ point: String) {
@@ -1487,7 +1487,9 @@ public final class TranscriptStore {
       guard env["EW_FAULT_INJECTION"] == "1", env["EW_FAULT_HISTORY_COMMIT_KILL"] == point else {
         return
       }
-      kill(getpid(), SIGKILL)
+      // `_exit` ends the process synchronously; a self-sent SIGKILL can let this thread run on
+      // through the rename first (observed in Live UAT).
+      _exit(137)
     #endif
   }
 
