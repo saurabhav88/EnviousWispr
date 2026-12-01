@@ -359,7 +359,8 @@ struct DictationActivationOutcomeTests {
     resumeReplay.record()
     if let replay { await replay.value } else { await rig.coordinator.endRemoval() }
     try #require(sawStart)
-    let result = await activation.value
+    let result = try #require(await withDeadline(seconds: 5) { await activation.value },
+      "the queued activation did not return its result after replay")
     #expect(checks.count == 0)
     if ending != .finish {
       #expect(rig.probe.calls == 0)

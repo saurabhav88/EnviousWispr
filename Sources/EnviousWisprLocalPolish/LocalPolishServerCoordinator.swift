@@ -602,8 +602,9 @@ public actor LocalPolishServerCoordinator {
       return .deferred
     }
     if !changesSpec {
-      // Reading the manager can yield. Only a still-current restatement may proceed, and
-      // a restatement of a ready process never closes admission or releases another change.
+      // The selection already owns this resident. An older idle can arrive during the
+      // manager read, so record the selection first without closing admission.
+      if reservation == nil { residentIntent = intent }
       let event = await manager.currentEvent()
       if changing || summaryNeedsTurn || residentTarget?.configuration.spec != target.configuration.spec {
         return await run(target, intent: intent, reservation: reservation, waitForChange: waitForChange)
@@ -611,9 +612,7 @@ public actor LocalPolishServerCoordinator {
       if let reservation, summaryReservation != reservation { return .deferred }
       guard reservation != nil || isCurrentSelection(model, intent: intent) else { return .deferred }
       switch event.lifecycle.state {
-      case .ready:
-        if reservation == nil { residentIntent = intent }
-        return .serving(event)
+      case .ready: return .serving(event)
       case .starting: return .deferred
       default: break
       }

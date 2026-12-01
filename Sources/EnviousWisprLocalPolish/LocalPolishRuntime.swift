@@ -945,7 +945,6 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
         !self.server.dictationAdmissionOpenNow(for: self.modelID, endpoint: endpoint, intent: intent) {
         return .deferred
       }
-      if outcome != .deferred, self.completedDownload == download { self.downloadConfirmationRequestedAgain = false }
       // A download that completed while this activation ran gets its own confirmation.
       if self.completedDownload != nil, self.completedDownload != download {
         self.scheduleDownloadConfirmation()
