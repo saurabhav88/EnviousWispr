@@ -133,8 +133,9 @@ package final class LearnMemory {
     /// busy lock for a repair, persistent churn): `pairs` are the last
     /// verified ones. An unverified snapshot never authorizes learning.
     package let isVerified: Bool
-    /// What "Forget learning memory" would delete; true while that is unknown.
-    package var hasStoredMemory: Bool { !pairs.isEmpty || archives != .none }
+    /// What "Forget learning memory" would delete; true while that is unknown,
+    /// including an unconfirmed primary file.
+    package var hasStoredMemory: Bool { !pairs.isEmpty || archives != .none || !isVerified }
   }
 
   package let fileURL: URL
@@ -607,7 +608,10 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
         case .loaded(let pairs, let id): (fresh, readID) = (pairs, id)
         case .unreadable:
           guard let answer = recipe.unreadableAnswer else { return notRemembered(.writeFailed) }
-          return Executed(outcome: .committed(answer), diagnostics: diagnostics)
+          // The snapshot is now known to be obsolete; the bytes are left as they are.
+          let unconfirmed = Observation(probe: .indeterminate, archives: listArchives())
+          return Executed(
+            outcome: .committed(answer), effect: .adopt(unconfirmed), diagnostics: diagnostics)
         case .indeterminate: return notRemembered(.writeFailed, .invalidate)
         }
         let fileID = readID ?? UUID()
@@ -649,10 +653,10 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
     let fm = FileManager.default
     let proven =
       (try? DurableJSONFile.withExclusiveLock(on: fileURL, lockSyscall: lockSyscall) {
-        if fm.fileExists(atPath: fileURL.path) { try fm.removeItem(at: fileURL) }
+        if probe() != .absent { try fm.removeItem(at: fileURL) }
         for copy in try corruptedCopies() { try fm.removeItem(at: copy) }
         let copiesGone = try corruptedCopies().isEmpty
-        return !fm.fileExists(atPath: fileURL.path) && copiesGone
+        return probe() == .absent && copiesGone
       }) ?? false
     return Executed(
       outcome: proven, wrote: true,
@@ -667,11 +671,13 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
     var result = executed
     switch executed.effect {
     case .none: break
-    case .adopt(let seen):
+    case .adopt(let seen) where seen.probe != .indeterminate:
       if probe() != seen.probe || listArchives() != seen.archives {
         result.effect = .adopt(freshObservation())
       }
     case .invalidate: result.effect = .adopt(freshObservation())
+    // Already unconfirmed on purpose (Restore found unreadable bytes): no repair here.
+    case .adopt: break
     }
     return result
   }
@@ -696,7 +702,8 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
     case .indeterminate: return .indeterminate
     case .unreadable:
       guard repairing else { return .unreadable }
-      moveAsideCorrupt()
+      // An empty store counts only once the corrupt file is confirmed set aside.
+      guard moveAsideCorrupt() else { return .indeterminate }
       diagnostics.append(.memoryReset)
       return .loaded([:], nil)
     }
@@ -776,13 +783,14 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
 
   /// Keeps at most one corrupt copy: older copies go before the new one is set
   /// aside.
-  private func moveAsideCorrupt() {
+  private func moveAsideCorrupt() -> Bool {
     let fm = FileManager.default
     for copy in (try? corruptedCopies()) ?? [] { try? fm.removeItem(at: copy) }
     let aside = fileURL.deletingLastPathComponent()
       .appendingPathComponent(
         LearnMemory.fileName + LearnMemory.corruptedMarker + UUID().uuidString)
-    try? fm.moveItem(at: fileURL, to: aside)
+    do { try fm.moveItem(at: fileURL, to: aside) } catch { return false }
+    return true
   }
 
   /// Throws when the folder cannot be listed: "could not look" is never "none".

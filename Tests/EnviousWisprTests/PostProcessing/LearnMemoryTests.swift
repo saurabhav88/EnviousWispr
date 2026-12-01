@@ -473,7 +473,7 @@ struct LearnMemoryTests {
   }
 
   @Test("Undo into an unreadable memory is unavailable and leaves the file untouched")
-  func undoIntoUnreadableFile() throws {
+  func undoIntoUnreadableFile() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
@@ -484,8 +484,48 @@ struct LearnMemoryTests {
     }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
     try Data("not json".utf8).write(to: url)
+    #expect(await memory.admitRestoreBlocked(token).result() == .committed(false))
+    #expect(!memory.snapshot.isVerified, "the old snapshot is known to be obsolete")
+    #expect(try Data(contentsOf: url) == Data("not json".utf8))
     #expect(memory.restoreBlocked(token) == .committed(false))
     #expect(try Data(contentsOf: url) == Data("not json".utf8))
+  }
+
+  @Test("a corrupt file that cannot be set aside is never published as an empty store")
+  func failedRepairKeepsStaleSnapshot() async throws {
+    let dir = Self.tempDir()
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    defer {
+      try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: url.path)
+      Self.cleanup(dir)
+    }
+    var signals: [LearnMemoryDiagnostic] = []
+    let memory = LearnMemory(fileURL: url, report: { signals.append($0) })
+    Self.block(memory, Self.cenit, "Senate", "CENIT")
+    try Data("not json".utf8).write(to: url)
+    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: url.path)
+    #expect(await memory.admitRefresh().result() == false)
+    #expect(!memory.snapshot.isVerified && memory.snapshot.pairs[Self.cenit]?.blocked == true)
+    #expect(signals.isEmpty, "no reset is reported for a repair that did not happen")
+    #expect(try Data(contentsOf: url) == Data("not json".utf8))
+  }
+
+  @Test("a Forget that cannot confirm the primary file fails and keeps Forget available")
+  func forgetNeedsConfirmedAbsence() async {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    // After the lock is taken the folder can be listed but not searched: a stat fails.
+    let memory = LearnMemory(
+      fileURL: dir.appendingPathComponent(LearnMemory.fileName),
+      lockSyscall: { fd, flags in
+        defer { chmod(dir.path, 0o400) }
+        return flock(fd, flags)
+      })
+    #expect(await memory.admitForgetAll().result() == false)
+    chmod(dir.path, 0o700)
+    #expect(!memory.snapshot.isVerified)
+    #expect(memory.snapshot.pairs.isEmpty)
+    #expect(memory.snapshot.hasStoredMemory, "Forget stays available")
   }
 
   // MARK: Ordered commands off the main actor (#4930 phase 6)
@@ -496,7 +536,13 @@ struct LearnMemoryTests {
     private let condition = NSCondition()
     private var reached = false
     private var released = false
-    private(set) var releasedByBackstop = false
+    private var backstop = false
+
+    var releasedByBackstop: Bool {
+      condition.lock()
+      defer { condition.unlock() }
+      return backstop
+    }
 
     func park() {
       condition.lock()
@@ -504,7 +550,7 @@ struct LearnMemoryTests {
       reached = true
       let deadline = Date().addingTimeInterval(3)
       while !released, condition.wait(until: deadline) {}
-      if !released { (released, releasedByBackstop) = (true, true) }
+      if !released { (released, backstop) = (true, true) }
     }
 
     func release() {
@@ -520,9 +566,14 @@ struct LearnMemoryTests {
       return reached
     }
 
-    /// Returns once something is parked; the main actor stays free while it waits.
+    /// Returns once something is parked, polling without holding the main actor; records a
+    /// failure when nothing parks in time, so a test never continues past a missed window.
     func untilReached() async {
-      for _ in 0..<1_000 where !isReached { try? await Task.sleep(for: .milliseconds(5)) }
+      for _ in 0..<1_000 {
+        if isReached { return }
+        try? await Task.sleep(for: .milliseconds(5))
+      }
+      Issue.record("nothing parked: the intended window was never reached")
     }
   }
 
