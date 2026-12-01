@@ -161,7 +161,9 @@ struct TranscriptCoordinatorTests {
     let dir = Self.makeTempDir()
     defer { Self.cleanup(dir) }
     let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
-    let take = Self.makeTranscript(text: "kept after cancel")
+    let take = Transcript(
+      text: "kept after cancel", backendType: .parakeet, escapeRecoveredAt: Date(),
+      escapeRecoveryTakeID: "t")
     let result = await coordinator.enqueueFinishedTakeCommit(take, pending: true).result()
     guard case .savedPending(let publication) = result else {
       Issue.record("pending commit did not save pending: \(result)")
@@ -207,6 +209,7 @@ struct TranscriptCoordinatorTests {
       let admittedBefore = executor.commandsAdmittedForTesting
       let parked = BoundedWait.Signal()
       let (held, release) = AsyncStream.makeStream(of: Void.self)
+      defer { release.finish() }
       let head = executor.enqueue {
         parked.fire()
         for await _ in held { break }
@@ -357,9 +360,9 @@ struct TranscriptCoordinatorTests {
       defer { release() }
 
       #expect(rig.ask(coordinator) == false)
-      #expect(rig.forwards == 1 && rig.closed == 0, "the repeat joined the first request")
+      #expect(rig.forwards == 1 && rig.closed == 1, "the repeat joined the first request")
       rig.deniedReply?(false)
-      #expect(rig.replies == [false] && rig.reopened == 0 && rig.closed == 0)
+      #expect(rig.replies == [false] && rig.reopened == 1, "the denial reopened new takes")
     }
 
     @Test("Quit follows the commit it started on: a later held commit does not delay it")
@@ -403,7 +406,23 @@ struct TranscriptCoordinatorTests {
 
       rig.dictionaryDenies = false
       #expect(rig.ask(coordinator) == true, "no live commit now: the dictionary's answer stands")
-      #expect(rig.closed == 1, "a Quit with no commit to wait for leaves takes alone")
+      #expect(rig.closed == 2, "every pending Quit refuses new takes")
+    }
+
+    @Test("a disk read that replaces the take's row voids its refresh")
+    func finishedTakeRefreshRejectsReconciledReplacement() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: false)
+      else { return }
+      let replacement = Transcript(id: take.id, text: "edited elsewhere", backendType: .parakeet)
+      try Self.writeToDisk([replacement], in: dir.appendingPathComponent("rows"))
+      coordinator.load()
+      await coordinator.diskReconcilerForTesting.waitForLoadForTesting()
+
+      #expect(!coordinator.refreshFinishedTake(publication, with: delivered))
+      #expect(coordinator.visibleTranscripts.first?.text == "edited elsewhere")
+      #expect(coordinator.visibleTranscripts.first?.metrics?.pasteLatencyMs == nil)
     }
   #endif
 
@@ -467,7 +486,13 @@ struct TranscriptCoordinatorTests {
     #expect(row?.metrics?.pasteLatencyMs == 42 && row?.text == "delivered")
     #expect(!coordinator.refreshFinishedTake(second, with: delivered), "consumed by completion")
 
+    guard case .saved(let third) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
+    else {
+      Issue.record("the third commit did not save")
+      return
+    }
     await coordinator.delete(take)
+    #expect(!coordinator.refreshFinishedTake(third, with: delivered), "refreshed a deleted row")
     #expect(coordinator.visibleTranscripts.isEmpty, "a late refresh revived a deleted row")
   }
 

@@ -2455,7 +2455,8 @@ public final class TelemetryService {
     if let hss = historySaveStatus { props["history_save_status"] = hss }
     if let hec = historySaveErrorClass { props["history_save_error_class"] = hec }
     // #4930 phase 2: how long this take's History commit queued behind earlier History work and
-    // then ran (Int ms, monotonic clock). Present only when the commit landed and was measured.
+    // then ran (Int ms, monotonic clock). Present when the commit command ran and was measured,
+    // saved or failed; absent when no command ran (DEBUG fault, admission refusal).
     if let queued = historyCommitQueueMs { props["history_commit_queue_ms"] = queued }
     if let commit = historyCommitMs { props["history_commit_ms"] = commit }
     // #1376: effective-device telemetry — which mic was selected vs actually

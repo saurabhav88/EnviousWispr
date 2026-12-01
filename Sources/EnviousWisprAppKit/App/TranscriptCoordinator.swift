@@ -747,6 +747,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       rows: { [self] in transcripts },
       applyRows: { [self] rows, removedIDs in
         removedRowIDs.formUnion(removedIDs)
+        voidPublicationsReplaced(by: rows)
         transcripts = rows
       },
       didApplyRead: { [self] in expiry.startPulseIfNeeded() },
@@ -1276,7 +1277,27 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       !removedRowIDs.contains(publication.rowID),
       let row = transcripts.first(where: { $0.id == publication.rowID })
     else { return false }
+    // An expired pending row is not live: read-time expiry hides it from History too.
+    guard HistoryRowVisibility.isVisible(row, at: Date()) else { return false }
     return (row.escapeRecoveredAt != nil) == publication.pending
+  }
+
+  /// A disk read is about to replace the list. A take whose cached row that read replaces with
+  /// different content (or drops) no longer owns it, so its token is voided and its late
+  /// refresh cannot write metrics onto the replacement.
+  private func voidPublicationsReplaced(by rows: [Transcript]) {
+    guard !finishedTakePublications.isEmpty else { return }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    let incoming = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    for id in Array(finishedTakePublications.keys) {
+      if let old = transcripts.first(where: { $0.id == id }), let new = incoming[id],
+        let oldData = try? encoder.encode(old), oldData == (try? encoder.encode(new))
+      {
+        continue
+      }
+      finishedTakePublications[id] = nil
+    }
   }
 
   /// #4930 phase 2: after delivery, refresh the delivered row's metrics. Metrics only, and
@@ -2941,9 +2962,10 @@ enum HistoryListItem: Identifiable, Sendable {
 /// #4930 phase 2: Quit's bounded wait for an admitted live History commit, composed with the
 /// existing asynchronous AppKit quit reply.
 ///
-/// Every Quit request has one owner until its reply: with a live commit in flight the wait
-/// answers "later", closes new takes, and ends when that commit finishes or the one-shot
-/// deadline (monotonic) passes, whichever is first. It then forwards to the existing quit owner
+/// Every Quit request has one owner until its reply. It closes new takes when Quit is asked
+/// (reopened on denial). With a live commit in flight it answers "later" and ends when that
+/// commit finishes or the one-shot deadline (monotonic, started at the ask) passes, whichever
+/// is first. It then forwards to the existing quit owner
 /// (the dictionary), which keeps its refusal behaviour. With no commit in flight it forwards at
 /// once but still owns the request until the dictionary's reply, so a repeated Quit joins it.
 /// It never waits for other History work beyond the commit's own place in History's order, and
@@ -3008,6 +3030,9 @@ final class LiveCommitQuitWait {
       if !proceed && state.closedAdmission { reopenAdmission() }
       reply(proceed)
     }
+    // Every pending Quit refuses new takes, so none can start while AppKit awaits the reply.
+    state.closedAdmission = true
+    closeAdmission()
     let wait = OneShot()
     guard let cancel = observeFinish({ wait.fire() }) else {
       // No commit in flight: ask the dictionary now, but keep owning this request until it
@@ -3018,27 +3043,24 @@ final class LiveCommitQuitWait {
       }
       return false
     }
-    state.closedAdmission = true
-    closeAdmission()
+    // The deadline starts now, with the commit selected, not when the waiter first runs.
+    wait.timer = Task { @MainActor [deadline, sleep] in
+      try? await sleep(deadline)
+      guard !Task.isCancelled else { return }
+      cancel()
+      wait.fire()
+    }
     Task { @MainActor [self] in
-      await waitForFinishOrDeadline(wait, cancel: cancel)
+      await waitForFinish(wait)
       if forward(answer) { answer(true) }
     }
     return false
   }
 
-  private func waitForFinishOrDeadline(
-    _ wait: OneShot, cancel: @escaping @MainActor () -> Void
-  ) async {
+  private func waitForFinish(_ wait: OneShot) async {
     guard !wait.fired else { return }
     await withUnsafeContinuation { (continuation: UnsafeContinuation<Void, Never>) in
       wait.continuation = continuation
-      wait.timer = Task { @MainActor [deadline, sleep] in
-        try? await sleep(deadline)
-        guard !Task.isCancelled else { return }
-        cancel()
-        wait.fire()
-      }
     }
   }
 }

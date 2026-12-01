@@ -379,8 +379,9 @@ import Foundation
         load(effects: effects)
         return
       }
-      // Ordinary dictations publish outside the command queue. If one did so while
-      // the merge ran, merge that newer in-memory row before replacing the array.
+      // Ordinary dictations now publish inside the History queue (#4930), but other writers
+      // still bump the revision. If one did while the merge ran, merge that newer in-memory
+      // row before replacing the array.
       if capturedRevision == historyWriteRevision { break }
     }
     effects.applyRows(merged.rows, merged.removedIDs)

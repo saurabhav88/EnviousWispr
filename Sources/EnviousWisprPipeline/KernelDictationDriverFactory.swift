@@ -1011,8 +1011,8 @@ public enum KernelDictationDriverFactory {
     /// (the existing fault master switch) AND `EW_FAULT_SAVE` names a storage
     /// error class, return the matching `NSError` so the production `save`
     /// closure throws it — exercising the best-effort save path end-to-end
-    /// (delivery still runs, the history-save-failed pill shows, the spool is
-    /// retained). Returns `nil` (no fault) otherwise. DEBUG-only.
+    /// (delivery still runs, the history-save-failed pill shows, and the spool
+    /// is destroyed, #1740). Returns `nil` (no fault) otherwise. DEBUG-only.
     static func injectedSaveFault() -> Error? {
       let env = ProcessInfo.processInfo.environment
       guard env["EW_FAULT_INJECTION"] == "1", let kind = env["EW_FAULT_SAVE"] else {

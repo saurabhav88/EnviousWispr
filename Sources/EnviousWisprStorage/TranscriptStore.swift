@@ -179,7 +179,15 @@ public final class TranscriptStore {
       guard TranscriptTimingStore.directoryIdentity(of: directory) == expectedRootIdentity else {
         return .staleRoot
       }
-      try writePendingFile(transcript)
+      historyChanges?.begin()
+      defer { historyChanges?.finish(.transcript(transcript.id)) }
+      // Pinned like `saveWithProof`: the pending folder is made and written through the root
+      // directory that was verified, and a root that moved meanwhile reports `.staleRoot`.
+      guard
+        try TranscriptStore.writePinned(
+          transcript, into: directory, expectedRootIdentity: expectedRootIdentity,
+          subdirectory: AppConstants.pendingTranscriptsDir)
+      else { return .staleRoot }
       return .saved(nil)
     }
 
@@ -1388,7 +1396,8 @@ public final class TranscriptStore {
   private nonisolated static func writePinned(
     _ transcript: Transcript,
     into directory: URL,
-    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity,
+    subdirectory: String? = nil
   ) throws -> Bool {
     let data = try JSONEncoder().encode(transcript)
     let dirFD = Darwin.open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
@@ -1400,9 +1409,23 @@ public final class TranscriptStore {
     guard TranscriptTimingStore.directoryIdentity(ofFD: dirFD) == expectedRootIdentity else {
       return false
     }
+    // A row for a child folder (pending) is written through the PINNED root: the folder is made
+    // and opened relative to `dirFD`, never by path, so a root moved after the check above
+    // cannot be recreated by preparing the child.
+    var writeFD = dirFD
+    if let subdirectory {
+      guard mkdirat(dirFD, subdirectory, 0o700) == 0 || errno == EEXIST else {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+      }
+      let childFD = openat(dirFD, subdirectory, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+      guard childFD >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+      fchmod(childFD, 0o700)
+      writeFD = childFD
+    }
+    defer { if writeFD != dirFD { Darwin.close(writeFD) } }
     let tmpName = ".\(transcript.id.uuidString).\(UUID().uuidString).tmp"
     let finalName = "\(transcript.id.uuidString).json"
-    let tmpFD = openat(dirFD, tmpName, O_CREAT | O_WRONLY | O_EXCL | O_CLOEXEC, 0o600)
+    let tmpFD = openat(writeFD, tmpName, O_CREAT | O_WRONLY | O_EXCL | O_CLOEXEC, 0o600)
     guard tmpFD >= 0 else {
       if errno == ENOENT,
         TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
@@ -1415,9 +1438,9 @@ public final class TranscriptStore {
       let fh = FileHandle(fileDescriptor: tmpFD, closeOnDealloc: true)
       try fh.write(contentsOf: data)
       try fh.close()
-      guard renameat(dirFD, tmpName, dirFD, finalName) == 0 else {
+      guard renameat(writeFD, tmpName, writeFD, finalName) == 0 else {
         let code = errno
-        _ = unlinkat(dirFD, tmpName, 0)
+        _ = unlinkat(writeFD, tmpName, 0)
         if code == ENOENT,
           TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
         {
@@ -1426,11 +1449,11 @@ public final class TranscriptStore {
         throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
       }
     } catch {
-      _ = unlinkat(dirFD, tmpName, 0)
+      _ = unlinkat(writeFD, tmpName, 0)
       throw error
     }
     if TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity {
-      _ = unlinkat(dirFD, finalName, 0)
+      _ = unlinkat(writeFD, finalName, 0)
       return false
     }
     return true

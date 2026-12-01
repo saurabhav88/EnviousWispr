@@ -4247,30 +4247,40 @@ package final class WisprBootstrapper {
   /// #4086: dictionary saves already queued finish before the app quits. #4930 phase 2: so does
   /// an admitted live History commit, for at most two seconds.
   package func applicationShouldTerminate(reply: @escaping @MainActor (Bool) -> Void) -> Bool {
+    // #4930 phase 2: the History wait selects its commit, closes new takes and starts its
+    // deadline HERE, when Quit is asked, before any await below (the DEBUG witness write).
     #if DEBUG
       // #4254 runtime checkpoint: the meeting speech detections running when Quit was asked,
       // written before the quit proceeds.
       let (tokens, uptime) = MeetingSpeechDetectionActivity.snapshot()
       let list = tokens.isEmpty ? "none" : tokens.map(String.init).joined(separator: ",")
-      return quitWitnessGate.request(
-        line: "whisper_meeting_vad_active request=quit id=none tokens=\(list) uptime_raw_ns=\(uptime)",
-        forward: { [self] in requestQuitAfterHistoryCommit(reply: $0) },
-        reply: reply)
+      let line =
+        "whisper_meeting_vad_active request=quit id=none tokens=\(list) uptime_raw_ns=\(uptime)"
+      return requestQuitAfterHistoryCommit(reply: reply) { [self] answer in
+        quitWitnessGate.request(
+          line: line, forward: { self.customWordsCoordinator.requestQuit(reply: $0) },
+          reply: answer)
+      }
     #else
-      return requestQuitAfterHistoryCommit(reply: reply)
+      return requestQuitAfterHistoryCommit(reply: reply) { [customWordsCoordinator] answer in
+        customWordsCoordinator.requestQuit(reply: answer)
+      }
     #endif
   }
 
-  /// #4930 phase 2: waits (bounded) for the admitted live History commit, closing new takes
-  /// meanwhile, then asks the dictionary as before.
-  private func requestQuitAfterHistoryCommit(reply: @escaping @MainActor (Bool) -> Void) -> Bool {
+  /// #4930 phase 2: closes new takes and waits (bounded) for the admitted live History commit,
+  /// then runs `afterHistory` (the DEBUG witness and the dictionary's quit).
+  private func requestQuitAfterHistoryCommit(
+    reply: @escaping @MainActor (Bool) -> Void,
+    afterHistory: @escaping @MainActor (@escaping @MainActor (Bool) -> Void) -> Bool
+  ) -> Bool {
     liveCommitQuitWait.request(
       observeFinish: { [transcriptCoordinator] in transcriptCoordinator.observeLiveCommitFinish($0) },
       closeAdmission: { [dictationRuntime] in dictationRuntime.closeDictationRequests() },
       reopenAdmission: { [dictationRuntime] in
         dictationRuntime.reopenDictationRequestsAfterDeniedQuit()
       },
-      forward: { [customWordsCoordinator] in customWordsCoordinator.requestQuit(reply: $0) },
+      forward: afterHistory,
       reply: reply)
   }
 
