@@ -1604,6 +1604,7 @@ struct TranscriptTimingStoreTests {
     let sandbox = Sandbox()
     defer { sandbox.cleanup() }
     let store = TranscriptStore(directory: sandbox.transcripts)
+    try #require(await store.waitForTimingReconciliation())
     let (row, _) = makeImportedTranscript()
     try store.save(row)
 
@@ -1614,24 +1615,23 @@ struct TranscriptTimingStoreTests {
     let canonicalURL = sandbox.transcripts.appendingPathComponent("\(row.id.uuidString).json")
     try FileManager.default.moveItem(at: canonicalURL, to: stagedURL)
 
-    let changes = HistorySourceChanges()
-    let waitTask = Task<Bool, Never> {
-      for await change in changes.changes {
-        if case .settled(_, let scope) = change,
-          scope == .transcript(row.id) || scope == .all
-        {
-          return true
-        }
-      }
-      return false
+    // The publisher finishes its stream on deinit, so a missing notice also ends the check.
+    let notices: AsyncStream<HistorySourceChanges.Change>
+    do {
+      let changes = HistorySourceChanges()
+      notices = changes.changes
+      try #require(
+        TranscriptTimingStore.reconcileStagedRemovals(in: sandbox.transcripts, historyChanges: changes),
+        "Restore failed (staged: \(FileManager.default.fileExists(atPath: stagedURL.path)), canonical: \(FileManager.default.fileExists(atPath: canonicalURL.path)))")
     }
-    defer { waitTask.cancel() }
-
-    #expect(
-      TranscriptTimingStore.reconcileStagedRemovals(
-        in: sandbox.transcripts, historyChanges: changes))
     #expect(FileManager.default.fileExists(atPath: canonicalURL.path))
-    #expect(await waitTask.value)
+
+    var received: [HistorySourceChanges.Change] = []
+    for await notice in notices { received.append(notice) }
+    #expect(received.contains { change in
+      guard case .settled(_, let scope) = change else { return false }
+      return scope == .transcript(row.id) || scope == .all
+    }, "Expected History settlement for \(row.id), received \(received)")
   }
 
   @Test(
