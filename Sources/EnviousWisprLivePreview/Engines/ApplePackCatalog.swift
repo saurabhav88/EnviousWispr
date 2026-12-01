@@ -49,6 +49,29 @@ package struct PackCatalogState: Sendable, Equatable {
   package let limit: Int
 }
 
+/// How one Download press ended, for telemetry (#5140). Raw values are the PostHog `outcome`.
+package enum PackInstallOutcome: String, Sendable {
+  case kept
+  case installedUnsecured = "installed_unsecured"
+  case keepFailed = "keep_failed"
+  case notInstalled = "not_installed"
+  case failed, cancelled
+  case refusedLimit = "refused_limit"
+  case refusedBusy = "refused_busy"
+  case refusedNoSlot = "refused_no_slot"
+  case claimFailed = "claim_failed"
+}
+
+/// What the catalogue tells telemetry (#5140). Metadata only: a tag from Apple's list and counts.
+package enum PackReport: Sendable {
+  /// Counts are nil on exits that end before the post-commit read.
+  case installEnded(
+    tag: String, outcome: PackInstallOutcome, keptCount: Int?, keptLimit: Int?, error: (any Error)?)
+  /// One opted-in sheet read: every kept language both Apple module lists lack (sorted, possibly
+  /// empty, so telemetry also learns which kept languages are present again).
+  case keptMissing(tags: [String], keptCount: Int, keptLimit: Int)
+}
+
 /// Reports which Apple speech packs exist and installs one on request (#2080).
 ///
 /// **Separate from `LivePreviewEngine` on purpose.** That protocol is about the ONE engine
@@ -109,13 +132,19 @@ package actor ApplePackCatalog {
   /// silent; the live factories pass `ApplePackCatalog.appLog`.
   private let log: @Sendable (String) async -> Void
 
+  /// Telemetry sink (#5140). Synchronous on purpose: the catalogue never waits on telemetry.
+  /// No-op by default; only the live factories pass one.
+  private let report: @Sendable (PackReport) -> Void
+
   package init(
     dependencies: Dependencies, claims: LocaleClaims,
-    log: @escaping @Sendable (String) async -> Void = { _ in }
+    log: @escaping @Sendable (String) async -> Void = { _ in },
+    report: @escaping @Sendable (PackReport) -> Void = { _ in }
   ) {
     self.deps = dependencies
     self.claims = claims
     self.log = log
+    self.report = report
   }
 
   /// The app's debug log, labelled with which Apple module this catalogue serves (#5123).
@@ -136,7 +165,12 @@ package actor ApplePackCatalog {
   }
 
   /// Rows, kept languages and the live limit from one read of the installed lists.
-  package func state() async -> PackCatalogState {
+  ///
+  /// `reportMissing` (#5140, the dictation sheet's fresh visit only) reports each kept language
+  /// both Apple module lists lack. The whole batch is dropped if the kept record changed during
+  /// the read, so a keep or Remove racing the read never reads as macOS deleting a language.
+  package func state(reportMissing: Bool = false) async -> PackCatalogState {
+    let revisionBefore = reportMissing ? await claims.keptRevision : 0
     let installed = Set(await deps.installedTags())
     let supported = await deps.supportedTags()
     var anyModule = installed
@@ -144,6 +178,10 @@ package actor ApplePackCatalog {
     let status = await claims.keptStatus(installed: anyModule)
     let limit = await claims.limit()
     await log("snapshot installed=\(installed.count) supported=\(supported.count) kept=\(status.count)")
+    if reportMissing, await claims.keptRevision == revisionBefore {
+      let missing = status.filter { $0.value == .missing }.keys.sorted()
+      report(.keptMissing(tags: missing, keptCount: status.count, keptLimit: limit))
+    }
     let byName: (LivePreviewPack, LivePreviewPack) -> Bool = {
       $0.localizedName.localizedCaseInsensitiveCompare($1.localizedName) == .orderedAscending
     }
@@ -189,12 +227,23 @@ package actor ApplePackCatalog {
     } catch let error as KeepAdmissionError {
       await log("install refused tag=\(tag) reason=\(error)")
       switch error {
-      case .limitReached: throw ApplePackCatalogError.keepLimitReached
-      case .downloadInProgress: throw ApplePackCatalogError.downloadInProgress
+      case .limitReached:
+        refused(tag, .refusedLimit)
+        throw ApplePackCatalogError.keepLimitReached
+      case .downloadInProgress:
+        refused(tag, .refusedBusy)
+        throw ApplePackCatalogError.downloadInProgress
       }
     } catch {
       await log("install claim_failed tag=\(tag) error=\(String(reflecting: error))")
-      if Self.isCapacityRefusal(error) { throw ApplePackCatalogError.noFreeSlot }
+      if error is CancellationError {
+        refused(tag, .cancelled)
+      } else if Self.isCapacityRefusal(error) {
+        refused(tag, .refusedNoSlot)
+        throw ApplePackCatalogError.noFreeSlot
+      } else {
+        refused(tag, .claimFailed, error: error)
+      }
       throw error
     }
     var installError: (any Error)?
@@ -216,13 +265,40 @@ package actor ApplePackCatalog {
     await log(
       "install end tag=\(tag) claim=\(claim.rawValue) install=\(outcome.rawValue) keep=\(commit.rawValue) elapsed_ms=\(Self.ms(since: started))"
     )
-    if let installError { throw installError }
-    // After the last suspension: cancellation that landed during the final reads must not report a
-    // success (or a misleading notInstalled) for a download the claim owner declined to keep.
-    if outcome == .cancelled || Task.isCancelled { throw CancellationError() }
-    // #4937: with no claim Apple can return without fetching; say so instead of ending silently.
-    if outcome == .missing { throw ApplePackCatalogError.notInstalled }
+    // One decision for both the report and the exit (#5140), in the order this code always threw.
+    let ended: PackInstallOutcome
+    let thrown: (any Error)?
+    if let installError {
+      ended = installError is CancellationError ? .cancelled : .failed
+      thrown = installError
+    } else if outcome == .cancelled || Task.isCancelled {
+      // After the last suspension: cancellation that landed during the final reads must not report
+      // a success (or a misleading notInstalled) for a download the claim owner declined to keep.
+      ended = .cancelled
+      thrown = CancellationError()
+    } else if outcome == .missing {
+      // #4937: with no claim Apple can return without fetching; say so instead of ending silently.
+      ended = .notInstalled
+      thrown = ApplePackCatalogError.notInstalled
+    } else {
+      switch commit {
+      case .kept: ended = .kept
+      case .installedUnsecured: ended = .installedUnsecured
+      case .failed: ended = .keepFailed
+      }
+      thrown = nil
+    }
+    report(
+      .installEnded(
+        tag: tag, outcome: ended, keptCount: fresh.kept.count, keptLimit: fresh.limit,
+        error: ended == .failed ? installError : nil))
+    if let thrown { throw thrown }
     return PackInstallResult(outcome: commit, packs: fresh.packs, kept: fresh.kept, limit: fresh.limit)
+  }
+
+  /// An install that ended at admission, before any count was read (#5140).
+  private func refused(_ tag: String, _ outcome: PackInstallOutcome, error: (any Error)? = nil) {
+    report(.installEnded(tag: tag, outcome: outcome, keptCount: nil, keptLimit: nil, error: error))
   }
 
   /// Returns once a pending Remove of `tag` has released its claim or been undone (#5123).

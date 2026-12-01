@@ -185,6 +185,11 @@ package actor LocaleClaims {
   private var dispositions: [String: KeptDisposition]
   private let keptStore: KeptLocaleStore
 
+  /// #5140: advances on every save of `dispositions` and at the end of every keep download, so a
+  /// reader can tell whether the kept record or the installed languages changed while it was
+  /// reading the installed lists. Never persisted.
+  package private(set) var keptRevision: UInt64 = 0
+
   /// The one keep download in flight, app-wide (the dictation sheet and the meeting card share it).
   private var activeKeepTag: String?
 
@@ -339,10 +344,14 @@ package actor LocaleClaims {
       if commit == .kept, dispositions[tag] != .kept {
         let wasRemoval = dispositions[tag] == .removal
         dispositions[tag] = .kept
-        keptStore.save(dispositions)
+        persistDispositions()
         if wasRemoval { settleRemovalWaiters(tag) }
       }
     }
+    // #5140: every keep download that ends may have changed what a sheet read sees, even with no
+    // record change and even when it failed or was cancelled (Apple's transfer can land files and
+    // still throw), so a read that overlapped it is stale and must see the revision move.
+    keptRevision &+= 1
     let remaining = decrementUse(tag)
     let released = remaining == 0 ? await releaseIfAllowed(tag) : "still_in_use"
     activeKeepTag = nil
@@ -365,7 +374,7 @@ package actor LocaleClaims {
       result = .notKept
     } else {
       dispositions[tag] = .removal
-      keptStore.save(dispositions)
+      persistDispositions()
       if uses[tag] != nil {
         result = .deferred
       } else {
@@ -540,12 +549,18 @@ package actor LocaleClaims {
     return "release_refused"
   }
 
+  /// The only save of the kept record (#5140): every change also advances `keptRevision`.
+  private func persistDispositions() {
+    keptStore.save(dispositions)
+    keptRevision &+= 1
+  }
+
   /// After macOS gave a claim back: it is no longer ours, and a removal request is done.
   private func forgetReleased(_ tag: String) {
     owned.remove(tag)
     if dispositions[tag] == .removal {
       dispositions[tag] = nil
-      keptStore.save(dispositions)
+      persistDispositions()
       settleRemovalWaiters(tag)
     }
   }

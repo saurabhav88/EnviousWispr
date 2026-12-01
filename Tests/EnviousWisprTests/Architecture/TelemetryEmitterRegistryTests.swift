@@ -319,8 +319,10 @@ struct TelemetryEmitterRegistryTests {
   /// #4930 phase 2: `dictationCompleted`/`reportDictationCompleted` gained `historyCommitQueueMs:`
   /// and `historyCommitMs:` (existing single site, same per-take cadence; optional Int ms
   /// properties, no content or paths, `take_id` unchanged, zero new rows).
+  /// #5140: two new single-site events, `live_preview.pack_install` (per_user_action) and
+  /// `live_preview.pack_missing` (rare_failure, once per language per run), both `keep`.
   static let sitesFingerprint =
-    "11c20b75d4bbb4c2fc7fbe23e73f99688e46bae546067c187d131469044f0bbd"
+    "b3e8bbab7be9be6f6180ce899f9a32a452a23ad96976183c12bf58749f9c4692"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

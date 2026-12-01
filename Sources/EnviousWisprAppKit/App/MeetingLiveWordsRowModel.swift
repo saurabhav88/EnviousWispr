@@ -131,7 +131,8 @@ final class MeetingLiveWordsRowModel {
   static func liveMeetingCatalog() -> ApplePackCatalog {
     if #available(macOS 26.0, *) {
       return ApplePackCatalog(
-        dependencies: .live(.meeting), claims: .shared, log: ApplePackCatalog.appLog("meeting"))
+        dependencies: .live(.meeting), claims: .shared, log: ApplePackCatalog.appLog("meeting"),
+        report: LivePreviewPackTelemetry.sink(surface: "meeting"))
     }
     return ApplePackCatalog(
       dependencies: .init(supportedTags: { [] }, installedTags: { [] }, install: { _ in }),

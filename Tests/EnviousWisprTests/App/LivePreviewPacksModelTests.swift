@@ -441,7 +441,7 @@ struct LivePreviewPacksModelTests {
       try String(contentsOf: url, encoding: .utf8))
 
     // #5123: load() forwards to reload(keepingFailures:), which holds the real body.
-    guard let start = source.range(of: "private func reload(keepingFailures: Bool) async {") else {
+    guard let start = source.range(of: "private func reload(keepingFailures: Bool, reportMissing: Bool = false) async {") else {
       Issue.record("reload(keepingFailures:) not found; it was renamed or moved")
       return
     }
@@ -449,7 +449,9 @@ struct LivePreviewPacksModelTests {
     let end = rest.range(of: "\n  }\n")?.lowerBound ?? rest.endIndex
     let body = String(rest[..<end])
 
-    #expect(body.contains("catalog.state()"), "control: the extracted body is the real load path")
+    #expect(
+      body.contains("catalog.state(reportMissing: reportMissing)"),
+      "control: the extracted body is the real load path")
     // The specific comparison, not merely the WORD "generation". A mutant that deleted this exact
     // line while leaving `generation &+= 1` and `let mine = generation` in place survived the
     // looser check — the guard was reading a word, not the protection.
