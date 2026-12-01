@@ -65,6 +65,7 @@ struct MeetingSummaryOwnerTests {
     /// When set, replaces `localTurn` (production also waits for final-pass work).
     @ObservationIgnored var localTurnCheck: (@MainActor () -> Bool)?
     var finished: [MeetingSummaryFinishedTelemetry] = []
+    var logs: [String] = []
     var shownLimits: [MeetingSummaryOwner.LimitFailure] = []
     @ObservationIgnored var limitIsCurrent: (@MainActor () -> Bool)?
     /// #4012: titles the owner handed to the coordinator, in order.
@@ -219,7 +220,7 @@ struct MeetingSummaryOwnerTests {
           isLocalTurn: { _ in world.localTurnCheck?() ?? world.localTurn },
           wakes: nil,
           emitFinished: { world.finished.append($0) },
-          log: { _ in },
+          log: { world.logs.append($0) },
           presentLimit: { failure, isCurrent in
             world.shownLimits.append(failure)
             world.limitIsCurrent = isCurrent
@@ -308,6 +309,7 @@ struct MeetingSummaryOwnerTests {
     rig.world.releaseCall()
     await Self.eventually("finished") { rig.world.finished.count == 1 }
     #expect(rig.world.finished == [Self.row(.written, .hosted)])
+    #expect(rig.world.logs == ["meeting summary finished outcome=written provider=hosted"])
     #expect(rig.summaryOnDisk(id) == "## Overview\nShip Friday.")
 
     // An owed summary found at relaunch with the setting off is still written.
@@ -364,6 +366,10 @@ struct MeetingSummaryOwnerTests {
     rig.world.answer = "Title: Launch planning"
     rig.owner.writeAgain(id, replacing: nil)
     await Self.eventually("second") { rig.world.finished.count == 2 }
+    #expect(rig.world.logs == [
+      "meeting summary finished outcome=written provider=hosted",
+      "meeting summary finished outcome=failed provider=hosted",
+    ])
     #expect(rig.summaryOnDisk(id) == "## Overview\nShip Friday.")
     #expect(rig.world.titles.isEmpty)
   }
@@ -1398,6 +1404,25 @@ struct MeetingSummaryOwnerTests {
     #expect(try rig.manifest(id).summaryPending == nil)
     await relaunched.resumeOwed(readyMeetingIDs: [id])
     #expect(relaunched.isWriting(id) == false, "nothing is owed any more")
+  }
+
+  @Test("a failed summary logs its generation failure class", .tags(.observabilityContract))
+  func generationFailureLog() async throws {
+    let cases: [(Error?, String)] = [
+      (LLMError.requestFailed("synthetic private response"), "providerFailed"),
+      (nil, "empty"), (TimeoutError(seconds: 180), "timedOut"),
+    ]
+    for (error, reason) in cases {
+      let rig = try Rig()
+      let id = try rig.readyMeeting()
+      rig.world.answer = "  "
+      if let error { rig.world.callFailures = [error] }
+      _ = await Self.schedule(rig, id)
+      await Self.eventually("finished") { rig.world.finished.count == 1 }
+      #expect(rig.world.finished == [Self.row(.failed, .hosted)])
+      #expect(rig.owner.activity[id] == .failed(.providerFailed))
+      #expect(rig.world.logs == ["meeting summary finished outcome=failed provider=hosted reason=\(reason)"])
+    }
   }
 
   @Test("a provider that cannot write now is reported, and the summary is no longer owed")
