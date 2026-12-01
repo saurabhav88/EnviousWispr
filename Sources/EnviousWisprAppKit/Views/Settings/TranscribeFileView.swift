@@ -239,24 +239,25 @@ struct TranscribeFileView: View {
   private func stepBarRow(compact: Bool) -> some View {
     HStack(spacing: 2) {
       ForEach(FileImportCoordinator.Step.allCases, id: \.self) { step in
+        let canGo = coordinator.canGo(to: step)
+        let chip = stepChip(step, compact: compact, canGo: canGo)
+        let title = SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title
         // Working is never reached by navigation (`canGo(to: .working)` is always false),
         // so it is drawn as a label: a button that can never be pressed is a dead control.
         if step == .working {
-          stepChip(step, compact: compact)
+          chip
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-              SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title)
+            .accessibilityLabel(title)
             .accessibilityAddTraits(.isStaticText)
         } else {
-          Button {
-            coordinator.jump(to: step)
-          } label: {
-            stepChip(step, compact: compact)
+          let button = Button { coordinator.jump(to: step) } label: { chip }
+            .accessibilityLabel(title)
+            .disabled(!canGo)
+          if canGo {
+            button.buttonStyle(.plain)
+          } else {
+            button.buttonStyle(DisabledStepButtonStyle())
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(
-            SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title)
-          .disabled(!coordinator.canGo(to: step))
         }
       }
     }
@@ -265,7 +266,12 @@ struct TranscribeFileView: View {
     .overlay(alignment: .bottom) { Divider() }
   }
 
-  private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool) -> some View {
+  /// The chip draws progress and availability. A disabled plain button would dim it a second time.
+  private struct DisabledStepButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+  }
+
+  private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool, canGo: Bool) -> some View {
     let done = step.rawValue < coordinator.step.rawValue
     let current = step == coordinator.step
     // The design's tab: a numbered ring that FILLS once the step is
@@ -302,6 +308,7 @@ struct TranscribeFileView: View {
     .overlay(alignment: .bottom) {
       Rectangle().fill(current ? Color.stAccent : Color.clear).frame(height: 2)
     }
+    .opacity(current || canGo ? 1 : 0.5)
     .contentShape(Rectangle())
   }
 
@@ -317,6 +324,7 @@ struct TranscribeFileView: View {
       .background(RoundedRectangle(cornerRadius: radius).fill(Color.stAccentLight))
       .overlay(
         RoundedRectangle(cornerRadius: radius).strokeBorder(Color.stAccent.opacity(0.32)))
+      .accessibilityHidden(true)
   }
 
   private func stepHeading(_ title: String) -> some View {
