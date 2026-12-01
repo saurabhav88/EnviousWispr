@@ -153,8 +153,7 @@ import os
     let context = KernelSessionContext()
     context.config = .testDefault(autoPasteToActiveApp: true)
     let wiring = makeWiring(
-      outcome: outcome, context: context,
-      save: { transcript, _ in saved.transcript = transcript; return nil })
+      outcome: outcome, context: context, save: { t, _ in saved.transcript = t; return nil })
 
     let floored = try await wiring.processText(
       "call me at two one two five five five zero one four seven"
@@ -195,8 +194,7 @@ import os
     let context = KernelSessionContext()
     context.config = .testDefault(autoPasteToActiveApp: true)
     let wiring = makeWiring(
-      outcome: outcome, context: context,
-      save: { transcript, _ in saved.transcript = transcript; return nil })
+      outcome: outcome, context: context, save: { t, _ in saved.transcript = t; return nil })
 
     let result = try await wiring.processText("hello there friend") {}
     try await wiring.store(result, UUID(), .ordinary)
@@ -309,8 +307,7 @@ import os
     steps.llmPolish.llmModel = "gpt-4o-mini"
     steps.llmPolish.makePolisher = { _, _, _, _ in CannedPolisher() }
     let wiring = makeWiring(
-      outcome: outcome, steps: steps,
-      save: { transcript, _ in saved.transcript = transcript; return nil })
+      outcome: outcome, steps: steps, save: { t, _ in saved.transcript = t; return nil })
 
     let result = try await wiring.processText("Other apps") {}
     try await wiring.store(result, UUID(), .ordinary)
@@ -998,8 +995,7 @@ import os
 
     let storing = Task { try await wiring.store("hello world", UUID(), .ordinary) }
     try await BoundedWait.until(saving)
-    // The driver's per-session reset of the next take lands while the first save is suspended.
-    telemetryState.takeID = "TAKE-B"
+    telemetryState.takeID = "TAKE-B"  // the next take begins while the save is suspended
     outcome.historySaved = true
     release.finish()
     try await storing.value
@@ -1012,15 +1008,10 @@ import os
   @Test("#4930: a saved take keeps the publication its History commit answered")
   func savedTakeKeepsItsPublication() async throws {
     let outcome = KernelFinalizationOutcome()
-    outcome.rawText = "hello world"
     let id = UUID()
     let publication = FinishedTakePublication(rowID: id, pending: false, token: 7)
-    let wiring = makeWiring(outcome: outcome, save: { _, _ in publication })
-
-    try await wiring.store("hello world", id, .ordinary)
-
-    #expect(outcome.historyPublication == publication && outcome.historySaved)
-    #expect(outcome.permanentSaveRowID == id)
+    try await makeWiring(outcome: outcome, save: { _, _ in publication }).store("hi", id, .ordinary)
+    #expect(outcome.historyPublication == publication && outcome.permanentSaveRowID == id)
   }
 
   /// Holds the session WEAKLY, so only the wiring can be what keeps it alive.

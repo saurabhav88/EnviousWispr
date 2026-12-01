@@ -141,18 +141,15 @@ enum RouterTestError: Error { case unexpected }
 
 @MainActor
 enum DictationRuntimeFixtures {
-  /// #4930 phase 2: a History commit that writes straight into `store` (no coordinator), for
-  /// fixtures that only need a finished take's file to land. Answers a fresh publication.
+  /// #4930: a History commit that writes straight into `store` (no coordinator).
   @MainActor
   static func historyCommit(writingTo store: TranscriptStore) -> HistoryCommit {
     { transcript, pending in
-      do {
-        if pending { try store.savePending(transcript) } else { try store.save(transcript) }
-        let publication = FinishedTakePublication(rowID: transcript.id, pending: pending, token: 1)
-        return pending ? .savedPending(publication) : .saved(publication)
-      } catch {
+      let publication = FinishedTakePublication(rowID: transcript.id, pending: pending, token: 1)
+      do { try pending ? store.savePending(transcript) : store.save(transcript) } catch {
         return .failed(error)
       }
+      return pending ? .savedPending(publication) : .saved(publication)
     }
   }
 

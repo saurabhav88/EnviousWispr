@@ -264,28 +264,45 @@ struct TranscriptCoordinatorTests {
     #expect(!FileManager.default.fileExists(atPath: dir.path))
   }
 
-  @Test("a delivery refresh changes only the live publication's metrics, never a replaced or deleted row")
-  func finishedTakeRefreshIsMetricsOnlyAndLiveOnly() async throws {
-    let dir = Self.makeTempDir()
-    defer { Self.cleanup(dir) }
-    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
-    let take = Self.makeTranscript(text: "delivered")
+  /// One committed take (`pending`: Escape namespace) and the copy delivery hands back.
+  private static func committedTake(_ dir: URL, pending: Bool, audio: Bool = false) async -> (
+    coordinator: TranscriptCoordinator, take: Transcript, delivered: Transcript,
+    publication: TranscriptCoordinator.FinishedTakePublication
+  )? {
+    let coordinator = TranscriptCoordinator(
+      store: TranscriptStore(directory: dir.appendingPathComponent("rows")),
+      recordingArchive: audio ? RecordingArchive(directory: dir.appendingPathComponent("audio")) : nil)
+    let take =
+      pending
+      ? Transcript(
+        text: "held", backendType: .parakeet, escapeRecoveredAt: Date(), escapeRecoveryTakeID: "t")
+      : makeTranscript(text: "delivered")
     var metrics = ExecutionMetrics(targetApp: "com.apple.TextEdit")
     metrics.pasteLatencyMs = 42
     let delivered = Transcript(
       id: take.id, text: "a whole-row replacement would show this", backendType: .parakeet,
       metrics: metrics)
-    guard case .saved(let first) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result(),
-      case .saved(let second) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
-    else {
-      Issue.record("a commit did not save")
-      return
+    switch await coordinator.enqueueFinishedTakeCommit(take, pending: pending).result() {
+    case .saved(let publication), .savedPending(let publication):
+      return (coordinator, take, delivered, publication)
+    case .failed(let error):
+      Issue.record("the commit did not save: \(error)")
+      return nil
     }
+  }
+
+  @Test("a delivery refresh changes only the live publication's metrics, never a replaced or deleted row")
+  func finishedTakeRefreshIsMetricsOnlyAndLiveOnly() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    guard let (coordinator, take, delivered, first) = await Self.committedTake(dir, pending: false),
+      case .saved(let second) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
+    else { return }
 
     #expect(!coordinator.refreshFinishedTake(first, with: delivered), "the replaced publication")
     #expect(coordinator.refreshFinishedTake(second, with: delivered))
-    #expect(coordinator.visibleTranscripts.first?.metrics?.pasteLatencyMs == 42)
-    #expect(coordinator.visibleTranscripts.first?.text == "delivered")
+    let row = coordinator.visibleTranscripts.first
+    #expect(row?.metrics?.pasteLatencyMs == 42 && row?.text == "delivered")
     #expect(!coordinator.refreshFinishedTake(second, with: delivered), "consumed by completion")
 
     await coordinator.delete(take)
@@ -297,74 +314,53 @@ struct TranscriptCoordinatorTests {
     func finishedTakeSurvivesRefusedDeleteAll() async throws {
       let dir = Self.makeTempDir()
       defer { Self.cleanup(dir) }
-      let rows = dir.appendingPathComponent("rows")
-      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: rows))
-      let take = Transcript(
-        text: "kept after cancel", backendType: .parakeet, escapeRecoveredAt: Date(),
-        escapeRecoveryTakeID: "take-1")
-      guard case .savedPending(let publication) = await coordinator.enqueueFinishedTakeCommit(take, pending: true).result()
-      else {
-        Issue.record("the pending commit did not save")
-        return
-      }
-      // A folder at the Delete All lock path makes the lock unavailable: it throws before any file moves.
-      let lock = TranscriptStore.sharedRootLockURL(besides: rows)
+      guard let (coordinator, _, delivered, publication) = await Self.committedTake(dir, pending: true)
+      else { return }
+      // A folder at the lock path makes Delete All throw before any file moves.
+      let lock = TranscriptStore.sharedRootLockURL(besides: dir.appendingPathComponent("rows"))
       try? FileManager.default.removeItem(at: lock)
       try FileManager.default.createDirectory(at: lock, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: lock) }
       await coordinator.deleteAll()
 
-      #expect(coordinator.refreshFinishedTake(publication, with: take), "the refused Delete All voided it")
+      #expect(coordinator.refreshFinishedTake(publication, with: delivered), "the refusal voided it")
     }
 
     @Test("a refresh survives a History read that captured the row before its metrics existed")
     func finishedTakeRefreshSurvivesOverlappingRead() async throws {
-      let dir = Self.makeTempDir()
-      defer { Self.cleanup(dir) }
-      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
-      let take = Self.makeTranscript(text: "delivered")
-      var metrics = ExecutionMetrics(targetApp: "com.apple.TextEdit")
-      metrics.pasteLatencyMs = 42
-      let delivered = Transcript(id: take.id, text: "delivered", backendType: .parakeet, metrics: metrics)
-      guard case .saved(let publication) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
-      else {
-        Issue.record("the commit did not save")
-        return
-      }
-      coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = { _ in
-        coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = nil
-        #expect(coordinator.refreshFinishedTake(publication, with: delivered))
-      }
-      coordinator.load()
-      await coordinator.diskReconcilerForTesting.waitForLoadForTesting()
+      for pending in [false, true] {
+        let dir = Self.makeTempDir()
+        defer { Self.cleanup(dir) }
+        guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: pending)
+        else { return }
+        coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = { _ in
+          coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = nil
+          #expect(coordinator.refreshFinishedTake(publication, with: delivered))
+        }
+        coordinator.load()
+        await coordinator.diskReconcilerForTesting.waitForLoadForTesting()
 
-      #expect(coordinator.visibleTranscripts.first?.metrics?.pasteLatencyMs == 42, "the read wiped the metrics")
+        let row = coordinator.rawTranscriptsForTesting.first { $0.id == take.id }
+        #expect(row?.metrics?.pasteLatencyMs == 42, "pending=\(pending): the read wiped the metrics")
+      }
     }
 
     @Test("Delete All's gap, files gone and the old list still shown, lets no late refresh touch the row")
     func finishedTakeRefreshInDeleteAllGap() async throws {
       let dir = Self.makeTempDir()
       defer { Self.cleanup(dir) }
-      let coordinator = TranscriptCoordinator(
-        store: TranscriptStore(directory: dir.appendingPathComponent("rows")),
-        recordingArchive: RecordingArchive(directory: dir.appendingPathComponent("audio")))
-      let take = Self.makeTranscript(text: "delivered")
-      guard case .saved(let publication) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
-      else {
-        Issue.record("the commit did not save")
-        return
-      }
+      guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: false, audio: true)
+      else { return }
       var inGap: (listed: Bool, refreshed: Bool)?
       coordinator.recordings?.allRemovalWillRunForTesting = {
         inGap = (
           coordinator.visibleTranscripts.contains { $0.id == take.id },
-          coordinator.refreshFinishedTake(publication, with: take))
+          coordinator.refreshFinishedTake(publication, with: delivered))
       }
 
       await coordinator.deleteAll()
 
-      #expect(inGap?.listed == true, "control: the old list was still visible in the gap")
-      #expect(inGap?.refreshed == false)
+      #expect(inGap?.listed == true && inGap?.refreshed == false, "\(String(describing: inGap))")
       #expect(coordinator.visibleTranscripts.isEmpty)
     }
   #endif

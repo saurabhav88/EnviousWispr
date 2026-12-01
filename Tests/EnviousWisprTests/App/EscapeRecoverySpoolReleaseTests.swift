@@ -118,8 +118,7 @@ struct EscapeRecoverySpoolReleaseTests {
       """)
   }
 
-  /// #4930: the offer is for a row that exists. A pending row Delete All or a deletion removed
-  /// between its commit and the completion is not offered back, but its spool still goes.
+  /// #4930: a pending row removed before completion is not offered back, but its spool still goes.
   @Test("a recovery whose pending row is no longer live is not offered, and still releases its spool")
   func deadPendingRowIsNotOffered() {
     let live = Spy()

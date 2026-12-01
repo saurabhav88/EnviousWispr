@@ -146,11 +146,9 @@ struct DictationRecordingsTests {
   private func rig(archiveFolderBlocked: Bool = false) -> Rig {
     let root = TestTemporaryDirectory.url
       .appendingPathComponent("DictationRecordingsTests-\(UUID().uuidString)", isDirectory: true)
-    if archiveFolderBlocked {
-      // A plain file where the recordings folder belongs: the archive cannot prepare it.
+    if archiveFolderBlocked {  // a plain file where the recordings folder belongs
       try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-      FileManager.default.createFile(
-        atPath: root.appendingPathComponent("dictations").path, contents: Data())
+      FileManager.default.createFile(atPath: root.appendingPathComponent("dictations").path, contents: Data())
     }
     let storeDirectory = root.appendingPathComponent("transcripts", isDirectory: true)
     let store = TranscriptStore(directory: storeDirectory)
@@ -286,9 +284,8 @@ struct DictationRecordingsTests {
     #expect(try await rig.archive.usage().temporaryBytes == 0)
   }
 
-  /// #4930: the absence reason is written only while the permanent row exists, also on the
-  /// failure path that runs before any partial file does (here: the archive folder cannot be
-  /// prepared). After the row is gone the failure leaves nothing and reports a discard.
+  /// #4930: a failure before any partial file (the archive folder cannot be prepared) writes its
+  /// reason only while the permanent row exists; after the row is gone it is a discard.
   @Test("a recording that fails before any partial exists writes no reason for a deleted row")
   func failureBeforePartialChecksTheRow() async throws {
     var outcomes: [DictationRecordings.Outcome] = []

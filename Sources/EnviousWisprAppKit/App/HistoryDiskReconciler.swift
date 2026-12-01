@@ -415,7 +415,11 @@ import Foundation
         .map { ($0.id, $0) })
     let diskRows = read.permanent.map { newerRows[$0.id] ?? $0 }
     let rootIDs = Set(diskRows.map(\.id))
-    let heldRows = read.pending.filter { !rootIDs.contains($0.id) }
+    // #4930: a held row refreshed since this read began (delivery metrics) keeps its newer
+    // in-memory copy, but only while that copy is still a held row; a promoted one is not.
+    let heldRows = read.pending.filter { !rootIDs.contains($0.id) }.map {
+      newerRows[$0.id].flatMap { $0.escapeRecoveredAt != nil ? $0 : nil } ?? $0
+    }
     let knownIDs = rootIDs.union(heldRows.map(\.id))
     // #4075 G9: a row missing from the disk is kept only when it was written after this read
     // began (its file can land after the scan passed it) or when the read skipped a file. A
