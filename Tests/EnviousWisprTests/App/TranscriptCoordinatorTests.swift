@@ -362,6 +362,29 @@ struct TranscriptCoordinatorTests {
       #expect(rig.replies == [false] && rig.reopened == 0 && rig.closed == 0)
     }
 
+    @Test("Quit follows the commit it started on: a later held commit does not delay it")
+    func quitFollowsItsOwnCommit() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (first, releaseFirst) = try await Self.heldCommit(coordinator)
+      let rig = QuitRig()
+      #expect(rig.ask(coordinator) == false)
+      // A held command, then a later commit behind it: the later commit cannot finish yet.
+      let (gate, openGate) = AsyncStream.makeStream(of: Void.self)
+      _ = coordinator.transactionExecutorForTesting.enqueue {
+        for await _ in gate { break }
+        return true
+      }
+      let later = coordinator.enqueueFinishedTakeCommit(Self.makeTranscript(text: "later"), pending: false)
+      releaseFirst()
+      try await BoundedWait.until(rig.replied)
+      #expect(rig.replies == [true] && rig.forwards == 1, "Quit waited on the later commit")
+      openGate.finish()
+      _ = await first.result()
+      _ = await later.result()
+    }
+
     @Test("a denied Quit reopens new takes and the next Quit asks again")
     func quitDeniedRestoresAdmission() async throws {
       let dir = Self.makeTempDir()

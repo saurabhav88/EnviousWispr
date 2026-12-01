@@ -151,7 +151,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   @ObservationIgnored private var latestLiveCommit:
     (serial: UInt64, receipt: SerialCommandDrain.Receipt<FinishedTakeCommit>)?
   @ObservationIgnored private var nextLiveCommitSerial: UInt64 = 0
-  @ObservationIgnored private var liveCommitWaiters: [UInt64: @MainActor () -> Void] = [:]
+  /// Quit's observers, each bound to the serial of the commit that was newest when it asked.
+  @ObservationIgnored private var liveCommitWaiters:
+    [UInt64: (serial: UInt64, finished: @MainActor () -> Void)] = [:]
   @ObservationIgnored private var nextLiveCommitWaiter: UInt64 = 0
   @ObservationIgnored private var publishedImportProofs: [UUID: [HistoryCatalog.SourceVersion]] =
     [:]
@@ -1237,12 +1239,11 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
             + "(\(pending ? "pending" : "permanent"), \(measured == nil ? "failed" : "saved"))",
           level: .info, category: "PipelineTiming")
       }
-      if latestLiveCommit?.serial == serial {
-        latestLiveCommit = nil
-        let waiting = liveCommitWaiters.values
-        liveCommitWaiters = [:]
-        for waiter in waiting { waiter() }
-      }
+      if latestLiveCommit?.serial == serial { latestLiveCommit = nil }
+      // History runs commands in order, so this commit finishing finishes every earlier one too.
+      let ready = liveCommitWaiters.filter { $0.value.serial <= serial }
+      for key in ready.keys { liveCommitWaiters[key] = nil }
+      for waiter in ready.values { waiter.finished() }
       return commit
     }
     latestLiveCommit = (serial, receipt)
@@ -1250,14 +1251,15 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   }
 
   /// Quit's door onto the admitted live commit (#4930 phase 2): `finished` runs once when the
-  /// newest live commit completes. Returns a cancel for it, or nil when none is in flight.
+  /// commit that is newest NOW completes (a commit admitted later is not waited for). Returns a
+  /// cancel for it, or nil when none is in flight.
   func observeLiveCommitFinish(_ finished: @escaping @MainActor () -> Void)
     -> (@MainActor () -> Void)?
   {
-    guard latestLiveCommit != nil else { return nil }
+    guard let newest = latestLiveCommit else { return nil }
     nextLiveCommitWaiter &+= 1
     let id = nextLiveCommitWaiter
-    liveCommitWaiters[id] = finished
+    liveCommitWaiters[id] = (newest.serial, finished)
     return { [weak self] in self?.liveCommitWaiters[id] = nil }
   }
 
