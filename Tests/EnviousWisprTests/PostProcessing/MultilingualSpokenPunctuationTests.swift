@@ -170,7 +170,7 @@ struct MultilingualSpokenPunctuationTests {
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/5065"),
     arguments: [
       ("pt-BR", "Escreva", "Isto é um exemplo escreva-vírgula e este é o segundo escreva-ponto.", "Isto é um exemplo, e este é o segundo.", 2, true),
-      ("pt", "Diga", "Foi Diga‐ponto de interrogação mesmo", "Foi? Mesmo", 1, false),
+      ("pt", "ESCREVA", "Foi Escreva‐ponto de interrogação mesmo", "Foi? Mesmo", 1, false),
       ("pt", "Escreva", "a Escreva-ponto-e-vírgula b Escreva-ponto e vírgula c", "a; b; c", 2, false),
       ("pt", "Escreva", "um Escreva-ponto finalmente", "um. Finalmente", 1, false),
       ("pt", "Escreva", "Escreva-me no meu-escreva-ponto Escreva-ponto final-extra", "Escreva-me no meu-escreva-ponto Escreva-ponto final-extra", 0, false),
@@ -179,6 +179,8 @@ struct MultilingualSpokenPunctuationTests {
       ("pt", "Escreva", "Veja https://escreva-ponto.com e x+escreva-ponto@exemplo.pt", "Veja https://escreva-ponto.com e x+escreva-ponto@exemplo.pt", 0, false),
       ("pt", "Escreva", "/tmp/escreva-ponto.txt Escreva-ponto final.com", "/tmp/escreva-ponto.txt Escreva-ponto final.com", 0, false),
       ("pt", "Escreva", "Ela diz “Escreva-ponto”.", "Ela diz “.”.", 1, false),
+      ("pt", "meio", "Suba um meio-ponto. Agora meio ponto", "Suba um meio-ponto. Agora.", 1, true),
+      ("pt", "ponto-e", "Use o ponto-e-vírgula para separar as opções", "Use o ponto-e-vírgula para separar as opções", 0, false),
       ("de", "Diktiere", "um Diktiere-Punkt", "um Diktiere-Punkt", 0, false),
       ("pt", "", "um Escreva-ponto", "um Escreva-.", 1, true),
     ])

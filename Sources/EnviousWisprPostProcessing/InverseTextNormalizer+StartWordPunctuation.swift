@@ -42,7 +42,7 @@ extension InverseTextNormalizer {
   /// What a match is, each point pinned by `MultilingualSpokenPunctuationTests`:
   /// - `\b` + start word + horizontal whitespace + a command form + `\b`, case-insensitive. A command
   ///   form's internal spaces accept runs of horizontal whitespace; its apostrophe accepts `'` and `’`.
-  ///   Portuguese also accepts one joining hyphen between a start word and a complete command.
+  ///   Portuguese also accepts one joining hyphen after its default start word in a standalone command.
   /// - Horizontal whitespace only (space, tab, no-break space), **never a line break**: a start word
   ///   split from its command by a newline is not a command, and the leading whitespace the match eats
   ///   can never swallow a line break a previous command just produced.
@@ -234,11 +234,15 @@ extension InverseTextNormalizer {
   private static func separatingPortugueseStartWord(
     in text: String, language: String, start: String, rules: [SpokenPunctuationRule]
   ) -> String {
-    guard !start.isEmpty, LanguageNormalizer.baseCode(language) == "pt",
-      text.contains("-") || text.contains("\u{2010}")
+    // Only the default was observed. A custom word can make an ordinary compound identical to a
+    // command: "meio-ponto" means a semitone, and "ponto-e-vírgula" names the semicolon itself.
+    guard LanguageNormalizer.baseCode(language) == "pt", text.contains("-") || text.contains("\u{2010}"),
+      let defaultWord = SpokenPunctuationRules.defaultStartWord(for: language),
+      start.lowercased() == defaultWord.lowercased()
     else { return text }
     // Admit a standalone spoken phrase, optionally inside quotes/brackets or before sentence
-    // punctuation. A URL, email address or path can contain the exact same hyphenated spelling.
+    // punctuation. A URL, email address or path can contain the exact same hyphenated spelling;
+    // compact runs without whitespace stay literal. Spaced repeats reach mergeRepeatedCommand.
     let opening = #"[\p{Ps}\p{Pi}"']*"#
     let closing = #"[\p{Pe}\p{Pf}"'.,;:!?…]*(?=\s|\z)"#
     let forms = alternation(rules.flatMap(\.spokenForms))
