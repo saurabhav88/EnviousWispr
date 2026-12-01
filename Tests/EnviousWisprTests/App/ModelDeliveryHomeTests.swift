@@ -324,6 +324,43 @@ struct ModelDeliveryHomeTests {
     #expect(await library.freshInstalled(.parakeet) == false)
   }
 
+  @Test("Remove keeps Set up out until the old Ultra retirement finishes")
+  func removeJoinsUltraRetirementBeforeReinstall() async throws {
+    let fixture = try ParakeetHomeFixture.make()
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    for model in [ParakeetModel.v3, .ultra] { try await ParakeetHomeFixture.seedAdmitted(model, fixture) }
+    let (home, upgrade) = try await Self.upgradeHome(fixture, onboarding: false)
+    await home.awaitLaunchMigration()
+    let ultra = try #require(home.parakeetHandle)
+    let state = ParakeetUpgradeStateStore(metadataDirectory: ultra.metadataDirectory, targetCacheKey: ultra.cacheKey)
+    try state.write(.init(attempts: 2, refetchSpent: false, exhausted: false, declined: false))
+    let entered = BoundedWait.Signal(), release = BoundedWait.Signal(), removalStep = BoundedWait.Signal()
+    defer { release.fire() }
+    await home.controller.setRetirementDrainGateForTesting {
+      entered.fire()
+      try? await BoundedWait.until(release)
+    }
+    upgrade.onWaiterParkedForTesting = { removalStep.fire() }
+    let library = SpeechModelLibrary(modelDelivery: home)
+    library.parakeetRemoval.refusal = { nil }
+    library.parakeetRemoval.unloadForRemoval = { removalStep.fire(); return true }
+    let warm = Task { try await upgrade.prepareLoad() }
+    try await BoundedWait.until(entered)
+    let remove = try #require(library.removeParakeet())
+    try await BoundedWait.until(removalStep)
+    #expect(upgrade.isInstallWanted && library.installParakeet() == nil, "Remove still owns the install")
+    release.fire()
+    _ = await warm.result
+    await remove.value
+    try #require(library.parakeetRemoveNotice == nil && !upgrade.isInstallWanted)
+    try ParakeetHomeFixture.writeBytes(into: ultra.installDirectory)
+    let install = try #require(library.installParakeet())
+    guard case .attempted(.admitted) = await install.value else { Issue.record("Set up failed"); return }
+    #expect(await ultra.isAdmitted())
+    let payload = try #require(ManifestFixture.smallFiles.first)
+    #expect(try Data(contentsOf: ultra.installDirectory.appendingPathComponent(payload.path)) == payload.content)
+  }
+
   /// #4578 §3.4: one Parakeet command at a time. When this fails, Remove deletes a model while
   /// Set up model is installing it, or a second Set up model resets the download cycle again.
   @Test("while Set up model runs, Remove and a second Set up model are refused and change nothing")

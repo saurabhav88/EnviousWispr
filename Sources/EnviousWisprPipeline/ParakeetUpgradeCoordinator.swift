@@ -267,6 +267,10 @@ package final class ParakeetUpgradeCoordinator {
   /// delivery awaits exactly as it did when the adapter ran them inline; later
   /// callers wait for its result.
   private var preparing = false
+  // #4890: a new explicit install can make consent "wanted" again. A preparation that
+  // read the old install's budget must not spend it against the replacement's files.
+  private var removalGeneration: UInt64 = 0
+  private var retiringUltraForRefetch = false
   // Handoff only. Fresh invocations still run a stage.
   // Cleared at stage start; published before resuming waiters.
   private var completedPreparation: Result<PreparedLoad, any Error>?
@@ -496,6 +500,7 @@ package final class ParakeetUpgradeCoordinator {
     var current = prepared
     var loads = 0
     while true {
+      try requireInstallWanted()
       do {
         loads += 1
         try await load()
@@ -878,6 +883,7 @@ extension ParakeetUpgradeCoordinator {
       if let frozen, parakeetSelection.current != frozen { freeze(frozen) }
       return PreparedLoad(selection: frozen, isSelectionLoad: false)
     }
+    let generation = removalGeneration
     let enabled = (delivery ?? target.delivery).isEnabled()
     var state = ParakeetUpgradeState.fresh
     var exhausted = false
@@ -889,10 +895,10 @@ extension ParakeetUpgradeCoordinator {
       emit(.storeUnavailable(reason))
       exhausted = true
     }
-    v3Accepted = v3RejectedThisLaunch ? false : await acceptV3()
-    // #4578: acceptance awaited the donor migration; a Remove recorded meanwhile stops here,
-    // before any vendor selection, admission read or fetch below.
-    try requireInstallWanted()
+    let accepted = v3RejectedThisLaunch ? false : await acceptV3()
+    // Acceptance awaited the donor migration. Commit its result only for the same install.
+    try requireInstallWanted(since: generation)
+    v3Accepted = accepted
 
     // The legacy route's location refusal (#2697) holds for the target too:
     // nothing reads, fetches into or deletes from a refused Ultra location.
@@ -918,7 +924,7 @@ extension ParakeetUpgradeCoordinator {
       throw rowT()
     }
     let ultraAdmitted = await target.delivery.isAdmitted()
-    try requireInstallWanted()
+    try requireInstallWanted(since: generation)
     if ultraAdmitted {
       // A: admitted, within budget.
       if state.attempts < Self.attemptBudget {
@@ -933,12 +939,13 @@ extension ParakeetUpgradeCoordinator {
           state.refetchSpent = true
           try target.store.write(state)  // refetch intent BEFORE deleting
           emit(.refetchStarted)
-          guard
-            await target.delivery.retireOwnedInstall(ownedModelsRoot: target.ownedModelsRoot)
-          else {
-            // A cancelled preparation decides nothing; the next selection
-            // point continues from the persisted state.
-            try Task.checkCancellation()
+          retiringUltraForRefetch = true
+          let retired = await target.delivery.retireOwnedInstall(ownedModelsRoot: target.ownedModelsRoot)
+          retiringUltraForRefetch = false
+          // A cancelled or removed preparation decides nothing on either retirement outcome.
+          try Task.checkCancellation()
+          try requireInstallWanted(since: generation)
+          guard retired else {
             // Bytes that cannot be removed cannot be refetched: the spent
             // count and the refetch intent stay, and the target is exhausted.
             emit(.retirementFailed(.ultra))
@@ -947,7 +954,6 @@ extension ParakeetUpgradeCoordinator {
             if v3Accepted, let v3 = v3Request() { return selected(v3, row: "V") }
             throw rowT()
           }
-          try Task.checkCancellation()
           emit(.removedTarget)
           state.attempts = 0
           try target.store.write(state)
@@ -1249,6 +1255,11 @@ extension ParakeetUpgradeCoordinator {
     }
   }
 
+  private func requireInstallWanted(since generation: UInt64) throws {
+    try requireInstallWanted()
+    guard generation == removalGeneration else { throw CancellationError() }
+  }
+
   /// #4578: the launch migration of an existing v3 copy into our own directory (a local copy,
   /// never a fetch), skipped when the person removed Parakeet. Its result is discarded: it acts
   /// on nothing (see `ModelDeliveryHome.installParakeetUpgrade`).
@@ -1294,8 +1305,20 @@ extension ParakeetUpgradeCoordinator {
   /// the background upgrade (without recording a decline: Set up model restores it), the
   /// obsolete-install cleanup, the frozen load choice, and any foreground or background
   /// transfer on either handle (drained before this returns).
-  package func recordRemovalByUser() async throws {
+  package func recordRemovalByUser(settleLoad: @MainActor () async -> Void = {}) async throws {
+    // The old retirement owns a deletion already in motion. Finish it before committing
+    // Remove, then join any physical load its preparation started (#4859). Ordinary transfers
+    // stay cancellable by the record-first drain below. A newer retirement can enter at an await.
+    repeat {
+      if retiringUltraForRefetch {
+        _ = try? await waitForPreparation()
+        try Task.checkCancellation()
+      }
+      await settleLoad()
+      try Task.checkCancellation()
+    } while retiringUltraForRefetch
     try installIntent?.write(removedByUser: true)
+    removalGeneration &+= 1
     backgroundCommandGeneration &+= 1
     foregroundCancelGeneration &+= 1
     backgroundFetch?.task.cancel()

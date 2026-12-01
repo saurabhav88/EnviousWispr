@@ -561,7 +561,9 @@ struct ParakeetUpgradePolicyTests {
       // and reload Ultra, but must not fall back to v3. The model assertion below
       // binds that distinction.
       #expect(plan == .reload)
-      #expect(rig.selection.current?.model == (newPoint ? .ultra : .v3))
+      var loaded: ParakeetModel?
+      try await c.loadPrepared(joined, checkCaller: {}, load: { loaded = rig.selection.current?.model })
+      #expect(loaded == (newPoint ? .ultra : .v3))
     }
   }
 
@@ -1788,6 +1790,41 @@ struct ParakeetUpgradePolicyTests {
     let prepared = try await rig.coordinator.prepareLoad()
     #expect(prepared.selection?.model == .v3)
     #expect(await rig.controller.isAdmitted(rig.ultraRegistration), "the Ultra bytes stay")
+  }
+
+  @Test("A Remove during either Ultra retirement outcome leaves no v3 request", arguments: [false, true])
+  func removalDuringRefetchRetirement(refusal: Bool) async throws {
+    let rig = try await Self.rig(
+      v3: true, ultra: true,
+      state: .init(attempts: 2, refetchSpent: false, exhausted: false, declined: false),
+      installIntent: true)
+    defer { try? FileManager.default.removeItem(at: rig.root) }
+    let locked = refusal ? try Self.lock(.install, rig) : nil
+    defer {
+      if let locked { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: locked.path) }
+    }
+    let gate = StageGate()
+    await rig.controller.setRetirementDrainGateForTesting { await gate.pass() }
+    let preparation = Task { try await rig.coordinator.prepareLoad() }
+    await gate.waitForEntry(1)
+    let prior = Self.state(rig)
+    try ParakeetInstallIntentStore(metadataDirectory: rig.metadata).write(removedByUser: true)
+    gate.open()
+    await #expect(throws: ParakeetRemovedByUserError.self) { _ = try await preparation.value }
+    #expect(rig.selection.current == nil && Self.state(rig) == prior)
+  }
+
+  @Test("An already prepared request cannot start its physical load after Remove")
+  func removedPreparedRequestRefusesLoad() async throws {
+    let rig = try await Self.rig(v3: true, ultra: true, installIntent: true)
+    defer { try? FileManager.default.removeItem(at: rig.root) }
+    let prepared = try await rig.coordinator.prepareLoad()
+    try await rig.coordinator.recordRemovalByUser()
+    var calls = 0
+    await #expect(throws: ParakeetRemovedByUserError.self) {
+      try await rig.coordinator.loadPrepared(prepared, checkCaller: {}, load: { calls += 1 })
+    }
+    #expect(calls == 0)
   }
 
   @Test("X: a reset that fails between fields after deletion never starts a fetch")
