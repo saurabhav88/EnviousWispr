@@ -185,8 +185,8 @@ package actor LocaleClaims {
   private var dispositions: [String: KeptDisposition]
   private let keptStore: KeptLocaleStore
 
-  /// #5140: advances on every save of `dispositions` and on every keep download that landed, so
-  /// a reader can tell whether the kept record or the installed languages changed while it was
+  /// #5140: advances on every save of `dispositions` and at the end of every keep download, so a
+  /// reader can tell whether the kept record or the installed languages changed while it was
   /// reading the installed lists. Never persisted.
   package private(set) var keptRevision: UInt64 = 0
 
@@ -347,11 +347,11 @@ package actor LocaleClaims {
         persistDispositions()
         if wasRemoval { settleRemovalWaiters(tag) }
       }
-      // #5140: a download that landed changes what a sheet read sees even when no record
-      // changes (a re-download of a kept language, kept or unsecured), so a read that saw the
-      // language absent is now stale and must see the revision move.
-      keptRevision &+= 1
     }
+    // #5140: every keep download that ends may have changed what a sheet read sees, even with no
+    // record change and even when it failed or was cancelled (Apple's transfer can land files and
+    // still throw), so a read that overlapped it is stale and must see the revision move.
+    keptRevision &+= 1
     let remaining = decrementUse(tag)
     let released = remaining == 0 ? await releaseIfAllowed(tag) : "still_in_use"
     activeKeepTag = nil
