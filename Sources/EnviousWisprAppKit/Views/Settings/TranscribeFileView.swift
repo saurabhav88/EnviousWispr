@@ -250,25 +250,23 @@ struct TranscribeFileView: View {
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isStaticText)
         } else {
-          // Keep one native button as eligibility changes so its accessibility element survives.
-          Button { coordinator.jump(to: step) } label: {
-            chip.opacity(canGo ? 1 : 0)
-          }
-          .buttonStyle(.plain)
-          .disabled(!canGo)
-          .accessibilityLabel(title)
-          .overlay {
-            // A disabled plain button dims its label. Draw the same chip at its readable tint.
-            if !canGo {
-              chip.allowsHitTesting(false).accessibilityHidden(true)
-            }
-          }
+          Button { coordinator.jump(to: step) } label: { chip }
+            .buttonStyle(StepButtonStyle())
+            .accessibilityLabel(title)
+            .disabled(!canGo)
         }
       }
     }
     .padding(.horizontal, 8)
     .background(Color.stPageBg)
     .overlay(alignment: .bottom) { Divider() }
+  }
+
+  /// Match a plain button's press feedback without dimming its readable progress text when disabled.
+  private struct StepButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+      configuration.label.opacity(configuration.isPressed ? 0.75 : 1)
+    }
   }
 
   private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool, canGo: Bool) -> some View {
