@@ -185,6 +185,10 @@ package actor LocaleClaims {
   private var dispositions: [String: KeptDisposition]
   private let keptStore: KeptLocaleStore
 
+  /// #5140: advances on every save of `dispositions`, so a reader can tell whether the kept record
+  /// changed while it was reading the installed lists. Never persisted.
+  package private(set) var keptRevision: UInt64 = 0
+
   /// The one keep download in flight, app-wide (the dictation sheet and the meeting card share it).
   private var activeKeepTag: String?
 
@@ -339,7 +343,7 @@ package actor LocaleClaims {
       if commit == .kept, dispositions[tag] != .kept {
         let wasRemoval = dispositions[tag] == .removal
         dispositions[tag] = .kept
-        keptStore.save(dispositions)
+        persistDispositions()
         if wasRemoval { settleRemovalWaiters(tag) }
       }
     }
@@ -365,7 +369,7 @@ package actor LocaleClaims {
       result = .notKept
     } else {
       dispositions[tag] = .removal
-      keptStore.save(dispositions)
+      persistDispositions()
       if uses[tag] != nil {
         result = .deferred
       } else {
@@ -540,12 +544,18 @@ package actor LocaleClaims {
     return "release_refused"
   }
 
+  /// The only save of the kept record (#5140): every change also advances `keptRevision`.
+  private func persistDispositions() {
+    keptStore.save(dispositions)
+    keptRevision &+= 1
+  }
+
   /// After macOS gave a claim back: it is no longer ours, and a removal request is done.
   private func forgetReleased(_ tag: String) {
     owned.remove(tag)
     if dispositions[tag] == .removal {
       dispositions[tag] = nil
-      keptStore.save(dispositions)
+      persistDispositions()
       settleRemovalWaiters(tag)
     }
   }

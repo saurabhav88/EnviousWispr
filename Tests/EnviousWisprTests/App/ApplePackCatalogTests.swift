@@ -24,15 +24,17 @@ struct ApplePackCatalogTests {
   /// copy and this one making different decisions about a claim neither owned — so these tests now
   /// drive the SAME transaction production uses instead of a stand-in for it.
   private func makeClaims(
-    journal: Journal, reserved: [String] = [], refuses: Bool = false
+    journal: Journal, reserved: [String] = [], refuses: Bool = false,
+    kept: [String: KeptDisposition] = [:], reserveError: (any Error)? = nil
   ) -> LocaleClaims {
     let box = ReservedBox(reserved)
     return LocaleClaims(
-      keptStore: .ephemeral(),
+      keptStore: .ephemeral(kept),
       inventory: LocaleInventory(
         reserved: { await box.locales() },
         reserve: { locale in
           await journal.note("reserve:\(locale.identifier(.bcp47))")
+          if let reserveError { throw reserveError }
           return refuses ? false : await box.add(locale.identifier(.bcp47))
         },
         release: { locale in
@@ -41,6 +43,24 @@ struct ApplePackCatalogTests {
         },
         maximumReserved: { 5 }
       ))
+  }
+
+  /// #5140: every report the catalogue sends, as one comparable line each.
+  private final class Reports: Sendable {
+    private let lines = OSAllocatedUnfairLock<[String]>(initialState: [])
+    var all: [String] { lines.withLock { $0 } }
+    var sink: @Sendable (PackReport) -> Void {
+      { report in self.lines.withLock { $0.append(Self.line(report)) } }
+    }
+    private static func line(_ report: PackReport) -> String {
+      guard case let .installEnded(tag, outcome, count, limit, error) = report else {
+        guard case let .keptMissing(tag, count, limit) = report else { return "" }
+        return "missing \(tag) \(count)/\(limit)"
+      }
+      let counts = "\(count.map(String.init) ?? "-")/\(limit.map(String.init) ?? "-")"
+      return "\(outcome.rawValue) \(tag) \(counts)" + (error.map { " " + id($0) } ?? "")
+    }
+    static func id(_ error: any Error) -> String { "\((error as NSError).domain)#\((error as NSError).code)" }
   }
 
   private actor InstalledBox {
@@ -72,7 +92,8 @@ struct ApplePackCatalogTests {
     supported: [String] = ["en-US", "fr-FR", "de-DE"],
     installed: [String] = ["en-US"],
     installFails: Bool = false,
-    installLands: Bool = true
+    installLands: Bool = true,
+    cancelsWhileFailing: Bool = false
   ) -> ApplePackCatalog.Dependencies {
     // A successful install LISTS the language afterwards, as Apple's does (#5123: the keep commits
     // only for a language this module actually lists).
@@ -88,6 +109,7 @@ struct ApplePackCatalogTests {
       },
       install: { tag in
         await journal.note("install:\(tag)")
+        if cancelsWhileFailing { withUnsafeCurrentTask { $0?.cancel() } }
         if installFails { throw LivePreviewError.notPrepared }
         if installLands { await box.add(tag) }
       }
@@ -121,10 +143,13 @@ struct ApplePackCatalogTests {
   @Test("Installing reserves, installs, and keeps the claim")
   func installReservesInstallsKeeps() async throws {
     let journal = Journal()
+    let reports = Reports()
     let catalog = ApplePackCatalog(
-      dependencies: makeDeps(journal: journal), claims: makeClaims(journal: journal))
+      dependencies: makeDeps(journal: journal), claims: makeClaims(journal: journal),
+      report: reports.sink)
 
     let result = try await catalog.install(tag: "fr-FR")
+    #expect(reports.all == ["kept fr-FR 1/4"])
 
     let calls = await journal.calls
     let reserve = calls.firstIndex(of: "reserve:fr-FR")
@@ -138,16 +163,20 @@ struct ApplePackCatalogTests {
 
   /// The reservation is a scarce slot (five per process). Leaking one on the failure path would
   /// silently shrink the budget every time a download failed.
-  @Test("A failed install still releases its reservation")
-  func failedInstallStillReleases() async {
+  /// #5140: also when the task was cancelled during the failing transfer, since an installer error
+  /// outranks a cancel in what the press throws and reports.
+  @Test("A failed install still releases its reservation", arguments: [false, true])
+  func failedInstallStillReleases(cancelled: Bool) async {
     let journal = Journal()
+    let reports = Reports()
     let catalog = ApplePackCatalog(
-      dependencies: makeDeps(journal: journal, installFails: true),
-      claims: makeClaims(journal: journal))
+      dependencies: makeDeps(journal: journal, installFails: true, cancelsWhileFailing: cancelled),
+      claims: makeClaims(journal: journal), report: reports.sink)
 
-    await #expect(throws: (any Error).self) {
-      _ = try await catalog.install(tag: "fr-FR")
+    await #expect(throws: LivePreviewError.notPrepared) {
+      _ = try await Task { try await catalog.install(tag: "fr-FR") }.value
     }
+    #expect(reports.all == ["failed fr-FR 0/4 \(Reports.id(LivePreviewError.notPrepared))"])
 
     let calls = await journal.calls
     #expect(calls.contains("release:fr-FR"), "reservation leaked on the failure path: \(calls)")
@@ -315,6 +344,7 @@ struct ApplePackCatalogTests {
   func lateCancellationIsReported() async throws {
     let journal = Journal()
     let claims = makeClaims(journal: journal)
+    let reports = Reports()
     let handle = OSAllocatedUnfairLock<Task<PackInstallResult, any Error>?>(initialState: nil)
     let landed = OSAllocatedUnfairLock(initialState: false)
     let (start, go) = AsyncStream<Void>.makeStream()
@@ -327,7 +357,7 @@ struct ApplePackCatalogTests {
           return landed.withLock { $0 } ? ["fr-FR"] : []
         },
         install: { _ in landed.withLock { $0 = true } }),
-      claims: claims)
+      claims: claims, report: reports.sink)
     let task = Task {
       for await _ in start { break }
       return try await catalog.install(tag: "fr-FR")
@@ -337,6 +367,7 @@ struct ApplePackCatalogTests {
     go.finish()
 
     await #expect(throws: CancellationError.self) { try await task.value }
+    #expect(reports.all == ["cancelled fr-FR 0/4"])
     #expect(await journal.calls.contains("release:fr-FR"), "not kept, so the new claim goes back")
     handle.withLock { $0 = nil }
     #expect(try await catalog.install(tag: "fr-FR").outcome == .kept, "and the next press is admitted")
@@ -396,12 +427,14 @@ struct ApplePackCatalogTests {
   @Test("An install without a claim that leaves the pack missing fails (#4937)")
   func unclaimedInstallNeedsThePack() async throws {
     let journal = Journal()
+    let reports = Reports()
     let catalog = ApplePackCatalog(
       dependencies: makeDeps(journal: journal, installLands: false),
-      claims: makeClaims(journal: journal, refuses: true))
+      claims: makeClaims(journal: journal, refuses: true), report: reports.sink)
     await #expect(throws: ApplePackCatalogError.notInstalled) {
       try await catalog.install(tag: "fr-FR")
     }
+    #expect(reports.all == ["not_installed fr-FR 0/4"])
     let acts = await journal.calls.filter { $0.hasPrefix("install:") || $0.hasPrefix("release:") }
     #expect(acts == ["install:fr-FR"])
   }
@@ -455,6 +488,7 @@ struct ApplePackCatalogTests {
   func cancelledInstallHoldsClaimUntilReturn() async throws {
     let journal = Journal()
     let claims = makeClaims(journal: journal)
+    let reports = Reports()
     let entered = BoundedWait.Signal()
     let release = BoundedWait.Signal()
     let catalog = ApplePackCatalog(
@@ -466,7 +500,7 @@ struct ApplePackCatalogTests {
           try? await BoundedWait.until(release)
           try Task.checkCancellation()
         }),
-      claims: claims)
+      claims: claims, report: reports.sink)
 
     let task = Task { try await catalog.install(tag: "de-DE") }
     do {
@@ -476,18 +510,84 @@ struct ApplePackCatalogTests {
       _ = await task.result
       throw error
     }
+    await #expect(throws: ApplePackCatalogError.downloadInProgress) {
+      try await catalog.install(tag: "fr-FR")
+    }
+    #expect(reports.all == ["refused_busy fr-FR -/-"])
     task.cancel()
     #expect(await claims.useCount("de-DE") == 1, "still installing: the claim stays")
 
     release.fire()
     let outcome = try await BoundedWait.result(of: task, onExpiry: { release.fire() })
     #expect(throws: CancellationError.self) { try outcome.get() }
+    #expect(Array(reports.all.dropFirst()) == ["cancelled de-DE 0/4"])
     #expect(await claims.useCount("de-DE") == 0)
     #expect(await journal.calls.contains("release:de-DE"))
     // #5123: the app-wide download slot was freed, so the next press is admitted.
     await #expect(throws: ApplePackCatalogError.notInstalled) {
       try await catalog.install(tag: "de-DE")
     }
+  }
+
+  /// #5140: one report per press on the exits no other test reaches, each with its unchanged throw.
+  @Test("Admission refusals and an unsecured install each report once")
+  func remainingExitsReportOnce() async throws {
+    let (journal, reports) = (Journal(), Reports())
+    func catalog(_ claims: LocaleClaims) -> ApplePackCatalog {
+      .init(
+        dependencies: .init(supportedTags: { [] }, installedTags: { ["fr-FR"] }, install: { _ in }),
+        claims: claims, report: reports.sink)
+    }
+    let full = makeClaims(journal: journal, kept: ["a": .kept, "b": .kept, "c": .kept, "d": .kept])
+    await #expect(throws: ApplePackCatalogError.keepLimitReached) {
+      try await catalog(full).install(tag: "fr-FR")
+    }
+    let slot = NSError(domain: "SFSpeechErrorDomain", code: 11)
+    await #expect(throws: ApplePackCatalogError.noFreeSlot) {
+      try await catalog(makeClaims(journal: journal, reserveError: slot)).install(tag: "fr-FR")
+    }
+    let other = NSError(domain: "SFSpeechErrorDomain", code: 7)
+    await #expect(throws: other) {
+      try await catalog(makeClaims(journal: journal, reserveError: other)).install(tag: "fr-FR")
+    }
+    let cancelled = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      return try await catalog(makeClaims(journal: journal)).install(tag: "fr-FR")
+    }
+    await #expect(throws: CancellationError.self) { try await cancelled.value }
+    let result = try await catalog(makeClaims(journal: journal, refuses: true)).install(tag: "fr-FR")
+    #expect(result.outcome == .installedUnsecured)
+    #expect(
+      reports.all == [
+        "refused_limit fr-FR -/-", "refused_no_slot fr-FR -/-",
+        "claim_failed fr-FR -/- \(Reports.id(other))", "cancelled fr-FR -/-", "installed_unsecured fr-FR 0/4",
+      ])
+  }
+
+  /// #5140: only an opted-in read reports, only kept languages both modules lack, and nothing at
+  /// all when the kept record changed during the read.
+  @Test("A fresh sheet read reports kept languages macOS deleted, unless the kept record moved")
+  func missingKeptLanguagesReport() async {
+    let (journal, reports) = (Journal(), Reports())
+    let claims = makeClaims(journal: journal, kept: ["fr-FR": .kept, "yue-CN": .kept])
+    let mutate = OSAllocatedUnfairLock(initialState: false)
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["en-US", "fr-FR"] },
+        installedTags: {
+          if mutate.withLock({ $0 }) { _ = await claims.remove(Locale(identifier: "yue-CN")) }
+          return ["en-US"]
+        },
+        install: { _ in }, anyModuleInstalledTags: { ["en-US", "yue-CN"] }),
+      claims: claims, report: reports.sink)
+
+    _ = await catalog.state()
+    #expect(reports.all.isEmpty, "a default read stays silent")
+    _ = await catalog.state(reportMissing: true)
+    #expect(reports.all == ["missing fr-FR 2/4"])
+    mutate.withLock { $0 = true }
+    _ = await catalog.state(reportMissing: true)
+    #expect(reports.all == ["missing fr-FR 2/4"], "a Remove during the read drops the batch")
   }
 }
 
