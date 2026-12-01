@@ -237,6 +237,7 @@ public enum ASRRetryDeadlineDisposition: String, Sendable {
 public final class TelemetryService {
   public static let shared = TelemetryService()
   private var settingsHelpCaptureBudget = SettingsHelpCaptureBudget()
+  private var livePreviewMissingBudget = LivePreviewMissingBudget()
   private init() {
     takeStages = TakeStageLedger()
     postHogLane = .shared
@@ -3277,6 +3278,52 @@ public final class TelemetryService {
           name: event, stringProps: properties.compactMapValues { $0 as? String },
           intProps: properties.compactMapValues { $0 as? Int },
           boolProps: properties.compactMapValues { $0 as? Bool }))
+    #endif
+    postHogLane.capture(event, properties: properties)
+  }
+
+  /// #5140: one Live Preview language download ended. `surface` is `dictation` or `meeting`;
+  /// `language` is the Apple locale tag the user picked from Apple's own list (founder-approved,
+  /// Gate 1 2026-11-30); `outcome` is `PackInstallOutcome`'s closed set. Counts appear only on
+  /// exits that read them; a failed row adds the closed `error_domain` and an Int code, never the
+  /// error's message.
+  public func livePreviewPackInstall(
+    surface: String, language: String, outcome: String, keptCount: Int?, keptLimit: Int?,
+    error: (any Error)?
+  ) {
+    let event = "live_preview.pack_install"
+    var properties: [String: Any] = ["surface": surface, "language": language, "outcome": outcome]
+    if let keptCount { properties["kept_count"] = keptCount }
+    if let keptLimit { properties["kept_limit"] = keptLimit }
+    if let error {
+      properties["error_domain"] = Self.livePreviewErrorDomain(error)
+      properties["error_code"] = (error as NSError).code
+    }
+    #if DEBUG
+      testEventHook?(
+        CapturedTelemetryEvent(
+          name: event, stringProps: properties.compactMapValues { $0 as? String },
+          intProps: properties.compactMapValues { $0 as? Int }))
+    #endif
+    postHogLane.capture(event, properties: properties)
+  }
+
+  /// #5140: a fresh dictation language sheet visit found a language the user keeps absent from
+  /// both Apple module lists (an empty Apple read can produce the same result).
+  /// At most once per language per app run while usage capture runs (`LivePreviewMissingBudget`).
+  public func livePreviewPackMissing(language: String, keptCount: Int, keptLimit: Int) {
+    guard livePreviewMissingBudget.admit(
+      tag: language, captureAvailable: ObservabilityBootstrap.isUsageCaptureRunning
+    ) else { return }
+    let event = "live_preview.pack_missing"
+    let properties: [String: Any] = [
+      "language": language, "kept_count": keptCount, "kept_limit": keptLimit,
+    ]
+    #if DEBUG
+      testEventHook?(
+        CapturedTelemetryEvent(
+          name: event, stringProps: properties.compactMapValues { $0 as? String },
+          intProps: properties.compactMapValues { $0 as? Int }))
     #endif
     postHogLane.capture(event, properties: properties)
   }

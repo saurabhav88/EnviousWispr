@@ -96,6 +96,8 @@ language.transcription_latency	ungraded	ungraded	-	pre-#2987
 launch.model_preload_completed	ungraded	ungraded	-	pre-#2987
 limb.failure_observed	ungraded	ungraded	-	pre-#2987
 live_preview.outcome	ungraded	ungraded	-	pre-#2987
+live_preview.pack_install	per_user_action	keep	posthog-events.md FACT: app-posthog-events (founder, release review 14 days after the first release with #5140: kept share of admitted downloads by macOS version; reopen #5123 under 90% on macOS 27)	#5140
+live_preview.pack_missing	rare_failure	keep	posthog-events.md FACT: app-posthog-events (founder, release review 14 days after the first release with #5140: share of installs with a kept download whose later sheet visit found that language absent from both Apple module lists; reopen #5123 over 1%)	#5140
 llm.polish_completed	ungraded	ungraded	-	pre-#2987
 llm.polish_failed	ungraded	ungraded	-	pre-#2987
 llm.polish_skipped	ungraded	ungraded	-	pre-#2987
