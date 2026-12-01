@@ -163,6 +163,29 @@ public final class TranscriptStore {
       return (true, versions)
     }
 
+    /// #4930 phase 2: a pending (Escape Recovery) row, written like `savePending` but under the
+    /// shared-root lock and only into the transcript root `expectedRootIdentity` names. Fails
+    /// closed: an unavailable or contended lock is `.lockContended`, a replaced root `.staleRoot`.
+    package func savePendingWithProof(
+      _ transcript: Transcript,
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity
+    ) throws -> RootCheckedSaveOutcome {
+      let lockFD: Int32
+      switch TranscriptStore.acquireDeleteAllLockWithRetry(besides: directory) {
+      case .acquired(let fd): lockFD = fd
+      case .unavailable, .contended: return .lockContended
+      }
+      defer { close(lockFD) }
+      guard TranscriptTimingStore.directoryIdentity(of: directory) == expectedRootIdentity else {
+        return .staleRoot
+      }
+      historyChanges?.begin()
+      defer { historyChanges?.finish(.transcript(transcript.id)) }
+      TranscriptStore.prepareDirectory(at: pendingDirectory, dropSpotlightMarker: false)
+      try TranscriptStore.write(transcript, into: pendingDirectory)
+      return .saved(nil)
+    }
+
     package enum RootCheckedSaveOutcome: Sendable {
       case saved([HistoryCatalog.SourceVersion]?)
       case staleRoot
@@ -191,7 +214,8 @@ public final class TranscriptStore {
     package func saveWithProof(
       _ transcript: Transcript,
       expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?,
-      allowContendedDirectoryPin: Bool = false
+      allowContendedDirectoryPin: Bool = false,
+      failClosedWhenLockUnavailable: Bool = false
     ) throws -> RootCheckedSaveOutcome {
       guard let expectedRootIdentity else {
         return .saved(try writeLocked(transcript, expectedRootIdentity: nil).versions)
@@ -201,6 +225,8 @@ public final class TranscriptStore {
       case .acquired(let fd):
         lockFD = fd
       case .unavailable:
+        // #4930: a live dictation commit refuses rather than writing without the lock.
+        guard !failClosedWhenLockUnavailable else { return .lockContended }
         lockFD = nil
       case .contended:
         guard allowContendedDirectoryPin else { return .lockContended }
@@ -1524,7 +1550,9 @@ public final class TranscriptStore {
   /// Create the directory at 0700, optionally drop a `.metadata_never_index`
   /// Spotlight marker, and re-enforce permissions on every call. Soft-fails on
   /// any filesystem operation — better to lose a privacy guarantee than crash.
-  private static func prepareDirectory(at directory: URL, dropSpotlightMarker: Bool = true) {
+  private nonisolated static func prepareDirectory(
+    at directory: URL, dropSpotlightMarker: Bool = true
+  ) {
     let fm = FileManager.default
     try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
     try? fm.setAttributes(
@@ -2190,7 +2218,7 @@ public final class TranscriptStore {
     return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
   }
 
-  private static let spotlightMarkerName = ".metadata_never_index"
+  private nonisolated static let spotlightMarkerName = ".metadata_never_index"
 }
 
 /// What one sweep did (#2087).

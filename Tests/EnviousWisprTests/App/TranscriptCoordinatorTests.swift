@@ -136,6 +136,112 @@ struct TranscriptCoordinatorTests {
 
   // MARK: - append(_:) contract
 
+  // MARK: - Finished dictation commit (#4930 phase 2)
+
+  @Test("a finished dictation commits to disk and lists once, even when already listed")
+  func finishedTakeCommitPublishesOnce() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+    let take = Self.makeTranscript(text: "finished take")
+    coordinator.append(take)  // a disk read that already saw the row
+    let result = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
+    guard case .saved(let publication) = result else {
+      Issue.record("commit did not save: \(result)")
+      return
+    }
+    #expect(publication.rowID == take.id && !publication.pending)
+    #expect(coordinator.visibleTranscripts.filter { $0.id == take.id }.count == 1)
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("\(take.id.uuidString).json").path))
+  }
+
+  @Test("a pending (Escape Recovery) commit writes into the pending folder")
+  func finishedTakeCommitWritesPending() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+    let take = Self.makeTranscript(text: "kept after cancel")
+    let result = await coordinator.enqueueFinishedTakeCommit(take, pending: true).result()
+    guard case .saved(let publication) = result else {
+      Issue.record("pending commit did not save: \(result)")
+      return
+    }
+    #expect(publication.pending)
+    let pendingFile = dir.appendingPathComponent(AppConstants.pendingTranscriptsDir)
+      .appendingPathComponent("\(take.id.uuidString).json")
+    #expect(FileManager.default.fileExists(atPath: pendingFile.path))
+  }
+
+  @Test("Delete All queued after a commit removes it; queued before, the commit still lands")
+  func finishedTakeCommitOrdersWithDeleteAll() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+    let first = Self.makeTranscript(text: "before delete all")
+    let receipt = coordinator.enqueueFinishedTakeCommit(first, pending: false)
+    await coordinator.deleteAll()
+    if case .failed(let error) = await receipt.result() { Issue.record("commit failed: \(error)") }
+    #expect(coordinator.visibleTranscripts.isEmpty, "Delete All queued after the commit kept it")
+
+    #if DEBUG
+      // Wait for Delete All to take its place in the queue before the commit is admitted.
+      let (admitted, signal) = AsyncStream.makeStream(of: Int.self)
+      coordinator.transactionExecutorForTesting.didAdmitForTesting = { signal.yield($0) }
+      let deleting = Task { await coordinator.deleteAll() }
+      for await _ in admitted { break }
+      coordinator.transactionExecutorForTesting.didAdmitForTesting = nil
+    #else
+      let deleting = Task { await coordinator.deleteAll() }
+    #endif
+    let second = Self.makeTranscript(text: "after delete all")
+    let later = coordinator.enqueueFinishedTakeCommit(second, pending: false)
+    await deleting.value
+    guard case .saved = await later.result() else {
+      Issue.record("a commit queued behind Delete All did not save")
+      return
+    }
+    #expect(coordinator.visibleTranscripts.map(\.id) == [second.id])
+  }
+
+  @Test("a commit waits behind an earlier History command")
+  func finishedTakeCommitWaitsItsTurn() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+    let (held, release) = AsyncStream.makeStream(of: Void.self)
+    let head = coordinator.transactionExecutorForTesting.enqueue {
+      for await _ in held { break }
+      return true
+    }
+    let take = Self.makeTranscript(text: "queued take")
+    let receipt = coordinator.enqueueFinishedTakeCommit(take, pending: false)
+    await Task.yield()
+    #expect(coordinator.visibleTranscripts.isEmpty, "the commit ran before the earlier command")
+    release.yield()
+    release.finish()
+    _ = await head.result()
+    guard case .saved = await receipt.result() else {
+      Issue.record("the queued commit did not save")
+      return
+    }
+    #expect(coordinator.visibleTranscripts.map(\.id) == [take.id])
+  }
+
+  @Test("a commit fails closed and lists nothing when the transcript root is gone")
+  func finishedTakeCommitFailsClosed() async throws {
+    let dir = Self.makeTempDir()
+    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+    Self.cleanup(dir)
+    let take = Self.makeTranscript(text: "no root")
+    let result = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
+    guard case .failed = result else {
+      Issue.record("commit saved without a transcript root")
+      return
+    }
+    #expect(coordinator.visibleTranscripts.isEmpty)
+    #expect(!FileManager.default.fileExists(atPath: dir.path))
+  }
+
   @Test("append inserts at index 0")
   func testAppendInsertsAtIndexZero() async throws {
     let dir = Self.makeTempDir()

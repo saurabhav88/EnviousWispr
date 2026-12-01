@@ -140,6 +140,10 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   @ObservationIgnored private let readCatalogProof:
     @Sendable (UUID) throws -> [HistoryCatalog.SourceVersion]
   @ObservationIgnored private var liveRowVersions: [UUID: UInt64] = [:]
+  /// #4930 phase 2: the publication each finished dictation's commit made, by row id. A later
+  /// refresh of that row is valid only while its token is still recorded here.
+  @ObservationIgnored private var finishedTakePublications: [UUID: UInt64] = [:]
+  @ObservationIgnored private var nextFinishedTakePublication: UInt64 = 0
   @ObservationIgnored private var publishedImportProofs: [UUID: [HistoryCatalog.SourceVersion]] =
     [:]
 
@@ -1111,8 +1115,14 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       transcript, expectedRootIdentity: expectedRootIdentity,
       allowContendedDirectoryPin: allowContendedDirectoryPin)
     guard case .saved(let versions) = writeOutcome else { return writeOutcome }
-    // Stamped with the publication, with no read applied in between, so an in-flight `load()`
-    // cannot publish the version it read BEFORE this write.
+    publishWritten(transcript, versions: versions)
+    return writeOutcome
+  }
+
+  /// Publishes a row the storage worker just wrote: upsert by id, so a disk read that already
+  /// saw the file cannot leave two rows. Stamped with the publication, with no read applied in
+  /// between, so an in-flight `load()` cannot publish the version it read BEFORE this write.
+  private func publishWritten(_ transcript: Transcript, versions: [HistoryCatalog.SourceVersion]?) {
     diskReconciler.noteWritten(transcript.id)
     if let existing = transcripts.firstIndex(where: { $0.id == transcript.id }) {
       recordPublishedVersion(transcript.id)
@@ -1122,7 +1132,66 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     }
     publishedImportProofs[transcript.id] = versions
     expiry.startPulseIfNeeded()
-    return writeOutcome
+  }
+
+  // MARK: - Finished dictation commit (#4930 phase 2)
+
+  /// The publication a finished dictation's commit made.
+  struct FinishedTakePublication: Equatable, Sendable {
+    let rowID: UUID
+    let pending: Bool
+    let token: UInt64
+  }
+
+  enum FinishedTakeCommit: Sendable {
+    case saved(FinishedTakePublication)
+    case failed(any Error)
+  }
+
+  enum FinishedTakeCommitError: Error, Equatable {
+    /// A durable meeting write to the same row id is still in flight.
+    case durableWriteInFlight
+    /// The transcript root was missing or replaced (Delete All) at write time.
+    case staleRoot
+    /// The shared-root lock was unavailable or stayed contended.
+    case lockContended
+  }
+
+  /// #4930 phase 2: saves a finished dictation's row and shows it, as ONE History command.
+  ///
+  /// The write runs on History's storage worker (it froze the main thread when the kernel saved
+  /// synchronously, ENVIOUSWISPR-B5), root-checked under the shared-root lock and failing closed;
+  /// the row is published inside the same command, so a Delete All queued before it finishes
+  /// first and one queued after it removes this row too. The receipt is returned in the
+  /// admission turn, so quit can wait for this exact commit. A row id with a durable meeting
+  /// write in flight is refused at admission, as History's own writes are.
+  func enqueueFinishedTakeCommit(
+    _ transcript: Transcript, pending: Bool
+  ) -> SerialCommandDrain.Receipt<FinishedTakeCommit> {
+    if transactionExecutor.isDurableWriteInFlight(transcript.id) {
+      return transactionExecutor.enqueue {
+        FinishedTakeCommit.failed(FinishedTakeCommitError.durableWriteInFlight)
+      }
+    }
+    return transactionExecutor.enqueue { [self] in
+      do {
+        switch try await transactionExecutor.writeFinishedTake(transcript, pending: pending) {
+        case .saved(let versions):
+          publishWritten(transcript, versions: versions)
+          nextFinishedTakePublication &+= 1
+          finishedTakePublications[transcript.id] = nextFinishedTakePublication
+          return .saved(
+            FinishedTakePublication(
+              rowID: transcript.id, pending: pending, token: nextFinishedTakePublication))
+        case .staleRoot:
+          return .failed(FinishedTakeCommitError.staleRoot)
+        case .lockContended:
+          return .failed(FinishedTakeCommitError.lockContended)
+        }
+      } catch {
+        return .failed(error)
+      }
+    }
   }
 
   /// Re-reads, validates, and atomically replaces a permanent row under the shared

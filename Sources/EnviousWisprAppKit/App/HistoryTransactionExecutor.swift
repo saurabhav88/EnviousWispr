@@ -57,6 +57,23 @@ import Foundation
     }
   }
 
+  /// #4930 phase 2: a finished dictation's row, on the storage worker: the current transcript
+  /// root is read there and the write is root-checked under the shared-root lock, failing
+  /// closed when the lock is unavailable. `pending` writes an Escape Recovery row.
+  func writeFinishedTake(
+    _ transcript: Transcript, pending: Bool
+  ) async throws -> TranscriptStore.Operations.RootCheckedSaveOutcome {
+    let operations = store.operations()
+    let timing = store.timingOperations()
+    return try await runOnStorageWorker {
+      guard let root = timing.directoryIdentity() else { return .staleRoot }
+      return pending
+        ? try operations.savePendingWithProof(transcript, expectedRootIdentity: root)
+        : try operations.saveWithProof(
+          transcript, expectedRootIdentity: root, failClosedWhenLockUnavailable: true)
+    }
+  }
+
   func replaceRowIfUnchanged(
     id: UUID,
     expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,
