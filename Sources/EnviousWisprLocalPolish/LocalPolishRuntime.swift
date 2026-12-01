@@ -859,7 +859,13 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   public func activateAndProbe(retriesAdapterFallback: Bool = false) -> Task<Void, Never>? {
     guard case .started(let activation) = beginDictationActivation(retriesAdapterFallback)
     else { return nil }
-    return Task { _ = await activation.value }
+    return Task {
+      await withTaskCancellationHandler {
+        _ = await activation.value
+      } onCancel: {
+        activation.cancel()
+      }
+    }
   }
 
   /// #4845 LIFE-5: `activateAndProbe` with its outcome. A refusal before any work (the same
@@ -902,26 +908,44 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     let intent = server.claimIntent()
     dictationActivationsInFlight += 1
     return .started(Task {
-      defer { self.dictationActivationsInFlight -= 1 }
-      // First hop back onto the main actor: a switch-to-then-away that beat
-      // this task bumped the generation — do not start the server.
-      guard generation == self.activationGeneration else { return .deferred }
-      await self.startServerIfInstalled(
+      defer {
+        self.dictationActivationsInFlight -= 1
+        if self.dictationActivationsInFlight == 0, self.downloadConfirmationRequestedAgain {
+          self.downloadConfirmationRequestedAgain = false
+          self.scheduleDownloadConfirmation()
+        }
+      }
+      if let confirmation = self.downloadConfirmation {
+        self.downloadConfirmationRequestedAgain = true
+        confirmation.cancel()
+        await confirmation.value
+      }
+      guard !Task.isCancelled, generation == self.activationGeneration else { return .deferred }
+      let start = await self.startServerIfInstalled(
         generation: generation, intent: intent, retriesAdapterFallback: retriesAdapterFallback)
-      // A deactivate DURING the start already stopped the server (the
-      // manager's mid-start guards handle that); just don't probe or stamp
-      // health for a stale generation.
-      guard generation == self.activationGeneration else { return .deferred }
-      guard await self.server.endpoint(for: self.modelID) != nil else {
-        return .failed(health: self.health)
+      guard !Task.isCancelled, generation == self.activationGeneration else { return .deferred }
+      let endpoint: LocalPolishEndpoint
+      switch start {
+      case .deferred: return .deferred
+      case .failed: return .failed(health: self.health)
+      case .serving(let event):
+        guard case .ready(let live) = event.lifecycle.state else { return .deferred }
+        endpoint = live
+        self.receive(event)
       }
       guard let family = manifest.promptFamily else { return .readyUnchecked }
       // The completed download this probe may confirm is the one known BEFORE it runs.
       let download = self.completedDownload
-      let outcome = await self.probeForDictation(family: family) {
-        generation == self.activationGeneration
+      let outcome = await self.probeForDictation(family: family, endpoint: endpoint, intent: intent) {
+        generation == self.activationGeneration && !Task.isCancelled
       }
-      await self.qualifyDownloadNotice(outcome, for: download)
+      await self.qualifyDownloadNotice(outcome, for: download, intent: intent)
+      guard !Task.isCancelled, generation == self.activationGeneration else { return .deferred }
+      if case .ready = outcome,
+        !self.server.dictationAdmissionOpenNow(for: self.modelID, endpoint: endpoint, intent: intent) {
+        return .deferred
+      }
+      if outcome != .deferred, self.completedDownload == download { self.downloadConfirmationRequestedAgain = false }
       // A download that completed while this activation ran gets its own confirmation.
       if self.completedDownload != nil, self.completedDownload != download {
         self.scheduleDownloadConfirmation()
@@ -935,7 +959,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// workload used the slot (the admission epoch moved) or a summary held the server is not kept.
   /// `stillCurrent` is rechecked after each suspension.
   private func probeForDictation(
-    family: PromptFamily, stillCurrent: @MainActor () -> Bool
+    family: PromptFamily, endpoint: LocalPolishEndpoint, intent: Int? = nil,
+    stillCurrent: @MainActor () -> Bool
   ) async -> DictationActivationOutcome {
     // The engine is up either way; the QUESTION is what is skipped.
     guard isSharedEngineBusy?() != true else { return .readyUnchecked }
@@ -946,16 +971,13 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     // rounds of review each moved a sample; this reads a counter that cannot
     // miss a visit however brief. Found by cloud review.
     let epochBefore = sharedEngineAdmissionEpoch?()
-    // #3988: the server this probe will measure, so its verdict can never
-    // be pinned on a replacement that came up while it ran.
-    guard let probed = await server.endpoint(for: modelID) else {
-      return stillCurrent() ? .failed(health: health) : .deferred
+    guard stillCurrent(), !Task.isCancelled else { return .deferred }
+    guard let result = await server.probeHealth(
+      modelID, expecting: endpoint, intent: intent, operation: engine.makeHealthProbe(modelID, family))
+    else {
+      if let intent, !(await server.isCurrentSelection(modelID, intent: intent)) { return .deferred }
+      return stillCurrent() ? .readyUnchecked : .deferred
     }
-    // #4319: nil means an EnviousMeet summary holds the server; there is no verdict.
-    guard
-      let result = await server.probeHealth(
-        modelID, operation: engine.makeHealthProbe(modelID, family))
-    else { return stillCurrent() ? .readyUnchecked : .deferred }
     // Probe verdict wins over the cheap projection while server is ready.
     guard stillCurrent() else { return .deferred }
     // **The verdict is DISCARDED rather than the slot reserved**, deliberately.
@@ -966,12 +988,15 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     // dropping it does that. The next activation takes a fresh one.
     guard isSharedEngineBusy?() != true else { return .readyUnchecked }
     guard sharedEngineAdmissionEpoch?() == epochBefore else { return .readyUnchecked }
-    acceptProbeResult(result, for: probed)
+    guard !Task.isCancelled, server.dictationAdmissionOpenNow(for: modelID, endpoint: endpoint, intent: intent) else {
+      return .deferred
+    }
+    acceptProbeResult(result, for: endpoint)
     // Kept only if it landed on the server running now (`acceptProbeResult` refuses another).
-    guard readyProbeVerdict?.endpoint == probed, readyProbeVerdict?.health == result else {
+    guard readyProbeVerdict?.endpoint == endpoint, readyProbeVerdict?.health == result else {
       return .readyUnchecked
     }
-    return result == .green ? .ready(probed) : .failed(health: result)
+    return result == .green ? .ready(endpoint) : .failed(health: result)
   }
 
   // MARK: - #4845 LIFE-5: the download-complete notice
@@ -1017,13 +1042,14 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// Every fact is read again after the coordinator hop, and the notice is set with no suspension
   /// after that read. A notice measured on a replaced server gives way to the new verdict.
   private func qualifyDownloadNotice(
-    _ outcome: DictationActivationOutcome, for download: CompletedDownload?
+    _ outcome: DictationActivationOutcome, for download: CompletedDownload?, intent: Int? = nil
   ) async {
     guard case .ready(let endpoint) = outcome, let download, completedDownload == download,
       pendingDownloadNotice?.endpoint != endpoint, isActiveProvider?() == true
     else { return }
     let artifact = await server.residentArtifact(for: modelID, endpoint: endpoint)
-    guard artifact == download.artifact, completedDownload == download,
+    guard artifact == download.artifact, completedDownload == download, !Task.isCancelled,
+      server.dictationAdmissionOpenNow(for: modelID, endpoint: endpoint, intent: intent),
       pendingDownloadNotice?.endpoint != endpoint, isActiveProvider?() == true,
       case .ready(let live) = serverState, live == endpoint,
       readyProbeVerdict?.endpoint == endpoint, readyProbeVerdict?.health == .green
@@ -1073,8 +1099,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// already running, for a completed download still waiting for its confirmation. Never boots,
   /// never waits for a take, and runs at most once at a time.
   private func scheduleDownloadConfirmation() {
-    if downloadConfirmation != nil {
-      downloadConfirmationRequestedAgain = true
+    if dictationActivationsInFlight > 0 || downloadConfirmation != nil {
+      downloadConfirmationRequestedAgain = completedDownload != nil
       return
     }
     guard let download = completedDownload,
@@ -1098,8 +1124,9 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       let quietHeld =
         !Task.isCancelled && self.isSharedEngineBusy?() != true
         && self.sharedEngineAdmissionEpoch?() == epochAtSchedule
-      if stillWaiting, quietHeld, case .ready = self.serverState {
-        let outcome = await self.probeForDictation(family: family) {
+      if stillWaiting, quietHeld, self.dictationActivationsInFlight == 0,
+        case .ready(let endpoint) = self.serverState {
+        let outcome = await self.probeForDictation(family: family, endpoint: endpoint) {
           generation == self.activationGeneration && self.completedDownload == download
             && self.isActiveProvider?() == true
         }
@@ -1256,59 +1283,34 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// is generation-gated.
   private func startServerIfInstalled(
     generation: Int, intent: Int, retriesAdapterFallback: Bool
-  ) async {
-    guard let manifest, let delivery, serverBinaryURL != nil else { return }
+  ) async -> LocalPolishServerCoordinator.StartResult {
+    guard let manifest, let delivery, let serverBinaryURL else { return .failed(repairable: false) }
     let admitted = await delivery.adoptIfPresent()
-    guard generation == self.activationGeneration else { return }
+    guard generation == activationGeneration, !Task.isCancelled else { return .deferred }
     guard admitted else {
-      // Not installed (or incomplete): no server, no download. The install-
-      // state stream settles at "not installed" (Download button). Reap any
-      // crash orphan (idle-gated).
-      if let path = serverBinaryURL?.path {
-        await registerProcessFailureObserver()
-        await server.reapOrphansIfIdle(binaryPath: path, initiator: provider)
-      }
-      return
+      await registerProcessFailureObserver()
+      await server.reapOrphansIfIdle(binaryPath: serverBinaryURL.path, initiator: provider)
+      return .failed(repairable: false)
     }
-    await bootServer(
-      manifest: manifest, delivery: delivery, intent: intent, generation: generation,
-      retriesAdapterFallback: retriesAdapterFallback)
-    // A failed --lora launch has already retried the same admitted base
-    // without the adapter. Base repair would misdiagnose the checker fault.
-    if await server.currentBootCheckerFailureReason() != nil { return }
-    // #1348 §16.5: the controller reported `.admitted` but the server has no
-    // usable endpoint (file missing/unreadable/rejected after admission — a
-    // stale marker or post-admission mutation). Run ONE repair pass + ONE
-    // retry; a second failure is terminal (limb-red + raw fallback).
-    if await server.endpoint(for: modelID) == nil {
-      guard generation == self.activationGeneration else { return }
-      guard case .admitted = await delivery.repair() else { return }
-      guard generation == self.activationGeneration else { return }
-      // Same stamp deliberately: the repair retry is the SAME user intent, so
-      // it must not out-rank a switch that arrived while the repair ran.
-      await bootServer(
-        manifest: manifest, delivery: delivery, intent: intent, generation: generation,
-        retriesAdapterFallback: retriesAdapterFallback)
+    func boot() async -> LocalPolishServerCoordinator.StartResult {
+      // An admitted model whose location no longer resolves still earns one validation.
+      guard let modelURL = admittedLaunchLocation(delivery) else { return .failed(repairable: true) }
+      await registerProcessFailureObserver()
+      let configuration = await makeServerConfiguration(
+        serverBinaryURL: serverBinaryURL, modelURL: modelURL, contextTokens: manifest.contextTokens,
+        artifactIdentity: delivery.modelIdentity)
+      guard generation == activationGeneration, !Task.isCancelled else { return .deferred }
+      return await server.startForDictation(
+        LocalPolishTarget(configuration: configuration, retriesAdapterFallback: retriesAdapterFallback),
+        intent: intent)
     }
-  }
-
-  private func bootServer(
-    manifest: LocalPolishManifestFacts, delivery: EGOneDeliveryAdapter, intent: Int, generation: Int,
-    retriesAdapterFallback: Bool
-  ) async {
-    guard let serverBinaryURL, let modelURL = admittedLaunchLocation(delivery) else { return }
-    await registerProcessFailureObserver()
-    let configuration = await makeServerConfiguration(
-      serverBinaryURL: serverBinaryURL,
-      // Delivery exposes the verified admitted entrypoint, not a discovered file.
-      modelURL: modelURL,
-      contextTokens: manifest.contextTokens, artifactIdentity: delivery.modelIdentity)
-    guard generation == activationGeneration else { return }
-    await server.transition(
-      to: .run(
-        LocalPolishTarget(
-          configuration: configuration, retriesAdapterFallback: retriesAdapterFallback)),
-      intent: intent)
+    let first = await boot()
+    guard case .failed(repairable: true) = first else { return first }
+    guard await server.isCurrentSelection(modelID, intent: intent),
+      generation == activationGeneration, !Task.isCancelled else { return .deferred }
+    guard case .admitted = await delivery.repair() else { return first }
+    guard generation == activationGeneration, !Task.isCancelled else { return .deferred }
+    return await boot() // Same user intent; a newer selection still wins.
   }
 
   /// The location the engine launches the admitted model from: the composition root's answer

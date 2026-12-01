@@ -61,6 +61,8 @@ struct DictationActivationOutcomeTests {
     /// Builds another model's runtime over the same fake server, delivery and coordinator.
     let sibling: @MainActor (LocalPolishModelID) -> (LocalPolishRuntime, Facts, ReleaseRecorder)
     let coordinator: LocalPolishServerCoordinator
+    let controller: ModelDeliveryController
+    let fixture: EGOneAdapterLifecycleTests.Fixture
     let cleanup: () -> Void
   }
 
@@ -106,7 +108,7 @@ struct DictationActivationOutcomeTests {
     let (runtime, facts, releases) = make(.egOne(.full))
     return Rig(
       runtime: runtime, probe: probe, facts: facts, releases: releases, sibling: make,
-      coordinator: coordinator,
+      coordinator: coordinator, controller: controller, fixture: fixture,
       cleanup: {
         runtime.terminateServerForAppQuit()
         store.removePersistentDomain(forName: suite)
@@ -323,6 +325,97 @@ struct DictationActivationOutcomeTests {
       rig.coordinator.dictationAdmissionOpenNow(for: .egOne(.mini), endpoint: second) == false)
   }
 
+  enum HandoffEnding: CaseIterable, Sendable { case finish, cancel, quit }
+
+  @Test("a requested switch only probes when it completes", arguments: HandoffEnding.allCases)
+  func modelSwitchDuringChangeFinishesItsOwnProbe(ending: HandoffEnding) async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    let checks = ReleaseRecorder()
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await checks.record() }
+    let queued = ReleaseRecorder(), dequeued = ReleaseRecorder(), resumeReplay = ReleaseRecorder()
+    await rig.coordinator.observePendingStartsForTesting { phase in
+      if phase == .queued { await queued.record() }
+      if phase == .dequeued, ending == .quit {
+        await dequeued.record()
+        #expect(await resumeReplay.reach(1))
+      }
+    }
+    try #require(await rig.coordinator.beginRemoval(for: .s1Mini, intent: 0) { true })
+    let activation = rig.runtime.activateForDictation()
+    let sawStart = await queued.reach(1)
+    var replay: Task<Void, Never>?
+    if ending == .quit {
+      replay = Task { await rig.coordinator.endRemoval() }
+      try #require(await dequeued.reach(1), "quit after the drain took the run")
+      rig.runtime.terminateServerForAppQuit()
+    } else if ending == .cancel {
+      activation.cancel()
+    }
+    if ending != .finish {
+      let cancelled = await withDeadline(seconds: 5) { await activation.value }
+      #expect(cancelled == .deferred, "ending the wait should not require the physical change to finish")
+    }
+    resumeReplay.record()
+    if let replay { await replay.value } else { await rig.coordinator.endRemoval() }
+    try #require(sawStart)
+    let result = await activation.value
+    #expect(checks.count == 0)
+    if ending != .finish {
+      #expect(rig.probe.calls == 0)
+      return
+    }
+    #expect(rig.probe.calls == 1)
+    #expect(rig.runtime.health == .green)
+    let serving = try #require(await rig.runtime.activeEndpoint())
+    #expect(result == .ready(serving))
+  }
+
+  @Test("leaving local polish during a Full boot with Mini queued stops both sizes")
+  func switchToCloudDuringBoot() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    let (mini, _, _) = rig.sibling(.egOne(.mini))
+    let starting = ReleaseRecorder()
+    rig.runtime.onLifecycleAppliedForTesting = { if case .starting = $0.state { starting.record() } }
+    let queued = ReleaseRecorder()
+    await rig.coordinator.observePendingStartsForTesting { if $0 == .queued { await queued.record() } }
+    let checks = ReleaseRecorder()
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await checks.record() }
+    try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
+    let first = rig.runtime.activateForDictation()
+    try #require(await starting.reach(1))
+    let next = mini.activateForDictation()
+    try #require(await queued.reach(1))
+    for model in [rig.runtime.modelID, mini.modelID] {
+      await rig.coordinator.transition(to: .idle(model), intent: rig.coordinator.claimIntent())
+    }
+    try Data().write(to: rig.fixture.root.appendingPathComponent("release_ready"))
+    #expect(await first.value == .deferred)
+    #expect(await next.value == .deferred)
+    #expect(await rig.coordinator.residentModelForTesting == nil)
+    #expect(try rig.fixture.launches().count == 1, "the deselected Mini was never launched")
+    #expect(rig.probe.calls == 0)
+    #expect(checks.count == 0)
+  }
+
+  // Two real helper exits each cross the manager's readiness wait (about one second total).
+  @Test("a rejected bare-model launch gets one cache repair and one retry")
+  func aRejectedModelStillRepairsOnce() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    let checks = ReleaseRecorder()
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await checks.record() }
+    try Data().write(to: rig.fixture.root.appendingPathComponent("exit_on_start"))
+    guard case .failed = await rig.runtime.activateForDictation().value else {
+      Issue.record("a helper rejecting the model must fail activation")
+      return
+    }
+    #expect(checks.count == 1)
+    #expect(try rig.fixture.launches().count == 2)
+    #expect(rig.probe.calls == 0)
+  }
+
   @Test("a selection change while the confirmation runs keeps the notice back")
   func selectionChangeDuringConfirmation() async throws {
     let rig = try await makeRig()
@@ -367,7 +460,11 @@ struct DictationActivationOutcomeTests {
     rig.facts.active = false
     miniFacts.active = true
     rig.runtime.deactivate()
-    _ = await mini.activateForDictation().value
+    let fullCacheChecks = ReleaseRecorder()
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await fullCacheChecks.record() }
+    #expect(await mini.activateForDictation().value == .deferred)
+    #expect(fullCacheChecks.count == 0, "the awaited summary still owns the server, so no load failed")
+    #expect(rig.probe.calls == 1, "only the initial Full activation probed")
     #expect(mini.serverActivity != .ready, "the summary did not defer the switch")
     mini.transferCompleted()
     #expect(mini.pendingDownloadNotice == nil)

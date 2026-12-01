@@ -143,11 +143,18 @@ struct LocalPolishServerCoordinatorTests {
 
   /// And the stop must still WORK when the resident asks for it. A coordinator
   /// that simply never stopped would pass both rows above and the founder's row.
-  @Test("the resident asking to idle actually stops it")
-  func residentIdleStops() async {
+  @Test("a resident stop survives a summary restatement", arguments: [false, true])
+  func residentIdleStops(summaryRestates: Bool) async throws {
     let coordinator = LocalPolishServerCoordinator()
     await coordinator.transition(to: Self.run(.egOne, "eg1"), intent: coordinator.claimIntent())
+    let held = summaryRestates ? try #require(
+      LocalPolishSummaryReservationTests.granted(await coordinator.reserveForSummary(.egOne))) : nil
     await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+    if let held {
+      await coordinator.transition(to: Self.run(.egOne, "eg1"), intent: coordinator.claimIntent(), reservation: held)
+      await coordinator.releaseSummaryReservation(held)
+      await coordinator.awaitSelectionAfterSummaryForTesting()
+    }
     #expect(await coordinator.residentModelForTesting == nil)
   }
 
@@ -196,11 +203,18 @@ struct LocalPolishServerCoordinatorTests {
   }
 
   @Test("a same-model restatement never refuses a lease, whichever task runs first (#3105)")
-  func restatementDoesNotMarkChanging() async {
+  func restatementDoesNotMarkChanging() async throws {
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
     let coordinator = LocalPolishServerCoordinator()
-    await coordinator.transition(to: Self.run(.egOne, "eg1"), intent: coordinator.claimIntent())
+    defer {
+      coordinator.terminateForAppQuit()
+      fixture.cleanup()
+    }
+    let request = LocalPolishIntent.run(LocalPolishTarget(configuration: fixture.configuration()))
+    await coordinator.transition(to: request, intent: coordinator.claimIntent())
+    _ = try #require(await coordinator.endpoint(for: .egOne), "the restatement must start ready")
     let restateIntent = coordinator.claimIntent()
-    let restating = Task { await coordinator.transition(to: Self.run(.egOne, "eg1"), intent: restateIntent) }
+    let restating = Task { await coordinator.transition(to: request, intent: restateIntent) }
     let acquiring = Task { await coordinator.acquireLease(for: .egOne, purpose: .inference) }
     let admission = await acquiring.value
     await restating.value

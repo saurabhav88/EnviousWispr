@@ -368,13 +368,25 @@ public actor LocalPolishProcessManager {
   /// starting or ready. Resets the restart-once latch (explicit user or
   /// launch activation = a fresh generation).
   public func start(configuration: Configuration) async {
+    _ = await startAndReport(configuration: configuration)
+  }
+
+  typealias StartReport = (event: LocalPolishLifecycleEvent, checkerFailure: CheckerFailureReason?, repairable: Bool)
+
+  /// Capture the requested launch before its logging yields to an independent recovery.
+  func startAndReport(configuration: Configuration) async -> StartReport {
     switch state {
-    case .starting, .ready: return
+    case .starting, .ready: return (currentEvent(), checkerFailureReason, false)
     case .stopped, .pausedForMemoryPressure, .failed, .stoppedOutside: break
     }
     restartedOnceThisGeneration = false
     checkerFailureReason = nil
-    await spawn(configuration: configuration)
+    let result = OSAllocatedUnfairLock<StartReport?>(initialState: nil)
+    await spawn(configuration: configuration) { rejected in
+      let snapshot = (self.currentEvent(), self.checkerFailureReason, rejected && self.checkerFailureReason == nil)
+      result.withLock { $0 = snapshot }
+    }
+    return result.withLock { $0 } ?? (currentEvent(), checkerFailureReason, false)
   }
 
   /// Returns the exact event this stop published (#3988), so a caller that
@@ -501,7 +513,7 @@ public actor LocalPolishProcessManager {
     launch = nil
   }
 
-  private func spawn(configuration: Configuration) async {
+  private func spawn(configuration: Configuration, resolved: ((Bool) -> Void)? = nil) async {
     launchGeneration += 1
     let generation = launchGeneration
     owner = configuration.owningModel
@@ -518,13 +530,14 @@ public actor LocalPolishProcessManager {
       generation: generation, report: onProcessFailure)
     guard FileManager.default.fileExists(atPath: configuration.spec.modelURL.path) else {
       transition(to: .failed(reason: "model_missing"))
+      resolved?(true)
       return
     }
     if let adapter = configuration.spec.learnedWordAdapterURL,
       !FileManager.default.fileExists(atPath: adapter.path)
     {
       checkerFailureReason = .adapterMissing
-      await spawn(configuration: configuration.withoutLearnedWordAdapter())
+      await spawn(configuration: configuration.withoutLearnedWordAdapter(), resolved: resolved)
       return
     }
 
@@ -639,7 +652,7 @@ public actor LocalPolishProcessManager {
       if configuration.spec.learnedWordAdapterURL != nil {
         checkerFailureReason = proc.isRunning ? .adapterServerNeverReady : .adapterServerExited
         tearDownProcess()
-        await spawn(configuration: configuration.withoutLearnedWordAdapter())
+        await spawn(configuration: configuration.withoutLearnedWordAdapter(), resolved: resolved)
         return
       }
       // The termination handler may have already routed a startup death to
@@ -647,15 +660,17 @@ public actor LocalPolishProcessManager {
       if case .starting = state {
         tearDownProcess()
         transition(to: .failed(reason: "server_never_became_ready"))
+        resolved?(true)
       } else {
         releaseOwnLaunch(generation)
+        if state == .failed(reason: "crashed_during_start") { resolved?(true) }
       }
       return
     }
     // A child can answer /health and exit before promotion. It never became
     // a ready process, so an adapter launch still needs the bare-base retry.
     guard case .starting = state, proc.isRunning else {
-      await failBeforePromotion(configuration: configuration, generation: generation)
+      await failBeforePromotion(configuration: configuration, generation: generation, resolved: resolved)
       return
     }
 
@@ -681,7 +696,7 @@ public actor LocalPolishProcessManager {
     guard generation == launchGeneration else { return }
     // This launch's child died or its state changed while the watch was set up: its own exit.
     guard case .starting = state, proc.isRunning else {
-      await failBeforePromotion(configuration: configuration, generation: generation)
+      await failBeforePromotion(configuration: configuration, generation: generation, resolved: resolved)
       return
     }
     if watchFailed {
@@ -692,6 +707,7 @@ public actor LocalPolishProcessManager {
       return
     }
     transition(to: .ready(endpoint))
+    resolved?(false)
     // The helper read its key at start-up; the file is not needed while it runs.
     connection.removeKeyFile()
     if !connection.socketFilePresent {
@@ -705,14 +721,18 @@ public actor LocalPolishProcessManager {
   /// The exit of a launch that answered health but is not promotable: its child died or the
   /// state moved on. An adapter launch takes the bare-base retry; any other releases its own
   /// launch and keeps whatever failure the termination handler publishes.
-  private func failBeforePromotion(configuration: Configuration, generation: Int) async {
+  private func failBeforePromotion(configuration: Configuration, generation: Int, resolved: ((Bool) -> Void)?) async {
     if configuration.spec.learnedWordAdapterURL != nil {
       checkerFailureReason = .adapterServerExited
       tearDownProcess()
-      await spawn(configuration: configuration.withoutLearnedWordAdapter())
+      await spawn(configuration: configuration.withoutLearnedWordAdapter(), resolved: resolved)
       return
     }
+    // Capture this child’s pre-promotion exit before releasing its launch.
+    let startupDeath = state == .starting && launch?.generation == generation && launch?.process.isRunning == false
     releaseOwnLaunch(generation)
+    if startupDeath { transition(to: .failed(reason: "crashed_during_start")) }
+    if state == .failed(reason: "crashed_during_start") { resolved?(true) }
   }
 
   /// Real-boundary tests: closes only the current launch's pipe writer, as an app death would,
@@ -867,7 +887,9 @@ public actor LocalPolishProcessManager {
   /// `operation` is REQUIRED and has no default, for the reason the probe's spec never had
   /// one: a defaulted argument leaves no token at the call site, so no sweep could find a
   /// caller probing as the wrong model.
-  public func probeHealth(operation: LocalPolishHealthProbe) async -> EGOneHealth {
+  public func probeHealth(
+    expecting expected: LocalPolishEndpoint? = nil, operation: LocalPolishHealthProbe
+  ) async -> EGOneHealth {
     switch state {
     case .stopped:
       return .red(reason: "not_running")
@@ -880,6 +902,9 @@ public actor LocalPolishProcessManager {
     case .failed(let reason):
       return .red(reason: reason)
     case .ready(let endpoint):
+      guard expected == nil || expected == endpoint, !Task.isCancelled else {
+        return .red(reason: "not_running")
+      }
       return await operation(endpoint)
     }
   }
