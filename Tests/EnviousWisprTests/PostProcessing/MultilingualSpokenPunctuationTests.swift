@@ -165,6 +165,33 @@ struct MultilingualSpokenPunctuationTests {
     #expect(Self.text(input, language) == expected)
   }
 
+  @Test(
+    "A Portuguese start-word join admits whole commands and preserves ordinary compounds",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5065"),
+    arguments: [
+      ("pt-BR", "Escreva", "Isto é um exemplo escreva-vírgula e este é o segundo escreva-ponto.", "Isto é um exemplo, e este é o segundo.", 2, true),
+      ("pt", "Diga", "Foi Diga‐ponto de interrogação mesmo", "Foi? Mesmo", 1, false),
+      ("pt", "Escreva", "a Escreva-ponto-e-vírgula b Escreva-ponto e vírgula c", "a; b; c", 2, false),
+      ("pt", "Escreva", "um Escreva-ponto finalmente", "um. Finalmente", 1, false),
+      ("pt", "Escreva", "Escreva-me no meu-escreva-ponto Escreva-ponto final-extra", "Escreva-me no meu-escreva-ponto Escreva-ponto final-extra", 0, false),
+      ("pt", "Escreva", "já escreva-vírgula escreva-ponto e vírgula‑extra", "já, escreva-ponto e vírgula‑extra", 1, false),
+      ("pt", "Escreva", "um Escreva-abrir aspas oi Escreva-fechar aspas Escreva-ponto. Escreva-ponto.", "um “oi”.", 3, true),
+      ("de", "Diktiere", "um Diktiere-Punkt", "um Diktiere-Punkt", 0, false),
+      ("pt", "", "um Escreva-ponto", "um Escreva-.", 1, true),
+    ])
+  func portugueseCommandJoin(
+    language: String, start: String, input: String, expected: String, fired: Int, finalStop: Bool
+  ) {
+    let result = Self.apply(input, language, start: start)
+    #expect(result.text.utf8.elementsEqual(expected.utf8))
+    #expect(result.rulesFired == fired)
+    #expect(result.spokenFinalFullStop == finalStop)
+    #expect(
+      InverseTextNormalizer.hasStartWordCommand(
+        in: input, language: language, startWord: start, englishPeriodWord: true)
+        == (start.isEmpty == false && fired > 0))
+  }
+
   @Test("Each new default start word is no spoken form and no form's first word, symbols included")
   func newDefaultsCollideWithNoForm() throws {
     for (language, word) in [("pl", "dyktuj"), ("ru", "вставить"), ("pt", "escreva")] {

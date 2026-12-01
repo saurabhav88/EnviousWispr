@@ -42,6 +42,7 @@ extension InverseTextNormalizer {
   /// What a match is, each point pinned by `MultilingualSpokenPunctuationTests`:
   /// - `\b` + start word + horizontal whitespace + a command form + `\b`, case-insensitive. A command
   ///   form's internal spaces accept runs of horizontal whitespace; its apostrophe accepts `'` and `’`.
+  ///   Portuguese also accepts one joining hyphen between a start word and a complete command.
   /// - Horizontal whitespace only (space, tab, no-break space), **never a line break**: a start word
   ///   split from its command by a newline is not a command, and the leading whitespace the match eats
   ///   can never swallow a line break a previous command just produced.
@@ -78,8 +79,9 @@ extension InverseTextNormalizer {
     // #3738: symbols first, rendered by their own spacing, so a sentence capital pending from a later
     // mark command can land inside an opening bracket ("Diktiere Punkt Diktiere linke Klammer beta"
     // -> `. (Beta`), and so the legacy matcher below never sees a symbol command.
+    let commandText = Self.separatingPortugueseStartWord(in: text, language: language, start: start, rules: rules)
     let symbolPass = Self.applySymbolCommands(
-      text, rules: rules, startWord: start, guardDeterminers: false, joinerGap: false)
+      commandText, rules: rules, startWord: start, guardDeterminers: false, joinerGap: false)
 
     var ruleByKey: [String: SpokenPunctuationRule] = [:]
     var breakForms: [String] = []
@@ -221,10 +223,28 @@ extension InverseTextNormalizer {
       }
     }
     let pattern = startWordPattern(start: start, breakForms: breakForms, markForms: markForms)
-    return firstMatch(pattern, text) != nil
+    let commandText = separatingPortugueseStartWord(in: text, language: language, start: start, rules: rules)
+    return firstMatch(pattern, commandText) != nil
   }
 
   // MARK: - Pattern
+
+  /// #5065: Parakeet can write "escreva-ponto". Repair only the separator of a complete command,
+  /// so routing, symbols, repeated commands and marks all see the same text as a spaced command.
+  private static func separatingPortugueseStartWord(
+    in text: String, language: String, start: String, rules: [SpokenPunctuationRule]
+  ) -> String {
+    guard !start.isEmpty, LanguageNormalizer.baseCode(language) == "pt",
+      text.contains("-") || text.contains("\u{2010}")
+    else { return text }
+    let compoundCharacter = #"[\p{L}\p{M}\p{N}\p{Pc}\x{002D}\x{2010}\x{2011}]"#
+    let forms = alternation(rules.flatMap(\.spokenForms))
+    // Choose the longest form that ends on a WORD boundary, then check the compound boundary
+    // without backtracking. "ponto finalmente" permits "ponto"; "ponto final-extra" permits neither.
+    let wholeForm = "(?>(?:" + forms + #")\b)(?!"# + compoundCharacter + ")"
+    let pattern = "(?<!" + compoundCharacter + ")(" + literal(start) + #")[-\x{2010}](?="# + wholeForm + ")"
+    return reSub(pattern, text) { match in match.g(1).map { $0 + " " } }
+  }
 
   private static let horizontalSpace = #"[ \t\x{00A0}]"#
 
