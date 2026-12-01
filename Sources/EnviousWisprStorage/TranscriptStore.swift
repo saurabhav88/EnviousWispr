@@ -136,7 +136,8 @@ public final class TranscriptStore {
 
     private func writeLocked(
       _ transcript: Transcript,
-      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?,
+      liveCommit: Bool = false
     ) throws -> (saved: Bool, versions: [HistoryCatalog.SourceVersion]?) {
       if let expectedRootIdentity,
         TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
@@ -148,7 +149,8 @@ public final class TranscriptStore {
       if let expectedRootIdentity {
         guard
           try TranscriptStore.writePinned(
-            transcript, into: directory, expectedRootIdentity: expectedRootIdentity)
+            transcript, into: directory, expectedRootIdentity: expectedRootIdentity,
+            liveCommit: liveCommit)
         else {
           return (false, nil)
         }
@@ -186,7 +188,7 @@ public final class TranscriptStore {
       guard
         try TranscriptStore.writePinned(
           transcript, into: directory, expectedRootIdentity: expectedRootIdentity,
-          subdirectory: AppConstants.pendingTranscriptsDir)
+          subdirectory: AppConstants.pendingTranscriptsDir, liveCommit: true)
       else { return .staleRoot }
       return .saved(nil)
     }
@@ -250,7 +252,8 @@ public final class TranscriptStore {
         if let lockFD { close(lockFD) }
       }
       let (saved, versions) = try writeLocked(
-        transcript, expectedRootIdentity: expectedRootIdentity)
+        transcript, expectedRootIdentity: expectedRootIdentity,
+        liveCommit: failClosedWhenLockUnavailable)
       return saved ? .saved(versions) : .staleRoot
     }
 
@@ -1397,7 +1400,8 @@ public final class TranscriptStore {
     _ transcript: Transcript,
     into directory: URL,
     expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity,
-    subdirectory: String? = nil
+    subdirectory: String? = nil,
+    liveCommit: Bool = false
   ) throws -> Bool {
     let data = try JSONEncoder().encode(transcript)
     let dirFD = Darwin.open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
@@ -1438,7 +1442,7 @@ public final class TranscriptStore {
       let fh = FileHandle(fileDescriptor: tmpFD, closeOnDealloc: true)
       try fh.write(contentsOf: data)
       try fh.close()
-      Self.historyWriteKillPointForUAT("before_rename")
+      if liveCommit { Self.historyWriteKillPointForUAT("before_rename") }
       guard renameat(writeFD, tmpName, writeFD, finalName) == 0 else {
         let code = errno
         _ = unlinkat(writeFD, tmpName, 0)
@@ -1469,13 +1473,14 @@ public final class TranscriptStore {
       _ = unlinkat(writeFD, finalName, 0)
       return false
     }
-    Self.historyWriteKillPointForUAT("after_rename")
+    if liveCommit { Self.historyWriteKillPointForUAT("after_rename") }
     return true
   }
 
   /// #4930 Live UAT: `EW_FAULT_INJECTION=1 EW_FAULT_HISTORY_COMMIT_KILL=before_rename|after_rename`
-  /// ends the process with SIGKILL at that point of a pinned row write, to stage a forced exit
-  /// on each side of the atomic rename. Compiled out of Release.
+  /// ends the process with SIGKILL at that point of a live dictation commit's row write (not a
+  /// later rewrite of the row), to stage a forced exit on each side of the atomic rename.
+  /// Compiled out of Release.
   private nonisolated static func historyWriteKillPointForUAT(_ point: String) {
     #if DEBUG
       let env = ProcessInfo.processInfo.environment
