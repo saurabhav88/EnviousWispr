@@ -349,13 +349,14 @@ import Testing
       ])
   }
 
-  @Test(".asrCompleted carries both tail keys when a tail was dropped (#950)")
+  @Test(".asrCompleted carries tail and numeric alignment measurements (#950, #4500)")
   func asrCompletedCarriesTailKeysWhenDropped() {
     let recorder = Recorder()
     let state = KernelTelemetryState()
     state.asrCompletedTelemetry = KernelASRCompletedTelemetry(
       durationSeconds: 0.3, charCount: 5, mode: "batch", language: "en",
-      droppedTailMs: 250, tailHadEnergy: true)
+      droppedTailMs: 250, tailHadEnergy: true,
+      asrLastTokenEndMs: 640, asrLastTokenGapMs: 0)
     let sink = makeSink(recorder: recorder, telemetryState: state)
     sink.emit(.asrCompleted)
     #expect(
@@ -363,10 +364,12 @@ import Testing
         .init(
           stage: "asr", message: "ASR completed",
           dataKeys: [
-            "backend", "char_count", "duration_s", "language", "mode",
-            "tail_dropped_ms", "tail_had_energy",
+            "asr_last_alignment_end_ms", "asr_trailing_gap_ms", "backend", "char_count",
+            "duration_s", "language", "mode", "tail_dropped_ms", "tail_had_energy",
           ])
       ])
+    #expect(recorder.breadcrumbData.first?["asr_last_alignment_end_ms"] as? Int == 640)
+    #expect(recorder.breadcrumbData.first?["asr_trailing_gap_ms"] as? Int == 0)
   }
 
   @Test(".asrCompleted carries tail_dropped_ms=0 but omits tail_had_energy when no tail (#950)")
@@ -375,7 +378,7 @@ import Testing
     let state = KernelTelemetryState()
     state.asrCompletedTelemetry = KernelASRCompletedTelemetry(
       durationSeconds: 0.3, charCount: 5, mode: "batch", language: "en",
-      droppedTailMs: 0, tailHadEnergy: nil)
+      droppedTailMs: 0, tailHadEnergy: nil, asrLastTokenEndMs: 720)
     let sink = makeSink(recorder: recorder, telemetryState: state)
     sink.emit(.asrCompleted)
     #expect(
@@ -383,7 +386,8 @@ import Testing
         .init(
           stage: "asr", message: "ASR completed",
           dataKeys: [
-            "backend", "char_count", "duration_s", "language", "mode", "tail_dropped_ms",
+            "asr_last_alignment_end_ms", "backend", "char_count", "duration_s", "language",
+            "mode", "tail_dropped_ms",
           ])
       ])
   }

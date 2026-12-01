@@ -812,8 +812,9 @@ final class KernelLifecycleTelemetrySink {
       if let v = t.captureTail200Rms { payload["capture_tail_200_rms"] = v }
       if let v = t.captureTail200Peak { payload["capture_tail_200_peak"] = v }
       if let v = t.asrInputDurationMs { payload["asr_input_duration_ms"] = v }
-      if let v = t.asrLastTokenEndMs { payload["asr_last_token_end_ms"] = v }
-      if let v = t.asrLastTokenGapMs { payload["asr_last_token_gap_ms"] = v }
+      // Sentry uses alignment timing names for these integer measurements (#4500).
+      if let v = t.asrLastTokenEndMs { payload["asr_last_alignment_end_ms"] = v }
+      if let v = t.asrLastTokenGapMs { payload["asr_trailing_gap_ms"] = v }
       if let v = t.asrChunked { payload["asr_chunked"] = v }
     }
     // #1434 degraded-lead salvage (omit-on-nil; set only on a salvaged
