@@ -163,6 +163,10 @@ package final class LearnMemory {
   private var releasers: [Int: @MainActor () -> Void] = [:]
   private var lastWaiter = 0
   private var waitsReleased = false
+  /// Quit's absolute deadline once it asked. A wait that is answered or resumed after it ends as
+  /// released, whichever receipt it waited on and whether or not the timer has run yet.
+  private var quitDeadline: (at: ContinuousClock.Instant, now: @MainActor () -> ContinuousClock.Instant)?
+  private var isPastQuitDeadline: Bool { quitDeadline.map { $0.now() >= $0.at } ?? false }
   /// Test seam: runs after a read and before the file is stat-ed again, so a
   /// test can commit from another instance in exactly that window.
   package var afterReadForTesting: (() -> Void)? {
@@ -363,12 +367,19 @@ package final class LearnMemory {
   // MARK: Quit (#4930 phase 6)
 
   /// Refuses every command admitted from now on. Accepted ones still run.
-  package func closeAdmission() { isAdmissionOpen = false }
+  package func closeAdmission(
+    deadline: ContinuousClock.Instant? = nil,
+    now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
+  ) {
+    isAdmissionOpen = false
+    quitDeadline = deadline.map { ($0, now) }
+  }
 
   /// Admission and waits are normal again (a denied Quit).
   package func reopenAdmission() {
     isAdmissionOpen = true
     waitsReleased = false
+    quitDeadline = nil
   }
 
   /// Calls `finished` once when the newest command accepted NOW has completed (a command
@@ -386,7 +397,7 @@ package final class LearnMemory {
   package func wait<Value: Sendable>(for receipt: SerialCommandDrain.Receipt<Value>) async
     -> Value?
   {
-    guard !waitsReleased else { return nil }
+    guard !waitsReleased, !isPastQuitDeadline else { return nil }
     let value = await withUnsafeContinuation { (continuation: UnsafeContinuation<Value?, Never>) in
       lastWaiter += 1
       let id = lastWaiter
@@ -407,7 +418,7 @@ package final class LearnMemory {
       }
     }
     // A release that came in the same turn as the answer (the deadline passed) wins.
-    return waitsReleased ? nil : value
+    return waitsReleased || isPastQuitDeadline ? nil : value
   }
 
   /// Ends every wait made through `wait(for:)`, now and until `reopenAdmission`.
@@ -714,19 +725,31 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
   func reconciled<Outcome: Sendable>(
     _ executed: Executed<Outcome>, repairing: Bool = true
   ) -> Executed<Outcome> {
-    afterCommitForTesting?()
     var result = executed
     switch executed.effect {
-    case .none: break
-    case .adopt(let seen) where seen.probe != .indeterminate:
-      if probe() != seen.probe || listArchives() != seen.archives {
-        result.effect = .adopt(freshObservation(repairing: repairing))
-      }
-    case .invalidate: result.effect = .adopt(freshObservation(repairing: repairing))
-    // Already unconfirmed on purpose (Restore found unreadable bytes): no repair here.
-    case .adopt: break
+    case .none: afterCommitForTesting?()
+    case .adopt(let seen): result.effect = .adopt(verified(seen, repairing: repairing))
+    case .invalidate:
+      result.effect = .adopt(verified(freshObservation(repairing: repairing), repairing: repairing))
     }
     return result
+  }
+
+  /// The ONE exit for every observation a command publishes (refresh, mutation, Forget, and any
+  /// reread or repair inside them): it is returned only after a check made with no lock held
+  /// found the file and its set-aside copies as the observation saw them. A reread (which may
+  /// itself repair, under the lock) is checked the same way, a few times; if the files keep
+  /// changing, nothing is confirmed and the snapshot is stale. An observation already
+  /// unconfirmed on purpose (Restore found unreadable bytes) stays as it is.
+  private func verified(_ first: Observation, repairing: Bool) -> Observation {
+    var seen = first
+    for _ in 0..<3 {
+      afterCommitForTesting?()
+      guard seen.probe != .indeterminate else { return seen }
+      if probe() == seen.probe, listArchives() == seen.archives { return seen }
+      seen = freshObservation(repairing: repairing)
+    }
+    return Observation(probe: .indeterminate, archives: listArchives())
   }
 
   // MARK: Loading

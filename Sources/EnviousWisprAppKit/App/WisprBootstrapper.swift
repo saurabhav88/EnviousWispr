@@ -4289,10 +4289,10 @@ package final class WisprBootstrapper {
         customWordsCoordinator.learnMemory.observeAcceptedTail($0)
       },
       observeSnippets: { [snippetsCoordinator] in snippetsCoordinator.observeAcceptedTail($0) },
-      closeAdmission: { [dictationRuntime, customWordsCoordinator, snippetsCoordinator] in
+      closeAdmission: { [dictationRuntime, customWordsCoordinator, snippetsCoordinator] deadline, now in
         dictationRuntime.closeDictationRequests()
         customWordsCoordinator.closeForQuit()
-        customWordsCoordinator.learnMemory.closeAdmission()
+        customWordsCoordinator.learnMemory.closeAdmission(deadline: deadline, now: now)
         snippetsCoordinator.closeAdmission()
       },
       reopenAdmission: { [dictationRuntime, customWordsCoordinator, snippetsCoordinator] in

@@ -760,6 +760,36 @@ struct LearnMemoryTests {
     #expect(memory.snapshot.isVerified)
   }
 
+  @Test("a repair inside the reread is verified too: a block written after the second unlock is published (#4930 phase 6)")
+  func blockAfterSecondRepairIsNotMissed() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    try Data("not json".utf8).write(to: url)
+    let memory = LearnMemory(fileURL: url)
+    let calls = Counter()
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let blocked = LearnMemory.Entry(judgeRefusals: 0, userNos: 2, blocked: true, lastSeen: at)
+    // After the first repair's unlock: the file is corrupt again (the reread repairs it too).
+    // After that second unlock: another copy writes a block.
+    memory.afterCommitForTesting = {
+      switch calls.next() {
+      case 1: try? Data("not json".utf8).write(to: url, options: .atomic)
+      case 2: Self.commitFromAnotherInstance([Self.cenit: blocked], to: url)
+      default: break
+      }
+    }
+    #expect(await memory.admitRefresh().result())
+    #expect(memory.isBlocked(Self.cenit), "the block is in the published state")
+    #expect(memory.snapshot.isVerified)
+  }
+
+  private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func next() -> Int { lock.withLock { count += 1; return count } }
+  }
+
   @Test("after Quit closes admission a command answers at once; a released wait ends while the accepted command still lands")
   func closedAdmissionAndReleasedWait() async {
     let dir = Self.tempDir()

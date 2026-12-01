@@ -1410,6 +1410,24 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.isEmpty)
   }
 
+  @Test("a weak hold survives a strong settle whose text moved on: the next settle learns it (#4930 phase 6)")
+  func weakHoldSurvivesAStaleRelease() async throws {
+    await memory.recordJudgeRefusal(Self.cenitKey)
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1)
+    let hold = WorkerHold()
+    memory.afterCommitForTesting = { hold.park() }
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .weak))  // the repeat is held
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))  // releases it, later
+    try await BoundedWait.until(hold.reached)
+    // The user edits a neighboring word while that release waits, then another strong settle.
+    observer.fire(.changed(region: "Ask  CENIT today"))
+    observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
+    hold.open()
+    #expect(await waitUntil { presenter.offers.count == 1 }, "the retained correction learned")
+    #expect(judge.requests.isEmpty)
+  }
+
   @Test("a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)")
   func cancellationStaysWithTheSettlesWatch() async throws {
     let (watcher, hold) = try await heldStrongSettle()

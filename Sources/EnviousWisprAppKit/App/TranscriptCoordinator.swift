@@ -3058,7 +3058,9 @@ final class LiveCommitQuitWait {
     observeFinish: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
     observeMemory: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
     observeSnippets: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
-    closeAdmission: @MainActor () -> Void,
+    closeAdmission: @MainActor (
+      _ deadline: ContinuousClock.Instant, _ now: @escaping @MainActor () -> ContinuousClock.Instant
+    ) -> Void,
     reopenAdmission: @escaping @MainActor () -> Void,
     expire: @escaping @MainActor () -> Void,
     forward: @escaping @MainActor (@escaping Reply) -> Bool,
@@ -3076,12 +3078,12 @@ final class LiveCommitQuitWait {
     }
     // Every pending Quit refuses new takes, so none can start while AppKit awaits the reply.
     state.closedAdmission = true
-    closeAdmission()
+    // The deadline instant is fixed now, with the commit selected, so a busy main actor delaying
+    // the timer Task cannot stretch the wait. The stores that hold waits enforce it themselves.
+    let deadlineAt = now().advanced(by: deadline)
+    closeAdmission(deadlineAt, now)
     let wait = OneShot()
     var cancels: [@MainActor () -> Void] = []
-    // The deadline instant is fixed now, with the commit selected, so a busy main actor delaying
-    // the timer Task cannot stretch the wait.
-    let deadlineAt = now().advanced(by: deadline)
     // A completion that arrives after the deadline, before the timer callback got its turn, is
     // an expiry: waits on the memory are released in the same turn, before they resume.
     func completed() {

@@ -536,16 +536,19 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     if settle.evidence == .strong, let target = settle.target,
       !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty
     {
-      // Taken now, after every earlier settle ran: a weak hold or refusal they booked is seen.
-      let release = WeakRelease(held: books.weakHeld, refusedKeys: books.weakRefusedKeys)
-      books.weakHeld = []
-      books.weakRefusedKeys = [:]
       _ = await deps.memory.admitRefresh().result()
       fresh = true
       if !deps.isLearnFromEditsOn() { cancelForToggleOff(generation: settle.generation) }
+      // The holds and refusals are taken only when the release really runs against the text
+      // this settle saw. If the user edited meanwhile, they stay booked (with their
+      // reservations) for the next strong settle.
+      let textMoved = watch?.generation == settle.generation && watch?.revision != settle.revision
       // A newer paste does not drop what this settle decided; the settle's own watch being
       // cancelled does, whoever holds the watch now.
-      if deps.isLearnFromEditsOn(), !books.cancelled {
+      if deps.isLearnFromEditsOn(), !books.cancelled, !textMoved {
+        let release = WeakRelease(held: books.weakHeld, refusedKeys: books.weakRefusedKeys)
+        books.weakHeld = []
+        books.weakRefusedKeys = [:]
         if releaseWeakHeld(release, presentIn: settle, target: target) { fresh = false }
       }
     }

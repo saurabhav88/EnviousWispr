@@ -291,9 +291,9 @@ struct TranscriptCoordinatorTests {
           observeFinish: { coordinator.observeLiveCommitFinish($0) },
           observeMemory: { memory?.observeAcceptedTail($0) },
           observeSnippets: { snippets?.observeAcceptedTail($0) },
-          closeAdmission: { [self] in
+          closeAdmission: { [self] deadline, now in
             closed += 1
-            memory?.closeAdmission()
+            memory?.closeAdmission(deadline: deadline, now: now)
             snippets?.closeAdmission()
             dictionary?.closeForQuit()
           },
@@ -589,6 +589,35 @@ struct TranscriptCoordinatorTests {
       #expect(rig.expired == 1)
       try await BoundedWait.until(rig.replied)
       #expect(rig.replies == [true])
+    }
+
+    @Test("a learn waiting on an EARLIER receipt gets nil after the deadline, with a later command still queued and the timer not run (#4930 phase 6)")
+    func earlierReceiptAfterDeadlineGetsNil() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let memory = LearnMemory(fileURL: dir.appendingPathComponent(LearnMemory.fileName))
+      let (first, second) = (WorkerHold(), WorkerHold())
+      let calls = LockedCounter()
+      memory.afterCommitForTesting = { calls.next() == 1 ? first.park() : second.park() }
+      let earlier = memory.admitRefresh()
+      try await BoundedWait.until(first.reached)
+      _ = memory.admitUndo(CorrectionPairKey.make(original: "a", corrected: "B"))  // the accepted tail
+      let waiter = Task { await memory.wait(for: earlier) }
+      await Task.yield()
+      let rig = QuitRig()
+      #expect(rig.ask(coordinator, memory: memory) == false)
+      rig.offset.seconds = 3  // the deadline has passed; its timer has not run
+      first.open()  // the earlier answer arrives; the tail is still held
+      #expect(await waiter.value == nil, "an answer after the deadline is a release, whatever it waited on")
+      #expect(rig.expired == 0, "the timer and the tail have not run")
+      second.open()
+    }
+
+    private final class LockedCounter: @unchecked Sendable {
+      private let lock = NSLock()
+      private var count = 0
+      func next() -> Int { lock.withLock { count += 1; return count } }
     }
 
     @Test("a disk read that replaces the take's row voids its refresh")
