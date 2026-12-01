@@ -1393,6 +1393,23 @@ struct ObservedCorrectionWatcherTests {
     #expect(await waitUntil { memory.entry(Self.cenitKey)?.judgeRefusals == 1 }, "a new settle records")
   }
 
+  @Test("a settle whose text is stale reserves nothing: the current settle still saves the repeat (#4930 phase 6)")
+  func staleSettleDoesNotReserveThePair() async throws {
+    await memory.recordJudgeRefusal(Self.cenitKey)
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1)
+    let hold = WorkerHold()
+    memory.afterCommitForTesting = { hold.park() }
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    try await BoundedWait.until(hold.reached)
+    // The user edits again while the first settle waits for its read.
+    observer.fire(.changed(region: "Ask  CENIT today"))
+    observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
+    hold.open()
+    #expect(await waitUntil { presenter.offers.count == 1 }, "the current settle saved the repeat")
+    #expect(judge.requests.isEmpty)
+  }
+
   @Test("a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)")
   func cancellationStaysWithTheSettlesWatch() async throws {
     let (watcher, hold) = try await heldStrongSettle()

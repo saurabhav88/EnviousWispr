@@ -314,9 +314,13 @@ package final class LearnMemory {
   /// lock) in queue order. True when the file was confirmed.
   package func admitRefresh() -> SerialCommandDrain.Receipt<Bool> {
     admitWork(refused: false) { disk in
-      disk.afterCommitForTesting?()
-      let observation = disk.freshObservation()
-      return Executed(outcome: observation.probe != .indeterminate, effect: .adopt(observation))
+      // Verified after the lock is gone, like a mutation: a repair's result is read again if
+      // another copy wrote since (the seam runs in that window).
+      var executed = disk.reconciled(Executed(outcome: false, effect: .adopt(disk.freshObservation())))
+      if case .adopt(let observation) = executed.effect {
+        executed.outcome = observation.probe != .indeterminate
+      }
+      return executed
     }
   }
 
@@ -383,7 +387,7 @@ package final class LearnMemory {
     -> Value?
   {
     guard !waitsReleased else { return nil }
-    return await withUnsafeContinuation { (continuation: UnsafeContinuation<Value?, Never>) in
+    let value = await withUnsafeContinuation { (continuation: UnsafeContinuation<Value?, Never>) in
       lastWaiter += 1
       let id = lastWaiter
       var resumed = false
@@ -402,6 +406,8 @@ package final class LearnMemory {
         continuation.resume(returning: nil)
       }
     }
+    // A release that came in the same turn as the answer (the deadline passed) wins.
+    return waitsReleased ? nil : value
   }
 
   /// Ends every wait made through `wait(for:)`, now and until `reopenAdmission`.

@@ -269,10 +269,17 @@ struct TranscriptCoordinatorTests {
       /// The real dictionary as the quit owner (#4930 phase 6); nil keeps `dictionaryDenies`.
       var dictionary: CustomWordsCoordinator?
 
+      /// Moves the clock the wait compares with its absolute deadline (the timer never runs here).
+      final class ClockOffset { var seconds = 0.0 }
+      let offset = ClockOffset()
+
       init() {
         let (stream, ends) = AsyncStream.makeStream(of: Void.self)
         deadline = ends
-        wait = LiveCommitQuitWait(sleep: { _ in for await _ in stream { break } })
+        let offset = offset
+        wait = LiveCommitQuitWait(
+          sleep: { _ in for await _ in stream { break } },
+          now: { ContinuousClock.now.advanced(by: .seconds(offset.seconds)) })
       }
 
       /// `memory` is the learning memory taking part in the wait (#4930 phase 6).
@@ -560,6 +567,28 @@ struct TranscriptCoordinatorTests {
       let again = await snippets.admitSave(Snippet(trigger: "again", expansion: "y")).result()
       #expect(again == .saved, "snippet admission reopened")
       #expect(rig.replies == [false], "the late completion answered again")
+    }
+
+    @Test("a memory completion after the deadline, before the timer ran, is an expiry: the waiting learn is released (#4930 phase 6)")
+    func completionAfterDeadlineIsExpiry() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let memory = LearnMemory(fileURL: dir.appendingPathComponent(LearnMemory.fileName))
+      let hold = WorkerHold()
+      memory.afterCommitForTesting = { hold.park() }
+      let accepted = memory.admitUndo(CorrectionPairKey.make(original: "a", corrected: "B"))
+      try await BoundedWait.until(hold.reached)
+      let waiter = Task { await memory.wait(for: accepted) }
+      await Task.yield()
+      let rig = QuitRig()
+      #expect(rig.ask(coordinator, memory: memory) == false)
+      rig.offset.seconds = 3  // the deadline has passed; its timer has not run
+      hold.open()
+      #expect(await waiter.value == nil, "released as an expiry, not answered as a completion")
+      #expect(rig.expired == 1)
+      try await BoundedWait.until(rig.replied)
+      #expect(rig.replies == [true])
     }
 
     @Test("a disk read that replaces the take's row voids its refresh")

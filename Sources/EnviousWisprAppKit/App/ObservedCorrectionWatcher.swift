@@ -658,6 +658,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       // The text may have changed since this settle was accepted: its holds and reservations
       // stand (as they did when they were made in place); a save asks `stillWanted` itself.
       guard stillWatching(generation: gen) else { return }
+      // A save for stale text would drop; reserving the pair first would hide it from the
+      // settle that is current. A weak hold is kept (it is rechecked at release).
+      if evidence == .strong, watch?.revision != revision { continue }
       guard watch?.sentPairKeys.contains(f.pairKey) == false else { continue }
       watch?.sentPairKeys.insert(f.pairKey)
       switch evidence {
@@ -683,7 +686,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let judge = selected.judge
     for group in Self.windowGroups(judged, in: target.pastedText) {
       guard let live = watch, live.generation == gen, !live.cancelled,
-        live.judgeCalls < Self.maxJudgeCallsPerPaste
+        live.judgeCalls < Self.maxJudgeCallsPerPaste, live.revision == revision
       else { return }
       let prepared = CorrectionCandidateFilter.prepare(group)
       guard let first = prepared.candidates.first, let anchor = prepared.byID[first.id] else { continue }

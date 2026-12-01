@@ -3005,16 +3005,20 @@ final class LiveCommitQuitWait {
 
   private let deadline: Duration
   private let sleep: @Sendable (ContinuousClock.Instant) async throws -> Void
+  /// The clock the absolute deadline is compared with (tests move it).
+  private let now: @MainActor () -> ContinuousClock.Instant
   private var pending = false
 
   init(
     deadline: Duration = .seconds(2),
     sleep: @escaping @Sendable (ContinuousClock.Instant) async throws -> Void = {
       try await ContinuousClock().sleep(until: $0)
-    }
+    },
+    now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
   ) {
     self.deadline = deadline
     self.sleep = sleep
+    self.now = now
   }
 
   /// The wait's one-shot: `fire` (the commit finished, or the deadline) resumes the waiter once
@@ -3075,10 +3079,24 @@ final class LiveCommitQuitWait {
     closeAdmission()
     let wait = OneShot()
     var cancels: [@MainActor () -> Void] = []
+    // The deadline instant is fixed now, with the commit selected, so a busy main actor delaying
+    // the timer Task cannot stretch the wait.
+    let deadlineAt = now().advanced(by: deadline)
+    // A completion that arrives after the deadline, before the timer callback got its turn, is
+    // an expiry: waits on the memory are released in the same turn, before they resume.
+    func completed() {
+      if now() >= deadlineAt, !wait.fired {
+        for cancel in cancels { cancel() }
+        expire()
+        wait.fire()
+        return
+      }
+      wait.finishOne()
+    }
     // Every participant is selected now, in this turn, before anything can be admitted after.
     func select(_ observe: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?) {
       wait.remaining += 1
-      if let cancel = observe({ wait.finishOne() }) {
+      if let cancel = observe({ completed() }) {
         cancels.append(cancel)
       } else {
         wait.remaining -= 1
@@ -3096,9 +3114,6 @@ final class LiveCommitQuitWait {
       }
       return false
     }
-    // The deadline instant is fixed now, with the commit selected, so a busy main actor delaying
-    // the timer Task cannot stretch the wait.
-    let deadlineAt = ContinuousClock.now.advanced(by: deadline)
     wait.timer = Task { @MainActor [sleep] in
       try? await sleep(deadlineAt)
       guard !Task.isCancelled else { return }

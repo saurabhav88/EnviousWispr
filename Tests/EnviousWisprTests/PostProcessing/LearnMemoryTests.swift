@@ -741,6 +741,25 @@ struct LearnMemoryTests {
     #expect(survivors?.hasStoredMemory == true, "Forget stays available")
   }
 
+  @Test("a block another copy writes right after a repair unlocks is published, not hidden by the repair's view (#4930 phase 6)")
+  func blockAfterRepairIsNotMissed() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    try Data("not json".utf8).write(to: url)
+    let memory = LearnMemory(fileURL: url)
+    let once = Once()
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let blocked = LearnMemory.Entry(judgeRefusals: 0, userNos: 2, blocked: true, lastSeen: at)
+    // The seam runs after the repair's lock is gone.
+    memory.afterCommitForTesting = {
+      once.run { Self.commitFromAnotherInstance([Self.cenit: blocked], to: url) }
+    }
+    #expect(await memory.admitRefresh().result())
+    #expect(memory.isBlocked(Self.cenit), "the block is in the published state")
+    #expect(memory.snapshot.isVerified)
+  }
+
   @Test("after Quit closes admission a command answers at once; a released wait ends while the accepted command still lands")
   func closedAdmissionAndReleasedWait() async {
     let dir = Self.tempDir()
