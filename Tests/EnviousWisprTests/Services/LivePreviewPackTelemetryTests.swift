@@ -17,6 +17,7 @@ struct LivePreviewPackTelemetryTests {
     #expect(rearmed, "a re-download re-arms it")
   }
 
+  #if DEBUG  // testEventHook and CapturedTelemetryEvent exist only in Debug builds
   @Test("An install row carries counts and a closed error identity, never the error's message")
   func installProperties() {
     @MainActor final class Box { var events: [CapturedTelemetryEvent] = [] }
@@ -41,4 +42,5 @@ struct LivePreviewPackTelemetryTests {
     ])
     #expect(rows.map(\.intProps) == [["kept_count": 1, "kept_limit": 4, "error_code": 7], [:]])
   }
+  #endif
 }
