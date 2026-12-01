@@ -185,8 +185,9 @@ package actor LocaleClaims {
   private var dispositions: [String: KeptDisposition]
   private let keptStore: KeptLocaleStore
 
-  /// #5140: advances on every save of `dispositions`, so a reader can tell whether the kept record
-  /// changed while it was reading the installed lists. Never persisted.
+  /// #5140: advances on every save of `dispositions` and on every successful keep download, so a
+  /// reader can tell whether the kept record or a kept language changed while it was reading the
+  /// installed lists. Never persisted.
   package private(set) var keptRevision: UInt64 = 0
 
   /// The one keep download in flight, app-wide (the dictation sheet and the meeting card share it).
@@ -345,6 +346,10 @@ package actor LocaleClaims {
         dispositions[tag] = .kept
         persistDispositions()
         if wasRemoval { settleRemovalWaiters(tag) }
+      } else if commit == .kept {
+        // #5140: re-downloading a language already kept changes no record, but a sheet read
+        // that saw it absent is now stale, so it must still see the revision move.
+        keptRevision &+= 1
       }
     }
     let remaining = decrementUse(tag)

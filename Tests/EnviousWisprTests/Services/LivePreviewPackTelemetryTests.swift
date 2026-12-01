@@ -12,6 +12,9 @@ struct LivePreviewPackTelemetryTests {
     let sightings = [("fr-FR", false), ("fr-FR", true), ("fr-FR", true), ("de-DE", true)]
     let admitted = sightings.map { budget.admit(tag: $0.0, captureAvailable: $0.1) }
     #expect(admitted == [false, true, false, true], "an off sighting spends nothing")
+    budget.rearm(tag: "fr-FR")
+    let rearmed = budget.admit(tag: "fr-FR", captureAvailable: true)
+    #expect(rearmed, "a re-download re-arms it")
   }
 
   @Test("An install row carries counts and a closed error identity, never the error's message")

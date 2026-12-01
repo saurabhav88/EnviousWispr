@@ -570,12 +570,19 @@ struct ApplePackCatalogTests {
   func missingKeptLanguagesReport() async {
     let (journal, reports) = (Journal(), Reports())
     let claims = makeClaims(journal: journal, kept: ["fr-FR": .kept, "yue-CN": .kept])
-    let mutate = OSAllocatedUnfairLock(initialState: false)
+    let mutate = OSAllocatedUnfairLock(initialState: 0)
     let catalog = ApplePackCatalog(
       dependencies: .init(
         supportedTags: { ["en-US", "fr-FR"] },
         installedTags: {
-          if mutate.withLock({ $0 }) { _ = await claims.remove(Locale(identifier: "yue-CN")) }
+          let fr = Locale(identifier: "fr-FR")
+          switch mutate.withLock({ $0 }) {
+          case 1: _ = await claims.remove(Locale(identifier: "yue-CN"))
+          case 2:  // the meeting card re-downloads the missing language during the read
+            _ = try? await claims.beginKeepDownload(fr)
+            _ = await claims.endKeepDownload(fr, outcome: .installed)
+          default: break
+          }
           return ["en-US"]
         },
         install: { _ in }, anyModuleInstalledTags: { ["en-US", "yue-CN"] }),
@@ -585,9 +592,11 @@ struct ApplePackCatalogTests {
     #expect(reports.all.isEmpty, "a default read stays silent")
     _ = await catalog.state(reportMissing: true)
     #expect(reports.all == ["missing fr-FR 2/4"])
-    mutate.withLock { $0 = true }
-    _ = await catalog.state(reportMissing: true)
-    #expect(reports.all == ["missing fr-FR 2/4"], "a Remove during the read drops the batch")
+    for step in [1, 2] {
+      mutate.withLock { $0 = step }
+      _ = await catalog.state(reportMissing: true)
+    }
+    #expect(reports.all == ["missing fr-FR 2/4"], "a Remove or a re-download during the read drops it")
   }
 }
 
