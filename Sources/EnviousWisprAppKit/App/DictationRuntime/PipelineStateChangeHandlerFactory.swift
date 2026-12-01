@@ -24,7 +24,10 @@ enum PipelineStateChangeHandlerFactory {
     /// the planner guarantees exactly one caller per completion. #1567: carries a
     /// typed `RecordingWarningReason`; `DictationNarrator` authors the sentence.
     let schedulePostCompletionWarning: @MainActor (RecordingWarningReason) -> Void
-    let appendTranscript: @MainActor (Transcript) -> Void
+    /// #4930 phase 2: refresh the delivered row's metrics for THIS take's live publication.
+    /// Inserts nothing (the History commit already published the row) and does nothing for a
+    /// row since removed, replaced or promoted.
+    let refreshTranscript: @MainActor (Transcript, FinishedTakePublication?) -> Void
     /// #1063 PR1: the durable save landed, so this session's spool + key can go.
     let onDurableSave: @MainActor (String) -> Void
     /// `nil` once the coordinator is gone, so a completion racing teardown emits
@@ -37,13 +40,11 @@ enum PipelineStateChangeHandlerFactory {
     /// because the payload carries main-actor AX handles the `Sendable` intent
     /// cannot. No-op default keeps every existing construction site unchanged.
     var presentEscapeRecoveryPill: @MainActor (CancelUndoPayload) -> Void = { _ in }
-    /// #2087: put the held row into History's in-memory list. It is already on
-    /// disk by the time this runs — the kernel's storage step wrote it to the
-    /// pending namespace — so this is the in-session view catching up, not a
-    /// second write. Without it a held recovery is invisible until the next
-    /// launch, and the 24-hour offer would quietly begin with the user unable
-    /// to see the thing being offered.
-    var appendPendingTranscript: @MainActor (Transcript) -> Void = { _ in }
+    /// #2087 / #4930 phase 2: refresh the held row's delivery metrics. The row is already on
+    /// disk AND in History's list by the time this runs (the kernel's History commit wrote it to
+    /// the pending namespace and published it), so this inserts nothing. Answers whether the
+    /// pending row is still live; the Escape offer (`onLive`) runs inside that command.
+    var refreshPendingTranscript: PendingTranscriptRefresh = { _, _, _ in }
     /// #2087: the completion half of the funnel. Takes the terminal outcome AND
     /// the row it describes, and reads every number from that row rather than
     /// from the driver — the driver holds whatever take is current at emission
@@ -60,10 +61,11 @@ enum PipelineStateChangeHandlerFactory {
       showOverlay: { intent in deps.showOverlay(intent) },
       cancelPendingWarning: { deps.cancelPendingWarning() },
       schedulePolishFailedWarning: { deps.schedulePostCompletionWarning($0) },
-      appendCompletedTranscript: { t in
-        deps.appendTranscript(t)
+      refreshCompletedTranscript: { t, publication in
+        deps.refreshTranscript(t, publication)
         // #1063 PR1: the save is durable by `.complete`; delete this session's
-        // spool + key. nil unless recovery was armed for this take.
+        // spool + key. nil unless recovery was armed for this take. Independent of whether
+        // the refresh found its row live: the file was written either way.
         if let sid = t.recoverySessionID { deps.onDurableSave(sid) }
       },
       reportDictationCompleted: { t in
@@ -112,15 +114,15 @@ enum PipelineStateChangeHandlerFactory {
       // either defaulted here is the shape of bug this feature cannot have: a
       // held row nobody can see, or a funnel missing the event that says it
       // worked.
-      appendPendingTranscript: { transcript in
-        deps.appendPendingTranscript(transcript)
+      refreshPendingTranscript: { transcript, publication, onLive in
+        deps.refreshPendingTranscript(transcript, publication, onLive)
         // #2087: the pending row is durable by the time this effect is emitted
         // — the planner only emits it for `.saved`, and `.saved` now requires a
         // successful write — so this take's spool and its Escape marker have
-        // nothing left to protect. The ordinary append above deletes them via
+        // nothing left to protect. The ordinary refresh above deletes them via
         // the same call; a held row that skipped it would keep the ENCRYPTED
         // AUDIO alive until some later launch, which is the one thing the
-        // setting's own copy promises does not happen.
+        // setting's own copy promises does not happen. Independent of the refresh.
         if let sid = transcript.recoverySessionID { deps.onDurableSave(sid) }
       },
       presentEscapeRecoveryPill: { payload in deps.presentEscapeRecoveryPill(payload) },

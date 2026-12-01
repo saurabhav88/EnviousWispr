@@ -136,7 +136,8 @@ public final class TranscriptStore {
 
     private func writeLocked(
       _ transcript: Transcript,
-      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?,
+      liveCommit: Bool = false
     ) throws -> (saved: Bool, versions: [HistoryCatalog.SourceVersion]?) {
       if let expectedRootIdentity,
         TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
@@ -148,7 +149,8 @@ public final class TranscriptStore {
       if let expectedRootIdentity {
         guard
           try TranscriptStore.writePinned(
-            transcript, into: directory, expectedRootIdentity: expectedRootIdentity)
+            transcript, into: directory, expectedRootIdentity: expectedRootIdentity,
+            liveCommit: liveCommit)
         else {
           return (false, nil)
         }
@@ -161,6 +163,43 @@ public final class TranscriptStore {
           directory: directory, pendingDirectory: pendingDirectory, id: transcript.id))
         : nil
       return (true, versions)
+    }
+
+    /// #4930 phase 2: a pending (Escape Recovery) row, written like `savePending` but under the
+    /// shared-root lock and only into the transcript root `expectedRootIdentity` names. Fails
+    /// closed: an unavailable or contended lock is `.lockContended`, a replaced root `.staleRoot`.
+    package func savePendingWithProof(
+      _ transcript: Transcript,
+      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity
+    ) throws -> RootCheckedSaveOutcome {
+      let lockFD: Int32
+      switch TranscriptStore.acquireDeleteAllLockWithRetry(besides: directory) {
+      case .acquired(let fd): lockFD = fd
+      case .unavailable, .contended: return .lockContended
+      }
+      defer { close(lockFD) }
+      guard TranscriptTimingStore.directoryIdentity(of: directory) == expectedRootIdentity else {
+        return .staleRoot
+      }
+      historyChanges?.begin()
+      defer { historyChanges?.finish(.transcript(transcript.id)) }
+      // Pinned like `saveWithProof`: the pending folder is made and written through the root
+      // directory that was verified, and a root that moved meanwhile reports `.staleRoot`.
+      guard
+        try TranscriptStore.writePinned(
+          transcript, into: directory, expectedRootIdentity: expectedRootIdentity,
+          subdirectory: AppConstants.pendingTranscriptsDir, liveCommit: true)
+      else { return .staleRoot }
+      return .saved(nil)
+    }
+
+    /// The pending row's file work for `savePending`: the synchronous, unlocked path replay uses.
+    /// The live kernel writes through `savePendingWithProof`'s pinned path instead.
+    package func writePendingFile(_ transcript: Transcript) throws {
+      historyChanges?.begin()
+      defer { historyChanges?.finish(.transcript(transcript.id)) }
+      TranscriptStore.prepareDirectory(at: pendingDirectory, dropSpotlightMarker: false)
+      try TranscriptStore.write(transcript, into: pendingDirectory)
     }
 
     package enum RootCheckedSaveOutcome: Sendable {
@@ -191,7 +230,8 @@ public final class TranscriptStore {
     package func saveWithProof(
       _ transcript: Transcript,
       expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity?,
-      allowContendedDirectoryPin: Bool = false
+      allowContendedDirectoryPin: Bool = false,
+      failClosedWhenLockUnavailable: Bool = false
     ) throws -> RootCheckedSaveOutcome {
       guard let expectedRootIdentity else {
         return .saved(try writeLocked(transcript, expectedRootIdentity: nil).versions)
@@ -201,6 +241,8 @@ public final class TranscriptStore {
       case .acquired(let fd):
         lockFD = fd
       case .unavailable:
+        // #4930: a live dictation commit refuses rather than writing without the lock.
+        guard !failClosedWhenLockUnavailable else { return .lockContended }
         lockFD = nil
       case .contended:
         guard allowContendedDirectoryPin else { return .lockContended }
@@ -210,7 +252,8 @@ public final class TranscriptStore {
         if let lockFD { close(lockFD) }
       }
       let (saved, versions) = try writeLocked(
-        transcript, expectedRootIdentity: expectedRootIdentity)
+        transcript, expectedRootIdentity: expectedRootIdentity,
+        liveCommit: failClosedWhenLockUnavailable)
       return saved ? .saved(versions) : .staleRoot
     }
 
@@ -724,10 +767,7 @@ public final class TranscriptStore {
   /// Save a not-yet-permanent Escape Recovery row. Same 0600 temp-then-rename
   /// write as `save`, into the 0700 pending child.
   public func savePending(_ transcript: Transcript) throws {
-    historyChanges?.begin()
-    defer { historyChanges?.finish(.transcript(transcript.id)) }
-    Self.prepareDirectory(at: pendingDirectory, dropSpotlightMarker: false)
-    try Self.write(transcript, into: pendingDirectory)
+    try operations().writePendingFile(transcript)
   }
 
   /// Pending rows that are still restorable at `now`, newest first.
@@ -1359,7 +1399,9 @@ public final class TranscriptStore {
   private nonisolated static func writePinned(
     _ transcript: Transcript,
     into directory: URL,
-    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity,
+    subdirectory: String? = nil,
+    liveCommit: Bool = false
   ) throws -> Bool {
     let data = try JSONEncoder().encode(transcript)
     let dirFD = Darwin.open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
@@ -1371,9 +1413,23 @@ public final class TranscriptStore {
     guard TranscriptTimingStore.directoryIdentity(ofFD: dirFD) == expectedRootIdentity else {
       return false
     }
+    // A row for a child folder (pending) is written through the PINNED root: the folder is made
+    // and opened relative to `dirFD`, never by path, so a root moved after the check above
+    // cannot be recreated by preparing the child.
+    var writeFD = dirFD
+    if let subdirectory {
+      guard mkdirat(dirFD, subdirectory, 0o700) == 0 || errno == EEXIST else {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+      }
+      let childFD = openat(dirFD, subdirectory, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+      guard childFD >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+      fchmod(childFD, 0o700)
+      writeFD = childFD
+    }
+    defer { if writeFD != dirFD { Darwin.close(writeFD) } }
     let tmpName = ".\(transcript.id.uuidString).\(UUID().uuidString).tmp"
     let finalName = "\(transcript.id.uuidString).json"
-    let tmpFD = openat(dirFD, tmpName, O_CREAT | O_WRONLY | O_EXCL | O_CLOEXEC, 0o600)
+    let tmpFD = openat(writeFD, tmpName, O_CREAT | O_WRONLY | O_EXCL | O_CLOEXEC, 0o600)
     guard tmpFD >= 0 else {
       if errno == ENOENT,
         TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
@@ -1386,9 +1442,10 @@ public final class TranscriptStore {
       let fh = FileHandle(fileDescriptor: tmpFD, closeOnDealloc: true)
       try fh.write(contentsOf: data)
       try fh.close()
-      guard renameat(dirFD, tmpName, dirFD, finalName) == 0 else {
+      if liveCommit { Self.historyWriteKillPointForUAT("before_rename") }
+      guard renameat(writeFD, tmpName, writeFD, finalName) == 0 else {
         let code = errno
-        _ = unlinkat(dirFD, tmpName, 0)
+        _ = unlinkat(writeFD, tmpName, 0)
         if code == ENOENT,
           TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity
         {
@@ -1397,14 +1454,43 @@ public final class TranscriptStore {
         throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
       }
     } catch {
-      _ = unlinkat(dirFD, tmpName, 0)
+      _ = unlinkat(writeFD, tmpName, 0)
       throw error
     }
-    if TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity {
-      _ = unlinkat(dirFD, finalName, 0)
+    // The held child folder must still be the root's own `pending` entry: a folder moved
+    // mid-write would take the renamed file with it and report a save nobody can find.
+    var held = stat()
+    var named = stat()
+    if let subdirectory,
+      fstat(writeFD, &held) != 0
+        || fstatat(dirFD, subdirectory, &named, AT_SYMLINK_NOFOLLOW) != 0
+        || held.st_dev != named.st_dev || held.st_ino != named.st_ino
+    {
+      _ = unlinkat(writeFD, finalName, 0)
       return false
     }
+    if TranscriptTimingStore.directoryIdentity(of: directory) != expectedRootIdentity {
+      _ = unlinkat(writeFD, finalName, 0)
+      return false
+    }
+    if liveCommit { Self.historyWriteKillPointForUAT("after_rename") }
     return true
+  }
+
+  /// #4930 Live UAT: `EW_FAULT_INJECTION=1 EW_FAULT_HISTORY_COMMIT_KILL=before_rename|after_rename`
+  /// ends the process at once at that point of a live dictation commit's row write (not a
+  /// later rewrite of the row), to stage a forced exit on each side of the atomic rename.
+  /// Compiled out of Release.
+  private nonisolated static func historyWriteKillPointForUAT(_ point: String) {
+    #if DEBUG
+      let env = ProcessInfo.processInfo.environment
+      guard env["EW_FAULT_INJECTION"] == "1", env["EW_FAULT_HISTORY_COMMIT_KILL"] == point else {
+        return
+      }
+      // `_exit` ends the process synchronously; a self-sent SIGKILL can let this thread run on
+      // through the rename first (observed in Live UAT).
+      _exit(137)
+    #endif
   }
 
   /// Shared 0600 temp-then-rename write used by `save` and `savePending`.
@@ -1524,7 +1610,9 @@ public final class TranscriptStore {
   /// Create the directory at 0700, optionally drop a `.metadata_never_index`
   /// Spotlight marker, and re-enforce permissions on every call. Soft-fails on
   /// any filesystem operation — better to lose a privacy guarantee than crash.
-  private static func prepareDirectory(at directory: URL, dropSpotlightMarker: Bool = true) {
+  private nonisolated static func prepareDirectory(
+    at directory: URL, dropSpotlightMarker: Bool = true
+  ) {
     let fm = FileManager.default
     try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
     try? fm.setAttributes(
@@ -2190,7 +2278,7 @@ public final class TranscriptStore {
     return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
   }
 
-  private static let spotlightMarkerName = ".metadata_never_index"
+  private nonisolated static let spotlightMarkerName = ".metadata_never_index"
 }
 
 /// What one sweep did (#2087).

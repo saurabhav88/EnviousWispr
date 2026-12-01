@@ -33,11 +33,10 @@ struct EscapeRecoveryPlanRoutingTests {
       historySaveReason: nil,
       escapeRecoveryOutcome: .saved)
 
-    #expect(plan.effects.contains(.appendPendingTranscript))
-    #expect(plan.effects.contains(.presentEscapeRecoveryPill))
+    #expect(plan.effects.contains(.refreshPendingTranscript))
     #expect(plan.effects.contains(.reportEscapeRecoveryCompleted(outcome: .saved)))
     #expect(
-      !plan.effects.contains(.appendCompletedTranscript),
+      !plan.effects.contains(.refreshCompletedTranscript),
       "the row lives in pending/, and a second append would show it twice")
     #expect(
       !plan.effects.contains(.reportDictationCompleted),
@@ -59,10 +58,9 @@ struct EscapeRecoveryPlanRoutingTests {
       historySaved: true,
       historySaveReason: nil)
 
-    #expect(plan.effects.contains(.appendCompletedTranscript))
+    #expect(plan.effects.contains(.refreshCompletedTranscript))
     #expect(plan.effects.contains(.reportDictationCompleted))
-    #expect(!plan.effects.contains(.appendPendingTranscript))
-    #expect(!plan.effects.contains(.presentEscapeRecoveryPill))
+    #expect(!plan.effects.contains(.refreshPendingTranscript))
   }
 
   /// Enumerated over the closed set rather than spot-checked, so a SIXTH
@@ -83,12 +81,9 @@ struct EscapeRecoveryPlanRoutingTests {
 
       #expect(plan.effects.contains(.reportEscapeRecoveryCompleted(outcome: outcome)))
       #expect(
-        !plan.effects.contains(.presentEscapeRecoveryPill),
-        "\(outcome.rawValue) has nothing to give back")
-      #expect(
-        !plan.effects.contains(.appendPendingTranscript),
+        !plan.effects.contains(.refreshPendingTranscript),
         "\(outcome.rawValue) wrote no row")
-      #expect(!plan.effects.contains(.appendCompletedTranscript))
+      #expect(!plan.effects.contains(.refreshCompletedTranscript))
       #expect(!plan.effects.contains(.reportDictationCompleted))
     }
   }
@@ -116,9 +111,6 @@ struct EscapeRecoveryPlanRoutingTests {
       escapeRecoveryOutcome: .saveFailed)
 
     #expect(plan.effects.contains(.scheduleHistorySaveFailedWarning(reason: "disk full")))
-    #expect(
-      !plan.effects.contains(.presentEscapeRecoveryPill),
-      "control: there is still nothing to offer, so the pill must stay away")
   }
 
   @Test("the other outcomes raise no save-failure warning")
@@ -159,7 +151,6 @@ struct EscapeRecoveryPlanRoutingTests {
       escapeRecoveryOutcome: .abandoned)
 
     #expect(plan.effects.contains(.reportEscapeRecoveryCompleted(outcome: .abandoned)))
-    #expect(!plan.effects.contains(.presentEscapeRecoveryPill))
   }
 
   // MARK: Handler
@@ -242,11 +233,11 @@ struct EscapeRecoveryPlanRoutingTests {
       showOverlay: { _ in },
       cancelPendingWarning: {},
       schedulePolishFailedWarning: { _ in },
-      appendCompletedTranscript: { r.completedAppends.append($0) },
+      refreshCompletedTranscript: { t, _ in r.completedAppends.append(t) },
       reportDictationCompleted: { _ in },
       reportPipelineFailed: { _ in },
       scheduleHistorySaveFailedWarning: { _ in },
-      appendPendingTranscript: { r.pendingAppends.append($0) },
+      refreshPendingTranscript: { t, _, onLive in r.pendingAppends.append(t); onLive?() },
       presentEscapeRecoveryPill: { r.pillPayloads.append($0) },
       reportEscapeRecoveryCompleted: { outcome, _ in r.outcomes.append(outcome) })
   }

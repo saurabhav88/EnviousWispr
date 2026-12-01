@@ -95,7 +95,7 @@ struct AudioEventRouterTests {
       asrManager: asr,
       parakeetUpgrade: .legacyForTesting(),
       vadSignalSource: vad,
-      transcriptStore: DictationRuntimeFixtures.tempStore(),
+      historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: DictationRuntimeFixtures.tempStore()),
       keychainManager: KeychainManager(), localPolishers: .llamaForTests,
       captureTelemetry: CaptureTelemetryState(),
       pasteCompletionRegistry: PasteCompletionRegistry(),

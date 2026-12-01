@@ -141,6 +141,18 @@ enum RouterTestError: Error { case unexpected }
 
 @MainActor
 enum DictationRuntimeFixtures {
+  /// #4930: a History commit that writes straight into `store` (no coordinator).
+  @MainActor
+  static func historyCommit(writingTo store: TranscriptStore) -> HistoryCommit {
+    { transcript, pending in
+      let publication = FinishedTakePublication(rowID: transcript.id, pending: pending, token: 1)
+      do { try pending ? store.savePending(transcript) : store.save(transcript) } catch {
+        return .failed(error)
+      }
+      return pending ? .savedPending(publication) : .saved(publication)
+    }
+  }
+
   static func tempStore() -> TranscriptStore {
     let tempDir = TestTemporaryDirectory.url
       .appendingPathComponent("router-tests-\(UUID().uuidString)")
@@ -165,7 +177,7 @@ enum DictationRuntimeFixtures {
         asrManager: asrManager,
         parakeetUpgrade: .legacyForTesting(),
         vadSignalSource: vad,
-        transcriptStore: store,
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: store),
         keychainManager: keychainManager,
         localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),
@@ -205,7 +217,7 @@ enum DictationRuntimeFixtures {
           driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
         languageDetector: detector,
         vadSignalSource: vad,
-        transcriptStore: store,
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: store),
         keychainManager: keychainManager,
         localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),

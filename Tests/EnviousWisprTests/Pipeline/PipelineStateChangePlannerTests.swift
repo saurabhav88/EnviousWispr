@@ -42,7 +42,7 @@ struct PipelineStateChangePlannerTests {
     #expect(plan.effects.contains(.showOverlay(.clipboardFallback)))
     #expect(!plan.effects.contains(.schedulePolishFailedWarning))
     // Clipboard fallback still reports telemetry + reloads history.
-    #expect(plan.effects.contains(.appendCompletedTranscript))
+    #expect(plan.effects.contains(.refreshCompletedTranscript))
     #expect(plan.effects.contains(.reportDictationCompleted))
     #expect(!plan.effects.contains(.cancelPendingWarning))
   }
@@ -135,7 +135,7 @@ struct PipelineStateChangePlannerTests {
     #expect(plan.effects.contains(.showOverlay(.hidden)))
     #expect(!plan.effects.contains(.schedulePolishFailedWarning))
     // Still a completed dictation: telemetry + history append are unaffected.
-    #expect(plan.effects.contains(.appendCompletedTranscript))
+    #expect(plan.effects.contains(.refreshCompletedTranscript))
     #expect(plan.effects.contains(.reportDictationCompleted))
   }
 
@@ -188,7 +188,7 @@ struct PipelineStateChangePlannerTests {
   @Test("complete without current transcript -> neither append nor telemetry fires (Phase C)")
   func completeWithoutTranscriptSkipsBothAppendAndTelemetry() {
     // Phase C (#428) contract change: when `.complete` arrives with no
-    // currentTranscript, the planner emits neither `.appendCompletedTranscript`
+    // currentTranscript, the planner emits neither `.refreshCompletedTranscript`
     // nor `.reportDictationCompleted`. This is an accepted transient
     // stale-cache condition — finalizer already persisted, so the row is on
     // disk; the in-memory cache is stale until next `load()`. Previously
@@ -203,7 +203,7 @@ struct PipelineStateChangePlannerTests {
       historySaved: true,
       historySaveReason: nil
     )
-    #expect(!plan.effects.contains(.appendCompletedTranscript))
+    #expect(!plan.effects.contains(.refreshCompletedTranscript))
     #expect(!plan.effects.contains(.reportDictationCompleted))
   }
 
@@ -299,7 +299,7 @@ struct PipelineStateChangePlannerTests {
     #expect(plan.effects.contains(.cancelPendingWarning))
     #expect(plan.effects.contains(.showOverlay(.error(reason: .deviceRemoved))))
     // error must not trigger .complete-path effects.
-    #expect(!plan.effects.contains(.appendCompletedTranscript))
+    #expect(!plan.effects.contains(.refreshCompletedTranscript))
     #expect(!plan.effects.contains(.reportDictationCompleted))
   }
 
@@ -393,7 +393,7 @@ struct PipelineStateChangePlannerTests {
     #expect(
       plan.effects == [
         .showOverlay(.hidden),
-        .appendCompletedTranscript,
+        .refreshCompletedTranscript,
         .reportDictationCompleted,
       ])
   }
@@ -414,7 +414,7 @@ struct PipelineStateChangePlannerTests {
       plan.effects == [
         .schedulePolishFailedWarning,
         .showOverlay(.hidden),
-        .appendCompletedTranscript,
+        .refreshCompletedTranscript,
         .reportDictationCompleted,
       ])
   }
@@ -434,7 +434,7 @@ struct PipelineStateChangePlannerTests {
     #expect(
       plan.effects == [
         .showOverlay(.clipboardFallback),
-        .appendCompletedTranscript,
+        .refreshCompletedTranscript,
         .reportDictationCompleted,
       ])
   }
@@ -495,7 +495,7 @@ struct PipelineStateChangePlannerTests {
     #expect(plan.effects.contains(.scheduleHistorySaveFailedWarning(reason: "disk is full")))
     // Append skipped (so onDurableSave is skipped -> spool retained); the row
     // was never persisted, so an in-memory append would show a phantom entry.
-    #expect(!plan.effects.contains(.appendCompletedTranscript))
+    #expect(!plan.effects.contains(.refreshCompletedTranscript))
     // Telemetry still fires so the degraded-save dimension is recorded.
     #expect(plan.effects.contains(.reportDictationCompleted))
   }
@@ -532,7 +532,7 @@ struct PipelineStateChangePlannerTests {
       salvagedLead: true
     )
     #expect(plan.effects.contains(.scheduleSalvagedLeadWarning))
-    #expect(plan.effects.contains(.appendCompletedTranscript))
+    #expect(plan.effects.contains(.refreshCompletedTranscript))
   }
 
   @Test("complete + salvaged lead + polish failed -> salvage pill wins, polish pill suppressed")
@@ -781,7 +781,7 @@ struct PipelineStateChangePlannerTests {
     // Everything else about the completion is unchanged.
     let blocked = plan(blocked: true, notice: rejected).effects
     #expect(blocked.contains(.showOverlay(.hidden)))
-    #expect(blocked.contains(.appendCompletedTranscript))
+    #expect(blocked.contains(.refreshCompletedTranscript))
     #expect(blocked.contains(.reportDictationCompleted))
     // The setup card stands aside only for a data-loss disclosure the plan really schedules.
     #expect(plan(blocked: true, notice: rejected).schedulesDataLossDisclosure == false)

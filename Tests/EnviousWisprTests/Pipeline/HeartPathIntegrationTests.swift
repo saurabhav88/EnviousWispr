@@ -108,7 +108,7 @@ struct HeartPathIntegrationTests {
         asrManager: asrManager,
         parakeetUpgrade: .legacyForTesting(),
         vadSignalSource: vad,
-        transcriptStore: TranscriptStore(),
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()),
         keychainManager: KeychainManager(),
         localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),
@@ -366,7 +366,7 @@ private final class HeartPathHarness {
         englishSpellingAfterPolish: EnglishSpellingStep(target: .polishedText),
         emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep()),
       textProcessingRunner: textProcessingRunner,
-      save: { _, _ in },
+      save: { _, _ in nil },
       deliverPaste: { [pasteSink] request in
         await pasteSink.deliver(request)
       },

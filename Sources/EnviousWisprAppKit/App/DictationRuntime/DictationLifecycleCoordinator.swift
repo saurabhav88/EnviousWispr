@@ -65,6 +65,9 @@ final class DictationLifecycleCoordinator {
   /// capture).
   enum LastCapturingBackend { case parakeet, whisper }
   var lastCapturingBackend: LastCapturingBackend = .parakeet
+  /// #4930: advanced when a new take starts on either engine; a queued Escape offer from an
+  /// earlier take shows only while it still matches.
+  private var escapeOfferGeneration: UInt64 = 0
 
   /// Previous active-state of each pipeline, tracked so we flip
   /// `lastCapturingBackend` only on inactive→active transitions. Without this,
@@ -471,19 +474,21 @@ final class DictationLifecycleCoordinator {
     let nowActive = newState.isActive
     if nowActive && !prevParakeetActive {
       lastCapturingBackend = .parakeet
+      escapeOfferGeneration &+= 1
     }
     prevParakeetActive = nowActive
     // The argument assembly lives in `PipelineStateChangeDispatch` so this path
     // and the Whisper one below cannot drift apart (#2087).
     PipelineStateChangeDispatch.run(parakeetStateHandler, driver: kernelDriver, to: newState)
+    if !newState.isActive { transcriptCoordinator.retireFinishedTake(kernelDriver.lastHistoryPublication) }
     // #4841: AFTER the dispatch, which draws the recording pill for this state; the tracker
     // binds to that pill.
     updateSilentMicTracker(newState, driver: kernelDriver)
     // #1707 Phase 3 (GitHub cloud review, PR #1732 round 6): a `.complete`
-    // whose History save failed retains its spool, but `onSessionEndedWithoutSave`
-    // never fires for `.complete` — protect it from THIS SAME transition's own
-    // `onDictationEndedForRecovery` wake-up (fired moments later by the kernel's
-    // single `fireStateChangeIfNeeded()` turn) before that wake-up runs.
+    // whose History save failed has its spool destroyed (#1740), but `onSessionEndedWithoutSave`
+    // never fires for `.complete` — the destruction is marked here, protecting it from THIS
+    // SAME transition's own `onDictationEndedForRecovery` wake-up (fired moments later by the
+    // kernel's single `fireStateChangeIfNeeded()` turn) before that wake-up runs.
     if case .complete = newState, !kernelDriver.lastHistorySaved,
       let sid = kernelDriver.currentTranscript?.recoverySessionID
     {
@@ -493,7 +498,10 @@ final class DictationLifecycleCoordinator {
     // views can read `lastRecordingResult.polishError` without reaching
     // through the former root state. Sunset PR11.
     lastRecordingResult.polishError = kernelDriver.lastPolishError
-    dispatchChipLifecycle(newState: newState, lastPolishError: kernelDriver.lastPolishError)
+    dispatchChipLifecycle(
+      newState: newState, lastPolishError: kernelDriver.lastPolishError,
+      escapeOfferMayFollow: kernelDriver.lastHistorySaved
+        && kernelDriver.currentTranscript?.escapeRecoveredAt != nil)
   }
 
   /// PR-5 Rung 5 (#827): Whisper recordings now flow through a second
@@ -546,10 +554,14 @@ final class DictationLifecycleCoordinator {
     let nowActive = newState.isActive
     if nowActive && !prevWhisperActive {
       lastCapturingBackend = .whisper
+      escapeOfferGeneration &+= 1
     }
     prevWhisperActive = nowActive
     PipelineStateChangeDispatch.run(
       whisperStateHandler, driver: whisperKernelDriver, to: newState)
+    if !newState.isActive {
+      transcriptCoordinator.retireFinishedTake(whisperKernelDriver.lastHistoryPublication)
+    }
     // #4841: after the dispatch, as in the Parakeet handler.
     updateSilentMicTracker(newState, driver: whisperKernelDriver)
     // #1707 Phase 3 (GitHub cloud review, PR #1732 round 6) — see the Parakeet
@@ -562,21 +574,29 @@ final class DictationLifecycleCoordinator {
     lastRecordingResult.polishError = whisperKernelDriver.lastPolishError
     dispatchChipLifecycle(
       newState: newState,
-      lastPolishError: whisperKernelDriver.lastPolishError
+      lastPolishError: whisperKernelDriver.lastPolishError,
+      escapeOfferMayFollow: whisperKernelDriver.lastHistorySaved
+        && whisperKernelDriver.currentTranscript?.escapeRecoveredAt != nil
     )
   }
 
   // PR4 of #763 (#252): dispatch chip lifecycle to LanguageSuggestionPresenter.
   // Race guards (Codex P2 r2+r3+r7) preserved verbatim: skip surface when
   // polish failed; clearBuffer on .recording to drain stale triggers.
-  private func dispatchChipLifecycle(newState: PipelineState, lastPolishError: String?) {
+  private func dispatchChipLifecycle(
+    newState: PipelineState, lastPolishError: String?, escapeOfferMayFollow: Bool
+  ) {
     switch newState {
     case .recording:
       languageSuggestionPresenter?.clearBuffer()
     case .complete:
+      // #4930 phase 2: a saved Escape Recovery row's offer is presented from its queued History
+      // refresh, after this dispatch. It used to take the slot first and refuse the chip; keep
+      // that refusal so the chip neither flashes nor counts as shown ahead of the offer.
       if lastPolishError == nil {
         languageSuggestionPresenter?.surfaceBufferedChipIfPossible(
-          currentLanguageMode: settings.languageMode)
+          currentLanguageMode: settings.languageMode,
+          slotReservedForEscapeOffer: escapeOfferMayFollow)
       } else {
         languageSuggestionPresenter?.clearBuffer()
       }
@@ -714,7 +734,9 @@ final class DictationLifecycleCoordinator {
         schedulePostCompletionWarning: { [weak self] reason in
           self?.schedulePostCompletionWarning(reason: reason)
         },
-        appendTranscript: { [weak self] t in self?.transcriptCoordinator.append(t) },
+        refreshTranscript: { [weak self] t, publication in
+          self?.transcriptCoordinator.enqueueFinishedTakeRefresh(publication, with: t)
+        },
         onDurableSave: { [weak self] sid in self?.onDurableSave(sid) },
         inputMode: { [weak self] in self?.settings.recordingMode.rawValue },
         driver: driver,
@@ -747,11 +769,22 @@ final class DictationLifecycleCoordinator {
                 revealPatience: self.revealPatience,
                 report: EscapeRecoveryWiring.restoreReporter(source: .pill))))
         },
-        // The SAME `append` an ordinary completion uses. A held row differs by
-        // carrying an expiry stamp, not by needing a second insertion path, and
-        // History's read-time filter is what decides whether it is shown.
-        appendPendingTranscript: { [weak self] transcript in
-          self?.transcriptCoordinator.append(transcript)
+        // The SAME refresh an ordinary completion uses. A held row differs by carrying an
+        // expiry stamp, not by needing a second path, and History's read-time filter is what
+        // decides whether it is shown. A coordinator already gone answers not-live: no offer.
+        refreshPendingTranscript: { [weak self] transcript, publication, onLive in
+          guard let self else { return }
+          let generation = self.escapeOfferGeneration
+          let backend: LastCapturingBackend = backendLabel == "whisper" ? .whisper : .parakeet
+          // The offer runs inside the History command, and only while no newer take started,
+          // the same backend still owns the last capture, and nothing is capturing now.
+          self.transcriptCoordinator.enqueueFinishedTakeRefresh(publication, with: transcript) {
+            [weak self] in
+            guard let self, self.escapeOfferGeneration == generation,
+              self.lastCapturingBackend == backend, self.activeCaptureBackend() == nil
+            else { return }
+            onLive?()
+          }
         },
         // `lastTakeID` is the driver's CONCLUDED key — what a failed recovery
         // still has when there is no row to read one from.

@@ -45,6 +45,7 @@ enum PipelineStateChangeDispatch {
       currentTranscript: driver.currentTranscript,
       historySaved: driver.lastHistorySaved,
       historySaveReason: driver.lastHistorySaveReason,
+      historyPublication: driver.lastHistoryPublication,
       salvagedLead: driver.lastSalvagedLeadTrimMs != nil,
       // #1408 (A1): the full typed disclosure, not a Bool. nil = normal
       // completion; `.deviceRemoved` = verified removal (may say "Microphone

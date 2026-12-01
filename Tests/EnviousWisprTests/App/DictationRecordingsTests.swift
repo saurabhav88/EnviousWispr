@@ -143,9 +143,13 @@ struct DictationRecordingsTests {
     var recordings: DictationRecordings { coordinator.recordings! }
   }
 
-  private func rig() -> Rig {
+  private func rig(archiveFolderBlocked: Bool = false) -> Rig {
     let root = TestTemporaryDirectory.url
       .appendingPathComponent("DictationRecordingsTests-\(UUID().uuidString)", isDirectory: true)
+    if archiveFolderBlocked {  // a plain file where the recordings folder belongs
+      try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+      FileManager.default.createFile(atPath: root.appendingPathComponent("dictations").path, contents: Data())
+    }
     let storeDirectory = root.appendingPathComponent("transcripts", isDirectory: true)
     let store = TranscriptStore(directory: storeDirectory)
     let archive = RecordingArchive(
@@ -278,6 +282,21 @@ struct DictationRecordingsTests {
     #expect(await rig.recordings.record(rowID: row.id, samples: [0], timing: nil) == .failed)
     #expect(try await rig.archive.absence(for: row.id) == .saveFailed)
     #expect(try await rig.archive.usage().temporaryBytes == 0)
+  }
+
+  /// #4930: a failure before any partial file (the archive folder cannot be prepared) writes its
+  /// reason only while the permanent row exists; after the row is gone it is a discard.
+  @Test("a recording that fails before any partial exists writes no reason for a deleted row")
+  func failureBeforePartialChecksTheRow() async throws {
+    var outcomes: [DictationRecordings.Outcome] = []
+    for rowGone in [false, true] {
+      let rig = rig(archiveFolderBlocked: true)
+      defer { rig.gate.releaseAll() }
+      let row = try savedRow(rig)
+      if rowGone { await rig.coordinator.delete(row) }
+      outcomes.append(await rig.recordings.record(rowID: row.id, samples: [0], timing: nil))
+    }
+    #expect(outcomes == [.failed, .discarded])
   }
 
   @Test("an encode for a row that was never saved permanently is discarded")

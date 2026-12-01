@@ -67,7 +67,7 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
       showOverlay: { _ in },
       cancelPendingWarning: {},
       schedulePostCompletionWarning: { box.reasons.append($0) },
-      appendTranscript: { _ in },
+      refreshTranscript: { _, _ in },
       onDurableSave: { _ in },
       inputMode: { nil },
       driver: driver)
@@ -177,7 +177,7 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
         showOverlay: { _ in },
         cancelPendingWarning: {},
         schedulePostCompletionWarning: { box.reasons.append($0) },
-        appendTranscript: { _ in },
+        refreshTranscript: { _, _ in },
         onDurableSave: { _ in },
         inputMode: { "ptt" },
         driver: driver)

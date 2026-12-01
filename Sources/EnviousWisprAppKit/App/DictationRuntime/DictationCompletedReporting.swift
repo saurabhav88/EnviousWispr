@@ -20,6 +20,7 @@ enum DictationCompletedReporting {
     // #3546 §3.7 T1: the take and model recorded for THIS row when it was written, so a
     // late report cannot borrow a newer take's. Absent for a row the kernel did not record.
     let concluded = driver.concludedTake(forTranscriptID: transcript.id)
+    let commitTiming = driver.historyCommitTiming(forTranscriptID: transcript.id)
     TelemetryService.shared.reportDictationCompleted(
       transcript: transcript, inputMode: inputMode,
       model: concluded?.model,
@@ -27,6 +28,8 @@ enum DictationCompletedReporting {
       stopReason: driver.lastStopReason,
       historySaveStatus: driver.lastHistorySaved ? "succeeded" : "failed",  // #1167
       historySaveErrorClass: driver.lastHistorySaveErrorClass,
+      historyCommitQueueMs: commitTiming?.queueMs,
+      historyCommitMs: commitTiming?.commitMs,
       // #1376: effective-device telemetry — which mic was selected vs used.
       selectedTransport: route?.selected,
       effectiveTransport: route?.effective,

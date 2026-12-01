@@ -189,8 +189,9 @@ final class DictationRuntime {
       #endif
     }
     // #1707 Phase 3 (GitHub cloud review, PR #1732 round 6): a `.complete`
-    // whose History save failed retains its spool but fires no delete
-    // callback — protect it from this same transition's own recovery wake-up.
+    // whose History save failed fires no `onDurableSave` delete callback; this destroys its
+    // spool instead (#1740), after protecting it from this same transition's own recovery
+    // wake-up.
     dictationLifecycleCoordinator.onDurableSaveFailed = { id in
       recoveryCoordinator.handleHistorySaveFailed(recoverySessionID: id)
     }
@@ -225,6 +226,9 @@ final class DictationRuntime {
   /// #3973 C1, quit: a press waiting for its engine turn ends, and no new one waits. Called
   /// before meeting teardown releases the engine, so that release cannot wake a start.
   func closeDictationRequests() { pendingRequests.endForQuit() }
+
+  /// #4930 phase 2: Quit was denied after `closeDictationRequests`, so presses are admitted again.
+  func reopenDictationRequestsAfterDeniedQuit() { pendingRequests.reopenAfterDeniedQuit() }
 
   /// #3973 C1: what re-arms dictation's unload timers when a press given the engine turn by a
   /// meeting gives it back without recording (the meeting skipped that re-arm at the hand-off).

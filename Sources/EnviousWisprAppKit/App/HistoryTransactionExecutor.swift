@@ -57,6 +57,34 @@ import Foundation
     }
   }
 
+  /// #4930 phase 2: a finished dictation's row, on the storage worker: the current transcript
+  /// root is read there and the write is root-checked under the shared-root lock, failing
+  /// closed when the lock is unavailable. `pending` writes an Escape Recovery row.
+  func writeFinishedTake(
+    _ transcript: Transcript, pending: Bool
+  ) async throws -> TranscriptStore.Operations.RootCheckedSaveOutcome {
+    let operations = store.operations()
+    let timing = store.timingOperations()
+    return try await runOnStorageWorker {
+      #if DEBUG
+        // #4930 Live UAT: `EW_FAULT_INJECTION=1 EW_FAULT_HISTORY_COMMIT_DELAY_MS=<ms>` holds a
+        // finished take's write on the storage worker, to stage a slow commit (Quit before and
+        // past its deadline, paste waiting on History).
+        let env = ProcessInfo.processInfo.environment
+        if env["EW_FAULT_INJECTION"] == "1",
+          let ms = env["EW_FAULT_HISTORY_COMMIT_DELAY_MS"].flatMap(UInt32.init), ms > 0
+        {
+          usleep(min(ms, 10_000) * 1_000)
+        }
+      #endif
+      guard let root = timing.directoryIdentity() else { return .staleRoot }
+      return pending
+        ? try operations.savePendingWithProof(transcript, expectedRootIdentity: root)
+        : try operations.saveWithProof(
+          transcript, expectedRootIdentity: root, failClosedWhenLockUnavailable: true)
+    }
+  }
+
   func replaceRowIfUnchanged(
     id: UUID,
     expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,

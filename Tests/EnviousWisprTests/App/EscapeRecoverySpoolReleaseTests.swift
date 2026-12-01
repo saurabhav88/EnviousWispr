@@ -31,6 +31,8 @@ struct EscapeRecoverySpoolReleaseTests {
     var durableSaves: [String] = []
     var pendingAppends: [Transcript] = []
     var ordinaryAppends: [Transcript] = []
+    var pendingLive = true
+    var offers = 0
   }
 
   private func makeHandler(_ spy: Spy) -> PipelineStateChangeHandler {
@@ -68,11 +70,15 @@ struct EscapeRecoverySpoolReleaseTests {
       showOverlay: { _ in },
       cancelPendingWarning: {},
       schedulePostCompletionWarning: { _ in },
-      appendTranscript: { spy.ordinaryAppends.append($0) },
+      refreshTranscript: { t, _ in spy.ordinaryAppends.append(t) },
       onDurableSave: { spy.durableSaves.append($0) },
       inputMode: { nil },
       driver: driver,
-      appendPendingTranscript: { spy.pendingAppends.append($0) })
+      presentEscapeRecoveryPill: { _ in spy.offers += 1 },
+      refreshPendingTranscript: { t, _, onLive in
+        spy.pendingAppends.append(t)
+        if spy.pendingLive { onLive?() }
+      })
     return PipelineStateChangeHandlerFactory.make(backendLabel: "parakeet", deps: deps)
   }
 
@@ -113,6 +119,20 @@ struct EscapeRecoverySpoolReleaseTests {
       Skipping this leaves a recording on disk that the setting's own copy \
       promises is already gone.
       """)
+  }
+
+  /// #4930: a pending row removed before completion is not offered back, but its spool still goes.
+  @Test("a recovery whose pending row is no longer live is not offered, and still releases its spool")
+  func deadPendingRowIsNotOffered() {
+    let live = Spy()
+    completeARecovery(makeHandler(live), row: row(recoverySessionID: "spool-1"))
+    #expect(live.offers == 1, "control: a live row is offered")
+
+    let dead = Spy()
+    dead.pendingLive = false
+    completeARecovery(makeHandler(dead), row: row(recoverySessionID: "spool-2"))
+    #expect(dead.offers == 0)
+    #expect(dead.durableSaves == ["spool-2"])
   }
 
   /// Not every take has a spool.

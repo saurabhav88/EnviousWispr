@@ -146,7 +146,7 @@ struct AFMPrewarmTelemetryTests {
           emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep()),
         textProcessingRunner: TextProcessingRunner(
           telemetry: .silent, timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run),
-        save: { _, _ in },
+        save: { _, _ in nil },
         deliverPaste: { _ in
           PasteDeliveryResult(
             tier: .cgEvent, durationMs: 1, outcome: .delivered(tier: .cgEvent, durationMs: 1))

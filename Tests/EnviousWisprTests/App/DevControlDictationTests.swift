@@ -560,7 +560,7 @@
           parakeetUpgrade: .legacyForTesting(),
           vadSignalSource: KernelDictationDriverFactory.makeSharedVADSignalSource(
             audioCapture: audioCapture),
-          transcriptStore: TranscriptStore(), keychainManager: KeychainManager(),
+          historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()), keychainManager: KeychainManager(),
           localPolishers: .llamaForTests,
           captureTelemetry: CaptureTelemetryState(),
           pasteCompletionRegistry: PasteCompletionRegistry(),

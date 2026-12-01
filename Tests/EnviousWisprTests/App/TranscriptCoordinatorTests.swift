@@ -136,6 +136,473 @@ struct TranscriptCoordinatorTests {
 
   // MARK: - append(_:) contract
 
+  // MARK: - Finished dictation commit (#4930 phase 2)
+
+  @Test("a finished dictation commits to disk and lists once, even when already listed")
+  func finishedTakeCommitPublishesOnce() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+    let take = Self.makeTranscript(text: "finished take")
+    coordinator.append(take)  // a disk read that already saw the row
+    let result = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
+    guard case .saved(let publication) = result else {
+      Issue.record("commit did not save: \(result)")
+      return
+    }
+    #expect(publication.rowID == take.id && !publication.pending)
+    #expect(publication.timing != nil, "the commit's queue and run time were measured")
+    #expect(coordinator.visibleTranscripts.filter { $0.id == take.id }.count == 1)
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("\(take.id.uuidString).json").path))
+  }
+
+  @Test("a pending (Escape Recovery) commit writes into the pending folder")
+  func finishedTakeCommitWritesPending() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+    let take = Transcript(
+      text: "kept after cancel", backendType: .parakeet, escapeRecoveredAt: Date(),
+      escapeRecoveryTakeID: "t")
+    let result = await coordinator.enqueueFinishedTakeCommit(take, pending: true).result()
+    guard case .savedPending(let publication) = result else {
+      Issue.record("pending commit did not save pending: \(result)")
+      return
+    }
+    #expect(publication.pending && publication.rowID == take.id)
+    let pendingFile = dir.appendingPathComponent(AppConstants.pendingTranscriptsDir)
+      .appendingPathComponent("\(take.id.uuidString).json")
+    #expect(FileManager.default.fileExists(atPath: pendingFile.path))
+    #expect(!FileManager.default.fileExists(atPath: Self.rowFile(dir, take).path))
+  }
+
+  @Test("a commit fails closed for both kinds when the History lock cannot be opened")
+  func finishedTakeCommitFailsClosedWhenLockUnavailable() async throws {
+    for pending in [false, true] {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let lockURL = TranscriptStore.sharedRootLockURL(besides: dir)
+      // A folder at the lock path makes open() fail: the lock is unavailable, the root is valid.
+      try FileManager.default.createDirectory(at: lockURL, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: lockURL) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let take = Self.makeTranscript(text: "lock unavailable")
+      let result = await coordinator.enqueueFinishedTakeCommit(take, pending: pending).result()
+      guard case .failed(let error) = result else {
+        Issue.record("pending=\(pending) saved")
+        continue
+      }
+      #expect(error as? TranscriptCoordinator.FinishedTakeCommitError == .lockContended)
+      #expect(coordinator.visibleTranscripts.isEmpty)
+      let files = try FileManager.default.subpathsOfDirectory(atPath: dir.path)
+      #expect(!files.contains { $0.hasSuffix("\(take.id.uuidString).json") }, "pending=\(pending)")
+    }
+  }
+
+  #if DEBUG
+    @Test("commits keep History queue order: behind a held command, and around Delete All")
+    func finishedTakeCommitKeepsQueueOrder() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let executor = coordinator.transactionExecutorForTesting
+      let admittedBefore = executor.commandsAdmittedForTesting
+      let parked = BoundedWait.Signal()
+      let (held, release) = AsyncStream.makeStream(of: Void.self)
+      defer { release.finish() }
+      let head = executor.enqueue {
+        parked.fire()
+        for await _ in held { break }
+        return true
+      }
+      let first = Self.makeTranscript(text: "before delete all")
+      let firstTicket = coordinator.enqueueFinishedTakeCommit(first, pending: false)
+      try await BoundedWait.until(parked)
+      #expect(!FileManager.default.fileExists(atPath: Self.rowFile(dir, first).path), "ran early")
+      let deleting = Task { await coordinator.deleteAll() }
+      try #require(await settleUntilObserved { executor.commandsAdmittedForTesting == admittedBefore + 3 })
+      let second = Self.makeTranscript(text: "after delete all")
+      let secondTicket = coordinator.enqueueFinishedTakeCommit(second, pending: false)
+      release.finish()
+      _ = await head.result()
+      await deleting.value
+      guard case .saved = await firstTicket.result(), case .saved = await secondTicket.result() else {
+        Issue.record("a queued commit did not save")
+        return
+      }
+      #expect(coordinator.visibleTranscripts.map(\.id) == [second.id])
+      #expect(FileManager.default.fileExists(atPath: Self.rowFile(dir, second).path))
+      #expect(!FileManager.default.fileExists(atPath: Self.rowFile(dir, first).path))
+    }
+
+    @Test("a commit for a row with a durable write in flight is refused without queueing")
+    func finishedTakeCommitRefusesInFlightRow() async throws {
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: Self.makeTempDir()))
+      let executor = coordinator.transactionExecutorForTesting
+      let row = Self.makeTranscript(text: "meeting")
+      executor.reserveDurableWrite(row.id)
+      defer { executor.finishDurableWrite(row.id) }
+      let admittedBefore = executor.commandsAdmittedForTesting
+      let ticket = coordinator.enqueueFinishedTakeCommit(row, pending: false)
+      #expect(ticket.receipt == nil && executor.commandsAdmittedForTesting == admittedBefore)
+      guard case .failed(let error) = await ticket.result() else {
+        Issue.record("not refused")
+        return
+      }
+      #expect(error as? TranscriptCoordinator.FinishedTakeCommitError == .durableWriteInFlight)
+    }
+
+    // MARK: Quit's bounded wait for the live commit (#4930 phase 2)
+
+    /// Quit asked of the real wait while a real History command holds the queue. `deadline` ends
+    /// the wait when yielded; `dictionaryDenies` makes the dictionary answer "later, no".
+    @MainActor private final class QuitRig {
+      let wait: LiveCommitQuitWait
+      let deadline: AsyncStream<Void>.Continuation
+      let replied = BoundedWait.Signal()
+      let forwarded = BoundedWait.Signal()
+      var replies: [Bool] = []
+      var closed = 0, reopened = 0, forwards = 0
+      var dictionaryDenies = false
+      var deniedReply: LiveCommitQuitWait.Reply?
+
+      init() {
+        let (stream, ends) = AsyncStream.makeStream(of: Void.self)
+        deadline = ends
+        wait = LiveCommitQuitWait(sleep: { _ in for await _ in stream { break } })
+      }
+
+      func ask(_ coordinator: TranscriptCoordinator) -> Bool {
+        wait.request(
+          observeFinish: { coordinator.observeLiveCommitFinish($0) },
+          closeAdmission: { [self] in closed += 1 },
+          reopenAdmission: { [self] in reopened += 1 },
+          forward: { [self] reply in
+            forwards += 1
+            forwarded.fire()
+            guard dictionaryDenies else { return true }
+            deniedReply = reply
+            return false
+          },
+          reply: { [self] proceed in
+            replies.append(proceed)
+            replied.fire()
+          })
+      }
+    }
+
+    /// A commit queued behind a held History command; `release` lets the queue run.
+    private static func heldCommit(_ coordinator: TranscriptCoordinator) async throws -> (
+      ticket: TranscriptCoordinator.FinishedTakeCommitTicket, release: () -> Void
+    ) {
+      let parked = BoundedWait.Signal()
+      let (gate, open) = AsyncStream.makeStream(of: Void.self)
+      _ = coordinator.transactionExecutorForTesting.enqueue {
+        parked.fire()
+        for await _ in gate { break }
+        return true
+      }
+      let ticket = coordinator.enqueueFinishedTakeCommit(makeTranscript(text: "quit"), pending: false)
+      try await BoundedWait.until(parked)
+      return (ticket, { open.finish() })
+    }
+
+    @Test("Quit waits for the live commit, then replies once; a repeated Quit joins the wait")
+    func quitWaitsForLiveCommit() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (ticket, release) = try await Self.heldCommit(coordinator)
+      let rig = QuitRig()
+
+      #expect(rig.ask(coordinator) == false)
+      #expect(rig.ask(coordinator) == false)
+      #expect(rig.closed == 1 && rig.forwards == 0 && rig.replies.isEmpty, "new takes closed, no answer yet")
+      release()
+      try await BoundedWait.until(rig.replied)
+      guard case .saved = await ticket.result() else {
+        Issue.record("the commit did not save")
+        return
+      }
+      #expect(rig.replies == [true] && rig.forwards == 1 && rig.reopened == 0)
+    }
+
+    @Test("a held commit past the deadline gets one reply, and its late completion adds none")
+    func quitDeadlineRepliesOnce() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (ticket, release) = try await Self.heldCommit(coordinator)
+      let rig = QuitRig()
+
+      #expect(rig.ask(coordinator) == false)
+      rig.deadline.yield()
+      try await BoundedWait.until(rig.replied)
+      #expect(rig.replies == [true], "Quit proceeded with the commit still held")
+      #expect(coordinator.liveCommitWaiterCountForTesting == 0, "nothing stays parked on the commit")
+      release()
+      guard case .saved = await ticket.result() else {
+        Issue.record("the late commit did not save")
+        return
+      }
+      #expect(rig.replies == [true] && rig.forwards == 1, "the late completion answered again")
+    }
+
+    @Test("a Quit asked with no commit stays the one owner when a commit then arrives")
+    func quitWithoutCommitOwnsRequestAcrossLaterCommit() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let rig = QuitRig()
+      rig.dictionaryDenies = true
+      #expect(rig.ask(coordinator) == false)
+      let (_, release) = try await Self.heldCommit(coordinator)
+      defer { release() }
+
+      #expect(rig.ask(coordinator) == false)
+      #expect(rig.forwards == 1 && rig.closed == 1, "the repeat joined the first request")
+      rig.deniedReply?(false)
+      #expect(rig.replies == [false] && rig.reopened == 1, "the denial reopened new takes")
+    }
+
+    @Test("Quit follows the commit it started on: a later held commit does not delay it")
+    func quitFollowsItsOwnCommit() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (first, releaseFirst) = try await Self.heldCommit(coordinator)
+      let rig = QuitRig()
+      #expect(rig.ask(coordinator) == false)
+      // A held command, then a later commit behind it: the later commit cannot finish yet.
+      let (gate, openGate) = AsyncStream.makeStream(of: Void.self)
+      _ = coordinator.transactionExecutorForTesting.enqueue {
+        for await _ in gate { break }
+        return true
+      }
+      let later = coordinator.enqueueFinishedTakeCommit(Self.makeTranscript(text: "later"), pending: false)
+      releaseFirst()
+      try await BoundedWait.until(rig.replied)
+      #expect(rig.replies == [true] && rig.forwards == 1, "Quit waited on the later commit")
+      openGate.finish()
+      _ = await first.result()
+      _ = await later.result()
+    }
+
+    @Test("a denied Quit reopens new takes and the next Quit asks again")
+    func quitDeniedRestoresAdmission() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let (ticket, release) = try await Self.heldCommit(coordinator)
+      let rig = QuitRig()
+      rig.dictionaryDenies = true
+
+      #expect(rig.ask(coordinator) == false)
+      release()
+      try await BoundedWait.until(rig.forwarded)
+      _ = await ticket.result()
+      rig.deniedReply?(false)
+      #expect(rig.replies == [false] && rig.reopened == 1)
+
+      rig.dictionaryDenies = false
+      #expect(rig.ask(coordinator) == true, "no live commit now: the dictionary's answer stands")
+      #expect(rig.closed == 2, "every pending Quit refuses new takes")
+    }
+
+    @Test("a disk read that replaces the take's row voids its refresh")
+    func finishedTakeRefreshRejectsReconciledReplacement() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: false)
+      else { return }
+      let replacement = Transcript(id: take.id, text: "edited elsewhere", backendType: .parakeet)
+      try Self.writeToDisk([replacement], in: dir.appendingPathComponent("rows"))
+      coordinator.load()
+      await coordinator.diskReconcilerForTesting.waitForLoadForTesting()
+
+      #expect(await !Self.refreshed(coordinator, publication, delivered))
+      #expect(coordinator.visibleTranscripts.first?.text == "edited elsewhere")
+      #expect(coordinator.visibleTranscripts.first?.metrics?.pasteLatencyMs == nil)
+    }
+  #endif
+
+  @Test("a commit fails closed and lists nothing when the transcript root is gone")
+  func finishedTakeCommitFailsClosed() async throws {
+    let dir = Self.makeTempDir()
+    let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+    Self.cleanup(dir)
+    let take = Self.makeTranscript(text: "no root")
+    let ticket = coordinator.enqueueFinishedTakeCommit(take, pending: false)
+    guard case .failed = await ticket.result() else {
+      Issue.record("commit saved without a transcript root")
+      return
+    }
+    #expect(ticket.measured.timing != nil, "a failed command is still measured")
+    #expect(coordinator.visibleTranscripts.isEmpty)
+    #expect(!FileManager.default.fileExists(atPath: dir.path))
+  }
+
+  /// The delivery refresh as the History command it is, awaited to its answer.
+  private static func refreshed(
+    _ coordinator: TranscriptCoordinator, _ publication: TranscriptCoordinator.FinishedTakePublication?,
+    _ delivered: Transcript
+  ) async -> Bool {
+    await coordinator.enqueueFinishedTakeRefresh(publication, with: delivered).result()
+  }
+
+  /// One committed take (`pending`: Escape namespace) and the copy delivery hands back.
+  private static func committedTake(_ dir: URL, pending: Bool, audio: Bool = false) async -> (
+    coordinator: TranscriptCoordinator, take: Transcript, delivered: Transcript,
+    publication: TranscriptCoordinator.FinishedTakePublication
+  )? {
+    let coordinator = TranscriptCoordinator(
+      store: TranscriptStore(directory: dir.appendingPathComponent("rows")),
+      recordingArchive: audio ? RecordingArchive(directory: dir.appendingPathComponent("audio")) : nil)
+    let take =
+      pending
+      ? Transcript(
+        text: "held", backendType: .parakeet, escapeRecoveredAt: Date(), escapeRecoveryTakeID: "t")
+      : makeTranscript(text: "delivered")
+    var metrics = ExecutionMetrics(targetApp: "com.apple.TextEdit")
+    metrics.pasteLatencyMs = 42
+    let delivered = Transcript(
+      id: take.id, text: "a whole-row replacement would show this", backendType: .parakeet,
+      metrics: metrics)
+    switch await coordinator.enqueueFinishedTakeCommit(take, pending: pending).result() {
+    case .saved(let publication), .savedPending(let publication):
+      return (coordinator, take, delivered, publication)
+    case .failed(let error):
+      Issue.record("the commit did not save: \(error)")
+      return nil
+    }
+  }
+
+  @Test("a delivery refresh changes only the live publication's metrics, never a replaced or deleted row")
+  func finishedTakeRefreshIsMetricsOnlyAndLiveOnly() async throws {
+    let dir = Self.makeTempDir()
+    defer { Self.cleanup(dir) }
+    guard let (coordinator, take, delivered, first) = await Self.committedTake(dir, pending: false),
+      case .saved(let second) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
+    else {
+      Issue.record("the take or its second commit did not save")
+      return
+    }
+
+    #expect(await !Self.refreshed(coordinator, first, delivered), "the replaced publication")
+    #expect(await Self.refreshed(coordinator, second, delivered))
+    let row = coordinator.visibleTranscripts.first
+    #expect(row?.metrics?.pasteLatencyMs == 42 && row?.text == "delivered")
+    #expect(await !Self.refreshed(coordinator, second, delivered), "consumed by completion")
+
+    guard case .saved(let third) = await coordinator.enqueueFinishedTakeCommit(take, pending: false).result()
+    else {
+      Issue.record("the third commit did not save")
+      return
+    }
+    await coordinator.delete(take)
+    #expect(await !Self.refreshed(coordinator, third, delivered), "refreshed a deleted row")
+    #expect(coordinator.visibleTranscripts.isEmpty, "a late refresh revived a deleted row")
+  }
+
+  #if DEBUG
+    @Test("a refused Delete All keeps the take's publication, so a pending refresh still answers live")
+    func finishedTakeSurvivesRefusedDeleteAll() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      guard let (coordinator, _, delivered, publication) = await Self.committedTake(dir, pending: true)
+      else { return }
+      // A folder at the lock path makes Delete All throw before any file moves.
+      let lock = TranscriptStore.sharedRootLockURL(besides: dir.appendingPathComponent("rows"))
+      try? FileManager.default.removeItem(at: lock)
+      try FileManager.default.createDirectory(at: lock, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: lock) }
+      await coordinator.deleteAll()
+
+      #expect(await Self.refreshed(coordinator, publication, delivered), "the refusal voided it")
+    }
+
+    /// A refresh enqueued behind an earlier row command runs after it. `command` is admitted first.
+    private static func refreshBehind(
+      _ command: @escaping @MainActor (TranscriptCoordinator, UUID) async throws -> Void
+    ) async throws -> Bool? {
+      let dir = makeTempDir()
+      defer { cleanup(dir) }
+      guard let (coordinator, take, delivered, publication) = await committedTake(dir, pending: false)
+      else { return nil }
+      let executor = coordinator.transactionExecutorForTesting
+      let (held, release) = AsyncStream.makeStream(of: Void.self)
+      defer { release.finish(); executor.didAdmitForTesting = nil }
+      _ = executor.enqueue { for await _ in held {}; return true }
+      let admitted = BoundedWait.Signal()
+      executor.didAdmitForTesting = { _ in admitted.fire() }
+      let running = Task { try await command(coordinator, take.id) }
+      try await BoundedWait.until(admitted)
+      let refresh = coordinator.enqueueFinishedTakeRefresh(publication, with: delivered)
+      release.finish()
+      try await running.value
+      return await refresh.result()
+    }
+
+    @Test("a refresh queued behind a removal finds the row gone")
+    func refreshRunsAfterEarlierRemoval() async throws {
+      let live = try await Self.refreshBehind { coordinator, id in try await coordinator.removeRow(id: id) }
+      #expect(live == false)
+    }
+
+    @Test("control: a refresh queued behind a no-op row command still refreshes")
+    func refreshRunsAfterNoOpCommand() async throws {
+      let live = try await Self.refreshBehind { coordinator, id in
+        _ = try await coordinator.setHistoryPreferredVersion(nil, for: id)
+      }
+      #expect(live == true)
+    }
+
+    @Test("a refresh survives a History read that captured the row before its metrics existed")
+    func finishedTakeRefreshSurvivesOverlappingRead() async throws {
+      for pending in [false, true] {
+        let dir = Self.makeTempDir()
+        defer { Self.cleanup(dir) }
+        guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: pending)
+        else { return }
+        var receipt: SerialCommandDrain.Receipt<Bool>?
+        coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = { _ in
+          coordinator.diskReconcilerForTesting.historyReadDidFinishForTesting = nil
+          receipt = coordinator.enqueueFinishedTakeRefresh(publication, with: delivered)
+        }
+        coordinator.load()
+        await coordinator.diskReconcilerForTesting.waitForLoadForTesting()
+        #expect(await receipt?.result() == true)
+
+        let row = coordinator.rawTranscriptsForTesting.first { $0.id == take.id }
+        #expect(row?.metrics?.pasteLatencyMs == 42, "pending=\(pending): the read wiped the metrics")
+      }
+    }
+
+    @Test("Delete All's gap, files gone and the old list still shown, lets no late refresh touch the row")
+    func finishedTakeRefreshInDeleteAllGap() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      guard let (coordinator, take, delivered, publication) = await Self.committedTake(dir, pending: false, audio: true)
+      else { return }
+      var inGap: (listed: Bool, refresh: SerialCommandDrain.Receipt<Bool>)?
+      coordinator.recordings?.allRemovalWillRunForTesting = {
+        inGap = (
+          coordinator.visibleTranscripts.contains { $0.id == take.id },
+          coordinator.enqueueFinishedTakeRefresh(publication, with: delivered))
+      }
+
+      await coordinator.deleteAll()
+
+      #expect(inGap?.listed == true, "the old list was still shown in the gap")
+      #expect(await inGap?.refresh.result() == false, "a late refresh touched the row")
+      #expect(coordinator.visibleTranscripts.isEmpty)
+    }
+  #endif
+
+  static func rowFile(_ dir: URL, _ transcript: Transcript) -> URL {
+    dir.appendingPathComponent("\(transcript.id.uuidString).json")
+  }
+
   @Test("append inserts at index 0")
   func testAppendInsertsAtIndexZero() async throws {
     let dir = Self.makeTempDir()

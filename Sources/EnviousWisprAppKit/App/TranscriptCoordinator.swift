@@ -1,5 +1,6 @@
 import CryptoKit
 import EnviousWisprCore
+import EnviousWisprPipeline
 import EnviousWisprServices
 import EnviousWisprStorage
 import Foundation
@@ -140,6 +141,20 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   @ObservationIgnored private let readCatalogProof:
     @Sendable (UUID) throws -> [HistoryCatalog.SourceVersion]
   @ObservationIgnored private var liveRowVersions: [UUID: UInt64] = [:]
+  /// #4930 phase 2: the publication each finished dictation's commit made, by row id. A later
+  /// refresh of that row is valid only while its token is still recorded here.
+  @ObservationIgnored private var finishedTakePublications: [UUID: UInt64] = [:]
+  @ObservationIgnored private var nextFinishedTakePublication: UInt64 = 0
+  /// The newest admitted live commit that has not finished, kept from the admission turn so Quit
+  /// can wait on that exact commit. History runs commands in order, so the newest finishing
+  /// means every earlier live commit has.
+  @ObservationIgnored private var latestLiveCommit:
+    (serial: UInt64, receipt: SerialCommandDrain.Receipt<FinishedTakeCommit>)?
+  @ObservationIgnored private var nextLiveCommitSerial: UInt64 = 0
+  /// Quit's observers, each bound to the serial of the commit that was newest when it asked.
+  @ObservationIgnored private var liveCommitWaiters:
+    [UInt64: (serial: UInt64, finished: @MainActor () -> Void)] = [:]
+  @ObservationIgnored private var nextLiveCommitWaiter: UInt64 = 0
   @ObservationIgnored private var publishedImportProofs: [UUID: [HistoryCatalog.SourceVersion]] =
     [:]
 
@@ -289,6 +304,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
 
   #if DEBUG
     var transactionExecutorForTesting: HistoryTransactionExecutor { transactionExecutor }
+    var liveCommitWaiterCountForTesting: Int { liveCommitWaiters.count }
   #endif
 
   var diskReconcilerForTesting: HistoryDiskReconciler { diskReconciler }
@@ -655,6 +671,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       // it in memory kept `lapsedPendingCount` above zero — so the pulse
       // re-walked the directory every minute for a file that was already gone.
       if !swept.deletedIDs.isEmpty {
+        for id in swept.deletedIDs { finishedTakePublications[id] = nil }
         transcripts.removeAll { swept.deletedIDs.contains($0.id) }
       }
       // `walkComplete` FIRST, and it is not a formality: `unremovable == 0` has
@@ -730,6 +747,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       rows: { [self] in transcripts },
       applyRows: { [self] rows, removedIDs in
         removedRowIDs.formUnion(removedIDs)
+        voidPublicationsReplaced(by: rows)
         transcripts = rows
       },
       didApplyRead: { [self] in expiry.startPulseIfNeeded() },
@@ -1111,8 +1129,17 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       transcript, expectedRootIdentity: expectedRootIdentity,
       allowContendedDirectoryPin: allowContendedDirectoryPin)
     guard case .saved(let versions) = writeOutcome else { return writeOutcome }
-    // Stamped with the publication, with no read applied in between, so an in-flight `load()`
-    // cannot publish the version it read BEFORE this write.
+    publishWritten(transcript, versions: versions)
+    return writeOutcome
+  }
+
+  /// Publishes a row the storage worker just wrote: upsert by id, so a disk read that already
+  /// saw the file cannot leave two rows. Stamped with the publication, with no read applied in
+  /// between, so an in-flight `load()` cannot publish the version it read BEFORE this write.
+  private func publishWritten(_ transcript: Transcript, versions: [HistoryCatalog.SourceVersion]?) {
+    // Any other write to the row replaces what a finished take's refresh would target; the
+    // live commit records its own token after this call.
+    finishedTakePublications[transcript.id] = nil
     diskReconciler.noteWritten(transcript.id)
     if let existing = transcripts.firstIndex(where: { $0.id == transcript.id }) {
       recordPublishedVersion(transcript.id)
@@ -1122,7 +1149,204 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     }
     publishedImportProofs[transcript.id] = versions
     expiry.startPulseIfNeeded()
-    return writeOutcome
+  }
+
+  // MARK: - Finished dictation commit (#4930 phase 2)
+
+  /// The publication a finished dictation's commit made, and the commit's answer (both defined
+  /// in Pipeline, where the kernel's wiring consumes them).
+  typealias FinishedTakePublication = EnviousWisprPipeline.FinishedTakePublication
+  typealias FinishedTakeCommit = EnviousWisprPipeline.FinishedTakeCommit
+
+  /// What `enqueueFinishedTakeCommit` hands back: a refusal decided at admission, or the
+  /// admitted command's receipt, retained before the caller first suspends (quit waits on it).
+  struct FinishedTakeCommitTicket {
+    let receipt: SerialCommandDrain.Receipt<FinishedTakeCommit>?
+    fileprivate let refusal: FinishedTakeCommitError?
+    /// Filled by the command with its measured intervals, saved or failed; nil when no command ran.
+    let measured: MeasuredBox
+
+    func result() async -> FinishedTakeCommit {
+      if let refusal { return .failed(refusal) }
+      guard let receipt else { return .failed(FinishedTakeCommitError.durableWriteInFlight) }
+      return await receipt.result()
+    }
+  }
+
+  @MainActor final class MeasuredBox { var timing: HistoryCommitTiming? }
+
+  enum FinishedTakeCommitError: Error, Equatable {
+    /// A durable meeting write to the same row id is still in flight.
+    case durableWriteInFlight
+    /// The transcript root was missing or replaced (Delete All) at write time.
+    case staleRoot
+    /// The shared-root lock was unavailable or stayed contended.
+    case lockContended
+  }
+
+  /// #4930 phase 2: saves a finished dictation's row and shows it, as ONE History command.
+  ///
+  /// The write runs on History's storage worker (it froze the main thread when the kernel saved
+  /// synchronously, ENVIOUSWISPR-B5), root-checked under the shared-root lock and failing closed;
+  /// the row is published inside the same command, so a Delete All queued before it finishes
+  /// first and one queued after it removes this row too. The receipt is returned in the
+  /// admission turn, so quit can wait for this exact commit. A row id with a durable meeting
+  /// write in flight is refused at admission, as History's own writes are.
+  func enqueueFinishedTakeCommit(
+    _ transcript: Transcript, pending: Bool
+  ) -> FinishedTakeCommitTicket {
+    if transactionExecutor.isDurableWriteInFlight(transcript.id) {
+      return FinishedTakeCommitTicket(
+        receipt: nil, refusal: .durableWriteInFlight, measured: MeasuredBox())
+    }
+    let admittedAt = ContinuousClock.now
+    nextLiveCommitSerial &+= 1
+    let serial = nextLiveCommitSerial
+    let box = MeasuredBox()
+    let receipt = transactionExecutor.enqueue { [self] () async -> FinishedTakeCommit in
+      let startedAt = ContinuousClock.now
+      func timing() -> HistoryCommitTiming {
+        HistoryCommitTiming(
+          queueMs: Self.milliseconds(startedAt - admittedAt),
+          commitMs: Self.milliseconds(ContinuousClock.now - startedAt))
+      }
+      let commit: FinishedTakeCommit
+      var measured: HistoryCommitTiming?
+      do {
+        switch try await transactionExecutor.writeFinishedTake(transcript, pending: pending) {
+        case .saved(let versions):
+          publishWritten(transcript, versions: versions)
+          nextFinishedTakePublication &+= 1
+          finishedTakePublications[transcript.id] = nextFinishedTakePublication
+          let landed = timing()
+          measured = landed
+          let publication = FinishedTakePublication(
+            rowID: transcript.id, pending: pending, token: nextFinishedTakePublication,
+            timing: landed)
+          commit = pending ? .savedPending(publication) : .saved(publication)
+        case .staleRoot:
+          commit = .failed(FinishedTakeCommitError.staleRoot)
+        case .lockContended:
+          commit = .failed(FinishedTakeCommitError.lockContended)
+        }
+      } catch {
+        commit = .failed(error)
+      }
+      let elapsed = measured ?? timing()
+      box.timing = elapsed
+      Task {
+        await AppLogger.shared.log(
+          "History commit timing: queue=\(elapsed.queueMs)ms commit=\(elapsed.commitMs)ms "
+            + "(\(pending ? "pending" : "permanent"), \(measured == nil ? "failed" : "saved"))",
+          level: .info, category: "PipelineTiming")
+      }
+      if latestLiveCommit?.serial == serial { latestLiveCommit = nil }
+      // History runs commands in order, so this commit finishing finishes every earlier one too.
+      let ready = liveCommitWaiters.filter { $0.value.serial <= serial }
+      for key in ready.keys { liveCommitWaiters[key] = nil }
+      for waiter in ready.values { waiter.finished() }
+      return commit
+    }
+    latestLiveCommit = (serial, receipt)
+    return FinishedTakeCommitTicket(receipt: receipt, refusal: nil, measured: box)
+  }
+
+  /// Quit's door onto the admitted live commit (#4930 phase 2): `finished` runs once when the
+  /// commit that is newest NOW completes (a commit admitted later is not waited for). Returns a
+  /// cancel for it, or nil when none is in flight.
+  func observeLiveCommitFinish(_ finished: @escaping @MainActor () -> Void)
+    -> (@MainActor () -> Void)?
+  {
+    guard let newest = latestLiveCommit else { return nil }
+    nextLiveCommitWaiter &+= 1
+    let id = nextLiveCommitWaiter
+    liveCommitWaiters[id] = (newest.serial, finished)
+    return { [weak self] in self?.liveCommitWaiters[id] = nil }
+  }
+
+  nonisolated private static func milliseconds(_ duration: Duration) -> Int {
+    let (seconds, attoseconds) = duration.components
+    return Int(seconds) * 1_000 + Int(attoseconds / 1_000_000_000_000_000)
+  }
+
+  /// Whether a finished take's publication is still the live one: its token is the row's
+  /// recorded token, the row is still listed and not removed, and it is still in the namespace
+  /// the commit wrote (a promoted Escape row has left `pending`).
+  private func isLive(_ publication: FinishedTakePublication) -> Bool {
+    guard finishedTakePublications[publication.rowID] == publication.token,
+      !removedRowIDs.contains(publication.rowID),
+      let row = transcripts.first(where: { $0.id == publication.rowID })
+    else { return false }
+    // An expired pending row is not live: read-time expiry hides it from History too.
+    guard HistoryRowVisibility.isVisible(row, at: Date()) else { return false }
+    return (row.escapeRecoveredAt != nil) == publication.pending
+  }
+
+  /// A disk read is about to replace the list. A take whose cached row that read replaces with
+  /// different content (or drops) no longer owns it, so its token is voided and its late
+  /// refresh cannot write metrics onto the replacement.
+  private func voidPublicationsReplaced(by rows: [Transcript]) {
+    guard !finishedTakePublications.isEmpty else { return }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    for id in Array(finishedTakePublications.keys) {
+      if let old = transcripts.first(where: { $0.id == id }),
+        let new = rows.first(where: { $0.id == id }),
+        let oldData = try? encoder.encode(old), oldData == (try? encoder.encode(new))
+      {
+        continue
+      }
+      finishedTakePublications[id] = nil
+    }
+  }
+
+  /// #4930 phase 2: after delivery, refresh the delivered row's metrics. Metrics only, and
+  /// only for the live publication the commit made: a row Delete All, a deletion, a
+  /// replacement or a promotion has since removed or changed is never inserted or overwritten
+  /// by this late callback. Answers whether the publication was live (the Escape offer is shown
+  /// only then). A synchronous main-actor turn, so it cannot interleave with a History command's
+  /// publication.
+  private func applyFinishedTakeRefresh(
+    _ publication: FinishedTakePublication?, with delivered: Transcript
+  ) -> Bool {
+    guard let publication, publication.rowID == delivered.id, isLive(publication),
+      let index = transcripts.firstIndex(where: { $0.id == publication.rowID })
+    else { return false }
+    transcripts[index].metrics = delivered.metrics
+    // The old completion append advanced the reconciler here: a History read that captured the
+    // row before these metrics existed must not overwrite them when it applies.
+    diskReconciler.noteWritten(publication.rowID)
+    // Completion consumed the publication: the map holds in-flight takes only.
+    finishedTakePublications[publication.rowID] = nil
+    return true
+  }
+
+  /// #4930 phase 2: the delivery refresh as a History command, enqueued synchronously, so every
+  /// earlier and later row command is ordered against it. `onLive` (the Escape offer) runs INSIDE
+  /// the command when the publication was live, so no later command can delete or promote the
+  /// row before the offer is shown. The receipt answers whether the publication was live.
+  @discardableResult
+  func enqueueFinishedTakeRefresh(
+    _ publication: FinishedTakePublication?, with delivered: Transcript,
+    onLive: (@MainActor () -> Void)? = nil
+  ) -> SerialCommandDrain.Receipt<Bool> {
+    transactionExecutor.enqueue { [self] in
+      let live = applyFinishedTakeRefresh(publication, with: delivered)
+      if live { onLive?() }
+      return live
+    }
+  }
+
+  /// A take that ended without consuming its publication (no completion, abandoned) can no
+  /// longer use it.
+  func retireFinishedTake(_ publication: FinishedTakePublication?) {
+    guard let publication else { return }
+    // Queued, so the clear cannot run ahead of the take's own refresh.
+    _ = transactionExecutor.enqueue { [self] in
+      if finishedTakePublications[publication.rowID] == publication.token {
+        finishedTakePublications[publication.rowID] = nil
+      }
+    }
   }
 
   /// Re-reads, validates, and atomically replaces a permanent row under the shared
@@ -1139,6 +1363,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
         id: id, expectedRootIdentity: expectedRootIdentity, canWrite: canWrite,
         transform: transform)
     else { return false }
+    finishedTakePublications[writtenRow.id] = nil
     diskReconciler.noteWritten(writtenRow.id)
     if let existing = transcripts.firstIndex(where: { $0.id == writtenRow.id }) {
       recordPublishedVersion(writtenRow.id)
@@ -1232,6 +1457,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       PendingSpeakerNamingSummary(proposed: incoming, reconciled: transcript, pass: $0)
     }
     try await transactionExecutor.writeDurably(transcript)
+    finishedTakePublications[transcript.id] = nil
     diskReconciler.noteWritten(transcript.id)
     if let existing = transcripts.firstIndex(where: { $0.id == transcript.id }) {
       recordPublishedVersion(transcript.id)
@@ -2433,6 +2659,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
         // Keep disappear from the count it belongs in.
         recordEscapeRecoveryKeep("kept-unreported", nil)
       }
+      finishedTakePublications[id] = nil
       guard let index = transcripts.firstIndex(where: { $0.id == id }) else { return }
       diskReconciler.noteWritten(id)
       recordPublishedVersion(id)
@@ -2515,6 +2742,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     }
     await releaseAllPendingTimingJournalLocks(forRowID: id)
     let existed = try await transactionExecutor.remove(id: id)
+    // The files are gone: a late delivery refresh must not touch the row while the recording
+    // cleanup below suspends and the old list is still visible.
+    finishedTakePublications[id] = nil
     // #3147: a dictation's recording goes with it, also when the text was already gone (a
     // leftover). A failure is reported, never hidden behind the text's removal; launch
     // reconciliation removes the leftover later.
@@ -2579,6 +2809,11 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     await releaseAllPendingTimingJournalLocks()
     do {
       try transactionExecutor.deleteAll()
+      // Only once the delete is confirmed (a refusal, e.g. lock contention, moved no file and
+      // leaves every row live), with no suspension since it returned: every publication is
+      // void, so a delivery refresh landing while the recordings are removed and the old list
+      // is still visible touches nothing.
+      finishedTakePublications.removeAll()
       // #3147: every recording goes with the rows. A failure is reported as a failed Delete All
       // after the text is gone; launch reconciliation removes what is left.
       do {
@@ -2739,6 +2974,114 @@ enum HistoryListItem: Identifiable, Sendable {
     case .transcript(let row): return row
     case .meeting(let meeting): return meeting.row
     case .catalog: return nil
+    }
+  }
+}
+
+/// #4930 phase 2: Quit's bounded wait for an admitted live History commit, composed with the
+/// existing asynchronous AppKit quit reply.
+///
+/// Every Quit request has one owner until its reply. It closes new takes when Quit is asked
+/// (reopened on denial). With a live commit in flight it answers "later" and ends when that
+/// commit finishes or the one-shot deadline (monotonic, started at the ask) passes, whichever
+/// is first. It then forwards to the existing quit owner
+/// (the dictionary), which keeps its refusal behaviour. With no commit in flight it forwards at
+/// once but still owns the request until the dictionary's reply, so a repeated Quit joins it.
+/// It never waits for other History work beyond the commit's own place in History's order, and
+/// never for `untilIdle`. The commit's finish is observed through a callback that the deadline
+/// cancels, so nothing stays parked on the commit afterwards.
+@MainActor
+final class LiveCommitQuitWait {
+  typealias Reply = @MainActor (Bool) -> Void
+
+  private let deadline: Duration
+  private let sleep: @Sendable (ContinuousClock.Instant) async throws -> Void
+  private var pending = false
+
+  init(
+    deadline: Duration = .seconds(2),
+    sleep: @escaping @Sendable (ContinuousClock.Instant) async throws -> Void = {
+      try await ContinuousClock().sleep(until: $0)
+    }
+  ) {
+    self.deadline = deadline
+    self.sleep = sleep
+  }
+
+  /// The wait's one-shot: `fire` (the commit finished, or the deadline) resumes the waiter once
+  /// and stops the timer, and remembers a fire that came before the waiter parked.
+  @MainActor private final class OneShot {
+    var continuation: UnsafeContinuation<Void, Never>?
+    var timer: Task<Void, Never>?
+    var fired = false
+    func fire() {
+      fired = true
+      timer?.cancel()
+      continuation?.resume()
+      continuation = nil
+    }
+  }
+
+  /// The request's own state: whether the one reply was given, and whether it closed new takes.
+  @MainActor private final class Request {
+    var replied = false
+    var closedAdmission = false
+  }
+
+  /// Returns true when Quit may proceed now. Otherwise false, and `reply` is called once.
+  /// `observeFinish` is `TranscriptCoordinator.observeLiveCommitFinish`; `forward` is the
+  /// existing quit owner's `requestQuit`. `reopenAdmission` runs when a request that closed new
+  /// takes ends in a denial.
+  func request(
+    observeFinish: (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?,
+    closeAdmission: @MainActor () -> Void,
+    reopenAdmission: @escaping @MainActor () -> Void,
+    forward: @escaping @MainActor (@escaping Reply) -> Bool,
+    reply: @escaping Reply
+  ) -> Bool {
+    guard !pending else { return false }
+    pending = true
+    let state = Request()
+    let answer: Reply = { [self] proceed in
+      guard !state.replied else { return }
+      state.replied = true
+      pending = false
+      if !proceed && state.closedAdmission { reopenAdmission() }
+      reply(proceed)
+    }
+    // Every pending Quit refuses new takes, so none can start while AppKit awaits the reply.
+    state.closedAdmission = true
+    closeAdmission()
+    let wait = OneShot()
+    guard let cancel = observeFinish({ wait.fire() }) else {
+      // No commit in flight: ask the dictionary now, but keep owning this request until it
+      // replies, so a repeated Quit joins it instead of starting a wait nobody answers.
+      if forward(answer) {
+        pending = false
+        return true
+      }
+      return false
+    }
+    // The deadline instant is fixed now, with the commit selected, so a busy main actor delaying
+    // the timer Task cannot stretch the wait.
+    let deadlineAt = ContinuousClock.now.advanced(by: deadline)
+    wait.timer = Task { @MainActor [sleep] in
+      try? await sleep(deadlineAt)
+      guard !Task.isCancelled else { return }
+      cancel()
+      wait.fire()
+    }
+    Task { @MainActor [self] in
+      await waitForFinish(wait)
+      if forward(answer) { answer(true) }
+    }
+    return false
+  }
+
+  private func waitForFinish(_ wait: OneShot) async {
+    guard !wait.fired else { return }
+    await withUnsafeContinuation { (continuation: UnsafeContinuation<Void, Never>) in
+      wait.continuation = continuation
     }
   }
 }
