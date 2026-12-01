@@ -342,7 +342,8 @@ package final class LearnMemory {
   private func admit<T: Equatable & Sendable>(_ recipe: Recipe<T>) -> SerialCommandDrain.Receipt<
     LearnMemoryMutation<T>
   > {
-    admitWork { $0.reconciled($0.transact(recipe)) }
+    // Restore never sets an unreadable file aside, so neither does its reconciliation.
+    admitWork { $0.reconciled($0.transact(recipe), repairing: recipe.unreadableAnswer == nil) }
   }
 
   private func admitWork<Outcome: Sendable>(
@@ -666,16 +667,18 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
   /// Runs on the worker after the local transaction: a result another instance
   /// replaced meanwhile (the primary file or the set-aside copies) is read
   /// again here, not published as is. The outcome still describes the command.
-  func reconciled<Outcome: Sendable>(_ executed: Executed<Outcome>) -> Executed<Outcome> {
+  func reconciled<Outcome: Sendable>(
+    _ executed: Executed<Outcome>, repairing: Bool = true
+  ) -> Executed<Outcome> {
     afterCommitForTesting?()
     var result = executed
     switch executed.effect {
     case .none: break
     case .adopt(let seen) where seen.probe != .indeterminate:
       if probe() != seen.probe || listArchives() != seen.archives {
-        result.effect = .adopt(freshObservation())
+        result.effect = .adopt(freshObservation(repairing: repairing))
       }
-    case .invalidate: result.effect = .adopt(freshObservation())
+    case .invalidate: result.effect = .adopt(freshObservation(repairing: repairing))
     // Already unconfirmed on purpose (Restore found unreadable bytes): no repair here.
     case .adopt: break
     }
@@ -714,7 +717,7 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
   /// counts only if the file and its set-aside copies still look the same
   /// after it: a commit from another instance in between makes the read
   /// stale, so it is read again (a few times, then reported unconfirmed).
-  func observe(since previous: Probe?) -> Observation? {
+  func observe(since previous: Probe?, repairing: Bool = true) -> Observation? {
     for _ in 0..<3 {
       let before = probe()
       guard before != .indeterminate else {
@@ -734,14 +737,15 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
       case .indeterminate:
         return Observation(probe: .indeterminate, archives: archivesBefore)
       case .unreadable:
+        guard repairing else { return Observation(probe: .indeterminate, archives: archivesBefore) }
         return repairedUnderLock()
       }
     }
     return Observation(probe: .indeterminate, archives: listArchives())
   }
 
-  func freshObservation() -> Observation {
-    observe(since: nil) ?? Observation(probe: .indeterminate, archives: listArchives())
+  func freshObservation(repairing: Bool = true) -> Observation {
+    observe(since: nil, repairing: repairing) ?? Observation(probe: .indeterminate, archives: listArchives())
   }
 
   /// The file read as unreadable: decide again under the lock, where no other

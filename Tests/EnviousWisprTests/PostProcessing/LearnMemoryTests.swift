@@ -510,11 +510,29 @@ struct LearnMemoryTests {
     #expect(try Data(contentsOf: url) == Data("not json".utf8))
   }
 
+  @Test("a Restore whose file is replaced by corrupt bytes before publication reports success, publishes stale, and leaves the bytes")
+  func restoreReconcileDoesNotRepair() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let memory = Self.memory(dir)
+    Self.block(memory, Self.cenit, "Senate", "CENIT")
+    guard case .committed(let token?) = memory.removeBlocked(Self.cenit) else {
+      Issue.record("removeBlocked did not commit a token")
+      return
+    }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    memory.afterCommitForTesting = { try? Data("not json".utf8).write(to: url) }
+    #expect(await memory.admitRestoreBlocked(token).result() == .committed(true))
+    #expect(!memory.snapshot.isVerified)
+    #expect(try Data(contentsOf: url) == Data("not json".utf8), "not set aside")
+    #expect(try memory.corruptedCopies().isEmpty)
+  }
+
   @Test("a Forget that cannot confirm the primary file fails and keeps Forget available")
   func forgetNeedsConfirmedAbsence() async {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
-    // After the lock is taken the folder can be listed but not searched: a stat fails.
+    // After the lock is taken the folder is unreadable: the stat fails, and so does the listing.
     let memory = LearnMemory(
       fileURL: dir.appendingPathComponent(LearnMemory.fileName),
       lockSyscall: { fd, flags in
