@@ -3292,10 +3292,9 @@ public final class TelemetryService {
     error: (any Error)?
   ) {
     let event = "live_preview.pack_install"
-    // The language is on the Mac again, so a later absence is a new loss.
-    if outcome == "kept" || outcome == "installed_unsecured" {
-      livePreviewMissingBudget.rearm(tag: language)
-    }
+    // Any download of the language may have put it back on the Mac (Apple can land files and
+    // still throw), so a later absence may be a new loss: report it again.
+    livePreviewMissingBudget.rearm(tag: language)
     var properties: [String: Any] = ["surface": surface, "language": language, "outcome": outcome]
     if let keptCount { properties["kept_count"] = keptCount }
     if let keptLimit { properties["kept_limit"] = keptLimit }
@@ -3315,8 +3314,8 @@ public final class TelemetryService {
 
   /// #5140: a fresh dictation language sheet visit found a language the user keeps absent from
   /// both Apple module lists (an empty Apple read can produce the same result).
-  /// At most once per absence per language per app run while usage capture runs; a later `kept`
-  /// install of that language re-arms it (`LivePreviewMissingBudget`).
+  /// At most once per language per app run while usage capture runs, re-armed by any later
+  /// download of that language (`LivePreviewMissingBudget`).
   public func livePreviewPackMissing(language: String, keptCount: Int, keptLimit: Int) {
     guard livePreviewMissingBudget.admit(
       tag: language, captureAvailable: ObservabilityBootstrap.isUsageCaptureRunning
