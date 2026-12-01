@@ -498,7 +498,9 @@ final class DictationLifecycleCoordinator {
     // views can read `lastRecordingResult.polishError` without reaching
     // through the former root state. Sunset PR11.
     lastRecordingResult.polishError = kernelDriver.lastPolishError
-    dispatchChipLifecycle(newState: newState, lastPolishError: kernelDriver.lastPolishError)
+    dispatchChipLifecycle(
+      newState: newState, lastPolishError: kernelDriver.lastPolishError,
+      escapeOfferMayFollow: kernelDriver.currentTranscript?.escapeRecoveredAt != nil)
   }
 
   /// PR-5 Rung 5 (#827): Whisper recordings now flow through a second
@@ -571,19 +573,25 @@ final class DictationLifecycleCoordinator {
     lastRecordingResult.polishError = whisperKernelDriver.lastPolishError
     dispatchChipLifecycle(
       newState: newState,
-      lastPolishError: whisperKernelDriver.lastPolishError
+      lastPolishError: whisperKernelDriver.lastPolishError,
+      escapeOfferMayFollow: whisperKernelDriver.currentTranscript?.escapeRecoveredAt != nil
     )
   }
 
   // PR4 of #763 (#252): dispatch chip lifecycle to LanguageSuggestionPresenter.
   // Race guards (Codex P2 r2+r3+r7) preserved verbatim: skip surface when
   // polish failed; clearBuffer on .recording to drain stale triggers.
-  private func dispatchChipLifecycle(newState: PipelineState, lastPolishError: String?) {
+  private func dispatchChipLifecycle(
+    newState: PipelineState, lastPolishError: String?, escapeOfferMayFollow: Bool
+  ) {
     switch newState {
     case .recording:
       languageSuggestionPresenter?.clearBuffer()
     case .complete:
-      if lastPolishError == nil {
+      // #4930 phase 2: an Escape Recovery row's offer is presented from its queued History
+      // refresh, after this dispatch. It used to take the slot first and the chip was refused;
+      // drop the buffered chip so it does not flash and count as shown ahead of the offer.
+      if lastPolishError == nil, !escapeOfferMayFollow {
         languageSuggestionPresenter?.surfaceBufferedChipIfPossible(
           currentLanguageMode: settings.languageMode)
       } else {
