@@ -85,7 +85,7 @@
     }
   ],
   "license": {
-    "name": "Envious Labs weights; base model mmBERT-small (Apache-2.0)",
+    "name": "Envious Labs weights; base model mmBERT-small (MIT)",
     "url": "https://huggingface.co/jhu-clsp/mmBERT-small"
   },
   "admission": {
@@ -95,5 +95,5 @@
     "evictPreviousRevisions": true,
     "entrypointFile": "training-manifest-shaped.json"
   },
-  "manifestDigest": "8177cb992bfa084d3a1c647b8c3bffd0395626e03a1e8ac90da45325a29087a4"
+  "manifestDigest": "468eb4ac88d37e534bd2195ceac83f6b74a72be91d5fbdc3be5cee200422a3d7"
 }
