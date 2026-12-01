@@ -54,8 +54,8 @@ struct ApplePackCatalogTests {
     }
     private static func line(_ report: PackReport) -> String {
       guard case let .installEnded(tag, outcome, count, limit, error) = report else {
-        guard case let .keptMissing(tag, count, limit) = report else { return "" }
-        return "missing \(tag) \(count)/\(limit)"
+        guard case let .keptMissing(tags, count, limit) = report else { return "" }
+        return "missing \(tags) \(count)/\(limit)"
       }
       let counts = "\(count.map(String.init) ?? "-")/\(limit.map(String.init) ?? "-")"
       return "\(outcome.rawValue) \(tag) \(counts)" + (error.map { " " + id($0) } ?? "")
@@ -591,12 +591,12 @@ struct ApplePackCatalogTests {
     _ = await catalog.state()
     #expect(reports.all.isEmpty, "a default read stays silent")
     _ = await catalog.state(reportMissing: true)
-    #expect(reports.all == ["missing fr-FR 2/4"])
+    #expect(reports.all == ["missing [\"fr-FR\"] 2/4"])
     for step in [1, 2] {
       mutate.withLock { $0 = step }
       _ = await catalog.state(reportMissing: true)
     }
-    #expect(reports.all == ["missing fr-FR 2/4"], "a Remove or a re-download during the read drops it")
+    #expect(reports.all == ["missing [\"fr-FR\"] 2/4"], "a Remove or a re-download during the read drops it")
   }
 }
 

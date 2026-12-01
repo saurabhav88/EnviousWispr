@@ -15,6 +15,9 @@ struct LivePreviewPackTelemetryTests {
     budget.rearm(tag: "fr-FR")
     let rearmed = budget.admit(tag: "fr-FR", captureAvailable: true)
     #expect(rearmed, "a re-download re-arms it")
+    budget.keepOnly(missing: [])
+    let seenPresent = budget.admit(tag: "fr-FR", captureAvailable: true)
+    #expect(seenPresent, "a read that sees it present re-arms it")
   }
 
   #if DEBUG  // testEventHook and CapturedTelemetryEvent exist only in Debug builds

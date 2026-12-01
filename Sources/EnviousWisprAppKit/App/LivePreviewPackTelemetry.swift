@@ -13,9 +13,9 @@ enum LivePreviewPackTelemetry {
           TelemetryService.shared.livePreviewPackInstall(
             surface: surface, language: tag, outcome: outcome.rawValue, keptCount: keptCount,
             keptLimit: keptLimit, error: error)
-        case let .keptMissing(tag, keptCount, keptLimit):
-          TelemetryService.shared.livePreviewPackMissing(
-            language: tag, keptCount: keptCount, keptLimit: keptLimit)
+        case let .keptMissing(tags, keptCount, keptLimit):
+          TelemetryService.shared.livePreviewPacksObservedMissing(
+            tags, keptCount: keptCount, keptLimit: keptLimit)
         }
       }
     }

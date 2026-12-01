@@ -67,7 +67,9 @@ package enum PackReport: Sendable {
   /// Counts are nil on exits that end before the post-commit read.
   case installEnded(
     tag: String, outcome: PackInstallOutcome, keptCount: Int?, keptLimit: Int?, error: (any Error)?)
-  case keptMissing(tag: String, keptCount: Int, keptLimit: Int)
+  /// One opted-in sheet read: every kept language both Apple module lists lack (sorted, possibly
+  /// empty, so telemetry also learns which kept languages are present again).
+  case keptMissing(tags: [String], keptCount: Int, keptLimit: Int)
 }
 
 /// Reports which Apple speech packs exist and installs one on request (#2080).
@@ -177,9 +179,8 @@ package actor ApplePackCatalog {
     let limit = await claims.limit()
     await log("snapshot installed=\(installed.count) supported=\(supported.count) kept=\(status.count)")
     if reportMissing, await claims.keptRevision == revisionBefore {
-      for (tag, keptStatus) in status where keptStatus == .missing {
-        report(.keptMissing(tag: tag, keptCount: status.count, keptLimit: limit))
-      }
+      let missing = status.filter { $0.value == .missing }.keys.sorted()
+      report(.keptMissing(tags: missing, keptCount: status.count, keptLimit: limit))
     }
     let byName: (LivePreviewPack, LivePreviewPack) -> Bool = {
       $0.localizedName.localizedCaseInsensitiveCompare($1.localizedName) == .orderedAscending

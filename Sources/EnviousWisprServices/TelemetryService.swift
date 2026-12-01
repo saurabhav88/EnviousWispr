@@ -3312,10 +3312,19 @@ public final class TelemetryService {
     postHogLane.capture(event, properties: properties)
   }
 
+  /// #5140: one sheet read's complete list of kept languages absent from both Apple module lists.
+  /// A kept language not in it is on the Mac again, so its next absence is a new loss.
+  public func livePreviewPacksObservedMissing(_ tags: [String], keptCount: Int, keptLimit: Int) {
+    livePreviewMissingBudget.keepOnly(missing: Set(tags))
+    for tag in tags {
+      livePreviewPackMissing(language: tag, keptCount: keptCount, keptLimit: keptLimit)
+    }
+  }
+
   /// #5140: a fresh dictation language sheet visit found a language the user keeps absent from
   /// both Apple module lists (an empty Apple read can produce the same result).
-  /// At most once per language per app run while usage capture runs, re-armed by any later
-  /// download of that language (`LivePreviewMissingBudget`).
+  /// At most once per absence per language per app run while usage capture runs: re-armed when a
+  /// sheet read sees it present or a download of it ends (`LivePreviewMissingBudget`).
   public func livePreviewPackMissing(language: String, keptCount: Int, keptLimit: Int) {
     guard livePreviewMissingBudget.admit(
       tag: language, captureAvailable: ObservabilityBootstrap.isUsageCaptureRunning
