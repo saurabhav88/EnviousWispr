@@ -183,6 +183,8 @@ package final class LearnMemory {
   /// Forget), so a screen showing the memory (Settings) takes the new summary (#3975). It reads
   /// `snapshot`, never the disk.
   package var onChange: (() -> Void)?
+  /// Test seam: fires synchronously once `wait(for:)` parks a waiter on its receipt.
+  package var onWaiterParkedForTesting: (() -> Void)?
 
   /// Touches no disk: the first admitted command prepares the folder on the worker.
   /// - Parameters:
@@ -407,8 +409,8 @@ package final class LearnMemory {
   package func wait<Value: Sendable>(for receipt: SerialCommandDrain.Receipt<Value>) async
     -> Value?
   {
-    // Redundant defense-in-depth: LiveCommitQuitWait fires releaseWaiters() at deadline and
-    // the return check below re-checks isPastQuitDeadline on resume.
+    // Prevent waits started after releaseWaiters() or after Quit's deadline from parking;
+    // the post-resume check below only runs once the receipt completes.
     guard !waitsReleased, !isPastQuitDeadline else { return nil }
     let value = await withUnsafeContinuation { (continuation: UnsafeContinuation<Value?, Never>) in
       lastWaiter += 1
@@ -428,6 +430,7 @@ package final class LearnMemory {
         cancel()
         continuation.resume(returning: nil)
       }
+      onWaiterParkedForTesting?()
     }
     // A release that came in the same turn as the answer (the deadline passed) wins.
     return waitsReleased || isPastQuitDeadline ? nil : value

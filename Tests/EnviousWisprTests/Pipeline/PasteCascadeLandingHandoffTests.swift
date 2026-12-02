@@ -482,6 +482,8 @@ struct PasteCascadeLandingWiringTests {
       named: "ClipboardCleanup.scheduleLegacyRewrite", in: text)
     // One checked (restore off, committed key paste), one unchanged (every other case).
     #expect(
+      rewrites.filter { args in args.contains { $0.label == "landing" } }.count == 1, "\(rewrites)")
+    #expect(
       rewrites.filter { args in args.contains { $0.label == "landing" && $0.expr == "landing" } }
         .count == 1, "\(rewrites)")
     #expect(text.contains("let landing = landingCheck(for: committedArrivalCapture, request: request)"))

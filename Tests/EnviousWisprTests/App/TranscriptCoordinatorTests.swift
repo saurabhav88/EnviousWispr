@@ -604,8 +604,11 @@ struct TranscriptCoordinatorTests {
       let earlier = memory.admitRefresh()
       try await BoundedWait.until(first.reached)
       _ = memory.admitUndo(CorrectionPairKey.make(original: "a", corrected: "B"))  // the accepted tail
+      let parked = BoundedWait.Signal()
+      memory.onWaiterParkedForTesting = { parked.fire() }
+      defer { memory.onWaiterParkedForTesting = nil }
       let waiter = Task { await memory.wait(for: earlier) }
-      await Task.yield()
+      try await BoundedWait.until(parked)
       let rig = QuitRig()
       #expect(rig.ask(coordinator, memory: memory) == false)
       rig.offset.seconds = 2  // exact deadline boundary; its timer has not run

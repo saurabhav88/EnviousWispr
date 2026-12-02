@@ -2815,9 +2815,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
       // leaves every row live), with no suspension since it returned: every publication is
       // void, so a delivery refresh landing while the recordings are removed and the old list
       // is still visible touches nothing.
-      // Redundant defense-in-depth: performDeleteAll holds transactionExecutor, so no
-      // enqueueFinishedTakeRefresh runs before transcripts.removeAll() and removedRowIDs make
-      // isLive(_:) return false.
+      // Redundant for rejecting a late refresh (performDeleteAll holds transactionExecutor before
+      // transcripts.removeAll() and removedRowIDs make isLive(_:) return false), though removeAll()
+      // still retires the deleted rows' in-flight tokens from finishedTakePublications immediately.
       finishedTakePublications.removeAll()
       // #3147: every recording goes with the rows. A failure is reported as a failed Delete All
       // after the text is gone; launch reconciliation removes what is left.
