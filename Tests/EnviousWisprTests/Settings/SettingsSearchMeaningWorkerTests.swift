@@ -316,6 +316,53 @@ struct SettingsSearchMeaningWorkerTests {
     #expect(loads.withLock { $0 } == 2)
   }
 
+  // MARK: - Source rows handed off (#5171)
+
+  @Test("the rows stay until an explicit release, which is idempotent and leaves the encoder working")
+  func releaseDropsTheRowsOnce() async throws {
+    let log = OSAllocatedUnfairLock(initialState: [String]())
+    let worker = SettingsSearchMeaningWorker { Self.loaded(log) }
+    #expect(await worker.placeVectorSource == nil, "rows before any load")
+    _ = await worker.ensureLoaded()
+    // Before the handoff the raw getter keeps answering, for as many projections as a caller builds.
+    #expect(await worker.placeVectors != nil)
+    #expect(await worker.placeVectors != nil)
+    let source = try #require(await worker.placeVectorSource)
+    #expect(await worker.releasePlaceVectors(preparation: source.preparation))
+    #expect(await worker.placeVectors == nil)
+    #expect(await worker.placeVectorSource == nil)
+    #expect(await worker.releasePlaceVectors(preparation: source.preparation) == false)
+    // Searches still encode, and nothing loads again.
+    #expect(await worker.ensureLoaded() != .skipped(.loadFailed))
+    #expect(
+      await worker.encode("after", generation: 1) == .vector(generation: 1, values: [1, 0, 0]))
+    #expect(log.withLock { $0 } == ["reference", "after"])
+  }
+
+  @Test("a release meant for an older load leaves a newer load's rows intact")
+  func staleReleaseKeepsNewerRows() async throws {
+    let log = OSAllocatedUnfairLock(initialState: [String]())
+    let loads = OSAllocatedUnfairLock(initialState: 0)
+    let worker = SettingsSearchMeaningWorker {
+      let call = loads.withLock { $0 += 1; return $0 }
+      return Self.loaded(
+        log, encoder: ScriptedEncoder(log: log, failing: call == 1 ? ["bad"] : []))
+    }
+    _ = await worker.ensureLoaded()
+    let old = try #require(await worker.placeVectorSource)
+    // The first load is discarded by an encode failure and a window close loads again.
+    #expect(await worker.encode("bad", generation: 1) == .skipped(.encodeFailed))
+    await worker.resetTransientFailure()
+    _ = await worker.ensureLoaded()
+    let newer = try #require(await worker.placeVectorSource)
+    #expect(newer.preparation != old.preparation)
+    #expect(loads.withLock { $0 } == 2)
+    #expect(await worker.releasePlaceVectors(preparation: old.preparation) == false)
+    #expect(await worker.placeVectorSource?.preparation == newer.preparation)
+    #expect(await worker.releasePlaceVectors(preparation: newer.preparation))
+    #expect(await worker.placeVectors == nil)
+  }
+
   @Test("several callers share one load")
   func oneLoadForConcurrentCallers() async {
     let log = OSAllocatedUnfairLock(initialState: [String]())

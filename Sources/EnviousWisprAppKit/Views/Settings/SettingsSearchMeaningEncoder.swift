@@ -96,6 +96,11 @@ struct CoreMLQueryEncoder: SettingsSearchQueryEncoding {
 ///   pass; the caller keeps word results only. A later encode failure does the same.
 ///   `resetTransientFailure()` (a window close) lets the next session retry any of those; missing
 ///   assets stay off for the worker's life, because retrying cannot add them (#3545 plan §3.5).
+/// - **Source rows handed off once (#5171).** The place vectors' half-precision rows (23,312,640
+///   bytes for the shipped assets) and their decoded row index are needed only to build the
+///   caller's active-language projection. Once the caller has accepted that projection it calls
+///   `releasePlaceVectors(preparation:)`, and the worker drops them. Until then `placeVectors`
+///   keeps answering, so a caller that builds several projections may do so.
 /// - **Generations.** Every request carries the caller's query generation. A request the caller
 ///   has since superseded, or whose task was cancelled, returns `.stale` without encoding, and a
 ///   result is stamped with its generation so the caller can drop one that finished late.
@@ -129,6 +134,13 @@ actor SettingsSearchMeaningWorker {
 
   struct LoadFailure: Error, Equatable { let reason: SkipReason }
 
+  /// The place vectors with the identity of the load that installed them (#5171). A release names
+  /// that identity, so a release meant for an older load never drops a newer load's rows.
+  struct PlaceVectorSource: Sendable {
+    let vectors: SettingsSearchPlaceVectors
+    let preparation: Int
+  }
+
   typealias Loader = @Sendable () async throws -> sending Loaded
 
   /// The reference vectors must agree with the encoder at least this closely (cosine).
@@ -138,8 +150,12 @@ actor SettingsSearchMeaningWorker {
   private let nowNanoseconds: @Sendable () -> UInt64
   private var latestGeneration = 0
   private var preparation: Task<Readiness, Never>?
+  /// Counts the loads started; the running or finished one is `preparationCount`.
+  private var preparationCount = 0
   private var encoder: (any SettingsSearchQueryEncoding)?
   private var places: SettingsSearchPlaceVectors?
+  /// The load that installed `places`; nil whenever `places` is nil.
+  private var placesPreparation: Int?
   private var skipped: SkipReason?
 
   init(
@@ -190,7 +206,9 @@ actor SettingsSearchMeaningWorker {
   func ensureLoaded() async -> Readiness {
     if let skipped { return .skipped(skipped) }
     if let preparation { return await preparation.value }
-    let task = Task { await self.load() }
+    preparationCount &+= 1
+    let id = preparationCount
+    let task = Task { await self.load(preparation: id) }
     preparation = task
     return await task.value
   }
@@ -215,8 +233,28 @@ actor SettingsSearchMeaningWorker {
     }
   }
 
-  /// The place vectors, once the pass is ready. Nil while loading or after a skip.
+  /// The place vectors, once the pass is ready. Nil while loading, after a skip, or after the
+  /// caller released them (#5171).
   var placeVectors: SettingsSearchPlaceVectors? { places }
+
+  /// The place vectors and the load that installed them, for a caller that will release them once
+  /// its projection is accepted (#5171). Nil whenever `placeVectors` is nil.
+  var placeVectorSource: PlaceVectorSource? {
+    guard let places, let placesPreparation else { return nil }
+    return PlaceVectorSource(vectors: places, preparation: placesPreparation)
+  }
+
+  /// The caller accepted a projection built from the rows of `preparation` and never reads them
+  /// again (#5171): drop them, with their decoded row index. A reader still holding a copy keeps
+  /// it until it finishes. Idempotent, and a no-op unless `preparation` is the load whose rows are
+  /// installed now. True when this call dropped them.
+  @discardableResult
+  func releasePlaceVectors(preparation: Int) -> Bool {
+    guard places != nil, placesPreparation == preparation else { return false }
+    places = nil
+    placesPreparation = nil
+    return true
+  }
 
   /// The caller has moved on to `generation` (typed another character, cleared or closed the
   /// search): every request for an older one now returns `.stale`, even while it is still waiting
@@ -245,7 +283,7 @@ actor SettingsSearchMeaningWorker {
 
   // MARK: - Loading
 
-  private func load() async -> Readiness {
+  private func load(preparation id: Int) async -> Readiness {
     let started = nowNanoseconds()
     let loaded: Loaded
     do {
@@ -261,6 +299,7 @@ actor SettingsSearchMeaningWorker {
     guard Self.passesSelfTest(loaded) else { return disable(.selfTestFailed) }
     encoder = loaded.encoder
     places = loaded.placeVectors
+    placesPreparation = id
     return .ready(loadMilliseconds: elapsed)
   }
 
@@ -269,6 +308,7 @@ actor SettingsSearchMeaningWorker {
     skipped = skipped ?? reason
     encoder = nil
     places = nil
+    placesPreparation = nil
     return .skipped(skipped ?? reason)
   }
 
