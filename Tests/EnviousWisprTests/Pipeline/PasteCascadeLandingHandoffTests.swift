@@ -572,6 +572,12 @@ struct PasteCascadeLandingWiringTests {
           #expect(elements[4].is(NilLiteralExprSyntax.self))
         } else if hasMenuPaste, !hasAppleScript {
           matchedRoutes.append(".menuPaste")
+          let menuPressIf = try #require(routeBlock.parent?.as(IfExprSyntax.self))
+          #expect(menuPressIf.body.id == routeBlock.id)
+          #expect(
+            menuPressIf.conditions.contains {
+              $0.condition.trimmedDescription == "PasteService.pressMenuItem(menuItem)"
+            }, ".menuPaste restore must sit inside the successful pressMenuItem branch")
           #expect(
             landingExpr.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)",
             ".menuPaste restore must pass landingCheck directly")
