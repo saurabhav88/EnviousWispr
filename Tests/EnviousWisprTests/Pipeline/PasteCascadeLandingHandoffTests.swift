@@ -473,6 +473,8 @@ struct PasteCascadeLandingWiringTests {
         ifExpr.body.id == child.id || ifExpr.elseBody?.id == child.id
       {
         result.append(contentsOf: ifExpr.conditions.map(\.condition.trimmedDescription))
+      } else if let switchCase = syntax.as(SwitchCaseSyntax.self) {
+        result.append(switchCase.label.trimmedDescription)
       } else if let block = syntax.as(CodeBlockSyntax.self) {
         let cutoff = child.positionAfterSkippingLeadingTrivia
         for item in block.statements where item.positionAfterSkippingLeadingTrivia < cutoff {
@@ -574,12 +576,22 @@ struct PasteCascadeLandingWiringTests {
       let snapshotIf = try #require(snapshotIfBlock.parent?.as(IfExprSyntax.self))
       #expect(snapshotIf.body.id == snapshotIfBlock.id)
       let outerGates = Self.enclosingGateConditions(above: Syntax(snapshotIf))
-      #expect(
-        outerGates.allSatisfy { !$0.contains("landing") && !$0.contains("arrivalCapture") },
-        "scheduleRestore must not be gated on landingCheck or arrivalCapture: \(outerGates)")
       if snapshotIf.conditions.contains(where: { $0.condition.trimmedDescription == "tier == .cgEvent" })
       {
         matchedRoutes.append(".cgEvent")
+        #expect(
+          outerGates == [
+            "!chromiumOmniboxStillFocused",
+            "let windowRefusal = dispatchRefusal",
+            "activated",
+            "let windowRefusal = activation.windowRefusal",
+            "tier == .clipboardOnly",
+            "axAllowsRetry",
+            "canAttemptKeyPaste",
+            "systemPasteCanReachOurText",
+            "let app = request.targetApp",
+            "!app.isTerminated",
+          ], ".cgEvent restore gained or changed an outer gate: \(outerGates)")
         #expect(
           snapshotIf.conditions.map(\.condition.trimmedDescription) == [
             "let snapshot", "tier == .cgEvent",
@@ -597,6 +609,20 @@ struct PasteCascadeLandingWiringTests {
         let hasMenuPaste = Self.containsTierAssignment(".menuPaste", in: routeBlock)
         if hasAppleScript, !hasMenuPaste {
           matchedRoutes.append(".appleScript")
+          #expect(
+            outerGates == [
+              "!chromiumOmniboxStillFocusedForAppleScript",
+              "let windowRefusal = dispatchRefusal",
+              "!isRemoteDesktopTarget",
+              "activated",
+              "let windowRefusal = activation.windowRefusal",
+              "tier == .clipboardOnly",
+              "axAllowsRetry",
+              "canAttemptKeyPaste",
+              "systemPasteCanReachOurText",
+              "let app = request.targetApp",
+              "!app.isTerminated",
+            ], ".appleScript restore gained or changed an outer gate: \(outerGates)")
           let appleScriptExpr = try #require(
             landingExpr.as(SequenceExprSyntax.self),
             ".appleScript restore must gate landingCheck on tier == .appleScript")
@@ -610,6 +636,22 @@ struct PasteCascadeLandingWiringTests {
           #expect(elements[4].is(NilLiteralExprSyntax.self))
         } else if hasMenuPaste, !hasAppleScript {
           matchedRoutes.append(".menuPaste")
+          #expect(
+            outerGates == [
+              "PasteService.pressMenuItem(menuItem)",
+              "let windowRefusal = dispatchRefusal",
+              "case .enabled:",
+              "case .found(let menuItem):",
+              "activation.activated",
+              "let windowRefusal = activation.windowRefusal",
+              "tier == .clipboardOnly",
+              "classification == .nonText",
+              "axTrusted",
+              "!isRemoteDesktopTarget",
+              "systemPasteCanReachOurText",
+              "let app = request.targetApp",
+              "!app.isTerminated",
+            ], ".menuPaste restore gained or changed an outer gate: \(outerGates)")
           let menuPressIf = try #require(routeBlock.parent?.as(IfExprSyntax.self))
           #expect(menuPressIf.body.id == routeBlock.id)
           #expect(
@@ -635,6 +677,9 @@ struct PasteCascadeLandingWiringTests {
     let codeBlock = try #require(Self.enclosingCodeBlock(above: Syntax(checkedRewrite.node)))
     let enclosingIf = try #require(codeBlock.parent?.as(IfExprSyntax.self))
     #expect(enclosingIf.body.id == codeBlock.id)
+    #expect(
+      Self.enclosingGateConditions(above: Syntax(enclosingIf)) == ["tier == .clipboardOnly"],
+      "checked legacy rewrite gained or changed an outer gate")
     #expect(
       enclosingIf.conditions.map(\.condition.trimmedDescription) == [
         "classification != .remoteSession",

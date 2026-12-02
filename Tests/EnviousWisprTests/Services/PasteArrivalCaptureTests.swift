@@ -1575,10 +1575,12 @@ struct PasteArrivalCaptureTests {
     let session = try prepare(
       bundle: Self.antigravity, patience: PasteRevealPatience(), landingCheckExpected: true,
       log: { lines.list.append($0) })
+    #expect(ax.markerRangeCalls == 0)
     #expect(ax.markerStringCalls == 0)
     ax.markerReads = [.text("Sarah ")]
     session.commit()
     scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(ax.markerRangeCalls == 0)
     #expect(ax.markerStringCalls == 0)
     #expect(try await settledVerdict(session) == .absent)
     #expect(try witnessRow(lines).contains("marker=unavailable stop=no_baseline"))
