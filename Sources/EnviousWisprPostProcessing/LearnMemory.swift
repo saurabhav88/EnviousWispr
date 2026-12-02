@@ -408,7 +408,7 @@ package final class LearnMemory {
     -> Value?
   {
     // Redundant defense-in-depth: LiveCommitQuitWait fires releaseWaiters() at deadline and
-    // line 431 re-checks isPastQuitDeadline on resume.
+    // the return check below re-checks isPastQuitDeadline on resume.
     guard !waitsReleased, !isPastQuitDeadline else { return nil }
     let value = await withUnsafeContinuation { (continuation: UnsafeContinuation<Value?, Never>) in
       lastWaiter += 1
