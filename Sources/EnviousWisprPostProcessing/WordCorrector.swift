@@ -226,6 +226,60 @@ public struct WordCorrector: Sendable {
     /// manual), not a manual alias on a word inside a learned phrase, not the
     /// domain-peeled form ("microphones.com"). Codex PR-1 review rounds 1-2.
     public let checkerOnlyKeys: Set<String>
+
+    /// #5177: scorer features for every fuzzy pool entry, computed once per lookup
+    /// build instead of once per scored pair. Each array is index-parallel to the
+    /// public pool it prepares (same order, same multiplicity); identical scoring
+    /// surfaces share one prepared value. Exact-only maps are not prepared.
+    let preparedSingleFuzzy: [ScoringSurface]
+    let preparedCanonicals: [ScoringSurface]
+    let preparedMultiAliasByCount: [Int: [ScoringSurface]]
+    let preparedPackSingleFuzzy: [ScoringSurface]
+    let preparedPackCanonicals: [ScoringSurface]
+  }
+
+  /// #5177: one scoring surface with the scorer's per-string features computed once.
+  /// Immutable and Sendable, so it travels with its lookup snapshot.
+  struct ScoringSurface: Sendable {
+    let text: String
+    let characters: [Character]
+    let bigrams: Set<String>
+    let soundex: String
+
+    init(_ text: String) {
+      self.text = text
+      let characters = Array(text)
+      self.characters = characters
+      if characters.count >= 2 {
+        self.bigrams = Set(
+          (0..<characters.count - 1).map { String([characters[$0], characters[$0 + 1]]) })
+      } else {
+        self.bigrams = []
+      }
+      self.soundex = WordCorrector.soundexCode(text)
+    }
+  }
+
+  /// #5177: the two Levenshtein rows one scoring invocation reuses across pairs.
+  /// Invocation-local and never shared; rows only grow.
+  struct LevenshteinScratch {
+    var previous: [Int] = []
+    var current: [Int] = []
+  }
+
+  /// #5177: prepares surfaces in pool order, sharing one value per byte-identical surface.
+  /// String keys use canonical equivalence, so a bucket holds every spelling that collides.
+  private struct SurfacePreparer {
+    var interned: [String: [ScoringSurface]] = [:]
+
+    mutating func prepare(_ text: String) -> ScoringSurface {
+      if let existing = interned[text]?.first(where: { $0.text.utf8.elementsEqual(text.utf8) }) {
+        return existing
+      }
+      let surface = ScoringSurface(text)
+      interned[text, default: []].append(surface)
+      return surface
+    }
   }
 
   // MARK: - Exact-trigger authority (#1667)
@@ -753,6 +807,16 @@ public struct WordCorrector: Sendable {
     let nonPackExactKeys = Set(triggerIndex.canonicalsByKey(.single, nonPackOnly: true).keys)
       .union(nonPackCanonicalKeys)
 
+    // #5177: prepare each fuzzy pool index-parallel to the pool it scores against.
+    var preparer = SurfacePreparer()
+    let preparedSingleFuzzy = singleFuzzyCandidates.map { preparer.prepare($0.surface) }
+    let preparedCanonicals = lowercasedCanonicals.map { preparer.prepare($0) }
+    let preparedMultiAliasByCount = multiAliasByCount.mapValues { pool in
+      pool.map { preparer.prepare($0.alias) }
+    }
+    let preparedPackSingleFuzzy = packSingleFuzzyCandidates.map { preparer.prepare($0.surface) }
+    let preparedPackCanonicals = packLowercasedCanonicals.map { preparer.prepare($0) }
+
     return Lookups(
       singleAliasMap: singleAliasMap,
       multiAliasMap: multiAliasMap,
@@ -772,7 +836,12 @@ public struct WordCorrector: Sendable {
         .union(triggerIndex.multi.filter(\.value.checkerOnly).keys)
         .union(
           nonPackWords.filter { $0.learnedAt != nil && $0.canonical.contains(" ") }
-            .map { $0.canonical.lowercased() })
+            .map { $0.canonical.lowercased() }),
+      preparedSingleFuzzy: preparedSingleFuzzy,
+      preparedCanonicals: preparedCanonicals,
+      preparedMultiAliasByCount: preparedMultiAliasByCount,
+      preparedPackSingleFuzzy: preparedPackSingleFuzzy,
+      preparedPackCanonicals: preparedPackCanonicals
     )
   }
 
@@ -822,6 +891,8 @@ public struct WordCorrector: Sendable {
     let nonPackExactKeys = lookups.nonPackExactKeys
 
     var replacements: [Replacement] = []
+    // #5177: one pair of Levenshtein rows for every fuzzy pair this call scores.
+    var scratch = LevenshteinScratch()
     var tokens = text.components(separatedBy: .whitespaces)
     let learnedMask = Self.maskCheckerOnlySurfaces(&tokens, keys: lookups.checkerOnlyKeys)
     // Phase 3a (#631) helper: append a Replacement for the given canonical.
@@ -1080,6 +1151,7 @@ public struct WordCorrector: Sendable {
             }
 
             if let candidates = multiAliasByCount[span] {
+              let preparedCandidates = lookups.preparedMultiAliasByCount[span] ?? []
               // #2312: TWO attempts when the span's LAST token carries a glued
               // domain suffix, mirroring the single-word path's proven shape.
               //
@@ -1116,7 +1188,8 @@ public struct WordCorrector: Sendable {
               // candidate to preempt and no span handed across a pass boundary.
               let unpeeledOutcome = multiWordFuzzyAttempt(
                 phrase: phrase, rawPhrase: rawPhrase, candidates: candidates,
-                canonicalToWord: canonicalToWord,
+                preparedCandidates: preparedCandidates, canonicalToWord: canonicalToWord,
+                scratch: &scratch,
                 // Restricted only when a peel is available: with no suffix to
                 // swallow there is nothing for the restriction to protect, and
                 // narrowing the pool would silently drop today's ordinary matches.
@@ -1126,7 +1199,8 @@ public struct WordCorrector: Sendable {
               if let peeledRaw = peeledRawPhrase {
                 peeledOutcome = multiWordFuzzyAttempt(
                   phrase: peeledRaw.lowercased(), rawPhrase: peeledRaw,
-                  candidates: candidates, canonicalToWord: canonicalToWord,
+                  candidates: candidates, preparedCandidates: preparedCandidates,
+                  canonicalToWord: canonicalToWord, scratch: &scratch,
                   domainShapedOnly: false)
               }
 
@@ -1459,15 +1533,18 @@ public struct WordCorrector: Sendable {
       let unpeeledNonPackFuzzy =
         hasPeelableSuffix
         ? nonPackFuzzySingleWordMatch(
-          core: core, coreLower: coreLower, lookups: lookups, domainShapedOnly: true)
+          core: core, coreLower: coreLower, lookups: lookups, domainShapedOnly: true,
+          scratch: &scratch)
         : (grammarPeel
           ? nonPackFuzzySingleWordMatch(
-            core: core, coreLower: coreLower, lookups: lookups, domainShapedOnly: false)
+            core: core, coreLower: coreLower, lookups: lookups, domainShapedOnly: false,
+            scratch: &scratch)
           : .noCandidate)
       let peeledNonPackFuzzy =
         matchCoreEligible
         ? nonPackFuzzySingleWordMatch(
-          core: matchCore, coreLower: matchCoreLower, lookups: lookups, domainShapedOnly: false)
+          core: matchCore, coreLower: matchCoreLower, lookups: lookups, domainShapedOnly: false,
+          scratch: &scratch)
         : .noCandidate
       // An ambiguous non-pack tie is terminal, not "try pack next": pack is
       // lower authority and must never get a turn just because non-pack
@@ -1489,15 +1566,18 @@ public struct WordCorrector: Sendable {
       let unpeeledPackFuzzy =
         hasPeelableSuffix
         ? packFuzzySingleWordMatch(
-          core: core, coreLower: coreLower, lookups: lookups, domainShapedOnly: true)
+          core: core, coreLower: coreLower, lookups: lookups, domainShapedOnly: true,
+          scratch: &scratch)
         : (grammarPeel
           ? packFuzzySingleWordMatch(
-            core: core, coreLower: coreLower, lookups: lookups, domainShapedOnly: false)
+            core: core, coreLower: coreLower, lookups: lookups, domainShapedOnly: false,
+            scratch: &scratch)
           : .noCandidate)
       let peeledPackFuzzy =
         matchCoreEligible
         ? packFuzzySingleWordMatch(
-          core: matchCore, coreLower: matchCoreLower, lookups: lookups, domainShapedOnly: false)
+          core: matchCore, coreLower: matchCoreLower, lookups: lookups, domainShapedOnly: false,
+          scratch: &scratch)
         : .noCandidate
       // Nothing follows the pack tier, so ambiguous and no-candidate both
       // resolve to the same "leave it alone" outcome here.
@@ -1730,7 +1810,9 @@ public struct WordCorrector: Sendable {
     phrase: String,
     rawPhrase: String,
     candidates: [Lookups.AliasCanonical],
+    preparedCandidates: [ScoringSurface],
     canonicalToWord: [String: CustomWord],
+    scratch: inout LevenshteinScratch,
     domainShapedOnly: Bool
   ) -> MultiWordFuzzyAttemptOutcome {
     var bestScore = 0.0
@@ -1750,9 +1832,13 @@ public struct WordCorrector: Sendable {
       candidates.lazy.filter { Self.isInflection(phrase, of: $0.alias) }.map(\.canonical))
     var excludedBest = 0.0
 
-    for entry in candidates {
+    // #5177: the phrase is prepared once, on the first admitted pair.
+    var preparedPhrase: ScoringSurface?
+    for (index, entry) in candidates.enumerated() {
       if domainShapedOnly, !Self.isDomainShaped(entry.alias) { continue }
-      let candidateScore = score(phrase, against: entry.alias)
+      let input = preparedPhrase ?? ScoringSurface(phrase)
+      preparedPhrase = input
+      let candidateScore = Self.score(input, preparedCandidates[index], scratch: &scratch)
       if inflectedOf.contains(entry.canonical) {
         excludedBest = max(excludedBest, candidateScore)
         continue
@@ -1842,12 +1928,15 @@ public struct WordCorrector: Sendable {
   private func nonPackFuzzySingleWordMatch(
     core: String, coreLower: String,
     lookups: Lookups,
-    domainShapedOnly: Bool
+    domainShapedOnly: Bool,
+    scratch: inout LevenshteinScratch
   ) -> SingleAttemptFuzzyOutcome {
     let singleFuzzyCandidates = lookups.singleFuzzyCandidates
     let canonicalToWord = lookups.canonicalToWord
     let lowercasedCanonicals = lookups.lowercasedCanonicals
     let canonicals = lookups.canonicals
+    let preparedSingleFuzzy = lookups.preparedSingleFuzzy
+    let preparedCanonicals = lookups.preparedCanonicals
 
     // Skip fuzzy for very short tokens
     guard core.count >= 3 else { return .noCandidate }
@@ -1874,8 +1963,10 @@ public struct WordCorrector: Sendable {
     // it -- Pass 5 answers a different, unambiguous question and must get
     // the chance to).
     var anyPassWasAmbiguous = false
+    // #5177: the token is prepared once, on the first admitted pair of either pass.
+    var preparedCore: ScoringSurface?
 
-    for entry in singleFuzzyCandidates {
+    for (index, entry) in singleFuzzyCandidates.enumerated() {
       let surface = entry.surface
       let canonical = entry.canonical
       // Admission must key off `surface` alone, never `canonical` too: the
@@ -1890,11 +1981,14 @@ public struct WordCorrector: Sendable {
         continue
       }
       // Length-ratio pruning: skip if lengths differ too much for threshold
-      let surfLen = surface.count
+      let prepared = preparedSingleFuzzy[index]
+      let surfLen = prepared.characters.count
       let lenRatio = Double(min(coreLen, surfLen)) / Double(max(coreLen, surfLen))
       if lenRatio < 0.5 { continue }
 
-      let s = score(coreLower, against: surface)
+      let input = preparedCore ?? ScoringSurface(coreLower)
+      preparedCore = input
+      let s = Self.score(input, prepared, scratch: &scratch)
       if s > bestScore {
         if bestMatch != canonical { secondBest = bestScore }
         bestScore = s
@@ -1951,11 +2045,14 @@ public struct WordCorrector: Sendable {
 
     for (idx, targetLower) in lowercasedCanonicals.enumerated() {
       if domainShapedOnly, !Self.isDomainShaped(targetLower) { continue }
-      let targetLen = targetLower.count
+      let prepared = preparedCanonicals[idx]
+      let targetLen = prepared.characters.count
       let lenRatio = Double(min(coreLen, targetLen)) / Double(max(coreLen, targetLen))
       if lenRatio < 0.5 { continue }
 
-      let s = score(coreLower, against: targetLower)
+      let input = preparedCore ?? ScoringSurface(coreLower)
+      preparedCore = input
+      let s = Self.score(input, prepared, scratch: &scratch)
       if s > bestScore {
         secondBest = bestScore
         bestScore = s
@@ -2016,7 +2113,8 @@ public struct WordCorrector: Sendable {
   private func packFuzzySingleWordMatch(
     core: String, coreLower: String,
     lookups: Lookups,
-    domainShapedOnly: Bool
+    domainShapedOnly: Bool,
+    scratch: inout LevenshteinScratch
   ) -> SingleAttemptFuzzyOutcome {
     let packSingleFuzzyCandidates = lookups.packSingleFuzzyCandidates
     let packCanonicals = lookups.packCanonicals
@@ -2042,23 +2140,28 @@ public struct WordCorrector: Sendable {
     // twin above (round 19): a Pack Pass 4 ambiguity must still let Pack
     // Pass 5 try to resolve confidently on its own terms.
     var anyPassWasAmbiguous = false
+    // #5177: the token is prepared once, on the first admitted pair of either pack pass.
+    var preparedCore: ScoringSurface?
 
     // Pack Pass 4: single-word pack aliases.
     if !packSingleFuzzyCandidates.isEmpty {
       var pBest = 0.0
       var pSecond = 0.0
       var pMatch = ""
-      for entry in packSingleFuzzyCandidates {
+      for (index, entry) in packSingleFuzzyCandidates.enumerated() {
         // Same fix as the non-pack Pass 4 above: admission keys off the
         // SURFACE alone, since that is what's actually scored against
         // `coreLower` below (Codex cloud review, PR #2298, round 11).
         if domainShapedOnly, !Self.isDomainShaped(entry.surface) {
           continue
         }
-        let surfLen = entry.surface.count
+        let prepared = lookups.preparedPackSingleFuzzy[index]
+        let surfLen = prepared.characters.count
         let lenRatio = Double(min(coreLen, surfLen)) / Double(max(coreLen, surfLen))
         if lenRatio < 0.5 { continue }
-        let s = score(coreLower, against: entry.surface)
+        let input = preparedCore ?? ScoringSurface(coreLower)
+        preparedCore = input
+        let s = Self.score(input, prepared, scratch: &scratch)
         if s > pBest {
           if pMatch != entry.canonical { pSecond = pBest }
           pBest = s
@@ -2108,10 +2211,13 @@ public struct WordCorrector: Sendable {
       var pMatch = ""
       for (idx, targetLower) in packLowercasedCanonicals.enumerated() {
         if domainShapedOnly, !Self.isDomainShaped(targetLower) { continue }
-        let targetLen = targetLower.count
+        let prepared = lookups.preparedPackCanonicals[idx]
+        let targetLen = prepared.characters.count
         let lenRatio = Double(min(coreLen, targetLen)) / Double(max(coreLen, targetLen))
         if lenRatio < 0.5 { continue }
-        let s = score(coreLower, against: targetLower)
+        let input = preparedCore ?? ScoringSurface(coreLower)
+        preparedCore = input
+        let s = Self.score(input, prepared, scratch: &scratch)
         if s > pBest {
           pSecond = pBest
           pBest = s
@@ -2155,56 +2261,77 @@ public struct WordCorrector: Sendable {
 
   // MARK: - Scoring
 
+  /// Convenience entry for independent callers. Prepares both strings and uses its own
+  /// short-lived scratch; the arithmetic is the prepared scorer's.
   public func score(_ candidate: String, against target: String) -> Double {
-    let lev = levenshteinSimilarity(candidate, target) * Self.levenshteinWeight
-    let bigram = bigramDice(candidate, target) * Self.bigramWeight
-    let sdx = soundexScore(candidate, target) * Self.soundexWeight
+    var scratch = LevenshteinScratch()
+    return Self.score(ScoringSurface(candidate), ScoringSurface(target), scratch: &scratch)
+  }
+
+  /// #5177: the one scoring implementation. Same three terms, weights and sum order as
+  /// before the prepared-surface refactor.
+  static func score(
+    _ candidate: ScoringSurface, _ target: ScoringSurface, scratch: inout LevenshteinScratch
+  ) -> Double {
+    let lev =
+      levenshteinSimilarity(candidate.characters, target.characters, scratch: &scratch)
+      * levenshteinWeight
+    let bigram = bigramDice(candidate, target) * bigramWeight
+    let sdx = (candidate.soundex == target.soundex ? 1.0 : 0.0) * soundexWeight
     return lev + bigram + sdx
   }
 
   // MARK: - Levenshtein
 
-  private func levenshteinSimilarity(_ a: String, _ b: String) -> Double {
-    let a = Array(a)
-    let b = Array(b)
+  /// Two-row form of the full-grid recurrence: row `i` depends only on row `i - 1`, so the
+  /// final distance is the same integer. A non-empty candidate against an empty target still
+  /// traps on the inner `1...n` range, exactly as the full grid did.
+  private static func levenshteinSimilarity(
+    _ a: [Character], _ b: [Character], scratch: inout LevenshteinScratch
+  ) -> Double {
     let m = a.count
     let n = b.count
     if m == 0 { return n == 0 ? 1.0 : 0.0 }
-    var dp = Array(repeating: Array(repeating: 0, count: n + 1), count: m + 1)
-    for i in 0...m { dp[i][0] = i }
-    for j in 0...n { dp[0][j] = j }
-    for i in 1...m {
-      for j in 1...n {
-        dp[i][j] =
-          a[i - 1] == b[j - 1]
-          ? dp[i - 1][j - 1]
-          : 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])
-      }
+    // Taken out of the scratch so each row stays uniquely referenced while written.
+    var previous = scratch.previous
+    var current = scratch.current
+    scratch.previous = []
+    scratch.current = []
+    if previous.count < n + 1 {
+      previous = Array(repeating: 0, count: n + 1)
+      current = Array(repeating: 0, count: n + 1)
     }
-    let dist = dp[m][n]
+    for j in 0...n { previous[j] = j }
+    for i in 1...m {
+      current[0] = i
+      for j in 1...n {
+        current[j] =
+          a[i - 1] == b[j - 1]
+          ? previous[j - 1]
+          : 1 + min(previous[j], current[j - 1], previous[j - 1])
+      }
+      swap(&previous, &current)
+    }
+    let dist = previous[n]
+    scratch.previous = previous
+    scratch.current = current
     return 1.0 - Double(dist) / Double(max(m, n))
   }
 
   // MARK: - Bigram Dice
 
-  private func bigramDice(_ a: String, _ b: String) -> Double {
-    func bigrams(_ s: String) -> Set<String> {
-      guard s.count >= 2 else { return [] }
-      let chars = Array(s)
-      return Set((0..<chars.count - 1).map { String([chars[$0], chars[$0 + 1]]) })
-    }
-    let ba = bigrams(a)
-    let bb = bigrams(b)
-    guard !ba.isEmpty || !bb.isEmpty else { return a == b ? 1.0 : 0.0 }
-    let intersection = ba.intersection(bb).count
+  private static func bigramDice(_ a: ScoringSurface, _ b: ScoringSurface) -> Double {
+    let ba = a.bigrams
+    let bb = b.bigrams
+    guard !ba.isEmpty || !bb.isEmpty else { return a.text == b.text ? 1.0 : 0.0 }
+    // Counted, not materialized: |A ∩ B| by probing the larger set with the smaller.
+    let (small, large) = ba.count <= bb.count ? (ba, bb) : (bb, ba)
+    var intersection = 0
+    for bigram in small where large.contains(bigram) { intersection += 1 }
     return 2.0 * Double(intersection) / Double(ba.count + bb.count)
   }
 
   // MARK: - Soundex
-
-  private func soundexScore(_ a: String, _ b: String) -> Double {
-    soundex(a) == soundex(b) ? 1.0 : 0.0
-  }
 
   private static let soundexMap: [Character: Character] = [
     "b": "1", "f": "1", "p": "1", "v": "1",
@@ -2213,7 +2340,7 @@ public struct WordCorrector: Sendable {
     "l": "4", "m": "5", "n": "5", "r": "6",
   ]
 
-  private func soundex(_ s: String) -> String {
+  static func soundexCode(_ s: String) -> String {
     let lower = s.lowercased()
     guard let first = lower.first else { return "0000" }
 
