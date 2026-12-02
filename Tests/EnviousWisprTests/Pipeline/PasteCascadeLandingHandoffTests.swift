@@ -512,7 +512,7 @@ struct PasteCascadeLandingWiringTests {
     let appleScriptExpr = try #require(sequenceExprs.first)
     #expect(sequenceExprs.count == 1)
     let elements = Array(appleScriptExpr.elements)
-    #expect(elements.count == 5, "\(appleScriptExpr.trimmedDescription)")
+    try #require(elements.count == 5, "\(appleScriptExpr.trimmedDescription)")
     #expect(elements.prefix(3).map(\.trimmedDescription) == ["tier", "==", ".appleScript"])
     let ternary = try #require(elements[3].as(UnresolvedTernaryExprSyntax.self))
     #expect(
