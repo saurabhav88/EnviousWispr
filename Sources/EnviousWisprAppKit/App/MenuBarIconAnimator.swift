@@ -93,9 +93,8 @@ final class MenuBarIconAnimator {
   private var idleImage: NSImage?
   private var recordingImage: NSImage?
   private var errorImage: NSImage?
-  private var animationTimer: Timer?
-  private var updateTimer: (any MenuBarAnimationTimerHandle)?
-  private var updateTimerGeneration: UInt64 = 0
+  private var timerHandle: (any MenuBarAnimationTimerHandle)?
+  private var timerGeneration: UInt64 = 0
   private(set) var currentState: IconState = .idle
 
   // Processing rotation angle (degrees)
@@ -109,6 +108,18 @@ final class MenuBarIconAnimator {
 
   // #4116: meeting wave phase (0…1 per sweep).
   private var meetingPhase: Double = 0
+
+  // #5172: timed `.processing` (120 slots of 3°) and `.meeting` (40 slots) frames reuse lazily
+  // built 1x/2x bitmaps. Entry, reset and Reduce Motion images stay on the legacy renderers.
+  static let meetingFrameCount = 40
+  /// Last meeting tick certified pixel-identical to the legacy accumulated phase (3 h at 20 fps);
+  /// later ticks render the legacy frame.
+  static let meetingCertifiedTicks = 216_000
+  private var meetingTickOrdinal = 0
+  private var processingFrames: [Int: NSImage] = [:]
+  private var meetingFrames: [Int: NSImage] = [:]
+  /// Test seam: timed-frame rasterization fails, so the legacy frame is shown instead.
+  var timedRasterFailsForTesting = false
 
   // #5031: independent visibility flags and observer tokens, cleaned up in `isolated deinit`.
   private var isSystemAsleep = false
@@ -200,6 +211,7 @@ final class MenuBarIconAnimator {
           case .meeting:
             self.stopTimer()
             self.meetingPhase = 0
+            self.meetingTickOrdinal = 0
             self.startMeetingWave()
           case .idle, .recording, .processing, .error:
             return
@@ -331,6 +343,7 @@ final class MenuBarIconAnimator {
       startUpdatePendingAnimation()
     case .meeting:
       meetingPhase = 0
+      meetingTickOrdinal = 0
       startMeetingWave()
     }
   }
@@ -347,27 +360,80 @@ final class MenuBarIconAnimator {
   // MARK: - Timer Management
 
   private func stopTimer() {
-    animationTimer?.invalidate()
-    animationTimer = nil
-    updateTimerGeneration &+= 1
-    updateTimer?.invalidate()
-    updateTimer = nil
+    timerGeneration &+= 1
+    timerHandle?.invalidate()
+    timerHandle = nil
   }
 
   // MARK: - Processing Animation (spectrum wheel, rotating, ~15fps)
 
   private func startProcessingAnimation() {
-    setButtonImage(renderProcessingWheel())
+    setButtonImage(Self.renderProcessingWheel(angle: rotationAngle))
 
-    animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 15.0, repeats: true) {
-      [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self, let button = self.button else { return }
-        self.rotationAngle += 3.0  // 360° / 8s / 15fps = 3° per frame
-        if self.rotationAngle >= 360 { self.rotationAngle -= 360 }
-        button.image = self.renderProcessingWheel()
+    startFrameTimer(interval: 1.0 / 15.0, state: .processing) { animator in
+      animator.rotationAngle += 3.0  // 360° / 8s / 15fps = 3° per frame
+      if animator.rotationAngle >= 360 { animator.rotationAngle -= 360 }
+      animator.setButtonImage(animator.processingFrame())
+    }
+  }
+
+  /// #5172: arms a repeating zero-tolerance frame timer. A callback from a superseded generation
+  /// does nothing; one that outlives its button or state stops its own timer.
+  private func startFrameTimer(
+    interval: TimeInterval, state: IconState,
+    tick: @escaping @MainActor (MenuBarIconAnimator) -> Void
+  ) {
+    let expectedGeneration = timerGeneration
+    timerHandle = timerScheduler(interval, 0, true) { [weak self] in
+      guard let self, self.timerGeneration == expectedGeneration else { return }
+      guard self.button != nil, self.currentState == state else {
+        self.stopTimer()
+        return
+      }
+      tick(self)
+    }
+  }
+
+  /// The cached bitmap for the current angle (exact multiples of 3°), else the legacy frame.
+  private func processingFrame() -> NSImage {
+    let slot = Int(rotationAngle / 3)
+    if let cached = processingFrames[slot] { return cached }
+    let angle = rotationAngle
+    guard
+      let image = timedRaster(
+        flipped: false,
+        draw: {
+          Self.drawProcessingWheel(in: $0, width: $1, angle: angle)
+        })
+    else { return Self.renderProcessingWheel(angle: angle) }
+    processingFrames[slot] = image
+    return image
+  }
+
+  /// The cached bitmap for the current tick's slot inside the certified window, else the legacy
+  /// frame at the accumulated phase.
+  private func meetingFrame() -> NSImage {
+    let slot = meetingTickOrdinal % Self.meetingFrameCount
+    if meetingTickOrdinal <= Self.meetingCertifiedTicks {
+      if let cached = meetingFrames[slot] { return cached }
+      let intensities = (0..<9).map {
+        Self.meetingWaveIntensity(column: $0, phase: Double(slot) / Double(Self.meetingFrameCount))
+      }
+      if let image = timedRaster(
+        flipped: true,
+        draw: {
+          Self.drawRainbowLips(in: $0, width: $1, intensities: intensities, alpha: 0.95)
+        })
+      {
+        meetingFrames[slot] = image
+        return image
       }
     }
+    return Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: false)
+  }
+
+  private func timedRaster(flipped: Bool, draw: (CGContext, CGFloat) -> Void) -> NSImage? {
+    timedRasterFailsForTesting ? nil : Self.renderRasterFrame(flipped: flipped, draw: draw)
   }
 
   // MARK: - Update-pending Animation (#1019/#5031, Option B: 10fps sweep + 2.7s rest)
@@ -408,16 +474,16 @@ final class MenuBarIconAnimator {
     updateSweepFrameIndex = 0
     setButtonImage(frames[0])
 
-    let expectedGeneration = updateTimerGeneration
-    updateTimer = timerScheduler(
+    let expectedGeneration = timerGeneration
+    timerHandle = timerScheduler(
       Self.updateSweepFrameInterval, Self.updateSweepFrameTolerance, true
     ) { [weak self] in
       guard let self else { return }
-      guard self.updateTimerGeneration == expectedGeneration,
+      guard self.timerGeneration == expectedGeneration,
         self.button != nil,
         self.currentState == .updatePending
       else {
-        if self.updateTimerGeneration == expectedGeneration {
+        if self.timerGeneration == expectedGeneration {
           self.stopTimer()
         }
         return
@@ -445,16 +511,16 @@ final class MenuBarIconAnimator {
     }
     setButtonImage(restImage)
 
-    let expectedGeneration = updateTimerGeneration
-    updateTimer = timerScheduler(
+    let expectedGeneration = timerGeneration
+    timerHandle = timerScheduler(
       Self.updateRestInterval, Self.updateRestTolerance, false
     ) { [weak self] in
       guard let self else { return }
-      guard self.updateTimerGeneration == expectedGeneration,
+      guard self.timerGeneration == expectedGeneration,
         self.button != nil,
         self.currentState == .updatePending
       else {
-        if self.updateTimerGeneration == expectedGeneration {
+        if self.timerGeneration == expectedGeneration {
           self.stopTimer()
         }
         return
@@ -525,18 +591,12 @@ final class MenuBarIconAnimator {
     setButtonImage(Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: reduceMotion))
     guard !reduceMotion else { return }
 
-    animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20.0, repeats: true) {
-      [weak self] timer in
-      let drew = MainActor.assumeIsolated { () -> Bool in
-        guard let self, let button = self.button else { return false }
-        // 2 s sweep at 20fps → 40 frames per sweep.
-        self.meetingPhase += 1.0 / 40.0
-        if self.meetingPhase >= 1.0 { self.meetingPhase -= 1.0 }
-        button.image = Self.meetingWaveFrame(phase: self.meetingPhase, reduceMotion: false)
-        return true
-      }
-      // The owner or its button is gone: stop the wave instead of ticking forever.
-      if !drew { timer.invalidate() }
+    startFrameTimer(interval: 1.0 / 20.0, state: .meeting) { animator in
+      // 2 s sweep at 20fps → 40 frames per sweep.
+      animator.meetingTickOrdinal += 1
+      animator.meetingPhase += 1.0 / 40.0
+      if animator.meetingPhase >= 1.0 { animator.meetingPhase -= 1.0 }
+      animator.setButtonImage(animator.meetingFrame())
     }
   }
 
@@ -561,33 +621,39 @@ final class MenuBarIconAnimator {
     precondition(intensities.count == 9)
     return NSImage(size: NSSize(width: 22, height: 22), flipped: true) { rect in
       guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-      let scale = rect.width / 64.0
-      let barWidth: CGFloat = 4.5 * scale
-      let cornerRadius: CGFloat = 1.5 * scale
-      ctx.translateBy(x: 0, y: Self.lipsVerticalCenteringOffset * scale)
-
-      for (bars, colours) in [
-        (Self.upperLipBars, Self.upperLipRainbow), (Self.lowerLipBars, Self.lowerLipRainbow),
-      ] {
-        for (i, bar) in bars.enumerated() {
-          let colour = colours[i]
-          let t = intensities[i]
-          ctx.setFillColor(
-            CGColor(
-              red: Self.greyColor.r + (colour.r - Self.greyColor.r) * t,
-              green: Self.greyColor.g + (colour.g - Self.greyColor.g) * t,
-              blue: Self.greyColor.b + (colour.b - Self.greyColor.b) * t,
-              alpha: alpha))
-          let barRect = CGRect(
-            x: bar.x * scale, y: bar.y * scale, width: barWidth, height: bar.h * scale)
-          ctx.addPath(
-            CGPath(
-              roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
-              transform: nil))
-          ctx.fillPath()
-        }
-      }
+      drawRainbowLips(in: ctx, width: rect.width, intensities: intensities, alpha: alpha)
       return true
+    }
+  }
+
+  private static func drawRainbowLips(
+    in ctx: CGContext, width: CGFloat, intensities: [CGFloat], alpha: CGFloat
+  ) {
+    let scale = width / 64.0
+    let barWidth: CGFloat = 4.5 * scale
+    let cornerRadius: CGFloat = 1.5 * scale
+    ctx.translateBy(x: 0, y: Self.lipsVerticalCenteringOffset * scale)
+
+    for (bars, colours) in [
+      (Self.upperLipBars, Self.upperLipRainbow), (Self.lowerLipBars, Self.lowerLipRainbow),
+    ] {
+      for (i, bar) in bars.enumerated() {
+        let colour = colours[i]
+        let t = intensities[i]
+        ctx.setFillColor(
+          CGColor(
+            red: Self.greyColor.r + (colour.r - Self.greyColor.r) * t,
+            green: Self.greyColor.g + (colour.g - Self.greyColor.g) * t,
+            blue: Self.greyColor.b + (colour.b - Self.greyColor.b) * t,
+            alpha: alpha))
+        let barRect = CGRect(
+          x: bar.x * scale, y: bar.y * scale, width: barWidth, height: bar.h * scale)
+        ctx.addPath(
+          CGPath(
+            roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
+            transform: nil))
+        ctx.fillPath()
+      }
     }
   }
 
@@ -695,62 +761,91 @@ final class MenuBarIconAnimator {
     }
   }
 
-  /// Render the processing spectrum wheel at the current rotation angle.
+  /// Render the processing spectrum wheel rotated by `angle` degrees.
   /// Bar geometry and colors match SpectrumWheelIcon in `App/Brand/SpectrumWheelIcon.swift`.
-  private func renderProcessingWheel() -> NSImage {
+  static func renderProcessingWheel(angle: Double) -> NSImage {
     let size = NSSize(width: 22, height: 22)
-    let angle = rotationAngle
     return NSImage(size: size, flipped: false) { rect in
       guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-
-      let scale = rect.width / 64.0
-      let barWidth: CGFloat = 4 * scale
-      let cornerRadius: CGFloat = 2 * scale
-      let center = rect.width / 2.0
-
-      // 12 radial bars — from SpectrumWheelIcon.bars
-      let bars:
-        [(deg: Double, yOffset: CGFloat, height: CGFloat, r: CGFloat, g: CGFloat, b: CGFloat)] = [
-          (0, 4, 14, 1.0, 0.176, 0.333),
-          (30, 7, 10, 1.0, 0.624, 0.039),
-          (60, 5, 12, 1.0, 0.839, 0.039),
-          (90, 8, 9, 0.188, 0.82, 0.345),
-          (120, 4, 14, 0.204, 0.78, 0.349),
-          (150, 6, 11, 0.196, 0.847, 0.745),
-          (180, 5, 13, 0.392, 0.824, 1.0),
-          (210, 8, 9, 0.039, 0.518, 1.0),
-          (240, 4, 14, 0.369, 0.361, 0.902),
-          (270, 6, 12, 0.749, 0.353, 0.949),
-          (300, 7, 10, 1.0, 0.176, 0.333),
-          (330, 5, 13, 1.0, 0.624, 0.039),
-        ]
-
-      let rotationRad = angle * .pi / 180.0
-
-      for bar in bars {
-        ctx.saveGState()
-
-        // Translate to center, apply rotation, then bar's own angle
-        ctx.translateBy(x: center, y: center)
-        ctx.rotate(by: CGFloat(rotationRad + bar.deg * .pi / 180.0))
-
-        // Bar extends upward from center: offset from center by yOffset, height is bar.height
-        let barH = bar.height * scale
-        let barY = bar.yOffset * scale
-        let barRect = CGRect(x: -barWidth / 2, y: -(center - barY), width: barWidth, height: barH)
-
-        ctx.setFillColor(CGColor(red: bar.r, green: bar.g, blue: bar.b, alpha: 1))
-        let path = CGPath(
-          roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
-          transform: nil)
-        ctx.addPath(path)
-        ctx.fillPath()
-
-        ctx.restoreGState()
-      }
-
+      drawProcessingWheel(in: ctx, width: rect.width, angle: angle)
       return true
     }
+  }
+
+  private static func drawProcessingWheel(in ctx: CGContext, width: CGFloat, angle: Double) {
+    let scale = width / 64.0
+    let barWidth: CGFloat = 4 * scale
+    let cornerRadius: CGFloat = 2 * scale
+    let center = width / 2.0
+
+    // 12 radial bars — from SpectrumWheelIcon.bars
+    let bars:
+      [(deg: Double, yOffset: CGFloat, height: CGFloat, r: CGFloat, g: CGFloat, b: CGFloat)] = [
+        (0, 4, 14, 1.0, 0.176, 0.333),
+        (30, 7, 10, 1.0, 0.624, 0.039),
+        (60, 5, 12, 1.0, 0.839, 0.039),
+        (90, 8, 9, 0.188, 0.82, 0.345),
+        (120, 4, 14, 0.204, 0.78, 0.349),
+        (150, 6, 11, 0.196, 0.847, 0.745),
+        (180, 5, 13, 0.392, 0.824, 1.0),
+        (210, 8, 9, 0.039, 0.518, 1.0),
+        (240, 4, 14, 0.369, 0.361, 0.902),
+        (270, 6, 12, 0.749, 0.353, 0.949),
+        (300, 7, 10, 1.0, 0.176, 0.333),
+        (330, 5, 13, 1.0, 0.624, 0.039),
+      ]
+
+    let rotationRad = angle * .pi / 180.0
+
+    for bar in bars {
+      ctx.saveGState()
+
+      // Translate to center, apply rotation, then bar's own angle
+      ctx.translateBy(x: center, y: center)
+      ctx.rotate(by: CGFloat(rotationRad + bar.deg * .pi / 180.0))
+
+      // Bar extends upward from center: offset from center by yOffset, height is bar.height
+      let barH = bar.height * scale
+      let barY = bar.yOffset * scale
+      let barRect = CGRect(x: -barWidth / 2, y: -(center - barY), width: barWidth, height: barH)
+
+      ctx.setFillColor(CGColor(red: bar.r, green: bar.g, blue: bar.b, alpha: 1))
+      let path = CGPath(
+        roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
+        transform: nil)
+      ctx.addPath(path)
+      ctx.fillPath()
+
+      ctx.restoreGState()
+    }
+  }
+
+  /// #5172: 1x (22×22 px) and 2x (44×44 px) sRGB bitmaps of a 22-pt drawing, with the same
+  /// point-space transform `NSImage(size:flipped:)` applies, so pixels match the legacy image.
+  private static func renderRasterFrame(
+    flipped: Bool, draw: (CGContext, CGFloat) -> Void
+  ) -> NSImage? {
+    guard let colorSpace = sRGBColorSpace else { return nil }
+    let pointSize = NSSize(width: 22, height: 22)
+    let image = NSImage(size: pointSize)
+    for pixelSize in [22, 44] {
+      guard
+        let ctx = CGContext(
+          data: nil, width: pixelSize, height: pixelSize, bitsPerComponent: 8, bytesPerRow: 0,
+          space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+      else { return nil }
+      ctx.scaleBy(x: CGFloat(pixelSize) / 22, y: CGFloat(pixelSize) / 22)
+      if flipped {
+        ctx.translateBy(x: 0, y: 22)
+        ctx.scaleBy(x: 1, y: -1)
+      }
+      draw(ctx, 22)
+      guard let cgImage = ctx.makeImage() else { return nil }
+      let rep = NSBitmapImageRep(cgImage: cgImage)
+      rep.size = pointSize
+      image.addRepresentation(rep)
+    }
+    return image
   }
 
   // Shared 9+9 lip geometry (viewBox 0 0 64 64), column index 0…8.

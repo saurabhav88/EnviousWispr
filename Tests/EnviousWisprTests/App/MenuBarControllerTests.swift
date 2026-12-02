@@ -1637,6 +1637,142 @@ struct MenuBarControllerTests {
     #expect(animator.currentState == .idle)
   }
 
+  // MARK: - Processing and meeting cached frames (#5172)
+
+  @Test(
+    "processing reuses 120 cached 1x/2x bitmaps that match the legacy wheel pixel for pixel",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5172", "Cached processing frames"))
+  func processingCachedFrames() throws {
+    let scheduler = FakeAnimationScheduler()
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    let animator = timedAnimator(scheduler, button: button)
+    animator.transition(to: .processing)
+    #expect(button.image?.representations.first is NSCustomImageRep, "legacy entry frame")
+    let timer = try #require(scheduler.activeHandle)
+    #expect(timer.interval == 1.0 / 15.0 && timer.tolerance == 0)
+    var cycle: [NSImage] = []
+    for slot in 1...120 {
+      timer.fire()
+      let legacy = MenuBarIconAnimator.renderProcessingWheel(angle: Double(slot % 120) * 3)
+      cycle.append(try expectLegacyPixels(button.image, legacy))
+    }
+    #expect(cycle.allSatisfy { $0.representations.allSatisfy { $0 is NSBitmapImageRep } })
+    for image in cycle {
+      timer.fire()
+      #expect(button.image === image, "the warm cycle reuses every cached frame")
+    }
+  }
+
+  @Test(
+    "meeting frames match the legacy accumulated phase through tick 216,000, then fall back",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5172", "Cached meeting frames"))
+  func meetingCachedFramesAcrossTheCertifiedWindow() throws {
+    let scheduler = FakeAnimationScheduler()
+    let workspace = NotificationCenter()
+    var reduceMotion = true
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    let animator = timedAnimator(
+      scheduler, button: button, workspace: workspace, reduceMotion: { reduceMotion })
+    let legacyStart = MenuBarIconAnimator.meetingWaveFrame(phase: 0, reduceMotion: false)
+    animator.transition(to: .meeting)
+    #expect(scheduler.activeHandle == nil, "Reduce Motion shows a still with zero callbacks")
+    reduceMotion = false
+    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    _ = try expectLegacyPixels(button.image, legacyStart)
+    let timer = try #require(scheduler.activeHandle)
+    #expect(timer.interval == 1.0 / 20.0 && timer.tolerance == 0)
+    let lastCertified = MenuBarIconAnimator.meetingCertifiedTicks
+    var phase = 0.0
+    var cycle: [NSImage] = []
+    for tick in 1...lastCertified + 1 {
+      timer.fire()
+      phase += 1.0 / 40.0
+      if phase >= 1.0 { phase -= 1.0 }
+      if tick > 40 && tick <= 80 { #expect(button.image === cycle[tick - 41], "warm reuse") }
+      guard tick <= 40 || tick >= lastCertified else { continue }
+      let legacy = MenuBarIconAnimator.meetingWaveFrame(phase: phase, reduceMotion: false)
+      cycle.append(try expectLegacyPixels(button.image, legacy))
+    }
+    #expect(button.image?.representations.first is NSCustomImageRep, "tick 216,001 is legacy")
+    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    _ = try expectLegacyPixels(button.image, legacyStart)
+    try #require(scheduler.activeHandle).fire()
+    #expect(button.image === cycle[0], "the reset restarts at tick 0")
+  }
+
+  @Test(
+    "raster failure shows the exact legacy frame; stale and orphaned callbacks stop safely",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5172", "Fallback and lifetime"))
+  func timedFrameFallbackAndCallbackLifetime() throws {
+    let scheduler = FakeAnimationScheduler()
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    let animator = timedAnimator(scheduler, button: button)
+    animator.timedRasterFailsForTesting = true
+    animator.transition(to: .processing)
+    let stale = try #require(scheduler.activeHandle)
+    stale.fire()
+    let wheel = MenuBarIconAnimator.renderProcessingWheel(angle: 3)
+    #expect(try expectLegacyPixels(button.image, wheel).representations[0] is NSCustomImageRep)
+    animator.transition(to: .meeting)
+    let replacement = try #require(scheduler.activeHandle)
+    replacement.fire()
+    let wave = MenuBarIconAnimator.meetingWaveFrame(phase: 1.0 / 40.0, reduceMotion: false)
+    let shown = try expectLegacyPixels(button.image, wave)
+    #expect(shown.representations[0] is NSCustomImageRep)
+    stale.runHandlerEvenIfInvalidated()
+    #expect(scheduler.activeHandle === replacement)
+    #expect(!replacement.invalidated)
+    #expect(button.image === shown)
+    let orphan = autoreleasepool { timedAnimator(scheduler, button: NSStatusBarButton()) }
+    orphan.transition(to: .meeting)
+    let orphaned = try #require(scheduler.activeHandle)
+    orphaned.fire()
+    #expect(orphaned.invalidated, "a callback whose button is gone stops its own timer")
+  }
+
+  private func timedAnimator(
+    _ scheduler: FakeAnimationScheduler, button: NSStatusBarButton,
+    workspace: NotificationCenter = NotificationCenter(),
+    reduceMotion: @escaping @MainActor () -> Bool = { false }
+  ) -> MenuBarIconAnimator {
+    let animator = MenuBarIconAnimator(
+      workspaceNotificationCenter: workspace, distributedNotificationCenter: NotificationCenter(),
+      shouldReduceMotion: reduceMotion, isDisplayAsleepProvider: { false },
+      isScreenLockedProvider: { false }, timerScheduler: scheduler.schedule)
+    animator.configure(button: button)
+    return animator
+  }
+
+  /// Expects `image` to paint the same non-empty RGBA bytes as `legacy` at 1x and 2x.
+  private func expectLegacyPixels(_ image: NSImage?, _ legacy: NSImage) throws -> NSImage {
+    let image = try #require(image)
+    for scale in [1, 2] {
+      let expected = try rgba(legacy, scale: scale)
+      #expect(expected.contains { $0 != 0 })
+      let matches = try rgba(image, scale: scale) == expected
+      #expect(matches, "RGBA bytes differ from the legacy frame at \(scale)x")
+    }
+    return image
+  }
+
+  /// RGBA bytes of `image` drawn at 22 pt into an sRGB bitmap at `scale`.
+  private func rgba(_ image: NSImage, scale: Int) throws -> [UInt8] {
+    let side = 22 * scale
+    let sRGB = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let ctx = try #require(
+      CGContext(
+        data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+        space: sRGB,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    ctx.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    image.draw(in: NSRect(x: 0, y: 0, width: 22, height: 22))
+    NSGraphicsContext.restoreGraphicsState()
+    let data = try #require(ctx.data)
+    return Array(UnsafeRawBufferPointer(start: data, count: side * side * 4))
+  }
+
   @Test("accessibility-warning item dispatches openPermissions")
   func warningItemDispatchesPermissions() {
     let spy = ActionSpy()
@@ -2097,6 +2233,8 @@ private final class FakeAnimationScheduler {
       invalidated = true
       if owner?.activeHandle === self { owner?.activeHandle = nil }
     }
+
+    func runHandlerEvenIfInvalidated() { handler() }
   }
 
   private(set) var activeHandle: Handle?
