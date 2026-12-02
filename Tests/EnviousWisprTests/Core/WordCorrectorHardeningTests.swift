@@ -175,18 +175,22 @@ struct WordCorrectorHardeningTests {
     let words = spellings.enumerated().map { index, spelling in
       CustomWord(id: Self.fixedID(20 + index), canonical: spelling, aliases: [spelling])
     }
-    let packs = spellings.enumerated().map { index, spelling in
-      CustomWord(id: Self.fixedID(30 + index), canonical: spelling, source: .pack)
-    }
-    let lookups = WordCorrector.buildLookups(words: words + packs)
+    let packSpellings = ["caf\u{E9}cona", "cafe\u{301}cona", "caf\u{E9}cona"]
+    let pack = CustomWord(
+      id: Self.fixedID(30), canonical: "Cafecona", aliases: packSpellings, source: .pack)
+    let lookups = WordCorrector.buildLookups(words: words + [pack])
     let pairs = [
       (lookups.preparedCanonicals, lookups.lowercasedCanonicals),
       (lookups.preparedPackCanonicals, lookups.packLowercasedCanonicals),
       (lookups.preparedSingleFuzzy, lookups.singleFuzzyCandidates.map(\.surface)),
+      (lookups.preparedPackSingleFuzzy, lookups.packSingleFuzzyCandidates.map(\.surface)),
     ]
     for (prepared, pool) in pairs {
       #expect(prepared.map { Array($0.text.utf8) } == pool.map { Array($0.utf8) })
     }
+    let expectedPack = packSpellings.map { Array($0.utf8) }
+    #expect(lookups.packSingleFuzzyCandidates.map { Array($0.surface.utf8) } == expectedPack)
+    #expect(lookups.preparedPackSingleFuzzy.map { Array($0.text.utf8) } == expectedPack)
   }
 
   private static func fixedID(_ n: Int) -> UUID {
