@@ -107,7 +107,12 @@ ew_hung_exit() {
 # Mac's child run records nothing; the dispatching run records it with the fetched lane.
 ew_record_run() {  # $1 = the exit status this run ends with
   [ -z "${EW_REMOTE_CHILD:-}" ] || return 0
-  local kind=filtered args=()
+  local kind=filtered args=() queue_wait="${EW_QUEUE_WAIT_SECONDS:-}"
+  # A run that exits between winning its slot and reading the wait file still
+  # records the wait the queue helper measured for it.
+  if [ -z "$queue_wait" ] && [ -n "${EW_QUEUE_WAIT_TMP:-}" ]; then
+    queue_wait="$(cat "$EW_QUEUE_WAIT_TMP" 2>/dev/null || true)"
+  fi
   [ "${FULL_VALIDATION:-0}" = 1 ] && kind=full
   [ "${CONFIGURATION:-}" = Release ] && kind=release
   if [ -n "${EW_REMOTE_RESULTS_FILE:-}" ]; then
@@ -117,6 +122,7 @@ ew_record_run() {  # $1 = the exit status this run ends with
   fi
   python3 "$PROJECT_ROOT/scripts/lib/test-run-log.py" record --run-id "${EW_TEST_RUN_ID:-unknown}" \
     --kind "$kind" --host "${SLOT_HOST:-none}" --started "${EW_TEST_RUN_STARTED:-}" --exit "$1" \
+    "--queue-wait=$queue_wait" \
     --receipt "$PROJECT_ROOT/.derivedData/Test/ew-validation-receipt.json" ${args[@]+"${args[@]}"} || true
   [ -z "${EW_REMOTE_RESULTS_FILE:-}" ] || rm -f "$EW_REMOTE_RESULTS_FILE" || true
 }
@@ -127,6 +133,7 @@ ew_exit_trap() {
   ew_validation_cleanup
   ew_seed_on_exit
   [ -z "${EW_HUNG_MARKER:-}" ] || rm -f "$EW_HUNG_MARKER"
+  [ -z "${EW_QUEUE_WAIT_TMP:-}" ] || rm -f "$EW_QUEUE_WAIT_TMP" || true
   [ "$hung" -eq 0 ] || exit "$hung"
 }
 # #5106: this run's id (retry.json must carry it) and start time (the test-run log).
@@ -136,7 +143,7 @@ EW_TEST_RUN_STARTED="$(date +%s)"
 export EW_TEST_RUN_ID
 # Only this run's group supervisor may supply retry evidence to the Debug judge, and only
 # this run's remote dispatch names (and later removes) a remote-results note.
-unset EW_LANE_RETRY_EVIDENCE EW_REMOTE_RESULTS_FILE
+unset EW_LANE_RETRY_EVIDENCE EW_REMOTE_RESULTS_FILE EW_QUEUE_WAIT_TMP EW_QUEUE_WAIT_SECONDS
 trap ew_exit_trap EXIT
 # bash exits on a signal WITHOUT running the EXIT trap, which would strand a
 # seed lock. Converting each signal into a normal exit makes EXIT run.
@@ -436,11 +443,28 @@ if [ "$HOST_SELECTION" != "local" ] && [ -z "${EW_REMOTE_CHILD:-}" ] && [ -z "${
     fi
   done < <(python3 "$PROJECT_ROOT/scripts/lib/mac_hosts.py" eligible-ci ${ELIGIBLE_ARGS[@]+"${ELIGIBLE_ARGS[@]}"} || true)
 fi
+# A --host auto run that stays here only because of an option that keeps it local says so
+# once, so a long queue wait is not mistaken for no backup Mac being free.
+if [ "$HOST_SELECTION" = "auto" ] && [ -z "${EW_REMOTE_CHILD:-}" ] && [ -z "${CI:-}" ]; then
+  LOCAL_ONLY=()
+  [ -n "${DERIVED_DATA_PATH:-}" ] && LOCAL_ONLY+=("DERIVED_DATA_PATH")
+  [ "$CONFIGURATION" = "Debug" ] || LOCAL_ONLY+=("--configuration $CONFIGURATION")
+  [ -n "$LOG_DIR" ] && LOCAL_ONLY+=("--log-dir")
+  [ -n "$RESULT_BUNDLE_PATH" ] && LOCAL_ONLY+=("--result-bundle-path")
+  if [ "${#LOCAL_ONLY[@]}" -gt 0 ]; then
+    echo "==> remote routing off for this run: $(IFS=,; echo "${LOCAL_ONLY[*]}" | sed 's/,/, /g') only apply on this Mac"
+  fi
+fi
 if [ "$HOST_SELECTION" != "auto" ] && [ "$HOST_SELECTION" != "local" ] && [ "${#REMOTE_CANDIDATES[@]}" -eq 0 ]; then
   echo "==> remote run SETUP FAILED: host '$HOST_SELECTION' cannot take this run (see the lines above)" >&2
   exit 4
 fi
 SLOT_HOST=local
+# The queue helper writes its monotonic slot wait here, for the test-run log's queue_wait_seconds.
+# The EXIT trap removes this file when the run is cancelled while queued.
+EW_QUEUE_WAIT_TMP="$(mktemp "${TMPDIR:-/tmp}/ew-queue-wait.XXXXXX" 2>/dev/null || true)"
+EW_QUEUE_WAIT_FILE="$EW_QUEUE_WAIT_TMP"
+export EW_QUEUE_WAIT_FILE
 if [ "${#REMOTE_CANDIDATES[@]}" -eq 0 ]; then
   python3 "$PROJECT_ROOT/scripts/local-ci-queue.py" acquire 9 --kind "$CI_QUEUE_KIND" \
     --label "$(basename "$PROJECT_ROOT")" --worktree "$PROJECT_ROOT" --config-sha256 "$MAC_HOSTS_SHA" &
@@ -485,6 +509,12 @@ else
     slot_fd=$((slot_fd + 1))
   done
 fi
+EW_QUEUE_WAIT_SECONDS=""
+if [ -n "$EW_QUEUE_WAIT_FILE" ]; then
+  EW_QUEUE_WAIT_SECONDS="$(cat "$EW_QUEUE_WAIT_FILE" 2>/dev/null || true)"
+  rm -f "$EW_QUEUE_WAIT_FILE" 2>/dev/null || true
+fi
+unset EW_QUEUE_WAIT_FILE EW_QUEUE_WAIT_TMP
 # #4461/#4507: from here on, every build and test step runs under the no-output
 # watchdog. Waiting for a lock above is not a step and is never timed.
 WATCHDOG="$PROJECT_ROOT/scripts/lib/output-watchdog.py"
