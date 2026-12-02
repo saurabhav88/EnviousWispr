@@ -419,6 +419,48 @@ struct PasteCascadeLandingWiringTests {
     return finder.found
   }
 
+  /// Whether `node` contains a direct assignment `tier = <tierCase>`.
+  private static func containsTierAssignment(_ tierCase: String, in node: CodeBlockSyntax) -> Bool
+  {
+    final class AssignmentFinder: SyntaxVisitor {
+      let tierCase: String
+      var found = false
+      init(tierCase: String) {
+        self.tierCase = tierCase
+        super.init(viewMode: .sourceAccurate)
+      }
+      override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+        let elements = node.elements.map(\.trimmedDescription)
+        if elements == ["tier", "=", tierCase] {
+          found = true
+        }
+        return .visitChildren
+      }
+      override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+        if node.leftOperand.trimmedDescription == "tier",
+          node.operator.trimmedDescription == "=",
+          node.rightOperand.trimmedDescription == tierCase
+        {
+          found = true
+        }
+        return .visitChildren
+      }
+    }
+    let finder = AssignmentFinder(tierCase: tierCase)
+    finder.walk(node)
+    return finder.found
+  }
+
+  /// First enclosing `CodeBlockSyntax` above `node`.
+  private static func enclosingCodeBlock(above node: Syntax) -> CodeBlockSyntax? {
+    var current = node.parent
+    while let syntax = current {
+      if let block = syntax.as(CodeBlockSyntax.self) { return block }
+      current = syntax.parent
+    }
+    return nil
+  }
+
   private static func source(_ path: String) throws -> String {
     try String(contentsOf: RepoRoot.sourceURL(path), encoding: .utf8)
   }
@@ -498,27 +540,47 @@ struct PasteCascadeLandingWiringTests {
     let text = try Self.source("Sources/EnviousWisprPipeline/PasteCascadeExecutor.swift")
     let restores = Self.callsWithSyntax(named: "ClipboardCleanup.scheduleRestore", in: text)
     #expect(restores.count == 3)
-    let restoreLandings = restores.compactMap { call in
-      call.args.first { $0.label == "landing" }?.expr
+    var matchedRoutes: [String] = []
+    for call in restores {
+      let landingExpr = try #require(
+        call.args.first { $0.label == "landing" }?.expr, "\(call.node.trimmedDescription)")
+      let snapshotIfBlock = try #require(Self.enclosingCodeBlock(above: Syntax(call.node)))
+      let snapshotIf = try #require(snapshotIfBlock.parent?.as(IfExprSyntax.self))
+      #expect(snapshotIf.body.id == snapshotIfBlock.id)
+      if snapshotIf.conditions.contains(where: { $0.condition.trimmedDescription == "tier == .cgEvent" })
+      {
+        matchedRoutes.append(".cgEvent")
+        #expect(
+          landingExpr.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)",
+          ".cgEvent restore must pass landingCheck directly")
+      } else {
+        let routeBlock = try #require(Self.enclosingCodeBlock(above: Syntax(snapshotIf)))
+        let hasAppleScript = Self.containsTierAssignment(".appleScript", in: routeBlock)
+        let hasMenuPaste = Self.containsTierAssignment(".menuPaste", in: routeBlock)
+        if hasAppleScript, !hasMenuPaste {
+          matchedRoutes.append(".appleScript")
+          let appleScriptExpr = try #require(
+            landingExpr.as(SequenceExprSyntax.self),
+            ".appleScript restore must gate landingCheck on tier == .appleScript")
+          let elements = Array(appleScriptExpr.elements)
+          try #require(elements.count == 5, "\(appleScriptExpr.trimmedDescription)")
+          #expect(elements.prefix(3).map(\.trimmedDescription) == ["tier", "==", ".appleScript"])
+          let ternary = try #require(elements[3].as(UnresolvedTernaryExprSyntax.self))
+          #expect(
+            ternary.thenExpression.trimmedDescription
+              == "landingCheck(for: arrivalCapture, request: request)")
+          #expect(elements[4].is(NilLiteralExprSyntax.self))
+        } else if hasMenuPaste, !hasAppleScript {
+          matchedRoutes.append(".menuPaste")
+          #expect(
+            landingExpr.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)",
+            ".menuPaste restore must pass landingCheck directly")
+        } else {
+          Issue.record("Unexpected enclosing route for scheduleRestore: \(routeBlock.trimmedDescription)")
+        }
+      }
     }
-    #expect(restoreLandings.count == 3, "\(restores)")
-    let sequenceExprs = restoreLandings.compactMap { $0.as(SequenceExprSyntax.self) }
-    let directs = restoreLandings.filter { !$0.is(SequenceExprSyntax.self) }
-    #expect(directs.count == 2)
-    #expect(
-      directs.allSatisfy {
-        $0.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)"
-      }, "\(directs)")
-    let appleScriptExpr = try #require(sequenceExprs.first)
-    #expect(sequenceExprs.count == 1)
-    let elements = Array(appleScriptExpr.elements)
-    try #require(elements.count == 5, "\(appleScriptExpr.trimmedDescription)")
-    #expect(elements.prefix(3).map(\.trimmedDescription) == ["tier", "==", ".appleScript"])
-    let ternary = try #require(elements[3].as(UnresolvedTernaryExprSyntax.self))
-    #expect(
-      ternary.thenExpression.trimmedDescription
-        == "landingCheck(for: arrivalCapture, request: request)")
-    #expect(elements[4].is(NilLiteralExprSyntax.self))
+    #expect(matchedRoutes == [".cgEvent", ".appleScript", ".menuPaste"], "\(matchedRoutes)")
 
     let rewrites = Self.callsWithSyntax(named: "ClipboardCleanup.scheduleLegacyRewrite", in: text)
     // One checked (restore off, committed key paste), one unchanged (every other case).
