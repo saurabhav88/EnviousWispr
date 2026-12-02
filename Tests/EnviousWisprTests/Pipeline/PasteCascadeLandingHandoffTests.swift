@@ -461,8 +461,8 @@ struct PasteCascadeLandingWiringTests {
     return nil
   }
 
-  /// Conditions of every enclosing `IfExprSyntax` and earlier `GuardStmtSyntax` up to the
-  /// enclosing `FunctionDeclSyntax`.
+  /// Conditions of every enclosing gate (`if`/`else`, `#if`, `switch` case, earlier `guard`,
+  /// closure, `do`, or loop) from `node` up to the enclosing `FunctionDeclSyntax`.
   private static func enclosingGateConditions(above node: Syntax) -> [String] {
     var result: [String] = []
     var child = node
@@ -475,13 +475,24 @@ struct PasteCascadeLandingWiringTests {
         let branch = ifExpr.body.id == child.id ? "if" : "else"
         result.append(
           contentsOf: ifExpr.conditions.map { "\(branch): \($0.condition.trimmedDescription)" })
+      } else if let clause = syntax.as(IfConfigClauseSyntax.self) {
+        result.append("#if: \(clause.condition?.trimmedDescription ?? "else")")
       } else if let switchCase = syntax.as(SwitchCaseSyntax.self) {
         result.append(switchCase.label.trimmedDescription)
+      } else if syntax.is(ClosureExprSyntax.self) {
+        result.append("closure")
+      } else if syntax.is(DoStmtSyntax.self) {
+        result.append("do")
+      } else if syntax.is(ForStmtSyntax.self) || syntax.is(WhileStmtSyntax.self)
+        || syntax.is(RepeatStmtSyntax.self)
+      {
+        result.append("loop")
       } else if let block = syntax.as(CodeBlockSyntax.self) {
         let cutoff = child.positionAfterSkippingLeadingTrivia
         for item in block.statements where item.positionAfterSkippingLeadingTrivia < cutoff {
           if let guardStmt = item.item.as(GuardStmtSyntax.self) {
-            result.append(contentsOf: guardStmt.conditions.map(\.condition.trimmedDescription))
+            result.append(
+              contentsOf: guardStmt.conditions.map { "guard: \($0.condition.trimmedDescription)" })
           }
         }
       }
@@ -489,6 +500,173 @@ struct PasteCascadeLandingWiringTests {
       current = syntax.parent
     }
     return result
+  }
+
+  /// Validates every key-paste clipboard cleanup in `source`, returning descriptive failures.
+  private static func cleanupWiringIssues(in source: String) -> [String] {
+    var issues: [String] = []
+    let restores = callsWithSyntax(named: "ClipboardCleanup.scheduleRestore", in: source)
+    if restores.count != 3 {
+      issues.append("expected 3 scheduleRestore calls, got \(restores.count)")
+    }
+    var matchedRoutes: [String] = []
+    for call in restores {
+      guard let landingExpr = call.args.first(where: { $0.label == "landing" })?.expr else {
+        issues.append("missing landing arg on scheduleRestore: \(call.node.trimmedDescription)")
+        continue
+      }
+      let allGates = enclosingGateConditions(above: Syntax(call.node))
+      guard let snapshotIfBlock = enclosingCodeBlock(above: Syntax(call.node)),
+        let snapshotIf = snapshotIfBlock.parent?.as(IfExprSyntax.self),
+        snapshotIf.body.id == snapshotIfBlock.id
+      else {
+        issues.append("scheduleRestore not directly inside snapshot if: \(allGates)")
+        continue
+      }
+      if snapshotIf.conditions.contains(where: { $0.condition.trimmedDescription == "tier == .cgEvent" })
+      {
+        matchedRoutes.append(".cgEvent")
+        let expectedGates = [
+          "if: let snapshot",
+          "if: tier == .cgEvent",
+          "else: !chromiumOmniboxStillFocused",
+          "else: let windowRefusal = dispatchRefusal",
+          "if: activated",
+          "else: let windowRefusal = activation.windowRefusal",
+          "if: tier == .clipboardOnly",
+          "if: axAllowsRetry",
+          "if: canAttemptKeyPaste",
+          "if: systemPasteCanReachOurText",
+          "if: let app = request.targetApp",
+          "if: !app.isTerminated",
+        ]
+        if allGates != expectedGates {
+          issues.append(".cgEvent gate mismatch: \(allGates)")
+        }
+        if landingExpr.trimmedDescription != "landingCheck(for: arrivalCapture, request: request)" {
+          issues.append(".cgEvent landing mismatch: \(landingExpr.trimmedDescription)")
+        }
+      } else {
+        guard let routeBlock = enclosingCodeBlock(above: Syntax(snapshotIf)) else {
+          issues.append("missing enclosing routeBlock for \(call.node.trimmedDescription)")
+          continue
+        }
+        let hasAppleScript = containsTierAssignment(".appleScript", in: routeBlock)
+        let hasMenuPaste = containsTierAssignment(".menuPaste", in: routeBlock)
+        if hasAppleScript, !hasMenuPaste {
+          matchedRoutes.append(".appleScript")
+          let expectedGates = [
+            "if: let snapshot",
+            "else: !chromiumOmniboxStillFocusedForAppleScript",
+            "else: let windowRefusal = dispatchRefusal",
+            "if: !isRemoteDesktopTarget",
+            "else: activated",
+            "else: let windowRefusal = activation.windowRefusal",
+            "if: tier == .clipboardOnly",
+            "if: axAllowsRetry",
+            "if: canAttemptKeyPaste",
+            "if: systemPasteCanReachOurText",
+            "if: let app = request.targetApp",
+            "if: !app.isTerminated",
+          ]
+          if allGates != expectedGates {
+            issues.append(".appleScript gate mismatch: \(allGates)")
+          }
+          let statements = Array(routeBlock.statements)
+          let asIfExpr: (CodeBlockItemSyntax) -> IfExprSyntax? = { item in
+            item.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
+              ?? item.item.as(IfExprSyntax.self)
+          }
+          let appleScriptIfIdx = statements.firstIndex { item in
+            guard let ifStmt = asIfExpr(item) else { return false }
+            return ifStmt.conditions.map(\.condition.trimmedDescription) == ["appleScriptSucceeded"]
+              && containsTierAssignment(".appleScript", in: ifStmt.body)
+          }
+          let snapshotIfIdx = statements.firstIndex { asIfExpr($0)?.id == snapshotIf.id }
+          if let appleScriptIfIdx, let snapshotIfIdx {
+            if snapshotIfIdx != appleScriptIfIdx + 1 {
+              issues.append(".appleScript restore not immediately after appleScriptSucceeded")
+            }
+          } else {
+            issues.append(".appleScript restore missing appleScriptSucceeded ordering")
+          }
+          if let seq = landingExpr.as(SequenceExprSyntax.self) {
+            let elements = Array(seq.elements)
+            if elements.count != 5
+              || elements.prefix(3).map(\.trimmedDescription) != ["tier", "==", ".appleScript"]
+              || elements[3].as(UnresolvedTernaryExprSyntax.self)?.thenExpression.trimmedDescription
+                != "landingCheck(for: arrivalCapture, request: request)"
+              || !elements[4].is(NilLiteralExprSyntax.self)
+            {
+              issues.append(".appleScript ternary mismatch: \(seq.trimmedDescription)")
+            }
+          } else {
+            issues.append(".appleScript landing not ternary: \(landingExpr.trimmedDescription)")
+          }
+        } else if hasMenuPaste, !hasAppleScript {
+          matchedRoutes.append(".menuPaste")
+          let expectedGates = [
+            "if: let snapshot",
+            "if: PasteService.pressMenuItem(menuItem)",
+            "else: let windowRefusal = dispatchRefusal",
+            "case .enabled:",
+            "case .found(let menuItem):",
+            "if: activation.activated",
+            "else: let windowRefusal = activation.windowRefusal",
+            "if: tier == .clipboardOnly",
+            "if: classification == .nonText",
+            "if: axTrusted",
+            "if: !isRemoteDesktopTarget",
+            "if: systemPasteCanReachOurText",
+            "if: let app = request.targetApp",
+            "if: !app.isTerminated",
+          ]
+          if allGates != expectedGates {
+            issues.append(".menuPaste gate mismatch: \(allGates)")
+          }
+          if landingExpr.trimmedDescription != "landingCheck(for: arrivalCapture, request: request)" {
+            issues.append(".menuPaste landing mismatch: \(landingExpr.trimmedDescription)")
+          }
+        } else {
+          issues.append("unexpected route for scheduleRestore")
+        }
+      }
+    }
+    if matchedRoutes != [".cgEvent", ".appleScript", ".menuPaste"] {
+      issues.append("matchedRoutes mismatch: \(matchedRoutes)")
+    }
+
+    let rewrites = callsWithSyntax(named: "ClipboardCleanup.scheduleLegacyRewrite", in: source)
+    if rewrites.count != 2 {
+      issues.append("expected 2 scheduleLegacyRewrite calls, got \(rewrites.count)")
+    }
+    let checkedRewrites = rewrites.filter { $0.args.contains { $0.label == "landing" } }
+    if checkedRewrites.count != 1 {
+      issues.append("expected 1 checked scheduleLegacyRewrite, got \(checkedRewrites.count)")
+    }
+    if let checked = checkedRewrites.first {
+      if checked.args.first(where: { $0.label == "landing" })?.expr.trimmedDescription != "landing" {
+        issues.append("checked rewrite landing arg mismatch")
+      }
+      let rewriteGates = enclosingGateConditions(above: Syntax(checked.node))
+      let expectedRewriteGates = [
+        "if: classification != .remoteSession",
+        "if: !request.restoreClipboardAfterPaste",
+        "if: let submitted = submittedClipboardChangeCount",
+        "if: let landing = landingCheck(for: committedArrivalCapture, request: request)",
+        "else: tier == .clipboardOnly",
+      ]
+      if rewriteGates != expectedRewriteGates {
+        issues.append("checked rewrite gate mismatch: \(rewriteGates)")
+      }
+      if let block = enclosingCodeBlock(above: Syntax(checked.node)),
+        let ifExpr = block.parent?.as(IfExprSyntax.self),
+        bodyBindsIdentifier("landing", in: ifExpr.body)
+      {
+        issues.append("checked rewrite shadows landing binding")
+      }
+    }
+    return issues
   }
 
   private static func source(_ path: String) throws -> String {
@@ -568,145 +746,44 @@ struct PasteCascadeLandingWiringTests {
   @Test("All three restore-ON key-paste cleanups and the restore-OFF one carry a landing check")
   func cascadeCleanupsCarryTheCheck() throws {
     let text = try Self.source("Sources/EnviousWisprPipeline/PasteCascadeExecutor.swift")
-    let restores = Self.callsWithSyntax(named: "ClipboardCleanup.scheduleRestore", in: text)
-    #expect(restores.count == 3)
-    var matchedRoutes: [String] = []
-    for call in restores {
-      let landingExpr = try #require(
-        call.args.first { $0.label == "landing" }?.expr, "\(call.node.trimmedDescription)")
-      let snapshotIfBlock = try #require(Self.enclosingCodeBlock(above: Syntax(call.node)))
-      let snapshotIf = try #require(snapshotIfBlock.parent?.as(IfExprSyntax.self))
-      #expect(snapshotIf.body.id == snapshotIfBlock.id)
-      let outerGates = Self.enclosingGateConditions(above: Syntax(snapshotIf))
-      if snapshotIf.conditions.contains(where: { $0.condition.trimmedDescription == "tier == .cgEvent" })
-      {
-        matchedRoutes.append(".cgEvent")
-        #expect(
-          outerGates == [
-            "else: !chromiumOmniboxStillFocused",
-            "else: let windowRefusal = dispatchRefusal",
-            "if: activated",
-            "else: let windowRefusal = activation.windowRefusal",
-            "if: tier == .clipboardOnly",
-            "if: axAllowsRetry",
-            "if: canAttemptKeyPaste",
-            "if: systemPasteCanReachOurText",
-            "if: let app = request.targetApp",
-            "if: !app.isTerminated",
-          ], ".cgEvent restore gained or changed an outer gate: \(outerGates)")
-        #expect(
-          snapshotIf.conditions.map(\.condition.trimmedDescription) == [
-            "let snapshot", "tier == .cgEvent",
-          ],
-          ".cgEvent restore must run whenever snapshot exists without gating on landingCheck")
-        #expect(
-          landingExpr.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)",
-          ".cgEvent restore must pass landingCheck directly")
-      } else {
-        #expect(
-          snapshotIf.conditions.map(\.condition.trimmedDescription) == ["let snapshot"],
-          "restore must run whenever snapshot exists")
-        let routeBlock = try #require(Self.enclosingCodeBlock(above: Syntax(snapshotIf)))
-        let hasAppleScript = Self.containsTierAssignment(".appleScript", in: routeBlock)
-        let hasMenuPaste = Self.containsTierAssignment(".menuPaste", in: routeBlock)
-        if hasAppleScript, !hasMenuPaste {
-          matchedRoutes.append(".appleScript")
-          #expect(
-            outerGates == [
-              "else: !chromiumOmniboxStillFocusedForAppleScript",
-              "else: let windowRefusal = dispatchRefusal",
-              "if: !isRemoteDesktopTarget",
-              "else: activated",
-              "else: let windowRefusal = activation.windowRefusal",
-              "if: tier == .clipboardOnly",
-              "if: axAllowsRetry",
-              "if: canAttemptKeyPaste",
-              "if: systemPasteCanReachOurText",
-              "if: let app = request.targetApp",
-              "if: !app.isTerminated",
-            ], ".appleScript restore gained or changed an outer gate: \(outerGates)")
-          let statements = Array(routeBlock.statements)
-          let asIfExpr: (CodeBlockItemSyntax) -> IfExprSyntax? = { item in
-            item.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
-              ?? item.item.as(IfExprSyntax.self)
-          }
-          let appleScriptIfIdx = try #require(
-            statements.firstIndex { item in
-              guard let ifStmt = asIfExpr(item) else { return false }
-              return ifStmt.conditions.map(\.condition.trimmedDescription) == ["appleScriptSucceeded"]
-                && Self.containsTierAssignment(".appleScript", in: ifStmt.body)
-            }, ".appleScript restore must follow the if appleScriptSucceeded tier assignment")
-          let snapshotIfIdx = try #require(
-            statements.firstIndex { asIfExpr($0)?.id == snapshotIf.id })
-          #expect(
-            snapshotIfIdx == appleScriptIfIdx + 1,
-            ".appleScript restore must run immediately after if appleScriptSucceeded sets tier")
-          let appleScriptExpr = try #require(
-            landingExpr.as(SequenceExprSyntax.self),
-            ".appleScript restore must gate landingCheck on tier == .appleScript")
-          let elements = Array(appleScriptExpr.elements)
-          try #require(elements.count == 5, "\(appleScriptExpr.trimmedDescription)")
-          #expect(elements.prefix(3).map(\.trimmedDescription) == ["tier", "==", ".appleScript"])
-          let ternary = try #require(elements[3].as(UnresolvedTernaryExprSyntax.self))
-          #expect(
-            ternary.thenExpression.trimmedDescription
-              == "landingCheck(for: arrivalCapture, request: request)")
-          #expect(elements[4].is(NilLiteralExprSyntax.self))
-        } else if hasMenuPaste, !hasAppleScript {
-          matchedRoutes.append(".menuPaste")
-          #expect(
-            outerGates == [
-              "if: PasteService.pressMenuItem(menuItem)",
-              "else: let windowRefusal = dispatchRefusal",
-              "case .enabled:",
-              "case .found(let menuItem):",
-              "if: activation.activated",
-              "else: let windowRefusal = activation.windowRefusal",
-              "if: tier == .clipboardOnly",
-              "if: classification == .nonText",
-              "if: axTrusted",
-              "if: !isRemoteDesktopTarget",
-              "if: systemPasteCanReachOurText",
-              "if: let app = request.targetApp",
-              "if: !app.isTerminated",
-            ], ".menuPaste restore gained or changed an outer gate: \(outerGates)")
-          let menuPressIf = try #require(routeBlock.parent?.as(IfExprSyntax.self))
-          #expect(menuPressIf.body.id == routeBlock.id)
-          #expect(
-            menuPressIf.conditions.map(\.condition.trimmedDescription) == [
-              "PasteService.pressMenuItem(menuItem)"
-            ], ".menuPaste restore must run for every successful pressMenuItem without extra gating")
-          #expect(
-            landingExpr.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)",
-            ".menuPaste restore must pass landingCheck directly")
-        } else {
-          Issue.record("Unexpected enclosing route for scheduleRestore: \(routeBlock.trimmedDescription)")
-        }
-      }
-    }
-    #expect(matchedRoutes == [".cgEvent", ".appleScript", ".menuPaste"], "\(matchedRoutes)")
+    #expect(Self.cleanupWiringIssues(in: text).isEmpty, "\(Self.cleanupWiringIssues(in: text))")
 
-    let rewrites = Self.callsWithSyntax(named: "ClipboardCleanup.scheduleLegacyRewrite", in: text)
-    // One checked (restore off, committed key paste), one unchanged (every other case).
-    let checkedRewrites = rewrites.filter { $0.args.contains { $0.label == "landing" } }
-    #expect(checkedRewrites.count == 1, "\(rewrites)")
-    let checkedRewrite = try #require(checkedRewrites.first)
-    #expect(checkedRewrite.args.first { $0.label == "landing" }?.expr.trimmedDescription == "landing")
-    let codeBlock = try #require(Self.enclosingCodeBlock(above: Syntax(checkedRewrite.node)))
-    let enclosingIf = try #require(codeBlock.parent?.as(IfExprSyntax.self))
-    #expect(enclosingIf.body.id == codeBlock.id)
+    // Negative controls: moving a restore behind `#if DEBUG` or `recordedWindow == nil`,
+    // flipping `tier == .appleScript`, or dropping `!request.restoreClipboardAfterPaste` must fail.
+    let cgRestore = """
+                if let snapshot, tier == .cgEvent {
+                  // Scheduled, not awaited (#2197). Only when Tier 2 actually dispatched; a pre-post
+                  // abort or creation failure falls through to Tier 3 and must not leave a stale restore.
+                  ClipboardCleanup.scheduleRestore(
+                    snapshot, changeCountAfterPaste: dispatchResult.changeCount,
+                    markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
+                    landing: landingCheck(for: arrivalCapture, request: request))
+                }
+      """
+    let debugOnlyRestore = text.replacingOccurrences(
+      of: "ClipboardCleanup.scheduleRestore(\n              snapshot, changeCountAfterPaste: dispatchResult.changeCount,",
+      with: "#if DEBUG\n            ClipboardCleanup.scheduleRestore(\n              snapshot, changeCountAfterPaste: dispatchResult.changeCount,")
+      .replacingOccurrences(
+        of: "landing: landingCheck(for: arrivalCapture, request: request))\n          }",
+        with: "landing: landingCheck(for: arrivalCapture, request: request))\n            #endif\n          }")
+    #expect(debugOnlyRestore != text && !Self.cleanupWiringIssues(in: debugOnlyRestore).isEmpty)
+
+    let recordedWindowGated = text.replacingOccurrences(
+      of: cgRestore,
+      with: "          if request.recordedWindow == nil {\n\(cgRestore)\n          }")
     #expect(
-      Self.enclosingGateConditions(above: Syntax(enclosingIf)) == ["else: tier == .clipboardOnly"],
-      "checked legacy rewrite gained or changed an outer gate")
+      recordedWindowGated != text && !Self.cleanupWiringIssues(in: recordedWindowGated).isEmpty)
+
+    let flippedAppleScript = text.replacingOccurrences(
+      of: "landing: tier == .appleScript\n                ? landingCheck(for: arrivalCapture, request: request) : nil)",
+      with: "landing: tier != .appleScript\n                ? landingCheck(for: arrivalCapture, request: request) : nil)")
     #expect(
-      enclosingIf.conditions.map(\.condition.trimmedDescription) == [
-        "classification != .remoteSession",
-        "!request.restoreClipboardAfterPaste",
-        "let submitted = submittedClipboardChangeCount",
-        "let landing = landingCheck(for: committedArrivalCapture, request: request)",
-      ], "checked legacy rewrite must guard exactly on non-remote restore-off committed paste")
-    #expect(!Self.bodyBindsIdentifier("landing", in: enclosingIf.body))
-    #expect(rewrites.count == 2)
+      flippedAppleScript != text && !Self.cleanupWiringIssues(in: flippedAppleScript).isEmpty)
+
+    let restoreOnRewrite = text.replacingOccurrences(
+      of: "else if classification != .remoteSession, !request.restoreClipboardAfterPaste,",
+      with: "else if classification != .remoteSession,")
+    #expect(restoreOnRewrite != text && !Self.cleanupWiringIssues(in: restoreOnRewrite).isEmpty)
   }
 
   @Test("The factory hands onRetained to the cascade and tells AppKit of each accepted take")
