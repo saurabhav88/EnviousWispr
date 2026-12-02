@@ -181,7 +181,10 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
     let manifest = try readJSONObject(manifestURL)
     let config = try decisionConfig(from: manifest)
     try validate(config)
-    try validateVerification(try readJSONObject(verificationURL), threshold: config.detectionThreshold)
+    // The receipt is parsed once and shared by both of its checks; it is
+    // released (nil) right after identity verification.
+    var verificationReceipt: [String: Any]? = try readJSONObject(verificationURL)
+    try validateVerification(verificationReceipt ?? [:], threshold: config.detectionThreshold)
 
     // Three layouts, checked in this order. (1) A DELIVERED folder (#996
     // phase D): `scripts/build-edit-judge-delivery-manifest.py` stages the
@@ -221,8 +224,9 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
     let contractData = try Data(contentsOf: contractURL)
     guard sha256Hex(contractData) == config.contractSHA256 else { throw LoadFailure.contractMismatch }
     try verifyIdentity(
-      manifest: manifest, verification: try readJSONObject(verificationURL), config: config,
+      manifest: manifest, verification: verificationReceipt ?? [:], config: config,
       mlpackage: mlpackage, tokenizerFolder: tokenizerFolder)
+    verificationReceipt = nil
     let contract: TokenizerContract
     do {
       contract = try JSONDecoder().decode(TokenizerContract.self, from: contractData)
@@ -246,12 +250,17 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
     // metaspace. Decided from the tokenizer's own file, then PROVED against
     // its vocabulary before the judge is published: the first id must be the
     // metaspace form, or the load fails rather than judging on wrong inputs.
-    let prependSpace = try metaspacePrependsAlways(tokenizerFolder: tokenizerFolder)
-    let encode: @Sendable (String) -> [Int] = { text in
-      tokenizer.encode(text: prependSpace ? " " + text : text, addSpecialTokens: false)
+    let encode: @Sendable (String) -> [Int]
+    do {
+      // One app-side parse of tokenizer.json, scoped so the dictionary is
+      // released before model loading is awaited.
+      let tokenizerJSON = try readJSONObject(tokenizerFolder.appendingPathComponent("tokenizer.json"))
+      let prepends = metaspacePrependsAlways(tokenizerJSON: tokenizerJSON)
+      encode = { text in
+        tokenizer.encode(text: prepends ? " " + text : text, addSpecialTokens: false)
+      }
+      try verifyLeadingMetaspace(tokenizerJSON: tokenizerJSON, contract: contract, encode: encode)
     }
-    try verifyLeadingMetaspace(
-      tokenizerFolder: tokenizerFolder, contract: contract, encode: encode)
     let adapter = PairEncodingAdapter(contract: contract, encode: encode)
     do {
       try adapter.validate()
@@ -571,8 +580,7 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
   /// Whether `tokenizer.json` declares a Metaspace pre-tokenizer that always
   /// prepends the metaspace, the shape whose leading token the vendored
   /// stack drops.
-  package static func metaspacePrependsAlways(tokenizerFolder: URL) throws -> Bool {
-    let json = try readJSONObject(tokenizerFolder.appendingPathComponent("tokenizer.json"))
+  package static func metaspacePrependsAlways(tokenizerJSON json: [String: Any]) -> Bool {
     guard let pre = json["pre_tokenizer"] as? [String: Any] else { return false }
     return pre["type"] as? String == "Metaspace" && pre["prepend_scheme"] as? String == "always"
   }
@@ -580,9 +588,8 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
   /// The first id of the contract's input prefix must be the vocabulary's
   /// metaspace-prefixed form of its first word (`▁Edit`, not `Edit`).
   package static func verifyLeadingMetaspace(
-    tokenizerFolder: URL, contract: TokenizerContract, encode: (String) -> [Int]
+    tokenizerJSON json: [String: Any], contract: TokenizerContract, encode: (String) -> [Int]
   ) throws {
-    let json = try readJSONObject(tokenizerFolder.appendingPathComponent("tokenizer.json"))
     guard let model = json["model"] as? [String: Any], let vocab = model["vocab"] as? [String: Any] else {
       throw LoadFailure.tokenizerLoadFailed
     }
