@@ -110,8 +110,8 @@ final class MenuBarIconAnimator {
   private var meetingPhase: Double = 0
 
   // #5172: timed `.processing` (120 slots of 3°) and `.meeting` (40 slots) frames reuse the
-  // legacy custom-draw image built on the slot's first timed tick. AppKit renders that image for
-  // each destination, so pixels match a fresh legacy image on every color space and scale.
+  // legacy custom-draw image built on the slot's first timed tick; tests show it draws the same
+  // bytes as a fresh legacy image in sRGB and Display P3 bitmap contexts at 1x and 2x.
   // Entry, reset and Reduce Motion images are always built fresh.
   private static let meetingFrameCount = 40
   /// Last meeting tick whose slot image is certified to draw like the legacy accumulated phase

@@ -1651,55 +1651,54 @@ struct MenuBarControllerTests {
       isScreenLockedProvider: { false }, timerScheduler: scheduler.schedule)
     animator.configure(button: button)
     animator.transition(to: .processing)
-    let wheel = try #require(scheduler.activeHandle)
-    #expect(wheel.interval == 1.0 / 15.0 && wheel.tolerance == 0)
+    var timer = try #require(scheduler.activeHandle)
+    #expect(timer.interval == 1.0 / 15.0 && timer.tolerance == 0)
     var cycle: [NSImage] = []
-    for slot in 1...120 {
-      wheel.fire()
-      let legacy = MenuBarIconAnimator.renderProcessingWheel(angle: Double(slot % 120) * 3)
-      cycle.append(try expectLegacyPixels(button.image, legacy))
+    for tick in 1...240 {
+      timer.fire()
+      let legacy = MenuBarIconAnimator.renderProcessingWheel(angle: Double(tick % 120) * 3)
+      cycle.append(try expectLegacyPixels(try #require(button.image), legacy))
     }
-    wheel.fire()
-    #expect(button.image === cycle[0], "the warm cycle reuses the cached image")
+    var misses = zip(cycle.prefix(120), cycle.suffix(120)).filter { $0 !== $1 }.count
     animator.transition(to: .meeting)
     #expect(scheduler.activeHandle == nil, "Reduce Motion shows a still with zero callbacks")
     reduceMotion = false
-    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-    let wave = try #require(scheduler.activeHandle)
-    #expect(wave.interval == 1.0 / 20.0 && wave.tolerance == 0)
-    var phase = 0.0
-    var waves: [NSImage] = []
-    for tick in 1...216_001 {
-      wave.fire()
-      phase += 1.0 / 40.0
-      if phase >= 1.0 { phase -= 1.0 }
-      guard tick <= 40 || tick >= 216_000 else { continue }
-      let legacy = MenuBarIconAnimator.meetingWaveFrame(phase: phase, reduceMotion: false)
-      waves.append(try expectLegacyPixels(button.image, legacy))
+    let wave = { MenuBarIconAnimator.meetingWaveFrame(phase: $0, reduceMotion: false) }
+    for pass in 0..<2 {
+      workspace.post(.init(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification))
+      _ = try expectLegacyPixels(try #require(button.image), wave(0))
+      timer.handler()
+      timer = try #require(scheduler.activeHandle)
+      #expect(timer.interval == 1.0 / 20.0 && timer.tolerance == 0 && !timer.invalidated)
+      var phase = 0.0
+      for tick in 1...216_001 {
+        timer.fire()
+        phase += 1.0 / 40.0
+        if phase >= 1.0 { phase -= 1.0 }
+        if pass == 0 && tick <= 40 {
+          cycle.append(try expectLegacyPixels(try #require(button.image), wave(phase)))
+        }
+        misses += tick > 216_000 || button.image === cycle[240 + (tick - 1) % 40] ? 0 : 1
+      }
+      let fallback = try expectLegacyPixels(try #require(button.image), wave(phase))
+      #expect(!cycle.contains { $0 === fallback }, "tick 216,001 is fresh at a fresh phase")
     }
-    #expect(waves[40] === waves[39] && !waves.dropLast().contains { $0 === waves[41] })
-    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-    let entry = MenuBarIconAnimator.meetingWaveFrame(phase: 0, reduceMotion: false)
-    _ = try expectLegacyPixels(button.image, entry)
-    wave.handler()
-    try #require(scheduler.activeHandle).fire()
-    #expect(button.image === waves[0], "a stale callback is ignored; the reset restarts at tick 1")
+    #expect(misses == 0, "every warm wheel tick and certified meeting tick reuses its slot")
     autoreleasepool { animator.configure(button: NSStatusBarButton()) }
     animator.transition(to: .processing)
     try #require(scheduler.activeHandle).fire()
     #expect(scheduler.activeHandle == nil, "a callback whose button is gone stops its own timer")
   }
 
-  private func expectLegacyPixels(_ image: NSImage?, _ legacy: NSImage) throws -> NSImage {
-    let image = try #require(image)
-    for space in [CGColorSpace.sRGB, CGColorSpace.displayP3].compactMap(CGColorSpace.init) {
+  private func expectLegacyPixels(_ image: NSImage, _ legacy: NSImage) throws -> NSImage {
+    for name in [CGColorSpace.sRGB, CGColorSpace.displayP3] {
+      let space = try #require(CGColorSpace(name: name))
       for side in [22, 44] {
         let bytes = try [legacy, image].map { drawn in
           let ctx = try #require(
             CGContext(
               data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
-              space: space,
-              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+              space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
           ctx.scaleBy(x: CGFloat(side) / 22, y: CGFloat(side) / 22)
           NSGraphicsContext.saveGraphicsState()
           NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
@@ -1707,7 +1706,7 @@ struct MenuBarControllerTests {
           NSGraphicsContext.restoreGraphicsState()
           return Array(UnsafeRawBufferPointer(start: ctx.data, count: side * side * 4))
         }
-        #expect(bytes[0].contains { $0 != 0 } && bytes[0] == bytes[1], "\(side) px \(space)")
+        #expect(bytes[0].contains { $0 != 0 } && bytes[0] == bytes[1], "\(side) px \(name)")
       }
     }
     return image
