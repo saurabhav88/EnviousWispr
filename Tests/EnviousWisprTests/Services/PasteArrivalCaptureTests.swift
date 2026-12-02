@@ -1566,6 +1566,40 @@ struct PasteArrivalCaptureTests {
     #expect(try await settledVerdict(session) == .absent)
   }
 
+  @Test("A non-text-area field in an allowlisted app never reads markers")
+  func witnessNonTextAreaRoleIsInert() async throws {
+    ax.role = kAXTextFieldRole as String
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("")]
+    let lines = Lines()
+    let session = try prepare(
+      bundle: Self.antigravity, patience: PasteRevealPatience(), landingCheckExpected: true,
+      log: { lines.list.append($0) })
+    #expect(ax.markerStringCalls == 0)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(ax.markerStringCalls == 0)
+    #expect(try await settledVerdict(session) == .absent)
+    #expect(try witnessRow(lines).contains("marker=unavailable stop=no_baseline"))
+  }
+
+  @Test("A transient field loss without an AX notification discards an earlier positive")
+  func witnessSilentFieldLossDiscards() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    // Primary loses focus briefly without an AX notification, then returns before the deadline.
+    ax.focused[pid] = .noFocus
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    ax.focused[pid] = .element(field)
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .absent)
+    #expect(try witnessRow(lines).contains("marker=discarded stop=comparison_lost"))
+  }
+
   @Test("An identical occurrence already in the box is not a new one")
   func witnessPreexistingOccurrenceIsNotAHit() async throws {
     let session = try witness(markerBaseline: "Sarah ")

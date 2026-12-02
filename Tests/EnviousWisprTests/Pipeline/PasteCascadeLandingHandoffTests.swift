@@ -83,6 +83,9 @@ struct PasteCascadeLandingHandoffTests {
       pid: pid, bundleID: "com.apple.TextEdit", payload: "Sarah ", ax: ax, scheduler: scheduler)
     #expect(exec.landingCheck(for: tier1, request: request()) == nil)
     #expect(exec.landingCheck(for: try capture(bundle: nil), request: request()) == nil)
+    #expect(
+      exec.landingCheck(for: try capture(bundle: "com.microsoft.VSCode"), request: request())
+        == nil)
   }
 
   @Test(
@@ -360,11 +363,13 @@ struct PasteCascadeLandingHandoffTests {
 @Suite("Paste cascade and factory landing wiring (#3106 PR B)", .tags(.driftGuard))
 struct PasteCascadeLandingWiringTests {
 
-  /// Every call named `name` in `source`, with its argument labels.
-  private static func calls(named name: String, in source: String) -> [[String]] {
+  /// Every call named `name` in `source`, with its `(label, expression)` pairs.
+  private static func callsWithExpressions(named name: String, in source: String) -> [[(
+    label: String, expr: String
+  )]] {
     final class Finder: SyntaxVisitor {
       let name: String
-      var found: [[String]] = []
+      var found: [[(label: String, expr: String)]] = []
       init(name: String) {
         self.name = name
         super.init(viewMode: .sourceAccurate)
@@ -372,7 +377,8 @@ struct PasteCascadeLandingWiringTests {
       override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         let callee = node.calledExpression.trimmedDescription
         if callee == name || callee.hasSuffix(".\(name)") {
-          found.append(node.arguments.map { $0.label?.text ?? "_" })
+          found.append(
+            node.arguments.map { ($0.label?.text ?? "_", $0.expression.trimmedDescription) })
         }
         return .visitChildren
       }
@@ -380,6 +386,11 @@ struct PasteCascadeLandingWiringTests {
     let finder = Finder(name: name)
     finder.walk(CachedSwiftParser.parse(source: source))
     return finder.found
+  }
+
+  /// Every call named `name` in `source`, with its argument labels.
+  private static func calls(named name: String, in source: String) -> [[String]] {
+    callsWithExpressions(named: name, in: source).map { $0.map(\.label) }
   }
 
   private static func source(_ path: String) throws -> String {
@@ -459,12 +470,21 @@ struct PasteCascadeLandingWiringTests {
   @Test("All three restore-ON key-paste cleanups and the restore-OFF one carry a landing check")
   func cascadeCleanupsCarryTheCheck() throws {
     let text = try Self.source("Sources/EnviousWisprPipeline/PasteCascadeExecutor.swift")
-    let restores = Self.calls(named: "ClipboardCleanup.scheduleRestore", in: text)
+    let restores = Self.callsWithExpressions(named: "ClipboardCleanup.scheduleRestore", in: text)
     #expect(restores.count == 3)
-    #expect(restores.allSatisfy { $0.contains("landing") }, "\(restores)")
-    let rewrites = Self.calls(named: "ClipboardCleanup.scheduleLegacyRewrite", in: text)
+    #expect(
+      restores.allSatisfy { args in
+        args.contains {
+          $0.label == "landing" && $0.expr.contains("landingCheck(for: arrivalCapture, request: request)")
+        }
+      }, "\(restores)")
+    let rewrites = Self.callsWithExpressions(
+      named: "ClipboardCleanup.scheduleLegacyRewrite", in: text)
     // One checked (restore off, committed key paste), one unchanged (every other case).
-    #expect(rewrites.filter { $0.contains("landing") }.count == 1, "\(rewrites)")
+    #expect(
+      rewrites.filter { args in args.contains { $0.label == "landing" && $0.expr == "landing" } }
+        .count == 1, "\(rewrites)")
+    #expect(text.contains("let landing = landingCheck(for: committedArrivalCapture, request: request)"))
     #expect(rewrites.count == 2)
   }
 

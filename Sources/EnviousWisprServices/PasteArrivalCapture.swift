@@ -549,6 +549,8 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     {
       session.markerWitness = PasteMarkerWitness(
         context: context, baseline: baseline, active: patience.markerWitnesses,
+        // `!finished.exhausted` is redundant with `PasteMarkerWitness.readCount` refusing `limitMs <= 0`
+        // (`remainingPreparationMs <= 0` whenever `finished.exhausted` is true).
         registrationComplete: session.registrationComplete && !finished.exhausted,
         remainingPreparationMs: PasteLandingPrepareBudget.defaultMs - finished.elapsedMs,
         ax: ax, scheduler: scheduler)
