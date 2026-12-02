@@ -33,6 +33,12 @@ package final class LiveOverlayPanelDriver: NSObject, OverlayPanelDriving, NSWin
       backing: .buffered,
       defer: false)
     super.init()
+    // A panel with the default `canHide = true` makes AppKit unhide the whole
+    // app when it is ordered front, so a Cmd+H'd app brought its main window
+    // back at the start of every dictation (#5197). `false` lets the pill (and
+    // the call prompt, which uses this driver too) show on its own while the
+    // rest of the app stays hidden.
+    panel.canHide = false
     panel.delegate = self
   }
 
