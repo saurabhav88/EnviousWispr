@@ -603,6 +603,33 @@ struct TranscriptCoordinatorTests {
       let earlier = memory.admitRefresh()
       var tail: SerialCommandDrain.Receipt<LearnMemoryMutation<LearnUserNoResult>>?
       var waiter: Task<Bool?, Never>?
+      func drain(
+        _ waiterToJoin: Task<Bool?, Never>?,
+        _ tailToJoin: SerialCommandDrain.Receipt<LearnMemoryMutation<LearnUserNoResult>>?
+      ) async -> Bool {
+        first.open()
+        second.open()
+        do {
+          if let waiterToJoin {
+            _ = try await BoundedWait.result(
+              of: waiterToJoin, onExpiry: { first.open(); second.open() }
+            ).get()
+          }
+          _ = try await BoundedWait.result(
+            of: Task { @MainActor in _ = await earlier.result() },
+            onExpiry: { first.open(); second.open() }
+          ).get()
+          if let tailToJoin {
+            _ = try await BoundedWait.result(
+              of: Task { @MainActor in _ = await tailToJoin.result() },
+              onExpiry: { first.open(); second.open() }
+            ).get()
+          }
+          return true
+        } catch {
+          return false
+        }
+      }
       do {
         try await BoundedWait.until(first.reached)
         tail = memory.admitUndo(CorrectionPairKey.make(original: "a", corrected: "B"))  // the accepted tail
@@ -616,19 +643,19 @@ struct TranscriptCoordinatorTests {
         #expect(rig.ask(coordinator, memory: memory) == false)
         rig.offset.seconds = 2  // exact deadline boundary; its timer has not run
         first.open()  // the earlier answer arrives; the tail is still held
-        #expect(await parkedWaiter.value == nil, "an answer after the deadline is a release, whatever it waited on")
+        let waited = try await BoundedWait.result(
+          of: parkedWaiter, onExpiry: { first.open(); second.open() }
+        ).get()
+        #expect(waited == nil, "an answer after the deadline is a release, whatever it waited on")
         #expect(rig.expired == 0, "the timer and the tail have not run")
-        second.open()
-        if let tail { _ = await tail.result() }
-        Self.cleanup(dir)
+        if await drain(nil, tail) {
+          Self.cleanup(dir)
+        }
       } catch {
         memory.onWaiterParkedForTesting = nil
-        first.open()
-        second.open()
-        if let waiter { _ = await waiter.value }
-        _ = await earlier.result()
-        if let tail { _ = await tail.result() }
-        Self.cleanup(dir)
+        if await drain(waiter, tail) {
+          Self.cleanup(dir)
+        }
         throw error
       }
     }

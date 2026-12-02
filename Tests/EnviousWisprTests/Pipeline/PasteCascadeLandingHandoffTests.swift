@@ -363,13 +363,13 @@ struct PasteCascadeLandingHandoffTests {
 @Suite("Paste cascade and factory landing wiring (#3106 PR B)", .tags(.driftGuard))
 struct PasteCascadeLandingWiringTests {
 
-  /// Every call named `name` in `source`, with its `(label, expression)` pairs.
-  private static func callsWithExpressions(named name: String, in source: String) -> [[(
-    label: String, expr: String
-  )]] {
+  /// Every call named `name` in `source`, with its syntax node and `(label, expression)` syntax pairs.
+  private static func callsWithSyntax(named name: String, in source: String) -> [(
+    node: FunctionCallExprSyntax, args: [(label: String, expr: ExprSyntax)]
+  )] {
     final class Finder: SyntaxVisitor {
       let name: String
-      var found: [[(label: String, expr: String)]] = []
+      var found: [(node: FunctionCallExprSyntax, args: [(label: String, expr: ExprSyntax)])] = []
       init(name: String) {
         self.name = name
         super.init(viewMode: .sourceAccurate)
@@ -377,8 +377,7 @@ struct PasteCascadeLandingWiringTests {
       override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         let callee = node.calledExpression.trimmedDescription
         if callee == name || callee.hasSuffix(".\(name)") {
-          found.append(
-            node.arguments.map { ($0.label?.text ?? "_", $0.expression.trimmedDescription) })
+          found.append((node, node.arguments.map { ($0.label?.text ?? "_", $0.expression) }))
         }
         return .visitChildren
       }
@@ -390,7 +389,34 @@ struct PasteCascadeLandingWiringTests {
 
   /// Every call named `name` in `source`, with its argument labels.
   private static func calls(named name: String, in source: String) -> [[String]] {
-    callsWithExpressions(named: name, in: source).map { $0.map(\.label) }
+    callsWithSyntax(named: name, in: source).map { $0.args.map(\.label) }
+  }
+
+  /// Whether `body` declares any binding named `name` (to rule out shadowing an enclosing `if let`).
+  private static func bodyBindsIdentifier(_ name: String, in body: CodeBlockSyntax) -> Bool {
+    final class BindingFinder: SyntaxVisitor {
+      let name: String
+      var found = false
+      init(name: String) {
+        self.name = name
+        super.init(viewMode: .sourceAccurate)
+      }
+      override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+        if node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name {
+          found = true
+        }
+        return .visitChildren
+      }
+      override func visit(_ node: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
+        if node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name {
+          found = true
+        }
+        return .visitChildren
+      }
+    }
+    let finder = BindingFinder(name: name)
+    finder.walk(body)
+    return finder.found
   }
 
   private static func source(_ path: String) throws -> String {
@@ -470,23 +496,50 @@ struct PasteCascadeLandingWiringTests {
   @Test("All three restore-ON key-paste cleanups and the restore-OFF one carry a landing check")
   func cascadeCleanupsCarryTheCheck() throws {
     let text = try Self.source("Sources/EnviousWisprPipeline/PasteCascadeExecutor.swift")
-    let restores = Self.callsWithExpressions(named: "ClipboardCleanup.scheduleRestore", in: text)
+    let restores = Self.callsWithSyntax(named: "ClipboardCleanup.scheduleRestore", in: text)
     #expect(restores.count == 3)
+    let restoreLandings = restores.compactMap { call in
+      call.args.first { $0.label == "landing" }?.expr
+    }
+    #expect(restoreLandings.count == 3, "\(restores)")
+    let sequenceExprs = restoreLandings.compactMap { $0.as(SequenceExprSyntax.self) }
+    let directs = restoreLandings.filter { !$0.is(SequenceExprSyntax.self) }
+    #expect(directs.count == 2)
     #expect(
-      restores.allSatisfy { args in
-        args.contains {
-          $0.label == "landing" && $0.expr.contains("landingCheck(for: arrivalCapture, request: request)")
-        }
-      }, "\(restores)")
-    let rewrites = Self.callsWithExpressions(
-      named: "ClipboardCleanup.scheduleLegacyRewrite", in: text)
+      directs.allSatisfy {
+        $0.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)"
+      }, "\(directs)")
+    let appleScriptExpr = try #require(sequenceExprs.first)
+    #expect(sequenceExprs.count == 1)
+    let elements = Array(appleScriptExpr.elements)
+    #expect(elements.count == 5, "\(appleScriptExpr.trimmedDescription)")
+    #expect(elements.prefix(3).map(\.trimmedDescription) == ["tier", "==", ".appleScript"])
+    let ternary = try #require(elements[3].as(UnresolvedTernaryExprSyntax.self))
+    #expect(
+      ternary.thenExpression.trimmedDescription
+        == "landingCheck(for: arrivalCapture, request: request)")
+    #expect(elements[4].is(NilLiteralExprSyntax.self))
+
+    let rewrites = Self.callsWithSyntax(named: "ClipboardCleanup.scheduleLegacyRewrite", in: text)
     // One checked (restore off, committed key paste), one unchanged (every other case).
+    let checkedRewrites = rewrites.filter { $0.args.contains { $0.label == "landing" } }
+    #expect(checkedRewrites.count == 1, "\(rewrites)")
+    let checkedRewrite = try #require(checkedRewrites.first)
+    #expect(checkedRewrite.args.first { $0.label == "landing" }?.expr.trimmedDescription == "landing")
+    let codeBlock = try #require(checkedRewrite.node.parent?.parent?.parent?.as(CodeBlockSyntax.self))
+    let enclosingIf = try #require(codeBlock.parent?.as(IfExprSyntax.self))
+    #expect(enclosingIf.body.id == codeBlock.id)
     #expect(
-      rewrites.filter { args in args.contains { $0.label == "landing" } }.count == 1, "\(rewrites)")
-    #expect(
-      rewrites.filter { args in args.contains { $0.label == "landing" && $0.expr == "landing" } }
-        .count == 1, "\(rewrites)")
-    #expect(text.contains("let landing = landingCheck(for: committedArrivalCapture, request: request)"))
+      enclosingIf.conditions.contains { element in
+        guard let binding = element.condition.as(OptionalBindingConditionSyntax.self) else {
+          return false
+        }
+        return binding.bindingSpecifier.tokenKind == .keyword(.let)
+          && binding.pattern.trimmedDescription == "landing"
+          && binding.initializer?.value.trimmedDescription
+            == "landingCheck(for: committedArrivalCapture, request: request)"
+      })
+    #expect(!Self.bodyBindsIdentifier("landing", in: enclosingIf.body))
     #expect(rewrites.count == 2)
   }
 

@@ -1013,6 +1013,7 @@ import os
         telemetryState: telemetryState)
 
       let storing = Task { try await wiring.store("hello world", oldID, .ordinary) }
+      defer { release.finish() }
       try await BoundedWait.until(saving)
       if rotateTakeID { telemetryState.takeID = "TAKE-B" }
       if !rotateTakeID {
@@ -1025,7 +1026,7 @@ import os
       outcome.permanentSaveRowID = nil
       telemetryState.historySaveFailed = false
       release.finish()
-      try await storing.value
+      try await BoundedWait.result(of: storing, onExpiry: { release.finish() }).get()
 
       #expect(
         outcome.historySaved == shouldThrow,
