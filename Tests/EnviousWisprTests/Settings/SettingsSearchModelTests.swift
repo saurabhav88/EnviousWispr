@@ -813,22 +813,22 @@ struct SettingsSearchModelTests {
     let returns = ReturnLog()
     let releases = ReturnLog()
     let model = await Self.meaningModel(worker, clock: clock, returns: returns)
-    model.meaningSourceReleaseReturned = { releases.values.append($0) }
+    model.meaningSourceReleaseReturned = { [unowned model] in releases.values.append($0 && model.query == "alpha theme" && model.meaningPass == .completed) }
     let holds = ReturnLog()
     let gate = AsyncGate()
     let replacementGate = AsyncGate()
     model.beforeMeaningCompletionForTesting = {
       holds.values.append(true)
       #expect(await (holds.values.count == 1 ? gate : replacementGate).waitBounded())
+      if holds.values.count == 2 {
+        #expect(await worker.placeVectors != nil, "the superseded pass, or this one before acceptance, released the rows")
+      }
     }
     #expect(await Self.typeWithPassRunning(model, "alpha", clock: clock))
     #expect(await Self.waitUntil { holds.values.count == 1 }, "the first pass never built its view")
     model.setQuery("alpha theme")
-    #expect(await Self.waitUntil { holds.values.count == 2 }, "the replacement never built its view")
-    #expect(await worker.placeVectors != nil, "rows released before any pass was accepted")
     await gate.open()
     #expect(await Self.waitUntil { returns.values == [false] }, "\(returns.values)")
-    #expect(await worker.placeVectors != nil, "the superseded pass released the rows")
     await replacementGate.open()
     #expect(await Self.waitUntil { releases.values == [true] }, "\(releases.values)")
     #expect(await worker.placeVectors == nil, "the worker kept its rows after the handoff")
