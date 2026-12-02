@@ -1,8 +1,8 @@
+import EnviousWisprAppKitTestSupport
 import Foundation
 import Testing
 
 @testable import EnviousWisprAppKit
-import EnviousWisprAppKitTestSupport
 
 /// #3482 chunk 3: how a typed search's vector is scored against the place vectors. **When this
 /// fails, the meaning pass ranks the wrong settings, or scores places in a language the user did
@@ -164,6 +164,204 @@ struct SettingsSearchPlaceVectorsTests {
     let short = try build(binBytes: 8)
     #expect(throws: SettingsSearchPlaceVectors.LoadError.self) {
       try SettingsSearchPlaceVectors.load(assets: short.assets, manifest: short.manifest)
+    }
+  }
+
+  // MARK: - Score-bit and fused-order golden (#5171)
+
+  /// One golden row: a shipped fixture query vector scored against one active-language snapshot.
+  struct Golden {
+    let query: String
+    let snapshot: String
+    /// FNV-1a 64 over every similarity's bit pattern, in catalog order.
+    let scoreBits: UInt64
+    /// The fused order with no word results (the meaning pass alone decides).
+    let meaningOnly: [String]
+    /// The fused order with the tie word hits below.
+    let withWords: [String]
+  }
+
+  /// The snapshots scored: English only (so every non-English fixture query is in an inactive
+  /// language), a German app with English and German words active, and English names with no
+  /// word language active (21 places have no English name row there and all score -1).
+  static let goldenSnapshots: [(name: String, app: String, languages: [String])] = [
+    ("en", "en", ["en"]), ("de+en", "de", ["en", "de"]), ("en-names", "en", []),
+  ]
+
+  /// Word results with equal coverage and score, so their fused order is decided by the meaning
+  /// similarity and, where that is equal too, by the word matcher's order. The two start-word
+  /// places have no English name row, so in "en-names" both score -1: a tie the word order
+  /// settles (French before German, against the catalog's order).
+  static let goldenWordHits = [
+    SettingsSearchWordHit(entryID: "theme", coverage: 1, score: 10),
+    SettingsSearchWordHit(entryID: "showInDock", coverage: 1, score: 10),
+    SettingsSearchWordHit(entryID: "startWordLanguage.fr", coverage: 1, score: 10),
+    SettingsSearchWordHit(entryID: "startWordLanguage.de", coverage: 1, score: 10),
+  ]
+
+  static func fnv1a(_ values: [Double]) -> UInt64 {
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for value in values {
+      var bits = value.bitPattern
+      for _ in 0..<8 {
+        hash ^= bits & 0xff
+        hash = hash &* 0x0000_0100_0000_01b3
+        bits >>= 8
+      }
+    }
+    return hash
+  }
+
+  /// Captured on the unmodified base (99a36e201) before #5171 changed the worker's source
+  /// lifetime. Never edit these literals to make a change pass: a difference is a regression in
+  /// the projection, its normalization, its matrix order or the scoring call.
+  static let golden: [Golden] = [
+    .init(query: "restore clipboard", snapshot: "en", scoreBits: 0x78cbded9b0aa83a,
+      meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de", "restoreClipboard", "quickAddClipboardFallback"]),
+    .init(query: "pill position", snapshot: "en", scoreBits: 0x93960e96f1a48f15,
+      meaningOnly: ["pillPosition"], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de", "pillPosition"]),
+    .init(query: "unload model", snapshot: "en", scoreBits: 0xa61f5ff5ccb720c8,
+      meaningOnly: ["unloadModel", "unloadPolishModel"], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de", "unloadModel", "unloadPolishModel"]),
+    .init(query: "pause duration", snapshot: "en", scoreBits: 0x8306879ef205af13,
+      meaningOnly: ["pauseDuration", "mediaDuringDictation.pause", "localModel.resume"], withWords: ["showInDock", "theme", "startWordLanguage.de", "startWordLanguage.fr", "pauseDuration", "mediaDuringDictation.pause", "localModel.resume"]),
+    .init(query: "Zwischenablage wiederherstellen", snapshot: "en", scoreBits: 0x76d28d92c67c4173,
+      meaningOnly: [], withWords: ["showInDock", "startWordLanguage.de", "theme", "startWordLanguage.fr"]),
+    .init(query: "Position auf dem Bildschirm", snapshot: "en", scoreBits: 0xbb9800ad32289fa5,
+      meaningOnly: [], withWords: ["theme", "startWordLanguage.de", "showInDock", "startWordLanguage.fr"]),
+    .init(query: "Modell entladen", snapshot: "en", scoreBits: 0x2f196c7d53f68834,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.de", "startWordLanguage.fr"]),
+    .init(query: "Pausendauer", snapshot: "en", scoreBits: 0x429a1e083260cdff,
+      meaningOnly: ["mediaDuringDictation.pause"], withWords: ["startWordLanguage.de", "theme", "showInDock", "startWordLanguage.fr", "mediaDuringDictation.pause"]),
+    .init(query: "presse-papiers", snapshot: "en", scoreBits: 0xb1f5083e399df0af,
+      meaningOnly: [], withWords: ["theme", "startWordLanguage.de", "showInDock", "startWordLanguage.fr"]),
+    .init(query: "portapapeles", snapshot: "en", scoreBits: 0xafc91abe37f7b3d5,
+      meaningOnly: [], withWords: ["theme", "showInDock", "startWordLanguage.de", "startWordLanguage.fr"]),
+    .init(query: "ショートカットキー", snapshot: "en", scoreBits: 0x24a1fd372f2e929f,
+      meaningOnly: [], withWords: ["theme", "startWordLanguage.fr", "showInDock", "startWordLanguage.de"]),
+    .init(query: "不说话了就自动停止录音", snapshot: "en", scoreBits: 0x19f0c505aa520e2b,
+      meaningOnly: [], withWords: ["startWordLanguage.de", "showInDock", "startWordLanguage.fr", "theme"]),
+    .init(query: "الميكروفون", snapshot: "en", scoreBits: 0x8e9adc0dead94f7b,
+      meaningOnly: ["dictation.tab.microphone"], withWords: ["theme", "startWordLanguage.fr", "showInDock", "startWordLanguage.de", "dictation.tab.microphone"]),
+    .init(query: "микрофон", snapshot: "en", scoreBits: 0x60b92565dcfca999,
+      meaningOnly: ["dictation.tab.microphone"], withWords: ["theme", "startWordLanguage.de", "startWordLanguage.fr", "showInDock", "dictation.tab.microphone"]),
+    .init(query: "माइक्रोफ़ोन", snapshot: "en", scoreBits: 0x622d63fc50f4b46c,
+      meaningOnly: [], withWords: ["theme", "startWordLanguage.fr", "showInDock", "startWordLanguage.de"]),
+    .init(query: "말 안 하면 녹음 자동으로 멈추기", snapshot: "en", scoreBits: 0xe82d0cbdfc51eb73,
+      meaningOnly: [], withWords: ["startWordLanguage.fr", "startWordLanguage.de", "showInDock", "theme"]),
+    .init(query: "mikrofon", snapshot: "en", scoreBits: 0xd87135201633e7c2,
+      meaningOnly: ["dictation.tab.microphone"], withWords: ["theme", "startWordLanguage.de", "showInDock", "startWordLanguage.fr", "dictation.tab.microphone"]),
+    .init(query: "restore clipboard", snapshot: "de+en", scoreBits: 0x666f91880b388bfd,
+      meaningOnly: ["restoreClipboard"], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de", "restoreClipboard"]),
+    .init(query: "pill position", snapshot: "de+en", scoreBits: 0xac2c0ebec09fecef,
+      meaningOnly: [], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "unload model", snapshot: "de+en", scoreBits: 0xdee7ebb8d4929d86,
+      meaningOnly: [], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "pause duration", snapshot: "de+en", scoreBits: 0x3e76ec38117006ce,
+      meaningOnly: ["localModel.resume"], withWords: ["theme", "showInDock", "startWordLanguage.de", "startWordLanguage.fr", "localModel.resume"]),
+    .init(query: "Zwischenablage wiederherstellen", snapshot: "de+en", scoreBits: 0x2570bd20342e4e7f,
+      meaningOnly: ["restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste", "quickAddClipboardFallback"], withWords: ["showInDock", "theme", "startWordLanguage.de", "startWordLanguage.fr", "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste", "quickAddClipboardFallback"]),
+    .init(query: "Position auf dem Bildschirm", snapshot: "de+en", scoreBits: 0xe479b84ecd4c7b9a,
+      meaningOnly: ["pillPosition", "pillPosition.bottom", "pillPosition.top"], withWords: ["theme", "showInDock", "startWordLanguage.de", "startWordLanguage.fr", "pillPosition", "pillPosition.bottom", "pillPosition.top"]),
+    .init(query: "Modell entladen", snapshot: "de+en", scoreBits: 0x80850fecd49fc432,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "Pausendauer", snapshot: "de+en", scoreBits: 0xe5c666a6f76e76e6,
+      meaningOnly: ["pauseDuration"], withWords: ["theme", "showInDock", "startWordLanguage.de", "startWordLanguage.fr", "pauseDuration"]),
+    .init(query: "presse-papiers", snapshot: "de+en", scoreBits: 0x6766878326b87a1d,
+      meaningOnly: ["recordingChime.paperTap"], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de", "recordingChime.paperTap"]),
+    .init(query: "portapapeles", snapshot: "de+en", scoreBits: 0xb0b3d0b09c22e115,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "ショートカットキー", snapshot: "de+en", scoreBits: 0x94eacdd4f96d74d8,
+      meaningOnly: [], withWords: ["theme", "startWordLanguage.de", "startWordLanguage.fr", "showInDock"]),
+    .init(query: "不说话了就自动停止录音", snapshot: "de+en", scoreBits: 0x43282af82406419d,
+      meaningOnly: [], withWords: ["startWordLanguage.de", "startWordLanguage.fr", "showInDock", "theme"]),
+    .init(query: "الميكروفون", snapshot: "de+en", scoreBits: 0x915b7dc400edc1b1,
+      meaningOnly: [], withWords: ["theme", "startWordLanguage.fr", "startWordLanguage.de", "showInDock"]),
+    .init(query: "микрофон", snapshot: "de+en", scoreBits: 0x1d5cb9d48cdee934,
+      meaningOnly: ["dictation.tab.microphone", "inputDevice.auto", "inputSocket", "inputDevice"], withWords: ["startWordLanguage.fr", "startWordLanguage.de", "theme", "showInDock", "dictation.tab.microphone", "inputDevice.auto", "inputSocket", "inputDevice"]),
+    .init(query: "माइक्रोफ़ोन", snapshot: "de+en", scoreBits: 0xf19e1f4671c704cf,
+      meaningOnly: [], withWords: ["theme", "startWordLanguage.fr", "showInDock", "startWordLanguage.de"]),
+    .init(query: "말 안 하면 녹음 자동으로 멈추기", snapshot: "de+en", scoreBits: 0x91deb2121c369257,
+      meaningOnly: [], withWords: ["startWordLanguage.fr", "startWordLanguage.de", "showInDock", "theme"]),
+    .init(query: "mikrofon", snapshot: "de+en", scoreBits: 0x37d3019f17edd1bc,
+      meaningOnly: ["dictation.tab.microphone", "inputDevice", "permission.microphone", "inputSocket"], withWords: ["theme", "showInDock", "startWordLanguage.de", "startWordLanguage.fr", "dictation.tab.microphone", "inputDevice", "permission.microphone", "inputSocket"]),
+    .init(query: "restore clipboard", snapshot: "en-names", scoreBits: 0xfc76b7fd132046df,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "pill position", snapshot: "en-names", scoreBits: 0xbb196ecb1884f174,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "unload model", snapshot: "en-names", scoreBits: 0x57aeec7e199c4cc6,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "pause duration", snapshot: "en-names", scoreBits: 0x99f2f1f8eabd4297,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "Zwischenablage wiederherstellen", snapshot: "en-names", scoreBits: 0x128e3a8bdc67f12a,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "Position auf dem Bildschirm", snapshot: "en-names", scoreBits: 0x52eac312c4318e58,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "Modell entladen", snapshot: "en-names", scoreBits: 0xefa5d8f63333adac,
+      meaningOnly: [], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "Pausendauer", snapshot: "en-names", scoreBits: 0x792d879e5f64323,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "presse-papiers", snapshot: "en-names", scoreBits: 0x53d96454a85bb288,
+      meaningOnly: [], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "portapapeles", snapshot: "en-names", scoreBits: 0x5b167ec4fbbe238,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "ショートカットキー", snapshot: "en-names", scoreBits: 0x85a6901de4d95e99,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "不说话了就自动停止录音", snapshot: "en-names", scoreBits: 0xc99cf2fa60d80047,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "الميكروفون", snapshot: "en-names", scoreBits: 0x726a2cf0abfcd1bf,
+      meaningOnly: [], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "микрофон", snapshot: "en-names", scoreBits: 0x7f0afe4f2e01207e,
+      meaningOnly: [], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "माइक्रोफ़ोन", snapshot: "en-names", scoreBits: 0x15be4aa04222643b,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "말 안 하면 녹음 자동으로 멈추기", snapshot: "en-names", scoreBits: 0x752a4d3fb7e528c7,
+      meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+    .init(query: "mikrofon", snapshot: "en-names", scoreBits: 0x97561f23220a8104,
+      meaningOnly: [], withWords: ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"]),
+  ]
+
+  @Test("the shipped place vectors score fixture queries to the same bits and fused order")
+  func scoreBitAndFusedOrderGolden() throws {
+    let assets = SettingsSearchMeaningAssetsTests.assets()
+    let manifest = try assets.loadManifest()
+    try assets.verifyLoadedFiles(manifest)
+    let places = try SettingsSearchPlaceVectors.load(assets: assets, manifest: manifest)
+    let ids = SettingsSearchCatalog.entries.map(\.id)
+    let fixture = try SettingsSearchMeaningEncoderTests.fixture()
+    var actual: [Golden] = []
+    var tiedPairs = 0
+    for snapshot in Self.goldenSnapshots {
+      let view = try #require(
+        places.view(
+          entryIDs: ids, appLanguage: snapshot.app, vocabularyLanguages: snapshot.languages))
+      for item in fixture.queries {
+        let similarities = try #require(view.similarities(query: item.vector))
+        let values = similarities.values
+        let meaningOnly = try #require(
+          SettingsSearchMeaningFusion.rank(wordHits: [], similarities: similarities))
+        let withWords = try #require(
+          SettingsSearchMeaningFusion.rank(
+            wordHits: Self.goldenWordHits, similarities: similarities))
+        // Neighbours in the fused order with equal similarity: a tie the fusion's order settles.
+        let shown = withWords.compactMap { result in ids.firstIndex(of: result.entryID) }
+        tiedPairs += zip(shown, shown.dropFirst()).filter { values[$0] == values[$1] }.count
+        actual.append(
+          Golden(
+            query: item.q, snapshot: snapshot.name, scoreBits: Self.fnv1a(values),
+            meaningOnly: meaningOnly.map(\.entryID), withWords: withWords.map(\.entryID)))
+      }
+    }
+    let dump = actual.map {
+      "    .init(query: \"\($0.query)\", snapshot: \"\($0.snapshot)\", scoreBits: 0x\(String($0.scoreBits, radix: 16)),\n"
+        + "      meaningOnly: \($0.meaningOnly), withWords: \($0.withWords)),"
+    }.joined(separator: "\n")
+    #expect(tiedPairs > 0, "no fused order holds two neighbours with equal similarity")
+    #expect(actual.count == Self.golden.count, "golden rows; actual:\n\(dump)")
+    for (got, want) in zip(actual, Self.golden) {
+      #expect(got.query == want.query && got.snapshot == want.snapshot)
+      #expect(got.scoreBits == want.scoreBits, "\(want.query) [\(want.snapshot)] score bits")
+      #expect(got.meaningOnly == want.meaningOnly, "\(want.query) [\(want.snapshot)] meaning order")
+      #expect(got.withWords == want.withWords, "\(want.query) [\(want.snapshot)] fused order")
     }
   }
 }
