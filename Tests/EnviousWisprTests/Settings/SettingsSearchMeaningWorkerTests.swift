@@ -142,7 +142,6 @@ struct SettingsSearchMeaningWorkerTests {
     #expect(await worker.encode("good", generation: 3) == .skipped(.encodeFailed))
     #expect(log.withLock { $0.isEmpty }, "the encoder was called after it failed")
     #expect(await worker.placeVectors == nil)
-    // A window close loads again; a release meant for the failed load never drops the new rows (#5171).
     await worker.resetTransientFailure()
     _ = await worker.ensureLoaded()
     let newer = try #require(await worker.placeVectorSource).preparation
