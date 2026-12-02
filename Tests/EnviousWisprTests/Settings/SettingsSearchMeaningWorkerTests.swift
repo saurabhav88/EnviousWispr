@@ -129,18 +129,26 @@ struct SettingsSearchMeaningWorkerTests {
   }
 
   @Test("a search the encoder cannot encode turns the pass off for the session")
-  func encodeFailureSkips() async {
+  func encodeFailureSkips() async throws {
     let log = OSAllocatedUnfairLock(initialState: [String]())
     let worker = SettingsSearchMeaningWorker {
       Self.loaded(log, encoder: ScriptedEncoder(log: log, failing: ["bad"]))
     }
     #expect(
       await worker.encode("good", generation: 1) == .vector(generation: 1, values: [1, 0, 0]))
+    let old = try #require(await worker.placeVectorSource).preparation
     #expect(await worker.encode("bad", generation: 2) == .skipped(.encodeFailed))
     log.withLock { $0.removeAll() }
     #expect(await worker.encode("good", generation: 3) == .skipped(.encodeFailed))
     #expect(log.withLock { $0.isEmpty }, "the encoder was called after it failed")
     #expect(await worker.placeVectors == nil)
+    await worker.resetTransientFailure()
+    _ = await worker.ensureLoaded()
+    let newer = try #require(await worker.placeVectorSource).preparation
+    #expect(await worker.releasePlaceVectors(preparation: old) == false)
+    #expect(await worker.placeVectorSource?.preparation == newer)
+    #expect(await worker.releasePlaceVectors(preparation: newer))
+    #expect(await worker.releasePlaceVectors(preparation: newer) == false, "a second release")
   }
 
   @Test("missing or damaged assets skip the pass before any model work")

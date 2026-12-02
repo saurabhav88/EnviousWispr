@@ -112,6 +112,9 @@ final class SettingsSearchModel {
   /// Test seam (#3545 T8): called each time a pass's work returns, with whether it was used. A
   /// pass abandoned at its deadline still reports here when its late work ends.
   @ObservationIgnored var meaningWorkReturned: (@MainActor (_ used: Bool) -> Void)?
+  /// Test seam (#5171): called each time a release of the worker's place-vector rows returns, with
+  /// whether that release dropped them.
+  @ObservationIgnored var meaningSourceReleaseReturned: (@MainActor (_ released: Bool) -> Void)?
   @ObservationIgnored var beforeMeaningCompletionForTesting: (@MainActor () async -> Void)? = nil
   /// Encoding plus scoring time of the last completed meaning pass, for `meaning_elapsed_ms`.
   private(set) var meaningElapsedMilliseconds: Double?
@@ -534,16 +537,21 @@ final class SettingsSearchModel {
           return
         }
         var view = cachedView
-        if view == nil, let places = await worker.placeVectors {
+        // The load whose rows built `view` in this pass; the model releases them once it accepts
+        // the view (#5171). Nil when the view was already cached.
+        var sourcePreparation: Int?
+        if view == nil, let source = await worker.placeVectorSource {
           guard !Task.isCancelled, self?.isCurrent(pass) == true else {
             self?.meaningWorkReturned?(false)
             return
           }
+          let places = source.vectors
           view = await Task.detached {
             places.view(
               entryIDs: SettingsSearchCatalog.entries.map(\.id), appLanguage: appLanguage,
               vocabularyLanguages: languages)
           }.value
+          if view != nil { sourcePreparation = source.preparation }
         }
         guard let view else {
           self?.meaningFinished(nil, skipped: true, pass: pass)
@@ -571,7 +579,7 @@ final class SettingsSearchModel {
         }
         self?.meaningFinished(
           fused.map { Self.results(from: $0, words: wordResults) }, skipped: false, view: view,
-          elapsed: elapsed, pass: pass)
+          sourcePreparation: sourcePreparation, elapsed: elapsed, pass: pass)
       }
     }
   }
@@ -620,7 +628,7 @@ final class SettingsSearchModel {
 
   private func meaningFinished(
     _ fused: [SettingsSearchResult]?, skipped: Bool, view: SettingsSearchPlaceVectors.View? = nil,
-    elapsed: Duration? = nil, pass: Int
+    sourcePreparation: Int? = nil, elapsed: Duration? = nil, pass: Int
   ) {
     let used = isCurrent(pass)
     defer { meaningWorkReturned?(used) }
@@ -629,6 +637,11 @@ final class SettingsSearchModel {
     meaningDeadlineTask = nil
     if skipped { meaningSkipped = true }
     if let view { meaningView = view }
+    // The current pass installed a usable projection built from the worker's rows: the model never
+    // reads them again (the view is kept for the model's life), so the worker may drop them.
+    if !skipped, meaningView != nil, let sourcePreparation {
+      releaseMeaningSource(preparation: sourcePreparation)
+    }
     meaningElapsedMilliseconds = elapsed.map {
       Double($0.components.seconds) * 1_000 + Double($0.components.attoseconds) / 1e15
     }
@@ -639,6 +652,16 @@ final class SettingsSearchModel {
       recordSnapshot()
       // The pass ended without new results: the word results are final, so say how many.
       scheduleAnnouncement(for: generation)
+    }
+  }
+
+  /// Asks the worker to drop the place-vector rows of `preparation` (#5171), on its own task so it
+  /// never runs inside result delivery. The worker ignores a release for rows it no longer holds.
+  private func releaseMeaningSource(preparation: Int) {
+    guard let worker = meaningWorker else { return }
+    Task { [weak self] in
+      let released = await worker.releasePlaceVectors(preparation: preparation)
+      self?.meaningSourceReleaseReturned?(released)
     }
   }
 

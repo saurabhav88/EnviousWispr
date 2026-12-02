@@ -576,21 +576,21 @@ struct SettingsSearchModelTests {
   // MARK: - The meaning pass's deadline and recovery (#3545 T8)
 
   /// Place vectors for every searchable place, so a scripted pass completes: one row each.
-  nonisolated static func catalogPlaces() -> SettingsSearchPlaceVectors {
+  nonisolated static func catalogPlaces(aligned: Set<String>? = nil) -> SettingsSearchPlaceVectors {
     let ids = SettingsSearchCatalog.entries.map(\.id)
     var entries: [String: SettingsSearchPlaceVectors.EntryRows] = [:]
     for (row, id) in ids.enumerated() { entries[id] = .init(main: ["en": row], languages: [:]) }
     return SettingsSearchPlaceVectors(
       dimension: 3, rowCount: ids.count, textsSHA256: "t", entries: entries,
-      rows: ids.flatMap { _ in [1, 0, 0] as [Float16] })
+      rows: ids.flatMap { (aligned?.contains($0) == false ? [0, 1, 0] : [1, 0, 0]) as [Float16] })
   }
 
   nonisolated static func loaded(
     _ encoder: any SettingsSearchQueryEncoding = SettingsSearchMeaningWorkerTests.ScriptedEncoder(
-      log: .init(initialState: []))
+      log: .init(initialState: [])), places: SettingsSearchPlaceVectors = catalogPlaces()
   ) -> SettingsSearchMeaningWorker.Loaded {
     .init(
-      encoder: encoder, placeVectors: catalogPlaces(),
+      encoder: encoder, placeVectors: places,
       selfTest: SettingsSearchMeaningWorkerTests.selfTest)
   }
 
@@ -667,18 +667,8 @@ struct SettingsSearchModelTests {
     let returns = ReturnLog()
     // Two aligned places among orthogonal controls create an actual meaning-only result.
     // Identical vectors for every place would have no outlier and mask the final guard.
-    let ids = SettingsSearchCatalog.entries.map(\.id)
-    var entries: [String: SettingsSearchPlaceVectors.EntryRows] = [:]
-    for (row, id) in ids.enumerated() { entries[id] = .init(main: ["en": row], languages: [:]) }
-    let places = SettingsSearchPlaceVectors(
-      dimension: 3, rowCount: ids.count, textsSHA256: "t", entries: entries,
-      rows: ids.flatMap { id in
-        (["theme", "showInDock"].contains(id) ? [1, 0, 0] : [0, 1, 0]) as [Float16]
-      })
     let worker = SettingsSearchMeaningWorker {
-      .init(
-        encoder: SettingsSearchMeaningWorkerTests.ScriptedEncoder(log: .init(initialState: [])),
-        placeVectors: places, selfTest: SettingsSearchMeaningWorkerTests.selfTest)
+      Self.loaded(places: Self.catalogPlaces(aligned: ["theme", "showInDock"]))
     }
     let model = await Self.meaningModel(worker, clock: clock, returns: returns)
     model.setQuery("alpha")
@@ -814,16 +804,41 @@ struct SettingsSearchModelTests {
       await calls.count()
       if await calls.value == 1 {
         return Self.loaded(
-          SettingsSearchMeaningWorkerTests.ScriptedEncoder(log: .init(initialState: []), failing: ["alpha"]))
+          SettingsSearchMeaningWorkerTests.ScriptedEncoder(log: .init(initialState: []), failing: ["beta"]), places: Self.catalogPlaces(aligned: ["theme", "showInDock"]))
       }
       await reloading.open()
       await secondLoad.wait()
       return Self.loaded()
     }
-    let model = await Self.meaningModel(worker, clock: clock)
+    let returns = ReturnLog()
+    let releases = ReturnLog()
+    let model = await Self.meaningModel(worker, clock: clock, returns: returns)
+    model.meaningSourceReleaseReturned = { [unowned model] in releases.values.append($0 && model.query == "alpha theme" && model.meaningPass == .completed) }
+    let holds = ReturnLog()
+    let gate = AsyncGate()
+    let replacementGate = AsyncGate()
+    model.beforeMeaningCompletionForTesting = {
+      holds.values.append(true)
+      #expect(await (holds.values.count == 1 ? gate : replacementGate).waitBounded())
+      if holds.values.count == 2 {
+        #expect(await worker.placeVectors != nil, "the superseded pass, or this one before acceptance, released the rows")
+      }
+    }
+    #expect(await Self.typeWithPassRunning(model, "alpha", clock: clock))
+    #expect(await Self.waitUntil { holds.values.count == 1 }, "the first pass never built its view")
+    model.setQuery("alpha theme")
+    await gate.open()
+    #expect(await Self.waitUntil { returns.values == [false] }, "\(returns.values)")
+    await replacementGate.open()
+    #expect(await Self.waitUntil { releases.values == [true] }, "\(releases.values)")
+    #expect(await worker.placeVectors == nil, "the worker kept its rows after the handoff")
     model.setQuery("alpha")
+    #expect(await Self.waitUntil { model.meaningPass == .completed && model.results.contains { $0.entryID == "showInDock" && $0.coverage == 0 } }, "\(model.results)")
+    #expect(await calls.value == 1 && releases.values == [true], "\(releases.values)")
+    model.setQuery("beta")
     #expect(await Self.waitUntil { model.meaningModel == .ready && model.meaningPass == .skipped },
             "the encoding failure did not end the pass: \(model.meaningPass)")
+    // In the live app a window close tears down the view, so reopening creates a fresh model and worker; this same-model reload keeps its reloaded rows by design (#5171 recorded limit).
     model.reset(endedBy: .windowClose)
     let deadlines = await clock.registered
     model.setQuery("alpha")
