@@ -461,6 +461,32 @@ struct PasteCascadeLandingWiringTests {
     return nil
   }
 
+  /// Conditions of every enclosing `IfExprSyntax` and earlier `GuardStmtSyntax` up to the
+  /// enclosing `FunctionDeclSyntax`.
+  private static func enclosingGateConditions(above node: Syntax) -> [String] {
+    var result: [String] = []
+    var child = node
+    var current = node.parent
+    while let syntax = current {
+      if syntax.is(FunctionDeclSyntax.self) { break }
+      if let ifExpr = syntax.as(IfExprSyntax.self),
+        ifExpr.body.id == child.id || ifExpr.elseBody?.id == child.id
+      {
+        result.append(contentsOf: ifExpr.conditions.map(\.condition.trimmedDescription))
+      } else if let block = syntax.as(CodeBlockSyntax.self) {
+        let cutoff = child.positionAfterSkippingLeadingTrivia
+        for item in block.statements where item.positionAfterSkippingLeadingTrivia < cutoff {
+          if let guardStmt = item.item.as(GuardStmtSyntax.self) {
+            result.append(contentsOf: guardStmt.conditions.map(\.condition.trimmedDescription))
+          }
+        }
+      }
+      child = syntax
+      current = syntax.parent
+    }
+    return result
+  }
+
   private static func source(_ path: String) throws -> String {
     try String(contentsOf: RepoRoot.sourceURL(path), encoding: .utf8)
   }
@@ -547,6 +573,10 @@ struct PasteCascadeLandingWiringTests {
       let snapshotIfBlock = try #require(Self.enclosingCodeBlock(above: Syntax(call.node)))
       let snapshotIf = try #require(snapshotIfBlock.parent?.as(IfExprSyntax.self))
       #expect(snapshotIf.body.id == snapshotIfBlock.id)
+      let outerGates = Self.enclosingGateConditions(above: Syntax(snapshotIf))
+      #expect(
+        outerGates.allSatisfy { !$0.contains("landing") && !$0.contains("arrivalCapture") },
+        "scheduleRestore must not be gated on landingCheck or arrivalCapture: \(outerGates)")
       if snapshotIf.conditions.contains(where: { $0.condition.trimmedDescription == "tier == .cgEvent" })
       {
         matchedRoutes.append(".cgEvent")

@@ -517,9 +517,11 @@ struct PolishSetupMonitorTests {
     #expect(ackMonitor.cardPresented(ackTicket))
     #expect(ackMonitor.cardTicket() == nil)
     ackMonitor.acknowledge(.card, in: episode)
+    #expect(ackMonitor.episodes.episode?.acknowledged.contains(.card) == true)
     #expect(ackMonitor.cardTicket() == nil)
     ackWorld.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.modelNotReady])
     ackMonitor.configurationOrEligibilityChanged()
+    #expect(ackMonitor.episodes.episode?.acknowledged.contains(.card) == false)
     #expect(
       ackMonitor.cardTicket() != nil,
       "dismissing the first Apple kind kept the new kind silenced")
