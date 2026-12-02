@@ -61,6 +61,16 @@ struct LiveOverlayPanelDriverTests {
       "a non-activating panel must never become key")
   }
 
+  /// A hiding panel unhides the whole app when the pill is ordered front, which
+  /// brought a Cmd+H'd app's main window back on every dictation (#5197).
+  @Test("the live panel does not hide with the app, so showing it never unhides the app")
+  func panelDoesNotHideWithTheApp() {
+    let driver = LiveOverlayPanelDriver()
+    defer { driver.orderOut() }
+
+    #expect(driver.underlyingPanel.canHide == false)
+  }
+
   @Test("configuration set through the protocol reaches the real panel")
   func configurationRoundTrips() {
     let driver = LiveOverlayPanelDriver()
