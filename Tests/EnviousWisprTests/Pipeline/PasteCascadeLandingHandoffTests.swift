@@ -472,7 +472,9 @@ struct PasteCascadeLandingWiringTests {
       if let ifExpr = syntax.as(IfExprSyntax.self),
         ifExpr.body.id == child.id || ifExpr.elseBody?.id == child.id
       {
-        result.append(contentsOf: ifExpr.conditions.map(\.condition.trimmedDescription))
+        let branch = ifExpr.body.id == child.id ? "if" : "else"
+        result.append(
+          contentsOf: ifExpr.conditions.map { "\(branch): \($0.condition.trimmedDescription)" })
       } else if let switchCase = syntax.as(SwitchCaseSyntax.self) {
         result.append(switchCase.label.trimmedDescription)
       } else if let block = syntax.as(CodeBlockSyntax.self) {
@@ -581,16 +583,16 @@ struct PasteCascadeLandingWiringTests {
         matchedRoutes.append(".cgEvent")
         #expect(
           outerGates == [
-            "!chromiumOmniboxStillFocused",
-            "let windowRefusal = dispatchRefusal",
-            "activated",
-            "let windowRefusal = activation.windowRefusal",
-            "tier == .clipboardOnly",
-            "axAllowsRetry",
-            "canAttemptKeyPaste",
-            "systemPasteCanReachOurText",
-            "let app = request.targetApp",
-            "!app.isTerminated",
+            "else: !chromiumOmniboxStillFocused",
+            "else: let windowRefusal = dispatchRefusal",
+            "if: activated",
+            "else: let windowRefusal = activation.windowRefusal",
+            "if: tier == .clipboardOnly",
+            "if: axAllowsRetry",
+            "if: canAttemptKeyPaste",
+            "if: systemPasteCanReachOurText",
+            "if: let app = request.targetApp",
+            "if: !app.isTerminated",
           ], ".cgEvent restore gained or changed an outer gate: \(outerGates)")
         #expect(
           snapshotIf.conditions.map(\.condition.trimmedDescription) == [
@@ -611,17 +613,17 @@ struct PasteCascadeLandingWiringTests {
           matchedRoutes.append(".appleScript")
           #expect(
             outerGates == [
-              "!chromiumOmniboxStillFocusedForAppleScript",
-              "let windowRefusal = dispatchRefusal",
-              "!isRemoteDesktopTarget",
-              "activated",
-              "let windowRefusal = activation.windowRefusal",
-              "tier == .clipboardOnly",
-              "axAllowsRetry",
-              "canAttemptKeyPaste",
-              "systemPasteCanReachOurText",
-              "let app = request.targetApp",
-              "!app.isTerminated",
+              "else: !chromiumOmniboxStillFocusedForAppleScript",
+              "else: let windowRefusal = dispatchRefusal",
+              "if: !isRemoteDesktopTarget",
+              "else: activated",
+              "else: let windowRefusal = activation.windowRefusal",
+              "if: tier == .clipboardOnly",
+              "if: axAllowsRetry",
+              "if: canAttemptKeyPaste",
+              "if: systemPasteCanReachOurText",
+              "if: let app = request.targetApp",
+              "if: !app.isTerminated",
             ], ".appleScript restore gained or changed an outer gate: \(outerGates)")
           let appleScriptExpr = try #require(
             landingExpr.as(SequenceExprSyntax.self),
@@ -638,19 +640,19 @@ struct PasteCascadeLandingWiringTests {
           matchedRoutes.append(".menuPaste")
           #expect(
             outerGates == [
-              "PasteService.pressMenuItem(menuItem)",
-              "let windowRefusal = dispatchRefusal",
+              "if: PasteService.pressMenuItem(menuItem)",
+              "else: let windowRefusal = dispatchRefusal",
               "case .enabled:",
               "case .found(let menuItem):",
-              "activation.activated",
-              "let windowRefusal = activation.windowRefusal",
-              "tier == .clipboardOnly",
-              "classification == .nonText",
-              "axTrusted",
-              "!isRemoteDesktopTarget",
-              "systemPasteCanReachOurText",
-              "let app = request.targetApp",
-              "!app.isTerminated",
+              "if: activation.activated",
+              "else: let windowRefusal = activation.windowRefusal",
+              "if: tier == .clipboardOnly",
+              "if: classification == .nonText",
+              "if: axTrusted",
+              "if: !isRemoteDesktopTarget",
+              "if: systemPasteCanReachOurText",
+              "if: let app = request.targetApp",
+              "if: !app.isTerminated",
             ], ".menuPaste restore gained or changed an outer gate: \(outerGates)")
           let menuPressIf = try #require(routeBlock.parent?.as(IfExprSyntax.self))
           #expect(menuPressIf.body.id == routeBlock.id)
@@ -678,7 +680,7 @@ struct PasteCascadeLandingWiringTests {
     let enclosingIf = try #require(codeBlock.parent?.as(IfExprSyntax.self))
     #expect(enclosingIf.body.id == codeBlock.id)
     #expect(
-      Self.enclosingGateConditions(above: Syntax(enclosingIf)) == ["tier == .clipboardOnly"],
+      Self.enclosingGateConditions(above: Syntax(enclosingIf)) == ["else: tier == .clipboardOnly"],
       "checked legacy rewrite gained or changed an outer gate")
     #expect(
       enclosingIf.conditions.map(\.condition.trimmedDescription) == [
