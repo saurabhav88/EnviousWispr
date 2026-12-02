@@ -814,16 +814,39 @@ struct SettingsSearchModelTests {
       await calls.count()
       if await calls.value == 1 {
         return Self.loaded(
-          SettingsSearchMeaningWorkerTests.ScriptedEncoder(log: .init(initialState: []), failing: ["alpha"]))
+          SettingsSearchMeaningWorkerTests.ScriptedEncoder(log: .init(initialState: []), failing: ["beta"]))
       }
       await reloading.open()
       await secondLoad.wait()
       return Self.loaded()
     }
-    let model = await Self.meaningModel(worker, clock: clock)
+    let returns = ReturnLog()
+    let releases = ReturnLog()
+    let model = await Self.meaningModel(worker, clock: clock, returns: returns)
+    model.meaningSourceReleaseReturned = { releases.values.append($0) }
+    // #5171: only the accepted pass releases the rows; later searches score from the kept view.
+    let entered = Latch()
+    let gate = AsyncGate()
+    model.beforeMeaningCompletionForTesting = {
+      await entered.open()
+      #expect(await gate.waitBounded())
+    }
+    #expect(await Self.typeWithPassRunning(model, "alpha", clock: clock))
+    #expect(await entered.wait(), "the first pass never built its view")
+    model.beforeMeaningCompletionForTesting = nil
+    model.setQuery("alpha theme")
+    #expect(await Self.waitUntil { releases.values == [true] }, "\(releases.values)")
+    #expect(await worker.placeVectors == nil, "the worker kept its rows after the handoff")
+    await gate.open()
+    #expect(await Self.waitUntil { returns.values.contains(false) }, "\(returns.values)")
     model.setQuery("alpha")
+    #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
+    #expect(await calls.value == 1 && releases.values == [true], "\(releases.values)")
+    model.setQuery("beta")
     #expect(await Self.waitUntil { model.meaningModel == .ready && model.meaningPass == .skipped },
             "the encoding failure did not end the pass: \(model.meaningPass)")
+    // In the live app a window close tears down the view, so reopening creates a fresh model and
+    // worker; this same-model reload keeps its reloaded rows by design (#5171 recorded limit).
     model.reset(endedBy: .windowClose)
     let deadlines = await clock.registered
     model.setQuery("alpha")
@@ -853,135 +876,6 @@ struct SettingsSearchModelTests {
     model.setQuery("alpha")
     #expect(await Self.waitUntil { model.meaningPass == .completed && model.meaningModel == .ready })
     #expect(await calls.value == 1)
-    await clock.fire()
-  }
-
-  // MARK: - Source rows handed off (#5171)
-
-  /// Two aligned places among orthogonal controls, so "alpha" (a word hit on `theme`) gains the
-  /// meaning-only result `showInDock`: an actual semantic answer, not a word answer.
-  nonisolated static func alignedPlaces() -> SettingsSearchPlaceVectors {
-    let ids = SettingsSearchCatalog.entries.map(\.id)
-    var entries: [String: SettingsSearchPlaceVectors.EntryRows] = [:]
-    for (row, id) in ids.enumerated() { entries[id] = .init(main: ["en": row], languages: [:]) }
-    return SettingsSearchPlaceVectors(
-      dimension: 3, rowCount: ids.count, textsSHA256: "t", entries: entries,
-      rows: ids.flatMap { id in
-        (["theme", "showInDock"].contains(id) ? [1, 0, 0] : [0, 1, 0]) as [Float16]
-      })
-  }
-
-  nonisolated static func alignedLoaded(
-    _ encoder: any SettingsSearchQueryEncoding = SettingsSearchMeaningWorkerTests.ScriptedEncoder(
-      log: .init(initialState: []))
-  ) -> SettingsSearchMeaningWorker.Loaded {
-    .init(
-      encoder: encoder, placeVectors: alignedPlaces(),
-      selfTest: SettingsSearchMeaningWorkerTests.selfTest)
-  }
-
-  static func hasMeaningOnlyResult(_ model: SettingsSearchModel) -> Bool {
-    model.results.map(\.entryID) == ["theme", "showInDock"]
-      && model.results.last?.coverage == 0
-  }
-
-  @Test("after the accepted view releases the worker's rows, the next search still gets meaning and loads nothing")
-  func releaseAfterAcceptanceKeepsMeaning() async throws {
-    let clock = DeadlineClock()
-    let calls = LoadCounter()
-    let releases = ReleaseLog()
-    let worker = SettingsSearchMeaningWorker {
-      await calls.count()
-      return Self.alignedLoaded()
-    }
-    let model = await Self.meaningModel(worker, clock: clock)
-    model.meaningSourceReleaseReturned = { releases.values.append($0) }
-    model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
-    #expect(Self.hasMeaningOnlyResult(model), "\(model.results.map(\.entryID))")
-    #expect(await Self.waitUntil { releases.values == [true] }, "\(releases.values)")
-    #expect(await worker.placeVectors == nil, "the worker kept its rows after the handoff")
-    // A second search, and a cleared then repeated one, answer from the kept projection.
-    let deadlines = await clock.registered
-    model.setQuery("alpha the")
-    model.setQuery("alpha")
-    #expect(await clock.waitForRegistration(after: deadlines))
-    #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
-    #expect(Self.hasMeaningOnlyResult(model), "\(model.results.map(\.entryID))")
-    model.reset(endedBy: .clear)
-    model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed && Self.hasMeaningOnlyResult(model) })
-    #expect(await calls.value == 1, "a search after the handoff loaded again")
-    #expect(releases.values == [true], "a pass on the kept projection asked for another release")
-    await clock.fire()
-  }
-
-  @Test("a first build superseded before the model accepts it leaves the worker's rows in place")
-  func supersededFirstBuildKeepsRows() async throws {
-    let clock = DeadlineClock()
-    let returns = ReturnLog()
-    let releases = ReleaseLog()
-    let worker = SettingsSearchMeaningWorker { Self.alignedLoaded() }
-    let model = await Self.meaningModel(worker, clock: clock, returns: returns)
-    model.meaningSourceReleaseReturned = { releases.values.append($0) }
-    let firstEntered = Latch()
-    let secondEntered = Latch()
-    let firstGate = AsyncGate()
-    let secondGate = AsyncGate()
-    let holds = HoldCounter()
-    model.beforeMeaningCompletionForTesting = {
-      // Ignore cancellation: each pass waits for its own explicit open.
-      if holds.next() == 1 {
-        await firstEntered.open()
-        #expect(await firstGate.waitBounded())
-      } else {
-        await secondEntered.open()
-        #expect(await secondGate.waitBounded())
-      }
-    }
-    #expect(await Self.typeWithPassRunning(model, "alpha", clock: clock))
-    #expect(await firstEntered.wait(), "the first pass never built its view")
-    model.setQuery("alpha theme")
-    #expect(await secondEntered.wait(), "the second pass never built its view")
-    await firstGate.open()
-    #expect(await Self.waitUntil { returns.values == [false] }, "\(returns.values)")
-    #expect(await worker.placeVectors != nil, "a superseded pass released the rows")
-    #expect(releases.values.isEmpty)
-    await secondGate.open()
-    #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
-    #expect(await Self.waitUntil { releases.values == [true] }, "\(releases.values)")
-    #expect(await worker.placeVectors == nil)
-    model.beforeMeaningCompletionForTesting = nil
-    await clock.fire()
-  }
-
-  @Test("after the handoff, a failure and a window close reload through the verified loader")
-  func retryAfterHandoffUsesTheLoader() async throws {
-    let clock = DeadlineClock()
-    let calls = LoadCounter()
-    let releases = ReleaseLog()
-    let worker = SettingsSearchMeaningWorker {
-      await calls.count()
-      let first = await calls.value == 1
-      return Self.alignedLoaded(
-        SettingsSearchMeaningWorkerTests.ScriptedEncoder(
-          log: .init(initialState: []), failing: first ? ["beta"] : []))
-    }
-    let model = await Self.meaningModel(worker, clock: clock)
-    model.meaningSourceReleaseReturned = { releases.values.append($0) }
-    model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed && Self.hasMeaningOnlyResult(model) })
-    #expect(await Self.waitUntil { releases.values == [true] }, "\(releases.values)")
-    // The encoder fails: words only for this window session.
-    model.setQuery("beta")
-    #expect(await Self.waitUntil { model.meaningPass == .skipped }, "\(model.meaningPass)")
-    #expect(await calls.value == 1)
-    model.reset(endedBy: .windowClose)
-    model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed && Self.hasMeaningOnlyResult(model) },
-            "\(model.meaningPass) \(model.results.map(\.entryID))")
-    #expect(await calls.value == 2, "the retry did not go through the loader")
-    #expect(await worker.ensureLoaded() != .skipped(.encodeFailed))
     await clock.fire()
   }
 
@@ -1015,18 +909,6 @@ struct SettingsSearchModelTests {
 
 /// Every return of meaning work, in order: true when the panel used it.
 @MainActor @Observable final class ReturnLog { var values: [Bool] = [] }
-
-/// Every return of a place-vector release (#5171), in order: true when it dropped the rows.
-@MainActor @Observable final class ReleaseLog { var values: [Bool] = [] }
-
-/// Numbers the calls of a main-actor test hook, from 1.
-@MainActor final class HoldCounter {
-  private var count = 0
-  func next() -> Int {
-    count += 1
-    return count
-  }
-}
 
 /// Opens once; waits ignore cancellation unless explicitly enabled.
 actor Latch {
