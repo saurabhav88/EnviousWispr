@@ -625,6 +625,22 @@ struct PasteCascadeLandingWiringTests {
               "if: let app = request.targetApp",
               "if: !app.isTerminated",
             ], ".appleScript restore gained or changed an outer gate: \(outerGates)")
+          let statements = Array(routeBlock.statements)
+          let asIfExpr: (CodeBlockItemSyntax) -> IfExprSyntax? = { item in
+            item.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
+              ?? item.item.as(IfExprSyntax.self)
+          }
+          let appleScriptIfIdx = try #require(
+            statements.firstIndex { item in
+              guard let ifStmt = asIfExpr(item) else { return false }
+              return ifStmt.conditions.map(\.condition.trimmedDescription) == ["appleScriptSucceeded"]
+                && Self.containsTierAssignment(".appleScript", in: ifStmt.body)
+            }, ".appleScript restore must follow the if appleScriptSucceeded tier assignment")
+          let snapshotIfIdx = try #require(
+            statements.firstIndex { asIfExpr($0)?.id == snapshotIf.id })
+          #expect(
+            snapshotIfIdx == appleScriptIfIdx + 1,
+            ".appleScript restore must run immediately after if appleScriptSucceeded sets tier")
           let appleScriptExpr = try #require(
             landingExpr.as(SequenceExprSyntax.self),
             ".appleScript restore must gate landingCheck on tier == .appleScript")
