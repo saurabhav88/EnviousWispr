@@ -10,9 +10,12 @@ struct StatusBadge: View {
   var textOverride: String? = nil
   // PR7 of #763: live phase resolves through LiveRecordingState.
   @Environment(LiveRecordingState.self) private var liveRecordingState
-  /// #5174: the pulse redrew the toolbar on every frame of a recording even with the window
-  /// hidden. Absent outside the main window, where the pulse keeps running as before.
+  /// #5174: the pulse and the phase-change resize animated the toolbar's layout through every
+  /// dictation even with the window hidden. Absent outside the main window, where both run as
+  /// before.
   @Environment(MainWindowOnScreen.self) private var mainWindowOnScreen: MainWindowOnScreen?
+
+  private var isSeen: Bool { mainWindowOnScreen?.isOnScreen ?? true }
 
   var body: some View {
     Group {
@@ -21,7 +24,7 @@ struct StatusBadge: View {
         pill {
           Image(systemName: "mic.fill")
             .foregroundStyle(.stError)
-            .symbolEffect(.pulse, isActive: mainWindowOnScreen?.isOnScreen ?? true)
+            .symbolEffect(.pulse, isActive: isSeen)
           Text(DictationNarrator.recordingStatus)
             .foregroundStyle(.secondary)
         }
@@ -44,7 +47,7 @@ struct StatusBadge: View {
         EmptyView()
       }
     }
-    .animation(.easeInOut(duration: 0.2), value: liveRecordingState.pipelineState)
+    .animation(isSeen ? .easeInOut(duration: 0.2) : nil, value: liveRecordingState.pipelineState)
   }
 
   private func progressLabel(_ text: String) -> some View {

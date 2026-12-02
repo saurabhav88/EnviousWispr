@@ -74,6 +74,18 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
     if onScreen.isOnScreen != visible { onScreen.isOnScreen = visible }
   }
 
+  override init() {
+    super.init()
+    // An occlusion change on unhide can arrive before the app stops reading as hidden, which would
+    // leave the visible window paused; the app's own hide and unhide notices re-read it after.
+    for name in [NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(applicationVisibilityChanged), name: name, object: nil)
+    }
+  }
+
+  @objc private func applicationVisibilityChanged(_ notification: Notification) { updateOnScreen() }
+
   func windowDidChangeOcclusionState(_ notification: Notification) { updateOnScreen() }
   func windowDidMiniaturize(_ notification: Notification) { updateOnScreen() }
   func windowDidDeminiaturize(_ notification: Notification) { updateOnScreen() }
