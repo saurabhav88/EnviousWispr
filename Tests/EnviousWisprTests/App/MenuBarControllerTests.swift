@@ -1644,10 +1644,11 @@ struct MenuBarControllerTests {
     let workspace = NotificationCenter()
     let distributed = NotificationCenter()
     let scheduler = FakeAnimationScheduler()
+    var displayAsleep: Bool? = false
     let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
     let animator = MenuBarIconAnimator(
       workspaceNotificationCenter: workspace, distributedNotificationCenter: distributed,
-      shouldReduceMotion: { false }, isDisplayAsleepProvider: { false },
+      shouldReduceMotion: { false }, isDisplayAsleepProvider: { displayAsleep },
       isScreenLockedProvider: { false }, timerScheduler: scheduler.schedule)
     animator.configure(button: button)
     animator.transition(to: .processing)
@@ -1666,7 +1667,26 @@ struct MenuBarControllerTests {
     workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
     #expect(scheduler.activeHandle == nil, "a Reduce Motion restart while asleep stays paused")
     workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
-    #expect(scheduler.activeHandle?.interval == 1.0 / 20.0)
+
+    // A running meeting stops on sleep, ignores its stale callback, stays paused while the
+    // display is still asleep after wake, then continues from the frame it showed.
+    let wave = try #require(scheduler.activeHandle)
+    for _ in 0..<3 { wave.fire() }
+    let shown = try #require(button.image)
+    workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
+    #expect(wave.invalidated && scheduler.activeHandle == nil)
+    wave.handler()
+    #expect(button.image === shown, "a stale callback draws nothing")
+    displayAsleep = true
+    workspace.post(name: NSWorkspace.didWakeNotification, object: nil)
+    #expect(scheduler.activeHandle == nil, "waking with the display still asleep stays paused")
+    displayAsleep = false
+    workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+    #expect(button.image === shown)
+    try #require(scheduler.activeHandle).fire()
+    _ = try expectLegacyPixels(
+      try #require(button.image), MenuBarIconAnimator.meetingWaveFrame(phase: 4.0 / 40, reduceMotion: false))
   }
 
   @Test(

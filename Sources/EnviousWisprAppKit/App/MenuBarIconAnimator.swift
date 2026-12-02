@@ -582,7 +582,9 @@ final class MenuBarIconAnimator {
 
   private func startMeetingWave() {
     let reduceMotion = shouldReduceMotion()
-    setButtonImage(Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: reduceMotion))
+    // The live wave reuses its cached slot, so a resume after a pause shows the same frame.
+    setButtonImage(
+      reduceMotion ? Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: true) : meetingFrame())
     guard !reduceMotion else { return }
 
     startFrameTimer(interval: 1.0 / 20.0, state: .meeting) { animator in
