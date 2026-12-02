@@ -109,17 +109,17 @@ final class MenuBarIconAnimator {
   // #4116: meeting wave phase (0…1 per sweep).
   private var meetingPhase: Double = 0
 
-  // #5172: timed `.processing` (120 slots of 3°) and `.meeting` (40 slots) frames reuse lazily
-  // built 1x/2x bitmaps. Entry, reset and Reduce Motion images stay on the legacy renderers.
-  static let meetingFrameCount = 40
-  /// Last meeting tick certified pixel-identical to the legacy accumulated phase (3 h at 20 fps);
-  /// later ticks render the legacy frame.
-  static let meetingCertifiedTicks = 216_000
+  // #5172: timed `.processing` (120 slots of 3°) and `.meeting` (40 slots) frames reuse the
+  // legacy custom-draw image built on the slot's first timed tick. AppKit renders that image for
+  // each destination, so pixels match a fresh legacy image on every color space and scale.
+  // Entry, reset and Reduce Motion images are always built fresh.
+  private static let meetingFrameCount = 40
+  /// Last meeting tick whose slot image is certified to draw like the legacy accumulated phase
+  /// (3 h at 20 fps; phase drift stays near 1e-12). Later ticks render the legacy frame.
+  private static let meetingCertifiedTicks = 216_000
   private var meetingTickOrdinal = 0
   private var processingFrames: [Int: NSImage] = [:]
   private var meetingFrames: [Int: NSImage] = [:]
-  /// Test seam: timed-frame rasterization fails, so the legacy frame is shown instead.
-  var timedRasterFailsForTesting = false
 
   // #5031: independent visibility flags and observer tokens, cleaned up in `isolated deinit`.
   private var isSystemAsleep = false
@@ -394,46 +394,26 @@ final class MenuBarIconAnimator {
     }
   }
 
-  /// The cached bitmap for the current angle (exact multiples of 3°), else the legacy frame.
+  /// The image for the current angle; the angle is always an exact multiple of 3°.
   private func processingFrame() -> NSImage {
     let slot = Int(rotationAngle / 3)
     if let cached = processingFrames[slot] { return cached }
-    let angle = rotationAngle
-    guard
-      let image = timedRaster(
-        flipped: false,
-        draw: {
-          Self.drawProcessingWheel(in: $0, width: $1, angle: angle)
-        })
-    else { return Self.renderProcessingWheel(angle: angle) }
+    let image = Self.renderProcessingWheel(angle: rotationAngle)
     processingFrames[slot] = image
     return image
   }
 
-  /// The cached bitmap for the current tick's slot inside the certified window, else the legacy
-  /// frame at the accumulated phase.
+  /// The image for the current tick's slot inside the certified window, else the legacy frame at
+  /// the accumulated phase. A slot's image is built from the phase of its first tick.
   private func meetingFrame() -> NSImage {
-    let slot = meetingTickOrdinal % Self.meetingFrameCount
-    if meetingTickOrdinal <= Self.meetingCertifiedTicks {
-      if let cached = meetingFrames[slot] { return cached }
-      let intensities = (0..<9).map {
-        Self.meetingWaveIntensity(column: $0, phase: Double(slot) / Double(Self.meetingFrameCount))
-      }
-      if let image = timedRaster(
-        flipped: true,
-        draw: {
-          Self.drawRainbowLips(in: $0, width: $1, intensities: intensities, alpha: 0.95)
-        })
-      {
-        meetingFrames[slot] = image
-        return image
-      }
+    guard meetingTickOrdinal <= Self.meetingCertifiedTicks else {
+      return Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: false)
     }
-    return Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: false)
-  }
-
-  private func timedRaster(flipped: Bool, draw: (CGContext, CGFloat) -> Void) -> NSImage? {
-    timedRasterFailsForTesting ? nil : Self.renderRasterFrame(flipped: flipped, draw: draw)
+    let slot = meetingTickOrdinal % Self.meetingFrameCount
+    if let cached = meetingFrames[slot] { return cached }
+    let image = Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: false)
+    meetingFrames[slot] = image
+    return image
   }
 
   // MARK: - Update-pending Animation (#1019/#5031, Option B: 10fps sweep + 2.7s rest)
@@ -621,39 +601,33 @@ final class MenuBarIconAnimator {
     precondition(intensities.count == 9)
     return NSImage(size: NSSize(width: 22, height: 22), flipped: true) { rect in
       guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-      drawRainbowLips(in: ctx, width: rect.width, intensities: intensities, alpha: alpha)
-      return true
-    }
-  }
+      let scale = rect.width / 64.0
+      let barWidth: CGFloat = 4.5 * scale
+      let cornerRadius: CGFloat = 1.5 * scale
+      ctx.translateBy(x: 0, y: Self.lipsVerticalCenteringOffset * scale)
 
-  private static func drawRainbowLips(
-    in ctx: CGContext, width: CGFloat, intensities: [CGFloat], alpha: CGFloat
-  ) {
-    let scale = width / 64.0
-    let barWidth: CGFloat = 4.5 * scale
-    let cornerRadius: CGFloat = 1.5 * scale
-    ctx.translateBy(x: 0, y: Self.lipsVerticalCenteringOffset * scale)
-
-    for (bars, colours) in [
-      (Self.upperLipBars, Self.upperLipRainbow), (Self.lowerLipBars, Self.lowerLipRainbow),
-    ] {
-      for (i, bar) in bars.enumerated() {
-        let colour = colours[i]
-        let t = intensities[i]
-        ctx.setFillColor(
-          CGColor(
-            red: Self.greyColor.r + (colour.r - Self.greyColor.r) * t,
-            green: Self.greyColor.g + (colour.g - Self.greyColor.g) * t,
-            blue: Self.greyColor.b + (colour.b - Self.greyColor.b) * t,
-            alpha: alpha))
-        let barRect = CGRect(
-          x: bar.x * scale, y: bar.y * scale, width: barWidth, height: bar.h * scale)
-        ctx.addPath(
-          CGPath(
-            roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
-            transform: nil))
-        ctx.fillPath()
+      for (bars, colours) in [
+        (Self.upperLipBars, Self.upperLipRainbow), (Self.lowerLipBars, Self.lowerLipRainbow),
+      ] {
+        for (i, bar) in bars.enumerated() {
+          let colour = colours[i]
+          let t = intensities[i]
+          ctx.setFillColor(
+            CGColor(
+              red: Self.greyColor.r + (colour.r - Self.greyColor.r) * t,
+              green: Self.greyColor.g + (colour.g - Self.greyColor.g) * t,
+              blue: Self.greyColor.b + (colour.b - Self.greyColor.b) * t,
+              alpha: alpha))
+          let barRect = CGRect(
+            x: bar.x * scale, y: bar.y * scale, width: barWidth, height: bar.h * scale)
+          ctx.addPath(
+            CGPath(
+              roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
+              transform: nil))
+          ctx.fillPath()
+        }
       }
+      return true
     }
   }
 
@@ -767,85 +741,55 @@ final class MenuBarIconAnimator {
     let size = NSSize(width: 22, height: 22)
     return NSImage(size: size, flipped: false) { rect in
       guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-      drawProcessingWheel(in: ctx, width: rect.width, angle: angle)
+
+      let scale = rect.width / 64.0
+      let barWidth: CGFloat = 4 * scale
+      let cornerRadius: CGFloat = 2 * scale
+      let center = rect.width / 2.0
+
+      // 12 radial bars — from SpectrumWheelIcon.bars
+      let bars:
+        [(deg: Double, yOffset: CGFloat, height: CGFloat, r: CGFloat, g: CGFloat, b: CGFloat)] = [
+          (0, 4, 14, 1.0, 0.176, 0.333),
+          (30, 7, 10, 1.0, 0.624, 0.039),
+          (60, 5, 12, 1.0, 0.839, 0.039),
+          (90, 8, 9, 0.188, 0.82, 0.345),
+          (120, 4, 14, 0.204, 0.78, 0.349),
+          (150, 6, 11, 0.196, 0.847, 0.745),
+          (180, 5, 13, 0.392, 0.824, 1.0),
+          (210, 8, 9, 0.039, 0.518, 1.0),
+          (240, 4, 14, 0.369, 0.361, 0.902),
+          (270, 6, 12, 0.749, 0.353, 0.949),
+          (300, 7, 10, 1.0, 0.176, 0.333),
+          (330, 5, 13, 1.0, 0.624, 0.039),
+        ]
+
+      let rotationRad = angle * .pi / 180.0
+
+      for bar in bars {
+        ctx.saveGState()
+
+        // Translate to center, apply rotation, then bar's own angle
+        ctx.translateBy(x: center, y: center)
+        ctx.rotate(by: CGFloat(rotationRad + bar.deg * .pi / 180.0))
+
+        // Bar extends upward from center: offset from center by yOffset, height is bar.height
+        let barH = bar.height * scale
+        let barY = bar.yOffset * scale
+        let barRect = CGRect(x: -barWidth / 2, y: -(center - barY), width: barWidth, height: barH)
+
+        ctx.setFillColor(CGColor(red: bar.r, green: bar.g, blue: bar.b, alpha: 1))
+        let path = CGPath(
+          roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
+          transform: nil)
+        ctx.addPath(path)
+        ctx.fillPath()
+
+        ctx.restoreGState()
+      }
+
       return true
     }
-  }
-
-  private static func drawProcessingWheel(in ctx: CGContext, width: CGFloat, angle: Double) {
-    let scale = width / 64.0
-    let barWidth: CGFloat = 4 * scale
-    let cornerRadius: CGFloat = 2 * scale
-    let center = width / 2.0
-
-    // 12 radial bars — from SpectrumWheelIcon.bars
-    let bars:
-      [(deg: Double, yOffset: CGFloat, height: CGFloat, r: CGFloat, g: CGFloat, b: CGFloat)] = [
-        (0, 4, 14, 1.0, 0.176, 0.333),
-        (30, 7, 10, 1.0, 0.624, 0.039),
-        (60, 5, 12, 1.0, 0.839, 0.039),
-        (90, 8, 9, 0.188, 0.82, 0.345),
-        (120, 4, 14, 0.204, 0.78, 0.349),
-        (150, 6, 11, 0.196, 0.847, 0.745),
-        (180, 5, 13, 0.392, 0.824, 1.0),
-        (210, 8, 9, 0.039, 0.518, 1.0),
-        (240, 4, 14, 0.369, 0.361, 0.902),
-        (270, 6, 12, 0.749, 0.353, 0.949),
-        (300, 7, 10, 1.0, 0.176, 0.333),
-        (330, 5, 13, 1.0, 0.624, 0.039),
-      ]
-
-    let rotationRad = angle * .pi / 180.0
-
-    for bar in bars {
-      ctx.saveGState()
-
-      // Translate to center, apply rotation, then bar's own angle
-      ctx.translateBy(x: center, y: center)
-      ctx.rotate(by: CGFloat(rotationRad + bar.deg * .pi / 180.0))
-
-      // Bar extends upward from center: offset from center by yOffset, height is bar.height
-      let barH = bar.height * scale
-      let barY = bar.yOffset * scale
-      let barRect = CGRect(x: -barWidth / 2, y: -(center - barY), width: barWidth, height: barH)
-
-      ctx.setFillColor(CGColor(red: bar.r, green: bar.g, blue: bar.b, alpha: 1))
-      let path = CGPath(
-        roundedRect: barRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius,
-        transform: nil)
-      ctx.addPath(path)
-      ctx.fillPath()
-
-      ctx.restoreGState()
-    }
-  }
-
-  /// #5172: 1x (22×22 px) and 2x (44×44 px) sRGB bitmaps of a 22-pt drawing, with the same
-  /// point-space transform `NSImage(size:flipped:)` applies, so pixels match the legacy image.
-  private static func renderRasterFrame(
-    flipped: Bool, draw: (CGContext, CGFloat) -> Void
-  ) -> NSImage? {
-    guard let colorSpace = sRGBColorSpace else { return nil }
-    let pointSize = NSSize(width: 22, height: 22)
-    let image = NSImage(size: pointSize)
-    for pixelSize in [22, 44] {
-      guard
-        let ctx = CGContext(
-          data: nil, width: pixelSize, height: pixelSize, bitsPerComponent: 8, bytesPerRow: 0,
-          space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-      else { return nil }
-      ctx.scaleBy(x: CGFloat(pixelSize) / 22, y: CGFloat(pixelSize) / 22)
-      if flipped {
-        ctx.translateBy(x: 0, y: 22)
-        ctx.scaleBy(x: 1, y: -1)
-      }
-      draw(ctx, 22)
-      guard let cgImage = ctx.makeImage() else { return nil }
-      let rep = NSBitmapImageRep(cgImage: cgImage)
-      rep.size = pointSize
-      image.addRepresentation(rep)
-    }
-    return image
   }
 
   // Shared 9+9 lip geometry (viewBox 0 0 64 64), column index 0…8.
