@@ -594,9 +594,17 @@ struct PasteCascadeLandingWiringTests {
     #expect(checkedRewrites.count == 1, "\(rewrites)")
     let checkedRewrite = try #require(checkedRewrites.first)
     #expect(checkedRewrite.args.first { $0.label == "landing" }?.expr.trimmedDescription == "landing")
-    let codeBlock = try #require(checkedRewrite.node.parent?.parent?.parent?.as(CodeBlockSyntax.self))
+    let codeBlock = try #require(Self.enclosingCodeBlock(above: Syntax(checkedRewrite.node)))
     let enclosingIf = try #require(codeBlock.parent?.as(IfExprSyntax.self))
     #expect(enclosingIf.body.id == codeBlock.id)
+    #expect(
+      enclosingIf.conditions.contains {
+        $0.condition.trimmedDescription == "!request.restoreClipboardAfterPaste"
+      }, "checked legacy rewrite must require restoreClipboardAfterPaste == false")
+    #expect(
+      enclosingIf.conditions.contains {
+        $0.condition.trimmedDescription == "classification != .remoteSession"
+      }, "checked legacy rewrite must exclude remote sessions")
     #expect(
       enclosingIf.conditions.contains { element in
         guard let binding = element.condition.as(OptionalBindingConditionSyntax.self) else {

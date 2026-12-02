@@ -1358,12 +1358,12 @@ struct RecordGestureEngineTests {
     bindings.recordUnpolished = optChord
     rig.engine.configure(bindings: bindings, mode: .pushToTalk)
 
-    var presses: [(role: ShortcutRole, seq: UInt64)] = []
+    var presses: [(role: ShortcutRole, seq: UInt64, decision: RecordGesture.PressDecision)] = []
     var pressRoles: [ShortcutRole] { presses.map(\.role) }
     var loneTapStopCount = 0
     rig.sink.onBatch = { batch in
       for effect in batch.effects {
-        if case .press(let p) = effect { presses.append((p.role, p.inputSequence)) }
+        if case .press(let p) = effect { presses.append((p.role, p.inputSequence, p.decision)) }
         if case .loneTapStop = effect { loneTapStopCount += 1 }
       }
     }
@@ -1508,6 +1508,10 @@ struct RecordGestureEngineTests {
       role: .recordUnpolished, isPress: true, input: rig.at(10.5), carbonRegistrationID: 14)
     let stopLockedPress = try #require(presses.last)
     #expect(stopLockedPress.role == .recordUnpolished)
+    guard case .stopLocked = stopLockedPress.decision else {
+      Issue.record("expected .stopLocked decision, got \(stopLockedPress.decision)")
+      return
+    }
     let seqBeforeBlocked = stopLockedPress.seq
     let pressesWhileStopLockedHeld = pressRoles.count
     rig.engine.ingestOnMain(role: .record, isPress: true, input: rig.at(10.6))
