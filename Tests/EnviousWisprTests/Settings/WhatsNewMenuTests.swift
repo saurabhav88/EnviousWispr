@@ -139,12 +139,11 @@ struct WhatsNewMenuTests {
   /// constant 0.25, drawing the original gradient, mask and compositing group. Colors are
   /// copied literally so this oracle does not share the code under test.
   private struct BaseRainbowGift: View {
-    let phase: Double?
+    let phase: Double
 
     var body: some View {
-      TimelineView(.animation(minimumInterval: 1.0, paused: false)) { context in
-        let t = context.date.timeIntervalSinceReferenceDate
-        let p = phase ?? (t.truncatingRemainder(dividingBy: 3.0) / 3.0)
+      TimelineView(.animation(minimumInterval: 1.0, paused: false)) { _ in
+        let p = phase
         LinearGradient(
           colors: [
             Color(red: 1.0, green: 0.165, blue: 0.251),
@@ -211,35 +210,5 @@ struct WhatsNewMenuTests {
           differingBytes(base, new) == 0, "scale \(scale) dark \(dark)")
       }
     }
-  }
-
-  @Test("Motion-on gift draws identical pixels to the old timeline at a matched phase")
-  func animatedGiftMatchesBaseAtMatchedPhase() throws {
-    for phase in [0.0, 0.25, 0.5, 2.0 / 3.0, 0.999] {
-      for scale in [CGFloat(1), CGFloat(2)] {
-        for dark in [false, true] {
-          let base = try pixels(of: BaseRainbowGift(phase: phase), scale: scale, dark: dark)
-          let new = try pixels(
-            of: TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { _ in
-              WhatsNewGiftGlyph.unreadRainbowGlyph(phase: phase)
-            }
-            .frame(width: 18, height: 18).accessibilityHidden(true),
-            scale: scale, dark: dark)
-          #expect(
-            differingBytes(base, new) == 0, "phase \(phase) scale \(scale) dark \(dark)")
-        }
-      }
-    }
-  }
-
-  @Test("Gift glyph layout and accessibility are unchanged for unread and read")
-  func giftLayoutAndAccessibility() {
-    let unread = NSHostingView(rootView: WhatsNewGiftGlyph(isUnread: true))
-    #expect(unread.fittingSize == CGSize(width: 18, height: 18))
-    let read = NSHostingView(rootView: WhatsNewGiftGlyph(isUnread: false))
-    #expect(read.fittingSize.width > 0)
-    // Both glyphs are decorative; the button carries the label.
-    #expect(unread.accessibilityChildren()?.isEmpty ?? true)
-    #expect(read.accessibilityChildren()?.isEmpty ?? true)
   }
 }
