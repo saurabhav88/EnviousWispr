@@ -277,9 +277,10 @@ struct TranscriptCoordinatorTests {
         let (stream, ends) = AsyncStream.makeStream(of: Void.self)
         deadline = ends
         let offset = offset
+        let base = ContinuousClock.now
         wait = LiveCommitQuitWait(
           sleep: { _ in for await _ in stream { break } },
-          now: { ContinuousClock.now.advanced(by: .seconds(offset.seconds)) })
+          now: { base.advanced(by: .seconds(offset.seconds)) })
       }
 
       /// `memory` is the learning memory taking part in the wait (#4930 phase 6).
@@ -607,7 +608,7 @@ struct TranscriptCoordinatorTests {
       await Task.yield()
       let rig = QuitRig()
       #expect(rig.ask(coordinator, memory: memory) == false)
-      rig.offset.seconds = 3  // the deadline has passed; its timer has not run
+      rig.offset.seconds = 2  // exact deadline boundary; its timer has not run
       first.open()  // the earlier answer arrives; the tail is still held
       #expect(await waiter.value == nil, "an answer after the deadline is a release, whatever it waited on")
       #expect(rig.expired == 0, "the timer and the tail have not run")

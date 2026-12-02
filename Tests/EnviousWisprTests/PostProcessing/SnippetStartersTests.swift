@@ -310,7 +310,7 @@ struct SnippetStartupGateTests {
     let parked = Task { await gate.wait() }
     try await BoundedWait.until(deadline.reached)
 
-    clock.withLock { $0 = $0.advanced(by: SnippetStartupGate.readinessBudget + .seconds(1)) }
+    clock.withLock { $0 = $0.advanced(by: SnippetStartupGate.readinessBudget) }
     gate.markReady()
 
     #expect(await parked.value == .expired)
