@@ -551,9 +551,17 @@ struct PasteCascadeLandingWiringTests {
       {
         matchedRoutes.append(".cgEvent")
         #expect(
+          snapshotIf.conditions.map(\.condition.trimmedDescription) == [
+            "let snapshot", "tier == .cgEvent",
+          ],
+          ".cgEvent restore must run whenever snapshot exists without gating on landingCheck")
+        #expect(
           landingExpr.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)",
           ".cgEvent restore must pass landingCheck directly")
       } else {
+        #expect(
+          snapshotIf.conditions.map(\.condition.trimmedDescription) == ["let snapshot"],
+          "restore must run whenever snapshot exists")
         let routeBlock = try #require(Self.enclosingCodeBlock(above: Syntax(snapshotIf)))
         let hasAppleScript = Self.containsTierAssignment(".appleScript", in: routeBlock)
         let hasMenuPaste = Self.containsTierAssignment(".menuPaste", in: routeBlock)

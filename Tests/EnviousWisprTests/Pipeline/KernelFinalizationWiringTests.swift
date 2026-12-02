@@ -1007,7 +1007,10 @@ import os
         save: { _, _ in
           saving.fire()
           for await _ in held { break }
-          if shouldThrow { throw WiringTestError.storage }
+          if shouldThrow {
+            throw HistoryCommitFailure(
+              underlying: WiringTestError.storage, timing: HistoryCommitTiming(queueMs: 3, commitMs: 4))
+          }
           return publication
         },
         telemetryState: telemetryState)
