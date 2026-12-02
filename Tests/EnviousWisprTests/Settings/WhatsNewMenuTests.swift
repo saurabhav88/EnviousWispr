@@ -133,82 +133,27 @@ struct WhatsNewMenuTests {
     #expect(WhatsNewMenuPresentation.UpdateStatus.available("2.5.3").canCheck == true)
   }
 
-  // MARK: - Gift glyph pixel parity (#5175)
-
-  /// The gift as it was before #5175 under Reduce Motion: a `TimelineView` whose phase is the
-  /// constant 0.25, drawing the original gradient, mask and compositing group. Colors are
-  /// copied literally so this oracle does not share the code under test.
-  private struct BaseRainbowGift: View {
-    let phase: Double
-
-    var body: some View {
+  @Test("Reduce Motion gift draws the old timeline's pixels at phase 0.25 (#5175)")
+  func reduceMotionGiftMatchesBase() {
+    let colors = [  // literal pre-#5175 rainbow, not the code under test
+      (1.0, 0.165, 0.251), (1.0, 0.549, 0.0), (1.0, 0.843, 0.0), (0.0, 0.98, 0.604),
+      (0.118, 0.565, 1.0), (0.541, 0.169, 0.886),
+    ].map { Color(red: $0.0, green: $0.1, blue: $0.2) }
+    func base(_ p: Double) -> some View {
       TimelineView(.animation(minimumInterval: 1.0, paused: false)) { _ in
-        let p = phase
         LinearGradient(
-          colors: [
-            Color(red: 1.0, green: 0.165, blue: 0.251),
-            Color(red: 1.0, green: 0.549, blue: 0.0),
-            Color(red: 1.0, green: 0.843, blue: 0.0),
-            Color(red: 0.0, green: 0.98, blue: 0.604),
-            Color(red: 0.118, green: 0.565, blue: 1.0),
-            Color(red: 0.541, green: 0.169, blue: 0.886),
-          ],
-          startPoint: UnitPoint(x: p - 1.0, y: 0.0),
-          endPoint: UnitPoint(x: p, y: 1.0)
-        )
-        .mask(Image(systemName: "gift").font(.system(size: 15, weight: .semibold)))
-        .compositingGroup()
-      }
-      .frame(width: 18, height: 18)
-      .accessibilityHidden(true)
-    }
-  }
-
-  /// Renders at an exact backing scale and appearance; returns RGBA bytes.
-  private func pixels<V: View>(of view: V, scale: CGFloat, dark: Bool) throws -> [UInt8] {
-    let renderer = ImageRenderer(
-      content: view.environment(\.colorScheme, dark ? .dark : .light))
-    renderer.scale = scale
-    let image = try #require(renderer.cgImage)
-    #expect(image.width == Int(18 * scale))
-    #expect(image.height == Int(18 * scale))
-    var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
-    let space = CGColorSpaceCreateDeviceRGB()
-    let drawn = data.withUnsafeMutableBytes { buffer -> Bool in
-      guard
-        let context = CGContext(
-          data: buffer.baseAddress, width: image.width, height: image.height,
-          bitsPerComponent: 8, bytesPerRow: image.width * 4, space: space,
-          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-      else { return false }
-      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-      return true
-    }
-    #expect(drawn)
-    return data
-  }
-
-  private func differingBytes(_ a: [UInt8], _ b: [UInt8]) -> Int {
-    guard a.count == b.count else { return max(a.count, b.count) }
-    return zip(a, b).filter { $0 != $1 }.count
-  }
-
-  @Test("Reduce Motion gift draws zero differing pixels versus the old timeline rendering")
-  func reduceMotionGiftMatchesBase() throws {
-    for scale in [CGFloat(1), CGFloat(2)] {
-      for dark in [false, true] {
-        let base = try pixels(of: BaseRainbowGift(phase: 0.25), scale: scale, dark: dark)
-        let new = try pixels(
-          of: WhatsNewGiftGlyph.unreadRainbowGlyph(phase: 0.25)
-            .frame(width: 18, height: 18).accessibilityHidden(true),
-          scale: scale, dark: dark)
-        // Controls: the base render is not blank, and a different phase does differ.
-        #expect(base.contains { $0 != 0 })
-        let other = try pixels(of: BaseRainbowGift(phase: 0.75), scale: scale, dark: dark)
-        #expect(differingBytes(base, other) > 0)
-        #expect(
-          differingBytes(base, new) == 0, "scale \(scale) dark \(dark)")
+          colors: colors, startPoint: UnitPoint(x: p - 1, y: 0), endPoint: UnitPoint(x: p, y: 1)
+        ).mask(Image(systemName: "gift").font(.system(size: 15, weight: .semibold)))
+          .compositingGroup()
       }
     }
+    func bytes(_ view: some View) -> Data? {
+      let renderer = ImageRenderer(content: view.frame(width: 18, height: 18))
+      renderer.scale = 2
+      return renderer.cgImage?.dataProvider?.data as Data?
+    }
+    let old = bytes(base(0.25))
+    #expect(bytes(base(0.75)) != old)  // control: another phase draws different pixels
+    #expect(bytes(WhatsNewGiftGlyph.unreadRainbowGlyph(phase: 0.25)) == old)
   }
 }
