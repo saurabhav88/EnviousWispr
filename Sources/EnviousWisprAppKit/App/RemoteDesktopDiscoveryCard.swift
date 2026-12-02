@@ -195,6 +195,8 @@ final class RemoteDesktopDiscoveryPresenter {
       let stillOwned = overlay.isCurrent(receipt)
       overlay.dismissIfCurrent(receipt)
       log("card withdrawn at first render: no longer eligible")
+      // Redundant for OverlayDirector: reChecksOwnerBeforeRender runs isStillWanted before render
+      // and enters the .notPresented fallback branch above.
       if !isSynchronous, stillOwned {
         fallbackToCompactNotice()
       }

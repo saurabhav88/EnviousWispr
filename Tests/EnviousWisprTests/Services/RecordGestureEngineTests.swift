@@ -1349,7 +1349,7 @@ struct RecordGestureEngineTests {
   @Test(
     "recordUnpolished isolates cross-key ownership, matches Carbon IDs, settles on removal, and preserves rebind timer binding"
   )
-  func recordUnpolishedIsolationRemovalAndRebind() {
+  func recordUnpolishedIsolationRemovalAndRebind() throws {
     let rig = Rig()
     let rightCmd = ModifierKeyCodes.rightCommand
     let optChord = ShortcutBinding.keyboard(keyCode: 97, modifiers: [.control, .option])
@@ -1358,11 +1358,12 @@ struct RecordGestureEngineTests {
     bindings.recordUnpolished = optChord
     rig.engine.configure(bindings: bindings, mode: .pushToTalk)
 
-    var pressRoles: [ShortcutRole] = []
+    var presses: [(role: ShortcutRole, seq: UInt64, decision: RecordGesture.PressDecision)] = []
+    var pressRoles: [ShortcutRole] { presses.map(\.role) }
     var loneTapStopCount = 0
     rig.sink.onBatch = { batch in
       for effect in batch.effects {
-        if case .press(let p) = effect { pressRoles.append(p.role) }
+        if case .press(let p) = effect { presses.append((p.role, p.inputSequence, p.decision)) }
         if case .loneTapStop = effect { loneTapStopCount += 1 }
       }
     }
@@ -1447,6 +1448,15 @@ struct RecordGestureEngineTests {
         generation: gen, installation: 11) == nil)
     rig.engine.drainForTesting()
     #expect(rig.engine.snapshot.isLocked)
+    let pressesWhileBareLocked = pressRoles.count
+    #expect(
+      rig.engine.ingestFromListener(
+        role: .record, keyCode: ModifierKeyCodes.rightOption, isPress: true, input: rig.at(6.3),
+        generation: gen, installation: 11) == nil)
+    rig.engine.drainForTesting()
+    #expect(
+      pressRoles.count == pressesWhileBareLocked,
+      "primary listener press must be ignored while optional bare key is locked")
     // Clearing .recordUnpolished settles the locked bare-key take via .holdStop and frees primary.
     var cleared = rebound
     cleared.recordUnpolished = .unbound
@@ -1483,6 +1493,40 @@ struct RecordGestureEngineTests {
     #expect(pressRoles.dropFirst(pressesBeforeReplacement) == [.recordUnpolished])
     rig.engine.ingestOnMain(
       role: .recordUnpolished, isPress: false, input: rig.at(9.2), carbonRegistrationID: 13)
+
+    // 7. A stop-locked optional press whose physical key is still held down continues blocking
+    //    the primary role via s.owned?.role until the optional key releases.
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(9.5), carbonRegistrationID: 14)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(9.6), carbonRegistrationID: 14)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(9.7), carbonRegistrationID: 14)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(9.8), carbonRegistrationID: 14)
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: true, input: rig.at(10.5), carbonRegistrationID: 14)
+    let stopLockedPress = try #require(presses.last)
+    #expect(stopLockedPress.role == .recordUnpolished)
+    guard case .stopLocked = stopLockedPress.decision else {
+      Issue.record("expected .stopLocked decision, got \(stopLockedPress.decision)")
+      return
+    }
+    let seqBeforeBlocked = stopLockedPress.seq
+    let pressesWhileStopLockedHeld = pressRoles.count
+    rig.engine.ingestOnMain(role: .record, isPress: true, input: rig.at(10.6))
+    #expect(
+      pressRoles.count == pressesWhileStopLockedHeld,
+      "primary key must stay blocked until the stop-locked optional hold releases")
+    rig.engine.ingestOnMain(
+      role: .recordUnpolished, isPress: false, input: rig.at(10.7), carbonRegistrationID: 14)
+    rig.engine.ingestOnMain(role: .record, isPress: true, input: rig.at(10.8))
+    let acceptedAfterRelease = Array(presses.dropFirst(pressesWhileStopLockedHeld))
+    #expect(acceptedAfterRelease.map(\.role) == [.record])
+    #expect(
+      acceptedAfterRelease.first?.seq == seqBeforeBlocked + 2,
+      "blocked primary press must not enter admission or advance inputSequence")
+    rig.engine.ingestOnMain(role: .record, isPress: false, input: rig.at(11.5))
   }
 
   @Test(

@@ -503,6 +503,28 @@ struct PolishSetupMonitorTests {
     let second = try #require(monitor.cardTicket(), "the not-ready state got no card")
     #expect(monitor.cardPresented(second))
     #expect(monitor.cardTicket() == nil)
+
+    // Dismissing the card via acknowledge(.card) is also cleared when the Apple kind changes.
+    let ackWorld = World()
+    ackWorld.configuration = Self.appleConfig
+    ackWorld.facts = Self.facts(
+      appleStatus: .unavailable, appleFailureReasons: [.appleIntelligenceDisabled])
+    let ackMonitor = Self.monitor(ackWorld)
+    ackMonitor.start()
+    defer { ackMonitor.stop() }
+    let episode = try #require(ackMonitor.currentEpisode)
+    let ackTicket = try #require(ackMonitor.cardTicket())
+    #expect(ackMonitor.cardPresented(ackTicket))
+    #expect(ackMonitor.cardTicket() == nil)
+    ackMonitor.acknowledge(.card, in: episode)
+    #expect(ackMonitor.episodes.episode?.acknowledged.contains(.card) == true)
+    #expect(ackMonitor.cardTicket() == nil)
+    ackWorld.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.modelNotReady])
+    ackMonitor.configurationOrEligibilityChanged()
+    #expect(ackMonitor.episodes.episode?.acknowledged.contains(.card) == false)
+    #expect(
+      ackMonitor.cardTicket() != nil,
+      "dismissing the first Apple kind kept the new kind silenced")
   }
 
   /// #1454: off (card shown), not ready (card shown), off again: the off card does not return.

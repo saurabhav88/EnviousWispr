@@ -991,31 +991,55 @@ import os
 
   @Test("#4930: a save answering after a newer take began never writes that take's save fields")
   func lateSaveAnswerIsIgnoredForANewerTake() async throws {
-    let outcome = KernelFinalizationOutcome()
-    outcome.rawText = "hello world"
-    let telemetryState = KernelTelemetryState()
-    telemetryState.takeID = "TAKE-A"
-    let (held, release) = AsyncStream.makeStream(of: Void.self)
-    let saving = BoundedWait.Signal()
-    let wiring = makeWiring(
-      outcome: outcome,
-      save: { _, _ in
-        saving.fire()
-        for await _ in held { break }
-        throw WiringTestError.storage
-      },
-      telemetryState: telemetryState)
+    for (shouldThrow, rotateTakeID) in [(false, true), (true, true), (false, false)] {
+      let outcome = KernelFinalizationOutcome()
+      outcome.rawText = "hello world"
+      let telemetryState = KernelTelemetryState()
+      telemetryState.takeID = "TAKE-A"
+      let (held, release) = AsyncStream.makeStream(of: Void.self)
+      let saving = BoundedWait.Signal()
+      let oldID = UUID()
+      let publication = FinishedTakePublication(
+        rowID: oldID, pending: false, token: 99,
+        timing: HistoryCommitTiming(queueMs: 1, commitMs: 2))
+      let wiring = makeWiring(
+        outcome: outcome,
+        save: { _, _ in
+          saving.fire()
+          for await _ in held { break }
+          if shouldThrow {
+            throw HistoryCommitFailure(
+              underlying: WiringTestError.storage, timing: HistoryCommitTiming(queueMs: 3, commitMs: 4))
+          }
+          return publication
+        },
+        telemetryState: telemetryState)
 
-    let storing = Task { try await wiring.store("hello world", UUID(), .ordinary) }
-    try await BoundedWait.until(saving)
-    telemetryState.takeID = "TAKE-B"  // the next take begins while the save is suspended
-    outcome.historySaved = true
-    release.finish()
-    try await storing.value
+      let storing = Task { try await wiring.store("hello world", oldID, .ordinary) }
+      defer { release.finish() }
+      try await BoundedWait.until(saving)
+      if rotateTakeID { telemetryState.takeID = "TAKE-B" }
+      if !rotateTakeID {
+        outcome.transcript = Transcript(text: "newer", backendType: .parakeet)
+      }
+      outcome.historySaved = shouldThrow
+      outcome.historySaveError = shouldThrow ? nil : WiringTestError.storage
+      outcome.historyPublication = nil
+      outcome.historyCommitTiming = nil
+      outcome.permanentSaveRowID = nil
+      telemetryState.historySaveFailed = false
+      release.finish()
+      try await BoundedWait.result(of: storing, onExpiry: { release.finish() }).get()
 
-    #expect(outcome.historySaved, "the earlier take's failure overwrote the newer take")
-    #expect(outcome.historySaveError == nil)
-    #expect(!telemetryState.historySaveFailed)
+      #expect(
+        outcome.historySaved == shouldThrow,
+        "shouldThrow=\(shouldThrow), rotateTakeID=\(rotateTakeID): late save overwrote historySaved")
+      #expect((outcome.historySaveError == nil) == shouldThrow)
+      #expect(outcome.historyPublication == nil)
+      #expect(outcome.historyCommitTiming == nil)
+      #expect(outcome.permanentSaveRowID == nil)
+      #expect(!telemetryState.historySaveFailed)
+    }
   }
 
   @Test("#4930: a saved take keeps the publication its History commit answered")

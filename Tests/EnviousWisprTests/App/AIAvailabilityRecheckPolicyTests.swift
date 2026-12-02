@@ -308,6 +308,20 @@ struct AIAvailabilityRecheckPolicyTests {
     }
     #expect(script.triggers == ["missed_take", "missed_take"])
     #expect(c.missedTakeStartsThisLaunch == AIAvailabilityCoordinator.maxMissedTakeStartsPerLaunch)
+
+    // Once at the launch cap, a missed take returns before arming a debounce so it cannot block
+    // another repair trigger in the debounce window.
+    let script2 = Script()
+    script2.reports = [Self.available, Self.disabled, Self.available]
+    let d = try Self.coordinator(script2, seed: Self.available)
+    for _ in 0..<2 {
+      d.appleIntelligencePolishMissed()
+      await Self.settle(d)
+    }
+    d.appleIntelligencePolishMissed()
+    d.appleIntelligencePolishSucceeded()
+    await Self.settle(d)
+    #expect(script2.triggers == ["missed_take", "missed_take", "polished_take"])
   }
 
   @Test("#1454: a missed take with no stored report still asks for a check; not eligible asks none")

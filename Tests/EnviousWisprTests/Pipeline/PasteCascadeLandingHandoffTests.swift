@@ -83,6 +83,9 @@ struct PasteCascadeLandingHandoffTests {
       pid: pid, bundleID: "com.apple.TextEdit", payload: "Sarah ", ax: ax, scheduler: scheduler)
     #expect(exec.landingCheck(for: tier1, request: request()) == nil)
     #expect(exec.landingCheck(for: try capture(bundle: nil), request: request()) == nil)
+    #expect(
+      exec.landingCheck(for: try capture(bundle: "com.microsoft.VSCode"), request: request())
+        == nil)
   }
 
   @Test(

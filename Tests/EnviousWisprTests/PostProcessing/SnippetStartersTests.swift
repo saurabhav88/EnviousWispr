@@ -302,18 +302,26 @@ struct SnippetStartupGateTests {
     #expect(await gate.wait() == .ready)
   }
 
-  @Test("startup that arrives after the budget but before the timer's turn is expired, not ready")
+  @Test("startup that arrives at or after the budget before the timer's turn is expired, not ready")
   func lateStartupBeforeTheTimerIsExpired() async throws {
-    let deadline = ManualDeadline()
-    let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
-    let gate = SnippetStartupGate(now: { clock.withLock { $0 } }, deadline: { _ in await deadline.wait() })
-    let parked = Task { await gate.wait() }
-    try await BoundedWait.until(deadline.reached)
+    for extra: Duration in [.zero, .seconds(1)] {
+      let deadline = ManualDeadline()
+      let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+      let gate = SnippetStartupGate(
+        now: { clock.withLock { $0 } }, deadline: { _ in await deadline.wait() })
+      let parked = Task { await gate.wait() }
+      defer { deadline.fire() }
+      try await BoundedWait.until(deadline.reached)
 
-    clock.withLock { $0 = $0.advanced(by: SnippetStartupGate.readinessBudget + .seconds(1)) }
-    gate.markReady()
+      clock.withLock { $0 = $0.advanced(by: SnippetStartupGate.readinessBudget + extra) }
+      gate.markReady()
 
-    #expect(await parked.value == .expired)
-    #expect(await gate.wait() == .ready, "later operations are ready")
+      let parkedResult = try await BoundedWait.result(of: parked, onExpiry: { deadline.fire() }).get()
+      #expect(parkedResult == .expired)
+      let followUp = try await BoundedWait.result(
+        of: Task { await gate.wait() }, onExpiry: { deadline.fire() }
+      ).get()
+      #expect(followUp == .ready, "later operations are ready")
+    }
   }
 }
