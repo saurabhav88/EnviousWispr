@@ -267,16 +267,17 @@ public struct WordCorrector: Sendable {
     var current: [Int] = []
   }
 
-  /// #5177: prepares surfaces in pool order, sharing one value per identical surface.
+  /// #5177: prepares surfaces in pool order, sharing one value per byte-identical surface.
+  /// String keys use canonical equivalence, so a bucket holds every spelling that collides.
   private struct SurfacePreparer {
-    var interned: [String: ScoringSurface] = [:]
+    var interned: [String: [ScoringSurface]] = [:]
 
     mutating func prepare(_ text: String) -> ScoringSurface {
-      if let existing = interned[text], existing.text.utf8.elementsEqual(text.utf8) {
+      if let existing = interned[text]?.first(where: { $0.text.utf8.elementsEqual(text.utf8) }) {
         return existing
       }
       let surface = ScoringSurface(text)
-      interned[text] = surface
+      interned[text, default: []].append(surface)
       return surface
     }
   }

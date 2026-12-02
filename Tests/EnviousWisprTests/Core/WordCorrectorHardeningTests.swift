@@ -154,6 +154,41 @@ struct WordCorrectorHardeningTests {
     #expect(corrector.score("", against: "abc").bitPattern == 0)
   }
 
+  @Test("#5177 one shared scratch reproduces the long, short, long golden bit patterns")
+  func sharedScratchKeepsScoreBitPatterns() {
+    var scratch = WordCorrector.LevenshteinScratch()
+    let goldens: [(String, String, UInt64)] = [
+      ("international platform", "intl", 4_594_408_572_584_202_910),
+      ("a", "ab", 4_596_373_779_694_328_218),
+      ("supercalifragilistic", "super", 4_598_011_452_286_099_308),
+    ]
+    for (a, b, bits) in goldens {
+      let score = WordCorrector.score(
+        WordCorrector.ScoringSurface(a), WordCorrector.ScoringSurface(b), scratch: &scratch)
+      #expect(score.bitPattern == bits, "\(a) vs \(b)")
+    }
+  }
+
+  @Test("#5177 composed, decomposed, composed spellings stay byte-exact in the prepared pools")
+  func preparedPoolsKeepEachSpelling() {
+    let spellings = ["caf\u{E9}", "cafe\u{301}", "caf\u{E9}"]
+    let words = spellings.enumerated().map { index, spelling in
+      CustomWord(id: Self.fixedID(20 + index), canonical: spelling, aliases: [spelling])
+    }
+    let packs = spellings.enumerated().map { index, spelling in
+      CustomWord(id: Self.fixedID(30 + index), canonical: spelling, source: .pack)
+    }
+    let lookups = WordCorrector.buildLookups(words: words + packs)
+    let pairs = [
+      (lookups.preparedCanonicals, lookups.lowercasedCanonicals),
+      (lookups.preparedPackCanonicals, lookups.packLowercasedCanonicals),
+      (lookups.preparedSingleFuzzy, lookups.singleFuzzyCandidates.map(\.surface)),
+    ]
+    for (prepared, pool) in pairs {
+      #expect(prepared.map { Array($0.text.utf8) } == pool.map { Array($0.utf8) })
+    }
+  }
+
   private static func fixedID(_ n: Int) -> UUID {
     UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", n))!
   }
