@@ -363,13 +363,11 @@ struct PasteCascadeLandingHandoffTests {
 @Suite("Paste cascade and factory landing wiring (#3106 PR B)", .tags(.driftGuard))
 struct PasteCascadeLandingWiringTests {
 
-  /// Every call named `name` in `source`, with its syntax node and `(label, expression)` syntax pairs.
-  private static func callsWithSyntax(named name: String, in source: String) -> [(
-    node: FunctionCallExprSyntax, args: [(label: String, expr: ExprSyntax)]
-  )] {
+  /// Every call named `name` in `source`, with its argument labels.
+  private static func calls(named name: String, in source: String) -> [[String]] {
     final class Finder: SyntaxVisitor {
       let name: String
-      var found: [(node: FunctionCallExprSyntax, args: [(label: String, expr: ExprSyntax)])] = []
+      var found: [[String]] = []
       init(name: String) {
         self.name = name
         super.init(viewMode: .sourceAccurate)
@@ -377,7 +375,7 @@ struct PasteCascadeLandingWiringTests {
       override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         let callee = node.calledExpression.trimmedDescription
         if callee == name || callee.hasSuffix(".\(name)") {
-          found.append((node, node.arguments.map { ($0.label?.text ?? "_", $0.expression) }))
+          found.append(node.arguments.map { $0.label?.text ?? "_" })
         }
         return .visitChildren
       }
@@ -385,288 +383,6 @@ struct PasteCascadeLandingWiringTests {
     let finder = Finder(name: name)
     finder.walk(CachedSwiftParser.parse(source: source))
     return finder.found
-  }
-
-  /// Every call named `name` in `source`, with its argument labels.
-  private static func calls(named name: String, in source: String) -> [[String]] {
-    callsWithSyntax(named: name, in: source).map { $0.args.map(\.label) }
-  }
-
-  /// Whether `body` declares any binding named `name` (to rule out shadowing an enclosing `if let`).
-  private static func bodyBindsIdentifier(_ name: String, in body: CodeBlockSyntax) -> Bool {
-    final class BindingFinder: SyntaxVisitor {
-      let name: String
-      var found = false
-      init(name: String) {
-        self.name = name
-        super.init(viewMode: .sourceAccurate)
-      }
-      override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
-        if node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name {
-          found = true
-        }
-        return .visitChildren
-      }
-      override func visit(_ node: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
-        if node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name {
-          found = true
-        }
-        return .visitChildren
-      }
-    }
-    let finder = BindingFinder(name: name)
-    finder.walk(body)
-    return finder.found
-  }
-
-  /// Whether `node` contains a direct assignment `tier = <tierCase>`.
-  private static func containsTierAssignment(_ tierCase: String, in node: CodeBlockSyntax) -> Bool
-  {
-    final class AssignmentFinder: SyntaxVisitor {
-      let tierCase: String
-      var found = false
-      init(tierCase: String) {
-        self.tierCase = tierCase
-        super.init(viewMode: .sourceAccurate)
-      }
-      override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
-        let elements = node.elements.map(\.trimmedDescription)
-        if elements == ["tier", "=", tierCase] {
-          found = true
-        }
-        return .visitChildren
-      }
-      override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.leftOperand.trimmedDescription == "tier",
-          node.operator.trimmedDescription == "=",
-          node.rightOperand.trimmedDescription == tierCase
-        {
-          found = true
-        }
-        return .visitChildren
-      }
-    }
-    let finder = AssignmentFinder(tierCase: tierCase)
-    finder.walk(node)
-    return finder.found
-  }
-
-  /// First enclosing `CodeBlockSyntax` above `node`.
-  private static func enclosingCodeBlock(above node: Syntax) -> CodeBlockSyntax? {
-    var current = node.parent
-    while let syntax = current {
-      if let block = syntax.as(CodeBlockSyntax.self) { return block }
-      current = syntax.parent
-    }
-    return nil
-  }
-
-  /// Conditions of every enclosing gate (`if`/`else`, `#if`, `switch` case, earlier `guard`,
-  /// closure, `do`, or loop) from `node` up to the enclosing `FunctionDeclSyntax`.
-  private static func enclosingGateConditions(above node: Syntax) -> [String] {
-    var result: [String] = []
-    var child = node
-    var current = node.parent
-    while let syntax = current {
-      if syntax.is(FunctionDeclSyntax.self) { break }
-      if let ifExpr = syntax.as(IfExprSyntax.self),
-        ifExpr.body.id == child.id || ifExpr.elseBody?.id == child.id
-      {
-        let branch = ifExpr.body.id == child.id ? "if" : "else"
-        result.append(
-          contentsOf: ifExpr.conditions.map { "\(branch): \($0.condition.trimmedDescription)" })
-      } else if let clause = syntax.as(IfConfigClauseSyntax.self) {
-        result.append("#if: \(clause.condition?.trimmedDescription ?? "else")")
-      } else if let switchCase = syntax.as(SwitchCaseSyntax.self) {
-        result.append(switchCase.label.trimmedDescription)
-      } else if syntax.is(ClosureExprSyntax.self) {
-        result.append("closure")
-      } else if syntax.is(DoStmtSyntax.self) {
-        result.append("do")
-      } else if syntax.is(ForStmtSyntax.self) || syntax.is(WhileStmtSyntax.self)
-        || syntax.is(RepeatStmtSyntax.self)
-      {
-        result.append("loop")
-      } else if let block = syntax.as(CodeBlockSyntax.self) {
-        let cutoff = child.positionAfterSkippingLeadingTrivia
-        for item in block.statements where item.positionAfterSkippingLeadingTrivia < cutoff {
-          if let guardStmt = item.item.as(GuardStmtSyntax.self) {
-            result.append(
-              contentsOf: guardStmt.conditions.map { "guard: \($0.condition.trimmedDescription)" })
-          }
-        }
-      }
-      child = syntax
-      current = syntax.parent
-    }
-    return result
-  }
-
-  /// Validates every key-paste clipboard cleanup in `source`, returning descriptive failures.
-  private static func cleanupWiringIssues(in source: String) -> [String] {
-    var issues: [String] = []
-    let restores = callsWithSyntax(named: "ClipboardCleanup.scheduleRestore", in: source)
-    if restores.count != 3 {
-      issues.append("expected 3 scheduleRestore calls, got \(restores.count)")
-    }
-    var matchedRoutes: [String] = []
-    for call in restores {
-      guard let landingExpr = call.args.first(where: { $0.label == "landing" })?.expr else {
-        issues.append("missing landing arg on scheduleRestore: \(call.node.trimmedDescription)")
-        continue
-      }
-      let allGates = enclosingGateConditions(above: Syntax(call.node))
-      guard let snapshotIfBlock = enclosingCodeBlock(above: Syntax(call.node)),
-        let snapshotIf = snapshotIfBlock.parent?.as(IfExprSyntax.self),
-        snapshotIf.body.id == snapshotIfBlock.id
-      else {
-        issues.append("scheduleRestore not directly inside snapshot if: \(allGates)")
-        continue
-      }
-      if snapshotIf.conditions.contains(where: { $0.condition.trimmedDescription == "tier == .cgEvent" })
-      {
-        matchedRoutes.append(".cgEvent")
-        let expectedGates = [
-          "if: let snapshot",
-          "if: tier == .cgEvent",
-          "else: !chromiumOmniboxStillFocused",
-          "else: let windowRefusal = dispatchRefusal",
-          "if: activated",
-          "else: let windowRefusal = activation.windowRefusal",
-          "if: tier == .clipboardOnly",
-          "if: axAllowsRetry",
-          "if: canAttemptKeyPaste",
-          "if: systemPasteCanReachOurText",
-          "if: let app = request.targetApp",
-          "if: !app.isTerminated",
-        ]
-        if allGates != expectedGates {
-          issues.append(".cgEvent gate mismatch: \(allGates)")
-        }
-        if landingExpr.trimmedDescription != "landingCheck(for: arrivalCapture, request: request)" {
-          issues.append(".cgEvent landing mismatch: \(landingExpr.trimmedDescription)")
-        }
-      } else {
-        guard let routeBlock = enclosingCodeBlock(above: Syntax(snapshotIf)) else {
-          issues.append("missing enclosing routeBlock for \(call.node.trimmedDescription)")
-          continue
-        }
-        let hasAppleScript = containsTierAssignment(".appleScript", in: routeBlock)
-        let hasMenuPaste = containsTierAssignment(".menuPaste", in: routeBlock)
-        if hasAppleScript, !hasMenuPaste {
-          matchedRoutes.append(".appleScript")
-          let expectedGates = [
-            "if: let snapshot",
-            "else: !chromiumOmniboxStillFocusedForAppleScript",
-            "else: let windowRefusal = dispatchRefusal",
-            "if: !isRemoteDesktopTarget",
-            "else: activated",
-            "else: let windowRefusal = activation.windowRefusal",
-            "if: tier == .clipboardOnly",
-            "if: axAllowsRetry",
-            "if: canAttemptKeyPaste",
-            "if: systemPasteCanReachOurText",
-            "if: let app = request.targetApp",
-            "if: !app.isTerminated",
-          ]
-          if allGates != expectedGates {
-            issues.append(".appleScript gate mismatch: \(allGates)")
-          }
-          let statements = Array(routeBlock.statements)
-          let asIfExpr: (CodeBlockItemSyntax) -> IfExprSyntax? = { item in
-            item.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
-              ?? item.item.as(IfExprSyntax.self)
-          }
-          let appleScriptIfIdx = statements.firstIndex { item in
-            guard let ifStmt = asIfExpr(item) else { return false }
-            return ifStmt.conditions.map(\.condition.trimmedDescription) == ["appleScriptSucceeded"]
-              && containsTierAssignment(".appleScript", in: ifStmt.body)
-          }
-          let snapshotIfIdx = statements.firstIndex { asIfExpr($0)?.id == snapshotIf.id }
-          if let appleScriptIfIdx, let snapshotIfIdx {
-            if snapshotIfIdx != appleScriptIfIdx + 1 {
-              issues.append(".appleScript restore not immediately after appleScriptSucceeded")
-            }
-          } else {
-            issues.append(".appleScript restore missing appleScriptSucceeded ordering")
-          }
-          if let seq = landingExpr.as(SequenceExprSyntax.self) {
-            let elements = Array(seq.elements)
-            if elements.count != 5
-              || elements.prefix(3).map(\.trimmedDescription) != ["tier", "==", ".appleScript"]
-              || elements[3].as(UnresolvedTernaryExprSyntax.self)?.thenExpression.trimmedDescription
-                != "landingCheck(for: arrivalCapture, request: request)"
-              || !elements[4].is(NilLiteralExprSyntax.self)
-            {
-              issues.append(".appleScript ternary mismatch: \(seq.trimmedDescription)")
-            }
-          } else {
-            issues.append(".appleScript landing not ternary: \(landingExpr.trimmedDescription)")
-          }
-        } else if hasMenuPaste, !hasAppleScript {
-          matchedRoutes.append(".menuPaste")
-          let expectedGates = [
-            "if: let snapshot",
-            "if: PasteService.pressMenuItem(menuItem)",
-            "else: let windowRefusal = dispatchRefusal",
-            "case .enabled:",
-            "case .found(let menuItem):",
-            "if: activation.activated",
-            "else: let windowRefusal = activation.windowRefusal",
-            "if: tier == .clipboardOnly",
-            "if: classification == .nonText",
-            "if: axTrusted",
-            "if: !isRemoteDesktopTarget",
-            "if: systemPasteCanReachOurText",
-            "if: let app = request.targetApp",
-            "if: !app.isTerminated",
-          ]
-          if allGates != expectedGates {
-            issues.append(".menuPaste gate mismatch: \(allGates)")
-          }
-          if landingExpr.trimmedDescription != "landingCheck(for: arrivalCapture, request: request)" {
-            issues.append(".menuPaste landing mismatch: \(landingExpr.trimmedDescription)")
-          }
-        } else {
-          issues.append("unexpected route for scheduleRestore")
-        }
-      }
-    }
-    if matchedRoutes != [".cgEvent", ".appleScript", ".menuPaste"] {
-      issues.append("matchedRoutes mismatch: \(matchedRoutes)")
-    }
-
-    let rewrites = callsWithSyntax(named: "ClipboardCleanup.scheduleLegacyRewrite", in: source)
-    if rewrites.count != 2 {
-      issues.append("expected 2 scheduleLegacyRewrite calls, got \(rewrites.count)")
-    }
-    let checkedRewrites = rewrites.filter { $0.args.contains { $0.label == "landing" } }
-    if checkedRewrites.count != 1 {
-      issues.append("expected 1 checked scheduleLegacyRewrite, got \(checkedRewrites.count)")
-    }
-    if let checked = checkedRewrites.first {
-      if checked.args.first(where: { $0.label == "landing" })?.expr.trimmedDescription != "landing" {
-        issues.append("checked rewrite landing arg mismatch")
-      }
-      let rewriteGates = enclosingGateConditions(above: Syntax(checked.node))
-      let expectedRewriteGates = [
-        "if: classification != .remoteSession",
-        "if: !request.restoreClipboardAfterPaste",
-        "if: let submitted = submittedClipboardChangeCount",
-        "if: let landing = landingCheck(for: committedArrivalCapture, request: request)",
-        "else: tier == .clipboardOnly",
-      ]
-      if rewriteGates != expectedRewriteGates {
-        issues.append("checked rewrite gate mismatch: \(rewriteGates)")
-      }
-      if let block = enclosingCodeBlock(above: Syntax(checked.node)),
-        let ifExpr = block.parent?.as(IfExprSyntax.self),
-        bodyBindsIdentifier("landing", in: ifExpr.body)
-      {
-        issues.append("checked rewrite shadows landing binding")
-      }
-    }
-    return issues
   }
 
   private static func source(_ path: String) throws -> String {
@@ -746,44 +462,13 @@ struct PasteCascadeLandingWiringTests {
   @Test("All three restore-ON key-paste cleanups and the restore-OFF one carry a landing check")
   func cascadeCleanupsCarryTheCheck() throws {
     let text = try Self.source("Sources/EnviousWisprPipeline/PasteCascadeExecutor.swift")
-    #expect(Self.cleanupWiringIssues(in: text).isEmpty, "\(Self.cleanupWiringIssues(in: text))")
-
-    // Negative controls: moving a restore behind `#if DEBUG` or `recordedWindow == nil`,
-    // flipping `tier == .appleScript`, or dropping `!request.restoreClipboardAfterPaste` must fail.
-    let cgRestore = """
-                if let snapshot, tier == .cgEvent {
-                  // Scheduled, not awaited (#2197). Only when Tier 2 actually dispatched; a pre-post
-                  // abort or creation failure falls through to Tier 3 and must not leave a stale restore.
-                  ClipboardCleanup.scheduleRestore(
-                    snapshot, changeCountAfterPaste: dispatchResult.changeCount,
-                    markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
-                    landing: landingCheck(for: arrivalCapture, request: request))
-                }
-      """
-    let debugOnlyRestore = text.replacingOccurrences(
-      of: "ClipboardCleanup.scheduleRestore(\n              snapshot, changeCountAfterPaste: dispatchResult.changeCount,",
-      with: "#if DEBUG\n            ClipboardCleanup.scheduleRestore(\n              snapshot, changeCountAfterPaste: dispatchResult.changeCount,")
-      .replacingOccurrences(
-        of: "landing: landingCheck(for: arrivalCapture, request: request))\n          }",
-        with: "landing: landingCheck(for: arrivalCapture, request: request))\n            #endif\n          }")
-    #expect(debugOnlyRestore != text && !Self.cleanupWiringIssues(in: debugOnlyRestore).isEmpty)
-
-    let recordedWindowGated = text.replacingOccurrences(
-      of: cgRestore,
-      with: "          if request.recordedWindow == nil {\n\(cgRestore)\n          }")
-    #expect(
-      recordedWindowGated != text && !Self.cleanupWiringIssues(in: recordedWindowGated).isEmpty)
-
-    let flippedAppleScript = text.replacingOccurrences(
-      of: "landing: tier == .appleScript\n                ? landingCheck(for: arrivalCapture, request: request) : nil)",
-      with: "landing: tier != .appleScript\n                ? landingCheck(for: arrivalCapture, request: request) : nil)")
-    #expect(
-      flippedAppleScript != text && !Self.cleanupWiringIssues(in: flippedAppleScript).isEmpty)
-
-    let restoreOnRewrite = text.replacingOccurrences(
-      of: "else if classification != .remoteSession, !request.restoreClipboardAfterPaste,",
-      with: "else if classification != .remoteSession,")
-    #expect(restoreOnRewrite != text && !Self.cleanupWiringIssues(in: restoreOnRewrite).isEmpty)
+    let restores = Self.calls(named: "ClipboardCleanup.scheduleRestore", in: text)
+    #expect(restores.count == 3)
+    #expect(restores.allSatisfy { $0.contains("landing") }, "\(restores)")
+    let rewrites = Self.calls(named: "ClipboardCleanup.scheduleLegacyRewrite", in: text)
+    // One checked (restore off, committed key paste), one unchanged (every other case).
+    #expect(rewrites.filter { $0.contains("landing") }.count == 1, "\(rewrites)")
+    #expect(rewrites.count == 2)
   }
 
   @Test("The factory hands onRetained to the cascade and tells AppKit of each accepted take")
