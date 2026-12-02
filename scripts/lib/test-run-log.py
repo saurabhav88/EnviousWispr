@@ -14,6 +14,10 @@ folder: its run-host.txt holds the execution host's `==> run host:` line and its
 retry.json the accepted retry, if any; files older than --started are ignored.
 --remote-file is what remote-lane.py noted for a backup Mac run: the shipped tree
 and, once fetched, the results folder whose lane/ copy is read the same way.
+--queue-wait is the seconds this run waited in THIS Mac's queue for a slot (local or a
+backup Mac's dispatch slot), as the queue helper measured it. A backup Mac's own queue
+wait, when that Mac is busy with its own runs, is not included: it shows in the run's
+streamed output as that Mac's `==> phase local CI queue wait:` line.
 --receipt is a local run's validation receipt: its tree is recorded only when it
 was written during this run. Recording is advice only: every failure prints a warning and exits 0, so
 it can never change a test run's result. Routing itself is not built: the
@@ -23,6 +27,7 @@ follow-up issue compares these lines first.
 import argparse
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -35,6 +40,16 @@ import time
 KEEP_SECONDS = 14 * 24 * 3600
 HOST_LINE = re.compile(r"^==> run host: (\S+) load1=(\S+) ncpu=(\S+) kind=(\S+)\s*$")
 
+
+
+def parse_queue_wait(text):
+    """The queue helper's slot wait in seconds, or None when the value is missing or
+    unusable. A bad value never costs the run its record."""
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return round(value, 1) if math.isfinite(value) and value >= 0 else None
 
 def default_path():
     override = os.environ.get("EW_TEST_RUN_LOG")
@@ -168,6 +183,7 @@ def build_entry(opts, now=None):
         "run_id": opts.run_id, "tree": tree, "kind": opts.kind,
         "host": opts.host, "execution_host": host, "load1": load, "ncpu": ncpu,
         "elapsed_seconds": round(now - opts.started, 1) if opts.started else None,
+        "queue_wait_seconds": opts.queue_wait,
         "outcome": outcome(opts.exit), "exit": opts.exit,
         "flaky_retried": flaky_count(lane, opts.started), "ended": round(now, 1),
     }
@@ -202,6 +218,19 @@ def self_test():
             failures.append(f"entry fields wrong: {entry}")
         if not 99 <= entry["elapsed_seconds"] <= 120:
             failures.append(f"elapsed wrong: {entry['elapsed_seconds']}")
+        if entry["queue_wait_seconds"] is not None:
+            failures.append(f"queue wait without --queue-wait: {entry['queue_wait_seconds']}")
+        opts_q = parser.parse_args(["record", "--run-id", "rq", "--kind", "full", "--host", "local",
+                                    "--started", str(started), "--exit", "0", "--queue-wait", "42.04\n"])
+        if build_entry(opts_q)["queue_wait_seconds"] != 42:
+            failures.append("queue wait not recorded")
+        # One argument with "=", as xcode-test.sh passes it, so a value starting
+        # with a dash cannot be read as another option.
+        for bad in ("", "abc", "nan", "inf", "-3", "-inf"):
+            opts_b = parser.parse_args(["record", "--run-id", "rb", "--kind", "full", "--host", "local",
+                                        "--started", str(started), "--exit", "0", f"--queue-wait={bad}"])
+            if build_entry(opts_b)["queue_wait_seconds"] is not None:
+                failures.append(f"bad queue wait {bad!r} was recorded")
         os.utime(receipt, (started - 50, started - 50))  # an older run's receipt names no tree
         (lane / "retry.json").write_text(json.dumps({"accepted": False, "cases": [{"identity": "a"}]}))
         opts = parser.parse_args(["record", "--run-id", "r2", "--kind", "full", "--host", "local",
@@ -268,6 +297,7 @@ def parse_args_parser():
     rec.add_argument("--lane-dir")
     rec.add_argument("--remote-file")
     rec.add_argument("--receipt")
+    rec.add_argument("--queue-wait", type=parse_queue_wait, default=None)
     return parser
 
 

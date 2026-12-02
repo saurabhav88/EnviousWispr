@@ -9,6 +9,7 @@ import fcntl
 import selectors
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -414,6 +415,13 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         self.run_runner('--grouped', execution=None, rc=1, GROUP_RC='1')
         last = json.loads((self.root / 'test-runs.jsonl').read_text().splitlines()[-1])
         self.assertEqual((last['outcome'], last['exit'], last['tree']), ('fail', 1, None))
+
+    def test_the_run_log_records_the_queue_wait_the_helper_printed(self):
+        # The wait the queue helper printed is the wait the log recorded.
+        result = self.run_runner('--grouped', execution=None)
+        entry = json.loads((self.root / 'test-runs.jsonl').read_text().splitlines()[-1])
+        printed = float(re.search(r'==> phase local CI queue wait: ([0-9.]+)s', result.stdout).group(1))
+        self.assertEqual(entry['queue_wait_seconds'], round(printed, 1))
 
     def test_an_accepted_retry_reaches_the_judge_and_labels_the_receipt(self):
         # #5106: the judge gets the record; the receipt and the run log name the retried case.
