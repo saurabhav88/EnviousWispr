@@ -134,7 +134,7 @@ struct WhatsNewMenuTests {
   }
 
   @Test("Reduce Motion gift draws the old timeline's pixels at phase 0.25 (#5175)")
-  func reduceMotionGiftMatchesBase() {
+  func reduceMotionGiftMatchesBase() throws {
     let colors = [  // literal pre-#5175 rainbow, not the code under test
       (1.0, 0.165, 0.251), (1.0, 0.549, 0.0), (1.0, 0.843, 0.0), (0.0, 0.98, 0.604),
       (0.118, 0.565, 1.0), (0.541, 0.169, 0.886),
@@ -152,8 +152,8 @@ struct WhatsNewMenuTests {
       renderer.scale = 2
       return renderer.cgImage?.dataProvider?.data as Data?
     }
-    let old = bytes(base(0.25))
-    #expect(bytes(base(0.75)) != old)  // control: another phase draws different pixels
+    let old = try #require(bytes(base(0.25)))
+    #expect(try #require(bytes(base(0.75))) != old)  // control: another phase differs
     #expect(bytes(WhatsNewGiftGlyph.unreadRainbowGlyph(phase: 0.25)) == old)
   }
 }
