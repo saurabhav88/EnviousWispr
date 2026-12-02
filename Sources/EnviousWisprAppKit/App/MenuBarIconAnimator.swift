@@ -219,8 +219,8 @@ final class MenuBarIconAnimator {
         }
       })
 
-    // #5031: track system sleep, display sleep, and screen lock independently across all states;
-    // apply pause/resume side effects only while `.updatePending` is active.
+    // #5031/#5172: track system sleep, display sleep, and screen lock independently across all
+    // states; pause and resume the timed states (update cue, processing wheel, meeting wave).
     workspaceObservers.append(
       workspaceNotificationCenter.addObserver(
         forName: NSWorkspace.willSleepNotification,
@@ -304,10 +304,21 @@ final class MenuBarIconAnimator {
     let wasPaused = isDisplayPaused
     mutate(self)
     let isNowPaused = isDisplayPaused
-    guard isNowPaused != wasPaused, currentState == .updatePending else { return }
-    // If Reduce Motion 0.6 still is already applied and still enabled, nothing changes.
-    if appliedUpdateReduceMotion == true && shouldReduceMotion() { return }
-    startUpdatePendingAnimation()
+    guard isNowPaused != wasPaused else { return }
+    switch currentState {
+    case .updatePending:
+      // If Reduce Motion 0.6 still is already applied and still enabled, nothing changes.
+      if appliedUpdateReduceMotion == true && shouldReduceMotion() { return }
+      startUpdatePendingAnimation()
+    case .processing:
+      stopTimer()
+      if !isNowPaused { startProcessingAnimation() }
+    case .meeting:
+      stopTimer()
+      if !isNowPaused { startMeetingWave() }
+    case .idle, .recording, .error:
+      return
+    }
   }
 
   private func setButtonImage(_ image: NSImage?) {
@@ -368,7 +379,7 @@ final class MenuBarIconAnimator {
   // MARK: - Processing Animation (spectrum wheel, rotating, ~15fps)
 
   private func startProcessingAnimation() {
-    setButtonImage(Self.renderProcessingWheel(angle: rotationAngle))
+    setButtonImage(processingFrame())
 
     startFrameTimer(interval: 1.0 / 15.0, state: .processing) { animator in
       animator.rotationAngle += 3.0  // 360° / 8s / 15fps = 3° per frame
@@ -378,11 +389,14 @@ final class MenuBarIconAnimator {
   }
 
   /// #5172: arms a repeating zero-tolerance frame timer. A callback from a superseded generation
-  /// does nothing; one that outlives its button or state stops its own timer.
+  /// does nothing; one that outlives its button or state stops its own timer. While the display
+  /// sleeps, the system sleeps or the screen is locked it arms nothing and the current frame
+  /// stays; `updateVisibilityState` restarts the animation on resume.
   private func startFrameTimer(
     interval: TimeInterval, state: IconState,
     tick: @escaping @MainActor (MenuBarIconAnimator) -> Void
   ) {
+    guard !isDisplayPaused else { return }
     let expectedGeneration = timerGeneration
     timerHandle = timerScheduler(interval, 0, true) { [weak self] in
       guard let self, self.timerGeneration == expectedGeneration else { return }
@@ -568,7 +582,9 @@ final class MenuBarIconAnimator {
 
   private func startMeetingWave() {
     let reduceMotion = shouldReduceMotion()
-    setButtonImage(Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: reduceMotion))
+    // The live wave reuses its cached slot, so a resume after a pause shows the same frame.
+    setButtonImage(
+      reduceMotion ? Self.meetingWaveFrame(phase: meetingPhase, reduceMotion: true) : meetingFrame())
     guard !reduceMotion else { return }
 
     startFrameTimer(interval: 1.0 / 20.0, state: .meeting) { animator in
