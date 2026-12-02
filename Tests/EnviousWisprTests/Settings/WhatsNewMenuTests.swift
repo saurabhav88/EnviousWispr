@@ -132,4 +132,28 @@ struct WhatsNewMenuTests {
     #expect(WhatsNewMenuPresentation.UpdateStatus.checkPrompt.canCheck == true)
     #expect(WhatsNewMenuPresentation.UpdateStatus.available("2.5.3").canCheck == true)
   }
+
+  @Test("Reduce Motion gift draws the old timeline's pixels at phase 0.25 (#5175)")
+  func reduceMotionGiftMatchesBase() throws {
+    let colors = [  // literal pre-#5175 rainbow, not the code under test
+      (1.0, 0.165, 0.251), (1.0, 0.549, 0.0), (1.0, 0.843, 0.0), (0.0, 0.98, 0.604),
+      (0.118, 0.565, 1.0), (0.541, 0.169, 0.886),
+    ].map { Color(red: $0.0, green: $0.1, blue: $0.2) }
+    func base(_ p: Double) -> some View {
+      TimelineView(.animation(minimumInterval: 1.0, paused: false)) { _ in
+        LinearGradient(
+          colors: colors, startPoint: UnitPoint(x: p - 1, y: 0), endPoint: UnitPoint(x: p, y: 1)
+        ).mask(Image(systemName: "gift").font(.system(size: 15, weight: .semibold)))
+          .compositingGroup()
+      }
+    }
+    func bytes(_ view: some View) -> Data? {
+      let renderer = ImageRenderer(content: view.frame(width: 18, height: 18))
+      renderer.scale = 2
+      return renderer.cgImage?.dataProvider?.data as Data?
+    }
+    let old = try #require(bytes(base(0.25)))
+    #expect(try #require(bytes(base(0.75))) != old)  // control: another phase differs
+    #expect(bytes(WhatsNewGiftGlyph.unreadRainbowGlyph(phase: 0.25)) == old)
+  }
 }
