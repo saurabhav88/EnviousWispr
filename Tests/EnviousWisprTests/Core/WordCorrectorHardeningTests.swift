@@ -117,4 +117,99 @@ struct WordCorrectorHardeningTests {
     #expect(result == "I used ChatGPT today")
     #expect(replacements.count == 1)
   }
+
+  // MARK: - #5177 prepared-scorer parity goldens (literals recorded on base 99a36e201)
+
+  /// (candidate, target, expected `score` bit pattern). Each pair is checked in both orders.
+  static let scoreGoldens: [(String, String, UInt64)] = [
+    ("kuberntes", "kubernetes", 4_606_186_328_529_493_110),
+    ("banana", "bananas", 4_604_351_584_748_527_382),  // repeated bigrams
+    ("aaaa", "aaa", 4_606_281_698_874_543_310),
+    ("a", "a", 4_607_182_418_800_017_408),  // one-grapheme Dice fallback
+    ("a", "b", 0),
+    ("a", "ab", 4_596_373_779_694_328_218),
+    ("caf\u{E9}", "cafe\u{301}", 4_607_182_418_800_017_408),  // composed vs decomposed
+    ("\u{E9}mile", "emile", 4_603_759_683_083_215_832),
+    ("o'reilly", "oreilly", 4_605_900_625_059_919_652),
+    ("githib.com", "github.com", 4_606_021_490_896_073_014),
+    ("international platform", "intl", 4_594_408_572_584_202_910),  // long/short
+    ("supercalifragilistic", "super", 4_598_011_452_286_099_308),
+    ("x1", "x2", 4_600_877_379_321_698_714),
+    (
+      "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}x",
+      "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}y", 4_596_373_779_694_328_218
+    ),
+    ("", "", 4_607_182_418_800_017_408),
+    ("enviuslabs", "envious labs", 4_605_501_074_939_132_422),
+    ("polyethelene", "polyethylene", 4_606_227_109_788_150_940),
+  ]
+
+  @Test("#5177 public score keeps its exact Double bit patterns in both operand orders")
+  func scoreBitPatternsUnchanged() {
+    for (a, b, bits) in Self.scoreGoldens {
+      #expect(corrector.score(a, against: b).bitPattern == bits, "\(a) vs \(b)")
+      #expect(corrector.score(b, against: a).bitPattern == bits, "\(b) vs \(a)")
+    }
+    // An empty candidate against a non-empty target scores 0 (the reverse order traps today).
+    #expect(corrector.score("", against: "abc").bitPattern == 0)
+  }
+
+  private static func fixedID(_ n: Int) -> UUID {
+    UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", n))!
+  }
+
+  @Test("#5177 all five fuzzy pools keep their corrected text and ordered source IDs")
+  func fuzzyPoolOutputsUnchanged() {
+    let id = Self.fixedID
+    let lookups = WordCorrector.buildLookups(words: [
+      CustomWord(
+        id: id(1), canonical: "International Platform", aliases: ["international platform"]),
+      CustomWord(id: id(2), canonical: "Kubernetes", aliases: ["kubernetes"]),
+      CustomWord(id: id(3), canonical: "Envious Labs"),
+      CustomWord(id: id(5), canonical: "EnviousWispr.com", aliases: ["enviouswispr.com"]),
+      CustomWord(id: id(6), canonical: "ameritrade", aliases: ["ameritraid"], source: .pack),
+      CustomWord(id: id(7), canonical: "polyethylene", source: .pack),
+    ])
+    let cases: [(String, String, [Int])] = [
+      ("visit international platforn today", "visit International Platform today", [1]),  // Pass 2
+      ("see international platforn.com now", "see International Platform.com now", [1]),  // Pass 2 peeled
+      ("deployed to kuberntes", "deployed to Kubernetes", [2]),  // Pass 4
+      ("docs at kuberntes.io", "docs at Kubernetes.io", [2]),  // Pass 4 peeled
+      ("kuberntes's docs", "Kubernetes's docs", [2]),  // grammar peel
+      ("at enviuslabs today", "at Envious Labs today", [3]),  // Pass 5
+      ("open enviouswhispr.com please", "open EnviousWispr.com please", [5]),  // unpeeled domain
+      ("bought amerytraid stock", "bought ameritrade stock", [6]),  // pack Pass 4
+      ("a polyethelene bag", "a polyethylene bag", [7]),  // pack Pass 5
+      ("kuberntes and international platforn", "Kubernetes and International Platform", [1, 2]),  // multi-word passes run first
+      ("Kubernetes and Envious Labs", "Kubernetes and Envious Labs", []),
+    ]
+    for (input, expected, ids) in cases {
+      let (text, replacements) = corrector.correct(input, using: lookups)
+      #expect(Array(text.utf8) == Array(expected.utf8), "\(input)")
+      #expect(replacements.map(\.sourceID) == ids.map(id), "\(input)")
+    }
+    let ambiguous = WordCorrector.buildLookups(words: [
+      CustomWord(id: id(8), canonical: "Kubernetes"),
+      CustomWord(id: id(9), canonical: "Kubernetis"),
+    ])
+    let (text, replacements) = corrector.correct("deployed to kubernetas", using: ambiguous)
+    #expect(text == "deployed to kubernetas")
+    #expect(replacements.isEmpty)
+  }
+
+  @Test("#5177 old/new/old lookup snapshots each keep their own replacement IDs")
+  func lookupSnapshotsKeepTheirOwnIDs() {
+    let old = WordCorrector.buildLookups(words: [
+      CustomWord(id: Self.fixedID(10), canonical: "Kubernetes", aliases: ["kubernetes"])
+    ])
+    let new = WordCorrector.buildLookups(words: [
+      CustomWord(
+        id: Self.fixedID(11), canonical: "Kubernetes", aliases: ["kubernetes", "kubernets"])
+    ])
+    for (lookups, expectedID) in [(old, 10), (new, 11), (old, 10)] {
+      let (text, replacements) = corrector.correct("deployed to kuberntes", using: lookups)
+      #expect(text == "deployed to Kubernetes")
+      #expect(replacements.map(\.sourceID) == [Self.fixedID(expectedID)])
+    }
+  }
 }
