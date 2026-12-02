@@ -30,6 +30,16 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
   /// The main window is closing. The coordinator re-decides the Dock policy without it.
   var onMainWindowClosed: (@MainActor (NSWindow) -> Void)?
 
+  /// Whether the main window is on screen, injected into its content (#5174).
+  let onScreen = MainWindowOnScreen()
+
+  /// The on-screen reading, the same one the Setup window uses. Injected in tests, which have no
+  /// window server occlusion; production asks the window and the app.
+  var isOnScreen: (NSWindow) -> Bool = { window in
+    window.isVisible && !window.isMiniaturized && !NSApp.isHidden
+      && window.occlusionState.contains(.visible)
+  }
+
   /// The saved-frame key. Tests use a throwaway name so they never read or overwrite the user's
   /// saved main-window frame (`NSWindow Frame main`).
   var frameName = MainWindowLayout.frameName
@@ -47,12 +57,26 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
     let window = self.window ?? makeWindow()
     if window.isMiniaturized { window.deminiaturize(nil) }
     window.makeKeyAndOrderFront(nil)
+    updateOnScreen()
   }
 
   /// Takes the window off screen without closing it (Setup covers it; closing would reset it).
   func orderOut() {
     window?.orderOut(nil)
+    updateOnScreen()
   }
+
+  /// Hands the window's current on-screen state to its content. Hiding the app, another window or
+  /// Space covering it, a sleeping display and a locked screen all arrive as occlusion changes.
+  func updateOnScreen() {
+    guard let window else { return }
+    let visible = isOnScreen(window)
+    if onScreen.isOnScreen != visible { onScreen.isOnScreen = visible }
+  }
+
+  func windowDidChangeOcclusionState(_ notification: Notification) { updateOnScreen() }
+  func windowDidMiniaturize(_ notification: Notification) { updateOnScreen() }
+  func windowDidDeminiaturize(_ notification: Notification) { updateOnScreen() }
 
   private func makeWindow() -> NSWindow {
     let window = NSWindow(
@@ -72,7 +96,8 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
     // The Window menu entry is our own command (it also reopens a closed window), so the automatic
     // list entry would show it twice.
     window.isExcludedFromWindowsMenu = true
-    let host = NSHostingController(rootView: makeContent?() ?? AnyView(EmptyView()))
+    let host = NSHostingController(
+      rootView: AnyView((makeContent?() ?? AnyView(EmptyView())).environment(onScreen)))
     // The window's size is the user's (and the saved frame's), not the content's: by default the
     // host resizes its window to the SwiftUI content's ideal size, which shrank it on first show
     // and would override the saved frame. The minimum is set on the window below.
@@ -139,4 +164,11 @@ enum MainWindowLayout {
   /// The saved-frame key the SwiftUI `Window(id: "main")` used (`NSWindow Frame main`), kept so
   /// every existing user keeps their size and position.
   static let frameName = "main"
+}
+
+/// Whether the main window is on screen (#5174). A view that animates for the eye reads it so the
+/// animation stops while nobody can see it; true until the window first reports otherwise.
+@MainActor @Observable
+final class MainWindowOnScreen {
+  var isOnScreen = true
 }

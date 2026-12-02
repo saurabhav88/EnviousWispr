@@ -10,6 +10,9 @@ struct StatusBadge: View {
   var textOverride: String? = nil
   // PR7 of #763: live phase resolves through LiveRecordingState.
   @Environment(LiveRecordingState.self) private var liveRecordingState
+  /// #5174: the pulse redrew the toolbar on every frame of a recording even with the window
+  /// hidden. Absent outside the main window, where the pulse keeps running as before.
+  @Environment(MainWindowOnScreen.self) private var mainWindowOnScreen: MainWindowOnScreen?
 
   var body: some View {
     Group {
@@ -18,7 +21,7 @@ struct StatusBadge: View {
         pill {
           Image(systemName: "mic.fill")
             .foregroundStyle(.stError)
-            .symbolEffect(.pulse)
+            .symbolEffect(.pulse, isActive: mainWindowOnScreen?.isOnScreen ?? true)
           Text(DictationNarrator.recordingStatus)
             .foregroundStyle(.secondary)
         }
