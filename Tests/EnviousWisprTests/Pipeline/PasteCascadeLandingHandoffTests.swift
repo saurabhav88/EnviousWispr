@@ -583,9 +583,9 @@ struct PasteCascadeLandingWiringTests {
           let menuPressIf = try #require(routeBlock.parent?.as(IfExprSyntax.self))
           #expect(menuPressIf.body.id == routeBlock.id)
           #expect(
-            menuPressIf.conditions.contains {
-              $0.condition.trimmedDescription == "PasteService.pressMenuItem(menuItem)"
-            }, ".menuPaste restore must sit inside the successful pressMenuItem branch")
+            menuPressIf.conditions.map(\.condition.trimmedDescription) == [
+              "PasteService.pressMenuItem(menuItem)"
+            ], ".menuPaste restore must run for every successful pressMenuItem without extra gating")
           #expect(
             landingExpr.trimmedDescription == "landingCheck(for: arrivalCapture, request: request)",
             ".menuPaste restore must pass landingCheck directly")
@@ -606,23 +606,12 @@ struct PasteCascadeLandingWiringTests {
     let enclosingIf = try #require(codeBlock.parent?.as(IfExprSyntax.self))
     #expect(enclosingIf.body.id == codeBlock.id)
     #expect(
-      enclosingIf.conditions.contains {
-        $0.condition.trimmedDescription == "!request.restoreClipboardAfterPaste"
-      }, "checked legacy rewrite must require restoreClipboardAfterPaste == false")
-    #expect(
-      enclosingIf.conditions.contains {
-        $0.condition.trimmedDescription == "classification != .remoteSession"
-      }, "checked legacy rewrite must exclude remote sessions")
-    #expect(
-      enclosingIf.conditions.contains { element in
-        guard let binding = element.condition.as(OptionalBindingConditionSyntax.self) else {
-          return false
-        }
-        return binding.bindingSpecifier.tokenKind == .keyword(.let)
-          && binding.pattern.trimmedDescription == "landing"
-          && binding.initializer?.value.trimmedDescription
-            == "landingCheck(for: committedArrivalCapture, request: request)"
-      })
+      enclosingIf.conditions.map(\.condition.trimmedDescription) == [
+        "classification != .remoteSession",
+        "!request.restoreClipboardAfterPaste",
+        "let submitted = submittedClipboardChangeCount",
+        "let landing = landingCheck(for: committedArrivalCapture, request: request)",
+      ], "checked legacy rewrite must guard exactly on non-remote restore-off committed paste")
     #expect(!Self.bodyBindsIdentifier("landing", in: enclosingIf.body))
     #expect(rewrites.count == 2)
   }

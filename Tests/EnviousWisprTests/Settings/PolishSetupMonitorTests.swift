@@ -513,6 +513,9 @@ struct PolishSetupMonitorTests {
     ackMonitor.start()
     defer { ackMonitor.stop() }
     let episode = try #require(ackMonitor.currentEpisode)
+    let ackTicket = try #require(ackMonitor.cardTicket())
+    #expect(ackMonitor.cardPresented(ackTicket))
+    #expect(ackMonitor.cardTicket() == nil)
     ackMonitor.acknowledge(.card, in: episode)
     #expect(ackMonitor.cardTicket() == nil)
     ackWorld.facts = Self.facts(appleStatus: .unavailable, appleFailureReasons: [.modelNotReady])
