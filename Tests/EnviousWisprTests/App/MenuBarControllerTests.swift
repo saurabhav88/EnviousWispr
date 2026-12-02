@@ -1638,6 +1638,38 @@ struct MenuBarControllerTests {
   }
 
   @Test(
+    "processing and meeting stop ticking while locked or asleep and resume on wake",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5172", "Pause timed frames"))
+  func timedStatesPauseWhileHidden() throws {
+    let workspace = NotificationCenter()
+    let distributed = NotificationCenter()
+    let scheduler = FakeAnimationScheduler()
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    let animator = MenuBarIconAnimator(
+      workspaceNotificationCenter: workspace, distributedNotificationCenter: distributed,
+      shouldReduceMotion: { false }, isDisplayAsleepProvider: { false },
+      isScreenLockedProvider: { false }, timerScheduler: scheduler.schedule)
+    animator.configure(button: button)
+    animator.transition(to: .processing)
+    let wheel = try #require(scheduler.activeHandle)
+    wheel.fire()
+    let held = try #require(button.image)
+    distributed.post(name: MenuBarIconAnimator.screenLockedNotification, object: nil)
+    #expect(wheel.invalidated && scheduler.activeHandle == nil && button.image === held)
+    distributed.post(name: MenuBarIconAnimator.screenUnlockedNotification, object: nil)
+    #expect(try #require(scheduler.activeHandle).invalidated == false && button.image === held)
+
+    // Entering the meeting while the display sleeps shows its frame and arms nothing.
+    workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    animator.transition(to: .meeting)
+    #expect(scheduler.activeHandle == nil && button.image != nil)
+    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    #expect(scheduler.activeHandle == nil, "a Reduce Motion restart while asleep stays paused")
+    workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+    #expect(scheduler.activeHandle?.interval == 1.0 / 20.0)
+  }
+
+  @Test(
     "timed frames reuse cached legacy images that draw identically; meeting caches to tick 216,000",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/5172", "Cached timed frames"))
   func timedFramesReuseCachedLegacyImages() throws {
