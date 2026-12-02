@@ -595,27 +595,42 @@ struct TranscriptCoordinatorTests {
     @Test("a learn waiting on an EARLIER receipt gets nil after the deadline, with a later command still queued and the timer not run (#4930 phase 6)")
     func earlierReceiptAfterDeadlineGetsNil() async throws {
       let dir = Self.makeTempDir()
-      defer { Self.cleanup(dir) }
       let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
       let memory = LearnMemory(fileURL: dir.appendingPathComponent(LearnMemory.fileName))
       let (first, second) = (WorkerHold(), WorkerHold())
       let calls = LockedCounter()
       memory.afterCommitForTesting = { calls.next() == 1 ? first.park() : second.park() }
       let earlier = memory.admitRefresh()
-      try await BoundedWait.until(first.reached)
-      _ = memory.admitUndo(CorrectionPairKey.make(original: "a", corrected: "B"))  // the accepted tail
-      let parked = BoundedWait.Signal()
-      memory.onWaiterParkedForTesting = { parked.fire() }
-      defer { memory.onWaiterParkedForTesting = nil }
-      let waiter = Task { await memory.wait(for: earlier) }
-      try await BoundedWait.until(parked)
-      let rig = QuitRig()
-      #expect(rig.ask(coordinator, memory: memory) == false)
-      rig.offset.seconds = 2  // exact deadline boundary; its timer has not run
-      first.open()  // the earlier answer arrives; the tail is still held
-      #expect(await waiter.value == nil, "an answer after the deadline is a release, whatever it waited on")
-      #expect(rig.expired == 0, "the timer and the tail have not run")
-      second.open()
+      var tail: SerialCommandDrain.Receipt<LearnMemoryMutation<LearnUserNoResult>>?
+      var waiter: Task<Bool?, Never>?
+      do {
+        try await BoundedWait.until(first.reached)
+        tail = memory.admitUndo(CorrectionPairKey.make(original: "a", corrected: "B"))  // the accepted tail
+        let parked = BoundedWait.Signal()
+        memory.onWaiterParkedForTesting = { parked.fire() }
+        let parkedWaiter = Task { await memory.wait(for: earlier) }
+        waiter = parkedWaiter
+        try await BoundedWait.until(parked)
+        memory.onWaiterParkedForTesting = nil
+        let rig = QuitRig()
+        #expect(rig.ask(coordinator, memory: memory) == false)
+        rig.offset.seconds = 2  // exact deadline boundary; its timer has not run
+        first.open()  // the earlier answer arrives; the tail is still held
+        #expect(await parkedWaiter.value == nil, "an answer after the deadline is a release, whatever it waited on")
+        #expect(rig.expired == 0, "the timer and the tail have not run")
+        second.open()
+        if let tail { _ = await tail.result() }
+        Self.cleanup(dir)
+      } catch {
+        memory.onWaiterParkedForTesting = nil
+        first.open()
+        second.open()
+        if let waiter { _ = await waiter.value }
+        _ = await earlier.result()
+        if let tail { _ = await tail.result() }
+        Self.cleanup(dir)
+        throw error
+      }
     }
 
     private final class LockedCounter: @unchecked Sendable {
