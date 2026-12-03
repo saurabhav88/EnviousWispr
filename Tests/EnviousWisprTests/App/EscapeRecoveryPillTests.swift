@@ -324,7 +324,7 @@ struct EscapeRecoveryPillTests {
       ("interruption", { $0.present(.interruption(reason: .deviceRemoved)) }),
       ("caching model", { $0.present(.cachingModel(engineLabel: "Parakeet v3")) }),
       ("engine ready", { $0.present(.engineReady) }),
-      ("recovery notice", { $0.present(.recoveryNotice(onDiscard: {})) }),
+      ("recovery notice", { $0.present(.recoveryNotice(.preview {})) }),
       ("recovery succeeded", { $0.present(.recoverySucceeded) }),
     ]
 
@@ -449,11 +449,12 @@ struct EscapeRecoveryPillTests {
       showOverlay: { box.intents.append($0) },
       cancelPendingWarning: {},
       schedulePostCompletionWarning: { _ in },
-      appendTranscript: { _ in },
+      refreshTranscript: { _, _ in },
       onDurableSave: { _ in },
       inputMode: { nil },
       driver: driver,
-      presentEscapeRecoveryPill: { box.payloads.append($0) })
+      presentEscapeRecoveryPill: { box.payloads.append($0) },
+      refreshPendingTranscript: { _, _, onLive in onLive?() })
     return PipelineStateChangeHandlerFactory.make(backendLabel: "parakeet", deps: deps)
   }
 }

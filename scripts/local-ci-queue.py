@@ -157,6 +157,19 @@ def prepare():
 WAITING = "==> Local CI queue: another run is using this Mac; waiting for its slot (short runs go first)"
 
 
+def report_wait(seconds):
+    """Print the monotonic slot wait and, when EW_QUEUE_WAIT_FILE names a file, write it
+    there for the test-run log's queue_wait_seconds (best effort: never fails the claim).
+    The file is written first, so a run cancelled after the line prints keeps the value."""
+    target = os.environ.get("EW_QUEUE_WAIT_FILE")
+    if target:
+        try:
+            Path(target).write_text(f"{seconds:.3f}\n")
+        except OSError:
+            pass
+    print(f"==> phase local CI queue wait: {seconds:.3f}s", flush=True)
+
+
 def wait_short(fd):
     # Registered from the moment the shared lock is held until the slot is ours.
     pfd = open_checked(priority_path())
@@ -213,7 +226,7 @@ def acquire(fd, kind="full"):
         wait_short(fd)
     else:
         wait_full(fd)
-    print(f"==> phase local CI queue wait: {time.monotonic() - started:.3f}s", flush=True)
+    report_wait(time.monotonic() - started)
     print("==> Local CI queue: slot acquired (one local test run at a time)", flush=True)
     # No LOCK_UN here. The parent runner still owns the same descriptor.
 
@@ -296,7 +309,7 @@ def acquire_any(slots, kind):
                     print(waiting_line(slots, "full run"), flush=True)
                     announced = True
                 time.sleep(1)  # poll: never block on a slot while holding priority.lock
-    print(f"==> phase local CI queue wait: {time.monotonic() - started:.3f}s", flush=True)
+    report_wait(time.monotonic() - started)
     print(f"==> Local CI queue: slot acquired on {won}", flush=True)
     print(f"EW_SLOT_HOST={won}", flush=True)
     return won

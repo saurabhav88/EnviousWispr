@@ -19,6 +19,61 @@ import os
 // against these closures (`TextProcessingRunner` / `TranscriptStore` /
 // `PasteCascadeExecutor`) in `KernelFinalizationWiringTests`.
 
+/// #4930 phase 2: the publication a finished dictation's History commit made. A later delivery
+/// refresh of that row is valid only while its token is still the live one for the row.
+package struct FinishedTakePublication: Equatable, Sendable {
+  package let rowID: UUID
+  package let pending: Bool
+  package let token: UInt64
+  /// How long this take's commit queued and ran, measured on a monotonic clock. It travels with
+  /// the publication, which the wiring sets only for the originating take.
+  package let timing: HistoryCommitTiming?
+
+  package init(rowID: UUID, pending: Bool, token: UInt64, timing: HistoryCommitTiming? = nil) {
+    self.rowID = rowID
+    self.pending = pending
+    self.token = token
+    self.timing = timing
+  }
+}
+
+/// #4930 phase 2: a failed commit that ran, with its measured intervals. The store step unwraps it:
+/// the error keeps its own classification and the timing goes to the take's outcome.
+package struct HistoryCommitFailure: Error {
+  package let underlying: any Error
+  package let timing: HistoryCommitTiming
+
+  package init(underlying: any Error, timing: HistoryCommitTiming) {
+    self.underlying = underlying
+    self.timing = timing
+  }
+}
+
+/// #4930 phase 2: the two intervals of a finished take's History commit, in whole milliseconds.
+package struct HistoryCommitTiming: Equatable, Sendable {
+  /// Admission to the command starting: the paste's wait behind earlier History commands.
+  package let queueMs: Int
+  /// The command starting to its result.
+  package let commitMs: Int
+
+  package init(queueMs: Int, commitMs: Int) {
+    self.queueMs = queueMs
+    self.commitMs = commitMs
+  }
+}
+
+/// #4930 phase 2: what History's admitted commit answered for a finished dictation.
+package enum FinishedTakeCommit: Sendable {
+  case saved(FinishedTakePublication)
+  case savedPending(FinishedTakePublication)
+  case failed(any Error)
+}
+
+/// The app's History seam for a finished dictation: writes the row (`pending` for an Escape
+/// Recovery row) as one History command and answers once it landed. Supplied by AppKit.
+package typealias HistoryCommit =
+  @MainActor (_ transcript: Transcript, _ pending: Bool) async -> FinishedTakeCommit
+
 /// The polish/storage side-channel (PR-4 §3.3). The kernel's three closures
 /// thread only a `String`; this reference carries the raw / polished split and
 /// the polish metadata the `store` closure and the driver need. `@Observable`
@@ -179,6 +234,14 @@ final class KernelFinalizationOutcome {
   /// row id it minted, so an optimistic `historySaved` or another take's row never qualifies.
   /// Not a power-loss durability guarantee.
   var permanentSaveRowID: UUID?
+  /// #4930 phase 2: the publication THIS take's History commit made (ordinary or pending), set
+  /// only after a successful commit for the originating take; reset per session by the driver.
+  /// The delivery refresh and the Escape offer read it, so a deleted, replaced or promoted row
+  /// is never touched by a stale callback.
+  var historyPublication: FinishedTakePublication?
+  /// #4930 phase 2: the originating take's commit intervals, set for a saved or a measured failed
+  /// commit; nil when no command ran. Reset per session by the driver.
+  var historyCommitTiming: HistoryCommitTiming?
 
   init() {}
 }
@@ -423,7 +486,10 @@ struct KernelFinalizationWiring {
     // lands in. The alternative — a second `savePending` closure — makes it
     // possible to wire one and forget the other, and the failure would be a row
     // written to permanent History by a feature promising to hold it for a day.
-    save: @escaping @MainActor (Transcript, FinalizationDisposition) throws -> Void,
+    // #4930 phase 2: async, and answers the publication the commit made (nil for a test seam
+    // with no History behind it).
+    save: @escaping @MainActor (Transcript, FinalizationDisposition) async throws
+      -> FinishedTakePublication?,
     deliverPaste: @escaping @MainActor (PasteDeliveryRequest) async -> PasteDeliveryResult,
     // Caret reader seam. Production reads the live focused field; tests inject
     // deterministic context so the real composition path can be driven without
@@ -523,6 +589,11 @@ struct KernelFinalizationWiring {
     // Defaulted (fresh, tail fields nil) so other construction sites stay
     // source-compatible; the factory passes the shared instance.
     telemetryState: KernelTelemetryState = KernelTelemetryState(),
+    // #4930 phase 6: the snippet store's startup. Each finalization waits on it once, bounded,
+    // before the chain runs; at expiry that take skips snippet expansion and carries on.
+    // Defaulted to an already-ready gate for tests that are not about startup; production
+    // passes the coordinator's gate through the factory inputs.
+    snippetStartup: SnippetStartupGate = .alreadyReady,
     // #2146 clipboard seam. REQUIRED — deliberately not defaulted, and this is
     // the whole point of the parameter.
     //
@@ -589,6 +660,22 @@ struct KernelFinalizationWiring {
         // #3124: frozen with the lock at session start; a context without a config is
         // American, today's behaviour.
         englishSpelling: context.config?.englishSpelling ?? .american)
+      // #4930 phase 6: the one bounded wait for the snippet store's startup, after everything
+      // this take froze above and before any text is processed. The kernel rechecks the take
+      // after this closure returns; checking here as well stops a take that ended during the
+      // wait from running the chain at all.
+      let waitingTake = telemetryState.takeID
+      let waitBegan = ContinuousClock.now
+      let startup = await snippetStartup.wait()
+      let waitedMs = Int((ContinuousClock.now - waitBegan) / .milliseconds(1))
+      Task {
+        await AppLogger.shared.log(
+          "Snippet readiness: \(startup == .ready ? "ready" : "expired") after \(waitedMs)ms",
+          level: .info, category: "PipelineTiming")
+      }
+      guard telemetryState.takeID == waitingTake else { throw CancellationError() }
+      // Expired: this take runs without snippet expansion. The next one waits again, or not
+      // at all once startup was published.
       let start = CFAbsoluteTimeGetCurrent()
       // #145: ITN runs BEFORE polish so it doubles as the raw-fallback floor —
       // polish-rejected/disabled both deliver the post-ITN text.
@@ -596,7 +683,7 @@ struct KernelFinalizationWiring {
         rawText: raw,
         evidence: evidence,
         targetAppName: context.targetApp?.localizedName,
-        steps: steps.orderedChain,
+        steps: steps.orderedChainForLiveTake(expandingSnippets: startup == .ready),
         frozenCorrectorVocabulary: frozenCorrectorVocabulary,
         fixLearnedWords: fixLearnedWords,
         polishSetup: Self.polishSetupProbe(
@@ -770,8 +857,9 @@ struct KernelFinalizationWiring {
     // when the save throws. A storage failure (full disk / permission / read-only)
     // is recorded on the outcome + telemetry side-channel and ABSORBED — it does
     // NOT propagate, so the kernel proceeds to deliver the already-polished text
-    // and finishes `.completed`. The crash-recovery spool is retained (cleanup is
-    // gated on `historySaved`), so History self-heals on next launch. Clipboard
+    // and finishes `.completed`. A failed save DESTROYS the crash-recovery spool (#1740:
+    // `RecoveryCoordinator.handleHistorySaveFailed`), and the failure pill tells the user the
+    // text is not in History; the delivered text is theirs to keep. Clipboard
     // behavior is unchanged (`pipeline-mechanics.md` RULE: clipboard-restore-is-sacred).
     store = { text, transcriptID, disposition in
       let transcript = Transcript(
@@ -819,14 +907,33 @@ struct KernelFinalizationWiring {
           disposition.isEscapeRecovery ? telemetryState.takeID : nil)
       outcome.transcript = transcript
       outcome.permanentSaveRowID = nil
+      outcome.historyPublication = nil
+      outcome.historyCommitTiming = nil
+      // #4930 phase 2: the save suspends while History's worker writes. The transcript and
+      // disposition above are frozen locals, and the take identity is snapshotted here; the
+      // result below is applied only if this take still owns the outcome, so a later take's
+      // fields are never overwritten by an earlier take's answer.
+      let takeAtSave = telemetryState.takeID
+      let stillOriginatingTake: @MainActor () -> Bool = {
+        telemetryState.takeID == takeAtSave && outcome.transcript?.id == transcript.id
+      }
       do {
-        try save(transcript, disposition)
+        let publication = try await save(transcript, disposition)
+        guard stillOriginatingTake() else { return }
         outcome.historySaved = true
         outcome.historySaveError = nil
+        outcome.historyPublication = publication
+        outcome.historyCommitTiming = publication?.timing
         if disposition == .ordinary { outcome.permanentSaveRowID = transcriptID }
       } catch {
+        guard stillOriginatingTake() else { return }
         outcome.historySaved = false
-        outcome.historySaveError = error
+        if let failure = error as? HistoryCommitFailure {
+          outcome.historySaveError = failure.underlying
+          outcome.historyCommitTiming = failure.timing
+        } else {
+          outcome.historySaveError = error
+        }
         // Mirror the failure onto the telemetry side-channel so the lifecycle
         // sink can withhold the "transcript durably saved" success marker on a
         // degraded-save completion (#1167).

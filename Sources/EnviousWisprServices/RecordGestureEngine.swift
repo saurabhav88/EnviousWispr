@@ -1,3 +1,4 @@
+import AppKit
 import EnviousWisprCore
 import Foundation
 import os
@@ -104,6 +105,8 @@ package final class RecordGestureEngine: Sendable {
 
   package struct Press: Sendable {
     package let inputSequence: UInt64
+    /// Which record role (`record` or `recordUnpolished`) produced this press (#5109).
+    package let role: ShortcutRole
     /// The mode and record key this press was decided under, so its telemetry reports them even
     /// if the configuration changes before the main thread executes it (r1 A).
     package let mode: RecordingMode
@@ -134,6 +137,7 @@ package final class RecordGestureEngine: Sendable {
   /// decision time so a later rebind cannot change what it reports.
   package struct LockHeld: Sendable {
     package let inputSequence: UInt64
+    package let role: ShortcutRole
     package let mode: RecordingMode
     package let keyCode: UInt16
     package let input: RecordGesture.InputTime
@@ -215,6 +219,10 @@ package final class RecordGestureEngine: Sendable {
 
   private struct PendingTimer: Sendable {
     let token: UInt64
+    let role: ShortcutRole
+    /// Binding captured when the quick-release timer was armed, so a mid-window rebind or clear
+    /// never prevents `checkLoneTap` from stopping the active take (#5109).
+    let binding: ShortcutBinding
     let attemptID: UInt64
     let capturedGeneration: UInt64
     let trace: QuickReleaseTrace
@@ -225,13 +233,17 @@ package final class RecordGestureEngine: Sendable {
     var handle: TimerHandle?
   }
 
-  /// The press whose release the listener may deliver: its key and the attempt it belonged to.
+  /// The press whose release the listener or Carbon may deliver: its role, key, binding, and attempt.
   private struct OwnedPress: Sendable {
+    let role: ShortcutRole
     let keyCode: UInt16
+    let binding: ShortcutBinding
     let attemptID: UInt64
     /// Admitted through main (Carbon chords): never the listener's to release, so the
     /// held-record watchdog leaves it alone.
     let fromMain: Bool
+    /// Carbon registration ID that admitted this press (nil for listener presses and primary toggle).
+    let carbonRegistrationID: UInt32?
     /// Whether a key-state reading may end this hold (#3544 P4 C2). Kept with the attempt, so it
     /// survives listener replacement and absence.
     let recovery: ListenerPressRecovery
@@ -241,9 +253,10 @@ package final class RecordGestureEngine: Sendable {
     let generation: UInt64
   }
 
-  /// The listener-owned record press a held-record check may ask about: its key, its attempt, and
+  /// The listener-owned record press a held-record check may ask about: its role, key, attempt, and
   /// whether a key-state reading may end it.
   package struct OwnedListenerPress: Sendable, Equatable {
+    package let role: ShortcutRole
     package let keyCode: UInt16
     package let attemptID: UInt64
     package let recovery: ListenerPressRecovery
@@ -251,11 +264,15 @@ package final class RecordGestureEngine: Sendable {
 
   private struct State: Sendable {
     var gesture = RecordGesture()
-    var binding: ShortcutBinding
     var mode: RecordingMode
-    /// Every role's binding, as the listener classifies keys; `binding` is always
-    /// `bindings.record`, written together by `configure(bindings:mode:)`.
+    /// Every role's binding, as both the gesture engine and listener read it (#3544 P3, #5109).
     var bindings: ShortcutBindings
+    /// Attempt ownership (#5109): the record role that owns the current live gesture attempt
+    /// (distinct from physical hold ownership `owned`, cleared on every `cleanupAttempt`).
+    var activeRole: ShortcutRole?
+    /// The Carbon registration ID of the live main-origin attempt (retained across quick-release
+    /// while a lone-tap stop timer is pending, cleared on every `cleanupAttempt`).
+    var activeCarbonRegistrationID: UInt32?
     var cancelArmed = false
     /// Whether the active pipeline is running a session now (`PipelineState.isActive`, the same
     /// test `RecordingStarter.start()` uses to join one), as the dictation lifecycle reports it.
@@ -313,8 +330,7 @@ package final class RecordGestureEngine: Sendable {
   ) {
     var bindings = ShortcutBindings.shipped
     bindings.record = binding
-    state = OSAllocatedUnfairLock(
-      initialState: State(binding: binding, mode: mode, bindings: bindings))
+    state = OSAllocatedUnfairLock(initialState: State(mode: mode, bindings: bindings))
     self.clock = clock
     self.scheduler = scheduler
     self.hopsMainInput = hopsMainInput
@@ -339,9 +355,37 @@ package final class RecordGestureEngine: Sendable {
     state.withLock { s in
       if s.bindings != bindings || s.mode != mode { s.listenerConfigurationGeneration &+= 1 }
       s.bindings = bindings
-      s.binding = bindings.record
       s.mode = mode
     }
+  }
+
+  /// Atomically publish `bindings` and `mode` under the engine lock and, when `.recordUnpolished`
+  /// actually changed/cleared or mode left `.pushToTalk`, settle any active optional PTT attempt
+  /// (Carbon or bare-key) and retire any orphaned optional hold in the same critical section
+  /// (#5109). No listener press can interleave between settling and observing the new mode/binding,
+  /// and re-saving an unchanged bare shortcut leaves a running take untouched.
+  @MainActor
+  package func configureAndSettleOptionalIfChanged(
+    bindings: ShortcutBindings, mode: RecordingMode
+  ) {
+    let work = state.withLock { s -> TimerWork in
+      let previousBindings = s.bindings
+      let previousMode = s.mode
+      if previousBindings != bindings || previousMode != mode {
+        s.listenerConfigurationGeneration &+= 1
+      }
+      s.bindings = bindings
+      s.mode = mode
+      let optionalChanged = previousBindings.recordUnpolished != bindings.recordUnpolished
+      let leftPushToTalk = previousMode == .pushToTalk && mode != .pushToTalk
+      guard optionalChanged || leftPushToTalk else { return TimerWork() }
+      var work = TimerWork()
+      Self.settleRemovedAttempt(
+        &s, role: .recordUnpolished, includeBareBinding: true, into: &work)
+      return work
+    }
+    perform(work)
+    drainOnMain()
   }
 
   /// The configuration the listener classifies its next input under, and the generation that
@@ -368,7 +412,8 @@ package final class RecordGestureEngine: Sendable {
     state.withLock { s in
       guard let owned = s.owned, !owned.fromMain else { return nil }
       return OwnedListenerPress(
-        keyCode: owned.keyCode, attemptID: owned.attemptID, recovery: owned.recovery)
+        role: owned.role, keyCode: owned.keyCode, attemptID: owned.attemptID,
+        recovery: owned.recovery)
     }
   }
 
@@ -422,7 +467,7 @@ package final class RecordGestureEngine: Sendable {
       guard let activated, s.gesture.isLocked, s.gesture.isLiveAttempt(activated) else {
         return (nil, work)
       }
-      s.gesture.cleanup()
+      Self.cleanupAttempt(&s)
       Self.cancelTimer(&s, into: &work)
       // A held key's release still follows its press (`lockHeld`); otherwise nothing is owned.
       if !s.gesture.isHeld { s.owned = nil }
@@ -470,10 +515,25 @@ package final class RecordGestureEngine: Sendable {
 
   /// A record-key press or release from any thread. Its effects reach the main thread through
   /// the pending async drain.
-  package func ingest(isPress: Bool, input: RecordGesture.InputTime) {
+  package func ingest(
+    role: ShortcutRole = .record, isPress: Bool, input: RecordGesture.InputTime
+  ) {
     let (work, submit) = state.withLock { s -> (TimerWork, Bool) in
+      guard role.isRecordRole else { return (TimerWork(), false) }
+      if isPress {
+        guard s.bindings[role].isBound, !Self.isBlockedByOtherRecordRole(s, role: role) else {
+          return (TimerWork(), false)
+        }
+      } else {
+        guard let owned = s.owned, owned.fromMain, owned.role == role,
+          owned.carbonRegistrationID == nil
+        else {
+          return (TimerWork(), false)
+        }
+      }
       let work = Self.admit(
-        &s, isPress: isPress, input: input, fromMain: false, recovery: .notReadable)
+        &s, role: role, isPress: isPress, input: input, fromMain: true,
+        carbonRegistrationID: nil, recovery: .notReadable)
       return (work, Self.claimAsyncDrain(&s))
     }
     perform(work)
@@ -483,9 +543,24 @@ package final class RecordGestureEngine: Sendable {
   /// A record-key press or release on the main actor (P1: Carbon and `NSEvent` monitors). Appends
   /// through the same admission path, then drains the whole outbox on this turn (A1).
   @MainActor
-  package func ingestOnMain(isPress: Bool, input: RecordGesture.InputTime) {
-    let work = state.withLock { s in
-      Self.admit(&s, isPress: isPress, input: input, fromMain: true, recovery: .notReadable)
+  package func ingestOnMain(
+    role: ShortcutRole = .record, isPress: Bool, input: RecordGesture.InputTime,
+    carbonRegistrationID: UInt32? = nil
+  ) {
+    let work = state.withLock { s -> TimerWork in
+      guard role.isRecordRole else { return TimerWork() }
+      if isPress {
+        guard s.bindings[role].isBound, !Self.isBlockedByOtherRecordRole(s, role: role) else {
+          return TimerWork()
+        }
+      } else {
+        guard let owned = s.owned, owned.fromMain, owned.role == role,
+          owned.carbonRegistrationID == carbonRegistrationID
+        else { return TimerWork() }
+      }
+      return Self.admit(
+        &s, role: role, isPress: isPress, input: input, fromMain: true,
+        carbonRegistrationID: carbonRegistrationID, recovery: .notReadable)
     }
     perform(work)
     drainOnMain()
@@ -497,31 +572,41 @@ package final class RecordGestureEngine: Sendable {
   /// async drain, like `ingest`.
   ///
   /// A press needs the current generation, a bare-modifier record binding in push-to-talk and that
-  /// key. A release needs only the press this engine admitted from the same key: it follows its
-  /// press, so a release after a rebind still ends the hold it belongs to and is never rematched.
+  /// key. A release needs only the press this engine admitted from the same role and key: it
+  /// follows its press, so a release after a rebind still ends the hold it belongs to and is never
+  /// rematched.
   @discardableResult
   ///
   /// `recovery`: for a press, whether a key-state reading may later end it; omitted, it may not.
   /// `onlyAttempt`: for a release decided from a reading, the attempt that reading was about; a
   /// newer attempt of the same key refuses it.
   package func ingestFromListener(
-    keyCode: UInt16, isPress: Bool, input: RecordGesture.InputTime, generation: UInt64,
-    installation: UInt64, recovery: ListenerPressRecovery = .notReadable,
+    role: ShortcutRole = .record, keyCode: UInt16, isPress: Bool, input: RecordGesture.InputTime,
+    generation: UInt64, installation: UInt64, recovery: ListenerPressRecovery = .notReadable,
     onlyAttempt: UInt64? = nil, ordinaryKeyHeld: Bool = false
   ) -> ListenerRefusal? {
     let (refusal, work, submit) = state.withLock { s -> (ListenerRefusal?, TimerWork, Bool) in
       if let refusal = Self.refusal(
-        &s, keyCode: keyCode, isPress: isPress,
+        &s, role: role, keyCode: keyCode, isPress: isPress,
         generation: generation, installation: installation)
         ?? Self.staleAttempt(s, onlyAttempt)
-        ?? Self.startWhileTyping(s, isPress: isPress, ordinaryKeyHeld: ordinaryKeyHeld)
+      {
+        s.refusals[refusal, default: 0] += 1
+        return (refusal, TimerWork(), false)
+      }
+      // #5109 cross-key isolation: ignore the other recording key while an attempt is live or a
+      // press is physically held, without mutating state or emitting refusal telemetry.
+      if isPress, Self.isBlockedByOtherRecordRole(s, role: role) {
+        return (nil, TimerWork(), false)
+      }
+      if let refusal = Self.startWhileTyping(s, isPress: isPress, ordinaryKeyHeld: ordinaryKeyHeld)
       {
         s.refusals[refusal, default: 0] += 1
         return (refusal, TimerWork(), false)
       }
       let work = Self.admit(
-        &s, isPress: isPress, input: input, fromMain: false, recovery: recovery,
-        ordinaryKeyHeld: ordinaryKeyHeld)
+        &s, role: role, isPress: isPress, input: input, fromMain: false,
+        carbonRegistrationID: nil, recovery: recovery, ordinaryKeyHeld: ordinaryKeyHeld)
       return (nil, work, Self.claimAsyncDrain(&s))
     }
     perform(work)
@@ -529,7 +614,7 @@ package final class RecordGestureEngine: Sendable {
     return refusal
   }
 
-  /// The release of the listener-owned record press `keyCode`, read from key state while no
+  /// The release of the listener-owned record press `press`, read from key state while no
   /// listener is installed (storm cooldown, failed installs). It ends only the hold a removed
   /// listener left behind, so it needs no installation; it can never start anything. Returns
   /// whether that press was owned and is now released.
@@ -539,15 +624,68 @@ package final class RecordGestureEngine: Sendable {
   ) -> Bool {
     let (released, work, submit) = state.withLock { s -> (Bool, TimerWork, Bool) in
       guard s.listenerInstallation == nil, let owned = s.owned, !owned.fromMain,
-        owned.keyCode == press.keyCode, owned.attemptID == press.attemptID,
-        owned.recovery == .readable
+        owned.role == press.role, owned.keyCode == press.keyCode,
+        owned.attemptID == press.attemptID, owned.recovery == .readable
       else { return (false, TimerWork(), false) }
-      let work = Self.admit(&s, isPress: false, input: input, fromMain: false, recovery: .notReadable)
+      let work = Self.admit(
+        &s, role: owned.role, isPress: false, input: input, fromMain: false,
+        carbonRegistrationID: nil, recovery: .notReadable)
       return (true, work, Self.claimAsyncDrain(&s))
     }
     perform(work)
     if submit { submitAsyncDrain() }
     return released
+  }
+
+  /// Settle an active optional PTT attempt (held, locked, OR waiting for a lone-tap stop) once via
+  /// immediate `.holdStop` before Carbon route removal, shortcut clear/rebind, mode change away
+  /// from PTT, or teardown timer reset (#5109). Never arms a lone-tap timer.
+  ///
+  /// Also retires any orphaned physical hold (`s.owned`) belonging to `role` even when no live
+  /// attempt remains (for example after Cancel cleared the attempt while the chord was still
+  /// physically down), so removing the shortcut route never leaves a stale hold blocking future
+  /// presses.
+  @MainActor
+  package func settleOwnedMainAttemptForRemoval(
+    role: ShortcutRole, includeBareBinding: Bool = false
+  ) {
+    let work = state.withLock { s -> TimerWork in
+      var work = TimerWork()
+      Self.settleRemovedAttempt(&s, role: role, includeBareBinding: includeBareBinding, into: &work)
+      return work
+    }
+    perform(work)
+    drainOnMain()
+  }
+
+  private static func settleRemovedAttempt(
+    _ s: inout State, role: ShortcutRole, includeBareBinding: Bool, into work: inout TimerWork
+  ) {
+    guard role.isRecordRole else { return }
+    let matchesActiveMain = s.activeRole == role && s.activeCarbonRegistrationID != nil
+    let matchesActiveBare =
+      includeBareBinding && s.activeRole == role && s.activeCarbonRegistrationID == nil
+    let matchesOwnedHold: Bool = {
+      guard let owned = s.owned, owned.role == role else { return false }
+      return owned.fromMain || includeBareBinding
+    }()
+    guard matchesActiveMain || matchesActiveBare || matchesOwnedHold else { return }
+    if matchesActiveMain || matchesActiveBare {
+      let attempt = s.gesture.attemptID
+      var effects: [Effect] = []
+      s.endingRequested = true
+      Self.cleanupAttempt(&s)
+      s.gesture.forgetHeld()
+      s.owned = nil
+      Self.cancelTimer(&s, into: &work, effects: &effects)
+      effects.append(.holdStop)
+      s.outbox.append(Batch(epoch: s.epoch, attemptID: attempt, effects: effects))
+    } else {
+      // A cancelled or already-ended attempt left the physical key down while its route is being
+      // removed: retire the physical press without emitting a second stop.
+      s.gesture.forgetHeld()
+      s.owned = nil
+    }
   }
 
   /// The listener's bare cancel key (#3544 P3), in the same order as record input: the attempt
@@ -565,7 +703,7 @@ package final class RecordGestureEngine: Sendable {
         } else if s.listenerConfigurationGeneration != generation {
           .staleGeneration
         } else if !s.bindings.cancel.isBareModifier || Self.key(s.bindings.cancel) != keyCode
-          || (s.binding.isBareModifier && Self.key(s.binding) == keyCode)
+          || (s.bindings.record.isBareModifier && Self.key(s.bindings.record) == keyCode)
         {
           // Record wins a tie (#3106): a key that is also the bare record key is never cancel.
           .wrongKey
@@ -584,7 +722,7 @@ package final class RecordGestureEngine: Sendable {
       let attempt: UInt64? = s.gesture.start != nil ? s.gesture.attemptID : nil
       var work = TimerWork()
       var effects: [Effect] = []
-      s.gesture.cleanup()
+      Self.cleanupAttempt(&s)
       Self.cancelTimer(&s, into: &work, effects: &effects)
       effects.append(.cancel(Cancel(keyCode: keyCode, attemptID: attempt)))
       var batch = Batch(epoch: s.epoch, attemptID: attempt ?? s.gesture.attemptID, effects: effects)
@@ -621,7 +759,7 @@ package final class RecordGestureEngine: Sendable {
       var work = TimerWork()
       var effects: [Effect] = []
       s.endingRequested = true
-      s.gesture.cleanup()
+      Self.cleanupAttempt(&s)
       // The record key is still physically down, but its release is now unowned and refused, so
       // the gesture must stop counting it as held: otherwise the next press reads as a duplicate.
       s.gesture.forgetHeld()
@@ -636,27 +774,35 @@ package final class RecordGestureEngine: Sendable {
     return dismissed
   }
 
-  /// A Space press while the bare push-to-talk record key is held (#3517), as the listener
-  /// observed it. Locks the running take into hands-free here, in input order, and queues one
-  /// `.lockHeld` effect for main to publish. Returns whether it locked; false changes nothing,
-  /// and the caller then treats the key as any other ordinary key (including dismissal).
+  /// A Space press while a bare push-to-talk record key is held (#3517, #5109), as the listener
+  /// observed it. Locks the running take into hands-free here, in input order, against the
+  /// engine's admitted bare-key owner, and queues one `.lockHeld` effect for main to publish.
+  /// Returns whether it locked; false changes nothing, and the caller then treats the key as any
+  /// other ordinary key (including dismissal).
   ///
-  /// Needs the current installation and configuration generation, push-to-talk with a bare
-  /// modifier record binding, a listener-owned press of that key admitted under the current
-  /// generation, and the live attempt held, unlocked, started, not joining a running session and
-  /// not already ended by this engine. There is no time limit: unlike dismissal, the lock may
-  /// come at any point of the hold.
+  /// Allows holding the admitted bare recording key alone OR holding both configured bare
+  /// recording keys simultaneously (`otherBareRecordFlagsDown`), while rejecting any unrelated
+  /// modifier family (e.g. `Cmd+Option+Space`).
   @discardableResult
   package func lockHeldFromListener(
-    input: RecordGesture.InputTime, installation: UInt64, generation: UInt64
+    input: RecordGesture.InputTime,
+    heldModifierFlags: NSEvent.ModifierFlags,
+    otherBareRecordFlagsDown: NSEvent.ModifierFlags = [],
+    installation: UInt64,
+    generation: UInt64
   ) -> Bool {
     let (locked, work, submit) = state.withLock { s -> (Bool, TimerWork, Bool) in
       guard s.listenerInstallation == installation,
         s.listenerConfigurationGeneration == generation,
-        s.mode == .pushToTalk, s.binding.isBareModifier,
-        let owned = s.owned, !owned.fromMain, owned.keyCode == Self.key(s.binding),
+        s.mode == .pushToTalk,
+        let owned = s.owned, !owned.fromMain, owned.role.isRecordRole,
+        s.bindings[owned.role].isBareModifier,
+        Self.key(s.bindings[owned.role]) == owned.keyCode,
         owned.generation == generation, owned.attemptID == s.gesture.attemptID,
-        s.joinedAttempt != owned.attemptID, !s.endingRequested
+        s.joinedAttempt != owned.attemptID, !s.endingRequested,
+        let ownFlag = ModifierKeyCodes.flag(for: owned.keyCode),
+        heldModifierFlags.contains(ownFlag),
+        heldModifierFlags.subtracting(ownFlag).isSubset(of: otherBareRecordFlagsDown)
       else { return (false, TimerWork(), false) }
       guard let held = s.gesture.lockHeld(input) else { return (false, TimerWork(), false) }
       s.inputSequence &+= 1
@@ -668,8 +814,8 @@ package final class RecordGestureEngine: Sendable {
       effects.append(
         .lockHeld(
           LockHeld(
-            inputSequence: s.inputSequence, mode: s.mode, keyCode: owned.keyCode, input: input,
-            elapsedMs: held.elapsedMs, usesOccurrence: held.usesOccurrence)))
+            inputSequence: s.inputSequence, role: owned.role, mode: s.mode, keyCode: owned.keyCode,
+            input: input, elapsedMs: held.elapsedMs, usesOccurrence: held.usesOccurrence)))
       s.outbox.append(Batch(epoch: s.epoch, attemptID: owned.attemptID, effects: effects))
       return (true, work, Self.claimAsyncDrain(&s))
     }
@@ -729,25 +875,43 @@ package final class RecordGestureEngine: Sendable {
     return s.owned?.attemptID == onlyAttempt ? nil : .unownedRelease
   }
 
+  private static func cleanupAttempt(_ s: inout State) {
+    s.gesture.cleanup()
+    s.activeRole = nil
+    s.activeCarbonRegistrationID = nil
+  }
+
+  /// Cross-key isolation (#5109): true while a live attempt or physically held press belongs to
+  /// the other recording role.
+  private static func isBlockedByOtherRecordRole(_ s: State, role: ShortcutRole) -> Bool {
+    guard let owner = s.activeRole ?? s.owned?.role else { return false }
+    return owner != role
+  }
+
   private static func refusal(
-    _ s: inout State, keyCode: UInt16, isPress: Bool, generation: UInt64, installation: UInt64
+    _ s: inout State, role: ShortcutRole, keyCode: UInt16, isPress: Bool, generation: UInt64,
+    installation: UInt64
   ) -> ListenerRefusal? {
     guard s.listenerInstallation == installation else { return .staleInstallation }
     if !isPress {
-      guard let owned = s.owned, !owned.fromMain, owned.keyCode == keyCode else {
+      guard let owned = s.owned, !owned.fromMain, owned.role == role, owned.keyCode == keyCode
+      else {
         return .unownedRelease
       }
       return nil
     }
     guard s.listenerConfigurationGeneration == generation else { return .staleGeneration }
-    guard s.binding.isBareModifier, s.mode == .pushToTalk else { return .notListenerBinding }
-    guard Self.key(s.binding) == keyCode else { return .wrongKey }
+    guard role.isRecordRole else { return .wrongKey }
+    let binding = s.bindings[role]
+    guard binding.isBareModifier, s.mode == .pushToTalk else { return .notListenerBinding }
+    guard Self.key(binding) == keyCode else { return .wrongKey }
     return nil
   }
 
-  private static func key(_ binding: ShortcutBinding) -> UInt16 {
+  private static func key(_ binding: ShortcutBinding) -> UInt16? {
     switch binding {
     case .keyboard(let code, _): code
+    case .unbound: nil
     }
   }
 
@@ -763,7 +927,7 @@ package final class RecordGestureEngine: Sendable {
       // thread) must not start a dictation after it: the epoch gates batches, this gates input.
       // A held key's release still follows its press (ownership), so no hold is stranded.
       s.listenerConfigurationGeneration &+= 1
-      s.gesture.cleanup()
+      Self.cleanupAttempt(&s)
       var work = TimerWork()
       Self.cancelTimer(&s, into: &work)
       return work
@@ -780,7 +944,7 @@ package final class RecordGestureEngine: Sendable {
       s.refused.insert(attempt)
       var work = TimerWork()
       if s.gesture.isLiveAttempt(attempt) {
-        s.gesture.cleanup()
+        Self.cleanupAttempt(&s)
       }
       if s.timer?.attemptID == attempt { Self.cancelTimer(&s, into: &work) }
       return work
@@ -817,27 +981,28 @@ package final class RecordGestureEngine: Sendable {
   }
 
   private static func admit(
-    _ s: inout State, isPress: Bool, input: RecordGesture.InputTime, fromMain: Bool,
-    recovery: ListenerPressRecovery, ordinaryKeyHeld: Bool = false
+    _ s: inout State, role: ShortcutRole, isPress: Bool, input: RecordGesture.InputTime,
+    fromMain: Bool, carbonRegistrationID: UInt32?, recovery: ListenerPressRecovery,
+    ordinaryKeyHeld: Bool = false
   ) -> TimerWork {
     s.inputSequence &+= 1
     let sequence = s.inputSequence
     var work = TimerWork()
     var effects: [Effect] = []
-    let keyCode: UInt16
-    switch s.binding {
-    case .keyboard(let code, _): keyCode = code
-    }
     if isPress {
+      let binding = s.bindings[role]
+      guard case .keyboard(let keyCode, _) = binding else { return work }
       guard
         case .admitted(let afterStopTimerMs) = s.gesture.admitPress(
-          input, binding: s.binding, mode: s.mode)
+          input, binding: binding, mode: s.mode)
       else {
         // A duplicate leaves the earlier press's ownership in place.
         return work
       }
-      let decision = s.gesture.classifyPress(input, binding: s.binding, mode: s.mode)
+      let decision = s.gesture.classifyPress(input, binding: binding, mode: s.mode)
       if case .start = decision {
+        s.activeRole = role
+        s.activeCarbonRegistrationID = fromMain ? carbonRegistrationID : nil
         s.joinedAttempt = Self.startWouldJoin(s) ? s.gesture.attemptID : nil
         // #3877: a joining start takes over the running session's attribution.
         if s.joinedAttempt != nil { s.activatedAttempt = s.gesture.attemptID }
@@ -846,7 +1011,8 @@ package final class RecordGestureEngine: Sendable {
       let joinsRecording = s.joinedAttempt == s.gesture.attemptID
       // The held key's release follows this press, whatever the configuration is by then.
       s.owned = OwnedPress(
-        keyCode: keyCode, attemptID: s.gesture.attemptID, fromMain: fromMain, recovery: recovery,
+        role: role, keyCode: keyCode, binding: binding, attemptID: s.gesture.attemptID,
+        fromMain: fromMain, carbonRegistrationID: carbonRegistrationID, recovery: recovery,
         generation: s.listenerConfigurationGeneration)
       switch decision {
       case .start, .lockIntent:
@@ -855,7 +1021,7 @@ package final class RecordGestureEngine: Sendable {
       case .tripleCancel, .stopLocked:
         // The engine applies its own cleanup; main clears only its execution state.
         s.endingRequested = true
-        s.gesture.cleanup()
+        Self.cleanupAttempt(&s)
         cancelTimer(&s, into: &work, effects: &effects)
       case .ignoredCooldown, .lateAfterWindow:
         break
@@ -863,10 +1029,12 @@ package final class RecordGestureEngine: Sendable {
       effects.append(
         .press(
           Press(
-            inputSequence: sequence, mode: s.mode, keyCode: keyCode, input: input,
+            inputSequence: sequence, role: role, mode: s.mode, keyCode: keyCode, input: input,
             afterStopTimerMs: afterStopTimerMs, decision: decision,
             joinsRecording: joinsRecording, mayStartIfJoinFails: !ordinaryKeyHeld)))
     } else {
+      let releaseRole = s.owned?.role ?? role
+      let releaseBinding = s.owned?.binding ?? s.bindings[releaseRole]
       s.owned = nil
       let decision = s.gesture.release(input)
       switch decision {
@@ -880,14 +1048,14 @@ package final class RecordGestureEngine: Sendable {
         s.nextTimerToken &+= 1
         let token = s.nextTimerToken
         s.timer = PendingTimer(
-          token: token, attemptID: s.gesture.attemptID,
+          token: token, role: releaseRole, binding: releaseBinding, attemptID: s.gesture.attemptID,
           capturedGeneration: quick.capturedGeneration, trace: trace,
           viaMain: fromMain, handle: nil)
         work.schedule = (token, quick.deadline, fromMain)
         effects.append(.quickRelease(trace))
       case .hold:
         s.endingRequested = true
-        s.gesture.cleanup()
+        Self.cleanupAttempt(&s)
         cancelTimer(&s, into: &work, effects: &effects)
         effects.append(.holdStop)
       }
@@ -953,12 +1121,12 @@ package final class RecordGestureEngine: Sendable {
       s.timer = nil
       var effects: [Effect] = []
       let check = s.gesture.checkLoneTap(
-        capturedGeneration: timer.capturedGeneration, binding: s.binding, mode: s.mode)
+        capturedGeneration: timer.capturedGeneration, binding: timer.binding, mode: s.mode)
       if case .stop(let stop) = check {
         // #3534 §3.3, in this order: (1) snapshot (in checkLoneTap), (2) cleanup, (3) marker
         // with the post-cleanup epoch and the time read after cleanup.
         s.endingRequested = true
-        s.gesture.cleanup()
+        Self.cleanupAttempt(&s)
         let stoppedAt = clock()
         s.gesture.recordQuickTapStop(stop, stoppedAt: stoppedAt)
         effects.append(

@@ -134,9 +134,14 @@ final class TranscriptRetranscription: ImportedTranscriptRetranscribing {
     case .failure(.cancelled): return .cancelled
     case .failure(.modelUnavailable), .failure(.noSpeech), .failure(.failed): return .failed
     }
+    let timingSidecar = transcriber.takeLastTimingSidecar(for: result)
     guard !Task.isCancelled else { return .cancelled }
     do {
-      if try await history.commitImportedReplacement(result, ticket: ticket) { return .replaced }
+      if try await history.commitImportedReplacement(
+        result, timingSidecar: timingSidecar, ticket: ticket)
+      {
+        return .replaced
+      }
       // A Cancel during the command makes it refuse; that is the user's Cancel, not a change.
       return Task.isCancelled ? .cancelled : .stale
     } catch {

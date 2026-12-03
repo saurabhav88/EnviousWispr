@@ -47,7 +47,7 @@ public struct QuickAddRanker: Sendable {
     public let score: Double
     /// True when this word ALREADY carries the heard spelling, so accepting it would add a
     /// duplicate. The panel says "already saved" rather than writing again (#2381 §14.3).
-    /// Compared on the same normalization the scoring uses.
+    /// Compared by the dictionary's spelling identity.
     public let alreadyHasHeardSpelling: Bool
 
     public var id: UUID { word.id }
@@ -219,7 +219,13 @@ public struct QuickAddRanker: Sendable {
   /// selection needs — dragging across a word routinely picks up a trailing space. Trimming a
   /// clean token is identity, so the measured figures carry over unchanged.
   static func normalize(_ raw: String) -> String {
-    raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    CustomWordEditRequest.persistenceKey(raw)
+  }
+
+  package static func covers(_ spelling: String, on word: CustomWord) -> Bool {
+    let key = normalize(spelling)
+    guard !key.isEmpty else { return false }
+    return normalize(word.canonical) == key || word.aliases.contains { normalize($0) == key }
   }
 
   private func score(

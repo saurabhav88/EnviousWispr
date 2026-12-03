@@ -34,6 +34,7 @@ if [ "${1:-}" = "--self-test" ]; then
   python3 "$PROJECT_ROOT/scripts/lib/prepare-toolchain-syntax.py" --self-test
   python3 "$PROJECT_ROOT/scripts/lib/build-folder-lock-test.py"
   python3 "$PROJECT_ROOT/scripts/lib/settings-map-fingerprint.py" --self-test
+  python3 "$PROJECT_ROOT/scripts/lib/test-run-log.py" --self-test
   exec python3 "$PROJECT_ROOT/scripts/local-ci-queue-test.py"
 fi
 # #3524: keep the tracked pre-push hook switched on (scripts/githooks/install.sh owns the
@@ -101,14 +102,48 @@ ew_hung_exit() {
   ew_lane_verdict --outcome hung "$(cat "$EW_HUNG_MARKER")" || true
   return 5
 }
+# #5106: one line per run in the test-run log (scripts/lib/test-run-log.py), for the
+# busy-Mac routing decision. Advice only: it never changes the exit status. A backup
+# Mac's child run records nothing; the dispatching run records it with the fetched lane.
+ew_record_run() {  # $1 = the exit status this run ends with
+  [ -z "${EW_REMOTE_CHILD:-}" ] || return 0
+  local kind=filtered args=() queue_wait="${EW_QUEUE_WAIT_SECONDS:-}"
+  # A run that exits between winning its slot and reading the wait file still
+  # records the wait the queue helper measured for it.
+  if [ -z "$queue_wait" ] && [ -n "${EW_QUEUE_WAIT_TMP:-}" ]; then
+    queue_wait="$(cat "$EW_QUEUE_WAIT_TMP" 2>/dev/null || true)"
+  fi
+  [ "${FULL_VALIDATION:-0}" = 1 ] && kind=full
+  [ "${CONFIGURATION:-}" = Release ] && kind=release
+  if [ -n "${EW_REMOTE_RESULTS_FILE:-}" ]; then
+    args+=(--remote-file "$EW_REMOTE_RESULTS_FILE")
+  elif [ -n "${LOG_DIR:-}" ]; then
+    args+=(--lane-dir "$LOG_DIR")
+  fi
+  python3 "$PROJECT_ROOT/scripts/lib/test-run-log.py" record --run-id "${EW_TEST_RUN_ID:-unknown}" \
+    --kind "$kind" --host "${SLOT_HOST:-none}" --started "${EW_TEST_RUN_STARTED:-}" --exit "$1" \
+    "--queue-wait=$queue_wait" \
+    --receipt "$PROJECT_ROOT/.derivedData/Test/ew-validation-receipt.json" ${args[@]+"${args[@]}"} || true
+  [ -z "${EW_REMOTE_RESULTS_FILE:-}" ] || rm -f "$EW_REMOTE_RESULTS_FILE" || true
+}
 ew_exit_trap() {
-  local hung=0
+  local rc=$? hung=0
   ew_hung_exit || hung=$?
+  if [ "$hung" -ne 0 ]; then ew_record_run "$hung" || true; else ew_record_run "$rc" || true; fi
   ew_validation_cleanup
   ew_seed_on_exit
   [ -z "${EW_HUNG_MARKER:-}" ] || rm -f "$EW_HUNG_MARKER"
+  [ -z "${EW_QUEUE_WAIT_TMP:-}" ] || rm -f "$EW_QUEUE_WAIT_TMP" || true
   [ "$hung" -eq 0 ] || exit "$hung"
 }
+# #5106: this run's id (retry.json must carry it) and start time (the test-run log).
+EW_TEST_RUN_ID="$(/usr/bin/uuidgen 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
+[ -n "$EW_TEST_RUN_ID" ] || EW_TEST_RUN_ID="run-$$-$(date +%s)"
+EW_TEST_RUN_STARTED="$(date +%s)"
+export EW_TEST_RUN_ID
+# Only this run's group supervisor may supply retry evidence to the Debug judge, and only
+# this run's remote dispatch names (and later removes) a remote-results note.
+unset EW_LANE_RETRY_EVIDENCE EW_REMOTE_RESULTS_FILE EW_QUEUE_WAIT_TMP EW_QUEUE_WAIT_SECONDS
 trap ew_exit_trap EXIT
 # bash exits on a signal WITHOUT running the EXIT trap, which would strand a
 # seed lock. Converting each signal into a normal exit makes EXIT run.
@@ -337,7 +372,8 @@ fi
 # #4618: a run that would issue push proof first runs the cheap checks a push would
 # fail on, so a 15-minute lane is never spent on a tree the pre-push hook or CI
 # build-check refuses. fast-checks.sh is the one list both of them run; the
-# settings-map fingerprint is SettingsMapExportSyncTests' catalog comparison. The
+# settings-map string check is SettingsMapExportSyncTests' staleness test, compared
+# string by string for the strings the map exports (#5106). The
 # catalog check needs the Debug build, so it runs after that build (run_lane). A
 # backup Mac's child run skips this: the dispatching run already did it here, on the
 # same tree. Before the queue, so a failing tree never holds a slot. The Recipe
@@ -365,8 +401,8 @@ if [ "$FULL_VALIDATION" = 1 ] && [ -z "$NO_RECEIPT_REASON" ] && [ -z "${EW_REMOT
   if python3 "$PROJECT_ROOT/scripts/lib/settings-map-fingerprint.py" check --root "$PROJECT_ROOT"; then PREFLIGHT_RC=0; else PREFLIGHT_RC=$?; fi
   case "$PREFLIGHT_RC" in
     0) ;;
-    1) ew_push_preflight_fail "the settings-map catalog fingerprint" ;;
-    *) echo "==> push preflight: settings-map fingerprint could not be checked; the full run's SettingsMapExportSyncTests still will" ;;
+    1) ew_push_preflight_fail "the settings-map string check" ;;
+    *) echo "==> push preflight: settings-map strings could not be checked; the full run's SettingsMapExportSyncTests still will" ;;
   esac
   echo "==> phase push preflight: $((SECONDS - PREFLIGHT_START))s"
 fi
@@ -407,11 +443,28 @@ if [ "$HOST_SELECTION" != "local" ] && [ -z "${EW_REMOTE_CHILD:-}" ] && [ -z "${
     fi
   done < <(python3 "$PROJECT_ROOT/scripts/lib/mac_hosts.py" eligible-ci ${ELIGIBLE_ARGS[@]+"${ELIGIBLE_ARGS[@]}"} || true)
 fi
+# A --host auto run that stays here only because of an option that keeps it local says so
+# once, so a long queue wait is not mistaken for no backup Mac being free.
+if [ "$HOST_SELECTION" = "auto" ] && [ -z "${EW_REMOTE_CHILD:-}" ] && [ -z "${CI:-}" ]; then
+  LOCAL_ONLY=()
+  [ -n "${DERIVED_DATA_PATH:-}" ] && LOCAL_ONLY+=("DERIVED_DATA_PATH")
+  [ "$CONFIGURATION" = "Debug" ] || LOCAL_ONLY+=("--configuration $CONFIGURATION")
+  [ -n "$LOG_DIR" ] && LOCAL_ONLY+=("--log-dir")
+  [ -n "$RESULT_BUNDLE_PATH" ] && LOCAL_ONLY+=("--result-bundle-path")
+  if [ "${#LOCAL_ONLY[@]}" -gt 0 ]; then
+    echo "==> remote routing off for this run: $(IFS=,; echo "${LOCAL_ONLY[*]}" | sed 's/,/, /g') only apply on this Mac"
+  fi
+fi
 if [ "$HOST_SELECTION" != "auto" ] && [ "$HOST_SELECTION" != "local" ] && [ "${#REMOTE_CANDIDATES[@]}" -eq 0 ]; then
   echo "==> remote run SETUP FAILED: host '$HOST_SELECTION' cannot take this run (see the lines above)" >&2
   exit 4
 fi
 SLOT_HOST=local
+# The queue helper writes its monotonic slot wait here, for the test-run log's queue_wait_seconds.
+# The EXIT trap removes this file when the run is cancelled while queued.
+EW_QUEUE_WAIT_TMP="$(mktemp "${TMPDIR:-/tmp}/ew-queue-wait.XXXXXX" 2>/dev/null || true)"
+EW_QUEUE_WAIT_FILE="$EW_QUEUE_WAIT_TMP"
+export EW_QUEUE_WAIT_FILE
 if [ "${#REMOTE_CANDIDATES[@]}" -eq 0 ]; then
   python3 "$PROJECT_ROOT/scripts/local-ci-queue.py" acquire 9 --kind "$CI_QUEUE_KIND" \
     --label "$(basename "$PROJECT_ROOT")" --worktree "$PROJECT_ROOT" --config-sha256 "$MAC_HOSTS_SHA" &
@@ -456,6 +509,12 @@ else
     slot_fd=$((slot_fd + 1))
   done
 fi
+EW_QUEUE_WAIT_SECONDS=""
+if [ -n "$EW_QUEUE_WAIT_FILE" ]; then
+  EW_QUEUE_WAIT_SECONDS="$(cat "$EW_QUEUE_WAIT_FILE" 2>/dev/null || true)"
+  rm -f "$EW_QUEUE_WAIT_FILE" 2>/dev/null || true
+fi
+unset EW_QUEUE_WAIT_FILE EW_QUEUE_WAIT_TMP
 # #4461/#4507: from here on, every build and test step runs under the no-output
 # watchdog. Waiting for a lock above is not a step and is never timed.
 WATCHDOG="$PROJECT_ROOT/scripts/lib/output-watchdog.py"
@@ -483,6 +542,10 @@ ew_watch() { local phase="$1"; shift; python3 "$WATCHDOG" run --phase "$phase" -
 if [ "$SLOT_HOST" != "local" ]; then
   REMOTE_START=""
   [ -n "$START_IDENTITY" ] && [ -z "$NO_RECEIPT_REASON" ] && REMOTE_START="$START_IDENTITY"
+  # #5106: remote-lane.py names the fetched results folder here, for the test-run log.
+  # Best effort: no file means no remote details in the log, never a failed dispatch.
+  EW_REMOTE_RESULTS_FILE="$(mktemp "${TMPDIR:-/tmp}/ew-remote-results.XXXXXX" 2>/dev/null || true)"
+  if [ -n "$EW_REMOTE_RESULTS_FILE" ]; then export EW_REMOTE_RESULTS_FILE; else unset EW_REMOTE_RESULTS_FILE; fi
   python3 "$PROJECT_ROOT/scripts/lib/remote-lane.py" run --host "$SLOT_HOST" --start "$REMOTE_START" \
     -- ${FORWARD_ARGS[@]+"${FORWARD_ARGS[@]}"} &
   REMOTE_PID=$!
@@ -517,6 +580,11 @@ else
 fi
 APP_LOG_DIR="$LOG_DIR/app-logger"
 mkdir -p "$APP_LOG_DIR"
+# #5106: where this run's tests execute and how busy that Mac is now. Kept in the lane
+# folder, so a backup Mac's line comes home with its fetched results.
+RUN_KIND=filtered
+[ "$FULL_VALIDATION" = 1 ] && RUN_KIND=full
+python3 "$PROJECT_ROOT/scripts/lib/test-run-log.py" host-line --kind "$RUN_KIND" | tee "$LOG_DIR/run-host.txt" || true
 if [ "$REAL_BOUNDARY" != 1 ]; then  # #4926: an ordinary run never reaches the real History
   TEST_HOME_DIR="$(mktemp -d "$LOG_DIR/test-home.XXXXXX")"  # new even when --log-dir is reused
   export TEST_RUNNER_CFFIXED_USER_HOME="$TEST_HOME_DIR" TEST_RUNNER_HOME="$TEST_HOME_DIR"
@@ -718,6 +786,12 @@ run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $
     supervisor=$!
     if wait "$supervisor"; then rc=0; else rc=$?; fi
     [ "$rc" -eq 0 ] || return "$rc"
+    # #5106: the supervisor passed only because a retry was accepted; the lane judge
+    # checks that record again before it accepts the original failures.
+    if [ -f "$(dirname "$log")/retry.json" ]; then
+      EW_LANE_RETRY_EVIDENCE="$(dirname "$log")/retry.json"
+      export EW_LANE_RETRY_EVIDENCE
+    fi
   else
   # Xcode forwards TEST_RUNNER_* variables to the test process after removing
   # the prefix. This keeps AppLogger tests away from the running dev app's
@@ -762,6 +836,11 @@ run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $
   else
     ew_lane_verdict "$log" "$bundle" "$config lane" "$expected" || exit 1
   fi
+  # #5106: the evidence answers for this lane only.
+  if [ -n "${EW_LANE_RETRY_EVIDENCE:-}" ]; then
+    DEBUG_RETRY_EVIDENCE="$EW_LANE_RETRY_EVIDENCE"
+    unset EW_LANE_RETRY_EVIDENCE
+  fi
 }
 
 # #2157 chunk A: seed before the first lane resolves anything, in every folder a
@@ -785,6 +864,7 @@ done
 
 DEBUG_EXECUTED=0
 DEBUG_BUNDLES=""
+DEBUG_RETRY_EVIDENCE=""
 if [ "$CONFIGURATION" != "Release" ]; then
   PHASE_START=$SECONDS
   run_lane "$DEBUG_SCHEME" Debug "$DEBUG_XCODE_CONFIG" "$DEBUG_DERIVED_DATA" \
@@ -792,6 +872,17 @@ if [ "$CONFIGURATION" != "Release" ]; then
   echo "==> phase debug build+test: $((SECONDS - PHASE_START))s"
   DEBUG_EXECUTED="${EW_LANE_EXECUTED_COUNT:-0}"
   DEBUG_BUNDLES="${EW_LANE_JUDGED_BUNDLES:-}"
+fi
+FLAKY_FIELDS=()
+if [ -n "$DEBUG_RETRY_EVIDENCE" ]; then
+  # #5106: a pass that needed a retry says so loudly, and its receipt names the cases.
+  FLAKY_CASES="$(python3 -c 'import json, sys; print(" ".join(c["bundle"] + "/" + c["node_identifier"] for c in json.load(open(sys.argv[1]))["cases"]))' "$DEBUG_RETRY_EVIDENCE")" || {
+    echo "ERROR: the accepted retry record cannot be read: $DEBUG_RETRY_EVIDENCE" >&2
+    exit 1
+  }
+  echo "==> WARNING: FLAKY: passed only after one isolated retry: $FLAKY_CASES"
+  echo "    File or update a flaky-test issue for each (testing-philosophy.md); the retry never fixes them."
+  FLAKY_FIELDS=(--field "flaky_cases=$FLAKY_CASES" --field "flaky_run_id=$EW_TEST_RUN_ID")
 fi
 if [ "$CONFIGURATION" != "Debug" ]; then
   release_settings=(ENABLE_TESTABILITY=YES)
@@ -834,7 +925,7 @@ if python3 "$RECEIPT_HELPER" publish --root "$PROJECT_ROOT" --start "$START_IDEN
     --field "scheme=$DEBUG_SCHEME" \
     --field "bundles=$DEBUG_BUNDLES" --field "executed_tests=$DEBUG_EXECUTED" \
     --field debug_verdict=PASS --field eval_verdict=PASS \
-    --field "result_bundle=$DEBUG_RESULT_BUNDLE" >/dev/null; then
+    --field "result_bundle=$DEBUG_RESULT_BUNDLE" ${FLAKY_FIELDS[@]+"${FLAKY_FIELDS[@]}"} >/dev/null; then
   echo "==> validation receipt: issued ($(python3 "$RECEIPT_HELPER" path --root "$PROJECT_ROOT"))"
 else
   rc=$?

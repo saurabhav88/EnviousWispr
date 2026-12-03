@@ -4,10 +4,12 @@ import EnviousWisprCore
 import Foundation
 import Security
 import Testing
+import os
 
 @testable import EnviousWisprASR
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprLLM
+@testable import EnviousWisprPostProcessing
 @testable import EnviousWisprServices
 @testable import EnviousWisprStorage
 import EnviousWisprAppKitTestSupport
@@ -165,7 +167,10 @@ struct RecoverySpoolReplayerTests {
     onReplayWillTranscribe: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
     onReplayFinished: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
     currentCloudModelList: @escaping @MainActor () -> CloudModelList? = { nil },
-    activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil
+    activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil,
+    spoolStoreProbe: (@Sendable () -> Void)? = nil,
+    snippets: @escaping @MainActor () -> SnippetVocabulary = { .empty },
+    snippetStartup: SnippetStartupGate = .alreadyReady
   ) -> Harness {
     let spoolDir = tempDir()
     let keyStore = RecoveryKeyStore(backend: .file, fileDirectory: tempDir())
@@ -181,7 +186,10 @@ struct RecoverySpoolReplayerTests {
         },
         hardCancel: {}),
       keyStore: keyStore,
-      makeSpoolStore: { RecoverySpoolStore(directory: spoolDir) },
+      makeSpoolStore: {
+        spoolStoreProbe?()
+        return RecoverySpoolStore(directory: spoolDir)
+      },
       transcriptStore: transcriptStore,
       transcriptCoordinator: transcriptCoordinator,
       keychainManager: KeychainManager(), localPolishers: .llamaForTests,
@@ -192,7 +200,8 @@ struct RecoverySpoolReplayerTests {
       now: now,
       currentCloudModelList: currentCloudModelList,
       currentVocabulary: { (.empty, .empty) },
-      currentSnippets: { .empty })
+      currentSnippets: snippets,
+        snippetStartup: snippetStartup)
     return Harness(
       replayer: replayer, asr: asr,
       spoolStore: RecoverySpoolStore(directory: spoolDir), spoolDir: spoolDir, keyStore: keyStore,
@@ -226,6 +235,94 @@ struct RecoverySpoolReplayerTests {
       return box
     }
   #endif
+
+  /// #4930 phase 4b: the store is built off the main actor, and a Discard that lands during
+  /// that await must not spend the spool's one recovery attempt.
+  @Test("a discard during store preparation aborts before the attempt marker")
+  func discardDuringPreparationWritesNoAttemptMarker() async throws {
+    let aborted = OSAllocatedUnfairLock(initialState: false)
+    let builtOnMain = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+    let h = Self.makeHarness(spoolStoreProbe: {
+      let onMain = Thread.isMainThread
+      builtOnMain.withLock { if $0 == nil { $0 = onMain } }
+      aborted.withLock { $0 = true }
+    })
+    let id = "abort-\(UUID().uuidString)"
+    try await Self.seedSpool(h, id: id, samples: [0.1, 0.2, 0.3])
+    let outcome = await h.replayer.replay(
+      recoverySessionID: id, isAborted: { aborted.withLock { $0 } })
+    #expect(outcome == .aborted)
+    #expect(!h.spoolStore.hasAttemptMarker(for: id))
+    #expect(builtOnMain.withLock { $0 } == false)
+  }
+
+  // MARK: Snippet startup readiness (#4930 phase 6)
+
+  private static let emailSnippets = SnippetVocabulary(
+    snippets: [Snippet(trigger: "my email address", expansion: "sam@example.com")],
+    keyword: SnippetVocabulary.defaultKeyword, generation: 1)
+
+  /// A replay parked at the snippet wait: its transcription is done and its text is not yet
+  /// processed. `release` is what the test does next (startup publishes, or the budget ends).
+  private static func parkedReplay(
+    snippetsDeadline deadline: ManualDeadline, gate: SnippetStartupGate,
+    aborted: OSAllocatedUnfairLock<Bool> = OSAllocatedUnfairLock(initialState: false),
+    onSnippetsRead: @escaping @MainActor () -> Void = {}
+  ) async throws -> (h: Harness, replay: Task<RecoveryReplayOutcome, Never>) {
+    let h = makeHarness(
+      snippets: { onSnippetsRead(); return emailSnippets }, snippetStartup: gate)
+    h.asr.cannedText = "please email backslash my email address now"
+    let id = "snip-\(UUID().uuidString)"
+    try await seedSpool(h, id: id, samples: [0.1, 0.2, 0.3])
+    let replay = Task { @MainActor in
+      await h.replayer.replay(recoverySessionID: id, isAborted: { aborted.withLock { $0 } })
+    }
+    try await BoundedWait.until(deadline.reached)
+    return (h, replay)
+  }
+
+  @Test("a replay waits for the snippet store once, then expands the recovered text")
+  func replayExpandsAfterStartupPublishes() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let (h, replay) = try await Self.parkedReplay(snippetsDeadline: deadline, gate: gate)
+
+    gate.markReady()
+
+    #expect(await replay.value == .recovered)
+    #expect(h.transcriptCoordinator.visibleTranscripts.first?.displayText.contains("sam@example.com") == true)
+  }
+
+  @Test("a discard during the snippet wait ends the replay before any text is processed")
+  func abortedReplayProcessesNoText() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let aborted = OSAllocatedUnfairLock(initialState: false)
+    var reads = 0
+    let (h, replay) = try await Self.parkedReplay(
+      snippetsDeadline: deadline, gate: gate, aborted: aborted, onSnippetsRead: { reads += 1 })
+
+    aborted.withLock { $0 = true }
+    gate.markReady()
+
+    #expect(await replay.value == .aborted)
+    #expect(reads == 0, "the text was never prepared for processing")
+    #expect(h.transcriptCoordinator.visibleTranscripts.isEmpty)
+  }
+
+  @Test("at the budget the replay saves without expansion and spends no second attempt")
+  func expiredReplaySavesWithoutExpansion() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let (h, replay) = try await Self.parkedReplay(snippetsDeadline: deadline, gate: gate)
+
+    deadline.fire()
+
+    #expect(await replay.value == .recovered)
+    #expect(h.asr.transcribeCallCount == 1, "one transcription: the wait is inside the one attempt")
+    let text = h.transcriptCoordinator.visibleTranscripts.first?.displayText ?? ""
+    #expect(text.contains("my email address") && !text.contains("sam@example.com"))
+  }
 
   @Test("happy path: orphan recovered → saved as isRecovered; replayer does NOT delete")
   func happyPath() async throws {
@@ -875,7 +972,8 @@ struct RecoverySpoolReplayerTests {
         outputClassifierHolder: OutputClassifierHolder(),
         currentCloudModelList: { nil },
         currentVocabulary: { (.empty, .empty) },
-        currentSnippets: { .empty })
+        currentSnippets: { .empty },
+        snippetStartup: .alreadyReady)
       let id = "tel-defer-\(UUID().uuidString)"
       let box = await Self.capturingTelemetry {
         let outcome = await replayer.replay(recoverySessionID: id, isAborted: { false })

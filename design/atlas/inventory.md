@@ -151,8 +151,8 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 ## page-keybinds
 **Keybinds.** Sets the recording mode and the keyboard shortcuts.
 - **Top to bottom:** RECORDING, SHORTCUTS.
-- **Controls:** Recording mode: choice bar (Push to Talk, Toggle; Push to Talk selected). Shortcut fields: Start / stop recording ("Right ⌥"), Cancel recording ("Escape"), Add selected word to Dictionary ("^⇧ W"), Paste last dictation ("^⌘ V"), Copy last dictation ("^⌘ C"). Escape Recovery: switch (on).
-- **Buttons:** Change (quiet, inside each shortcut field).
+- **Controls:** Recording mode: choice bar (Push to Talk, Toggle; Push to Talk selected). Shortcut fields: Start / stop recording ("Right ⌥"), Record without AI Polish ("Not set"), Cancel recording ("Escape"), Add selected word to Dictionary ("^⇧ W"), Paste last dictation ("^⌘ V"), Copy last dictation ("^⌘ C"). Escape Recovery: switch (on).
+- **Buttons:** Change (quiet, inside each assigned shortcut field), Set (quiet, inside unset optional shortcut field).
 - **Parts:** SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle.
 
 ## page-meetings-callApps

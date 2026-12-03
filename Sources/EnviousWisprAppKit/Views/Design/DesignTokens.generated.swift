@@ -54,6 +54,11 @@ extension Color {
   /// Solid brand purple for FILLED selected surfaces that carry white text/glyphs (segmented pills, filled check badges). Stays the darker brand #7c3aed in BOTH modes — the desaturated lavender `stAccent` is for text/outlines only; as a fill under white it reads washed-out (founder, 2026-07-03). Dark mode lifts it a hair (#8b46f0) so the pill still pops on the night surface.
   static let stAccentSolid = stDynamic(
     lightRGB: (0.486, 0.227, 0.929, 1), darkRGB: (0.545, 0.275, 0.941, 1))
+  /// A filled button's fill while the pointer is on it (#6d28d9 / #7535e0).
+  ///
+  /// One step darker than `stAccentSolid` in both modes, so the white label keeps 7.1:1 (light) and 6.3:1 (dark). The old hover fill was the lavender `stAccent`, which gave the white label 2.7:1 in dark and no visible change in light (founder approved the darker hover, #4906).
+  static let stAccentSolidHover = stDynamic(
+    lightRGB: (0.427, 0.157, 0.851, 1), darkRGB: (0.459, 0.208, 0.878, 1))
   // Settings toggle
   /// Switch track when on (#00a366 / #5cc99a).
   static let stToggleOn = stDynamic(

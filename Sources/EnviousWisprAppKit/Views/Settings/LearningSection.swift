@@ -165,7 +165,14 @@ struct LearningSection: View {
       }
     }
     .settingsMapRegistration(.learnFrom)
-    .onAppear { customWords.refreshLearnMemorySummary() }
+    .onAppear {
+      customWords.refreshLearnMemorySummary()
+      customWords.requestLearnMemoryRefresh()
+    }
+    // The page itself follows activation too, not only the Blocked words window.
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
+      _ in customWords.requestLearnMemoryRefresh()
+    }
     .sheet(isPresented: confirmSheetBinding) {
       if let preview = contactsImport.pendingPreview {
         ContactsImportConfirm(

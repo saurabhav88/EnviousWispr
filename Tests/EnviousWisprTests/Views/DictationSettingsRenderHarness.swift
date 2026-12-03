@@ -202,7 +202,7 @@ struct DictationSettingsRenderHarness {
         if stagedInstall { await installGate.wait(); throw HarnessFailure.unexpectedWork }
         Issue.record("render tried installing a pack"); throw HarnessFailure.unexpectedWork
       }),
-      claims: LocaleClaims(inventory: LocaleInventory(reserved: { [] },
+      claims: LocaleClaims(keptStore: .ephemeral(), inventory: LocaleInventory(reserved: { [] },
         reserve: { _ in throw HarnessFailure.unexpectedWork }, release: { _ in false }, maximumReserved: { 5 })))
     let packs = LivePreviewPacksModel(catalog: catalog, resolveActive: { _ in active })
     packs.useMode { scenario.mode }

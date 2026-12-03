@@ -577,16 +577,113 @@ public actor ParakeetBackend: ASRBackend {
     from timings: [TokenTiming]?, text: String, audioDurationMs: Int
   ) -> ([ASRWordTiming]?, ASRWordTimingCoverage?) {
     guard let timings else { return (nil, nil) }
-    // `Int(exactly:)`, never the trapping `Int(_:)`: a non-finite or out-of-range engine
-    // time becomes `nil` here, which the mapper already treats as an untimed span — never
-    // a crash.
-    let words = buildWordTimings(from: timings).map {
-      (
-        word: $0.word, startMs: Int(exactly: ($0.startTime * 1000).rounded()),
-        endMs: Int(exactly: ($0.endTime * 1000).rounded())
-      )
+    // Group sub-word tokens identically to FluidAudio's `buildWordTimings` to detect whether each
+    // word's trailing token end was back-filled from the next token's onset (strictly > 0.40 s,
+    // above TDT's 4-frame 0.32 s measured cap) rather than measured directly (#5044).
+    let usableTokens = timings.filter {
+      !$0.token.isEmpty && $0.token != "<blank>" && $0.token != "<pad>"
     }
-    let mapped = WordTimingRangeMapper.map(
+    var tokenEndProvenance: [(estimated: Bool, anchorStartMs: Int?)] = []
+    var currentTokenWord = ""
+    var currentLastTokenIdx: Int?
+    var currentLastSpokenTokenIdx: Int?
+    func hasSpokenContent(_ tokenText: String) -> Bool {
+      tokenText.unicodeScalars.contains { scalar in
+        !CharacterSet.whitespacesAndNewlines.contains(scalar)
+          && !CharacterSet.punctuationCharacters.contains(scalar)
+          && !CharacterSet.symbols.contains(scalar)
+      }
+    }
+    func isEstimatedBackfill(_ candidate: TokenTiming, next: TokenTiming?) -> Bool {
+      guard let next else { return false }
+      return abs(candidate.endTime - next.startTime) <= 0.002
+        && (candidate.endTime - candidate.startTime) > 0.40
+    }
+    func finalizeCurrentWord() {
+      guard !currentTokenWord.trimmingCharacters(in: .whitespaces).isEmpty else {
+        currentTokenWord = ""
+        currentLastTokenIdx = nil
+        currentLastSpokenTokenIdx = nil
+        return
+      }
+      if let spokenIdx = currentLastSpokenTokenIdx {
+        let spoken = usableTokens[spokenIdx]
+        let nextAfterSpoken =
+          spokenIdx + 1 < usableTokens.count ? usableTokens[spokenIdx + 1] : nil
+        if isEstimatedBackfill(spoken, next: nextAfterSpoken) {
+          tokenEndProvenance.append((
+            estimated: true,
+            anchorStartMs: Int(exactly: (spoken.startTime * 1000).rounded())
+          ))
+        } else if let lastIdx = currentLastTokenIdx, lastIdx != spokenIdx {
+          let last = usableTokens[lastIdx]
+          let nextAfterLast =
+            lastIdx + 1 < usableTokens.count ? usableTokens[lastIdx + 1] : nil
+          let estimated = isEstimatedBackfill(last, next: nextAfterLast)
+          tokenEndProvenance.append((
+            estimated: estimated,
+            anchorStartMs: estimated ? Int(exactly: (last.startTime * 1000).rounded()) : nil
+          ))
+        } else {
+          tokenEndProvenance.append((estimated: false, anchorStartMs: nil))
+        }
+      } else if let lastIdx = currentLastTokenIdx {
+        let last = usableTokens[lastIdx]
+        let nextAfterLast = lastIdx + 1 < usableTokens.count ? usableTokens[lastIdx + 1] : nil
+        let estimated = isEstimatedBackfill(last, next: nextAfterLast)
+        tokenEndProvenance.append((
+          estimated: estimated,
+          anchorStartMs: estimated ? Int(exactly: (last.startTime * 1000).rounded()) : nil
+        ))
+      } else {
+        tokenEndProvenance.append((estimated: false, anchorStartMs: nil))
+      }
+      currentTokenWord = ""
+      currentLastTokenIdx = nil
+      currentLastSpokenTokenIdx = nil
+    }
+    for idx in usableTokens.indices {
+      let token = usableTokens[idx].token
+      let startsNew = token.hasPrefix(" ") || token.hasPrefix("\u{2581}") || currentTokenWord.isEmpty
+      if startsNew && !currentTokenWord.isEmpty {
+        finalizeCurrentWord()
+      }
+      if startsNew {
+        if token.hasPrefix(" ") || token.hasPrefix("\u{2581}") {
+          currentTokenWord = String(token.dropFirst())
+        } else {
+          currentTokenWord = token
+        }
+      } else {
+        currentTokenWord += token
+      }
+      currentLastTokenIdx = idx
+      if hasSpokenContent(token) {
+        currentLastSpokenTokenIdx = idx
+      }
+    }
+    finalizeCurrentWord()
+
+    let builtWords = buildWordTimings(from: timings)
+    let words:
+      [(
+        word: String, startMs: Int?, endMs: Int?, endEstimatedFromNextOnset: Bool?,
+        estimatedEndAnchorStartMs: Int?
+      )] = builtWords.enumerated().map { idx, built in
+        // `Int(exactly:)`, never the trapping `Int(_:)`: a non-finite or out-of-range engine
+        // time becomes `nil` here, which the mapper already treats as an untimed span.
+        let provenance =
+          idx < tokenEndProvenance.count
+          ? tokenEndProvenance[idx] : (estimated: false, anchorStartMs: nil)
+        return (
+          word: built.word,
+          startMs: Int(exactly: (built.startTime * 1000).rounded()),
+          endMs: Int(exactly: (built.endTime * 1000).rounded()),
+          endEstimatedFromNextOnset: provenance.estimated ? true : nil,
+          estimatedEndAnchorStartMs: provenance.anchorStartMs
+        )
+      }
+    let mapped = WordTimingRangeMapper.mapWithEndProvenance(
       text: text, audioDurationMs: audioDurationMs, words: words)
     return (mapped.words, mapped.coverage)
   }

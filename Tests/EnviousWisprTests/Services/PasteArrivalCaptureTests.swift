@@ -1,4 +1,5 @@
 import ApplicationServices
+import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
 import Testing
@@ -28,15 +29,18 @@ struct PasteArrivalCaptureTests {
   func prepare(
     _ payload: String = "Sarah ", tier: PasteTier = .cgEvent,
     bundle: String? = "com.apple.TextEdit",
-    patience: PasteRevealPatience? = nil
+    patience: PasteRevealPatience? = nil, origin: String? = nil,
+    landingCheckExpected: Bool = false, log: (@MainActor (String) -> Void)? = nil
   ) throws -> PasteArrivalCapture {
     let reports = self.reports
     // Not `#require`: its expansion wants a Sendable value, and a session holds AX handles.
     guard
       let session = PasteArrivalCapture.prepare(
-        .init(tier: tier, pid: pid, takeID: "take-1", bundleID: bundle, payload: payload),
+        .init(
+          tier: tier, pid: pid, takeID: "take-1", bundleID: bundle, payload: payload,
+          origin: origin, landingCheckExpected: landingCheckExpected),
         capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
-        patience: patience, report: { reports.list.append($0) })
+        patience: patience, report: { reports.list.append($0) }, log: log)
     else { throw NotPrepared() }
     return session
   }
@@ -1282,6 +1286,433 @@ struct PasteArrivalCaptureTests {
     #expect(ax.enableCalls == [pid], "opted in once, at the first read after dispatch")
     scheduler.advance(ms: 100)
     #expect(ax.enableCalls == [pid], "never per read")
+  }
+
+  // MARK: #3305 the marker witness (Antigravity agent app)
+
+  static let antigravity = "com.google.antigravity"
+  final class Lines { var list: [String] = [] }
+
+  /// The measured Antigravity shape: AXValue keeps the pre-paste text ("Hi ") while the text
+  /// markers hold `markerBaseline` before the paste.
+  func witness(
+    markerBaseline: String = "", patience: PasteRevealPatience = PasteRevealPatience(),
+    origin: String? = nil, landingCheckExpected: Bool = true, bundle: String = Self.antigravity,
+    lines: Lines? = nil
+  ) throws -> PasteArrivalCapture {
+    ax.role = kAXTextAreaRole as String
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text(markerBaseline)]
+    return try prepare(
+      bundle: bundle, patience: patience, origin: origin,
+      landingCheckExpected: landingCheckExpected, log: { lines?.list.append($0) })
+  }
+
+  /// The retention verdict, required to be settled already: a regression that leaves it pending
+  /// fails here instead of parking the test on a continuation no clock will resume.
+  func settledVerdict(_ session: PasteArrivalCapture) async throws -> PasteArrivalLanding? {
+    try #require(session.retentionSettled, "the retention verdict is still pending")
+    return await session.retentionVerdict()
+  }
+
+  func witnessRow(_ lines: Lines) throws -> String {
+    let rows = lines.list.filter { $0.hasPrefix("PASTE_MARKER_WITNESS ") }
+    #expect(rows.count == 1)
+    return try #require(rows.first)
+  }
+
+  @Test(
+    "An early marker hit lets a landed Antigravity paste skip Copied; the landing stays absent",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/3305"))
+  func witnessEarlyHitSuppliesVerdict() async throws {
+    let lines = Lines()
+    let patience = PasteRevealPatience()
+    let session = try witness(patience: patience, lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    let readsAfterHit = ax.markerStringCalls
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(ax.markerStringCalls == readsAfterHit, "an early hit needs no further read, verdict included")
+    #expect(try await settledVerdict(session) == .found(.sameField))
+    #expect(reports.list.map(\.landing) == [.absent])
+    #expect(patience.patienceMs(bundleID: Self.antigravity) == PasteRevealPatience.defaultMs,
+      "the witness teaches patience nothing")
+    let row = try witnessRow(lines)
+    #expect(row.contains("primary=absent"))
+    #expect(row.contains("marker=supplied_verdict stop=found"))
+    #expect(row.contains("marker_found_ms=25"))
+    #expect(row.contains("cost_us="))
+    #expect(!row.contains("Sarah"))
+  }
+
+  @Test("A verdict-time marker hit rescues a draft the early samples did not see")
+  func witnessVerdictOnlyHit() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.markerReads = [.text("Sarah ")]
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .found(.sameField))
+    let row = try witnessRow(lines)
+    #expect(row.contains("marker=supplied_verdict"))
+    #expect(row.contains("verdict_sample=found"))
+  }
+
+  @Test("A transient Accessibility error in an early sample leaves the verdict sample eligible")
+  func witnessTransientErrorStaysEligible() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.failed(.cannotComplete)]
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.markerReads = [.text("Sarah ")]
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .found(.sameField))
+    #expect(try witnessRow(lines).contains("verdict_sample=found"))
+  }
+
+  @Test("An unreadable verdict sample is reported as unreadable, never as no match")
+  func witnessUnreadableVerdictSample() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.markerReads = [.unstable]
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .absent)
+    let row = try witnessRow(lines)
+    #expect(row.contains("verdict_sample=unreadable"))
+  }
+
+  @Test("No new marker occurrence keeps today's recovery")
+  func witnessNoRiseRetains() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    session.commit()
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .absent)
+    let row = try witnessRow(lines)
+    #expect(row.contains("marker=no_positive"))
+    #expect(row.contains("verdict_sample=no_new_match"))
+  }
+
+  @Test("A positive survives the draft being sent or cleared before the verdict")
+  func witnessPositiveIsSticky() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: 25)
+    ax.markerReads = [.text("")]
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .found(.sameField))
+    #expect(try witnessRow(lines).contains("marker=supplied_verdict"))
+  }
+
+  @Test("At the 2,500 ms cap the verdict sample is skipped; only early evidence counts",
+    arguments: [false, true])
+  func witnessVerdictSkippedAtCap(earlyHit: Bool) async throws {
+    let patience = PasteRevealPatience()
+    let token = try #require(patience.recordDispatch(bundleID: Self.antigravity))
+    patience.recordSighting(token, revealMs: 2_000)
+    #expect(patience.patienceMs(bundleID: Self.antigravity) == PasteRevealPatience.capMs)
+    let lines = Lines()
+    let session = try witness(patience: patience, lines: lines)
+    if earlyHit { ax.markerReads = [.text("Sarah ")] }
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.markerReads = [.text("Sarah ")]
+    let reads = ax.markerStringCalls
+    let focusReads = ax.keyboardFocusReads
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == (earlyHit ? .found(.sameField) : .absent))
+    #expect(ax.markerStringCalls == reads, "no read at the cap")
+    #expect(ax.keyboardFocusReads == focusReads, "the destination check makes no AX read")
+    let row = try witnessRow(lines)
+    if !earlyHit { #expect(row.contains("verdict_sample=skipped")) }
+  }
+
+  @Test(
+    "Observed loss before the verdict discards a positive; after a witness verdict it changes nothing",
+    arguments: [false, true])
+  func witnessLossOrdering(lossAfterVerdict: Bool) async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: lossAfterVerdict ? PasteRevealPatience.defaultMs : 400)
+    registration?.fire(.focusedElementChanged, element: PastedRegionFakeAX.field(pid + 1))
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == (lossAfterVerdict ? .found(.sameField) : nil))
+    let row = try witnessRow(lines)
+    #expect(row.contains(lossAfterVerdict ? "marker=supplied_verdict" : "marker=discarded"))
+  }
+
+  /// Runs one take whose front app changes at 400 ms while the destination keeps keyboard focus,
+  /// and returns the keyboard-focus reads made in the verdict's own millisecond.
+  func focusReadsAtVerdictAfterFrontSwitch(bundle: String, lines: Lines) async throws -> Int {
+    ax.frontmost = pid
+    ax.keyboardFocus = .unreadable
+    let session = try witness(bundle: bundle, lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.frontmost = 7
+    ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(pid), ownerPID: pid)
+    scheduler.advance(ms: PasteRevealPatience.defaultMs - 400 - 1)
+    let before = ax.keyboardFocusReads
+    scheduler.advance(ms: 1)
+    let atVerdict = ax.keyboardFocusReads - before
+    #expect(session.retentionSettled, "settled at the verdict tick")
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .absent, "the primary verdict stands")
+    return atVerdict
+  }
+
+  @Test(
+    "A front-app switch while Antigravity keeps keyboard focus discards a positive at the verdict")
+  func witnessFrontAppSwitchDiscards() async throws {
+    let control = try await focusReadsAtVerdictAfterFrontSwitch(
+      bundle: "com.apple.TextEdit", lines: Lines())
+    let lines = Lines()
+    let withWitness = try await focusReadsAtVerdictAfterFrontSwitch(
+      bundle: Self.antigravity, lines: lines)
+    #expect(withWitness == control, "the destination check adds no keyboard-focus read")
+    #expect(try witnessRow(lines).contains("marker=discarded stop=destination_changed"))
+  }
+
+  @Test("A focus owner behind an unchanged front app keeps its rescue, with no extra focus read")
+  func witnessUnchangedFocusOwnerRescues() async throws {
+    func run(bundle: String, lines: Lines) async throws -> (PasteArrivalLanding?, Int) {
+      ax.frontmost = 7
+      ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(pid), ownerPID: pid)
+      let session = try witness(bundle: bundle, lines: lines)
+      ax.markerReads = [.text("Sarah ")]
+      session.commit()
+      scheduler.advance(ms: PasteRevealPatience.defaultMs - 1)
+      let before = ax.keyboardFocusReads
+      scheduler.advance(ms: 1)
+      let atVerdict = ax.keyboardFocusReads - before
+      #expect(session.retentionSettled, "settled at the verdict tick")
+      scheduler.advance(ms: PasteRevealPatience.capMs)
+      return (try await settledVerdict(session), atVerdict)
+    }
+    let (controlVerdict, controlReads) = try await run(bundle: "com.apple.TextEdit", lines: Lines())
+    #expect(controlVerdict == .absent)
+    let lines = Lines()
+    let (verdict, reads) = try await run(bundle: Self.antigravity, lines: lines)
+    #expect(verdict == .found(.sameField))
+    #expect(reads == controlReads, "the destination check adds no keyboard-focus read")
+    #expect(try witnessRow(lines).contains("marker=supplied_verdict"))
+  }
+
+  @Test("A switch the deadline observes freezes a positive as discarded")
+  func witnessDeadlineSwitchDiscards() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: 250)
+    ax.frontmost = 7
+    ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(pid), ownerPID: pid)
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(session.landing == .inconclusive(.appSwitched))
+    #expect(try witnessRow(lines).contains("marker=discarded stop=destination_changed"))
+  }
+
+  @Test("Element destruction before the verdict discards a positive")
+  func witnessElementDestroyedDiscards() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: 400)
+    registration?.fire(.elementDestroyed)
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == nil)
+    #expect(try witnessRow(lines).contains("marker=discarded"))
+  }
+
+  @Test(
+    "A recovery or recorded-window paste to the same app discards a positive and reads nothing",
+    arguments: [("escape_recovery_undo", true), (nil, false)] as [(String?, Bool)])
+  func witnessOverlapAfterHitDiscards(origin: String?, landingCheckExpected: Bool) async throws {
+    let patience = PasteRevealPatience()
+    let lines = Lines()
+    let session = try witness(patience: patience, lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: 25)
+    let reads = ax.markerStringCalls
+    let other = try witness(
+      markerBaseline: "Sarah ", patience: patience, origin: origin,
+      landingCheckExpected: landingCheckExpected)
+    #expect(ax.markerStringCalls == reads, "the other paste reads no markers")
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .absent)
+    #expect(try witnessRow(lines).contains("marker=discarded stop=overlap"))
+    other.cancel()
+  }
+
+  @Test("An unlisted app with the same shape never reads markers")
+  func witnessUnlistedAppReadsNothing() async throws {
+    let session = try witness(bundle: "com.apple.TextEdit")
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(ax.markerStringCalls == 0)
+    #expect(try await settledVerdict(session) == .absent)
+  }
+
+  @Test("A non-text-area field in an allowlisted app never reads markers")
+  func witnessNonTextAreaRoleIsInert() async throws {
+    ax.role = kAXTextFieldRole as String
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("")]
+    let lines = Lines()
+    let session = try prepare(
+      bundle: Self.antigravity, patience: PasteRevealPatience(), landingCheckExpected: true,
+      log: { lines.list.append($0) })
+    #expect(ax.markerRangeCalls == 0)
+    #expect(ax.markerStringCalls == 0)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(ax.markerRangeCalls == 0)
+    #expect(ax.markerStringCalls == 0)
+    #expect(try await settledVerdict(session) == .absent)
+    #expect(try witnessRow(lines).contains("marker=unavailable stop=no_baseline"))
+  }
+
+  @Test("A transient field loss without an AX notification discards an earlier positive")
+  func witnessSilentFieldLossDiscards() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    // Primary loses focus briefly without an AX notification, then returns before the deadline.
+    ax.focused[pid] = .noFocus
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    ax.focused[pid] = .element(field)
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .absent)
+    #expect(try witnessRow(lines).contains("marker=discarded stop=comparison_lost"))
+  }
+
+  @Test("An identical occurrence already in the box is not a new one")
+  func witnessPreexistingOccurrenceIsNotAHit() async throws {
+    let session = try witness(markerBaseline: "Sarah ")
+    session.commit()
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .absent)
+  }
+
+  @Test("A baseline that cannot fit the 25 ms allowance leaves the witness inert")
+  func witnessBudgetExhaustedIsInert() async throws {
+    let lines = Lines()
+    // Slow enough to spend the witness's 25 ms, far inside the primary's own preparation budget.
+    scheduler.tickPerNowRead = 9
+    let session = try witness(lines: lines)
+    scheduler.tickPerNowRead = 0
+    #expect(session.registrationComplete)
+    let reads = ax.markerStringCalls
+    ax.markerReads = [.text("Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(reports.list.map(\.landing) == [.absent], "the primary's preparation succeeded")
+    #expect(ax.markerStringCalls == reads)
+    #expect(try witnessRow(lines).contains("marker=unavailable stop=budget"))
+  }
+
+  @Test("Early samples keep a full poll interval in reserve before the cleanup and the deadline")
+  func witnessEarlySamplesYieldToCutoff() throws {
+    let session = try witness()
+    session.commit()
+    let cutoff = min(
+      TimingConstants.clipboardRestoreDelayMs,
+      PasteLandingPolicy.landingDeadlineMs(bundleID: Self.antigravity))
+    let poll = PastedRegionTiming.arrivalPollMs
+    // The last poll that may still sample: more than one poll interval before the cutoff.
+    let lastSampling = ((cutoff - poll - 1) / poll) * poll
+    scheduler.advance(ms: lastSampling)
+    let reads = ax.markerStringCalls
+    #expect(reads == 1 + lastSampling / poll, "baseline plus one sample per earlier poll")
+    scheduler.advance(ms: cutoff - lastSampling - 1)
+    #expect(ax.markerStringCalls == reads, "no sample within the reserve")
+    session.cancel()
+  }
+
+  @Test("A recovery-origin paste joins overlap tracking but reads no markers")
+  func witnessRecoveryOriginJoinsOverlapOnly() throws {
+    let patience = PasteRevealPatience()
+    let recovery = try witness(patience: patience, origin: "escape_recovery_undo")
+    #expect(ax.markerStringCalls == 0)
+    let lines = Lines()
+    let dictation = try witness(patience: patience, lines: lines)
+    #expect(ax.markerStringCalls == 0, "the overlap is decided before any baseline")
+    dictation.commit()
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try witnessRow(lines).contains("marker=unavailable stop=overlap"))
+    recovery.cancel()
+  }
+
+  @Test("An immediate primary success pays only the baseline")
+  func witnessImmediatePrimarySuccess() async throws {
+    let lines = Lines()
+    let session = try witness(lines: lines)
+    #expect(ax.markerStringCalls == 1)
+    ax.reads = [.text("Hi Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    #expect(session.landing == .found(.sameField))
+    #expect(ax.markerStringCalls == 1)
+    #expect(try witnessRow(lines).contains("marker=not_needed"))
+  }
+
+  @Test("Patience equal to the deadline takes exactly one verdict sample in either timer order",
+    arguments: [false, true])
+  func witnessPatienceEqualsDeadline(patienceTimerFirst: Bool) async throws {
+    let patience = PasteRevealPatience()
+    for _ in 0..<60 {
+      let token = try #require(patience.recordDispatch(bundleID: Self.antigravity))
+      patience.recordSighting(token, revealMs: 0)
+    }
+    #expect(patience.patienceMs(bundleID: Self.antigravity) == PasteRevealPatience.floorMs)
+    let lines = Lines()
+    let session = try witness(patience: patience, lines: lines)
+    session.commit()
+    // The early samples run at the 25 ms polls; the verdict sample is the one read at 300 ms.
+    scheduler.advance(ms: 299)
+    ax.markerReads = [.text("Sarah ")]
+    let reads = ax.markerStringCalls
+    scheduler.jump(ms: 1)
+    var due = scheduler.works.filter { !$0.cancelled && $0.dueAt == 300 }
+    if patienceTimerFirst { due.reverse() }
+    for work in due where !work.cancelled {
+      work.cancel()
+      work.action()
+    }
+    #expect(ax.markerStringCalls == reads + 1, "exactly one verdict sample")
+    #expect(session.retentionSettled, "settled at 300 ms, without waiting for a later timer")
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(session) == .found(.sameField))
+    #expect(try witnessRow(lines).contains("verdict_sample=found"))
+  }
+
+  @Test("An unstable fresh read at the verdict follows the primary rules and takes no sample")
+  func witnessUnstableVerdictReadTakesNoSample() async throws {
+    let session = try witness()
+    session.commit()
+    scheduler.advance(ms: 400)
+    ax.reads = [.unstable]
+    ax.markerReads = [.text("Sarah ")]
+    let reads = ax.markerStringCalls
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(ax.markerStringCalls == reads)
+    #expect(try await settledVerdict(session) == nil)
   }
 
   // MARK: #3863 a web area whose AXValue is empty (Apple Mail's compose body)

@@ -36,6 +36,71 @@ final class QuickAddPanelModel {
   /// The rows on screen, and which one Return would accept.
   private(set) var ranking: QuickAddRanker.Ranking
 
+  /// How a spelling saved from this panel is applied (#5075): checked against the sentence first
+  /// (Self-Learning, a `learnedAliases` mark) or replaced every time (a hard swap).
+  enum SaveKind: Equatable, Sendable {
+    case selfLearning
+    case hardSwap
+
+    /// The kind that can actually be stored on `word`. The ONE place this rule is written: the
+    /// panel's display, its commit and the coordinator's live re-check all ask it.
+    ///
+    /// Every alias of a word the app created from an edit is checked first
+    /// (`CustomWord.acceptsHardSwap`), so a hard swap asked for there is stored as Self-Learning
+    /// (founder Q8: Hard swap is greyed for such a word, and a mismatch found at save time saves
+    /// Self-Learning quietly). Otherwise, a spelling the checker would never be asked about
+    /// (`checkerCanAct == false`: it is, or contains, one of the user's own words, #3105) is
+    /// stored as a hard swap, the only kind that works there (founder 2026-11-29, same design:
+    /// Self-Learning is greyed, a mismatch at save time saves Hard swap quietly).
+    static func storable(_ kind: SaveKind, on word: CustomWord?, checkerCanAct: Bool) -> SaveKind {
+      if let word, !word.acceptsHardSwap { return .selfLearning }
+      return checkerCanAct ? kind : .hardSwap
+    }
+
+    /// The kind `spelling` is stored as on `word`, read from the word's explicit fields, or nil
+    /// when it is stored as neither. Self-Learning is the `learnedAliases` mark; a hard swap is no
+    /// mark on a word that can take one. The one check both the accept and compose saves confirm
+    /// with; the spelling is matched by the store's own persistence key.
+    static func stored(_ spelling: String, on word: CustomWord) -> SaveKind? {
+      let key = CustomWordEditRequest.persistenceKey
+      guard let alias = word.aliases.first(where: { key($0) == key(spelling) }) else { return nil }
+      if word.learnedAliases.contains(alias) { return .selfLearning }
+      return word.acceptsHardSwap ? .hardSwap : nil
+    }
+  }
+
+  /// What a click on a row does (#5075).
+  enum ClickOutcome: Equatable {
+    /// Save onto the clicked row, with this kind.
+    case save(SaveKind)
+    /// Only highlight the row: saving it would use a kind other than the one shown.
+    case highlightOnly
+  }
+
+  /// One library read: the rows, and the user words they were ranked against (#5075). The panel
+  /// judges each row's kind by the word that row will be written to, from the SAME read that
+  /// produced the row, so a word the app learned after the panel opened is seen by the next search.
+  struct RankedLibrary {
+    let ranking: QuickAddRanker.Ranking
+    let userWords: [CustomWord]
+  }
+
+  /// "Fix words it learned", read once when the panel opened (founder decision 3). Off, the panel
+  /// starts on Hard swap and Self-Learning cannot be chosen.
+  let selfLearningOn: Bool
+
+  /// The kind the person picked. It survives highlight changes, so moving off a word that cannot
+  /// take a hard swap shows Hard swap again if they had picked it.
+  private(set) var preferredKind: SaveKind
+
+  /// The user words `ranking` was built from. See `RankedLibrary`.
+  private var rankedUserWords: [CustomWord]
+
+  /// `checkerWouldAsk` answers for the selection, by target word, for the current library read.
+  /// The selection is fixed for the panel's life, so only the word and the read change it. Not
+  /// observed: it is filled while the view reads, and it changes nothing the view shows by itself.
+  @ObservationIgnored private var checkerAnswers: [String: Bool] = [:]
+
   /// What the panel is asking the user right now.
   ///
   /// **A stage, not a second window.** `Create a new word` used to present a SwiftUI `.sheet`, and
@@ -100,22 +165,27 @@ final class QuickAddPanelModel {
   /// becomes a stored word.
   private(set) var draftCanonical: String = ""
 
-  private let rankHeard: (String) -> QuickAddRanker.Ranking
-  private let searchLibrary: (String, String) -> QuickAddRanker.Ranking
+  private let rankHeard: (String) -> RankedLibrary
+  private let searchLibrary: (String, String) -> RankedLibrary
 
   init(
     heard: String,
     refusal: SelectionReader.Refusal? = nil,
-    rankHeard: @escaping (String) -> QuickAddRanker.Ranking,
-    searchLibrary: @escaping (String, String) -> QuickAddRanker.Ranking
+    selfLearningOn: Bool,
+    rankHeard: @escaping (String) -> RankedLibrary,
+    searchLibrary: @escaping (String, String) -> RankedLibrary
   ) {
     self.heard = heard
     self.refusal = refusal
+    self.selfLearningOn = selfLearningOn
+    self.preferredKind = selfLearningOn ? .selfLearning : .hardSwap
     self.rankHeard = rankHeard
     self.searchLibrary = searchLibrary
     // A refusal has no heard string to rank, so the panel opens on an empty list and a stated
     // reason rather than on a ranking of nothing.
-    self.ranking = refusal == nil ? rankHeard(heard) : .empty
+    let opened = refusal == nil ? rankHeard(heard) : RankedLibrary(ranking: .empty, userWords: [])
+    self.ranking = opened.ranking
+    self.rankedUserWords = opened.userWords
     // **Opened onto a word that is already covered, the panel says so and leaves (#2391 §3).**
     // The header already said `nothing to add` and the rest of the panel contradicted it: a
     // highlighted row whose only action is a no-op, four unrelated words offered as if they were
@@ -146,17 +216,17 @@ final class QuickAddPanelModel {
     // not the same as a user with nothing to do: the ranking can be wrong, and the search field is
     // the escape hatch built for exactly that. Reaching for it returns the full list and, because
     // the invocation has not resolved, cancels the pending auto-dismiss at its own guard.
-    if case .notice(let notice) = stage, notice.searchable,
-      !newQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    {
+    let trimmed = newQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    if isShowingSearchableNotice {
+      // Keep the original ranked target while its notice is still on screen.
+      guard !trimmed.isEmpty else { return }
       stage = .picking
     }
     guard refusal == nil else { return }
-    let trimmed = newQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-    ranking =
-      trimmed.isEmpty
-      ? rankHeard(heard)
-      : searchLibrary(newQuery, heard)
+    let read = trimmed.isEmpty ? rankHeard(heard) : searchLibrary(newQuery, heard)
+    ranking = read.ranking
+    rankedUserWords = read.userWords
+    checkerAnswers = [:]
   }
 
   // MARK: - Composing a new word
@@ -212,7 +282,7 @@ final class QuickAddPanelModel {
   /// `canCreate` flag plus a caller assembling `CustomWord(canonical: draft, aliases: [heard])` is
   /// two places that must agree about trimming and about whether an empty heard spelling becomes a
   /// blank alias — and the blank-alias case is exactly the one that made
-  /// `QuickAddWiring.newWordOutcome`'s postcondition vacuous.
+  /// `QuickAddWiring.newWordResult`'s postcondition vacuous.
   ///
   /// The heard spelling rides as the first alias, which is the entire point of authoring the word
   /// from here rather than from Settings. With no readable selection there is no spelling, and the
@@ -224,9 +294,14 @@ final class QuickAddPanelModel {
     // A spelling identical to the canonical is not a mishearing, it is the word. Storing it as an
     // alias of itself is a duplicate the library would carry forever.
     let aliases =
-      spelling.isEmpty || spelling.caseInsensitiveCompare(canonical) == .orderedSame
+      spelling.isEmpty || CustomWordEditRequest.persistenceKey(spelling)
+        == CustomWordEditRequest.persistenceKey(canonical)
       ? [] : [spelling]
-    return CustomWord(canonical: canonical, aliases: aliases)
+    // The kind is carried ON the word, read when Return builds it (#5075), so nothing inside the
+    // queued save reads the panel's choice again. `learnedAt` stays nil: the person typed this word.
+    return CustomWord(
+      canonical: canonical, aliases: aliases,
+      learnedAliases: composeKind == .selfLearning ? aliases : [])
   }
 
   // MARK: - The keyboard contract
@@ -280,6 +355,96 @@ final class QuickAddPanelModel {
     return ranking.preselected
   }
 
+  // MARK: - Self-Learning or Hard swap (#5075)
+
+  /// The word a row will be written to, judged from the library read that produced the row. A pack
+  /// row whose name the person already owns resolves to THAT user word, as the save will.
+  private func resolvedTarget(_ candidate: QuickAddRanker.Candidate) -> CustomWord? {
+    switch CustomWordSaveHelper.quickAddTarget(
+      for: candidate, in: rankedUserWords, packTerms: { [candidate.word] })
+    {
+    case .live(let word), .override(let word): return word
+    case .gone: return nil
+    }
+  }
+
+  /// Whether the checker could ever act on the selection saved onto `canonical`. Memoised per
+  /// word because the view reads it on every render.
+  private func checkerCanAct(onto canonical: String) -> Bool {
+    if let known = checkerAnswers[canonical] { return known }
+    let answer = LearnedWordCandidates.checkerWouldAsk(
+      about: spellingToWrite, for: canonical, in: rankedUserWords)
+    checkerAnswers[canonical] = answer
+    return answer
+  }
+
+  /// The kind a save onto this row stores.
+  func effectiveKind(for candidate: QuickAddRanker.Candidate) -> SaveKind {
+    let target = resolvedTarget(candidate)
+    return .storable(
+      preferredKind, on: target,
+      checkerCanAct: checkerCanAct(onto: target?.canonical ?? candidate.word.canonical))
+  }
+
+  /// The kind a new word composed now would store. A new word always accepts a hard swap. With no
+  /// selection there is no spelling to store, so the pick is shown as it is.
+  var composeKind: SaveKind {
+    guard !spellingToWrite.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      return preferredKind
+    }
+    let canonical = draftCanonical.trimmingCharacters(in: .whitespacesAndNewlines)
+    return .storable(preferredKind, on: nil, checkerCanAct: checkerCanAct(onto: canonical))
+  }
+
+  /// The kind the choice row shows: the highlighted row's, the new word's while composing, or the
+  /// pick otherwise.
+  var displayedKind: SaveKind {
+    if let target = acceptTarget { return effectiveKind(for: target) }
+    return stage == .composing ? composeKind : preferredKind
+  }
+
+  /// Self-Learning cannot work for the selection on the word it would be saved to (#3105 rule),
+  /// so the Self-Learning segment is greyed. A word the app created is the Q8 case instead.
+  var selfLearningBlocked: Bool {
+    if let candidate = acceptTarget {
+      if let target = resolvedTarget(candidate), !target.acceptsHardSwap { return false }
+      return !checkerCanAct(onto: resolvedTarget(candidate)?.canonical ?? candidate.word.canonical)
+    }
+    guard stage == .composing, !spellingToWrite.isEmpty else { return false }
+    return !checkerCanAct(onto: draftCanonical.trimmingCharacters(in: .whitespacesAndNewlines))
+  }
+
+  /// The highlighted row's word cannot take a hard swap, so the Hard swap segment is greyed.
+  var hardSwapDisabledForHighlight: Bool {
+    guard let target = acceptTarget.flatMap(resolvedTarget) else { return false }
+    return !target.acceptsHardSwap
+  }
+
+  /// The person picked a kind. A disabled segment cannot be picked, and the choice is locked while
+  /// a save runs, so what was captured at Return is what is saved.
+  func setPreferredKind(_ kind: SaveKind) {
+    guard !isSaving else { return }
+    if kind == .selfLearning, !selfLearningOn || selfLearningBlocked { return }
+    if kind == .hardSwap, hardSwapDisabledForHighlight { return }
+    preferredKind = kind
+    writeFailure = nil
+  }
+
+  /// A click on a row saves at once, as before, EXCEPT when the row is not the highlighted one and
+  /// saving it would use a kind other than the one shown: then the click only highlights it, so the
+  /// person sees the choice change before anything is written. A row that already has the spelling
+  /// is no exception; the next Return asks the live library first and says there is nothing to add.
+  func clickOutcome(for candidate: QuickAddRanker.Candidate) -> ClickOutcome {
+    let kind = effectiveKind(for: candidate)
+    // While a save runs the highlight stays on the row being saved; the click goes to the save
+    // path, which ignores a second save.
+    guard !isSaving, candidate.id != ranking.preselectedID, kind != displayedKind else {
+      return .save(kind)
+    }
+    ranking = QuickAddRanker.Ranking(candidates: ranking.candidates, preselectedID: candidate.id)
+    return .highlightOnly
+  }
+
   /// Record that the library refused the write. Set by the coordinator's caller, never here: the
   /// model does not know what a words file is and must not learn.
   func noteWriteFailure(_ message: String) { writeFailure = message }
@@ -309,6 +474,11 @@ final class QuickAddPanelModel {
   var isShowingSearchableNotice: Bool {
     if case .notice(let notice) = stage { return notice.searchable }
     return false
+  }
+
+  func reopenSearchableNotice() {
+    stage = .picking
+    updateQuery(query)
   }
 
   /// Whether the search field belongs on screen.

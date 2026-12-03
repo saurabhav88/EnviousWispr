@@ -156,6 +156,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case recordingModePushToTalk = "recordingMode.pushToTalk"
   case recordingModeToggle = "recordingMode.toggle"
   case recordKeybind = "recordKeybind"
+  case recordUnpolishedKeybind = "recordUnpolishedKeybind"
   case cancelKeybind = "cancelKeybind"
   case escapeRecovery = "escapeRecovery"
   case quickAddKeybind = "quickAddKeybind"

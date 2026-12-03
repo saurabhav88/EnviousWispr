@@ -352,6 +352,9 @@
   "mac-ctl-recording-keybind": [
    "recordKeybind"
   ],
+  "mac-ctl-record-unpolished-keybind": [
+   "recordUnpolishedKeybind"
+  ],
   "mac-ctl-cancel-keybind": [
    "cancelKeybind"
   ],
@@ -772,6 +775,11 @@
   ]
  },
  "newSurfaces": {
+  "mac-ctl-record-unpolished-keybind": {
+   "kind": "control",
+   "parent": "mac-sec-kb-recording",
+   "label": "Record without AI Polish"
+  },
   "mac-ctl-fix-learned-words": {
    "kind": "control",
    "parent": "mac-sec-dict-learn-from",

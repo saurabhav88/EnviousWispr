@@ -727,8 +727,10 @@ struct LanguageSuggestionPresenterTests {
   /// the refusal branch's persist deleted — it would assert nothing. Only a
   /// second presenter reading the same defaults can tell a reset that SURVIVED
   /// from one that merely happened.
-  @Test("a different language clears the old suppression even when the chip is refused")
-  func differentLanguageResetPersistsAcrossRefusal() {
+  @Test(
+    "a different language clears the old suppression even when the chip is refused",
+    arguments: [false, true])
+  func differentLanguageResetPersistsAcrossRefusal(reservedForEscapeOffer: Bool) {
     let defaults = makeEphemeralDefaults()
     let (p1, f1) = makePresenter(defaults: defaults)
     for _ in 0..<3 {
@@ -742,10 +744,14 @@ struct LanguageSuggestionPresenterTests {
 
     // French arrives while something else owns the slot. The chip is refused;
     // the previous-language reset must still be written down.
-    f1.slotIsFree = false
+    // (#4930: or the slot is reserved for a following Escape offer, which refuses it unasked.)
+    f1.slotIsFree = reservedForEscapeOffer
+    let attempted = f1.shownChips.count
     p1.bufferTrigger(.init(lang: "fr", reason: .consistentHighConfidence))
-    p1.surfaceBufferedChipIfPossible(currentLanguageMode: .auto)
+    p1.surfaceBufferedChipIfPossible(
+      currentLanguageMode: .auto, slotReservedForEscapeOffer: reservedForEscapeOffer)
     #expect(p1.currentChip == nil, "control: the French chip must have been refused")
+    #expect(f1.shownChips.count == attempted + (reservedForEscapeOffer ? 0 : 1))
 
     // Relaunch. Only what was persisted survives.
     let (p2, _) = makePresenter(defaults: defaults)

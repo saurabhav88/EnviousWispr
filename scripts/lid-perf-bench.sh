@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 BASELINE="$ROOT_DIR/.validation/lid-perf-baseline.json"
 RUN_DIR="$ROOT_DIR/.validation/runs/lid-perf-$(date -u +%Y%m%dT%H%M%SZ)"
 RAW_LOG="$RUN_DIR/lid-perf-signposts.log"
@@ -25,6 +25,7 @@ Usage: scripts/lid-perf-bench.sh [--baseline PATH] [--log-file PATH] [--app-log 
 Verifies the debug target, drives the 10-clip LID corpus through wispr_eyes,
 captures lid_perf_signpost lines from the debug app log, then compares metrics
 to baseline.
+Agent sessions must claim the shared development app before a live run.
 USAGE
 }
 
@@ -43,9 +44,6 @@ cleanup_log_capture() {
 }
 
 enable_app_file_logging() {
-  defaults write "$APP_BUNDLE_ID" isDebugModeEnabled -bool true
-  defaults write "$APP_BUNDLE_ID" debugLogLevel -string info
-
   if [[ ! -d "$DEV_APP_PATH" ]]; then
     echo "debug app bundle not found at $DEV_APP_PATH" >&2
     echo "Build and launch the debug dev app first, then rerun this script." >&2
@@ -89,27 +87,74 @@ enable_app_file_logging() {
     exit 2
   fi
 
-  # Quit ALL running dev instances: Cocoa quit first (only Cocoa terminate runs
-  # applicationWillTerminate, letting recording/model state tear down cleanly —
-  # Tests/RuntimeUAT/SCENARIOS.md; a raw kill here could contaminate the signpost
-  # capture), then a path-scoped TERM/wait/KILL sweep to enforce the one-dev-instance
-  # policy (the bundle-id quit alone is unreliable when several worktrees share the
-  # .dev id). #1908: audio capture and the ASR engine both run in-process now, so
-  # there is no separate helper process left to reap.
-  osascript <<OSA 2>/dev/null || true
-if application id "$APP_BUNDLE_ID" is running then
-  tell application id "$APP_BUNDLE_ID" to quit
-end if
-OSA
-  dev_pids() { pgrep -f "EnviousWispr Local.app/Contents/MacOS/EnviousWispr" 2>/dev/null || true; }
-  for _ in $(seq 1 50); do [ -z "$(dev_pids)" ] && break; sleep 0.1; done
-  for pid in $(dev_pids); do kill -TERM "$pid" 2>/dev/null || true; done
-  for _ in $(seq 1 50); do [ -z "$(dev_pids)" ] && break; sleep 0.1; done
-  for pid in $(dev_pids); do kill -9 "$pid" 2>/dev/null || true; done
-  sleep 0.3
+  # Enumerate from the process table, then use AppKit to quit the verified PID.
+  python3 - "$ROOT_DIR/Tests/RuntimeUAT" "$APP_BUNDLE_ID" "$DEV_APP_PATH" "$DEV_APP_BINARY" <<'PYQUIT'
+import subprocess
+import sys
+import time
+from pathlib import Path
 
-  open "$DEV_APP_PATH"
-  sleep 3
+from AppKit import NSRunningApplication
+from Foundation import NSDate, NSRunLoop
+
+uat_tools, bundle_id, bundle_path, binary = sys.argv[1:]
+sys.path.insert(0, uat_tools)
+from dev_control import Boundaries, CliError, require_mutation_ownership
+
+boundaries = Boundaries()
+expected = Path(binary)
+try:
+    require_mutation_ownership(boundaries)
+except CliError as error:
+    print(str(error), file=sys.stderr)
+    sys.exit(error.exit_status)
+
+if expected.resolve() != expected:
+    sys.exit("The development app path leaves its worktree. No quit requested.")
+
+instances = boundaries.instances()
+if len(instances) > 1:
+    sys.exit("More than one EnviousWispr process is running. No quit requested.")
+if instances:
+    pid, executable = next(iter(instances.items()))
+    if Path(executable).resolve() != expected:
+        sys.exit("A different EnviousWispr build is running. No quit requested.")
+    app = NSRunningApplication.runningApplicationWithProcessIdentifier_(int(pid))
+    url = app.executableURL() if app is not None else None
+    path = url.path() if url is not None else None
+    if not path or Path(path).resolve() != expected:
+        sys.exit("Could not verify the running development app in AppKit.")
+    if not app.terminate():
+        sys.exit("Could not send Quit to this worktree's development app.")
+    deadline = time.monotonic() + 10
+    while not app.isTerminated() and time.monotonic() < deadline:
+        NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.1))
+    if not app.isTerminated():
+        sys.exit("This worktree's development app did not quit.")
+
+if boundaries.instances():
+    sys.exit("An EnviousWispr process is still running. No launch requested.")
+
+for key, value_type, value in [
+    ("isDebugModeEnabled", "-bool", "true"),
+    ("debugLogLevel", "-string", "info"),
+]:
+    subprocess.run(["defaults", "write", bundle_id, key, value_type, value], check=True)
+subprocess.run(["open", bundle_path], check=True)
+deadline = time.monotonic() + 10
+while time.monotonic() < deadline:
+    instances = boundaries.instances()
+    if instances:
+        if len(instances) != 1 or Path(next(iter(instances.values()))).resolve() != expected:
+            sys.exit("Another EnviousWispr process appeared during launch. Benchmark stopped.")
+        pid = int(next(iter(instances)))
+        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+        if app is not None and app.isFinishedLaunching():
+            break
+    NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.1))
+else:
+    sys.exit("This worktree's development app did not launch.")
+PYQUIT
 }
 
 while [[ $# -gt 0 ]]; do
@@ -177,7 +222,27 @@ from pathlib import Path
 
 root = Path.cwd()
 sys.path.insert(0, str(root / "Tests" / "RuntimeUAT"))
-from wispr_eyes import tts, test_recording
+import wispr_eyes
+from dev_control import Boundaries
+
+expected = root / "build/EnviousWispr Local.app/Contents/MacOS/EnviousWispr"
+boundaries = Boundaries()
+find_app_pid = wispr_eyes.find_app_pid
+
+def find_benchmark_app(app_name):
+    if app_name != "EnviousWispr":
+        return find_app_pid(app_name)
+    if expected.resolve() != expected:
+        raise SystemExit("The development app path leaves its worktree.")
+    instances = boundaries.instances()
+    if len(instances) != 1:
+        raise SystemExit("Expected this worktree's EnviousWispr as the sole running instance.")
+    pid, executable = next(iter(instances.items()))
+    if Path(executable).resolve() != expected:
+        raise SystemExit("A different EnviousWispr build is running.")
+    return int(pid)
+
+wispr_eyes.find_app_pid = find_benchmark_app
 
 corpus = [
     ("short", "en", "pick up Emma", "Emma"),
@@ -195,8 +260,8 @@ corpus = [
 failures = []
 for index, (kind, lang, sentence, expect) in enumerate(corpus, start=1):
     print(f"clip {index}/10 kind={kind} lang={lang}")
-    audio_path = tts(sentence, voice="echo", engine="openai")
-    ok = test_recording(audio=audio_path, expect=expect, timeout=45.0)
+    audio_path = wispr_eyes.tts(sentence, voice="echo", engine="openai")
+    ok = wispr_eyes.test_recording(audio=audio_path, expect=expect, timeout=45.0)
     if not ok:
         failures.append(f"{index:02d}-{kind}-{lang}")
 

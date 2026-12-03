@@ -52,6 +52,7 @@ export function init(node, motion, scope) {
   const status = node.querySelector('[data-film-status]');
   const count = node.querySelector('[data-film-count]');
   const saved = node.querySelector('[data-film-saved]');
+  const learnedPill = node.querySelector('.sl-pill');
   const choices = [...node.querySelectorAll('[data-film-choice]')];
   let out = node.querySelector('[data-film-out]');
   let native = null;
@@ -102,13 +103,18 @@ export function init(node, motion, scope) {
       const edit =
         phase === 0 ? 'pasted' : phase > 1 ? 'done' : progress < 0.3 ? 'selected' : progress < 0.4 ? 'deleted' : 'typing';
       node.dataset.edit = edit;
-      // The pill leaves after its four seconds only while the film plays; a
+      // The pill leaves after the offer only while the film plays; a
       // settled or paused frame (reduced motion, Pause, no script) keeps it in view.
-      node.toggleAttribute('data-pill-gone', phase === 3 && !forceFinal && !stopped && motion.allowed());
+      const offerExpired = phase === 3 && !forceFinal && !stopped && motion.allowed();
+      node.toggleAttribute('data-pill-gone', offerExpired);
+      const railProgress = phase === 2 ? progress : offerExpired ? 1 : 0.45;
+      learnedPill.style.setProperty('--learned-progress', String(railProgress));
+      text(node.querySelector('[data-sl-word]'), sample.fixed);
+      text(node.querySelector('[data-sl-subtitle]'), sample.subtitle);
       const fixedChars = Array.from(sample.fixed);
       const typed =
         edit === 'done' ? fixedChars.length : edit === 'typing' ? Math.min(fixedChars.length, Math.ceil((fixedChars.length * (progress - 0.4)) / 0.5)) : 0;
-      for (const part of ['pasted', 'wrong', 'tail', 'pill']) {
+      for (const part of ['pasted', 'wrong', 'tail']) {
         const el = node.querySelector(`[data-sl-${part}]`);
         if (el) el.textContent = sample[part];
       }

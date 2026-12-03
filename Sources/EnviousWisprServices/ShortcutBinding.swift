@@ -1,4 +1,5 @@
 import AppKit
+import EnviousWisprCore
 
 /// Which action a shortcut triggers.
 ///
@@ -14,6 +15,11 @@ import AppKit
 package enum ShortcutRole: String, Sendable, CaseIterable {
   case record
   case cancel
+  /// Record without AI Polish (#5109): optional second recording keybind that skips AI Polish
+  /// (and AI-powered translation) for one take without mutating global AI Polish settings.
+  /// Sits after `cancel` so Cancel always outranks it, and ahead of lower-priority limbs
+  /// (`quickAdd`, `pasteLast`, `copyLast`) so a user can bind a bare modifier without a limb veto.
+  case recordUnpolished
   /// Quick Add (#2381): capture the selected word into the library.
   ///
   /// Unlike cancel this one is armed WHENEVER THE SERVICE IS (as record is), because it
@@ -31,15 +37,49 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
   /// The wire name this role uses in hotkey telemetry.
   ///
   /// `record` is `"toggle"` because that is the string production has been sending since #1175 and a
-  /// rename would split every existing breakdown. A switch, so a fourth role cannot inherit a
+  /// rename would split every existing breakdown. A switch, so a new role cannot inherit a
   /// neighbour's name by omission.
   package var telemetryKind: String {
     switch self {
     case .record: "toggle"
     case .cancel: "cancel"
+    case .recordUnpolished: "record_unpolished"
     case .quickAdd: "quick_add"
     case .pasteLast: "paste_last"
     case .copyLast: "copy_last"
+    }
+  }
+
+  /// Whether this role triggers dictation recording (primary or unpolished).
+  package var isRecordRole: Bool {
+    switch self {
+    case .record, .recordUnpolished: true
+    case .cancel, .quickAdd, .pasteLast, .copyLast: false
+    }
+  }
+
+  /// Whether this role may be left unset (`.unbound`).
+  package var allowsUnbound: Bool {
+    switch self {
+    case .recordUnpolished: true
+    case .record, .cancel, .quickAdd, .pasteLast, .copyLast: false
+    }
+  }
+
+  /// The per-take polish intent a recording started by this role carries.
+  package var polishIntent: DictationPolishIntent {
+    switch self {
+    case .recordUnpolished: .skipPolish
+    case .record, .cancel, .quickAdd, .pasteLast, .copyLast: .configured
+    }
+  }
+
+  /// Additive `record_role` value on `hotkey.pressed`, present only for recording roles.
+  package var recordRoleTelemetryValue: String? {
+    switch self {
+    case .record: "record"
+    case .recordUnpolished: "record_unpolished"
+    case .cancel, .quickAdd, .pasteLast, .copyLast: nil
     }
   }
 }
@@ -64,6 +104,8 @@ extension ShortcutRole {
     case .record: .keyboard(keyCode: ModifierKeyCodes.rightOption, modifiers: [])
     // Escape, bare.
     case .cancel: .keyboard(keyCode: 53, modifiers: [])
+    // Optional second recording keybind (#5109): unset on fresh install.
+    case .recordUnpolished: .unbound
     // Control-Shift-W. A CHORD deliberately: it takes the Carbon path, and the persona review's
     // hard requirement is that a user who has never heard of this feature never triggers it by
     // accident. Still reachable with one hand.
@@ -103,6 +145,10 @@ extension ShortcutRole {
   package var defaultKeyCode: UInt16 {
     switch defaultBinding {
     case .keyboard(let keyCode, _): keyCode
+    case .unbound:
+      preconditionFailure(
+        "ShortcutRole.\(self) defaults to .unbound and has no split defaultKeyCode; use defaultBinding"
+      )
     }
   }
 
@@ -110,6 +156,10 @@ extension ShortcutRole {
   package var defaultModifiers: NSEvent.ModifierFlags {
     switch defaultBinding {
     case .keyboard(_, let modifiers): modifiers
+    case .unbound:
+      preconditionFailure(
+        "ShortcutRole.\(self) defaults to .unbound and has no split defaultModifiers; use defaultBinding"
+      )
     }
   }
 }
@@ -129,6 +179,15 @@ extension ShortcutRole {
 /// pressing it. `isBareModifier` is the single reader of that convention.
 package enum ShortcutBinding: Equatable, Sendable {
   case keyboard(keyCode: UInt16, modifiers: NSEvent.ModifierFlags)
+  /// No keybind configured (optional shortcuts such as `recordUnpolished`). Distinct from
+  /// `keyCode == 0`, which is `kVK_ANSI_A`.
+  case unbound
+
+  /// True when this binding holds a configured key or chord.
+  package var isBound: Bool {
+    if case .keyboard = self { return true }
+    return false
+  }
 
   /// True when this is a standalone modifier key with no chord around it — the
   /// shape Carbon cannot register and the `NSEvent` monitors must observe.
@@ -136,48 +195,76 @@ package enum ShortcutBinding: Equatable, Sendable {
     switch self {
     case .keyboard(let keyCode, let modifiers):
       return modifiers.isEmpty && ModifierKeyCodes.isModifierOnly(keyCode)
+    case .unbound:
+      return false
     }
   }
 
   /// True when Carbon can register this binding. The complement of
-  /// `isBareModifier` today; a distinct name because the two questions diverge
-  /// the moment a non-keyboard kind exists, and a caller asking "can Carbon take
-  /// this" must not be answered by "is it a bare modifier".
+  /// `isBareModifier` for `.keyboard`; false for `.unbound`.
   package var isCarbonRegistrable: Bool {
     switch self {
     case .keyboard:
       return !isBareModifier
+    case .unbound:
+      return false
     }
   }
 
   /// The modifiers this binding requires to be HELD. Empty for a bare modifier,
-  /// which stores its own flag as empty by the #1987 convention.
+  /// which stores its own flag as empty by the #1987 convention, and for `.unbound`.
   package var requiredModifiers: NSEvent.ModifierFlags {
     switch self {
     case .keyboard(_, let modifiers):
       return modifiers
+    case .unbound:
+      return []
     }
+  }
+
+  /// Pure normalization shared by AppKit capture (`ShortcutSettings`), `DevControl`, and
+  /// `SettingsManager` decoding (#1987, #2613, #5109). A standalone modifier stores empty
+  /// modifiers; a chord narrows to `ShortcutMatcher.carbonEffectiveModifiers`.
+  package static func normalized(
+    keyCode: UInt16, modifiers: NSEvent.ModifierFlags, standaloneModifier: Bool
+  ) -> (keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
+    if standaloneModifier { return (keyCode, []) }
+    return (keyCode, modifiers.intersection(ShortcutMatcher.carbonEffectiveModifiers))
+  }
+
+  /// Normalize numeric key code + modifier flags into a `.keyboard` binding.
+  package static func normalizedKeyboard(keyCode: UInt16, modifiers: NSEvent.ModifierFlags)
+    -> ShortcutBinding
+  {
+    let stored = normalized(
+      keyCode: keyCode, modifiers: modifiers,
+      standaloneModifier: ModifierKeyCodes.isModifierOnly(keyCode))
+    return .keyboard(keyCode: stored.keyCode, modifiers: stored.modifiers)
   }
 }
 
 /// Every role's current binding, as one value (#3106).
 ///
 /// The matcher's questions all have the same shape — "does a HIGHER role own this?" — and with
-/// five roles, passing each binding as its own argument is how one call site comes to omit one.
+/// six roles, passing each binding as its own argument is how one call site comes to omit one.
 /// A switch-backed subscript, so a new role must be given a stored binding here.
 package struct ShortcutBindings: Equatable, Sendable {
   package var record: ShortcutBinding
   package var cancel: ShortcutBinding
+  package var recordUnpolished: ShortcutBinding
   package var quickAdd: ShortcutBinding
   package var pasteLast: ShortcutBinding
   package var copyLast: ShortcutBinding
 
   package init(
-    record: ShortcutBinding, cancel: ShortcutBinding, quickAdd: ShortcutBinding,
+    record: ShortcutBinding, cancel: ShortcutBinding,
+    recordUnpolished: ShortcutBinding = .unbound,
+    quickAdd: ShortcutBinding,
     pasteLast: ShortcutBinding, copyLast: ShortcutBinding
   ) {
     self.record = record
     self.cancel = cancel
+    self.recordUnpolished = recordUnpolished
     self.quickAdd = quickAdd
     self.pasteLast = pasteLast
     self.copyLast = copyLast
@@ -206,6 +293,7 @@ package struct ShortcutBindings: Equatable, Sendable {
   /// What a fresh install has, read from `ShortcutRole.defaultBinding`.
   package static let shipped = ShortcutBindings(
     record: ShortcutRole.record.defaultBinding, cancel: ShortcutRole.cancel.defaultBinding,
+    recordUnpolished: ShortcutRole.recordUnpolished.defaultBinding,
     quickAdd: ShortcutRole.quickAdd.defaultBinding,
     pasteLast: ShortcutRole.pasteLast.defaultBinding,
     copyLast: ShortcutRole.copyLast.defaultBinding)
@@ -214,6 +302,7 @@ package struct ShortcutBindings: Equatable, Sendable {
     switch role {
     case .record: record
     case .cancel: cancel
+    case .recordUnpolished: recordUnpolished
     case .quickAdd: quickAdd
     case .pasteLast: pasteLast
     case .copyLast: copyLast
@@ -278,6 +367,7 @@ package enum ShortcutMatcher {
   /// answer.
   package static func ownsItsBinding(_ role: ShortcutRole, in bindings: ShortcutBindings) -> Bool {
     let binding = bindings[role]
+    guard binding.isBound else { return false }
     if case .keyboard(let keyCode, _) = binding, binding.isBareModifier {
       // `armed` carries cancel too: a label promising a key that cancel takes over for the whole of
       // every recording is worse than no label.
@@ -337,6 +427,7 @@ package enum ShortcutMatcher {
     -> ShortcutRole?
   {
     let binding = bindings[role]
+    guard binding.isBound else { return nil }
     for higher in roles(above: role) {
       let other = bindings[higher]
       if carbonEquivalent(binding, other)
@@ -518,6 +609,8 @@ package enum ShortcutRefusal: Equatable, Sendable {
   /// A bare modifier key and a chord that needs that modifier held: whichever is pressed, the other
   /// one fires first or as well.
   case modifierConflict(ShortcutRole)
+  /// A required shortcut cannot be cleared to `.unbound`.
+  case requiredShortcut
 }
 
 extension ShortcutMatcher {
@@ -568,6 +661,9 @@ extension ShortcutMatcher {
   package static func refusal(
     assigning proposed: ShortcutBinding, to role: ShortcutRole, in bindings: ShortcutBindings
   ) -> ShortcutRefusal? {
+    if proposed == .unbound {
+      return role.allowsUnbound ? nil : .requiredShortcut
+    }
     if reservedSystemChords.contains(where: { carbonEquivalent($0, proposed) }) {
       return .systemShortcut
     }
@@ -582,17 +678,26 @@ extension ShortcutMatcher {
         return .modifierConflict(other)
       }
     }
+    // #5109: refuse a bare Cancel modifier that prefixes `.recordUnpolished`'s chord when editing
+    // Cancel too (in either recording mode), so arming Cancel can never revoke the optional PTT
+    // chord as it starts. Cancel still wins for conflicting saved data.
+    if role == .cancel,
+      bareModifier(proposed, isPrefixOf: bindings.recordUnpolished, within: prefixModifiers)
+    {
+      return .modifierConflict(.recordUnpolished)
+    }
     return nil
   }
 }
 
 extension ShortcutRole {
   /// The roles whose shortcut may act now (#3544 P3): Quick Add, Paste Last and Copy Last are
-  /// unconditional (they belong to the app, not to a recording), record always, cancel only while a
-  /// recording has armed it. One owner for the service and the listener's classification.
+  /// unconditional (they belong to the app, not to a recording), record and recordUnpolished
+  /// always, cancel only while a recording has armed it. One owner for the service and the
+  /// listener's classification.
   package static func armedRoles(cancelArmed: Bool) -> Set<ShortcutRole> {
     cancelArmed
-      ? [.record, .cancel, .quickAdd, .pasteLast, .copyLast]
-      : [.record, .quickAdd, .pasteLast, .copyLast]
+      ? [.record, .cancel, .recordUnpolished, .quickAdd, .pasteLast, .copyLast]
+      : [.record, .recordUnpolished, .quickAdd, .pasteLast, .copyLast]
   }
 }

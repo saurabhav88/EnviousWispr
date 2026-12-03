@@ -143,6 +143,11 @@ public actor LocalPolishServerCoordinator {
   /// exactly the two-owners situation this type exists to remove.
   private let manager = LocalPolishProcessManager()
 
+  /// A passive memory sample. The helper can release its weights while staying ready.
+  public nonisolated func modelFootprint() -> (model: LocalPolishModelID, bytes: UInt64)? {
+    manager.modelFootprint()
+  }
+
   /// Which model the manager is currently running, or nil when nothing is.
   /// This is the identity half of the rule; the manager's own state is the
   /// process half, and neither alone is sufficient.

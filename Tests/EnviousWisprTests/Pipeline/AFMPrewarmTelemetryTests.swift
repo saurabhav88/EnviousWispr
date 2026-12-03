@@ -10,7 +10,7 @@ import Testing
 /// polish, and nowhere else. When these fail, the field report on whether the key-up
 /// session was used is missing, or it lands on rows it does not describe.
 @MainActor
-@Suite("afm_prewarm on llm.polish_completed (#3195)", .tags(.observabilityContract))
+@Suite("afm_prewarm on llm.polish_completed (#3195)", .tags(.observabilityContract), .serialized)
 struct AFMPrewarmTelemetryTests {
 
   #if DEBUG
@@ -33,12 +33,13 @@ struct AFMPrewarmTelemetryTests {
       _ t: EnviousWisprCore.Transcript, takeID: String?, afmPrewarm: String?
     ) -> CapturedTelemetryEvent? {
       let box = Box()
+      let previousHook = TelemetryService.shared.testEventHook
       TelemetryService.shared.testEventHook = { @Sendable event in
         MainActor.assumeIsolated {
           if event.name == "llm.polish_completed" { box.event = event }
         }
       }
-      defer { TelemetryService.shared.testEventHook = nil }
+      defer { TelemetryService.shared.testEventHook = previousHook }
       TelemetryService.shared.reportDictationCompleted(
         transcript: t, inputMode: "ptt", model: nil, takeID: takeID, afmPrewarm: afmPrewarm)
       return box.event
@@ -89,14 +90,40 @@ struct AFMPrewarmTelemetryTests {
     return SystemLanguageModel.default.availability == .available
   }
 
-  /// The live chain end to end short of the kernel (skipped loudly without the on-device
-  /// model): a session prepared for the take is used by the real runner, and the outcome
-  /// lands on the finalization outcome under that take.
+  /// The finalization chain end to end short of the kernel (#3195, #5069, #5092): a session
+  /// prepared for the take is claimed by the step and its outcome lands on the finalization
+  /// outcome under that take, driven deterministically in the everyday lane plus the real
+  /// connector handoff in the opt-in real-boundary lane.
   @MainActor
   @Suite(
     "afm_prewarm through the real finalization chain (#3195)", .tags(.productOutcome),
-    .serialized, .enabled(if: appleModelAvailable(), "needs the on-device Apple model"))
+    .serialized)
   struct AFMPrewarmFinalizationChainTests {
+    private func waitForPrewarm(
+      _ stream: AsyncStream<String>, takeID: String, timeoutSeconds: Double = 5
+    ) async -> Bool {
+      // deadline-fallback: fail fast when a prewarm signal never arrives
+      await withDeadline(seconds: timeoutSeconds) {
+        for await id in stream where id == takeID { return true }
+        return false
+      } ?? false
+    }
+
+    private func makePolishStep() -> LLMPolishStep {
+      let polish = LLMPolishStep(
+        keychainManager: KeychainManager(), localPolishers: .llamaForTests, telemetry: .silent())
+      polish.setPolish(provider: .appleIntelligence)
+      polish.llmModel = "apple-intelligence"
+      polish.prepareAFMSession = { _ in "prepared-session" }
+      polish.polishClaimedAFMSessionForTesting = { _, claimed in
+        let cleaned = LLMResult(
+          polishedText: "So the invoice is still open, I think, and I was going to send it today.")
+        return (cleaned, (claimed as? String) == "prepared-session" ? .hit : .none)
+      }
+      polish.appleDeadlineExecutor = { _, operation in await operation() }
+      return polish
+    }
+
     private func wiring(
       _ outcome: KernelFinalizationOutcome, polish: LLMPolishStep, takeID: String
     ) -> KernelFinalizationWiring {
@@ -112,13 +139,14 @@ struct AFMPrewarmTelemetryTests {
           learnedWordCheck: LearnedWordCheckStep(),
           fillerRemoval: FillerRemovalStep(),
           emojiFormatter: EmojiFormatterStep(),
-          inverseTextNormalization: InverseTextNormalizationStep(),
+          inverseTextNormalization: InverseTextNormalizationStep(deadlines: .unbounded),
           englishSpelling: EnglishSpellingStep(target: .text),
           llmPolish: polish,
           englishSpellingAfterPolish: EnglishSpellingStep(target: .polishedText),
           emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep()),
-        textProcessingRunner: TextProcessingRunner(),
-        save: { _, _ in },
+        textProcessingRunner: TextProcessingRunner(
+          telemetry: .silent, timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run),
+        save: { _, _ in nil },
         deliverPaste: { _ in
           PasteDeliveryResult(
             tier: .cgEvent, durationMs: 1, outcome: .delivered(tier: .cgEvent, durationMs: 1))
@@ -132,11 +160,12 @@ struct AFMPrewarmTelemetryTests {
 
     @Test("a session prepared for this take is used, and the outcome carries the take")
     func preparedTakeHits() async throws {
-      let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
-      polish.setPolish(provider: .appleIntelligence)
-      polish.llmModel = "apple-intelligence"
+      let polish = makePolishStep()
+      let resolved = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingOldest(8))
+      defer { resolved.continuation.finish() }
+      polish.onAFMPrewarmResolvedForTesting = { resolved.continuation.yield($0) }
       polish.beginAFMPrewarm(takeID: "take-live", expectedDetectedLanguage: nil)
-      await polish.afmPrewarmTask?.value
+      try #require(await waitForPrewarm(resolved.stream, takeID: "take-live"))
       let outcome = KernelFinalizationOutcome()
       _ = try await wiring(outcome, polish: polish, takeID: "take-live").processText(raw) {}
       #expect(outcome.afmPrewarmOutcome == .hit)
@@ -145,12 +174,40 @@ struct AFMPrewarmTelemetryTests {
 
     @Test("without a prepared session the outcome is none")
     func nothingPreparedIsNone() async throws {
-      let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
-      polish.setPolish(provider: .appleIntelligence)
-      polish.llmModel = "apple-intelligence"
+      let polish = makePolishStep()
       let outcome = KernelFinalizationOutcome()
       _ = try await wiring(outcome, polish: polish, takeID: "take-live").processText(raw) {}
       #expect(outcome.afmPrewarmOutcome == AppleIntelligenceConnector.AFMPrewarmOutcome.none)
+      #expect(outcome.afmPrewarmTakeID == "take-live")
+    }
+
+    @Test("the prewarm waiter gives up at its deadline when no signal arrives")
+    func prewarmWaiterDeadlineControl() async {
+      let resolved = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingOldest(8))
+      defer { resolved.continuation.finish() }
+      let arrived = await waitForPrewarm(resolved.stream, takeID: "never-sent", timeoutSeconds: 0.01)
+      #expect(arrived == false)
+    }
+
+    @Test(
+      "the real Apple connector handoff uses the step's prepared session",
+      .tags(.realBoundary), .realBoundaryRun,
+      .enabled(if: appleModelAvailable(), "needs the on-device Apple model"))
+    func realConnectorHandoffHits() async throws {
+      let polish = LLMPolishStep(
+        keychainManager: KeychainManager(), localPolishers: .llamaForTests, telemetry: .silent())
+      polish.setPolish(provider: .appleIntelligence)
+      polish.llmModel = "apple-intelligence"
+      polish.appleDeadlineSecondsForTesting = 30
+      let resolved = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingOldest(8))
+      defer { resolved.continuation.finish() }
+      polish.onAFMPrewarmResolvedForTesting = { resolved.continuation.yield($0) }
+      polish.beginAFMPrewarm(takeID: "take-live", expectedDetectedLanguage: nil)
+      try #require(await waitForPrewarm(resolved.stream, takeID: "take-live", timeoutSeconds: 30))
+      let outcome = KernelFinalizationOutcome()
+      _ = try await wiring(outcome, polish: polish, takeID: "take-live").processText(raw) {}
+      #expect(outcome.afmPrewarmOutcome == .hit)
+      #expect(outcome.afmPrewarmTakeID == "take-live")
     }
   }
 #endif

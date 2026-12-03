@@ -91,7 +91,7 @@ struct HotkeyQuickAddShortcutTests {
       effects: effects,
       telemetry: HotkeyTelemetrySink(
         registrationFailed: { _, _, _, _, _ in },
-        pressed: { trigger, _, keyShape, _, action, _ in
+        pressed: { trigger, _, keyShape, _, action, _, _ in
           sink.presses.append((trigger, keyShape, action))
         }))
     service.recordingMode = .toggle
@@ -109,7 +109,7 @@ struct HotkeyQuickAddShortcutTests {
       sink.cancels += 1
       cancelWaiter.note()
     }
-    service.onToggleRecording = {
+    service.onToggleRecording = { _ in
       sink.toggles += 1
       toggleWaiter.note()
     }
@@ -288,6 +288,7 @@ struct HotkeyQuickAddShortcutTests {
     // breakdown, so this pins it rather than leaving it to look like an inconsistency worth tidying.
     #expect(ShortcutRole.record.telemetryKind == "toggle")
     #expect(ShortcutRole.cancel.telemetryKind == "cancel")
+    #expect(ShortcutRole.recordUnpolished.telemetryKind == "record_unpolished")
     #expect(ShortcutRole.quickAdd.telemetryKind == "quick_add")
     #expect(ShortcutRole.pasteLast.telemetryKind == "paste_last")
     #expect(ShortcutRole.copyLast.telemetryKind == "copy_last")
@@ -300,7 +301,9 @@ struct HotkeyQuickAddShortcutTests {
   func roleOrderIsSeverityOrder() {
     // `bareModifierRoleAtRisk` takes the FIRST matching case, so reordering this enum silently
     // relabels that telemetry instead of failing to compile. Pinned here so it cannot.
-    #expect(ShortcutRole.allCases == [.record, .cancel, .quickAdd, .pasteLast, .copyLast])
+    #expect(
+      ShortcutRole.allCases
+        == [.record, .cancel, .recordUnpolished, .quickAdd, .pasteLast, .copyLast])
   }
 
   // MARK: - Telemetry names the right subject

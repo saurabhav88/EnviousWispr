@@ -1,10 +1,7 @@
+import Darwin
 import EnviousWisprCore
 import Foundation
 import os
-
-#if DEBUG
-  import Darwin
-#endif
 
 /// Endpoint of a ready local inference server: where to send requests and
 /// the per-launch bearer token that authenticates the app to it.
@@ -232,8 +229,8 @@ public actor LocalPolishProcessManager {
   }
   private var launch: LaunchRecord? {
     didSet {
-      let owned = launch.map { ($0.process, $0.observation) }
-      quitKillBox.withLock { $0 = (owned?.0, owned?.1) }
+      let child = launch.map { ($0.process, $0.observation, $0.configuration.spec.modelID) }
+      ownedChild.withLock { $0 = child }
     }
   }
   private var process: Process? { launch?.process }
@@ -245,12 +242,30 @@ public actor LocalPolishProcessManager {
   private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
   private var onStateChange: (@Sendable (LocalPolishLifecycleEvent) -> Void)?
   private var onProcessFailure: (@Sendable (ChildProcessFailure) -> Void)?
-  /// Mirror of `process` reachable WITHOUT actor isolation, exclusively for
-  /// the synchronous app-quit path (#1271 Codex r1 P1): `Process` children
-  /// are NOT killed when the parent exits, and `applicationWillTerminate`
-  /// cannot await into this actor.
-  private let quitKillBox = OSAllocatedUnfairLock<(Process?, ChildProcessObservation?)>(
-    initialState: (nil, nil))
+  /// One snapshot for synchronous readers: app quit must stop the exact child, and Settings
+  /// attributes that child's physical footprint to the model it was launched with.
+  private let ownedChild = OSAllocatedUnfairLock<
+    (process: Process, observation: ChildProcessObservation, model: LocalPolishModelID)?
+  >(initialState: nil)
+
+  nonisolated func modelFootprint() -> (model: LocalPolishModelID, bytes: UInt64)? {
+    guard let child = ownedChild.withLock({ $0 }), child.process.isRunning else { return nil }
+    var task: mach_port_name_t = 0
+    guard task_name_for_pid(mach_task_self_, child.process.processIdentifier, &task) == KERN_SUCCESS
+    else { return nil }
+    defer { mach_port_deallocate(mach_task_self_, task) }
+    var usage = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: usage) / MemoryLayout<integer_t>.size)
+    let status = withUnsafeMutablePointer(to: &usage) { pointer in
+      pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(task, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    guard status == KERN_SUCCESS, child.process.isRunning else { return nil }
+    // Footprint includes Metal allocations that RSS misses. Compressed pages are charged
+    // at their original size; leave them out of the estimate of RAM released by a switch.
+    return (child.model, usage.phys_footprint - min(usage.phys_footprint, usage.compressed))
+  }
 
   public init() {}
 
@@ -378,13 +393,13 @@ public actor LocalPolishProcessManager {
   /// Synchronous kill for `applicationWillTerminate` — actor state is left
   /// as-is (the app is exiting); the only job is not orphaning the child.
   public nonisolated func terminateImmediately() {
-    quitKillBox.withLock { owned in
-      owned.1?.suppressIntentionalStop()
-      if let proc = owned.0, proc.isRunning {
+    ownedChild.withLock { owned in
+      owned?.observation.suppressIntentionalStop()
+      if let proc = owned?.process, proc.isRunning {
         proc.terminationHandler = nil
         proc.terminate()
       }
-      owned = (nil, nil)
+      owned = nil
     }
   }
 

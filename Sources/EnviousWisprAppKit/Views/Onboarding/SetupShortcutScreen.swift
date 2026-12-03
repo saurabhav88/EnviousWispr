@@ -33,26 +33,27 @@ struct SetupShortcutScreen: View {
     inheritedReduceMotion ?? systemReduceMotion
   }
 
-  private var keyCode: UInt16 { Self.keyCode(binding) }
+  private var keyCode: UInt16? { Self.keyCode(binding) }
   private var display: String { Self.display(binding) }
   private var demoLabel: String { Self.cap(binding) }
 
-  private static func keyCode(_ binding: ShortcutBinding) -> UInt16 {
+  private static func keyCode(_ binding: ShortcutBinding) -> UInt16? {
     switch binding {
     case .keyboard(let keyCode, _): keyCode
+    case .unbound: nil
     }
   }
 
   /// The shortcut as words and symbols ("Right ⌥"); the film's key line reads it too.
   static func display(_ binding: ShortcutBinding) -> String {
-    KeySymbols.format(keyCode: keyCode(binding), modifiers: binding.requiredModifiers)
+    guard let code = keyCode(binding) else { return "" }
+    return KeySymbols.format(keyCode: code, modifiers: binding.requiredModifiers)
   }
 
   /// The key's name in words ("Right Option") when the binding is one of the named keys on the
   /// key row, held alone; nil for any other shortcut, whose keycap already spells it out.
   static func keyName(_ binding: ShortcutBinding) -> LocalizedStringKey? {
-    guard binding.isBareModifier else { return nil }
-    let code = keyCode(binding)
+    guard binding.isBareModifier, let code = keyCode(binding) else { return nil }
     // "fn" is already its own name on the keycap.
     guard let key = SetupShortcutKey.allCases.first(where: { $0.code == code }), key != .function
     else { return nil }
@@ -61,7 +62,7 @@ struct SetupShortcutScreen: View {
 
   /// The shortcut as it appears on a keycap ("⌥", "fn"); the film's keycap reads it too.
   static func cap(_ binding: ShortcutBinding) -> String {
-    let code = keyCode(binding)
+    guard let code = keyCode(binding) else { return "" }
     if binding.isBareModifier, let flag = ModifierKeyCodes.flag(for: code) {
       if code == ModifierKeyCodes.globe { return "fn" }
       return KeySymbols.symbolsForModifiers(flag)
@@ -169,8 +170,9 @@ struct SetupShortcutScreen: View {
     .accessibilityValue(
       isCapturing
         ? String(localized: "Press any key or shortcut. Esc cancels.")
-        : KeySymbols.accessibilityDescription(
-          keyCode: keyCode, modifiers: binding.requiredModifiers)
+        : keyCode.map {
+          KeySymbols.accessibilityDescription(keyCode: $0, modifiers: binding.requiredModifiers)
+        } ?? ""
     )
     .background {
       KeyCaptureView(isRecording: isCapturing, onKeyEvent: capture)

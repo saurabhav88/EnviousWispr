@@ -4,6 +4,11 @@ import EnviousWisprServices
 import EnviousWisprStorage
 import Foundation
 
+/// A single engine admission, including when the same spool is retried later.
+struct RecoveryDiscardOffer: Equatable, Sendable {
+  let token: EngineLease.Token
+}
+
 /// Host-side owner of the crash-recovery limb (#1063).
 ///
 /// Responsibilities:
@@ -230,7 +235,16 @@ final class RecoveryCoordinator {
 
   /// The orphan id currently being replayed, so Discard can delete exactly the
   /// recording the user is waiting on. nil when the scan is between orphans.
-  private var activeRecoveryID: String?
+  private var activeRecovery: (id: String, offer: RecoveryDiscardOffer)?
+
+  /// Available only after this replay blocked a requested dictation.
+  var offeredDiscard: RecoveryDiscardOffer? {
+    pendingLiveStartSignal ? activeRecovery?.offer : nil
+  }
+
+  /// Hide only the controls that belonged to the ended offer. This fires at consumption
+  /// even when the replay is still draining and cannot yet release the engine.
+  var onDiscardOfferEnded: ((RecoveryDiscardOffer) -> Void)?
 
   /// Hard-reset the shared engine (the #445 service-kill: kills any in-flight
   /// load/transcribe and marks the engine for reinit). Lets Discard return the
@@ -344,8 +358,11 @@ final class RecoveryCoordinator {
       casualModeEnabled: settings.casualModeEnabled)
 
     // Constructing the store prepares the spool directory before the helper
-    // opens the file at this path. Cheap local FS (not securityd IPC).
-    let spoolPath = makeSpoolStore().spoolURL(for: recoverySessionID).path
+    // opens the file at this path. #4930: that folder work runs off the main
+    // actor and is awaited, so the preparation attempt has finished (it is
+    // best-effort, as before) before the path is handed out.
+    let spoolPath = await Self.prepareSpoolStore(makeSpoolStore)
+      .spoolURL(for: recoverySessionID).path
 
     let directive = RecoverySpoolDirective(
       enabled: true,
@@ -628,7 +645,7 @@ final class RecoveryCoordinator {
   private func performSpoolAndKeyDestruction(
     id: String, source: DestructionSource, markerCommitted: Bool
   ) -> Task<Void, Never> {
-    let store = makeSpoolStore()
+    let makeSpoolStore = self.makeSpoolStore
     let audioOverride = destructionSpoolDeleteForTesting
     let keyStore = self.keyStore
     let keyOverride = destructionKeyDeleteForTesting
@@ -636,6 +653,8 @@ final class RecoveryCoordinator {
       let crashBoundaryController = self.crashBoundaryController
     #endif
     return Task { @MainActor [self] in
+      // #4930: building the store prepares its folder; that disk work runs off the main actor.
+      let store = await Self.prepareSpoolStore(makeSpoolStore)
       #if DEBUG
         crashBoundaryController.boundaryReached(.beforeSpoolDelete)
       #endif
@@ -765,9 +784,11 @@ final class RecoveryCoordinator {
     recoverySessionID id: String, source: DestructionSource
   ) -> Task<Bool, Never> {
     if durableDiscardEvidenceIDs.contains(id) { return Task { true } }
-    let store = makeSpoolStore()
+    let makeSpoolStore = self.makeSpoolStore
     let override = destructionMarkerWriteForTesting
     return Task.detached(priority: .utility) { [self] in
+      // #4930: built here, off the main actor (building prepares the folder).
+      let store = makeSpoolStore()
       do {
         if let override {
           try override(id)
@@ -1219,20 +1240,39 @@ final class RecoveryCoordinator {
     }
   }
 
+  /// #4930 phase 4: builds the spool store (which prepares its folder) and lists the spools,
+  /// off the main actor. The listing's error is kept, never turned into "no spools".
+  @concurrent private static func prepareAndListSpools(
+    _ makeSpoolStore: @Sendable () -> RecoverySpoolStore
+  ) async -> (store: RecoverySpoolStore, listing: Result<[String], any Error>) {
+    let store = makeSpoolStore()
+    return (store, Result { try store.listSpoolSessionIDs() })
+  }
+
+  /// #4930 phase 4b: builds a spool store (which prepares its folder) off the main actor.
+  @concurrent static func prepareSpoolStore(
+    _ makeSpoolStore: @Sendable () -> RecoverySpoolStore
+  ) async -> RecoverySpoolStore {
+    makeSpoolStore()
+  }
+
   /// One full discovery + per-item-replay pass. Returns `true` exactly when
   /// the pass stopped because a live record-press was refused mid-scan (§3.1)
   /// — the signal `drainPendingRescan()` uses to stop draining outright rather
   /// than immediately re-claiming the engine for a stale pending rescan.
   private func runOneScanPass() async -> Bool {
-    let store = makeSpoolStore()
+    // #4930 phase 4: building the store prepares the spool folder (create, 0700, Spotlight
+    // marker, backup exclusion) and the listing reads it; both are disk work that froze the
+    // main actor during the launch scan (ENVIOUSWISPR-CJ, -BW). They run off main now.
+    let (store, listing) = await Self.prepareAndListSpools(makeSpoolStore)
     // Fail CLOSED on a scan error (Codex code-diff r3 P2): a directory IO /
-    // permission failure must NOT be read as "no spools" — the key-only sweep
-    // below would then see an empty spool set and delete keys for spools that
-    // exist but weren't listed, making those recordings undecryptable. A genuine
-    // empty directory throws nothing and returns [].
+    // permission failure must NOT be read as "no spools". An initial listing failure
+    // aborts this pass before either sweep starts (each sweep also re-lists on its
+    // own and aborts on error), so keys for spools that exist but weren't listed are
+    // never deleted. A genuine empty directory throws nothing and returns [].
     let spoolIDs: [String]
     do {
-      spoolIDs = try store.listSpoolSessionIDs()
+      spoolIDs = try listing.get()
     } catch {
       // #1762: the fail-closed branch above is invisible on disk — it looks
       // identical to "no spools". Say which one happened.
@@ -1452,7 +1492,7 @@ final class RecoveryCoordinator {
       }
       isRecovering = true
 
-      activeRecoveryID = id
+      activeRecovery = (id, RecoveryDiscardOffer(token: engineTokenForThisItem))
       let generationAtStart = recoveryGeneration
       // Per-item — not per-scan (§3.1) — so a switch deferred behind THIS item
       // can retry as soon as THIS item's claim releases, not only after the
@@ -1461,7 +1501,6 @@ final class RecoveryCoordinator {
       // error, or `break` — so a stuck `isRecovering = true` can never brick
       // recording.
       defer {
-        activeRecoveryID = nil
         isRecovering = false
         recoveryEngineClaim.end()
         // #2648 — released after `replayer.replay` returns. **This bounds
@@ -1491,6 +1530,10 @@ final class RecoveryCoordinator {
         // replay. Coordinator gone ⇒ treat as aborted (safe).
         self?.recoveryGeneration != generationAtStart
       }
+      let endedOffer = offeredDiscard
+      activeRecovery = nil
+      if let endedOffer { onDiscardOfferEnded?(endedOffer) }
+
       // #1707 Phase 3 (§3.3): a marker-clear failure under either deferred
       // outcome means only a genuinely new launch may safely re-check this id.
       switch outcome {
@@ -1567,15 +1610,18 @@ final class RecoveryCoordinator {
   /// stop a running Core ML transcribe, so the call finishes (a few seconds) before
   /// the gate opens — preventing a new recording from contending with it. Either
   /// way the gate opens exactly when the shared engine is actually free.
-  func discardActiveRecovery() {
-    guard isRecovering, let id = activeRecoveryID else { return }
+  @discardableResult
+  func discardActiveRecovery(_ offer: RecoveryDiscardOffer) -> Bool {
+    guard let active = activeRecovery, offeredDiscard == offer else { return false }
+    activeRecovery = nil
     recoveryGeneration &+= 1
     resetEngine()
     // Route through the sole destructor (#1464). The post-replay predicate sees
     // `.aborted` for this id and does NO second delete.
-    destroySpoolAndKey(id: id, source: .userDiscard)
-    activeRecoveryID = nil
+    destroySpoolAndKey(id: active.id, source: .userDiscard)
     TelemetryService.shared.recoveryCompleted(outcome: "discarded")
+    onDiscardOfferEnded?(offer)
+    return true
   }
 }
 

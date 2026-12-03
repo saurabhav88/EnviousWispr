@@ -287,6 +287,35 @@ enum MeetingWiring {
             transcript, naming: naming, didPublish: { savedRow = $0 })
           return (savedRow, summary)
         },
+        settleTranscriptTiming: {
+          [transcriptCoordinator = inputs.transcriptCoordinator] rowID, attemptID, sidecar in
+          try await transcriptCoordinator.settleTimingDurably(
+            sidecar, forRowID: rowID, expectedAttemptID: attemptID)
+        },
+        savePendingTranscriptTiming: {
+          [transcriptCoordinator = inputs.transcriptCoordinator] meetingID, rowID, attemptID, sidecar in
+          await transcriptCoordinator.journalPendingTiming(
+            sidecar, forRowID: rowID, expectedAttemptID: attemptID, meetingID: meetingID,
+            holdInFlightLock: true)
+        },
+        releasePendingTranscriptTimingLock: {
+          [transcriptCoordinator = inputs.transcriptCoordinator] rowID, attemptID in
+          await transcriptCoordinator.releasePendingTimingJournalLock(
+            forRowID: rowID, expectedAttemptID: attemptID)
+        },
+        discardPendingTranscriptTiming: {
+          [transcriptCoordinator = inputs.transcriptCoordinator] rowID, attemptID in
+          await transcriptCoordinator.discardPendingTimingJournal(
+            forRowID: rowID, expectedAttemptID: attemptID)
+        },
+        hasPendingTranscriptTimingJournal: {
+          [transcriptCoordinator = inputs.transcriptCoordinator] rowID, attemptID in
+          await transcriptCoordinator.hasPendingTimingJournal(for: rowID, attemptID: attemptID)
+        },
+        retryPendingTranscriptTiming: {
+          [transcriptCoordinator = inputs.transcriptCoordinator] rowID in
+          await transcriptCoordinator.retryPendingTimingSettlements(for: rowID)
+        },
         correctTranscript: { row, lookups, canWrite, setWaiting in
           await correctFinishedTranscript(
             row, lookups: lookups, isAdmitted: correctionAdmission, wakes: inputs.dictationWakes,
@@ -350,6 +379,11 @@ enum MeetingWiring {
     }
     inputs.transcriptCoordinator.meetingPresenter.meetingInfo = { [weak coordinator] meetingID in
       historyInfo(coordinator, meetingID: meetingID)
+    }
+    inputs.transcriptCoordinator.isMeetingTimingJournalProtected = {
+      [weak coordinator] meetingID, rowID, attemptID in
+      coordinator?.isTimingJournalProtected(meetingID: meetingID, rowID: rowID, attemptID: attemptID)
+        ?? true
     }
     inputs.transcriptCoordinator.meetingsWillBeDeletedWithAll = { [weak coordinator] ids in
       // No coordinator means no meeting can be marked: History then deletes nothing.
@@ -545,7 +579,8 @@ enum MeetingWiring {
     do {
       _ = try await history.applyMeetingWordCorrections(
         to: row, text: result.text, turns: result.turns,
-        canWrite: { canWrite() && ContinuousClock.now < deadline })
+        canWrite: { canWrite() && ContinuousClock.now < deadline },
+        workerCanWrite: { ContinuousClock.now < deadline })
     } catch {
       log("meeting custom words update failed error=\(type(of: error))")
     }

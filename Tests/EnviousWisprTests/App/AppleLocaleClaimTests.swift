@@ -75,38 +75,4 @@ struct AppleLocaleClaimTests {
       AppleLocaleClaim.outcome(
         reserveReturned: true, heldAfter: true, recoveryAlreadyTried: true) == .proceed)
   }
-
-  @Test("Only an owned, idle claim may be evicted")
-  func evictionVictimRespectsOwnershipAndUse() {
-    let reserved = ["a-AA", "b-BB", "c-CC"]
-
-    #expect(
-      AppleLocaleClaim.evictionVictim(
-        reserved: reserved, owned: ["b-BB"], inUse: []) == "b-BB")
-    #expect(
-      AppleLocaleClaim.evictionVictim(
-        reserved: reserved, owned: ["b-BB"], inUse: ["b-BB"]) == nil,
-      "ours but still working")
-    #expect(
-      AppleLocaleClaim.evictionVictim(reserved: reserved, owned: [], inUse: []) == nil,
-      "nothing of ours: another process's claim is not ours to take")
-    #expect(
-      AppleLocaleClaim.evictionVictim(
-        reserved: reserved, owned: ["c-CC", "a-AA"], inUse: ["a-AA"]) == "c-CC",
-      "skips the in-use one and keeps the inventory's order")
-  }
-
-  @Test("The victim choice is deterministic for one inventory reading")
-  func evictionVictimIsStable() {
-    // An unstable choice would make the eviction path irreproducible, and a failure that cannot be
-    // replayed costs more than the one it catches.
-    let reserved = ["a-AA", "b-BB", "c-CC"]
-    let owned: Set<String> = ["c-CC", "b-BB"]
-    let first = AppleLocaleClaim.evictionVictim(reserved: reserved, owned: owned, inUse: [])
-    for _ in 0..<20 {
-      #expect(
-        AppleLocaleClaim.evictionVictim(reserved: reserved, owned: owned, inUse: []) == first)
-    }
-    #expect(first == "b-BB", "the inventory's own order decides, not the Set's")
-  }
 }

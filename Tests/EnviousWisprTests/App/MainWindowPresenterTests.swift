@@ -160,4 +160,23 @@ struct MainWindowPresenterTests {
     #expect(sut.window === window)
     #expect(reported == 0)
   }
+
+  @Test(
+    "the window's content learns when it leaves and returns to the screen",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5174", "Hidden window pulse"))
+  func onScreenFollowsTheWindow() throws {
+    let sut = presenter(builds: Counter())
+    var visible = true
+    sut.isOnScreen = { _ in visible }
+    sut.show()
+    let window = try #require(sut.window)
+    defer { close(sut, window) }
+    #expect(sut.onScreen.isOnScreen)
+    visible = false
+    sut.windowDidChangeOcclusionState(Notification(name: NSWindow.didChangeOcclusionStateNotification))
+    #expect(sut.onScreen.isOnScreen == false)
+    visible = true
+    sut.windowDidDeminiaturize(Notification(name: NSWindow.didDeminiaturizeNotification))
+    #expect(sut.onScreen.isOnScreen)
+  }
 }

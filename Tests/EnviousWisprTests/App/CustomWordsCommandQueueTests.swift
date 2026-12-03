@@ -205,7 +205,7 @@ import Testing
     let f = try await fixture(seed: [learned])
     let key = CorrectionPairKey.make(original: "kumala", corrected: "Kwmala")
     // One earlier no: the delete's no is the second, which blocks the pair.
-    f.words.learnMemory.recordUndo(key)
+    await f.words.learnMemory.recordUndo(key)
     #expect(f.words.learnMemory.isBlocked(key) == false)
     let gate = WorkerGate()
     f.manager.fileWorkWillStartForTesting = gate.hook
@@ -797,7 +797,9 @@ import Testing
     }
     panelWord.aliases.append("k8s")
 
-    #expect(await f.words.saveConfirmingSpelling(panelWord, carrying: "k8s") == nil)
+    #expect(
+      await f.words.saveConfirmingSpelling(panelWord, carrying: "k8s", kind: .hardSwap)
+        == .saved(confirmedKind: .hardSwap))
 
     let disk = try #require(onDisk(f.url).first { $0.id == original.id })
     #expect(disk.category == .brand && disk.aliases == ["cube", "kube", "k8s"])

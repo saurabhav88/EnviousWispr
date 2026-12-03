@@ -57,6 +57,11 @@ package final class PasteRevealPatience {
   }
 
   private var apps: [String: AppState] = [:]
+  /// #3305: live key-paste sessions to a marker-witness app, for overlap detection. The two
+  /// engines already share this per-app dispatch owner. Weak membership also expires when an
+  /// abandoned session goes away before its normal finish.
+  let markerWitnesses = NSHashTable<PasteMarkerWitness>(
+    options: [.weakMemory, .objectPointerPersonality])
   private var newestDispatch: [String: UInt64] = [:]
   private var nextSequence: UInt64 = 0
 

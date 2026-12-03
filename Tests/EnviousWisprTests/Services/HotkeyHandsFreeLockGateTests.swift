@@ -1,8 +1,7 @@
 import EnviousWisprCore
+import EnviousWisprServices
 import Foundation
 import Testing
-
-import EnviousWisprServices
 
 /// #1631 — the hands-free publication gate.
 ///
@@ -35,7 +34,7 @@ import EnviousWisprServices
     var sink: HotkeyTelemetrySink {
       HotkeyTelemetrySink(
         registrationFailed: { _, _, _, _, _ in },
-        pressed: { [weak self] _, _, _, _, action, _ in self?.presses.append(action) },
+        pressed: { [weak self] _, _, _, _, action, _, _ in self?.presses.append(action) },
         lockResolved: { [weak self] committed, reason in
           self?.lockDecisions.append((committed, reason))
         })
@@ -70,8 +69,8 @@ import EnviousWisprServices
       resolvedWaiters.removeAll()
     }
 
-    var handler: @MainActor () async -> RecordingStartOutcome {
-      { [weak self] in
+    var handler: @MainActor (DictationPolishIntent) async -> RecordingStartOutcome {
+      { [weak self] _ in
         guard let self else { return .noRecording }
         self.enteredCount += 1
         let call = self.enteredCount

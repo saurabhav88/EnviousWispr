@@ -2,6 +2,12 @@ import EnviousWisprCore
 import EnviousWisprLLM
 import Foundation
 
+/// #4930: enqueues the pending row's delivery refresh; the closure runs inside the History command
+/// when the row is still live (the Escape offer).
+package typealias PendingTranscriptRefresh = @MainActor (
+  Transcript, FinishedTakePublication?, (@MainActor () -> Void)?
+) -> Void
+
 /// Executes the side-effect plan produced by `PipelineStateChangePlanner`.
 ///
 /// One instance per pipeline (Parakeet / Whisper). The handler holds no
@@ -32,7 +38,10 @@ public final class PipelineStateChangeHandler {
   private let showOverlay: ShowOverlay
   private let cancelPendingWarning: @MainActor () -> Void
   private let schedulePolishFailedWarning: @MainActor (RecordingWarningReason) -> Void
-  private let appendCompletedTranscript: @MainActor (Transcript) -> Void
+  /// #4930 phase 2: refresh the delivered row's metrics for this take's live publication and
+  /// run the durable-save spool cleanup. Inserts nothing; the History commit already did.
+  private let refreshCompletedTranscript:
+    @MainActor (Transcript, FinishedTakePublication?) -> Void
   private let reportDictationCompleted: @MainActor (Transcript) -> Void
   private let reportPipelineFailed: @MainActor (String) -> Void
   /// #1167: schedule the transient "Couldn't save to history: <reason>" pill.
@@ -44,10 +53,12 @@ public final class PipelineStateChangeHandler {
   /// #1567: `DictationNarrator` owns all four sentences.
   private let scheduleInterruptionWarning:
     @MainActor (_ disclosure: CompletionInterruptionDisclosure, _ alsoTrimmedLead: Bool) -> Void
-  /// #2087: append the just-saved PENDING row. Distinct from the completed
-  /// append because the row is temporary and separately presented; chunks 9 and
-  /// 10 own its lifetime and its badge.
-  private let appendPendingTranscript: @MainActor (Transcript) -> Void
+  /// #2087: refresh the just-saved PENDING row (same live publication only) and run the
+  /// durable-save spool cleanup. Distinct from the completed refresh because the row is
+  /// temporary and separately presented; chunks 9 and 10 own its lifetime and its badge.
+  /// #4930: enqueues the refresh as a History command; the Escape offer (`onLive`) runs inside
+  /// it, only while the row is still live.
+  private let refreshPendingTranscript: PendingTranscriptRefresh
   /// #2087: present the Escape Recovery pill for a durably saved row. Takes the
   /// payload the plan cannot carry, so a pill can never be raised pointing at
   /// nothing. Chunk 8 supplies the implementation and owns the dwell.
@@ -66,11 +77,11 @@ public final class PipelineStateChangeHandler {
   /// remote clipboard fallback pill when eligible. Returns `true` if the card took the slot.
   private let presentRemoteDesktopDiscovery: @MainActor (String) -> Bool
 
-  public init(
+  package init(
     showOverlay: @escaping ShowOverlay,
     cancelPendingWarning: @escaping @MainActor () -> Void,
     schedulePolishFailedWarning: @escaping @MainActor (RecordingWarningReason) -> Void,
-    appendCompletedTranscript: @escaping @MainActor (Transcript) -> Void,
+    refreshCompletedTranscript: @escaping @MainActor (Transcript, FinishedTakePublication?) -> Void,
     reportDictationCompleted: @escaping @MainActor (Transcript) -> Void,
     reportPipelineFailed: @escaping @MainActor (String) -> Void,
     scheduleHistorySaveFailedWarning: @escaping @MainActor (String) -> Void,
@@ -80,7 +91,8 @@ public final class PipelineStateChangeHandler {
     ) -> Void = { _, _ in },
     // #2087: no-op defaults, so a call site supplying none of the three behaves
     // exactly as it did. `PipelineStateChangeHandlerFactory` supplies all three.
-    appendPendingTranscript: @escaping @MainActor (Transcript) -> Void = { _ in },
+    // Fails closed: a caller that supplies none never offers a row it cannot show is live.
+    refreshPendingTranscript: @escaping PendingTranscriptRefresh = { _, _, _ in },
     presentEscapeRecoveryPill: @escaping @MainActor (CancelUndoPayload) -> Void = { _ in },
     reportEscapeRecoveryCompleted: @escaping @MainActor (
       EscapeRecoveryTerminalOutcome, Transcript?
@@ -90,13 +102,13 @@ public final class PipelineStateChangeHandler {
     self.showOverlay = showOverlay
     self.cancelPendingWarning = cancelPendingWarning
     self.schedulePolishFailedWarning = schedulePolishFailedWarning
-    self.appendCompletedTranscript = appendCompletedTranscript
+    self.refreshCompletedTranscript = refreshCompletedTranscript
     self.reportDictationCompleted = reportDictationCompleted
     self.reportPipelineFailed = reportPipelineFailed
     self.scheduleHistorySaveFailedWarning = scheduleHistorySaveFailedWarning
     self.scheduleSalvagedLeadWarning = scheduleSalvagedLeadWarning
     self.scheduleInterruptionWarning = scheduleInterruptionWarning
-    self.appendPendingTranscript = appendPendingTranscript
+    self.refreshPendingTranscript = refreshPendingTranscript
     self.presentEscapeRecoveryPill = presentEscapeRecoveryPill
     self.reportEscapeRecoveryCompleted = reportEscapeRecoveryCompleted
     self.presentRemoteDesktopDiscovery = presentRemoteDesktopDiscovery
@@ -112,13 +124,15 @@ public final class PipelineStateChangeHandler {
   /// #3438: answers whether the executed plan scheduled a data-loss disclosure, so the AI
   /// polish setup card does not spend its one showing on a moment that disclosure replaces.
   @discardableResult
-  public func handle(
+  package func handle(
     to newState: any PipelineStateProtocol,
     pipelineOverlayIntent: OverlayIntent,
     lastPolishNotice: PolishNotice?,
     currentTranscript: Transcript?,
     historySaved: Bool,
     historySaveReason: String?,
+    // #4930 phase 2: the publication this take's History commit made (nil when it failed).
+    historyPublication: FinishedTakePublication? = nil,
     salvagedLead: Bool = false,
     interruptionDisclosure: CompletionInterruptionDisclosure? = nil,
     // #2087: this session's completion, taken from the driver moments earlier.
@@ -178,9 +192,9 @@ public final class PipelineStateChangeHandler {
           break
         }
         showOverlay(intent)
-      case .appendCompletedTranscript:
+      case .refreshCompletedTranscript:
         if let t = currentTranscript {
-          appendCompletedTranscript(t)
+          refreshCompletedTranscript(t, historyPublication)
         }
       case .reportDictationCompleted:
         if let t = currentTranscript {
@@ -194,20 +208,12 @@ public final class PipelineStateChangeHandler {
         scheduleSalvagedLeadWarning()
       case .scheduleInterruptionWarning(let disclosure, let alsoTrimmedLead):
         scheduleInterruptionWarning(disclosure, alsoTrimmedLead)
-      case .appendPendingTranscript:
+      case .refreshPendingTranscript:
         if let t = currentTranscript {
-          appendPendingTranscript(t)
-        }
-      case .presentEscapeRecoveryPill:
-        // #2087: the unwrap is the ONLY thing standing between this marker and a
-        // pill, and it needs no runtime guarantee behind it — a nil payload here
-        // means `escapeRecoveryCompletion` was `.nothingToRestore` or absent, and
-        // `EscapeRecoveryCompletion` cannot express `.saved` without a target in
-        // any build configuration. Silence rather than a placeholder: a pill the
-        // user presses to no effect leaves them unable to tell whether the
-        // feature or their own text is broken.
-        if let payload = escapeRecoveryCompletion?.payload {
-          presentEscapeRecoveryPill(payload)
+          let payload = escapeRecoveryCompletion?.payload
+          refreshPendingTranscript(t, historyPublication) { [presentEscapeRecoveryPill] in
+            if let payload { presentEscapeRecoveryPill(payload) }
+          }
         }
       case .reportEscapeRecoveryCompleted(let outcome):
         reportEscapeRecoveryCompleted(outcome, currentTranscript)

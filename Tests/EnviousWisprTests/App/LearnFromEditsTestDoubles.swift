@@ -1,10 +1,10 @@
 import EnviousWisprCore
-import EnviousWisprPostProcessing
 import EnviousWisprServices
 import Foundation
 
 @testable import EnviousWisprAppKit
 import EnviousWisprAppKitTestSupport
+@testable import EnviousWisprPostProcessing
 
 // MARK: - Test doubles shared by the watcher, wiring and composition suites (#996)
 
@@ -16,6 +16,61 @@ extension LearnMemory {
     let dir = TestTemporaryDirectory.url
       .appendingPathComponent("ew-learn-memory-\(UUID().uuidString)", isDirectory: true)
     return LearnMemory(fileURL: dir.appendingPathComponent(LearnMemory.fileName))
+  }
+
+  // The memory has one ordered path (#4930 phase 6); tests ask through it and wait for the
+  // receipt, which completes after the memory published.
+  @discardableResult
+  func recordJudgeRefusal(_ key: String) async -> LearnMemoryMutation<Bool> {
+    await admitJudgeRefusal(key).result()
+  }
+  @discardableResult
+  func recordUndo(_ key: String, display: (heard: String, fixed: String)? = nil) async
+    -> LearnMemoryMutation<LearnUserNoResult>
+  {
+    await admitUndo(key, display: display).result()
+  }
+  @discardableResult
+  func removeBlocked(_ key: String) async -> LearnMemoryMutation<UnblockToken?> {
+    await admitRemoveBlocked(key).result()
+  }
+  @discardableResult
+  func restoreBlocked(_ token: UnblockToken) async -> LearnMemoryMutation<Bool> {
+    await admitRestoreBlocked(token).result()
+  }
+  @discardableResult
+  func forgetAll() async -> Bool { await admitForgetAll().result() }
+  /// A fresh read in queue order: what a relaunch, or another app copy's change, shows.
+  func reload() async { _ = await admitRefresh().result() }
+  /// The set-aside copies on disk, listed directly (the memory itself never lists on main).
+  func corruptedCopies() throws -> [URL] {
+    let dir = fileURL.deletingLastPathComponent()
+    return try FileManager.default.contentsOfDirectory(atPath: dir.path)
+      .filter { $0.hasPrefix(LearnMemory.fileName + ".corrupted-") }
+      .map { dir.appendingPathComponent($0) }
+  }
+}
+
+/// Parks the memory's worker thread inside a seam until the test opens it (#4930 phase 6); it
+/// opens itself after 10 s, so a test that forgets cannot hang the lane.
+final class WorkerHold: @unchecked Sendable {
+  let reached = BoundedWait.Signal()
+  private let condition = NSCondition()
+  private var isOpen = false
+
+  func park() {
+    reached.fire()
+    condition.lock()
+    defer { condition.unlock() }
+    let deadline = Date().addingTimeInterval(10)
+    while !isOpen, condition.wait(until: deadline) {}
+  }
+
+  func open() {
+    condition.lock()
+    isOpen = true
+    condition.broadcast()
+    condition.unlock()
   }
 }
 

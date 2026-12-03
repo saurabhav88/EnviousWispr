@@ -122,6 +122,23 @@ struct LiveSpeakerModelDeliveryTests {
     #expect(rig.home.speakerLiveHandle != nil)
   }
 
+  @Test("setup discloses the size of missing speaker label models before requesting them",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/4958"))
+  func setupDownloadNotice() async throws {
+    let rig = try await Rig.make()
+    func notice() -> LocalizedStringResource? {
+      MeetingSpeakerLabelsCopy.setupDownloadNotice(rig.home.speakerModelsDownloadBytes)
+    }
+    let fresh = try #require(notice())
+    #expect(fresh.key.contains("download the missing speaker label models"))
+    #expect(String(localized: fresh).contains(ByteCountFormatter.string(fromByteCount: 398_286_760, countStyle: .file)))
+    rig.home.applySpeakerLiveStateForTests(.admitted)
+    let partial = try #require(notice())
+    #expect(String(localized: partial).contains(ByteCountFormatter.string(fromByteCount: 199_162_403, countStyle: .file)))
+    rig.home.applySpeakerFinalStateForTests(.admitted)
+    #expect(notice() == nil && MeetingSpeakerLabelsCopy.setupDownloadNotice(nil) == nil)
+  }
+
   @Test("a low-only install remains usable while one joined request obtains the final model")
   func lowOnlyCanDownloadFinal() async throws {
     let rig = try await Rig.make()

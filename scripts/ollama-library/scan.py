@@ -46,9 +46,9 @@ def candidate_rows(card: dict) -> list:
     if not library.NAME_RE.fullmatch(repo) or ":" in repo:
         return []
     sizes = list(dict.fromkeys(s for s in card["sizes"] if SIZE_TAG_RE.fullmatch(s)))
-    rows = [{"name": repo, "parameterCount": None}]
-    rows.extend({"name": f"{repo}:{s}", "parameterCount": parameter_count(s)} for s in sizes)
-    return rows
+    # Prefer the informative size tag when the default points to the same manifest.
+    rows = [{"name": f"{repo}:{s}", "parameterCount": parameter_count(s)} for s in sizes]
+    return rows + [{"name": repo, "parameterCount": None}]
 
 
 def main() -> int:
@@ -73,6 +73,7 @@ def main() -> int:
         library.die(str(error))
 
     candidates, skipped = [], []
+    manifests = library.ManifestIndex(known | feed_names)
     considered = 0
     for card in cards:
         repo = card["name"]
@@ -88,13 +89,14 @@ def main() -> int:
             if library.canonical(name) in known or library.canonical(name) in feed_names:
                 continue
             try:
-                size = library.manifest_layer_bytes(name)
+                size = manifests.check(name)
             except Exception as error:
                 skipped.append({"name": name, "why": str(error)})
                 continue
             if not (library.MIN_SIZE_BYTES <= size <= library.ROUTINE_MAX_SIZE_BYTES):
                 skipped.append({"name": name, "why": f"size {size} outside the allowed range"})
                 continue
+            manifests.remember(name)
             candidates.append(
                 {
                     "name": name,

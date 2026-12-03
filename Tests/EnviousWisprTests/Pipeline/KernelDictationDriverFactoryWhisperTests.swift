@@ -58,13 +58,14 @@ import Testing
           driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
         languageDetector: LanguageDetector(),
         vadSignalSource: vad,
-        transcriptStore: TranscriptStore(),
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()),
         keychainManager: KeychainManager(), localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),
         pasteCompletionRegistry: PasteCompletionRegistry(),
         engineMutationScope: .alwaysAllowedForTesting,
         vendorDecodeOccupancy: VendorDecodeOccupancy(),
-        whisperModelIdentity: nil, revealPatience: PasteRevealPatience())
+        whisperModelIdentity: nil, revealPatience: PasteRevealPatience(),
+        snippetStartup: .alreadyReady)
       return KernelDictationDriverFactory.makeForWhisper(inputs: inputs)
     }
 
@@ -95,13 +96,14 @@ import Testing
         whisperBackend: backend,
         languageDetector: LanguageDetector(),
         vadSignalSource: vad,
-        transcriptStore: TranscriptStore(),
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()),
         keychainManager: KeychainManager(), localPolishers: .llamaForTests,
         captureTelemetry: CaptureTelemetryState(),
         pasteCompletionRegistry: PasteCompletionRegistry(),
         engineMutationScope: .alwaysAllowedForTesting,
         vendorDecodeOccupancy: VendorDecodeOccupancy(),
-        whisperModelIdentity: nil, revealPatience: PasteRevealPatience())
+        whisperModelIdentity: nil, revealPatience: PasteRevealPatience(),
+        snippetStartup: .alreadyReady)
       _ = KernelDictationDriverFactory.makeForWhisper(inputs: inputs)
       // Factory construction is synchronous and pure — no warm-up dispatch.
       // Backend's `isReady` flips to true only after `prepare()` completes.
@@ -131,7 +133,7 @@ import Testing
           driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
         languageDetector: LanguageDetector(),
         vadSignalSource: vad,
-        transcriptStore: TranscriptStore(),
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()),
         keychainManager: KeychainManager(), localPolishers: spy.factories,
         captureTelemetry: CaptureTelemetryState(),
         pasteCompletionRegistry: PasteCompletionRegistry(),
@@ -139,7 +141,7 @@ import Testing
         vendorDecodeOccupancy: VendorDecodeOccupancy(),
         whisperModelIdentity: nil,
         egOneRuntime: ReadyEGOneRuntime(), s1MiniRuntime: ReadyEGOneRuntime(),
-        revealPatience: PasteRevealPatience())
+        revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady)
       let driver = KernelDictationDriverFactory.makeForWhisper(inputs: inputs)
       driver.llmPolish.setPolish(provider: provider)
       driver.llmPolish.llmModel = LLMProvider.localModel(for: provider, ollamaModel: "") ?? ""

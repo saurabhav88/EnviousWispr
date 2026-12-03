@@ -279,6 +279,14 @@ import Foundation
   private func failed(_ ticket: Ticket, partial: URL?, _ error: any Error) async -> Outcome {
     if let partial { try? await archive.discardPartial(partial) }
     guard isCurrent(ticket) else { return .discarded }
+    // #4930 phase 2: the absence reason is metadata about a row, so the permanent row is
+    // checked here, in the owning command, before it is written. After Delete All (or a
+    // deletion) a failed recording, including one that failed before any partial file existed,
+    // leaves no audio and no reason behind.
+    guard (try? await permanentRowExists(ticket.rowID)) == true else {
+      if isCurrent(ticket) { generations[ticket.rowID] = nil }
+      return .discarded
+    }
     generations[ticket.rowID] = nil
     log("recording not saved: \(type(of: error))")
     do {
@@ -562,6 +570,9 @@ import Foundation
 
   /// Delete All removed every text row: every ticket is withdrawn and the archive emptied.
   func removeAllInCommand() async throws {
+    #if DEBUG
+      await allRemovalWillRunForTesting?()
+    #endif
     generations.removeAll()
     arbiter?.stopAllDictationsForDeletion()
     defer {
@@ -578,6 +589,9 @@ import Foundation
     /// Runs inside an automatic removal after its archive reads and before its final checks, so
     /// a test can change the policy or start playback in that window.
     var automaticRemovalWillDecideForTesting: (@MainActor () async -> Void)?
+    /// Runs at the start of Delete All's recording removal: the text files are already gone and
+    /// the old list is still visible, so a test can act in that window (#4930).
+    var allRemovalWillRunForTesting: (@MainActor () async -> Void)?
   #endif
 
   private func log(_ message: String) {

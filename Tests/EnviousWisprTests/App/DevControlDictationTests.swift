@@ -560,11 +560,11 @@
           parakeetUpgrade: .legacyForTesting(),
           vadSignalSource: KernelDictationDriverFactory.makeSharedVADSignalSource(
             audioCapture: audioCapture),
-          transcriptStore: TranscriptStore(), keychainManager: KeychainManager(),
+          historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()), keychainManager: KeychainManager(),
           localPolishers: .llamaForTests,
           captureTelemetry: CaptureTelemetryState(),
           pasteCompletionRegistry: PasteCompletionRegistry(),
-          engineMutationScope: .alwaysAllowedForTesting, revealPatience: PasteRevealPatience(), isSharedEngineHeldByOtherWorkload: { false }))
+          engineMutationScope: .alwaysAllowedForTesting, revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady, isSharedEngineHeldByOtherWorkload: { false }))
       let waiter = PipelineStateWaiter(driver)
       let control = DevControlDictation.Control(
         activeBackend: { .parakeet },

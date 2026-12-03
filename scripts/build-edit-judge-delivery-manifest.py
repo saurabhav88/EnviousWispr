@@ -159,7 +159,7 @@ def build(folder: Path, revision: str, min_app_version: str, base_url: str) -> d
         "totalBytes": sum(f["sizeBytes"] for f in files),
         "sources": [{"id": "our_copy", "baseURL": base_url}],
         "license": {
-            "name": "Envious Labs weights; base model mmBERT-small (Apache-2.0)",
+            "name": "Envious Labs weights; base model mmBERT-small (MIT)",
             "url": "https://huggingface.co/jhu-clsp/mmBERT-small",
         },
         "admission": {

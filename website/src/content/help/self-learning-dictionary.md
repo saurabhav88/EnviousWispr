@@ -1,12 +1,12 @@
 ---
 title: "Self-Learning Dictionary"
-description: "Fix a misheard word in text EnviousWispr pasted a moment ago, and the right spelling joins your dictionary on its own, with four seconds to undo."
+description: "Teach EnviousWispr a spelling by correcting a misheard word in the text it pasted. Learn how to undo a change or remove a word later."
 category: "custom-words"
 section: "Dictionary"
 order: 5
 keywords: ["self-learning dictionary", "learn from my edits", "learn from edits", "undo", "auto-learned", "correction", "misheard word", "custom words", "on-device", "local classifier", "word check", "Envious Word Check", "checked by", "learn-only", "privacy", "which apps", "VS Code", "Cursor", "code editor", "Screen Reader Optimized", "word not learned", "remove a learned word", "turn off learning", "wrong word added to dictionary", "learned again", "fixed the same word twice", "blocked", "stop learning a word", "forget learning memory"]
 related: ["adding-custom-words", "how-custom-word-correction-works", "adding-a-word-from-your-selection", "privacy-overview", "model-downloads-and-management"]
-updated: 2026-10-24
+updated: 2026-11-30
 deflection: "can_resolve"
 ---
 When a check on your Mac agrees your edit was a correction, the word joins **Your Words** with the mishearing attached, without opening Settings.
@@ -15,17 +15,17 @@ When a check on your Mac agrees your edit was a correction, the word joins **You
 
 1. **Dictate and paste as usual.** Nothing changes about recording.
 2. **Fix the word.** Say you dictated "send it to Saoirse" and it came out "send it to Sasha". Click into the pasted text and change "Sasha" to "Saoirse".
-3. **Read the pill.** A pill appears where the EnviousWispr pill lives, at the top of your screen unless you moved it. For a name EnviousWispr did not know, it says **Added “Saoirse” to Dictionary**. If Saoirse was already in Your Words, or came from one of your vocabulary packs, it says **“Saoirse” updated**, because the mishearing was attached to the word you already had. Either way, the word is saved before the pill appears.
+3. **Read the pill.** The pill shows **Saoirse** above **Added to dictionary**. If the word was already in Your Words or a vocabulary pack, it shows **Updated in dictionary** because the new mishearing was added to that entry. Your change is already saved.
 
 There is nothing else to answer, now or later.
 
 ### Undo a word it learned
 
-The pill has one **Undo** button and stays for 4 seconds. Moving your pointer over it does not pause or extend that time.
+The pill gives you 12 seconds to click **Undo**. Move your pointer over the pill to pause the countdown. When you move it away, you have at least 2 seconds left. Click **×** to close the pill and keep the change.
 
-Click **Undo** and the pill says **Undone** for 1.5 seconds. A new word is removed. An updated word goes back exactly to what it was before. If you leave the pill alone, the word stays.
+Click **Undo** to remove a newly learned word or restore an updated entry. For a new word, the confirmation normally names it, for example **“Saoirse” removed**. For an updated entry, it says **Undone**. If you let the countdown finish, the change stays.
 
-If Undo says **Couldn’t undo**, the word stayed as it was. That notice stays for 3 seconds. Remove it in **Settings** > **Dictionary** > **Your Words** instead.
+If the pill says **Couldn’t undo**, open **Settings** > **Dictionary** > **Your Words** and check the entry. Delete a word you did not want to add. For a word you already had, edit the entry and remove the new sound-alike to keep the rest.
 
 Undo also tells EnviousWispr you did not want that fix. After one Undo, the same fix can still be learned again, so you can try the feature as often as you like. After a second "no" for the same fix, it is blocked: EnviousWispr never learns it again. Deleting a learned word, or removing a sound-alike it learned, counts as a "no" too, so one Undo and one delete also block the fix. To remove one block or clear them all, see [Forget what it remembers](#forget-what-it-remembers).
 

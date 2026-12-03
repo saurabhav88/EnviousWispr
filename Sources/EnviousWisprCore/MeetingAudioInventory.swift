@@ -175,3 +175,35 @@ public enum MeetingAudioSelection {
     }
   }
 }
+
+/// #4989: a meeting whose compacted copy would save no bytes, recorded against what it was
+/// measured on: the committed transcript generation and each track's segment count and frame
+/// total, read from the record (never by reading files). A decline that outlives a change these
+/// cannot see only keeps the recorder originals, the safe direction.
+public struct MeetingCompactionDecline: Sendable, Equatable, Codable {
+  public struct SegmentShape: Sendable, Equatable, Codable {
+    public let count: Int
+    public let frames: Int
+  }
+
+  public let transcriptGeneration: UUID?
+  public let segmentShape: [MeetingTrackKind: SegmentShape]
+
+  public init(
+    transcriptGeneration: UUID?, segments: [MeetingTrackKind: [MeetingSegmentInfo]]
+  ) {
+    self.transcriptGeneration = transcriptGeneration
+    segmentShape = Self.shape(of: segments)
+  }
+
+  /// Each non-empty track's segment count and frame total; empty tracks are dropped, so "no
+  /// segments" and "an empty list" agree.
+  public static func shape(
+    of segments: [MeetingTrackKind: [MeetingSegmentInfo]]
+  ) -> [MeetingTrackKind: SegmentShape] {
+    segments.compactMapValues { track in
+      track.isEmpty
+        ? nil : SegmentShape(count: track.count, frames: track.reduce(0) { $0 + $1.frameCount })
+    }
+  }
+}

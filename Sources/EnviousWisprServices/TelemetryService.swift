@@ -1,6 +1,5 @@
 import EnviousWisprCore
 import Foundation
-import PostHog
 
 #if DEBUG
   /// Captured-for-test snapshot of a top-level telemetry emission.
@@ -238,14 +237,19 @@ public enum ASRRetryDeadlineDisposition: String, Sendable {
 public final class TelemetryService {
   public static let shared = TelemetryService()
   private var settingsHelpCaptureBudget = SettingsHelpCaptureBudget()
+  private var livePreviewMissingBudget = LivePreviewMissingBudget()
   private init() {
     takeStages = TakeStageLedger()
+    postHogLane = .shared
     feedbackRefusalCaptureAvailable = { ObservabilityBootstrap.isUsageCaptureRunning }
     feedbackRefusalCapture = nil
   }
 
   private let feedbackRefusalCaptureAvailable: @MainActor () -> Bool
   private let feedbackRefusalCapture: (@MainActor ([String: Any]) -> Void)?
+  /// #4930: every PostHog capture and the flush request run on this lane, never on the main
+  /// thread, because the SDK writes each event to disk on the calling thread.
+  private let postHogLane: PostHogLane
 
   /// Internal injection so a test can drive the real fold against an isolated
   /// ledger instead of the shared service (#1413), and optionally an isolated
@@ -255,9 +259,11 @@ public final class TelemetryService {
     feedbackRefusalCaptureAvailable: @escaping @MainActor () -> Bool = {
       ObservabilityBootstrap.isUsageCaptureRunning
     },
-    feedbackRefusalCapture: (@MainActor ([String: Any]) -> Void)? = nil
+    feedbackRefusalCapture: (@MainActor ([String: Any]) -> Void)? = nil,
+    postHogLane: PostHogLane = .shared
   ) {
     self.takeStages = takeStages
+    self.postHogLane = postHogLane
     self.diagnosticsDiary = diagnosticsDiary
     self.feedbackRefusalCaptureAvailable = feedbackRefusalCaptureAvailable
     self.feedbackRefusalCapture = feedbackRefusalCapture
@@ -322,6 +328,7 @@ public final class TelemetryService {
     model: ASRModelAttribution?,
     recordingSeconds: Double? = nil, stopReason: String? = nil,
     historySaveStatus: String? = nil, historySaveErrorClass: String? = nil,
+    historyCommitQueueMs: Int? = nil, historyCommitMs: Int? = nil,
     selectedTransport: String? = nil, effectiveTransport: String? = nil,
     routeReason: String? = nil, routeFallbackReason: String? = nil,
     inputSelectionMode: String? = nil, outputTransport: String? = nil,
@@ -356,7 +363,9 @@ public final class TelemetryService {
     takeID: String? = nil,
     /// #3195: `hit` / `miss_key` / `none` for a completed live Apple polish. Rides
     /// `llm.polish_completed` only; nil omits.
-    afmPrewarm: String? = nil
+    afmPrewarm: String? = nil,
+    /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
+    polishIntent: String? = nil
   ) {
     let m = t.metrics
     // #2958 phase 2: the ASR and paste facts ride the terminal row. Each block
@@ -452,6 +461,8 @@ public final class TelemetryService {
       stopReason: stopReason,
       historySaveStatus: historySaveStatus,
       historySaveErrorClass: historySaveErrorClass,
+      historyCommitQueueMs: historyCommitQueueMs,
+      historyCommitMs: historyCommitMs,
       selectedTransport: selectedTransport,
       effectiveTransport: effectiveTransport,
       routeReason: routeReason,
@@ -476,7 +487,8 @@ public final class TelemetryService {
       asr: asrFold,
       pasteLatencyMs: pasteFold?.latencyMs,
       pasteInsertion: pasteFold?.insertion ?? .init(),
-      takeID: takeID
+      takeID: takeID,
+      polishIntent: polishIntent
     )
     if let llmLat = m?.llmLatencySeconds, llmLat > 0, t.llmProvider != nil {
       llmPolishCompleted(
@@ -543,7 +555,7 @@ public final class TelemetryService {
           intProps: ["recording_duration_ms": recordingDurationMs]
         ).withModelProperties(props))
     #endif
-    PostHogSDK.shared.capture("escape_recovery.started", properties: props)
+    postHogLane.capture("escape_recovery.started", properties: props)
   }
 
   /// #1946 chunk 2. One Phase-2 retry-decode attempt, started.
@@ -573,7 +585,7 @@ public final class TelemetryService {
           intProps: ["budget_ms": budgetMs]
         ).withModelProperties(props))
     #endif
-    PostHogSDK.shared.capture("asr.retry_deadline_observed", properties: props)
+    postHogLane.capture("asr.retry_deadline_observed", properties: props)
   }
 
   /// The resolved half of `asrRetryDeadlineStarted`.
@@ -634,7 +646,7 @@ public final class TelemetryService {
           boolProps: ["accepted_after_cutoff": acceptedAfterCutoff]
         ).withModelProperties(props))
     #endif
-    PostHogSDK.shared.capture("asr.retry_deadline_observed", properties: props)
+    postHogLane.capture("asr.retry_deadline_observed", properties: props)
   }
 
   /// The attempt reached a terminal outcome.
@@ -688,7 +700,7 @@ public final class TelemetryService {
           doubleProps: durationMs.map { ["$value": Double($0) / 1000.0] } ?? [:]
         ).withModelProperties(props))
     #endif
-    PostHogSDK.shared.capture("escape_recovery.completed", properties: props)
+    postHogLane.capture("escape_recovery.completed", properties: props)
   }
 
   /// The user got the text back.
@@ -712,7 +724,7 @@ public final class TelemetryService {
           ],
           intProps: ["age_ms": ageMs]))
     #endif
-    PostHogSDK.shared.capture("escape_recovery.restored", properties: props)
+    postHogLane.capture("escape_recovery.restored", properties: props)
   }
 
   /// Keep was pressed in History.
@@ -725,7 +737,7 @@ public final class TelemetryService {
           stringProps: ["take_id": takeID],
           intProps: ["age_ms": ageMs]))
     #endif
-    PostHogSDK.shared.capture("escape_recovery.kept", properties: props)
+    postHogLane.capture("escape_recovery.kept", properties: props)
   }
 
   /// A pending row aged out un-restored.
@@ -742,7 +754,7 @@ public final class TelemetryService {
           stringProps: ["take_id": takeID],
           intProps: ["age_ms": ageMs]))
     #endif
-    PostHogSDK.shared.capture("escape_recovery.expired", properties: props)
+    postHogLane.capture("escape_recovery.expired", properties: props)
   }
 
   public func appLaunched(
@@ -750,7 +762,7 @@ public final class TelemetryService {
     deviceModel: String, isFreshInstall: Bool,
     aiCapable: Bool, aiEnabled: Bool, speechModelsInstalled: String? = nil
   ) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "app.launched",
       properties: Self.appLaunchedProperties(
         version: version, build: build, osVersion: osVersion, hardware: hardware,
@@ -792,7 +804,14 @@ public final class TelemetryService {
   package func coreAudioReadStuck(
     read: CoreAudioReadTelemetry.Read, phase: CoreAudioReadTelemetry.Phase, boundMs: Int,
     returnedAfterMs: Int? = nil, releaseStep: CoreAudioReadTelemetry.ReleaseStep? = nil,
-    refusedWhileStuck: Int? = nil
+    refusedWhileStuck: Int? = nil,
+    stopOSStatus: Int? = nil,
+    uninitializeOSStatus: Int? = nil,
+    disposeOSStatus: Int? = nil,
+    skippedDispose: Bool? = nil,
+    openOutcome: CoreAudioReadTelemetry.OpenOutcome? = nil,
+    openStep: CoreAudioReadTelemetry.OpenStep? = nil,
+    openOSStatus: Int? = nil
   ) {
     var props: [String: Any] = [
       "read": read.rawValue,
@@ -802,21 +821,29 @@ public final class TelemetryService {
     // Only a recovery carries how long the read took.
     if phase == .recovered, let returnedAfterMs { props["returned_after_ms"] = returnedAfterMs }
     // #4934: the release step sampled when the limit passed, and (recovery only) how many reads
-    // and opens were refused while it stayed stuck.
+    // and opens were refused while it stayed stuck, plus native status / open-result diagnostics.
     if let releaseStep { props["release_step"] = releaseStep.rawValue }
-    if phase == .recovered, let refusedWhileStuck {
-      props["refused_while_stuck"] = refusedWhileStuck
+    if phase == .recovered {
+      if let refusedWhileStuck { props["refused_while_stuck"] = refusedWhileStuck }
+      if let stopOSStatus { props["stop_os_status"] = stopOSStatus }
+      if let uninitializeOSStatus { props["uninitialize_os_status"] = uninitializeOSStatus }
+      if let disposeOSStatus { props["dispose_os_status"] = disposeOSStatus }
+      if skippedDispose == true { props["skipped_dispose"] = true }
+      if let openOutcome { props["open_outcome"] = openOutcome.rawValue }
+      if let openStep { props["open_step"] = openStep.rawValue }
+      if let openOSStatus { props["open_os_status"] = openOSStatus }
     }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
           name: "audio.core_audio_read_stuck",
           stringProps: props.compactMapValues { $0 as? String },
-          intProps: props.compactMapValues { $0 as? Int }))
+          intProps: props.compactMapValues { $0 as? Int },
+          boolProps: props.compactMapValues { $0 as? Bool }))
       testRawPropertiesHook?("audio.core_audio_read_stuck", props)
     #endif
     SentryBreadcrumb.add(stage: "core_audio_lane", message: "read_stuck", data: props)
-    PostHogSDK.shared.capture("audio.core_audio_read_stuck", properties: props)
+    postHogLane.capture("audio.core_audio_read_stuck", properties: props)
   }
 
   /// #3289: one sample per launch after 12 idle minutes: does an idle app give its memory back?
@@ -844,11 +871,11 @@ public final class TelemetryService {
           boolProps: props.compactMapValues { $0 as? Bool }
         ).withModelProperties(props))
     #endif
-    PostHogSDK.shared.capture("app.idle_memory", properties: props)
+    postHogLane.capture("app.idle_memory", properties: props)
   }
 
   public func providerChanged(from: String, to: String) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "provider.changed",
       properties: [
         "from": from,
@@ -859,7 +886,7 @@ public final class TelemetryService {
   // MARK: - Onboarding
 
   public func onboardingStarted() {
-    PostHogSDK.shared.capture("onboarding.started")
+    postHogLane.capture("onboarding.started")
   }
 
   public func onboardingStepCompleted(
@@ -887,7 +914,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: polishRan.map { ["polish_ran": $0] } ?? [:]))
     #endif
-    PostHogSDK.shared.capture("onboarding.step_completed", properties: props)
+    postHogLane.capture("onboarding.step_completed", properties: props)
   }
 
   /// `asr_backend` and `recording_mode` are the original contract (the daily report reads the
@@ -926,7 +953,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("onboarding.completed", properties: props)
+    postHogLane.capture("onboarding.completed", properties: props)
   }
 
   /// #4528 §3.8: one row per Setup screen shown (at most 14 per visit; the coordinator dedupes,
@@ -1009,7 +1036,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture(name, properties: props)
+    postHogLane.capture(name, properties: props)
   }
 
   /// Telemetry Bible Phase 7 (#1176): a first-run user was blocked on a setup
@@ -1032,7 +1059,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           doubleProps: props.compactMapValues { $0 as? Double }))
     #endif
-    PostHogSDK.shared.capture("onboarding.step_blocked", properties: props)
+    postHogLane.capture("onboarding.step_blocked", properties: props)
   }
 
   /// Telemetry Bible Phase 7 (#1176): a first-run user left setup incomplete via
@@ -1063,7 +1090,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           doubleProps: props.compactMapValues { $0 as? Double }))
     #endif
-    PostHogSDK.shared.capture("onboarding.abandoned", properties: props)
+    postHogLane.capture("onboarding.abandoned", properties: props)
   }
 
   /// #4528 §3.8: the new Setup blockers (key check, disk, download), alongside the existing
@@ -1086,7 +1113,7 @@ public final class TelemetryService {
   public func audioSystemEventDuringRecording(
     event: String, backend: String, transport: String
   ) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "audio.system_event_during_recording",
       properties: [
         "event": event,
@@ -1108,7 +1135,7 @@ public final class TelemetryService {
             "context": context,
           ]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "permission.status",
       properties: [
         "permission": permission,
@@ -1139,7 +1166,7 @@ public final class TelemetryService {
       testEventHook?(
         CapturedTelemetryEvent(name: "dictation.invoked", stringProps: stringProps))
     #endif
-    PostHogSDK.shared.capture("dictation.invoked", properties: props)
+    postHogLane.capture("dictation.invoked", properties: props)
   }
 
   // MARK: - Hotkey / input (Telemetry Bible Phase 6, #1175)
@@ -1169,7 +1196,7 @@ public final class TelemetryService {
           ],
           intProps: intProps))
     #endif
-    PostHogSDK.shared.capture("hotkey.registration", properties: props)
+    postHogLane.capture("hotkey.registration", properties: props)
   }
 
   /// #3544 P3, P6: the keyboard listener had trouble (an installation ended after an OS disable,
@@ -1193,7 +1220,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("hotkey.listener_health", properties: props)
+    postHogLane.capture("hotkey.listener_health", properties: props)
   }
 
   /// A raw accepted hotkey keydown was routed to a recording action — the C3
@@ -1201,7 +1228,7 @@ public final class TelemetryService {
   /// raw presses). Metadata only (low-cardinality enums; never the key codes).
   public func hotkeyPressed(
     triggerSource: String, inputMode: String, keyShape: String, keyIdentity: String,
-    pressAction: String, windowTiming: String? = nil
+    pressAction: String, windowTiming: String? = nil, recordRole: String? = nil
   ) {
     var props: [String: Any] = [
       "trigger_source": triggerSource, "input_mode": inputMode,
@@ -1210,6 +1237,8 @@ public final class TelemetryService {
     // #3534: present only on hands-free lock intents (`rescued` / `on_time`) and on a press
     // that came before the lone-tap stop it lost to (`after_stop_timer`); absent otherwise.
     if let windowTiming { props["window_timing"] = windowTiming }
+    // #5109: present on recording hotkey presses (`record` / `record_unpolished`); absent otherwise.
+    if let recordRole { props["record_role"] = recordRole }
     #if DEBUG
       // #1987: DERIVED from `props`, never re-listed. The previous shape built the
       // test projection independently of the real payload, so a test could assert a
@@ -1230,7 +1259,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("hotkey.pressed", properties: props)
+    postHogLane.capture("hotkey.pressed", properties: props)
   }
 
   /// Quick Add opened (#2381). Shape only.
@@ -1288,7 +1317,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("quick_add.opened", properties: props)
+    postHogLane.capture("quick_add.opened", properties: props)
   }
 
   /// Paste or Copy Last Dictation was invoked (#3106). One row per deliberate invocation.
@@ -1307,7 +1336,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("dictation.last_reused", properties: props)
+    postHogLane.capture("dictation.last_reused", properties: props)
   }
 
   /// An AI polish setup warning was shown or answered (#3438 M2). One row per showing (leave
@@ -1336,7 +1365,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("polish_setup.prompt", properties: props)
+    postHogLane.capture("polish_setup.prompt", properties: props)
   }
 
   /// A committed key paste's arrival session ended (#3106). One row per committed session.
@@ -1385,7 +1414,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("paste.landing_observed", properties: props)
+    postHogLane.capture("paste.landing_observed", properties: props)
   }
 
   /// A checked miss kept the dictation on the clipboard, or yielded to the user's own copy (#3106
@@ -1416,22 +1445,26 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("paste.landing_retained", properties: props)
+    postHogLane.capture("paste.landing_retained", properties: props)
   }
 
   /// Quick Add ended (#2381). Shape only; the same privacy boundary as `quick_add.opened`.
   ///
   /// `candidate_rank` is the POSITION the user accepted, which is what says whether the ranking is
   /// earning its place: rank 0 is the guess landing, anything else is the user correcting it.
+  ///
+  /// `save_kind` (#5075) is `self_learning` or `hard_swap`, sent only when the write stored a
+  /// spelling and confirmed its kind; absent otherwise.
   public func quickAddResolved(
     outcome: String, usedSearch: Bool, candidateRank: Int?, targetKind: String?,
-    elapsedMilliseconds: Int
+    elapsedMilliseconds: Int, saveKind: String?
   ) {
     var props: [String: Any] = [
       "outcome": outcome, "used_search": usedSearch, "elapsed_ms": elapsedMilliseconds,
       "target_kind": targetKind ?? "none",
     ]
     if let candidateRank { props["candidate_rank"] = candidateRank }
+    if let saveKind { props["save_kind"] = saveKind }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
@@ -1441,7 +1474,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("quick_add.resolved", properties: props)
+    postHogLane.capture("quick_add.resolved", properties: props)
   }
 
   /// #1631: a recorded hands-free intent reached a publication decision. Sibling
@@ -1465,7 +1498,7 @@ public final class TelemetryService {
           stringProps: ["reason": reason],
           boolProps: ["committed": committed]))
     #endif
-    PostHogSDK.shared.capture("hotkey.lock_resolved", properties: props)
+    postHogLane.capture("hotkey.lock_resolved", properties: props)
   }
 
   /// #3862: help callback observations, never a claim of visible text or a failure.
@@ -1486,7 +1519,7 @@ public final class TelemetryService {
       let line = "SETTINGS_HELP id=\(observation.interactionID.uuidString) interaction=\(observation.interaction.rawValue) phase=\(observation.phase.rawValue) sequence=\(observation.sequence) elapsed_ms=\(observation.elapsedMilliseconds) pointer_inside=\(observation.pointerInside) app_active=\(observation.appActive) has_key_window=\(observation.hasKeyWindow) escape_observed=\(observation.escapeObserved) os_version=\(ProcessInfo.processInfo.operatingSystemVersionString)"
       Task { await AppLogger.shared.log(line, category: "SettingsHelp") }
     #endif
-    PostHogSDK.shared.capture("settings.help_observed", properties: props)
+    postHogLane.capture("settings.help_observed", properties: props)
   }
 
   /// Shared projection for the SDK boundary and its schema test. The live caller supplies OS metadata.
@@ -1523,7 +1556,7 @@ public final class TelemetryService {
           name: "settings.search_finished", stringProps: strings, intProps: ints,
           doubleProps: doubles, boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture("settings.search_finished", properties: props)
+    postHogLane.capture("settings.search_finished", properties: props)
   }
 
   /// #3292: one nonblocking handoff for production and isolated tests. The returned task is
@@ -1565,7 +1598,7 @@ public final class TelemetryService {
     if let feedbackRefusalCapture {
       feedbackRefusalCapture(props)
     } else {
-      PostHogSDK.shared.capture("feedback.report_refused", properties: props)
+      postHogLane.capture("feedback.report_refused", properties: props)
     }
   }
 
@@ -1606,7 +1639,7 @@ public final class TelemetryService {
           name: "feedback.help_check_terminal", stringProps: strings, intProps: ints,
           doubleProps: ["$value": terminal.checkSeconds], boolProps: bools))
     #endif
-    PostHogSDK.shared.capture("feedback.help_check_terminal", properties: props)
+    postHogLane.capture("feedback.help_check_terminal", properties: props)
   }
 
   private static let osVersionString: String = {
@@ -1665,7 +1698,7 @@ public final class TelemetryService {
           intProps: intProps,
           doubleProps: doubleProps))
     #endif
-    PostHogSDK.shared.capture("limb.failure_observed", properties: props)
+    postHogLane.capture("limb.failure_observed", properties: props)
   }
 
   /// #2093: a cloud pre-warm request is leaving, on the user's own API key.
@@ -1711,7 +1744,7 @@ public final class TelemetryService {
           name: "llm.prewarm_started",
           stringProps: ["provider": provider, "model": model]))
     #endif
-    PostHogSDK.shared.capture("llm.prewarm_started", properties: props)
+    postHogLane.capture("llm.prewarm_started", properties: props)
   }
 
   /// #2641: one transient-failure retry of a polish call finished.
@@ -1743,7 +1776,7 @@ public final class TelemetryService {
           intProps: ["attempt": attempt, "delay_ms": delayMs],
           boolProps: ["succeeded": succeeded]))
     #endif
-    PostHogSDK.shared.capture("llm.retry_completed", properties: props)
+    postHogLane.capture("llm.retry_completed", properties: props)
   }
 
   /// #1408: the microphone died (or the duration cap fired) while a recording was
@@ -1792,7 +1825,7 @@ public final class TelemetryService {
           stringProps: stringProps,
           intProps: intProps))
     #endif
-    PostHogSDK.shared.capture("audio.capture_interrupted", properties: props)
+    postHogLane.capture("audio.capture_interrupted", properties: props)
   }
 
   /// #1480: the Bluetooth cold-start education card. `action` is one of the
@@ -1811,7 +1844,7 @@ public final class TelemetryService {
       if let reason { stringProps["reason"] = reason }
       testEventHook?(CapturedTelemetryEvent(name: event, stringProps: stringProps))
     #endif
-    PostHogSDK.shared.capture(event, properties: props)
+    postHogLane.capture(event, properties: props)
   }
 
   /// #1578: one event per uninterrupted zero run whose frozen-device
@@ -1840,7 +1873,7 @@ public final class TelemetryService {
             "failure_shape": failureShape,
           ]))
     #endif
-    PostHogSDK.shared.capture(event, properties: props)
+    postHogLane.capture(event, properties: props)
   }
 
   /// #1845: one event per take that terminated at the VAD no-speech gate having
@@ -1950,7 +1983,7 @@ public final class TelemetryService {
           level: .info, category: "Telemetry")
       }
     #endif
-    PostHogSDK.shared.capture(event, properties: props)
+    postHogLane.capture(event, properties: props)
   }
 
   // MARK: - #1884 outcome distribution
@@ -1991,7 +2024,7 @@ public final class TelemetryService {
           level: .info, category: "Telemetry")
       }
     #endif
-    PostHogSDK.shared.capture(event, properties: props)
+    postHogLane.capture(event, properties: props)
   }
 
   /// A dictation ENDED, and this is what happened to it.
@@ -2057,7 +2090,9 @@ public final class TelemetryService {
     vadRawSampleCount: Int? = nil,
     vadFilteredSampleCount: Int? = nil,
     vadRetainedRatio: Double? = nil,
-    vadConditioningReason: String? = nil
+    vadConditioningReason: String? = nil,
+    /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
+    polishIntent: String? = nil
   ) {
     let event = "dictation.terminal"
     var props: [String: Any] = [
@@ -2085,6 +2120,7 @@ public final class TelemetryService {
     if let vadFilteredSampleCount { props["vad_filtered_sample_count"] = vadFilteredSampleCount }
     if let vadRetainedRatio { props["vad_retained_ratio"] = vadRetainedRatio }
     if let vadConditioningReason { props["vad_conditioning_reason"] = vadConditioningReason }
+    if let polishIntent { props["polish_intent"] = polishIntent }
     props.addModelAttribution(model)
     // #2958: the record-start summary (#1780's three boundaries) rides on the terminal
     // row. Consumed exactly once; a take with no open entry (pre-acceptance failure,
@@ -2106,7 +2142,7 @@ public final class TelemetryService {
         "vad_stage_reached", "vad_backend", "vad_input_route", "polish_language_hint",
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",
-        "silent_mic_notice",
+        "silent_mic_notice", "polish_intent",
       ] {
         if let value = props[key] as? String { stringProps[key] = value }
       }
@@ -2171,7 +2207,7 @@ public final class TelemetryService {
       }
     #endif
     recordInDiagnosticsDiary(.terminal, props)
-    PostHogSDK.shared.capture(event, properties: props)
+    postHogLane.capture(event, properties: props)
   }
 
   /// Heartpath 5b (#1520): a completed take came back zero-signal, so the fenced
@@ -2230,7 +2266,7 @@ public final class TelemetryService {
           level: .info, category: "Audio")
       }
     #endif
-    PostHogSDK.shared.capture(event, properties: props)
+    postHogLane.capture(event, properties: props)
   }
 
   /// Heartpath 5b (#1520): a pending dead-mic watch resolved — a LATER take
@@ -2275,7 +2311,7 @@ public final class TelemetryService {
           level: .info, category: "Audio")
       }
     #endif
-    PostHogSDK.shared.capture(event, properties: props)
+    postHogLane.capture(event, properties: props)
   }
 
   public func dictationCompleted(
@@ -2299,6 +2335,7 @@ public final class TelemetryService {
     englishSpelling: String? = nil, spellingSwaps: Int? = nil,
     recordingSeconds: Double? = nil, stopReason: String? = nil,
     historySaveStatus: String? = nil, historySaveErrorClass: String? = nil,
+    historyCommitQueueMs: Int? = nil, historyCommitMs: Int? = nil,
     selectedTransport: String? = nil, effectiveTransport: String? = nil,
     routeReason: String? = nil, routeFallbackReason: String? = nil,
     inputSelectionMode: String? = nil, outputTransport: String? = nil,
@@ -2325,7 +2362,9 @@ public final class TelemetryService {
     pasteLatencyMs: Int? = nil,
     pasteInsertion: PasteInsertionTelemetry = .init(),
     /// #1846: which dictation this event belongs to. Omit-when-nil.
-    takeID: String? = nil
+    takeID: String? = nil,
+    /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
+    polishIntent: String? = nil
   ) {
     var props: [String: Any] = [
       "result": result,
@@ -2416,6 +2455,11 @@ public final class TelemetryService {
     // The top-line success metric is "completed AND history_save_status != failed".
     if let hss = historySaveStatus { props["history_save_status"] = hss }
     if let hec = historySaveErrorClass { props["history_save_error_class"] = hec }
+    // #4930 phase 2: how long this take's History commit queued behind earlier History work and
+    // then ran (Int ms, monotonic clock). Present when the commit command ran and was measured,
+    // saved or failed; absent when no command ran (DEBUG fault, admission refusal).
+    if let queued = historyCommitQueueMs { props["history_commit_queue_ms"] = queued }
+    if let commit = historyCommitMs { props["history_commit_ms"] = commit }
     // #1376: effective-device telemetry — which mic was selected vs actually
     // used, plus route reason + selection mode + output transport. Metadata only
     // (low-cardinality transport/reason strings, `telemetry-privacy-boundary`).
@@ -2428,6 +2472,7 @@ public final class TelemetryService {
     if let ot = outputTransport { props["output_transport"] = ot }
     if let rrs = routeResolutionSource { props["route_resolution_source"] = rrs }
     if let takeID { props["take_id"] = takeID }
+    if let polishIntent { props["polish_intent"] = polishIntent }
     // #1714: WHY the microphone was chosen. One word from
     // `route_resolution_source` above and a different question entirely.
     // Set BEFORE the hook below, which now DERIVES from `props` — a line added
@@ -2471,7 +2516,7 @@ public final class TelemetryService {
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
     recordInDiagnosticsDiary(.completed, props)
-    PostHogSDK.shared.capture("dictation.completed", properties: props)
+    postHogLane.capture("dictation.completed", properties: props)
   }
 
   public func dictationCanceled(stage: String, reason: String, durationSeconds: Double?) {
@@ -2480,7 +2525,7 @@ public final class TelemetryService {
       props["duration_seconds"] = d  // #2980: Double
       props["$value"] = d
     }
-    PostHogSDK.shared.capture("dictation.canceled", properties: props)
+    postHogLane.capture("dictation.canceled", properties: props)
   }
 
   /// #1060: the approaching-cap warning was shown to the user (~1 min before the
@@ -2506,7 +2551,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           doubleProps: props.compactMapValues { $0 as? Double }))
     #endif
-    PostHogSDK.shared.capture("recording.cap_warning_shown", properties: props)
+    postHogLane.capture("recording.cap_warning_shown", properties: props)
   }
 
   // MARK: - Pipeline Steps
@@ -2547,7 +2592,7 @@ public final class TelemetryService {
     if let totalAttemptDurationMs {
       properties["total_attempt_duration_ms"] = totalAttemptDurationMs
     }
-    PostHogSDK.shared.capture("wedge_detected", properties: properties)
+    postHogLane.capture("wedge_detected", properties: properties)
   }
 
   /// #636: contacts import completed. Privacy-safe by construction — emits the
@@ -2561,7 +2606,7 @@ public final class TelemetryService {
   /// the seconds sweep; the seconds convention binds duration-bearing emitters
   /// only. Do not "fix" this to a time.
   public func contactsImported(count: Int, trigger: String) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "contacts_imported",
       properties: ["count": count, "$value": count, "trigger": trigger])
   }
@@ -2591,7 +2636,7 @@ public final class TelemetryService {
           doubleProps: [:],
           boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture("custom_words_imported", properties: props)
+    postHogLane.capture("custom_words_imported", properties: props)
   }
 
   /// Issue #445 launch-time telemetry, now emitted by the shared
@@ -2603,7 +2648,7 @@ public final class TelemetryService {
   public func launchModelPreloadCompleted(
     backend: String, result: String, durationMs: Int
   ) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "launch.model_preload_completed",
       properties: [
         "backend": backend,
@@ -2637,7 +2682,7 @@ public final class TelemetryService {
           boolProps: ["warmup_in_flight": warmupInFlight]
         ).withModelProperties(properties))
     #endif
-    PostHogSDK.shared.capture("coldstart.warmup_started", properties: properties)
+    postHogLane.capture("coldstart.warmup_started", properties: properties)
   }
 
   /// Cold-boot warm-up reached `.ready`. `durationMs` is `ready_at − warmup_started_at`.
@@ -2679,7 +2724,7 @@ public final class TelemetryService {
           intProps: properties.compactMapValues { $0 as? Int }
         ).withModelProperties(properties))
     #endif
-    PostHogSDK.shared.capture("coldstart.warmup_completed", properties: properties)
+    postHogLane.capture("coldstart.warmup_completed", properties: properties)
   }
 
   /// #1388: a warm-up ended because the user (or a cancelled surrounding task)
@@ -2688,7 +2733,7 @@ public final class TelemetryService {
   /// signal for how often users bail out of the install wait now that a
   /// Cancel control exists. Privacy: timing/state only.
   public func installCancelled(engine: String, reason: String, durationMs: Int) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "install_cancelled",
       properties: [
         "engine": engine,
@@ -2719,7 +2764,7 @@ public final class TelemetryService {
           stringProps: ["engine": engine, "reason": reason, "error": error]
         ).withModelProperties(properties))
     #endif
-    PostHogSDK.shared.capture("coldstart.warmup_failed", properties: properties)
+    postHogLane.capture("coldstart.warmup_failed", properties: properties)
   }
 
   /// A press landed on a not-yet-ready engine, so NO recording session was
@@ -2743,7 +2788,7 @@ public final class TelemetryService {
           boolProps: ["warmup_in_flight": warmupInFlight]
         ).withModelProperties(properties))
     #endif
-    PostHogSDK.shared.capture("coldstart.press_blocked", properties: properties)
+    postHogLane.capture("coldstart.press_blocked", properties: properties)
   }
 
   // MARK: - Crash-recovery (#1063 PR2)
@@ -2754,7 +2799,7 @@ public final class TelemetryService {
   /// At least one recoverable orphan was found on launch, so recovery ran behind
   /// the blocking pill. `count` is how many leftover recordings will backfill.
   public func recoveryFound(count: Int) {
-    PostHogSDK.shared.capture("recovery.found", properties: ["count": count])
+    postHogLane.capture("recovery.found", properties: ["count": count])
   }
 
   /// One leftover recording finished its recovery attempt. `outcome` is one of
@@ -2810,7 +2855,7 @@ public final class TelemetryService {
       properties["spool_seconds_bucket"] = Self.recoverySecondsBucket(spoolSeconds)
     }
     if let polishFellBack { properties["polish_fell_back"] = polishFellBack }
-    PostHogSDK.shared.capture("recovery.completed", properties: properties)
+    postHogLane.capture("recovery.completed", properties: properties)
   }
 
   /// A record-press landed while recovery held the engine, so NO session was
@@ -2830,7 +2875,7 @@ public final class TelemetryService {
   /// Privacy: shape only — a source label, a component label, and a boolean.
   /// Never the recovery id, a path, or an error string.
   public func recoveryCleanup(source: String, component: String, succeeded: Bool) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "recovery.cleanup",
       properties: [
         "source": source,
@@ -2853,7 +2898,7 @@ public final class TelemetryService {
   public func recoveryDeletionFailed(
     component: String, source: String, errorDomain: String, errorCode: Int
   ) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "recovery.deletion_failed",
       properties: [
         "component": component,
@@ -2875,7 +2920,7 @@ public final class TelemetryService {
   public func recoveryMarkerPersistenceFailed(
     source: String, errorDomain: String, errorCode: Int
   ) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "recovery.marker_persistence_failed",
       properties: [
         "source": source,
@@ -2885,7 +2930,7 @@ public final class TelemetryService {
   }
 
   public func recoveryPressBlocked(asrBackend: String) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "recovery.press_blocked", properties: ["asr_backend": asrBackend])
   }
 
@@ -2902,7 +2947,7 @@ public final class TelemetryService {
           name: "engine.abandoned_decode_hold_started", stringProps: [:],
           intProps: ["in_flight": inFlight]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "engine.abandoned_decode_hold_started", properties: ["in_flight": inFlight])
   }
 
@@ -2932,7 +2977,7 @@ public final class TelemetryService {
           intProps: ["chunks_scheduled": chunksScheduled, "stage_age_ms": stageAgeMs]
         ).withModelProperties(props))
     #endif
-    PostHogSDK.shared.capture("transcription.interrupted_at_quit", properties: props)
+    postHogLane.capture("transcription.interrupted_at_quit", properties: props)
   }
 
   /// #2787 — the abandoned decode returned and the engine was released.
@@ -2945,7 +2990,7 @@ public final class TelemetryService {
           name: "engine.abandoned_decode_hold_settled", stringProps: [:], intProps: [:],
           doubleProps: ["held_seconds": seconds]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "engine.abandoned_decode_hold_settled",
       properties: ["held_seconds": seconds, "$value": seconds])
   }
@@ -2957,7 +3002,7 @@ public final class TelemetryService {
   /// telemetry measure whether the bounded-wait fix actually shrank real wait
   /// times, not just whether presses get blocked at all.
   public func recoveryPressUnblocked(asrBackend: String, waitSeconds: Int) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "recovery.press_unblocked",
       properties: [
         "asr_backend": asrBackend,
@@ -2974,7 +3019,7 @@ public final class TelemetryService {
   /// `"parakeetUnload"` / `"pttPrewarm"` / `"benchmarkSuite"`), not five
   /// separate events.
   public func recoveryEngineActionDeferred(site: String) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "recovery.engine_action_deferred", properties: ["site": site])
   }
 
@@ -3082,7 +3127,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: boolProps))
     #endif
-    PostHogSDK.shared.capture("llm.polish_completed", properties: props)
+    postHogLane.capture("llm.polish_completed", properties: props)
   }
 
   /// AI polish produced no accepted output under an explicit skip contract
@@ -3110,7 +3155,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("llm.polish_skipped", properties: props)
+    postHogLane.capture("llm.polish_skipped", properties: props)
   }
 
   /// #1446: AI polish was ATTEMPTED and threw. Disjoint from
@@ -3147,7 +3192,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("llm.polish_failed", properties: props)
+    postHogLane.capture("llm.polish_failed", properties: props)
   }
 
   /// #1271: EG-1 native model download funnel + health transitions. Content-
@@ -3163,7 +3208,7 @@ public final class TelemetryService {
       testEventHook?(
         CapturedTelemetryEvent(name: event, stringProps: properties, boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture(event, properties: properties)
+    postHogLane.capture(event, properties: properties)
   }
 
   /// One rare row per accepted owned-process failure, independent of current provider selection.
@@ -3183,7 +3228,7 @@ public final class TelemetryService {
         name: "eg1.child_process_failed", stringProps: stringProperties,
         intProps: failure.integerProperties))
     #endif
-    PostHogSDK.shared.capture("eg1.child_process_failed", properties: properties)
+    postHogLane.capture("eg1.child_process_failed", properties: properties)
   }
 
   /// The string half of `eg1.child_process_failed`: the failure's own facts plus the two
@@ -3234,7 +3279,68 @@ public final class TelemetryService {
           intProps: properties.compactMapValues { $0 as? Int },
           boolProps: properties.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture(event, properties: properties)
+    postHogLane.capture(event, properties: properties)
+  }
+
+  /// #5140: one Live Preview language download ended. `surface` is `dictation` or `meeting`;
+  /// `language` is the Apple locale tag the user picked from Apple's own list (founder-approved,
+  /// Gate 1 2026-11-30); `outcome` is `PackInstallOutcome`'s closed set. Counts appear only on
+  /// exits that read them; a failed row adds the closed `error_domain` and an Int code, never the
+  /// error's message.
+  public func livePreviewPackInstall(
+    surface: String, language: String, outcome: String, keptCount: Int?, keptLimit: Int?,
+    error: (any Error)?
+  ) {
+    let event = "live_preview.pack_install"
+    // A download that was admitted may have put the language back on the Mac (Apple can land
+    // files and still throw), so a later absence may be a new loss: report it again. Admitted
+    // rows are exactly the ones with counts; a refusal at admission touched nothing on disk.
+    if keptCount != nil { livePreviewMissingBudget.rearm(tag: language) }
+    var properties: [String: Any] = ["surface": surface, "language": language, "outcome": outcome]
+    if let keptCount { properties["kept_count"] = keptCount }
+    if let keptLimit { properties["kept_limit"] = keptLimit }
+    if let error {
+      properties["error_domain"] = Self.livePreviewErrorDomain(error)
+      properties["error_code"] = (error as NSError).code
+    }
+    #if DEBUG
+      testEventHook?(
+        CapturedTelemetryEvent(
+          name: event, stringProps: properties.compactMapValues { $0 as? String },
+          intProps: properties.compactMapValues { $0 as? Int }))
+      testRawPropertiesHook?(event, properties)
+    #endif
+    postHogLane.capture(event, properties: properties)
+  }
+
+  /// #5140: one sheet read's complete list of kept languages absent from both Apple module lists.
+  /// A kept language not in it is on the Mac again, so its next absence is a new loss.
+  public func livePreviewPacksObservedMissing(_ tags: [String], keptCount: Int, keptLimit: Int) {
+    livePreviewMissingBudget.keepOnly(missing: Set(tags))
+    for tag in tags {
+      livePreviewPackMissing(language: tag, keptCount: keptCount, keptLimit: keptLimit)
+    }
+  }
+
+  /// #5140: a fresh dictation language sheet visit found a language the user keeps absent from
+  /// both Apple module lists (an empty Apple read can produce the same result).
+  /// At most once per absence per language per app run while usage capture runs: re-armed when a
+  /// sheet read sees it present or an admitted download of it ends (`LivePreviewMissingBudget`).
+  public func livePreviewPackMissing(language: String, keptCount: Int, keptLimit: Int) {
+    guard livePreviewMissingBudget.admit(
+      tag: language, captureAvailable: ObservabilityBootstrap.isUsageCaptureRunning
+    ) else { return }
+    let event = "live_preview.pack_missing"
+    let properties: [String: Any] = [
+      "language": language, "kept_count": keptCount, "kept_limit": keptLimit,
+    ]
+    #if DEBUG
+      testEventHook?(
+        CapturedTelemetryEvent(
+          name: event, stringProps: properties.compactMapValues { $0 as? String },
+          intProps: properties.compactMapValues { $0 as? Int }))
+    #endif
+    postHogLane.capture(event, properties: properties)
   }
 
   /// `preview` is our own error types: Swift's bridged case number, payload cases first, then the
@@ -3287,7 +3393,7 @@ public final class TelemetryService {
           doubleProps: properties.compactMapValues { $0 as? Double },
           boolProps: properties.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("parakeet_upgrade.activation", properties: properties)
+    postHogLane.capture("parakeet_upgrade.activation", properties: properties)
   }
 
   /// #1348 Phase 2: owned model-delivery funnel (`model_delivery.*`, D3
@@ -3300,7 +3406,7 @@ public final class TelemetryService {
       testEventHook?(
         CapturedTelemetryEvent(name: event, stringProps: properties, boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture(event, properties: properties)
+    postHogLane.capture(event, properties: properties)
   }
 
   /// #2060: `$value` carries the latency in SECONDS, matching every other
@@ -3358,7 +3464,7 @@ public final class TelemetryService {
           boolProps: props.compactMapValues { $0 as? Bool }
         ))
     #endif
-    PostHogSDK.shared.capture("paste.copies_observed", properties: props)
+    postHogLane.capture("paste.copies_observed", properties: props)
   }
 
   /// #2777. The terminal circuit breaker TRIPPED, reported from the trip site.
@@ -3395,7 +3501,7 @@ public final class TelemetryService {
           boolProps: props.compactMapValues { $0 as? Bool }
         ))
     #endif
-    PostHogSDK.shared.capture("terminal_breaker.tripped", properties: props)
+    postHogLane.capture("terminal_breaker.tripped", properties: props)
   }
 
   /// ASR facts folded onto `dictation.completed` (#2958 phase 2; they were the
@@ -3710,7 +3816,7 @@ public final class TelemetryService {
           boolProps: hookBools
         ))
     #endif
-    PostHogSDK.shared.capture("audio.input_resolution", properties: props)
+    postHogLane.capture("audio.input_resolution", properties: props)
   }
 
   /// The complete `audio.input_resolution` property list (#1714, #1851).
@@ -3800,7 +3906,7 @@ public final class TelemetryService {
     // #1714: WHY the microphone was chosen. Distinct from
     // `route_resolution_source`, which is how a TRANSPORT LABEL was derived.
     if let s = inputResolutionSource { props["input_resolution_source"] = s }
-    PostHogSDK.shared.capture("pipeline.failed", properties: props)
+    postHogLane.capture("pipeline.failed", properties: props)
   }
 
   // MARK: - Settings Snapshot
@@ -3851,7 +3957,7 @@ public final class TelemetryService {
           intProps: props.compactMapValues { $0 as? Int },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("settings.snapshot", properties: props)
+    postHogLane.capture("settings.snapshot", properties: props)
   }
 
   /// #2997: one row per Snippet Import ATTEMPT, at its terminal. Shape only: `source`,
@@ -3884,7 +3990,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("snippets.imported", properties: props)
+    postHogLane.capture("snippets.imported", properties: props)
   }
 
   /// Telemetry Bible Phase 4 (#1173): a single user-facing setting changed
@@ -3908,7 +4014,7 @@ public final class TelemetryService {
         CapturedTelemetryEvent(
           name: "settings.changed", stringProps: props.compactMapValues { $0 as? String }))
     #endif
-    PostHogSDK.shared.capture("settings.changed", properties: props)
+    postHogLane.capture("settings.changed", properties: props)
   }
 
   /// #1635: the Whisper setup row's "getting the model ready" copy genuinely entered the
@@ -3942,7 +4048,7 @@ public final class TelemetryService {
             "reason": reason,
           ]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "settings.model_preparing_impression",
       properties: [
         "engine": engine,
@@ -3964,7 +4070,7 @@ public final class TelemetryService {
             "result": result,
           ]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "api_key.changed",
       properties: [
         "provider": provider,
@@ -4009,7 +4115,7 @@ public final class TelemetryService {
     ]
     if let modelCount { properties["model_count"] = modelCount }
     if let discoveryOutcome { properties["discovery_outcome"] = discoveryOutcome }
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "api_key.validation_completed",
       properties: properties)
   }
@@ -4034,7 +4140,7 @@ public final class TelemetryService {
             "whisper_state": whisperState,
           ]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "settings.change_blocked",
       properties: [
         "setting": setting,
@@ -4064,7 +4170,7 @@ public final class TelemetryService {
           intProps: ["defer_ms": deferMs, "switch_ms": switchMs],
           boolProps: ["deferred": deferred]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "settings.change_applied",
       properties: [
         "setting": setting,
@@ -4086,7 +4192,7 @@ public final class TelemetryService {
           name: "engine.switch_superseded",
           stringProps: ["from": from, "to": to]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "engine.switch_superseded",
       properties: ["from": from, "to": to])
   }
@@ -4101,7 +4207,7 @@ public final class TelemetryService {
           name: "engine.switch_failed",
           stringProps: ["engine": engine, "reason": reason]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "engine.switch_failed",
       properties: ["engine": engine, "reason": reason])
   }
@@ -4117,7 +4223,7 @@ public final class TelemetryService {
           stringProps: ["engine": engine, "outcome": outcome],
           intProps: ["duration_ms": durationMs]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "engine.warm",
       properties: ["engine": engine, "duration_ms": durationMs, "outcome": outcome])
   }
@@ -4144,7 +4250,7 @@ public final class TelemetryService {
       props["gate_\(key)_status"] = result.status.rawValue
       if let ms = result.durationMs { props["gate_\(key)_ms"] = ms }
     }
-    PostHogSDK.shared.capture("ai_diagnostics.run_completed", properties: props)
+    postHogLane.capture("ai_diagnostics.run_completed", properties: props)
   }
 
   // MARK: - Multilingual v1 (language detection lifecycle)
@@ -4179,7 +4285,7 @@ public final class TelemetryService {
     if let pref = sessionPreferredLang {
       props["session_preferred_lang"] = pref
     }
-    PostHogSDK.shared.capture("language.detected", properties: props)
+    postHogLane.capture("language.detected", properties: props)
   }
 
   /// Emitted when the user confirms a choice in the Dictation language sheet.
@@ -4191,7 +4297,7 @@ public final class TelemetryService {
   /// `fromLang` is the prior mode ("auto" if unlocked, else prior ISO code).
   /// `reason` is one of: "first_time", "after_bad_detect", "preference".
   public func trackManualLockUsed(fromLang: String, toLang: String, reason: String) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "language.manual_lock_used",
       properties: [
         "from_lang": fromLang,
@@ -4203,7 +4309,7 @@ public final class TelemetryService {
   /// Emitted when two different languages are accepted in the same session within 5 minutes.
   /// Fired from the detector's flip-flop path (piggybacks on the passive-chip trigger).
   public func trackLanguageFlip(fromLang: String, toLang: String, confidenceBoth: Double) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "language.flip",
       properties: [
         "from_lang": fromLang,
@@ -4242,7 +4348,7 @@ public final class TelemetryService {
       "reason": reason,
     ]
     if let l = top1Lang { props["top1_lang"] = l }
-    PostHogSDK.shared.capture("language.lid_abstained", properties: props)
+    postHogLane.capture("language.lid_abstained", properties: props)
   }
 
   /// Emitted per transcription: surfaces real-time factor per language+model for
@@ -4270,7 +4376,7 @@ public final class TelemetryService {
       "$value": msPerAudioSecond,
     ]
     if let l = lang { props["lang"] = l }
-    PostHogSDK.shared.capture("language.transcription_latency", properties: props)
+    postHogLane.capture("language.transcription_latency", properties: props)
   }
 
   // MARK: - Multilingual helpers
@@ -4364,7 +4470,7 @@ public final class TelemetryService {
         ).withModelProperties(props))
     #endif
 
-    PostHogSDK.shared.capture("file_import_completed", properties: props)
+    postHogLane.capture("file_import_completed", properties: props)
   }
 
   // MARK: - EnviousMeet (#3972 R11)
@@ -4382,7 +4488,7 @@ public final class TelemetryService {
           doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
-    PostHogSDK.shared.capture("meeting.ended", properties: props)
+    postHogLane.capture("meeting.ended", properties: props)
     // #4355 PR B: the same echo-cleanup facts as a content-free Sentry breadcrumb, so an error
     // later in the session shows how the last meeting's echo cleanup went. Counts and closed
     // values only (`meetingEchoBreadcrumbData`); nothing when the attempt has no echo summary.
@@ -4423,7 +4529,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String }, intProps: [:], doubleProps: [:],
           boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture("speaker_labels.load_check", properties: props)
+    postHogLane.capture("speaker_labels.load_check", properties: props)
   }
 
   /// #4355 PR B: the `aec_*` keys of the `meeting.ended` payload, for the Sentry breadcrumb; nil
@@ -4486,6 +4592,9 @@ public final class TelemetryService {
     if let reads = event.speakerReadHealth {
       props["speaker_reads_unusable_share_bucket"] = meetingShareBucket(reads.unusableShare)
       props["speaker_reads_unusable_reason"] = reads.unusableReason.rawValue
+      if let failure = reads.firstZoomReadFailure?.token {
+        props["speaker_reads_first_zoom_failure"] = failure
+      }
       if let tolerated = reads.toleratedFailures {
         props["speaker_reads_tolerated_bucket"] = speakerToleratedBucket(tolerated)
       }
@@ -4587,7 +4696,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           intProps: [:], doubleProps: [:], boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture("meeting.summary_finished", properties: props)
+    postHogLane.capture("meeting.summary_finished", properties: props)
   }
 
   static func meetingSummaryFinishedProperties(_ event: MeetingSummaryFinishedTelemetry)
@@ -4608,7 +4717,7 @@ public final class TelemetryService {
           intProps: [:], doubleProps: props.compactMapValues { $0 as? Double },
           boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture("meeting.setup", properties: props)
+    postHogLane.capture("meeting.setup", properties: props)
   }
 
   /// #4012 c1 C3: one `meeting.call_prompt` row per answered or timed-out call prompt, and per
@@ -4622,7 +4731,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           intProps: [:], doubleProps: [:], boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture("meeting.call_prompt", properties: props)
+    postHogLane.capture("meeting.call_prompt", properties: props)
   }
 
   /// #4121: one `meeting.call_sound_capture` row per call-sound rebuild or stop (at most 24 per
@@ -4643,7 +4752,7 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           intProps: props.compactMapValues { $0 as? Int }, doubleProps: [:], boolProps: [:]))
     #endif
-    PostHogSDK.shared.capture("meeting.call_sound_capture", properties: props)
+    postHogLane.capture("meeting.call_sound_capture", properties: props)
   }
 
   /// The `meeting.call_sound_capture` payload: `outcome` and `reason` (`none` when there is
@@ -4728,7 +4837,7 @@ public final class TelemetryService {
     if let speakerBucket = Self.fileImportSpeakerBucket(outcome) {
       props["speaker_bucket"] = speakerBucket
     }
-    PostHogSDK.shared.capture("file_import_speakers", properties: props)
+    postHogLane.capture("file_import_speakers", properties: props)
   }
 
   static func fileImportSpeakerOutcome(_ analysis: SpeakerAnalysis) -> String {
@@ -4811,7 +4920,7 @@ public final class TelemetryService {
       props["fallback_turn_count"] = fallbackTurnCount
       props["aligned_turn_count"] = max(0, turnCount - fallbackTurnCount)
     }
-    PostHogSDK.shared.capture("file_import_turns", properties: props)
+    postHogLane.capture("file_import_turns", properties: props)
   }
 
   static func fileImportTurnCountBucket(_ count: Int) -> String {
@@ -4842,7 +4951,7 @@ public final class TelemetryService {
   }
 
   public func trackFileImportRename(outcome: FileImportRenameOutcome) {
-    PostHogSDK.shared.capture("file_import_turns_rename", properties: ["outcome": outcome.rawValue])
+    postHogLane.capture("file_import_turns_rename", properties: ["outcome": outcome.rawValue])
   }
 
   /// `recovered` reads the row's STORED outcome after the retry's own write (per the §3
@@ -4857,7 +4966,7 @@ public final class TelemetryService {
   }
 
   public func trackFileImportSpeakerRetry(outcome: FileImportSpeakerRetryOutcome) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "file_import_turns_retry", properties: ["outcome": outcome.rawValue])
   }
 
@@ -4870,7 +4979,7 @@ public final class TelemetryService {
   }
 
   public func trackFileImportTurnsDisplayed(screen: FileImportTurnsScreen) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "file_import_turns_displayed", properties: ["screen": screen.rawValue])
   }
 
@@ -4882,7 +4991,7 @@ public final class TelemetryService {
     dismissedPreviously: Bool,
     secondsSinceAvailable: Int
   ) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.banner_shown",
       properties: [
         "version": version,
@@ -4894,7 +5003,7 @@ public final class TelemetryService {
   }
 
   public func updateBannerClicked(version: String, isCritical: Bool, secondsVisible: Int) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.banner_clicked",
       properties: [
         "version": version,
@@ -4922,7 +5031,7 @@ public final class TelemetryService {
           name: "update.relocation_offered",
           stringProps: ["reason": reason, "destination_scope": destinationScope]))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.relocation_offered",
       properties: ["reason": reason, "destination_scope": destinationScope])
   }
@@ -4937,7 +5046,7 @@ public final class TelemetryService {
       testEventHook?(
         CapturedTelemetryEvent(name: "update.relocation_accepted", stringProps: props))
     #endif
-    PostHogSDK.shared.capture("update.relocation_accepted", properties: props)
+    postHogLane.capture("update.relocation_accepted", properties: props)
   }
 
   public func updateRelocationDeclined(reason: String) {
@@ -4946,7 +5055,7 @@ public final class TelemetryService {
         CapturedTelemetryEvent(
           name: "update.relocation_declined", stringProps: ["reason": reason]))
     #endif
-    PostHogSDK.shared.capture("update.relocation_declined", properties: ["reason": reason])
+    postHogLane.capture("update.relocation_declined", properties: ["reason": reason])
   }
 
   public func updateRelocationFailed(
@@ -4959,7 +5068,7 @@ public final class TelemetryService {
     #if DEBUG
       testEventHook?(CapturedTelemetryEvent(name: "update.relocation_failed", stringProps: props))
     #endif
-    PostHogSDK.shared.capture("update.relocation_failed", properties: props)
+    postHogLane.capture("update.relocation_failed", properties: props)
   }
 
   /// A usable destination copy was OBSERVED. Legitimate emission routes include
@@ -4977,7 +5086,7 @@ public final class TelemetryService {
       testEventHook?(
         CapturedTelemetryEvent(name: "update.relocation_completed", stringProps: props))
     #endif
-    PostHogSDK.shared.capture("update.relocation_completed", properties: props)
+    postHogLane.capture("update.relocation_completed", properties: props)
   }
 
   public func updateRelocationRelaunched(
@@ -4996,7 +5105,7 @@ public final class TelemetryService {
     #endif
     var props: [String: Any] = stringProps
     props["relaunch_confirmed"] = relaunchConfirmed
-    PostHogSDK.shared.capture("update.relocation_relaunched", properties: props)
+    postHogLane.capture("update.relocation_relaunched", properties: props)
   }
 
   /// Issue #958: a proactive launch/foreground trigger evaluated, whether it
@@ -5014,7 +5123,7 @@ public final class TelemetryService {
           boolProps: ["fired": fired]
         ))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.proactive_check_triggered",
       properties: [
         "trigger": trigger,
@@ -5033,7 +5142,7 @@ public final class TelemetryService {
           boolProps: ["is_critical": isCritical]
         ))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.sparkle_default_shown",
       properties: [
         "version": version,
@@ -5052,7 +5161,7 @@ public final class TelemetryService {
           boolProps: ["is_critical": isCritical]
         ))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.install_started",
       properties: [
         "version": version,
@@ -5162,7 +5271,7 @@ public final class TelemetryService {
     ]
     if let errorCode { props["error_code"] = errorCode }
     if let noUpdateReason { props["no_update_reason"] = noUpdateReason }
-    PostHogSDK.shared.capture("update.sparkle_cycle_finished", properties: props)
+    postHogLane.capture("update.sparkle_cycle_finished", properties: props)
   }
 
   // MARK: - Update stage split (#1178 Phase 9, B2)
@@ -5190,7 +5299,7 @@ public final class TelemetryService {
         CapturedTelemetryEvent(
           name: name, stringProps: ["version": version], boolProps: ["is_critical": isCritical]))
     #endif
-    PostHogSDK.shared.capture(name, properties: ["version": version, "is_critical": isCritical])
+    postHogLane.capture(name, properties: ["version": version, "is_critical": isCritical])
   }
 
   public func updateInstallCompleted(version: String, isCritical: Bool, source: String) {
@@ -5202,7 +5311,7 @@ public final class TelemetryService {
           boolProps: ["is_critical": isCritical]
         ))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.install_completed",
       properties: [
         "version": version,
@@ -5246,7 +5355,7 @@ public final class TelemetryService {
       "current_app_version": currentAppVersion,
     ]
     if let noUpdateReason { props["no_update_reason"] = noUpdateReason }
-    PostHogSDK.shared.capture("update.install_failed", properties: props)
+    postHogLane.capture("update.install_failed", properties: props)
   }
 
   /// Issue #1447: fires for every reportable (non-benign) Sparkle cycle
@@ -5277,7 +5386,7 @@ public final class TelemetryService {
           boolProps: ["is_critical": isCritical]
         ))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.cycle_failed",
       properties: [
         "version": version,
@@ -5300,7 +5409,7 @@ public final class TelemetryService {
           boolProps: ["is_critical": isCritical]
         ))
     #endif
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "update.install_cancelled",
       properties: [
         "version": version,
@@ -5387,20 +5496,21 @@ public final class TelemetryService {
   /// in unit tests / before launch wiring (harmless no-op).
   public var onBeforeFlush: (@MainActor () -> Void)?
 
-  /// Best-effort, non-blocking flush. Used before a Sparkle relaunch and on
-  /// normal termination. Emits `telemetry.flush_requested` (carrying `reason`,
-  /// `active_recording`, `app_phase`) first; PostHog `capture` writes the event
-  /// to its disk-backed queue synchronously (so it is durable and included in
-  /// the flush regardless of whether the scheduled delivery completes before a
-  /// relaunch/quit). PostHog `flush()` only schedules async delivery and returns
-  /// immediately — it never blocks the caller, and it exposes no delivery result
+  /// Best-effort, non-blocking flush. Used before a Sparkle relaunch, before the
+  /// relocation handoff and on normal termination. Queues `telemetry.flush_requested`
+  /// (carrying `reason`, `active_recording`, `app_phase`) and then PostHog `flush()`
+  /// on the PostHog lane behind every earlier capture (#4930); it never waits for
+  /// the disk write. Only committed termination waits, through `drainForTermination`,
+  /// for a bounded time. PostHog `flush()` only schedules async
+  /// delivery — it exposes no delivery result
   /// (G3 is not observable app-side, and nothing app-side watches delivery
   /// health: the worker that carried that heartbeat was retired with #1838,
   /// and a dead app surfaces through Sentry rather than through telemetry
   /// volume).
   public func flushTelemetry(reason: FlushReason) {
     // #1173: drain any pending debounced settings delta first, so a change made
-    // just before quit/relaunch is captured (sync-to-disk) within this flush.
+    // just before quit/relaunch is captured within this flush (queued on the PostHog lane ahead
+    // of the marker, #4930).
     onBeforeFlush?()
 
     let context: FlushContext
@@ -5441,8 +5551,26 @@ public final class TelemetryService {
           stringProps: stringProps, intProps: intProps,
           boolProps: ["active_recording": context.activeRecording]))
     #endif
-    PostHogSDK.shared.capture("telemetry.flush_requested", properties: properties)
-    PostHogSDK.shared.flush()
+    postHogLane.capture("telemetry.flush_requested", properties: properties)
+    postHogLane.flush()
+  }
+
+  /// #4930: waits, at most `timeout`, until every PostHog call queued before it (earlier
+  /// capture attempts, the quit marker, the flush request) has run on the lane. That confirms
+  /// the SDK calls finished, not that every event was stored: the SDK can still filter or evict
+  /// an event or fail its disk write, as before. Only committed termination calls this
+  /// (`applicationWillTerminate`, which cannot be refused); every other flush stays non-blocking.
+  /// The SDK work runs on the lane, never on the waiting thread. On timeout it returns `false`
+  /// and quit continues; calls still queued may be lost. Two seconds matches the quit-time model
+  /// release limit (`TranscribeCppProcessExit.timeout`), which runs next in the same quit.
+  @discardableResult
+  package func drainForTermination(timeout: Duration = .seconds(2)) -> Bool {
+    let done = DispatchSemaphore(value: 0)
+    postHogLane.async { done.signal() }
+    // Clamped so an oversized package caller value cannot overflow the conversion.
+    let parts = min(max(timeout, .zero), .seconds(60)).components
+    let nanoseconds = Int(parts.seconds) * 1_000_000_000 + Int(parts.attoseconds / 1_000_000_000)
+    return done.wait(timeout: .now() + .nanoseconds(nanoseconds)) == .success
   }
 
   // MARK: - Custom Words v2 (Phase 8a — distributed event backfill, bible §14.1)
@@ -5485,7 +5613,7 @@ public final class TelemetryService {
     hadBuiltinTerm: Bool,
     latencyBucket: String
   ) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "custom_words.replacement_applied",
       properties: [
         "replacement_count": replacementCount,
@@ -5507,7 +5635,7 @@ public final class TelemetryService {
     elapsedMs: Double,
     inputChars: Int
   ) {
-    PostHogSDK.shared.capture(
+    postHogLane.capture(
       "custom_words.timeout_fired",
       properties: [
         "vocab_size": vocabSize,
@@ -5662,7 +5790,7 @@ public final class TelemetryService {
           boolProps: props.compactMapValues { $0 as? Bool }))
       testRawPropertiesHook?(name, props)
     #endif
-    PostHogSDK.shared.capture(name, properties: props)
+    postHogLane.capture(name, properties: props)
   }
 
   /// A paste the watcher did not observe, and why (every §3.2 reason counts).
@@ -6218,5 +6346,29 @@ package enum CoreAudioReadTelemetry {
     case notStarted = "not_started"
     case listenerRemoval = "listener_removal"
     case stop, uninitialize, dispose, cleanup, unknown
+  }
+
+  /// #4934: `open_outcome` on a `microphone_start` `recovered` row.
+  package enum OpenOutcome: String, Sendable, CaseIterable {
+    case opened, failed
+  }
+
+  /// #4934: `open_step` on a `microphone_start` `recovered` row (closed vocabulary, zero UIDs).
+  package enum OpenStep: String, Sendable, CaseIterable {
+    case findComponent = "find_component"
+    case instanceNew = "instance_new"
+    case enableInput = "enable_input"
+    case disableOutput = "disable_output"
+    case setDevice = "set_device"
+    case queryNativeFormat = "query_native_format"
+    case nativeFormat = "native_format"
+    case converter
+    case streamFormat = "stream_format"
+    case setCallback = "set_callback"
+    case initialize
+    case start
+    case noMicrophoneFound = "no_microphone_found"
+    case ioStoppedAbnormally = "io_stopped_abnormally"
+    case other
   }
 }

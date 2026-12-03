@@ -22,7 +22,8 @@ struct CustomWordsCSVTests {
   func roundTrip() throws {
     let words = [
       CustomWord(
-        canonical: "Kubernetes", aliases: ["k8s", "a;b", #"C:\path"#, "a;\u{0301}b", "\"\u{0301}x"],
+        canonical: "Kubernetes",
+        aliases: ["k8s", "a;b", #"C:\path"#, "a;\u{0301}b", "\"\u{0301}x"],
         category: .brand,
         priority: 3, forceReplace: true, caseSensitive: true,
         minSimilarityOverride: CustomWordStrictness.loose),
@@ -31,7 +32,8 @@ struct CustomWordsCSVTests {
       CustomWord(canonical: "=k8s", aliases: ["@handle"]),
       CustomWord(canonical: "東京", category: .domain),
       CustomWord(canonical: "Claude", aliases: ["clod", "Cloud"], learnedAliases: ["clod"]),
-      CustomWord(canonical: "Tuist", aliases: ["twist", "Twist"], learnedAt: Date(timeIntervalSince1970: 1)),
+      CustomWord(
+        canonical: "Tuist", aliases: ["twist", "Twist"], learnedAt: Date(timeIntervalSince1970: 1)),
     ]
     let data = CustomWordsCSV.encoded(words: words)
     let text = try #require(String(data: data, encoding: .utf8))
@@ -51,10 +53,12 @@ struct CustomWordsCSVTests {
       let strictness: CustomWordsImportField<Double?> =
         word.minSimilarityOverride == nil ? .unspecified : .supplied(word.minSimilarityOverride)
       #expect(candidate.minSimilarityOverride == strictness)
-      let selfLearning = word.aliases.filter { WordCorrector.isCheckerOnly(alias: $0, of: word) }
+      let selfLearning = word.aliases.filter { word.isCheckerOnly(alias: $0) }
       #expect(
         candidate.learnedAliases == (selfLearning.isEmpty ? .unspecified : .supplied(selfLearning)))
-      #expect((candidate.learnedAt != .unspecified) == (word.learnedAt != nil), "word-level Self-Learning")
+      #expect(
+        (candidate.learnedAt != .unspecified) == (word.learnedAt != nil), "word-level Self-Learning"
+      )
     }
   }
 
@@ -68,6 +72,11 @@ struct CustomWordsCSVTests {
     #expect(try parse("word,notes\nAcme; Labs,Company\n").map(\.canonical) == ["Acme; Labs"])
     #expect(try parse("Word;\nAcme;\n").map(\.canonical) == ["Acme"], "a padded heading")
     #expect(try parse("sep=,\nword\nClaude\n").map(\.canonical) == ["Claude"], "Excel's sep= line")
+    // Windows line ends: Swift reads "\r\n" as one Character, so the sep= line must still end.
+    #expect(try parse("sep=,\r\nword\r\nClaude\r\n").map(\.canonical) == ["Claude"], "sep=, CRLF")
+    #expect(
+      try parse("sep=;\r\nword;notes\r\nAcme, Labs;Company\r\n").map(\.canonical) == ["Acme, Labs"],
+      "sep=; CRLF")
     // superwhisper: `word` is what was heard; a blank replacement is a plain word.
     let superwhisper = try parse("word,replacement\nすーぱーうぃすぱー,Superwhisper\n山田太郎,\n")
     #expect(superwhisper.map(\.canonical) == ["Superwhisper", "山田太郎"])
@@ -76,7 +85,8 @@ struct CustomWordsCSVTests {
     #expect(try parse("term,note\nEnvious Labs,my company\n").map(\.canonical) == ["Envious Labs"])
     #expect(try parse("note,term\nmy company,Envious Labs\n").map(\.canonical) == ["Envious Labs"])
     // A row that only looks like column names is data unless it repeats the header in place.
-    #expect(try parse("term,note\nWord,category\nTerm,Notes\n").map(\.canonical) == ["Word", "Term"])
+    #expect(
+      try parse("term,note\nWord,category\nTerm,Notes\n").map(\.canonical) == ["Word", "Term"])
     #expect(try parse("word,aliases,category\nword,aliases\n").map(\.canonical) == ["word"])
   }
 
@@ -101,10 +111,13 @@ struct CustomWordsCSVTests {
     #expect(row.learnedAliases == .supplied(["clod"]))
   }
 
-  @Test("two exports combined: rows of one word that disagree on self_learning_word keep each spelling's kind")
+  @Test(
+    "two exports combined: rows of one word that disagree on self_learning_word keep each spelling's kind"
+  )
   func combinedExportsKeepSpellingKinds() throws {
     let rows = try parse(
-      "word,aliases,self_learning,self_learning_word\nTuist,to east,,false\nTuist,twist,twist,true\n")
+      "word,aliases,self_learning,self_learning_word\nTuist,to east,,false\nTuist,twist,twist,true\n"
+    )
     let merged = try #require(try CustomWordsImportCompareEngine.coalesceDuplicates(rows).first)
     #expect(merged.learnedAt == .unspecified && merged.learnedAliases == .supplied(["twist"]))
     #expect(aliases(merged) == ["to east", "twist"])
@@ -133,11 +146,17 @@ struct CustomWordsCSVTests {
       ("word\nA,extra\n", .csvTooManyFields(line: 2)),
       ("a,b,c\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
       ("clawed,Claude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
-      ("canonical,alias\nClaude,clawed\n", .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")),
+      (
+        "canonical,alias\nClaude,clawed\n",
+        .csvHeaderlessTooManyColumns(line: 1, header: "word,replacement")
+      ),
       ("clawed;Claude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word;replacement")),
       ("Claude\nclawed;Cloud\n", .csvHeaderlessTooManyColumns(line: 2, header: "word;replacement")),
       ("Acme;\nClaude\n", .csvHeaderlessTooManyColumns(line: 1, header: "word;replacement")),
-      ("word\nclawed;Claude,\n", .csvSemicolonsUnderOneColumnHeader(line: 2, header: "word;replacement")),
+      (
+        "word\nclawed;Claude,\n",
+        .csvSemicolonsUnderOneColumnHeader(line: 2, header: "word;replacement")
+      ),
       ("word,aliases\n \"Claude, Jr.\",x\n", .csvMalformed(line: 2)),
       ("word,aliases\nACME \"Labs, Inc.\"\n", .csvMalformed(line: 2)),
       ("word" + String(repeating: ",", count: 300) + "\n", .csvTooManyFields(line: 1)),
@@ -156,13 +175,16 @@ struct CustomWordsCSVTests {
     for _ in 0..<4 { values += values.flatMap { v in alphabet.map { v + String($0) } } }
     for value in Set(values)
     where !value.isEmpty && value == value.trimmingCharacters(in: .whitespaces) {
-      #expect((try? CustomWordsCSV.decodeList(CustomWordsCSV.encodeList([value, "b"]))) == [value, "b"])
+      #expect(
+        (try? CustomWordsCSV.decodeList(CustomWordsCSV.encodeList([value, "b"]))) == [value, "b"])
     }
   }
 
   @Test("a word and its misspelling on separate rows become one word, in either order")
   func replacementRowsMergeWithTheirWord() throws {
-    for text in ["word,replacement\nClaude,\nclawed,Claude\n", "word,replacement\nclawed,Claude\nClaude,\n"] {
+    for text in [
+      "word,replacement\nClaude,\nclawed,Claude\n", "word,replacement\nclawed,Claude\nClaude,\n",
+    ] {
       let merged = try CustomWordsImportCompareEngine.coalesceDuplicates(try parse(text))
       #expect(merged.map(\.canonical) == ["Claude"] && aliases(merged[0]) == ["clawed"])
     }

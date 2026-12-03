@@ -1,4 +1,8 @@
 import AppKit
+import Darwin
+import EnviousWisprCore
+import EnviousWisprPostProcessing
+import EnviousWisprStorage
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -9,6 +13,12 @@ import UniformTypeIdentifiers
 /// only the mechanics.
 @MainActor
 enum HistoryDelivery {
+  /// Runs synchronous CPU-heavy subtitle preparation or staging off `@MainActor` while inheriting
+  /// structured task cancellation from the caller (#5044).
+  @concurrent
+  nonisolated static func computeOffMain<T: Sendable>(_ work: @Sendable () -> T) async -> T {
+    work()
+  }
   /// Share: the text is read when the receiving app asks for it (`DeliverableText`), never at
   /// the press, so a picker left open never hands over words deleted or hidden meanwhile. A nil
   /// read refuses the delivery.
@@ -78,6 +88,818 @@ enum HistoryDelivery {
     panel.nameFieldStringValue = defaultName
     guard panel.runModal() == .OK else { return nil }
     return panel.url
+  }
+
+  /// Submenu row shared by History Transcript and EnviousMeet More menus (#5044).
+  static func subtitleMenuItem(
+    isEnabled: Bool, originalFallbackAvailable: Bool = false,
+    select: @escaping (SubtitleFormat) -> Void
+  )
+    -> HistoryMenuItem
+  {
+    var children: [HistoryMenuItem] = [
+      .init(
+        id: "export-subtitles-srt",
+        title: String(
+          localized: "SRT (.srt) · Video editors",
+          comment: "Subtitle export submenu option for SRT video editor format."),
+        isEnabled: isEnabled,
+        kind: .action { select(.srt) }),
+      .init(
+        id: "export-subtitles-vtt",
+        title: String(
+          localized: "WebVTT (.vtt) · Web players",
+          comment: "Subtitle export submenu option for WebVTT web video player format."),
+        isEnabled: isEnabled,
+        kind: .action { select(.vtt) }),
+    ]
+    if !isEnabled, originalFallbackAvailable {
+      children.append(.divider("export-subtitles-hint-divider"))
+      children.append(
+        .init(
+          id: "export-subtitles-original-hint",
+          title: SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage,
+          isEnabled: false,
+          kind: .action {}))
+    }
+    return .init(
+      id: "export-subtitles",
+      title: String(
+        localized: "Export subtitles",
+        comment: "More menu: opens subtitle format options (SRT and WebVTT)."),
+      systemImage: "captions.bubble",
+      isEnabled: isEnabled || originalFallbackAvailable,
+      kind: .submenu(children))
+  }
+
+  /// Concrete UTType check verifying macOS preserves `.srt` / `.vtt` rather than rewriting to `.txt`.
+  static func subtitleUTType(for format: SubtitleFormat) -> UTType? {
+    guard let utType = UTType(filenameExtension: format.fileExtension, conformingTo: .plainText),
+      utType.preferredFilenameExtension?.lowercased() == format.fileExtension
+    else { return nil }
+    return utType
+  }
+
+  struct SubtitlePanelChoice {
+    let url: URL
+    let includeSpeakerNames: Bool
+  }
+
+  private static func chooseSubtitleSaveURL(
+    defaultName: String?, fallbackTitle: String, format: SubtitleFormat,
+    hasMultipleSpeakers: Bool
+  ) -> SubtitlePanelChoice? {
+    guard let utType = subtitleUTType(for: format) else { return nil }
+    let panel = NSSavePanel()
+    panel.allowedContentTypes = [utType]
+    panel.allowsOtherFileTypes = false
+    panel.nameFieldStringValue = SubtitleExporter.defaultFileStem(
+      for: defaultName, fallback: fallbackTitle)
+
+    var speakerCheckbox: NSButton?
+    if hasMultipleSpeakers {
+      let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 34))
+      let checkbox = NSButton(
+        checkboxWithTitle: String(
+          localized: "Include speaker names",
+          comment: "Subtitle save panel checkbox: prefix subtitle cues with each speaker's name."),
+        target: nil, action: nil)
+      checkbox.state = .on
+      checkbox.translatesAutoresizingMaskIntoConstraints = false
+      container.addSubview(checkbox)
+      NSLayoutConstraint.activate([
+        checkbox.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+        checkbox.trailingAnchor.constraint(
+          lessThanOrEqualTo: container.trailingAnchor, constant: -12),
+        checkbox.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+      ])
+      panel.accessoryView = container
+      speakerCheckbox = checkbox
+    }
+
+    guard panel.runModal() == .OK, let url = panel.url else { return nil }
+    guard url.pathExtension.lowercased() == format.fileExtension else { return nil }
+    let includeSpeakerNames = speakerCheckbox.map { $0.state == .on } ?? false
+    return SubtitlePanelChoice(url: url, includeSpeakerNames: includeSpeakerNames)
+  }
+
+  struct VerifiedSubtitleCapabilities: Sendable, Equatable {
+    let versions: [HistoryCatalog.SourceVersion]
+    let timingProof: TranscriptTimingStore.FileProof
+    let timingReadFailed: Bool
+    let mode: SubtitleTextMode?
+    let visibleTurnIDs: Set<String>?
+    let capabilities: SubtitleCapabilities
+
+    init(
+      versions: [HistoryCatalog.SourceVersion], timingProof: TranscriptTimingStore.FileProof,
+      timingReadFailed: Bool = false, mode: SubtitleTextMode?, visibleTurnIDs: Set<String>?,
+      capabilities: SubtitleCapabilities
+    ) {
+      self.versions = versions
+      self.timingProof = timingProof
+      self.timingReadFailed = timingReadFailed
+      self.mode = mode
+      self.visibleTurnIDs = visibleTurnIDs
+      self.capabilities = capabilities
+    }
+  }
+
+  private struct StagedSubtitle: Sendable {
+    let directory: URL
+    let file: URL
+  }
+
+  enum PublishPrecheck: Equatable, Sendable {
+    case allow
+    case silentCancel
+    case retryMessage(String)
+  }
+
+  enum SubtitleSaveResult: @unchecked Sendable {
+    case saved(fileName: String)
+    case failedMessage(String)
+    case failedError(any Error)
+    case cancelled
+  }
+
+  private enum StageOutcome: @unchecked Sendable {
+    case staged(StagedSubtitle)
+    case failed(SubtitleSaveResult)
+  }
+
+  @MainActor
+  final class SubtitlePresentationScope {
+    var isActive = true
+    func invalidateAndReset() -> SubtitlePresentationScope {
+      isActive = false
+      return SubtitlePresentationScope()
+    }
+  }
+
+  private static var transcriptChangedWhilePreparingMessage: String {
+    String(
+      localized:
+        "This transcript changed while subtitles were being prepared, so nothing was saved. Try exporting again.",
+      comment:
+        "Subtitle export error when the transcript changed while subtitles were being prepared.")
+  }
+
+  static func historySubtitlePublishPrecheck(
+    rowID: UUID, versions: [HistoryCatalog.SourceVersion],
+    timingProof: TranscriptTimingStore.FileProof, transcripts: TranscriptCoordinator,
+    isPresentationCurrent: () -> Bool = { true }
+  ) -> PublishPrecheck {
+    guard isPresentationCurrent() else { return .silentCancel }
+    switch transcripts.checkRowAndTimingProof(
+      id: rowID, versions: versions, timingProof: timingProof)
+    {
+    case .unchanged: return .allow
+    case .deleted: return .silentCancel
+    case .changed: return .retryMessage(transcriptChangedWhilePreparingMessage)
+    }
+  }
+
+  static func meetingSubtitlePublishPrecheck(
+    meetingID: UUID, row: Transcript, visibleTurnIDs: Set<String>,
+    versions: [HistoryCatalog.SourceVersion], timingProof: TranscriptTimingStore.FileProof,
+    meetingRecordProof: HistoryCatalog.SourceVersion? = nil,
+    meetings: MeetingCoordinator, transcripts: TranscriptCoordinator,
+    isPresentationCurrent: () -> Bool = { true },
+    isCommandAllowed: () -> Bool = { true }
+  ) -> PublishPrecheck {
+    guard isPresentationCurrent() else { return .silentCancel }
+    guard isCommandAllowed() else {
+      return .retryMessage(transcriptChangedWhilePreparingMessage)
+    }
+    guard !meetings.isDeletionRequested(for: meetingID),
+      let record = meetings.record(id: meetingID), !record.deletionRequested,
+      record.transcriptID == row.id, record.committedTranscriptGeneration != nil
+    else { return .silentCancel }
+    guard !meetings.isActive(meetingID) else {
+      return .retryMessage(transcriptChangedWhilePreparingMessage)
+    }
+    if let meetingRecordProof {
+      guard let liveProof = meetings.meetingRecordFileProof(for: meetingID) else {
+        return .retryMessage(transcriptChangedWhilePreparingMessage)
+      }
+      if liveProof != meetingRecordProof {
+        if liveProof.fingerprint.isEmpty {
+          return .silentCancel
+        }
+        if let liveDisk = meetings.verifiedOnDiskMeetingRecord(for: meetingID) {
+          guard let diskRecord = liveDisk.record, !diskRecord.deletionRequested,
+            diskRecord.transcriptID == row.id, diskRecord.committedTranscriptGeneration != nil
+          else { return .silentCancel }
+        }
+        return .retryMessage(transcriptChangedWhilePreparingMessage)
+      }
+    } else {
+      guard let liveDisk = meetings.verifiedOnDiskMeetingRecord(for: meetingID) else {
+        return .retryMessage(transcriptChangedWhilePreparingMessage)
+      }
+      guard let diskRecord = liveDisk.record, !diskRecord.deletionRequested,
+        diskRecord.transcriptID == row.id, diskRecord.committedTranscriptGeneration != nil
+      else { return .silentCancel }
+      guard diskRecord.committedTranscriptGeneration == record.committedTranscriptGeneration else {
+        return .retryMessage(transcriptChangedWhilePreparingMessage)
+      }
+    }
+    switch transcripts.checkRowAndTimingProof(
+      id: row.id, versions: versions, timingProof: timingProof)
+    {
+    case .deleted:
+      return .silentCancel
+    case .changed:
+      return .retryMessage(transcriptChangedWhilePreparingMessage)
+    case .unchanged:
+      return MeetingExport.visibleSubtitleTurnIDs(
+        for: row, meetingID: meetingID, meetings: meetings, transcripts: transcripts)
+        == visibleTurnIDs
+        ? .allow : .retryMessage(transcriptChangedWhilePreparingMessage)
+    }
+  }
+
+  enum ExpectedAttemptID: Equatable, Sendable {
+    case any
+    case exact(UUID?)
+  }
+
+  private static func surfaceSubtitlePrepareFailure(
+    reason: SubtitleUnavailableReason, precheck: PublishPrecheck,
+    onError: @escaping @MainActor (String) -> Void
+  ) {
+    switch precheck {
+    case .allow:
+      onError(reason.userFacingMessage)
+    case .retryMessage(let message):
+      onError(message)
+    case .silentCancel:
+      break
+    }
+  }
+
+  @discardableResult
+  static func saveHistoryTranscriptSubtitles(
+    rowID: UUID, defaultName: String, mode: FileImportCoordinator.DocumentView,
+    format: SubtitleFormat, capabilities: SubtitleCapabilities,
+    verifiedCapabilities: VerifiedSubtitleCapabilities? = nil,
+    expectedAttemptID: ExpectedAttemptID = .any,
+    transcripts: TranscriptCoordinator,
+    isPresentationCurrent: @escaping @MainActor () -> Bool = { true },
+    prepareOverride: (
+      @Sendable (Transcript, TranscriptTimingSidecar?, SubtitleTextMode) async -> Result<
+        SubtitleExporter.PreparedExport, SubtitleUnavailableReason
+      >
+    )? = nil,
+    chooseSaveURL: (@MainActor (Bool) -> SubtitlePanelChoice?)? = nil,
+    onError: @escaping @MainActor (String) -> Void
+  ) -> Task<Void, Never>? {
+    let textMode: SubtitleTextMode = mode == .original ? .original : .cleaned
+    guard subtitleUTType(for: format) != nil else {
+      onError(subtitleFormatUnavailableMessage)
+      return nil
+    }
+    _ = capabilities
+
+    return Task { @MainActor in
+      guard isPresentationCurrent() else { return }
+      let verified: HistoryTransactionExecutor.VerifiedHistoryRowWithTiming
+      switch await transcripts.loadVerifiedRowWithTiming(id: rowID) {
+      case .loaded(let value):
+        verified = value
+      case .missing:
+        return
+      case .changedOrUnreadable:
+        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        return
+      }
+      if case .exact(let expectedAttempt) = expectedAttemptID,
+        verified.row.importAttemptID != expectedAttempt
+      {
+        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        return
+      }
+      guard isPresentationCurrent(),
+        verified.row.isImported, !verified.row.isMeeting, verified.row.escapeRecoveredAt == nil
+      else { return }
+      let row = verified.row
+      let sidecar = verified.timingSidecar
+      let resolvedCapabilities: SubtitleCapabilities
+      let preparedExport: SubtitleExporter.PreparedExport?
+      if let cached = verifiedCapabilities,
+        cached.capabilities.canExport,
+        cached.mode == textMode,
+        cached.versions == verified.versions,
+        cached.timingProof == verified.timingProof
+      {
+        resolvedCapabilities = cached.capabilities
+        preparedExport = nil
+      } else {
+        let preparedResult: Result<SubtitleExporter.PreparedExport, SubtitleUnavailableReason>
+        if let prepareOverride {
+          preparedResult = await prepareOverride(row, sidecar, textMode)
+        } else {
+          preparedResult = await computeOffMain {
+            SubtitleExporter.prepareImport(row, sidecar: sidecar, mode: textMode)
+          }
+        }
+        switch preparedResult {
+        case .success(let prepared):
+          resolvedCapabilities = prepared.capabilities
+          preparedExport = prepared
+        case .failure(let reason):
+          surfaceSubtitlePrepareFailure(
+            reason: reason,
+            precheck: historySubtitlePublishPrecheck(
+              rowID: rowID, versions: verified.versions, timingProof: verified.timingProof,
+              transcripts: transcripts, isPresentationCurrent: isPresentationCurrent),
+            onError: onError)
+          return
+        }
+      }
+      let openCheck = historySubtitlePublishPrecheck(
+        rowID: rowID, versions: verified.versions, timingProof: verified.timingProof,
+        transcripts: transcripts, isPresentationCurrent: isPresentationCurrent)
+      switch openCheck {
+      case .allow:
+        break
+      case .retryMessage(let message):
+        onError(message)
+        return
+      case .silentCancel:
+        return
+      }
+      let choice =
+        chooseSaveURL?(resolvedCapabilities.hasMultipleSpeakers)
+        ?? (chooseSaveURL == nil
+          ? chooseSubtitleSaveURL(
+            defaultName: defaultName,
+            fallbackTitle: String(
+              localized: "Transcript", comment: "Default subtitle filename stem."),
+            format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
+          : nil)
+      guard let choice else { return }
+      let approvedStamp = SubtitleDestinationStamp.read(choice.url)
+      let includeSpeakers = choice.includeSpeakerNames
+      let destination = choice.url
+      let outcome = await stageAndPublishSubtitle(
+        destination: destination, approvedStamp: approvedStamp,
+        build: {
+          if let preparedExport {
+            return SubtitleExporter.render(
+              preparedExport, format: format, includeSpeakerNames: includeSpeakers)
+          }
+          return SubtitleExporter.exportImport(
+            row, sidecar: sidecar, mode: textMode, format: format,
+            includeSpeakerNames: includeSpeakers)
+        },
+        checkPublish: {
+          historySubtitlePublishPrecheck(
+            rowID: rowID, versions: verified.versions, timingProof: verified.timingProof,
+            transcripts: transcripts, isPresentationCurrent: isPresentationCurrent)
+        })
+      guard isPresentationCurrent() else { return }
+      surfaceHistorySubtitleOutcome(outcome, onError: onError)
+    }
+  }
+
+  @discardableResult
+  static func saveMeetingSubtitles(
+    meetingID: UUID, rowID: UUID, defaultName: String, format: SubtitleFormat,
+    capabilities: SubtitleCapabilities, verifiedCapabilities: VerifiedSubtitleCapabilities? = nil,
+    expectedAttemptID: ExpectedAttemptID = .any,
+    meetings: MeetingCoordinator, transcripts: TranscriptCoordinator,
+    isPresentationCurrent: @escaping @MainActor () -> Bool = { true },
+    isCommandAllowed: @escaping @MainActor () -> Bool = { true },
+    chooseSaveURL: (@MainActor (Bool) -> SubtitlePanelChoice?)? = nil,
+    onError: @escaping @MainActor (String) -> Void
+  ) -> Task<Void, Never>? {
+    guard subtitleUTType(for: format) != nil else {
+      onError(subtitleFormatUnavailableMessage)
+      return nil
+    }
+    _ = capabilities
+
+    return Task { @MainActor in
+      guard isPresentationCurrent() else { return }
+      guard isCommandAllowed() else {
+        onError(transcriptChangedWhilePreparingMessage)
+        return
+      }
+      await meetings.retryPendingTimingSettlements(only: meetingID)
+      guard isPresentationCurrent() else { return }
+      guard isCommandAllowed() else {
+        onError(transcriptChangedWhilePreparingMessage)
+        return
+      }
+      let verified: HistoryTransactionExecutor.VerifiedHistoryRowWithTiming
+      switch await transcripts.loadVerifiedRowWithTiming(id: rowID) {
+      case .loaded(let value):
+        verified = value
+      case .missing:
+        return
+      case .changedOrUnreadable:
+        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        return
+      }
+      if case .exact(let expectedAttempt) = expectedAttemptID,
+        verified.row.meetingTranscriptGeneration != expectedAttempt
+      {
+        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        return
+      }
+      guard let meetingDiskSnapshot = meetings.verifiedOnDiskMeetingRecord(for: meetingID) else {
+        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        return
+      }
+      let meetingRecordProof = meetingDiskSnapshot.proof
+      guard let diskRecord = meetingDiskSnapshot.record, !diskRecord.deletionRequested,
+        diskRecord.transcriptID == verified.row.id,
+        diskRecord.committedTranscriptGeneration != nil
+      else { return }
+      if let memoryRecord = meetings.record(id: meetingID),
+        diskRecord.committedTranscriptGeneration != memoryRecord.committedTranscriptGeneration
+      {
+        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        return
+      }
+      guard isPresentationCurrent(),
+        let visibleTurnIDs = MeetingExport.visibleSubtitleTurnIDs(
+          for: verified.row, meetingID: meetingID, meetings: meetings, transcripts: transcripts)
+      else { return }
+      let row = verified.row
+      let sidecar = verified.timingSidecar
+      let meetingMediaEndMs: Int? = meetings.record(id: meetingID).flatMap {
+        $0.recordedDurationMs > 0 ? $0.recordedDurationMs : nil
+      }
+      let resolvedCapabilities: SubtitleCapabilities
+      let preparedExport: SubtitleExporter.PreparedExport?
+      if let cached = verifiedCapabilities,
+        cached.capabilities.canExport,
+        cached.versions == verified.versions,
+        cached.timingProof == verified.timingProof,
+        cached.visibleTurnIDs == visibleTurnIDs
+      {
+        resolvedCapabilities = cached.capabilities
+        preparedExport = nil
+      } else {
+        let preparedResult = await computeOffMain {
+          SubtitleExporter.prepareMeeting(
+            row, visibleTurnIDs: visibleTurnIDs, sidecar: sidecar, mediaEndMs: meetingMediaEndMs)
+        }
+        switch preparedResult {
+        case .success(let prepared):
+          resolvedCapabilities = prepared.capabilities
+          preparedExport = prepared
+        case .failure(let reason):
+          surfaceSubtitlePrepareFailure(
+            reason: reason,
+            precheck: meetingSubtitlePublishPrecheck(
+              meetingID: meetingID, row: row, visibleTurnIDs: visibleTurnIDs,
+              versions: verified.versions, timingProof: verified.timingProof,
+              meetingRecordProof: meetingRecordProof,
+              meetings: meetings, transcripts: transcripts,
+              isPresentationCurrent: isPresentationCurrent, isCommandAllowed: isCommandAllowed),
+            onError: onError)
+          return
+        }
+      }
+      let openCheck = meetingSubtitlePublishPrecheck(
+        meetingID: meetingID, row: row, visibleTurnIDs: visibleTurnIDs,
+        versions: verified.versions, timingProof: verified.timingProof,
+        meetingRecordProof: meetingRecordProof,
+        meetings: meetings, transcripts: transcripts, isPresentationCurrent: isPresentationCurrent,
+        isCommandAllowed: isCommandAllowed)
+      switch openCheck {
+      case .allow:
+        break
+      case .retryMessage(let message):
+        onError(message)
+        return
+      case .silentCancel:
+        return
+      }
+      let choice =
+        chooseSaveURL?(resolvedCapabilities.hasMultipleSpeakers)
+        ?? (chooseSaveURL == nil
+          ? chooseSubtitleSaveURL(
+            defaultName: defaultName,
+            fallbackTitle: String(
+              localized: "Meeting", comment: "Default meeting subtitle filename stem."),
+            format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
+          : nil)
+      guard let choice else { return }
+      let approvedStamp = SubtitleDestinationStamp.read(choice.url)
+      let includeSpeakers = choice.includeSpeakerNames
+      let destination = choice.url
+      let outcome = await stageAndPublishSubtitle(
+        destination: destination, approvedStamp: approvedStamp,
+        build: {
+          if let preparedExport {
+            return SubtitleExporter.render(
+              preparedExport, format: format, includeSpeakerNames: includeSpeakers)
+          }
+          return SubtitleExporter.exportMeeting(
+            row, visibleTurnIDs: visibleTurnIDs, sidecar: sidecar, format: format,
+            includeSpeakerNames: includeSpeakers, mediaEndMs: meetingMediaEndMs)
+        },
+        checkPublish: {
+          meetingSubtitlePublishPrecheck(
+            meetingID: meetingID, row: row, visibleTurnIDs: visibleTurnIDs,
+            versions: verified.versions, timingProof: verified.timingProof,
+            meetingRecordProof: meetingRecordProof,
+            meetings: meetings, transcripts: transcripts,
+            isPresentationCurrent: isPresentationCurrent, isCommandAllowed: isCommandAllowed)
+        })
+      guard isPresentationCurrent() else { return }
+      surfaceHistorySubtitleOutcome(outcome, onError: onError)
+    }
+  }
+
+  static func surfaceHistorySubtitleOutcome(
+    _ outcome: SubtitleSaveResult, onError: @MainActor (String) -> Void
+  ) {
+    switch outcome {
+    case .saved, .cancelled:
+      break
+    case .failedMessage(let message):
+      onError(message)
+    case .failedError(let error):
+      onError(error.localizedDescription)
+    }
+  }
+
+  static func saveWizardSubtitles(
+    coordinator: FileImportCoordinator, format: SubtitleFormat,
+    capabilities: SubtitleCapabilities? = nil
+  ) {
+    guard let snapshot = coordinator.makeSubtitleExportSnapshot() else { return }
+    let resolvedCapabilities = capabilities ?? coordinator.subtitleCapabilities
+    guard subtitleUTType(for: format) != nil else {
+      coordinator.noteSubtitleSaveFailed(message: subtitleFormatUnavailableMessage)
+      return
+    }
+    guard
+      let choice = chooseSubtitleSaveURL(
+        defaultName: snapshot.suggestedName,
+        fallbackTitle: TranscribeFileExport.defaultName,
+        format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
+    else { return }
+    let approvedStamp = SubtitleDestinationStamp.read(choice.url)
+    let includeSpeakers = choice.includeSpeakerNames
+    let destination = choice.url
+
+    Task { @MainActor in
+      let outcome = await stageAndPublishSubtitle(
+        destination: destination, approvedStamp: approvedStamp,
+        build: {
+          SubtitleExporter.exportDocument(
+            rawText: snapshot.rawText, cleanedText: snapshot.cleanedText, turns: snapshot.turns,
+            speakerNames: snapshot.speakerNames, language: snapshot.language,
+            sidecar: snapshot.sidecar, mode: snapshot.mode, format: format,
+            includeSpeakerNames: includeSpeakers, mediaEndMs: snapshot.mediaEndMs)
+        },
+        checkPublish: {
+          switch coordinator.subtitleSnapshotPublishState(snapshot) {
+          case .current: return .allow
+          case .dismissedOrReplaced: return .silentCancel
+          case .editedInPlace: return .retryMessage(transcriptChangedWhilePreparingMessage)
+          }
+        })
+      let publishState = coordinator.subtitleSnapshotPublishState(snapshot)
+      guard publishState != .dismissedOrReplaced else { return }
+      switch outcome {
+      case .saved(let fileName):
+        guard publishState == .current else { return }
+        coordinator.noteSaveSucceeded(fileName: fileName)
+      case .failedError(let error):
+        guard publishState == .current else { return }
+        coordinator.noteSaveFailed(error)
+      case .failedMessage(let message):
+        coordinator.noteSubtitleSaveFailed(message: message)
+      case .cancelled:
+        break
+      }
+    }
+  }
+
+  private static var subtitleFormatUnavailableMessage: String {
+    String(
+      localized: "This subtitle format isn't supported by macOS on this Mac.",
+      comment: "Subtitle export error when UniformTypeIdentifiers refuses the file extension.")
+  }
+
+  nonisolated private static func existingPosixMetadata(at url: URL) throws -> (
+    mode: Int, gid: gid_t
+  ) {
+    var info = stat()
+    guard lstat(url.path, &info) == 0 else {
+      throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+    }
+    return (Int(info.st_mode & 0o777), info.st_gid)
+  }
+
+  nonisolated private static func copyExistingACL(from source: URL, to target: URL) throws {
+    if copyfile(source.path, target.path, nil, copyfile_flags_t(COPYFILE_ACL)) != 0 {
+      let err = errno
+      if err != ENOTSUP && err != EOPNOTSUPP {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
+      }
+    }
+  }
+
+  /// Destination file identity frozen at Save-panel OK, including `ctime` so in-place edits
+  /// preserving byte count and `mtime` are detected before replacing (#5044).
+  struct SubtitleDestinationStamp: Sendable, Equatable {
+    let device: UInt64
+    let inode: UInt64
+    let size: Int64
+    let mtimeSec: Int
+    let mtimeNsec: Int
+    let ctimeSec: Int
+    let ctimeNsec: Int
+
+    static func read(_ url: URL) -> SubtitleDestinationStamp? {
+      var info = stat()
+      guard stat(url.path, &info) == 0 else { return nil }
+      return SubtitleDestinationStamp(
+        device: UInt64(bitPattern: Int64(info.st_dev)),
+        inode: UInt64(info.st_ino),
+        size: Int64(info.st_size),
+        mtimeSec: info.st_mtimespec.tv_sec,
+        mtimeNsec: info.st_mtimespec.tv_nsec,
+        ctimeSec: info.st_ctimespec.tv_sec,
+        ctimeNsec: info.st_ctimespec.tv_nsec)
+    }
+  }
+
+  static func stageAndPublishSubtitle(
+    destination: URL,
+    approvedStamp: SubtitleDestinationStamp?,
+    build: @escaping @Sendable () -> Result<SubtitleExportResult, SubtitleUnavailableReason>,
+    checkPublish: @escaping @MainActor () -> PublishPrecheck,
+    openStagedFile: @escaping @Sendable (String, Int32, mode_t) -> Int32 = {
+      Foundation.open($0, $1, $2)
+    },
+    copyACL: @escaping @Sendable (URL, URL) throws -> Void = {
+      try copyExistingACL(from: $0, to: $1)
+    }
+  ) async -> SubtitleSaveResult {
+    let stagedResult: StageOutcome = await computeOffMain {
+      // Runs off @MainActor: `SubtitleExporter` runs `WordDiff.alignment` and stages temp
+      // bytes into `.itemReplacementDirectory` without blocking UI responsiveness.
+      switch build() {
+      case .failure(let reason):
+        return .failed(.failedMessage(reason.userFacingMessage))
+      case .success(let exported):
+        let fm = FileManager.default
+        do {
+          // New exports use 0o666 so the process umask sets default permissions (0o644 under 0o022,
+          // 0o600 under restrictive 0o077); replacements stay private while staging (#5044).
+          let creationMode: mode_t = approvedStamp == nil ? 0o666 : 0o600
+          let dir = try HistoryAudioExport.Effects.stagingDirectory(destination)
+          do {
+            let file = dir.appendingPathComponent(destination.lastPathComponent)
+            let fd = openStagedFile(file.path, O_CREAT | O_WRONLY | O_TRUNC, creationMode)
+            guard fd >= 0 else {
+              throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
+            var closed = false
+            defer {
+              if !closed { _ = Foundation.close(fd) }
+            }
+            try exported.data.withUnsafeBytes { rawBuffer in
+              guard let base = rawBuffer.baseAddress else { return }
+              var written = 0
+              while written < rawBuffer.count {
+                let n = Foundation.write(fd, base.advanced(by: written), rawBuffer.count - written)
+                if n < 0 {
+                  if errno == EINTR { continue }
+                  throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+                }
+                if n == 0 {
+                  throw NSError(domain: NSPOSIXErrorDomain, code: Int(EIO))
+                }
+                written += n
+              }
+            }
+            closed = true
+            if Foundation.close(fd) != 0 {
+              throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
+            return .staged(StagedSubtitle(directory: dir, file: file))
+          } catch {
+            try? fm.removeItem(at: dir)
+            return .failed(.failedError(error))
+          }
+        } catch {
+          return .failed(.failedError(error))
+        }
+      }
+    }
+    guard !Task.isCancelled else {
+      if case .staged(let cancelledStaged) = stagedResult {
+        try? FileManager.default.removeItem(at: cancelledStaged.directory)
+      }
+      return .cancelled
+    }
+
+    // Synchronous pre-publish check with zero `await` suspension before file placement or
+    // reporting an async build/stage failure from a stale snapshot/row.
+    switch checkPublish() {
+    case .allow:
+      break
+    case .silentCancel:
+      if case .staged(let stale) = stagedResult {
+        try? FileManager.default.removeItem(at: stale.directory)
+      }
+      return .cancelled
+    case .retryMessage(let message):
+      if case .staged(let stale) = stagedResult {
+        try? FileManager.default.removeItem(at: stale.directory)
+      }
+      return .failedMessage(message)
+    }
+
+    let staged: StagedSubtitle
+    switch stagedResult {
+    case .staged(let value): staged = value
+    case .failed(let failure): return failure
+    }
+
+    var keepStaging = false
+    defer { if !keepStaging { try? FileManager.default.removeItem(at: staged.directory) } }
+
+    if let approvedStamp {
+      let destinationChangedMessage = String(
+        localized:
+          "The destination file changed while subtitles were being prepared, so nothing was saved.",
+        comment:
+          "Subtitle export error when an existing file at the destination changed before save."
+      )
+      guard SubtitleDestinationStamp.read(destination) == approvedStamp else {
+        return .failedMessage(destinationChangedMessage)
+      }
+      do {
+        let existing = try existingPosixMetadata(at: destination)
+        let stagedMeta = try existingPosixMetadata(at: staged.file)
+        if stagedMeta.gid != existing.gid {
+          guard chown(staged.file.path, uid_t(bitPattern: -1), existing.gid) == 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+          }
+        }
+        if existing.mode != stagedMeta.mode {
+          try FileManager.default.setAttributes(
+            [.posixPermissions: existing.mode], ofItemAtPath: staged.file.path)
+        }
+        try copyACL(destination, staged.file)
+      } catch {
+        if SubtitleDestinationStamp.read(destination) != approvedStamp {
+          return .failedMessage(destinationChangedMessage)
+        }
+        return .failedError(error)
+      }
+      // Recheck destination AND live transcript/timing right before replaceFile so changes made
+      // during metadata/ACL copy never overwrite with stale or deleted subtitles (#5044).
+      guard SubtitleDestinationStamp.read(destination) == approvedStamp else {
+        return .failedMessage(destinationChangedMessage)
+      }
+      switch checkPublish() {
+      case .allow:
+        break
+      case .silentCancel:
+        return .cancelled
+      case .retryMessage(let message):
+        return .failedMessage(message)
+      }
+      do {
+        let finalURL = try HistoryAudioExport.Effects.replaceFile(destination, staged.file)
+        return .saved(fileName: finalURL.lastPathComponent)
+      } catch {
+        if let original = HistoryAudioExport.restoreDisplacedOriginal(after: error, at: destination)
+        {
+          keepStaging = original.standardizedFileURL.path.hasPrefix(
+            staged.directory.standardizedFileURL.path)
+          NSWorkspace.shared.activateFileViewerSelecting([original])
+          return .failedMessage(
+            String(
+              localized:
+                "Could not replace the existing file. Your original file was kept at \(original.path).",
+              comment:
+                "Subtitle export error when replacement failed and original file was restored aside. %@ is the file path."
+            ))
+        }
+        return .failedError(error)
+      }
+    }
+
+    do {
+      try FileManager.default.moveItem(at: staged.file, to: destination)
+      return .saved(fileName: destination.lastPathComponent)
+    } catch {
+      return .failedError(error)
+    }
   }
 }
 

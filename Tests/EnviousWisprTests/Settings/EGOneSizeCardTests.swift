@@ -304,7 +304,7 @@ struct EGOneSizeCardTests {
     peak: Int64, mac: UInt64, used: UInt64?,
     activity: LocalPolishRuntime.ServerActivity = .inactive
   ) -> EGOneSizeCard.Memory {
-    .init(bytes: peak, macBytes: mac, systemUsedBytes: used, activity: activity)
+    .init(bytes: peak, macBytes: mac, systemUsedBytes: used, activity: activity, residentBytes: nil)
   }
 
   // A user with no live figure would see a different bar from today's, or one past its track.
@@ -360,22 +360,41 @@ struct EGOneSizeCardTests {
     #expect(Self.memory(peak: 60, mac: 100, used: 0).warning == nil)
   }
 
-  // A user would see the live figure or a size's running state on the wrong card.
-  @Test func presenterCarriesTheLiveFigureAndEachSizesActivity() throws {
+  // Switching from Mini to Micro on a busy 16 GB Mac must lower the bar and clear the warning.
+  @Test(arguments: [LocalPolishRuntime.ServerActivity.starting, .ready])
+  func switchingSizesReplacesTheLoadedModel(activity: LocalPolishRuntime.ServerActivity) throws {
+    let gib = Int64(1 << 30)
     let facts = EGOneSizeFacts(
       measuredOn: "Mac",
       sizes: [
-        .full: Self.size(memory: 4_900_000_000), .mini: Self.size(memory: 3_000_000_000),
-        .micro: Self.size(memory: 2_000_000_000),
+        .full: Self.size(memory: 55 * gib / 10), .mini: Self.size(memory: 29 * gib / 10),
+        .micro: Self.size(memory: 16 * gib / 10),
       ])
-    var inputs = Self.inputs(facts: facts, physicalMemoryBytes: 64 << 30)
-    inputs.systemUsedBytes = 40 << 30
-    inputs.activity = [.mini: .ready]
+    // The preferred size can already have changed while Mini is still serving a dictation.
+    var inputs = Self.inputs(preferred: .full, facts: facts)
+    inputs.systemUsedBytes = 27 << 29  // 13.5 GB
+    inputs.activity = [.mini: activity]
+    inputs.modelFootprint = (.egOne(.mini), UInt64(29 * gib / 10))
     let cards = EGOneSizeCardPresenter.cards(inputs)
-    #expect(cards.allSatisfy { $0.memory?.systemUsedBytes == 40 << 30 })
-    #expect(try Self.card(.mini, inputs).memory?.activity == .ready)
-    #expect(try Self.card(.full, inputs).memory?.activity == .inactive)
-    #expect(try Self.card(.micro, inputs).memory?.activity == .inactive)
+    #expect(cards.allSatisfy { $0.memory?.systemUsedBytes == inputs.systemUsedBytes })
+    #expect(cards.map { $0.memory?.projectedPercent } == [101, 84, 76])
+    #expect(cards.map { $0.memory?.warning } == [.wontFitNow, nil, nil])
+    let mini = try #require(Self.card(.mini, inputs).memory)
+    let micro = try #require(Self.card(.micro, inputs).memory)
+    #expect(micro.usedFraction == mini.peakStart && micro.peakStart == mini.peakStart)
+    #expect(abs(micro.peakStart + micro.peakFraction - 0.7625) < 0.000001)
+    let key = try #require(EGOneSizeCardCopy.memoryKey(micro, size: .micro))
+    #expect(key == .init(inUse: "Other apps", size: "EG-1 Micro", percent: "76% with this size"))
+
+    // A sleeping helper still reports ready but has freed almost all its weights.
+    inputs.modelFootprint = (.egOne(.mini), UInt64(gib / 8))
+    let asleep = try #require(Self.card(.micro, inputs).memory)
+    #expect(asleep.projectedPercent == 94 && asleep.warning == .wontFitNow)
+    #expect(try Self.card(.mini, inputs).memory?.peakFraction == 1.0 / 128)
+
+    inputs.activity = [:]  // A sample from a stopped helper can survive until the next tick.
+    let idle = try #require(Self.card(.micro, inputs).memory)
+    #expect(idle.residentBytes == nil && idle.projectedPercent == 94 && idle.warning == .wontFitNow)
   }
 
   // A user would see a dangling "V" with no number.

@@ -320,7 +320,7 @@ struct EnviousButtonFace: ViewModifier {
     guard paintsEnabled else { return Color.clear }
     switch emphasis {
     case .filled:
-      return hovering ? Color.stAccent : Color.stAccentSolid
+      return hovering ? Color.stAccentSolidHover : Color.stAccentSolid
     case .destructive:
       return hovering ? Color.stError : Color.stError.opacity(0.12)
     case .outlined:

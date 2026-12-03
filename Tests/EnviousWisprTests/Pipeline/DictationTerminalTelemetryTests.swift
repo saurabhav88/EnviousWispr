@@ -40,7 +40,7 @@ struct DictationTerminalTelemetryTests {
       },
       dictationTerminal: {
         takeID, backend, result, reason, kind, effectiveTransport, _, _, _, _, peak, _, _, _,
-        inputChannel, vadRaw, vadFiltered, vadRatio, vadReason, disposition, _ in
+        inputChannel, vadRaw, vadFiltered, vadRatio, vadReason, disposition, _, _ in
         recorder.terminals.append((takeID, backend, result, reason))
         recorder.attributions.append((kind, peak, effectiveTransport))
         recorder.inputChannels.append(inputChannel)

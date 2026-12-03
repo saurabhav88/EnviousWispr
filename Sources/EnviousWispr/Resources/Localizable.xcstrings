@@ -2,6 +2,52 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "Could not replace the existing file. Your original file was kept at %@." : {
+      "comment" : "Subtitle export error when replacement failed and original file was restored aside. %@ is the file path.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die vorhandene Datei konnte nicht ersetzt werden. Deine Originaldatei blieb unter %@ erhalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de remplacer le fichier existant. Votre fichier d’origine a été conservé à l’emplacement %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo reemplazar el archivo existente. Tu archivo original se conservó en %@."
+          }
+        }
+      }
+    },
+    "Export subtitles" : {
+      "comment" : "More menu: opens subtitle format options (SRT and WebVTT).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel exportieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter les sous-titres"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar subtítulos"
+          }
+        }
+      }
+    },
     "If your microphone sends only silence while you dictate, the pill shows a notice after a few seconds, and a stronger one after 15 seconds. Dictation keeps recording either way; to stop recording when you pause, use Stop recording on silence." : {
       "comment" : "Microphone settings: explains the silent-microphone notice. Names the separate auto-stop setting by its English title; translate that title exactly as the app's own label for it.",
       "localizations" : {
@@ -25,6 +71,52 @@
         }
       }
     },
+    "Include speaker names" : {
+      "comment" : "Subtitle save panel checkbox: prefix subtitle cues with each speaker's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechernamen einfügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclure les noms des intervenants"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluir nombres de hablantes"
+          }
+        }
+      }
+    },
+    "Plain text (.txt)…" : {
+      "comment" : "Transcribe a File, Save menu: saves the transcript as a plain text file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiner Text (.txt)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte brut (.txt)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto sin formato (.txt)…"
+          }
+        }
+      }
+    },
     "Shows a notice on the pill when no sound arrives." : {
       "comment" : "Microphone settings: short line under Warn when the microphone is silent.",
       "localizations" : {
@@ -44,6 +136,259 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muestra un aviso en la píldora de grabación cuando no llega sonido."
+          }
+        }
+      }
+    },
+    "SRT (.srt) · Video editors" : {
+      "comment" : "Subtitle export submenu option for SRT video editor format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt) · Videoschnittprogramme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt) · Logiciels de montage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt) · Editores de video"
+          }
+        }
+      }
+    },
+    "SRT (.srt)…" : {
+      "comment" : "Transcribe a File, Save menu: exports timed subtitles in SRT format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT (.srt)…"
+          }
+        }
+      }
+    },
+    "Speaker names don't fit in a brief overlapping moment. Try exporting again with \"Include speaker names\" unchecked." : {
+      "comment" : "Subtitle export error when speaker prefixes prevent fitting cues in a tight overlap while exporting without speaker names works.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechernamen passen nicht in einen kurzen überlappenden Moment. Versuche den Export erneut mit deaktiviertem „Sprechernamen einfügen“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms des intervenants ne tiennent pas dans un bref chevauchement. Réessayez l’export en décochant « Inclure les noms des intervenants »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los nombres de los hablantes no caben en una breve superposición. Intenta exportar de nuevo sin marcar «Incluir nombres de hablantes»."
+          }
+        }
+      }
+    },
+    "Subtitle export is only available for imported files and EnviousMeet sessions." : {
+      "comment" : "Subtitle export error when transcript source is ineligible.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Untertitelexport ist nur für importierte Dateien und EnviousMeet-Sitzungen verfügbar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’export de sous-titres est uniquement disponible pour les fichiers importés et les sessions EnviousMeet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La exportación de subtítulos solo está disponible para archivos importados y sesiones de EnviousMeet."
+          }
+        }
+      }
+    },
+    "The destination file changed while subtitles were being prepared, so nothing was saved." : {
+      "comment" : "Subtitle export error when an existing file at the destination changed before save.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zieldatei hat sich während der Vorbereitung der Untertitel geändert, daher wurde nichts gesichert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de destination a changé pendant la préparation des sous-titres ; rien n’a donc été enregistré."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de destino cambió mientras se preparaban los subtítulos, así que no se guardó nada."
+          }
+        }
+      }
+    },
+    "There is no speech text to export." : {
+      "comment" : "Subtitle export error when no speech text is present.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es ist kein gesprochener Text zum Exportieren vorhanden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a pas de texte transcrit à exporter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay texto transcrito para exportar."
+          }
+        }
+      }
+    },
+    "This subtitle format isn't supported by macOS on this Mac." : {
+      "comment" : "Subtitle export error when UniformTypeIdentifiers refuses the file extension.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Untertitelformat wird von macOS auf diesem Mac nicht unterstützt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce format de sous-titres n’est pas pris en charge par macOS sur ce Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este formato de subtítulos no es compatible con macOS en este Mac."
+          }
+        }
+      }
+    },
+    "This transcript changed while subtitles were being prepared, so nothing was saved. Try exporting again." : {
+      "comment" : "Subtitle export error when the transcript changed while subtitles were being prepared.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Transkript hat sich während der Vorbereitung der Untertitel geändert, daher wurde nichts gesichert. Versuche, erneut zu exportieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette transcription a changé pendant la préparation des sous-titres ; rien n’a donc été enregistré. Réessayez d’exporter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta transcripción cambió mientras se preparaban los subtítulos, así que no se guardó nada. Intenta exportar de nuevo."
+          }
+        }
+      }
+    },
+    "Timing is too dense to split overlapping speakers cleanly." : {
+      "comment" : "Subtitle export error when simultaneous speech leaves too little duration to paginate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeitmarken liegen zu dicht beieinander, um gleichzeitig gesprochene Beiträge sauber zu trennen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les repères temporels sont trop rapprochés pour bien séparer les interventions simultanées."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las marcas de tiempo están demasiado juntas para separar con claridad a los hablantes simultáneos."
+          }
+        }
+      }
+    },
+    "Timing is unavailable for parts of this transcript." : {
+      "comment" : "Subtitle export error when timing data is missing or incomplete.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Teile dieses Transkripts fehlen die Zeitmarken."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des repères temporels manquent pour certaines parties de cette transcription."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay marcas de tiempo disponibles para partes de esta transcripción."
+          }
+        }
+      }
+    },
+    "Timing is unavailable for this cleaned text. Try exporting Original." : {
+      "comment" : "Subtitle export error when cleaned edits cannot be mapped back to timing spans.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen nachbearbeiteten Text fehlen die Zeitmarken. Versuche, „Original“ zu exportieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les repères temporels ne sont pas disponibles pour ce texte retouché. Essayez d’exporter « Original »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay marcas de tiempo disponibles para este texto pulido. Prueba exportar “Original”."
           }
         }
       }
@@ -13353,6 +13698,29 @@
         }
       }
     },
+    "Changes it only when the sentence fits." : {
+      "comment" : "Quick Add panel: hover and VoiceOver hint for the Self-Learning choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzt die Schreibweise nur, wenn die Korrektur zum Satz passt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne remplace la graphie que si la correction convient au contexte de la phrase."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo cambia la grafía si la corrección encaja en la frase."
+          }
+        }
+      }
+    },
     "Changes made during a cleanup apply to the next file." : {
       "comment" : "Transcribe a File: notice that a change made during a cleanup takes effect on the next file.",
       "localizations" : {
@@ -25361,6 +25729,29 @@
         }
       }
     },
+    "Finishing setup lets EnviousMeet download the missing speaker label models in the background (about %@)." : {
+      "comment" : "EnviousMeet setup: approximate total size of the missing speaker label models. A resumed download may transfer less.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach der Einrichtung kann EnviousMeet die fehlenden Modelle für die Sprecherkennzeichnung im Hintergrund herunterladen (etwa %@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois la configuration terminée, EnviousMeet pourra télécharger en arrière-plan les modèles manquants pour les libellés des intervenants (environ %@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al finalizar la configuración, EnviousMeet podrá descargar en segundo plano los modelos que faltan para las etiquetas de participantes (unos %@)."
+          }
+        }
+      }
+    },
     "Finishing the previous key check. You can check this provider next." : {
       "localizations" : {
         "de" : {
@@ -25607,6 +25998,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Corregir palabras aprendidas"
+          }
+        }
+      }
+    },
+    "Fix words it learned is off in Settings." : {
+      "comment" : "Quick Add panel: line under the choice when Self-Learning cannot be chosen. Quote the exact localized label of the 'Fix words it learned' switch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Option „Gelernte Korrekturen anwenden“ ist in den Einstellungen deaktiviert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’option « Corriger les mots appris » est désactivée dans Réglages."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La opción «Corregir palabras aprendidas» está desactivada en Ajustes."
           }
         }
       }
@@ -27511,6 +27925,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modo manos libres"
+          }
+        }
+      }
+    },
+    "Hard swap" : {
+      "comment" : "Quick Add panel: choice segment. Saves the spelling as a direct dictionary replacement.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direkter Ersatz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacement direct"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazo directo"
           }
         }
       }
@@ -34577,7 +35014,7 @@
       }
     },
     "Meeting" : {
-      "comment" : "History list: a meeting recorded with EnviousMeet whose details are not available.",
+      "comment" : "Default meeting subtitle filename stem.\nHistory list: a meeting recorded with EnviousMeet whose details are not available.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47540,7 +47977,7 @@
       }
     },
     "Remove" : {
-      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.",
+      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50724,6 +51161,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seleccionado"
+          }
+        }
+      }
+    },
+    "Self-Learning" : {
+      "comment" : "Quick Add panel: choice segment. Saves the spelling so it is changed only when the sentence fits. Same feature as the Self-Learning Dictionary.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbstlernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoapprentissage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoaprendizaje"
           }
         }
       }
@@ -61865,7 +62325,7 @@
       }
     },
     "Transcript" : {
-      "comment" : "History detail title for a row made with Transcribe a File. Also the default file name when saving it.\nHistory meeting summary: a source link's place, the transcript.\nHistory meeting: the transcript pane's title.\nTranscribe a File, Done step: the document title when the file has no name.\nWindow menu name for a transcript opened in its own window.",
+      "comment" : "Default subtitle filename stem.\nHistory detail title for a row made with Transcribe a File. Also the default file name when saving it.\nHistory meeting summary: a source link's place, the transcript.\nHistory meeting: the transcript pane's title.\nTranscribe a File, Done step: the document title when the file has no name.\nWindow menu name for a transcript opened in its own window.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64416,6 +64876,29 @@
         }
       }
     },
+    "Uses the dictionary's direct replacement." : {
+      "comment" : "Quick Add panel: hover and VoiceOver hint for the Hard swap choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzt den direkten Ersatz aus dem Wörterbuch."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise le remplacement direct du dictionnaire."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa el reemplazo directo del diccionario."
+          }
+        }
+      }
+    },
     "Uses the title of the calendar event at the time the meeting starts." : {
       "comment" : "EnviousMeet page: the short line under Name meetings from my calendar.",
       "localizations" : {
@@ -64871,7 +65354,7 @@
       }
     },
     "Waiting" : {
-      "comment" : "EnviousMeet list: the meeting waits for its turn to be transcribed.",
+      "comment" : "EnviousMeet list: the meeting waits for its turn to be transcribed.\nLive Preview languages sheet: a pressed Download or Remove waiting for the one running.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65399,6 +65882,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadiremos 1 nombre de tus contactos. Ya hay 1 nombre en tu lista."
+          }
+        }
+      }
+    },
+    "WebVTT (.vtt) · Web players" : {
+      "comment" : "Subtitle export submenu option for WebVTT web video player format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt) · Webplayer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt) · Lecteurs web"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt) · Reproductores web"
+          }
+        }
+      }
+    },
+    "WebVTT (.vtt)…" : {
+      "comment" : "Transcribe a File, Save menu: exports timed subtitles in WebVTT format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebVTT (.vtt)…"
           }
         }
       }
@@ -89964,6 +90493,606 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Par défaut, EnviousWispr copie au lieu de coller dans les apps de bureau à distance. Vous pouvez essayer le collage automatique expérimental dans Réglages."
+          }
+        }
+      }
+    },
+    "This keybind is required and cannot be cleared." : {
+      "comment" : "Keybind field: a required shortcut cannot be cleared, so it was kept as-is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Tastenkürzel ist erforderlich und kann nicht entfernt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este atajo es obligatorio y no se puede quitar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce raccourci est obligatoire et ne peut pas être supprimé."
+          }
+        }
+      }
+    },
+    "Already used by Record without AI Polish. Choose another." : {
+      "comment" : "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Record without AI Polish is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits für „Ohne KI-Nachbearbeitung aufnehmen“ verwendet. Wähle ein anderes Tastenkürzel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya lo usa “Grabar sin Pulido con IA”. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà utilisé par « Enregistrer sans Retouche IA ». Choisissez-en un autre."
+          }
+        }
+      }
+    },
+    "Clashes with Record without AI Polish: one needs a key the other uses on its own." : {
+      "comment" : "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Record without AI Polish is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konflikt mit „Ohne KI-Nachbearbeitung aufnehmen“: Ein Tastenkürzel benötigt eine Taste, die das andere allein verwendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entra en conflicto con “Grabar sin Pulido con IA”: uno de los atajos usa por separado una tecla que el otro necesita."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit avec « Enregistrer sans Retouche IA » : l’un nécessite une touche que l’autre utilise seul."
+          }
+        }
+      }
+    },
+    "Record without AI Polish keybind" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel für „Ohne KI-Nachbearbeitung aufnehmen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo para “Grabar sin Pulido con IA”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci pour « Enregistrer sans Retouche IA »"
+          }
+        }
+      }
+    },
+    "Not active: Record without AI Polish (%@) uses these keys. Choose another." : {
+      "comment" : "Keybinds settings: a conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht aktiv: „Ohne KI-Nachbearbeitung aufnehmen“ (%@) verwendet diese Tasten. Wähle andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está activo: “Grabar sin Pulido con IA” (%@) usa estas teclas. Elige otras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inactif : « Enregistrer sans Retouche IA » (%@) utilise ces touches. Choisissez-en d’autres."
+          }
+        }
+      }
+    },
+    "Record without AI Polish (%@) isn't working. macOS says this key combination is already taken. Choose another." : {
+      "comment" : "Keybinds settings: an external conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tastenkürzel für „Ohne KI-Nachbearbeitung aufnehmen“ (%@) funktioniert nicht. macOS meldet, dass diese Tastenkombination bereits vergeben ist. Wähle eine andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El atajo para “Grabar sin Pulido con IA” (%@) no funciona. macOS indica que esta combinación de teclas ya está en uso. Elige otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le raccourci pour « Enregistrer sans Retouche IA » (%@) ne fonctionne pas. macOS indique que cette combinaison de touches est déjà utilisée. Choisissez-en une autre."
+          }
+        }
+      }
+    },
+    "Record without AI Polish" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne KI-Nachbearbeitung aufnehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar sin Pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer sans Retouche IA"
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "comment" : "Keybind field: shown when an optional keybind has no shortcut assigned.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht festgelegt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin asignar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non défini"
+          }
+        }
+      }
+    },
+    "Set" : {
+      "comment" : "Keybind field: the chip inside an unset optional field; clicking the field assigns keys.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festlegen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir"
+          }
+        }
+      }
+    },
+    "Clear keybind" : {
+      "comment" : "Keybind field: clears an optional keybind back to Not set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar atajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le raccourci"
+          }
+        }
+      }
+    },
+    "Optional. Skips AI Polish for one dictation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. Überspringt die KI-Nachbearbeitung für ein einzelnes Diktat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Omite el Pulido con IA en un solo dictado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif. Ignore la Retouche IA pour une seule dictée."
+          }
+        }
+      }
+    },
+    "Starts and stops dictation using your Recording mode above, skipping AI Polish and AI translation for that take. Filler removal, custom words, and formatting still run. Leave unset if you do not need a second keybind." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet und stoppt das Diktat mit deinem oben gewählten Aufnahmemodus. Für dieses Diktat entfallen KI-Nachbearbeitung und KI-Übersetzung. Füllwörter werden weiterhin entfernt, eigene Wörter berücksichtigt und der Text formatiert. Lass die Einstellung leer, wenn du kein zweites Tastenkürzel brauchst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia y detiene el dictado con el Modo de grabación que elegiste arriba. Omite el Pulido con IA y la traducción con IA en ese dictado. Se siguen eliminando las muletillas, aplicando tus palabras personalizadas y dando formato al texto. Déjalo sin asignar si no necesitas un segundo atajo de teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance et arrête la dictée selon votre Mode d’enregistrement défini ci-dessus. La Retouche IA et la traduction par IA sont ignorées pour cette dictée. Les mots de remplissage sont toujours supprimés, vos mots personnalisés sont pris en compte et le texte est mis en forme. Si vous n’avez pas besoin d’un deuxième raccourci clavier, n’en attribuez pas ici."
+          }
+        }
+      }
+    },
+    "%@ downloaded, but macOS may remove it. If it does, download it again." : {
+      "comment" : "Live Preview languages sheet: a download the app could not hold. The argument is the language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sprache %@ wurde heruntergeladen, aber macOS kann sie entfernen. Lade sie dann erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La langue %@ a été téléchargée, mais macOS peut la supprimer. Si c’est le cas, téléchargez-la à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El idioma %@ se ha descargado, pero macOS puede eliminarlo. Si lo hace, descárgalo de nuevo."
+          }
+        }
+      }
+    },
+    "Download again" : {
+      "comment" : "Live Preview languages sheet: download a kept language macOS removed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger à nouveau"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar de nuevo"
+          }
+        }
+      }
+    },
+    "Kept on this Mac (%lld of %lld)" : {
+      "comment" : "Live Preview languages sheet: kept section title, kept count and limit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac behalten (%1$lld von %2$lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservées sur ce Mac (%1$lld sur %2$lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservados en este Mac (%1$lld de %2$lld)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Kept on this Mac (%1$lld of %2$lld)"
+          }
+        }
+      }
+    },
+    "Kept on this Mac (%lld)" : {
+      "comment" : "Live Preview languages sheet: kept section title when no more can be kept.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac behalten (%lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservées sur ce Mac (%lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservados en este Mac (%lld)"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "comment" : "Live Preview languages sheet: accessibility label of a kept language's Remove button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %@"
+          }
+        }
+      }
+    },
+    "Remove a language in Live Preview settings to download another." : {
+      "comment" : "Meetings live words card: the kept-language limit is reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entferne eine Sprache in den Einstellungen der Live-Vorschau, um eine weitere zu laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimez une langue dans les réglages de l’Aperçu en direct pour en télécharger une autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina un idioma en los ajustes de Vista previa en tiempo real para descargar otro."
+          }
+        }
+      }
+    },
+    "Removed by macOS" : {
+      "comment" : "Live Preview languages sheet: a kept language macOS deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von macOS entfernt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimée par macOS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminado por macOS"
+          }
+        }
+      }
+    },
+    "Removing" : {
+      "comment" : "Live Preview languages sheet: a Remove in progress.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird entfernt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression en cours"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando"
+          }
+        }
+      }
+    },
+    "That language is already downloading." : {
+      "comment" : "Live Preview languages sheet: the language is downloading from another place.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Sprache wird bereits heruntergeladen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette langue est déjà en cours de téléchargement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese idioma ya se está descargando."
+          }
+        }
+      }
+    },
+    "This Mac can't keep more languages right now." : {
+      "comment" : "Live Preview languages sheet: macOS allows no kept languages right now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac kann gerade keine weiteren Sprachen behalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac ne peut pas conserver d’autres langues pour le moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede conservar más idiomas en este momento."
+          }
+        }
+      }
+    },
+    "To download another language, remove one first." : {
+      "comment" : "Live Preview languages sheet: the kept limit is reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entferne zuerst eine Sprache, um eine weitere zu laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour télécharger une autre langue, supprimez-en d’abord une."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para descargar otro idioma, elimina primero uno."
+          }
+        }
+      }
+    },
+    "macOS has no free place for another language right now. Try again later." : {
+      "comment" : "Live Preview languages sheet: Apple refused another language claim.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hat gerade keinen Platz für eine weitere Sprache. Versuche es später erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS n’a pas de place disponible pour une autre langue pour le moment. Réessayez plus tard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por ahora, macOS no tiene ningún lugar disponible para otro idioma. Inténtalo más tarde."
+          }
+        }
+      }
+    },
+    "macOS may remove this language. If it does, download it again." : {
+      "comment" : "Live Preview languages sheet: a kept language the app could not hold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS kann diese Sprache entfernen. Lade sie dann erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS peut supprimer cette langue. Si c’est le cas, téléchargez-la à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS puede eliminar este idioma. Si lo hace, descárgalo de nuevo."
+          }
+        }
+      }
+    },
+    "%@ was not downloaded because the list was full. You can download it now." : {
+      "comment" : "Live Preview languages sheet: a queued download refused at the kept limit, after a place was freed. The argument is the language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde nicht heruntergeladen, weil die Liste voll war. Du kannst die Sprache jetzt laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La langue %@ n’a pas été téléchargée, car la liste était pleine. Vous pouvez la télécharger maintenant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El idioma %@ no se descargó porque la lista estaba llena. Ya puedes descargarlo."
           }
         }
       }

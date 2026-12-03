@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprPostProcessing
 import EnviousWisprAppKitTestSupport
@@ -266,5 +267,61 @@ struct SnippetStartersCatalogTests {
     #expect(
       !SnippetStarters.isUneditedExample(
         Snippet(trigger: "my email", expansion: "john.doe@example.com")))
+  }
+}
+
+/// #4930 phase 6: the snippet startup gate. `.productOutcome`: when it fails, a dictation
+/// right after launch pastes trigger words instead of snippets, or waits without end.
+@MainActor
+@Suite("Snippet startup gate (#4930 phase 6)", .tags(.productOutcome))
+struct SnippetStartupGateTests {
+  @Test("a parked wait resumes ready when startup publishes, and later waits do not park")
+  func readyReleasesAndSticks() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let parked = Task { await gate.wait() }
+    try await BoundedWait.until(deadline.reached)
+
+    gate.markReady()
+
+    #expect(await parked.value == .ready)
+    #expect(await gate.wait() == .ready)
+  }
+
+  @Test("the budget ends a wait as expired; startup finishing later makes every later wait ready")
+  func expiryThenLateReady() async throws {
+    let deadline = ManualDeadline()
+    let gate = deadline.gate()
+    let parked = Task { await gate.wait() }
+    try await BoundedWait.until(deadline.reached)
+
+    deadline.fire()
+    #expect(await parked.value == .expired)
+    gate.markReady()
+
+    #expect(await gate.wait() == .ready)
+  }
+
+  @Test("startup that arrives at or after the budget before the timer's turn is expired, not ready")
+  func lateStartupBeforeTheTimerIsExpired() async throws {
+    for extra: Duration in [.zero, .seconds(1)] {
+      let deadline = ManualDeadline()
+      let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+      let gate = SnippetStartupGate(
+        now: { clock.withLock { $0 } }, deadline: { _ in await deadline.wait() })
+      let parked = Task { await gate.wait() }
+      defer { deadline.fire() }
+      try await BoundedWait.until(deadline.reached)
+
+      clock.withLock { $0 = $0.advanced(by: SnippetStartupGate.readinessBudget + extra) }
+      gate.markReady()
+
+      let parkedResult = try await BoundedWait.result(of: parked, onExpiry: { deadline.fire() }).get()
+      #expect(parkedResult == .expired)
+      let followUp = try await BoundedWait.result(
+        of: Task { await gate.wait() }, onExpiry: { deadline.fire() }
+      ).get()
+      #expect(followUp == .ready, "later operations are ready")
+    }
   }
 }

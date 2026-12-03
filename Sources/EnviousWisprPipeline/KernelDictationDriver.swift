@@ -158,6 +158,14 @@ struct LimbSteps {
     orderedChain.filter { !($0 is SnippetExpansionStep) }
   }
 
+  /// #4930 phase 6: the chain a LIVE take runs. `orderedChain` itself, or `orderedChain` minus
+  /// snippet expansion when the snippet store's startup was not published within the take's
+  /// readiness wait. Derived from `orderedChain`, never spelled out again.
+  @MainActor
+  func orderedChainForLiveTake(expandingSnippets: Bool) -> [any TextProcessingStep] {
+    expandingSnippets ? orderedChain : orderedChain.filter { !($0 is SnippetExpansionStep) }
+  }
+
   /// The configured polish INSTANCE is the boundary, not a second list of step names. Retaining
   /// the same instances keeps each part's step-owned outcomes attached when execution resumes.
   @MainActor
@@ -902,6 +910,16 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// the history-save-failed pill on this.
   public var lastHistorySaved: Bool { outcome.historySaved }
 
+  /// #4930 phase 2: the publication the last take's History commit made, nil when the save
+  /// failed or never ran. Delivery refreshes and the Escape offer are valid only for it.
+  package var lastHistoryPublication: FinishedTakePublication? { outcome.historyPublication }
+
+  /// #4930 phase 2: the commit intervals of the take that wrote row `transcriptID`; nil when
+  /// unmeasured or when the outcome belongs to another row.
+  package func historyCommitTiming(forTranscriptID transcriptID: UUID) -> HistoryCommitTiming? {
+    outcome.transcript?.id == transcriptID ? outcome.historyCommitTiming : nil
+  }
+
   /// #5073: non-nil when the last dictation copied only because a recognized third-party remote
   /// desktop app was targeted while `remoteDesktopPasteMode == .off`. Empty string when the app's
   /// localized name was unavailable.
@@ -1155,9 +1173,11 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// #3546 §3.7 T1: the take id and model attribution of the transcript row `transcriptID`,
   /// recorded when the kernel wrote it; nil when the row is not among the recent ones.
   public func concludedTake(forTranscriptID transcriptID: UUID)
-    -> (takeID: String, model: ASRModelAttribution?)?
+    -> (takeID: String, model: ASRModelAttribution?, polishIntent: DictationPolishIntent?)?
   {
-    kernel.concludedModels.last { $0.transcriptID == transcriptID }.map { ($0.takeID, $0.model) }
+    kernel.concludedModels.last { $0.transcriptID == transcriptID }.map {
+      ($0.takeID, $0.model, $0.polishIntent)
+    }
   }
 
   public func concludedModelAttribution(forTakeID takeID: String?) -> ASRModelAttribution? {
@@ -1354,7 +1374,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
 
   public func handle(event: PipelineEvent) async throws {
     switch event {
-    case .preWarm(let microphoneStartDeadline):
+    case .preWarm(let microphoneStartBudget):
       // PR-4.5 #1 + Codex r4: capture pre-warm is awaited end-to-end so the
       // PTT-flow caller (`RecordingStarter.start()` awaits `handle(.preWarm)`
       // and then immediately sends `.toggleRecording`) does not see the
@@ -1362,8 +1382,8 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
       //
       // PR-4b.4 of #827: rethrow on `audioCapture.preWarm()` failure so the
       // starter's catch{} branch fires the "Microphone unavailable" overlay.
-      try await kernel.preWarm(microphoneStartDeadline: microphoneStartDeadline)
-    case .toggleRecording(let config, let microphoneStartDeadline):
+      try await kernel.preWarm(microphoneStartBudget: microphoneStartBudget)
+    case .toggleRecording(let config, let microphoneStartBudget):
       switch kernel.state {
       case .idle:
         // Start: clear the prior session's surfaces, capture finalization
@@ -1428,6 +1448,8 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         outcome.historySaveError = nil
         // #3147: no take starts with a save receipt.
         outcome.permanentSaveRowID = nil
+        outcome.historyPublication = nil
+        outcome.historyCommitTiming = nil
         context.config = config
         // #3438: freeze the AI polish setup at the same boundary as `config`, and only when it
         // describes the same provider and model this recording will ask for.
@@ -1456,7 +1478,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         // launch + foreground; this is the per-session refresh that
         // covers long-idle paths between recordings.
         steps.llmPolish.preWarm()
-        kernel.start(config: config, microphoneStartDeadline: microphoneStartDeadline)
+        kernel.start(config: config, microphoneStartBudget: microphoneStartBudget)
       case .live:
         kernel.requestStop()
       case .arming:

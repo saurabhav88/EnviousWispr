@@ -20,7 +20,7 @@ struct AudioUnitLaneCallSiteTests {
   /// with Audio is not a hardware call by itself. Matching is by prefix; the property write is
   /// listed by its `AudioObjectSet` stem because scripts/check-dependency-direction.sh reads the
   /// full name as a live desktop call even inside a string.
-  static func isHardwareCall(_ callee: String) -> Bool {
+  static func isHardwareCall(_ callee: String, firstArgLabel: String? = nil) -> Bool {
     let prefixes = [
       "AudioUnitGetProperty", "AudioUnitSetProperty", "AudioUnitInitialize",
       "AudioUnitUninitialize", "AudioUnitRender", "AudioOutputUnitStart", "AudioOutputUnitStop",
@@ -31,13 +31,19 @@ struct AudioUnitLaneCallSiteTests {
     if prefixes.contains(where: { callee == $0 || callee.hasPrefix($0) }) { return true }
     let readers = [
       "AudioDeviceEnumerator.defaultInputDeviceUID", "AudioDeviceEnumerator.defaultInputDeviceID",
+      "AudioDeviceEnumerator.defaultOutputDeviceID", "AudioDeviceEnumerator.allInputDevices",
       "AudioDeviceEnumerator.inputChannelCount", "AudioDeviceEnumerator.inputDeviceUID",
       "AudioDeviceEnumerator.inputDeviceSnapshot", "AudioDeviceEnumerator.transportTypeRaw",
       "CoreAudioDeviceLiveness.classify",
     ]
     if readers.contains(callee) { return true }
-    // The device-selection and route reads (each reads the driver through its injected calls).
-    let selection = ["resolver.resolve", "routeResolver.resolve", "request.resolver.resolve"]
+    // `transportLabel(for:)` and `transportLabel(forUID:)` query live HAL; `transportLabel(forTransportType:)`
+    // is pure value formatting.
+    if callee == "AudioDeviceEnumerator.transportLabel" {
+      return firstArgLabel == "for" || firstArgLabel == "forUID"
+    }
+    // The live input device-selection reads (pure snapshot `routeResolver.resolve` is off-HAL).
+    let selection = ["resolver.resolve", "request.resolver.resolve"]
     return selection.contains(callee) || callee.hasSuffix("isWarmBindCompatible")
   }
 
@@ -73,10 +79,12 @@ struct AudioUnitLaneCallSiteTests {
   }
 
   static let nativeTypes: Set<String> = ["HALUnitNative", "HALUnitResources", "HALNativeCalls"]
-  static let laneEntryPoints: Set<String> = ["run", "open", "retire", "retireAndWait"]
+  static let laneEntryPoints: Set<String> = [
+    "run", "open", "retire", "retireAndWait", "transitionOpenToRetire",
+  ]
   /// The closure arguments the lane runs on its worker: the unlabelled job and `disposeLate`.
-  /// `onTerminal` is excluded: it can run synchronously in the caller when an attempt is
-  /// cancelled, off the worker.
+  /// `deferVia` is excluded: it runs synchronously in the caller when registering retirement,
+  /// off the worker.
   static let laneWorkerLabels: Set<String> = ["", "disposeLate"]
 
   struct Site: CustomStringConvertible {
@@ -97,7 +105,8 @@ struct AudioUnitLaneCallSiteTests {
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
       let callee = node.calledExpression.trimmedDescription
-      if AudioUnitLaneCallSiteTests.isHardwareCall(callee)
+      let firstArgLabel = node.arguments.first?.label?.text
+      if AudioUnitLaneCallSiteTests.isHardwareCall(callee, firstArgLabel: firstArgLabel)
         || AudioUnitLaneCallSiteTests.isNativeEntry(callee)
       {
         let line = converter.location(for: node.positionAfterSkippingLeadingTrivia).line
@@ -201,6 +210,7 @@ struct AudioUnitLaneCallSiteTests {
   static let guardedFiles = [
     "Sources/EnviousWisprAudio/HALDeviceInputSource.swift",
     "Sources/EnviousWisprAudio/AudioCaptureManager.swift",
+    "Sources/EnviousWisprAudio/ResolvedRouteTransports.swift",
   ]
 
   @Test(
@@ -280,6 +290,11 @@ struct AudioUnitLaneCallSiteTests {
           }
         }
         func badDefault() -> String? { AudioDeviceEnumerator.defaultInputDeviceUID() }
+        func badOutput() -> AudioDeviceID? { AudioDeviceEnumerator.defaultOutputDeviceID() }
+        func badList() -> [AudioDevice] { AudioDeviceEnumerator.allInputDevices() }
+        func badTransport(_ id: AudioDeviceID) -> String? {
+          AudioDeviceEnumerator.transportLabel(for: id)
+        }
         func pureHelpers() {
           _ = AudioObjectPropertyAddress(mSelector: 0, mScope: 0, mElement: 0)
           _ = AudioDeviceEnumerator.transportLabel(forTransportType: nil)
@@ -292,11 +307,18 @@ struct AudioUnitLaneCallSiteTests {
       sites.map(\.callee) == [
         "AudioUnitGetProperty", "AudioUnitGetProperty",
         "AudioDeviceEnumerator.defaultInputDeviceUID",
+        "AudioDeviceEnumerator.defaultOutputDeviceID",
+        "AudioDeviceEnumerator.allInputDevices",
+        "AudioDeviceEnumerator.transportLabel",
       ])
-    #expect(sites.map(\.context) == [.other("badProbe"), .lane, .other("badDefault")])
+    #expect(
+      sites.map(\.context) == [
+        .other("badProbe"), .lane, .other("badDefault"), .other("badOutput"), .other("badList"),
+        .other("badTransport"),
+      ])
   }
 
-  @Test("the open moved out of its lane job, or a driver call in onTerminal, is flagged")
+  @Test("the open moved out of its lane job, or a driver call in a non-worker closure, is flagged")
   func guardRejectsNativeEntryAndTerminalPlacements() {
     let fixture = """
       @MainActor final class Source {
@@ -306,10 +328,9 @@ struct AudioUnitLaneCallSiteTests {
           let early = openWork(snapshot)
           _ = await lane.open(
             "microphone_start", attempt: nil, deadline: nil,
-            onTerminal: { _ = AudioOutputUnitStop(unit) },
-            { openWork(snapshot) },
-            disposeLate: { _ in handoff.take()?.retire() })
-          lane.retire { resources.retire() }
+            { _ in openWork(snapshot) },
+            disposeLate: { _, _ in resources.retire() })
+          lane.retire(deferVia: { _ in _ = AudioOutputUnitStop(unit) }) { resources.retire() }
           resources.retire()
         }
       }
@@ -318,9 +339,9 @@ struct AudioUnitLaneCallSiteTests {
     #expect(
       sites == [
         "openWork main: movedOpen",
-        "AudioOutputUnitStop main: movedOpen",
         "openWork lane",
-        "handoff.take()?.retire lane",
+        "resources.retire lane",
+        "AudioOutputUnitStop main: movedOpen",
         "resources.retire lane",
         "resources.retire main: movedOpen",
       ])

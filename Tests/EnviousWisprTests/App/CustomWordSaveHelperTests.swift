@@ -36,15 +36,15 @@ struct CustomWordSaveHelperTests {
     let snapshot = CustomWord(canonical: "Codex", aliases: ["codecs"])
     let edited = CustomWord(
       id: snapshot.id, canonical: "Codex CLI", aliases: ["codecs", "kodex"], category: .brand)
-    #expect(H.quickAddTarget(for: Self.candidate(snapshot), in: [edited]) == .live(edited))
+    #expect(H.quickAddTarget(for: Self.candidate(snapshot), in: [edited], packTerms: { [] }) == .live(edited))
   }
 
   @Test("a deleted user candidate is gone, even when another word now reuses its canonical")
   func deletedCandidateStaysRefused() {
     let deleted = CustomWord(canonical: "Codex")
     let impostor = CustomWord(canonical: "Codex")
-    #expect(H.quickAddTarget(for: Self.candidate(deleted), in: [impostor]) == .gone)
-    #expect(H.quickAddTarget(for: Self.candidate(deleted), in: []) == .gone)
+    #expect(H.quickAddTarget(for: Self.candidate(deleted), in: [impostor], packTerms: { [] }) == .gone)
+    #expect(H.quickAddTarget(for: Self.candidate(deleted), in: [], packTerms: { [] }) == .gone)
   }
 
   @Test(
@@ -54,12 +54,12 @@ struct CustomWordSaveHelperTests {
     // Overridden while open: same id now lives in the user library.
     let overridden = CustomWord(
       id: pack.id, canonical: "Kubernetes", aliases: ["cube"], source: .user)
-    #expect(H.quickAddTarget(for: Self.candidate(pack), in: [overridden]) == .live(overridden))
+    #expect(H.quickAddTarget(for: Self.candidate(pack), in: [overridden], packTerms: { [pack] }) == .live(overridden))
     // Same canonical under a DIFFERENT id: merge into the user's own entry.
     let sameName = CustomWord(canonical: "kubernetes", aliases: ["k8s"])
-    #expect(H.quickAddTarget(for: Self.candidate(pack), in: [sameName]) == .live(sameName))
+    #expect(H.quickAddTarget(for: Self.candidate(pack), in: [sameName], packTerms: { [pack] }) == .live(sameName))
     // Nothing in the user library: a user-owned override keeping the pack's id.
-    guard case .override(let converted) = H.quickAddTarget(for: Self.candidate(pack), in: []) else {
+    guard case .override(let converted) = H.quickAddTarget(for: Self.candidate(pack), in: [], packTerms: { [pack] }) else {
       Issue.record("expected override")
       return
     }
@@ -111,13 +111,17 @@ struct CustomWordSaveHelperTests {
     let coordinator = Self.isolatedCoordinator()
     let baseline = coordinator.customWords.count
     let word = CustomWord(canonical: "Saira", aliases: ["sarah"])
-    #expect(await coordinator.saveConfirmingSpelling(word, carrying: " sarah ") == nil)
+    #expect(
+      await coordinator.saveConfirmingSpelling(word, carrying: " sarah ", kind: .hardSwap)
+        == .saved(confirmedKind: .hardSwap))
     #expect(coordinator.customWords.count == baseline + 1)
     #expect(Self.word(word.id, in: coordinator)?.aliases == ["sarah"])
 
     var updated = word
     updated.aliases.append("sara")
-    #expect(await coordinator.saveConfirmingSpelling(updated, carrying: "sara") == nil)
+    #expect(
+      await coordinator.saveConfirmingSpelling(updated, carrying: "sara", kind: .hardSwap)
+        == .saved(confirmedKind: .hardSwap))
     #expect(coordinator.customWords.count == baseline + 1, "update, not a second add")
     #expect(Self.word(word.id, in: coordinator)?.aliases == ["sarah", "sara"])
   }
@@ -127,8 +131,11 @@ struct CustomWordSaveHelperTests {
     let coordinator = Self.isolatedCoordinator()
     let baseline = coordinator.customWords.count
     let tooLong = CustomWord(canonical: String(repeating: "x", count: 600))
-    let message = await coordinator.saveConfirmingSpelling(tooLong, carrying: "x")
-    #expect(message != nil)
+    let result = await coordinator.saveConfirmingSpelling(tooLong, carrying: "x", kind: .hardSwap)
+    guard case .refused = result else {
+      Issue.record("expected a refusal, got \(result)")
+      return
+    }
     #expect(coordinator.customWords.count == baseline && Self.word(tooLong.id, in: coordinator) == nil)
   }
 
@@ -141,10 +148,59 @@ struct CustomWordSaveHelperTests {
     // Same canonical under a new id: `add` refuses silently (returns nil) and
     // writes nothing, so the spelling never lands and the helper says so.
     let twin = CustomWord(canonical: "Codex", aliases: ["kodex"])
-    let message = await coordinator.saveConfirmingSpelling(twin, carrying: "kodex")
-    #expect(message == QuickAddPanelCopy.newWordNotSaved)
+    let result = await coordinator.saveConfirmingSpelling(twin, carrying: "kodex", kind: .hardSwap)
+    #expect(result == .refused(QuickAddPanelCopy.newWordNotSaved))
     #expect(coordinator.customWords.count == baseline)
     #expect(Self.word(existing.id, in: coordinator)?.aliases == [])
     #expect(Self.word(twin.id, in: coordinator) == nil)
+  }
+
+  @Test("#5075: each kind is stored and confirmed from the write itself; a spelling already stored keeps its kind")
+  func kindIsStoredAndConfirmed() async {
+    let coordinator = Self.isolatedCoordinator()
+    var word = CustomWord(canonical: "Zorblax", aliases: ["zor blax"])
+    #expect(await coordinator.add(word) == nil)
+    word.aliases.append("sorb lax")
+    #expect(
+      await coordinator.saveConfirmingSpelling(word, carrying: "sorb lax", kind: .selfLearning)
+        == .saved(confirmedKind: .selfLearning))
+    word.aliases.append("zor black")
+    #expect(
+      await coordinator.saveConfirmingSpelling(word, carrying: "zor black", kind: .hardSwap)
+        == .saved(confirmedKind: .hardSwap))
+    #expect(
+      await coordinator.saveConfirmingSpelling(word, carrying: "Zor Blax", kind: .selfLearning)
+        == .alreadyHad)
+    #expect(Self.word(word.id, in: coordinator)?.learnedAliases == ["sorb lax"])
+  }
+
+  @Test("Accepting a pack term does not restore a deleted built-in with the same name")
+  func acceptingPackTermKeepsBuiltInDeleted() async throws {
+    let coordinator = Self.isolatedCoordinator()
+    let builtin = try #require(coordinator.customWords.first { $0.canonical == "CLI" })
+    _ = await coordinator.remove(id: builtin.id)
+    let packOverride = CustomWord(canonical: "CLI", aliases: ["see ell eye"])
+
+    #expect(
+      await coordinator.saveConfirmingSpelling(packOverride, carrying: "see ell eye", kind: .hardSwap)
+        == .refused(QuickAddPanelCopy.newWordNotSaved))
+    #expect(await coordinator.refreshFromDiskIfPossible())
+    #expect(coordinator.customWords.contains { $0.canonical == "CLI" } == false)
+  }
+
+  @Test("#5075: compose reports a creation only from its own receipt; a deleted built-in stays deleted")
+  func composeCreationComesFromTheReceipt() async throws {
+    let coordinator = Self.isolatedCoordinator()
+    let new = CustomWord(canonical: "Saira", aliases: ["sarah"], learnedAliases: ["sarah"])
+    let created = await coordinator.addReportingCreation(new)
+    #expect(QuickAddWiring.newWordResult(created, draft: new) == .created(canonical: "Saira", saveKind: .selfLearning))
+    let builtin = try #require(coordinator.customWords.first { $0.source == .builtin && !$0.aliases.isEmpty })
+    _ = await coordinator.remove(id: builtin.id)
+    let again = CustomWord(canonical: builtin.canonical, aliases: [builtin.aliases[0]])
+    let result = await coordinator.addReportingCreation(again)
+    #expect(QuickAddWiring.newWordResult(result, draft: again).isRefused)
+    #expect(Self.word(builtin.id, in: coordinator) == nil)
+    #expect(await coordinator.refreshFromDiskIfPossible())
+    #expect(Self.word(builtin.id, in: coordinator) == nil)
   }
 }

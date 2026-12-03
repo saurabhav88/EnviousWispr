@@ -167,7 +167,7 @@ package enum CustomWordsCSV {
       // `aliases` lists EVERY spelling in stored order, because order matters to the corrector
       // (the first spelling owns a shared no-space form); `self_learning` marks which of them
       // are Self-Learning.
-      // `WordCorrector.isCheckerOnly`'s rule, with the learned list looked up as a set so a
+      // `CustomWord.isCheckerOnly(alias:)`'s rule, with the learned list looked up as a set so a
       // word with thousands of spellings encodes in linear time.
       let learned = Set(word.learnedAliases)
       let selfLearning =
@@ -231,7 +231,7 @@ package struct CSVWordsImportFileParser: ImportFileParser {
   /// Excel's `sep=,` / `sep=;` first line declares the separator. It is used, and blanked (its
   /// line break kept, so later line numbers stay true) so it is never read as a word.
   private static func removingSeparatorDeclaration(_ text: String) -> (String, Unicode.Scalar?) {
-    let firstLineEnd = text.firstIndex(where: { $0 == "\n" || $0 == "\r" }) ?? text.endIndex
+    let firstLineEnd = text.firstIndex(where: \.isNewline) ?? text.endIndex
     let firstLine = text[..<firstLineEnd].trimmingCharacters(in: .whitespaces)
       .replacingOccurrences(of: "\u{FEFF}", with: "")
     guard firstLine.lowercased().hasPrefix("sep="), firstLine.unicodeScalars.count == 5,

@@ -105,7 +105,7 @@ import Testing
       sink.cancels += 1
       cancelWaiter.note()
     }
-    service.onToggleRecording = {
+    service.onToggleRecording = { _ in
       sink.toggles += 1
       toggleWaiter.note()
     }

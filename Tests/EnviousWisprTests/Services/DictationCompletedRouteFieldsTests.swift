@@ -46,6 +46,27 @@ struct DictationCompletedRouteFieldsTests {
       #expect(props?["route_fallback_reason"] == nil)
     }
 
+    // MARK: - #4930 History commit timing
+
+    @Test("commit timing travels as Int ms when measured and is absent when not")
+    func commitTimingTravelsAsNumbers() {
+      let box = Box()
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        MainActor.assumeIsolated { if event.name == "dictation.completed" { box.event = event } }
+      }
+      defer { TelemetryService.shared.testEventHook = nil }
+      TelemetryService.shared.reportDictationCompleted(
+        transcript: Transcript(text: "hello"), inputMode: "ptt", model: nil,
+        historyCommitQueueMs: 7, historyCommitMs: 3)
+      #expect(box.event?.intProps["history_commit_queue_ms"] == 7)
+      #expect(box.event?.intProps["history_commit_ms"] == 3)
+
+      TelemetryService.shared.reportDictationCompleted(
+        transcript: Transcript(text: "hello"), inputMode: "ptt", model: nil)
+      #expect(box.event?.intProps["history_commit_queue_ms"] == nil)
+      #expect(box.event?.intProps["history_commit_ms"] == nil)
+    }
+
     // MARK: - #2970 seconds travel as numbers
 
     /// The four `*_seconds` properties are Double on the wire, the same type as

@@ -222,22 +222,32 @@ struct WhatsNewGiftGlyph: View {
     Color(red: 0.541, green: 0.169, blue: 0.886),
   ]
 
+  /// The one drawing of the unread rainbow gift, shared by the still (Reduce Motion) and
+  /// animated paths so both draw identical pixels at the same phase (#5175). Internal, not
+  /// private, so `WhatsNewMenuTests` can compare it pixel for pixel.
+  static func unreadRainbowGlyph(phase: Double) -> some View {
+    LinearGradient(
+      colors: rainbowColors,
+      startPoint: UnitPoint(x: phase - 1.0, y: 0.0),
+      endPoint: UnitPoint(x: phase, y: 1.0)
+    )
+    .mask(Image(systemName: "gift").font(.system(size: 15, weight: .semibold)))
+    .compositingGroup()
+  }
+
   var body: some View {
     if isUnread {
-      TimelineView(
-        .animation(
-          minimumInterval: reduceMotion ? 1.0 : (1.0 / 30.0), paused: activeState == .inactive)
-      ) { context in
-        let t = context.date.timeIntervalSinceReferenceDate
-        let phase = reduceMotion ? 0.25 : (t.truncatingRemainder(dividingBy: 3.0) / 3.0)
-
-        LinearGradient(
-          colors: Self.rainbowColors,
-          startPoint: UnitPoint(x: phase - 1.0, y: 0.0),
-          endPoint: UnitPoint(x: phase, y: 1.0)
-        )
-        .mask(Image(systemName: "gift").font(.system(size: 15, weight: .semibold)))
-        .compositingGroup()
+      Group {
+        if reduceMotion {
+          // Reduce Motion holds the gift still, so no timeline is mounted (#5175).
+          Self.unreadRainbowGlyph(phase: 0.25)
+        } else {
+          TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: activeState == .inactive)) {
+            context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Self.unreadRainbowGlyph(phase: t.truncatingRemainder(dividingBy: 3.0) / 3.0)
+          }
+        }
       }
       .frame(width: 18, height: 18)
       .accessibilityHidden(true)

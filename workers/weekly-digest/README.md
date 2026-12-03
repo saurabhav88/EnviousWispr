@@ -201,8 +201,8 @@ the daily report's per-day shape:
 "Used" means at least one successful dictation, not a launch. Someone who opens
 the app and never dictates is not counted as a user.
 
-"Began setting up" comes from the `onboarding.started` EVENT, fired on the
-"Get Started" tap (`OnboardingV2View.swift:670`). It says setup BEGAN in the
+"Began setting up" comes from the `onboarding.started` event emitted when the
+user starts Setup (`OnboardingTelemetryObserver.setupStarted()`). It says setup began in the
 window, not that it was a first time: Diagnostics has a "Restart Onboarding"
 action (`DiagnosticsSettingsView.swift:106`), so an existing user can emit it
 again. The wording stays at what the event proves.

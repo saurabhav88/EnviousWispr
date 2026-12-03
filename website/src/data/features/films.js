@@ -23,9 +23,9 @@ export const SCENES = {
   // pill, then the next dictation. Pill wording is the app's own
   // (help/self-learning-dictionary.md, "Read the pill").
   selflearn: [
-    { label: 'Names', title: 'Correcting a name', where: 'On your Mac', pasted: 'Send the draft to ', wrong: 'Sasha', fixed: 'Saoirse', tail: ' tonight.', pill: 'Added “Saoirse” to Dictionary', out: 'Saoirse signed off on the draft.', out_marks: ['Saoirse'], explain: 'Checked locally each time before changing your text.' },
-    { label: 'Tools', title: 'Working in your daily apps', where: 'On your Mac', pasted: 'The build runs on ', wrong: 'Twist', fixed: 'Tuist', tail: ' now.', pill: 'Added “Tuist” to Dictionary', out: 'Run Tuist before you open the project.', out_marks: ['Tuist'], explain: 'Checked locally against context before it is applied.' },
-    { label: 'Updates', title: 'Updating an existing word', where: 'On your Mac', pasted: 'Put the notes in ', wrong: 'Motion', fixed: 'Notion', tail: ' for now.', pill: '“Notion” updated', out: 'The roadmap lives in Notion.', out_marks: ['Notion'], explain: 'The new mishearing is attached to your existing word.' },
+    { label: 'Names', title: 'Correcting a name', where: 'On your Mac', pasted: 'Send the draft to ', wrong: 'Sasha', fixed: 'Saoirse', tail: ' tonight.', subtitle: 'Added to dictionary', out: 'Saoirse signed off on the draft.', out_marks: ['Saoirse'], explain: 'Checked locally each time before changing your text.' },
+    { label: 'Tools', title: 'Working in your daily apps', where: 'On your Mac', pasted: 'The build runs on ', wrong: 'Twist', fixed: 'Tuist', tail: ' now.', subtitle: 'Added to dictionary', out: 'Run Tuist before you open the project.', out_marks: ['Tuist'], explain: 'Checked locally against context before it is applied.' },
+    { label: 'Updates', title: 'Updating an existing word', where: 'On your Mac', pasted: 'Put the notes in ', wrong: 'Motion', fixed: 'Notion', tail: ' for now.', subtitle: 'Updated in dictionary', out: 'The roadmap lives in Notion.', out_marks: ['Notion'], explain: 'The new mishearing is attached to your existing word.' },
   ],
   // Smart Formatting (2.5.0/2.5.1 What's New): spoken technical text written the
   // way you would type it. Every example is a row in help/numbers-dates-and-times.md
@@ -60,13 +60,13 @@ export const DURATIONS = {
   correction: [1800, 850, 650, 3200],
   formatting: [1800, 850, 700, 3200],
   languages: [1900, 850, 700, 3200],
-  selflearn: [1500, 2800, 4000, 3200],
+  selflearn: [1500, 2800, 12000, 3200],
   preview: [4800, 450, 450, 3000],
 };
 
 export const STATUS_WORDS = {
   quickadd: ['Select the misheard words.', 'Pick the word you meant.', 'Press Return to add the spelling.', ''],
-  selflearn: ['Pasting the dictation', 'Editing the misheard word', 'Saved to dictionary, with four seconds to undo', ''],
+  selflearn: ['Pasting the dictation', 'Editing the misheard word', 'The spelling is saved. The Mac app gives you 12 seconds to undo it.', ''],
   snippets: ['A short spoken phrase…', 'Finding your saved text…', 'Your words, ready to use…', ''],
   formatting: ['Listening to the example…', 'Formatting on your Mac…', 'Written the way you would type it…', ''],
   languages: ['Listening to the example…', 'Reading it in your language…', 'Written the way you would type it…', ''],

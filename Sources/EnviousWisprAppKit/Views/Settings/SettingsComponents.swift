@@ -1619,6 +1619,10 @@ struct BrandedSegmentedPicker<T: Hashable>: View {
   /// #4611 D14: a small spinner after an option's label while its work runs (the meeting page's
   /// AI summary tab while a summary is written). False for every option by default.
   var busy: (T) -> Bool = { _ in false }
+  /// #5075: an option that cannot be chosen right now (Quick Add's Self-Learning while "Fix words
+  /// it learned" is off). Natively disabled, dimmed like other unavailable controls, and still
+  /// announced as selected when it is the current value. False for every option by default.
+  var isDisabled: (T) -> Bool = { _ in false }
 
   private var verticalPadding: CGFloat { comfortable ? 11 : 7 }
   private var horizontalPadding: CGFloat { comfortable ? 18 : 12 }
@@ -1711,6 +1715,8 @@ struct BrandedSegmentedPicker<T: Hashable>: View {
         tint: isSelected ? SettingsHover.selectedRowVeil : SettingsHover.rowTint)
     }
     .buttonStyle(.plain)
+    .disabled(isDisabled(option.value))
+    .opacity(isDisabled(option.value) ? 0.55 : 1)
     // The chosen option is where a search arrival lands: it is the picker's current value.
     .settingsArrivalFocusControl(enabled: isSelected)
     .accessibilityValue(

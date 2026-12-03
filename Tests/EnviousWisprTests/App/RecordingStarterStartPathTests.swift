@@ -135,9 +135,12 @@ import Testing
     micStatus: AVAuthorizationStatus = .authorized,
     micPrompt: MicPromptStub? = nil,
     duringRecoveryArm: (@MainActor () -> Void)? = nil,
+    duringRecoveryArmAsync: (@MainActor () async -> Void)? = nil,
     onRecoveryArm: (@MainActor (ASRBackendType) -> Void)? = nil,
     onRecoveryModel: (@MainActor (LocalPolishModelID, String) -> Void)? = nil,
-    withLifecycle: Bool = false
+    withLifecycle: Bool = false,
+    audioOverride: (any AudioCaptureInterface)? = nil,
+    driverOverride: KernelDictationDriver? = nil
   ) -> Fixture {
     // The overlay used to post an `NSAccessibility` notification against
     // `NSApp.mainWindow` on every `.recording` push, and `NSApp` is an
@@ -151,10 +154,13 @@ import Testing
     // crash gets attributed to the wrong change.
     _ = NSApplication.shared
     let audio = RouterTestAudioCapture()
+    let activeAudio: any AudioCaptureInterface = audioOverride ?? audio
     let asr = RouterTestASRManager()
     let store = DictationRuntimeFixtures.tempStore()
-    let pipeline = DictationRuntimeFixtures.makeParakeetDriver(
-      audioCapture: audio, asrManager: asr, store: store)
+    let pipeline =
+      driverOverride
+      ?? DictationRuntimeFixtures.makeParakeetDriver(
+        audioCapture: activeAudio, asrManager: asr, store: store)
     let whisperKernelDriver = DictationRuntimeFixtures.makeWhisperPipeline(
       audioCapture: audio, store: store)
     // #959: isolate each fixture's settings in its own UserDefaults suite so a
@@ -220,6 +226,7 @@ import Testing
         onRecoveryModel?(polishModel, polishWireModel)
         onRecoveryArm?(backend)
         duringRecoveryArm?()
+        await duringRecoveryArmAsync?()
         if releaseDuringRecoveryArm { await finalizer.userStop() }
         if recoveringDuringArm {
           recovering = true
@@ -254,7 +261,7 @@ import Testing
       lifecycle = nil
     }
     let starter = RecordingStarter(
-      audioCapture: audio,
+      audioCapture: activeAudio,
       asrManager: asr,
       kernelDriver: pipeline,
       whisperKernelDriver: whisperKernelDriver,
@@ -271,10 +278,11 @@ import Testing
         makeDirective: makeRecoveryDirective,
         cleanupArm: { _ in },
         isRecovering: { recovering },
-        signalPendingLiveStart: {},
-        discardActive: {
-          discards.count += 1
-          discards.noticeWasStillUp.append(Self.showsRecoveryOffer(overlay))
+        offerDiscardForBlockedStart: {
+          .preview {
+            discards.count += 1
+            discards.noticeWasStillUp.append(Self.showsRecoveryOffer(overlay))
+          }
         }),
       // #2648: a REAL lease, not the always-allow seam. The admission rows hold
       // it as another workload and assert both start routes refuse, which a seam
@@ -507,7 +515,7 @@ import Testing
     fx.asr.activeBackendType = .parakeet
     _ = await fx.starter.start()
 
-    try fx.overlayHost.sendCurrentUserActionThroughRoot(.discardRecovery)
+    try fx.overlayHost.sendCurrentUserActionThroughRoot(.discardRecovery(nil))
 
     #expect(fx.discards.count == 1, "Discard reached nobody")
     #expect(
@@ -678,6 +686,44 @@ import Testing
     #expect(step.llmProvider == .egOne)
     #expect(step.polishModelID == .egOne(.micro))
     #expect(step.llmModel == LLMProvider.egOneModelName)
+  }
+
+  @Test(
+    "polishIntent freezes skipPolish bypass across start, toggle, and meeting wait while preserving configured control and stop toggle",
+    arguments: [(true, false, false), (true, true, false), (true, false, true), (true, true, true), (false, false, false), (false, true, false)]
+  )
+  func polishIntentAcrossStartToggleAndMeetingWait(_ scenario: (skipPolish: Bool, useToggle: Bool, afterMeetingWait: Bool)) async throws {
+    var recovery: [(model: LocalPolishModelID, wire: String)] = []
+    let fx = Self.makeFixture(onRecoveryModel: { recovery.append(($0, $1)) })
+    fx.settings.llmProvider = .claude
+    fx.settings.llmModel = "claude-haiku-4-5"
+    fx.settings.dictationTranslationTarget = .german
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    let intent: DictationPolishIntent = scenario.skipPolish ? .skipPolish : .configured
+    let invoke: @MainActor () async -> Void = {
+      if scenario.useToggle { await fx.starter.toggle(source: .toggleHotkey, polishIntent: intent) }
+      else { _ = await fx.starter.start(polishIntent: intent) }
+    }
+    if scenario.afterMeetingWait {
+      let parked = try #require(await Self.parkPress(fx, invoke))
+      #expect(fx.engineLease.release(parked.meeting))
+      await parked.task.value
+    } else {
+      await invoke()
+    }
+    let config = try #require(fx.kernelDriver.currentSessionConfig)
+    let expectedModel: LocalPolishModelID = scenario.skipPolish ? .singleModel(for: .none) : .singleModel(for: .claude)
+    let expectedWire = scenario.skipPolish ? "" : "claude-haiku-4-5"
+    #expect(config.llmProvider == expectedModel.provider && config.polishModelID == expectedModel)
+    #expect(config.llmModel == expectedWire && config.polishIntent == intent)
+    #expect(config.translationTarget == (scenario.skipPolish ? nil : .german))
+    #expect(recovery.count == 1 && recovery.first?.model == expectedModel && recovery.first?.wire == expectedWire)
+    #expect(fx.settings.llmProvider == .claude && fx.settings.llmModel == "claude-haiku-4-5" && fx.settings.dictationTranslationTarget == .german)
+    if !scenario.skipPolish {
+      await fx.starter.toggle(source: .toggleHotkey, polishIntent: .skipPolish)
+      #expect(recovery.count == 1 && fx.kernelDriver.llmPolish.llmProvider == .claude)
+    }
   }
 
   @Test func lastUserStopAccessIsThreadedFromFinalizer() async {
@@ -1766,8 +1812,8 @@ final class TurnClock {
   /// microphone they already let go of (and can later see a failure notice for it).
   extension RecordingStarterStartPathTests {
 
-    @Test("a press's pre-warm and its take's own start share one microphone deadline")
-    func pressSharesOneDeadline() async {
+    @Test("a press's pre-warm and its take's own start share one microphone budget")
+    func pressSharesOneDeadline() async throws {
       let fx = Self.makeFixture()
       fx.asr.activeBackendType = .parakeet
       fx.asr.isModelLoaded = true
@@ -1777,44 +1823,210 @@ final class TurnClock {
 
       _ = await fx.starter.start()
       #expect(await takeStarted.wait(), "the take's own start ran")
+      let after = ContinuousClock.now
 
-      let preWarm = fx.audio.preWarmDeadlines
-      #expect(preWarm.count == 1)
-      #expect(fx.audio.startEnginePhaseDeadlines == preWarm, "the take must not renew the budget")
-      if let deadline = preWarm.first {
-        #expect(deadline >= MicrophoneStartBudget.deadline(from: before))
-        #expect(deadline <= MicrophoneStartBudget.deadline(from: .now))
+      let preWarm = try #require(fx.audio.preWarmDeadlines.first)
+      let takeStart = try #require(fx.audio.startEnginePhaseDeadlines.first)
+      #expect(fx.audio.preWarmDeadlines.count == 1)
+      #expect(fx.audio.startEnginePhaseDeadlines.count == 1)
+      #expect(preWarm >= MicrophoneStartBudget.deadline(from: before))
+      #expect(takeStart >= preWarm)
+      #expect(takeStart <= MicrophoneStartBudget.deadline(from: after))
+    }
+
+    @Test("preflight waits do not spend the mic budget through start and format rebuild", arguments: [false, true])
+    func preflightWaitsDoNotSpendTheBudget(useToggle: Bool) async throws {
+      let engine = FakeEngine(behavior: .batchSuccess(text: "hello"), clock: FakeClock())
+      try await engine.warmUp(modelReceipt: nil)
+      engine.blockWarmUpFromCache = !useToggle
+      let capture = FakeAudioCapture()
+      capture.stabilizationResults = [false, true]
+      let rebuildReached = AudioUnitLaneTests.Signal()
+      capture.duringStartEnginePhase = { [weak capture] in
+        if capture?.startEnginePhaseDeadlines.count == 2 {
+          rebuildReached.fire()
+        }
+      }
+      defer { capture.duringStartEnginePhase = nil }
+      let kernel = RecordingSessionKernel(
+        adapter: engine, audioCapture: capture, vad: FakeVADSignalSource(),
+        currentTick: { 0 }, sleepTicks: { _ in }, processText: { raw, _ in raw },
+        store: { _, _, _ in }, deliver: { _, _ in .pasted },
+        engineMutationScope: .alwaysAllowedForTesting, minimumRecordingTicks: 0)
+      let driver = KernelDictationDriver(
+        kernel: kernel,
+        observer: KernelHeartPathTelemetryObserver(
+          kernel: kernel, audioCapture: capture,
+          emitter: HeartPathTelemetryEmitter(backend: .parakeet, captureTelemetry: .init()), emitLifecycleEvent: { _ in }),
+        outcome: .init(), context: .init(),
+        steps: LimbSteps(
+          snippetExpansion: .init(), wordCorrection: .init(), learnedWordCheck: .init(), fillerRemoval: .init(),
+          emojiFormatter: .init(), inverseTextNormalization: .init(), englishSpelling: .init(target: .text),
+          llmPolish: .init(keychainManager: .init(), localPolishers: .llamaForTests),
+          englishSpellingAfterPolish: .init(target: .polishedText), emojiRestore: .init(), casualEnding: .init()),
+        adapter: engine, engineMutationScope: .alwaysAllowedForTesting)
+      driver.start()
+      let (installEntered, installRelease) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
+      let (armEntered, armRelease) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
+      let fx = Self.makeFixture(
+        duringRecoveryArmAsync: {
+          armEntered.fire()
+          _ = await armRelease.wait()
+        }, audioOverride: capture, driverOverride: driver)
+      let clock = fx.turnClock
+      fx.starter.budgetClockNow = { clock.now }
+      kernel.budgetClockNow = { clock.now }
+      fx.asr.activeBackendType = .parakeet
+      fx.asr.isModelLoaded = true
+      fx.starter.isSelectedModelInstalled = {
+        installEntered.fire()
+        _ = await installRelease.wait()
+        return true
+      }
+      let origin = clock.now
+      let task = Task {
+        if useToggle {
+          await fx.starter.toggle(source: .toggleHotkey)
+        } else {
+          _ = await fx.starter.start()
+        }
+      }
+      #expect(await installEntered.wait())
+      clock.advance(milliseconds: 600)
+      installRelease.fire()
+      if !useToggle {
+        try #require(
+          await BoundedTestSignal.awaitBounded { await engine.waitForWarmUpFromCacheCount(1) })
+        clock.advance(milliseconds: 900)
+        engine.releaseWarmUpFromCacheBlocker()
+      }
+      #expect(await armEntered.wait())
+      clock.advance(milliseconds: 500)
+      armRelease.fire()
+      await task.value
+      #expect(await rebuildReached.wait())
+      let originDeadline = MicrophoneStartBudget.deadline(from: origin)
+      #expect(capture.rebuildEngineCallCount == 1 && kernel.captureStabilizationTelemetry.rebuiltForFormat == true)
+      if useToggle {
+        let expected = originDeadline.advanced(by: .milliseconds(1_100))
+        #expect(capture.startEnginePhaseDeadlines == [expected, expected])
+      } else {
+        let expectedStart = originDeadline.advanced(by: .milliseconds(2_000))
+        #expect(capture.preWarmDeadlines == [originDeadline.advanced(by: .milliseconds(1_500))])
+        #expect(capture.startEnginePhaseDeadlines == [expectedStart, expectedStart])
       }
     }
 
-    @Test("time spent in the press's preflight waits comes out of its microphone budget")
-    func preflightWaitSpendsTheBudget() async {
-      let fx = Self.makeFixture()
+    @Test("release, cancel, or supersession during preflight starts nothing, then a healthy next start succeeds",
+      arguments: ["releaseInstall", "cancelInstall", "releaseArm", "cancelArm", "supersedeInstall"])
+    func preflightCancelAndReleaseThenHealthyStart(_ scenario: String) async {
+      let (entered, release) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
+      var (blockArm, blockInstall) = (scenario.hasSuffix("Arm"), !scenario.hasSuffix("Arm"))
+      let fx = Self.makeFixture(duringRecoveryArmAsync: {
+        guard blockArm else { return }
+        entered.fire()
+        _ = await release.wait()
+      })
       fx.asr.activeBackendType = .parakeet
       fx.asr.isModelLoaded = true
-      let entered = AudioUnitLaneTests.Signal()
-      let release = AudioUnitLaneTests.Signal()
       fx.starter.isSelectedModelInstalled = {
+        guard blockInstall else { return true }
         entered.fire()
         _ = await release.wait()
         return true
       }
-      let before = ContinuousClock.now
-
-      let start = Task { await fx.starter.start() }
-      #expect(await entered.wait(), "the press is in its installation read")
-      let preflightEnded = ContinuousClock.now
-      release.fire()
-      _ = await start.value
-
-      let deadline = fx.audio.preWarmDeadlines.first
-      #expect(deadline != nil)
-      if let deadline {
-        #expect(deadline >= MicrophoneStartBudget.deadline(from: before))
-        #expect(
-          deadline < MicrophoneStartBudget.deadline(from: preflightEnded),
-          "the budget began at the press, not after the preflight wait")
+      if scenario == "supersedeInstall" {
+        guard let parked = await Self.parkPress(fx, { _ = await fx.starter.start() }) else {
+          Issue.record("could not park press behind meeting")
+          return
+        }
+        let released = fx.engineLease.release(parked.meeting)
+        #expect(await entered.wait() && released)
+        fx.pendingRequests.cancelPending()
+        release.fire()
+        await parked.task.value
+      } else {
+        let first = Task { await fx.starter.start() }
+        #expect(await entered.wait())
+        if scenario.hasPrefix("release") {
+          await fx.finalizer.userStop()
+        } else {
+          await fx.finalizer.cancel(trigger: .shortcut)
+        }
+        release.fire()
+        #expect(await first.value == .noRecording)
       }
+      #expect(fx.audio.startEnginePhaseDeadlines.isEmpty && fx.kernelDriver.state == .idle && fx.engineLease.isBusy == false)
+      (blockInstall, blockArm) = (false, false)
+      let started = AudioUnitLaneTests.Signal()
+      fx.audio.onStartEnginePhase = { started.fire() }
+      let healthyBefore = ContinuousClock.now
+      _ = await fx.starter.start()
+      #expect(await started.wait() && fx.audio.startEnginePhaseDeadlines.count == 1)
+      #expect((fx.audio.startEnginePhaseDeadlines.first ?? .now) >= MicrophoneStartBudget.deadline(from: healthyBefore))
+    }
+
+    @Test(
+      "PTT and Toggle cancel cleanly without dispatching toggleRecording if audio lifecycle resets during preflight",
+      arguments: [false, true])
+    func startOrToggleCancelsWhenAudioLifecycleResetsDuringPreflight(useToggle: Bool) async {
+      let manager = AudioCaptureManager()
+      let source = KernelMicrophoneStartBudgetTests.LifecycleStubSource()
+      manager.installSourceFactoryForTesting { _ in source }
+      let fx = Self.makeFixture(
+        duringRecoveryArm: { manager.tearDownWarmEngineForSystemSleep() },
+        audioOverride: manager)
+      fx.asr.activeBackendType = .parakeet
+      fx.asr.isModelLoaded = true
+
+      if useToggle {
+        await fx.starter.toggle(source: .toolbar)
+      } else {
+        #expect(await fx.starter.start() == .noRecording)
+      }
+      #expect(source.prepareCount == (useToggle ? 0 : 1))
+      #expect(fx.kernelDriver.state == .idle && fx.engineLease.isBusy == false)
+
+      // Lifecycle reset during `isSelectedModelInstalled` returning false must NOT show a stale missing-model warning.
+      fx.starter.isSelectedModelInstalled = {
+        manager.tearDownWarmEngineForSystemSleep()
+        return false
+      }
+      if useToggle {
+        await fx.starter.toggle(source: .toolbar)
+      } else {
+        #expect(await fx.starter.start() == .noRecording)
+      }
+      #expect(fx.overlay.renderModel.state.presentation == nil && fx.engineLease.isBusy == false)
+    }
+
+    @Test(
+      "PTT and Toggle cancel cleanly and release the engine token unused if audio lifecycle resets during waitForTurn()",
+      arguments: [false, true])
+    func startOrToggleCancelsWhenAudioLifecycleResetsDuringWaitForTurn(useToggle: Bool) async {
+      let manager = AudioCaptureManager()
+      let source = KernelMicrophoneStartBudgetTests.LifecycleStubSource()
+      manager.installSourceFactoryForTesting { _ in source }
+      let fx = Self.makeFixture(audioOverride: manager)
+      fx.asr.activeBackendType = .parakeet
+      fx.asr.isModelLoaded = true
+      guard
+        let parked = await Self.parkPress(fx, {
+          if useToggle {
+            await fx.starter.toggle(source: .toolbar)
+          } else {
+            _ = await fx.starter.start()
+          }
+        })
+      else {
+        Issue.record("could not park press behind meeting")
+        return
+      }
+      manager.tearDownWarmEngineForSystemSleep()
+      let released = fx.engineLease.release(parked.meeting)
+      #expect(released)
+      await parked.task.value
+      #expect(source.prepareCount == 0 && fx.kernelDriver.state == .idle && fx.engineLease.isBusy == false)
     }
 
     @Test("a later press gets its own fresh deadline")

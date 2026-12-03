@@ -226,8 +226,8 @@ struct PillRequestParityTests {
   @Test("Discard calls its owner and then hides the notice") func discardDismisses() throws {
     let rig = Rig()
     var discards = 0
-    let receipt = try #require(rig.director.present(.recoveryNotice(onDiscard: { discards += 1 })))
-    try rig.host.sendUserActionThroughRoot(.discardRecovery, for: receipt)
+    let receipt = try #require(rig.director.present(.recoveryNotice(.preview { discards += 1 })))
+    try rig.host.sendUserActionThroughRoot(.discardRecovery(nil), for: receipt)
     #expect(discards == 1)
     #expect(rig.host.isShowing == false, "a notice the user answered must not stay on screen")
   }
@@ -464,9 +464,9 @@ struct PillRequestParityTests {
       discards += 1
       rig.discardSawPresentation = rig.director.renderModel.state.presentation != nil
     }
-    let receipt = try #require(rig.director.present(.recoveryNotice(onDiscard: onDiscard)))
+    let receipt = try #require(rig.director.present(.recoveryNotice(.preview(onDiscard))))
 
-    try rig.host.sendUserActionThroughRoot(.discardRecovery, for: receipt)
+    try rig.host.sendUserActionThroughRoot(.discardRecovery(nil), for: receipt)
 
     #expect(discards == 1, "Discard reached nobody")
     #expect(

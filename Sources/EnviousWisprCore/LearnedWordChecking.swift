@@ -26,9 +26,10 @@ public struct LearnedWordCheckQuestion: Sendable, Equatable {
   public var contextText: String { String(sentence[contextRange]) }
 
   public var contextRewritten: String {
-    var result = sentence[contextRange]
-    result.replaceSubrange(range, with: word)
-    return String(result)
+    // Mutating the context slice can truncate its end when a pasted word is Foundation-backed.
+    let prefix = sentence[contextRange.lowerBound..<range.lowerBound]
+    let suffix = sentence[range.upperBound..<contextRange.upperBound]
+    return String(prefix) + word + suffix
   }
 
   public var rewritten: String {

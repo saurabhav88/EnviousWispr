@@ -22,6 +22,15 @@ private final class HALStoppedFlag: Sendable {
   func isSet() -> Bool { _lock.withLock { $0 } }
 }
 
+/// Cross-thread set-once latch for `kAudioDevicePropertyIOStoppedAbnormally` (#4934).
+/// Standalone object stored on `HALUnitResources` and captured by the listener block instead of
+/// strongly capturing `HALUnitResources` (zero retain cycle).
+final class HALAbnormalStopLatch: Sendable {
+  private let _lock = OSAllocatedUnfairLock(initialState: false)
+  func set() { _lock.withLock { $0 = true } }
+  func isSet() -> Bool { _lock.withLock { $0 } }
+}
+
 /// Fixed-capacity SPSC ring of pre-allocated raw sample chunks. The AUHAL
 /// render callback (the real HAL IO thread — a harder real-time context than
 /// the tap/delegate queues the other two conformers run on) pushes without
@@ -267,7 +276,7 @@ private final class HALRenderContext: @unchecked Sendable {
       // (#1540, Codex r1 P2). Deleting the flag closes that race.
       switch forward(nativeBuffer: nativeBuffer) {
       case .routed:
-        liveness.markReceived()
+        if !stopped.isSet() { liveness.markReceived() }
       case .benignZeroOutput:
         break  // priming: input is buffered and emitted next call, nothing lost
       case .lost:
@@ -432,11 +441,10 @@ final class HALDeviceInputSource: AudioInputSource {
     #if DEBUG
       probeSnapshotTakenForTesting?()
     #endif
-    // The owner crosses (single-owner hand-off type); the read only looks at its unit.
-    // Checked ON the lane, just before the read: a retirement queued ahead of this probe has
-    // already disposed the unit, so it must not be queried (§3.2).
+    // #4934: per-unit probeGate guarantees `AudioUnitGetProperty` cannot race
+    // `AudioComponentInstanceDispose` on the same handle across `queue` and `retireQueue`.
     let outcome = await lane.run("running_probe", deadline: deadline, attempt: attempt) {
-      resources.isRetired ? false : probe(resources.unit)
+      resources.withNativeUnitForProbe(probe)
     }
     guard liveResources?.generation == generation, case .value(let running) = outcome else {
       return false
@@ -506,12 +514,17 @@ final class HALDeviceInputSource: AudioInputSource {
   var startDeadline: ContinuousClock.Instant?
   /// The cold attempt this source is waiting on, if any. Main-actor owned; cleared on every
   /// terminal path. Abort, a newer attempt and shutdown cancel it, which works before lane
-  /// admission too (§5).
+  /// admission too (§5). Its `OpenLease` is attached atomically on admission inside `Attempt`.
   private var pendingAttempt: AudioUnitLane.Attempt?
-  /// The opened unit of the pending attempt, from the moment the native open produced it until
-  /// exactly one party takes it: the main-actor commit, the lane's late disposal, or a quit.
-  /// Cleanup never depends on the main actor resuming (§3.6).
-  private var pendingHandoff: HALUnitNative.Handoff?
+  /// #4934: in-flight `"native_rate"` lane probe and poll sleep for `waitForFormatStabilization`,
+  /// withdrawn immediately on teardown or lifecycle reset so an idle unit never lingers up to 1.5 s.
+  private var pendingStabilizationAttempt: AudioUnitLane.Attempt?
+  private var stabilizationSleepTask: Task<Void, Never>?
+  /// #4934: cached system-default input UID provider (from `AudioDeviceList` snapshot on
+  /// `@MainActor`), replacing the diagnostic `"default_input_uid"` job on `AudioUnitLane`.
+  var cachedDefaultInputDeviceUID: (@MainActor () -> String?)?
+  /// #4934: generation of the currently committed native unit, if any.
+  package var liveGeneration: UInt64? { liveResources?.generation }
   /// Process-unique attempt keys: every source shares one lane, so per-source counters could
   /// collide.
   #if DEBUG
@@ -537,6 +550,19 @@ final class HALDeviceInputSource: AudioInputSource {
     func deliverListenerForTesting(generation: UInt64) {
       listenerSink.deviceMayHaveVanished(0, generation)
     }
+    /// #4934 test seam: delivers an abnormal-IO-stop callback for `generation` through the real
+    /// sink (main-actor hop and generation check included).
+    func deliverIOStoppedAbnormallyForTesting(generation: UInt64) {
+      listenerSink.ioStoppedAbnormally(0, generation)
+    }
+    /// #4934 test oracle: fired on `@MainActor` after `handleIOStoppedAbnormally` completes
+    /// (whether ignored for stale generation, rebuilt idle, or torn down + interrupted live).
+    var abnormalStopHandledObserverForTesting: (@MainActor () -> Void)?
+    /// #4934 test seam: deterministically triggers the no-buffer stall watchdog for the active session.
+    func fireCaptureStallWatchdogForTesting() {
+      captureStallWatchdogFired(
+        armedSession: captureGeneration, armedAtNs: DispatchTime.now().uptimeNanoseconds)
+    }
     var liveGenerationForTesting: UInt64? { liveResources?.generation }
   #endif
   /// #1434: set (MainActor) when a format-change notification fired while
@@ -544,6 +570,12 @@ final class HALDeviceInputSource: AudioInputSource {
   /// Log-and-telemetry only in v1 — never interrupts the recording. Reset
   /// per session in `startCapture()`.
   private var formatDivergenceObserved = false
+  /// #4934: Generation currently undergoing a bounded `device_liveness` interruption check so
+  /// simultaneous `DeviceIsAlive` and `IOStoppedAbnormally` callbacks share ONE lane read and
+  /// preserve verified `.deviceRemoved` without emitting duplicate interruptions.
+  private var interruptionCheckGeneration: UInt64?
+  private var abnormalStopObservedForCheck = false
+  private var pendingLivenessRecheckForCheck = false
   /// #1434 test seam: injectable native-rate reader (mirrors this file's other
   /// injected readers). Defaults to the real HAL property query.
   /// #4601: the device-alive read (#1408 three-valued), injectable for tests; run on the lane.
@@ -566,7 +598,6 @@ final class HALDeviceInputSource: AudioInputSource {
   #if DEBUG
     var debugZeroFillController: DebugZeroFillController?
   #endif
-  private let captureLiveness = HALCaptureLivenessFlag()
   private var isRecovering = false
 
   private var boundDeviceID: AudioDeviceID?
@@ -751,6 +782,13 @@ final class HALDeviceInputSource: AudioInputSource {
     // intact, and before every remaining throw, so a failed attempt cannot leave
     // the previous session's drain count visible to the next one's ceiling.
     drainedPreRollSampleCount = 0
+    // #4934: reject a unit whose CoreAudio abnormal-stop listener already latched before main-actor
+    // teardown ran (covers both dictation and meetings through the single HAL start path).
+    if let resources = liveResources, resources.abnormalStopLatch.isSet() {
+      teardownUnit()
+      throw AudioError.formatCreationFailed(
+        source: "HALDeviceInputSource.startCapture.io_stopped_abnormally")
+    }
     guard let fwd = forwarder else {
       throw AudioError.formatCreationFailed(
         source: "HALDeviceInputSource.startCapture.missing_forwarder")
@@ -796,7 +834,7 @@ final class HALDeviceInputSource: AudioInputSource {
     )
 
     captureGeneration &+= 1
-    captureLiveness.reset()
+    renderContext?.liveness.reset()
     // #1434: per-session capture-health state. The warm unit outlives sessions
     // (deactivateCapture keeps it pre-rolling), so an idle-time format change or
     // pre-roll ring drop must not bleed into the next recording's telemetry. The
@@ -852,14 +890,8 @@ final class HALDeviceInputSource: AudioInputSource {
   private func armCaptureStallWatchdog() {
     stallWorkItem?.cancel()
     let armedSession = captureGeneration
-    stallDefaultInputUID = nil
-    Task { [weak self, lane] in
-      let read = await lane.run("default_input_uid") { AudioDeviceEnumerator.defaultInputDeviceUID() }
-      guard let self, self.captureGeneration == armedSession, case .value(let uid) = read else {
-        return
-      }
-      self.stallDefaultInputUID = uid
-    }
+    // #4934: read cached default input UID synchronously from snapshot (0 lane jobs, 0 HAL reads).
+    stallDefaultInputUID = cachedDefaultInputDeviceUID?()
     let armedAtNs = DispatchTime.now().uptimeNanoseconds
     let item = Self.makeStallWorkItem(
       armedSession: armedSession, armedAtNs: armedAtNs, source: self)
@@ -881,7 +913,11 @@ final class HALDeviceInputSource: AudioInputSource {
   private func captureStallWatchdogFired(armedSession: UInt64, armedAtNs: UInt64) {
     guard captureGeneration == armedSession else { return }
     guard isCapturing else { return }
-    guard !captureLiveness.wasReceived() else { return }
+    // #4934: once CoreAudio has latched an abnormal I/O stop on this unit, let the interruption
+    // classifier own the exit (`.deviceRemoved` / `.engineLost`) instead of committing a `.noBuffers`
+    // stall that skips interruption salvage of usable pre-roll.
+    guard !(liveResources?.abnormalStopLatch.isSet() ?? false) else { return }
+    guard !(renderContext?.liveness.wasReceived() ?? false) else { return }
 
     let ctx = CaptureStallContext(
       sessionID: armedSession,
@@ -964,10 +1000,9 @@ final class HALDeviceInputSource: AudioInputSource {
     forwarder = nil
     streamContinuation = nil
     teardownUnit()
-    // Every release this source queued (the committed unit, any abandoned open's unit, earlier
-    // cleanups) is ahead of this empty lane job, so waiting for it within the deadline waits for
-    // all of them, without the main actor.
-    return lane.retireAndWait(deadline: deadline) {}
+    // #4934: cutoff barrier over all outstanding opens, in-transit leases, and deferred/queued/
+    // running retires on `lane` within the caller's termination deadline.
+    return lane.retireAndWait(deadline: deadline)
   }
 
   /// Real settling check (#1434 — replaces a stub whose comment asserted the
@@ -991,6 +1026,12 @@ final class HALDeviceInputSource: AudioInputSource {
   ///
   /// No bound device / no live unit → true (nothing to stabilize; matches the
   /// manager's no-active-source short-circuit).
+  #if DEBUG
+    /// #4934: injectable poll sleep seam for `waitForFormatStabilization` so tests can hold a
+    /// pre-warm stabilization wait off the audio lane until a racing adoption/sleep completes.
+    var stabilizationSleepForTesting: (@MainActor (Duration) async -> Void)?
+  #endif
+
   func waitForFormatStabilization(maxWait: TimeInterval, pollInterval: TimeInterval) async -> Bool {
     guard let deviceID = boundDeviceID, let context = renderContext,
       let generation = liveResources?.generation
@@ -1007,16 +1048,40 @@ final class HALDeviceInputSource: AudioInputSource {
       maxWait: maxWait,
       pollInterval: pollInterval,
       readRate: { [weak self, lane, nativeRateReader] in
-        let read = await lane.run("native_rate", deadline: readDeadline) {
+        guard let self, self.liveResources?.generation == generation else { return nil }
+        let attempt = AudioUnitLane.Attempt.make()
+        self.pendingStabilizationAttempt = attempt
+        let read = await lane.run("native_rate", deadline: readDeadline, attempt: attempt) {
           nativeRateReader(deviceID)
         }
-        guard self?.liveResources?.generation == generation, case .value(let rate) = read else {
+        if self.pendingStabilizationAttempt === attempt {
+          self.pendingStabilizationAttempt = nil
+        }
+        guard self.liveResources?.generation == generation, case .value(let rate) = read else {
           return nil
         }
         return rate
       },
-      sleep: { try? await Task.sleep(for: $0) },
-      remaining: { readDeadline - ContinuousClock.now }
+      sleep: { [weak self] delay in
+        guard let self, self.liveResources?.generation == generation else { return }
+        let task: Task<Void, Never>
+        #if DEBUG
+          if let customSleep = self.stabilizationSleepForTesting {
+            task = Task<Void, Never> { @MainActor in await customSleep(delay) }
+          } else {
+            task = Task<Void, Never> { try? await Task.sleep(for: delay) }
+          }
+        #else
+          task = Task<Void, Never> { try? await Task.sleep(for: delay) }
+        #endif
+        self.stabilizationSleepTask = task
+        await task.value
+        if self.stabilizationSleepTask == task { self.stabilizationSleepTask = nil }
+      },
+      remaining: { [weak self] in
+        guard let self, self.liveResources?.generation == generation else { return .zero }
+        return readDeadline - ContinuousClock.now
+      }
     )
     let elapsed = Self.stabMs(ContinuousClock.now - stabStart)
     let settledLabel = outcome.settledRate.map { String(Int($0)) } ?? "unstable"
@@ -1118,28 +1183,69 @@ final class HALDeviceInputSource: AudioInputSource {
     teardownUnit()
   }
 
-  /// #4934: the one path that queues a release, so each carries its own step marker.
-  private func queueRelease(_ take: @escaping @Sendable () -> HALUnitResources?) {
+  /// #4934: the one path that queues a committed unit's release on `retireQueue`, carrying its
+  /// `UnitSlotToken`, step marker, and per-unit `probeGate` deferral.
+  private func queueRelease(_ resources: HALUnitResources) {
     let progress = AudioUnitLane.ReleaseProgress()
-    lane.retire(progress: progress) { take()?.retire(progress: progress) }
+    let token = resources.takeSlotToken()
+    lane.retire(
+      progress: progress,
+      slotToken: token,
+      deferVia: { dispatch in resources.claimRetirement(dispatch: dispatch) }
+    ) {
+      resources.retire(progress: progress)
+    }
   }
 
-  /// The ONE way a pending attempt is given up (abort, a newer attempt, stop, quit). It cancels
-  /// the attempt and, in the same step, queues a lane job that retires the attempt's unit if
-  /// nobody took it: that job runs after the open finishes (the lane is serial), so the unit has a
-  /// cleanup owner at once, even when it was already handed to a main-actor continuation that has
-  /// not resumed (§3.6).
+  private func cancelPendingStabilization() {
+    let probe = pendingStabilizationAttempt
+    pendingStabilizationAttempt = nil
+    probe?.cancel()
+    let sleepTask = stabilizationSleepTask
+    stabilizationSleepTask = nil
+    sleepTask?.cancel()
+  }
+
+  /// The ONE way a pending attempt is given up (abort, a newer attempt, stop, quit). Cancels the
+  /// attempt and atomically hands its lane-owned `OpenLease` to `transitionOpenToRetire` under
+  /// `AudioUnitLane`'s lock (combining handoff claim + retire registration + QuitBarrier
+  /// inheritance; if the worker has not staged a unit yet, keeps the lease tracked until the
+  /// worker finishes).
   private func abandonPendingAttempt() {
+    cancelPendingStabilization()
     guard let attempt = pendingAttempt else { return }
-    let handoff = pendingHandoff
     pendingAttempt = nil
-    pendingHandoff = nil
     attempt.cancel()
-    if let handoff { queueRelease { handoff.take() } }
+    if let lease = attempt.lease {
+      lane.transitionOpenToRetire(lease: lease, progress: AudioUnitLane.ReleaseProgress())
+    }
   }
 
   func rebuild() {
     teardownUnit()
+  }
+
+  /// #4934: retires the committed unit ONLY if its generation still matches `unitGeneration`.
+  /// Used by `AudioCaptureManager` lifecycle-generation stale cleanup so a newer adopted unit can
+  /// never be retired by an older continuation.
+  func retireIfMatching(unitGeneration: UInt64?) {
+    guard let unitGeneration, liveResources?.generation == unitGeneration else { return }
+    teardownUnit()
+  }
+
+  /// #4934: CoreAudio daemon restarted while this source was capturing (or warm).
+  /// On live capture, runs `teardownUnit()` BEFORE `onInterrupted?(.engineLost)` so stop metadata
+  /// is cached, `liveResources` is retired (never kept warm), and `AudioCaptureManager.activeSource`
+  /// stays non-nil for salvage and recovery spool finalization.
+  func handleLiveServiceRestarted() {
+    guard isCapturing else {
+      rebuild()
+      return
+    }
+    AudioCaptureManager.btRouteLog(
+      "HALDeviceInputSource: audio service restarted mid-capture — interrupting")
+    teardownUnit()
+    onInterrupted?(.engineLost)
   }
 
   // MARK: - Private: teardown
@@ -1169,7 +1275,35 @@ final class HALDeviceInputSource: AudioInputSource {
           await self.handleDeviceFormatMayHaveChanged(
             deviceID: deviceID, selector: selector, generation: generation)
         }
+      },
+      ioStoppedAbnormally: { [weak self] deviceID, generation in
+        Task { @MainActor [weak self] in
+          guard let self else { return }
+          await self.handleIOStoppedAbnormally(deviceID: deviceID, generation: generation)
+        }
       })
+  }
+
+  /// #4934: post-commit handler for `kAudioDevicePropertyIOStoppedAbnormally`.
+  /// Live capture routes through the shared bounded `classifyLiveInterruption` path so a
+  /// simultaneous unplug (`DeviceIsAlive` == 0) preserves `.deviceRemoved` while alive/unverified
+  /// devices still tear down and emit `.engineLost`; idle warm units rebuild immediately.
+  private func handleIOStoppedAbnormally(deviceID: AudioDeviceID, generation: UInt64) async {
+    defer {
+      #if DEBUG
+        abnormalStopHandledObserverForTesting?()
+      #endif
+    }
+    guard liveResources?.generation == generation else { return }
+    AudioCaptureManager.btRouteLog(
+      "HALDeviceInputSource: device \(deviceID) IO stopped abnormally (capturing=\(isCapturing))"
+    )
+    guard isCapturing else {
+      rebuild()
+      return
+    }
+    await classifyLiveInterruption(
+      deviceID: deviceID, generation: generation, abnormalStop: true, reportVanishObserver: false)
   }
 
   // MARK: - Private: disconnect handling
@@ -1211,50 +1345,120 @@ final class HALDeviceInputSource: AudioInputSource {
   }
 
   private func handleDeviceMayHaveVanished(deviceID: AudioDeviceID, generation: UInt64) async {
-    guard isCapturing, !isRecovering else { return }
-    let session = captureGeneration
-    // #4601 §3.5: the liveness read runs on the lane; a timed-out or refused read is
-    // `.unverified` (#1408: only a verified removal earns `.deviceRemoved`).
-    let read = await lane.run("device_liveness") { [livenessReader] in livenessReader(deviceID) }
-    let liveness: DeviceLiveness =
-      if case .value(let answer) = read { answer } else { .unverified }
-    // Revalidate after the await: a stale result must never tear down a replacement unit or end
-    // a newer take.
-    guard liveResources?.generation == generation, captureGeneration == session, isCapturing,
-      !isRecovering
-    else {
-      #if DEBUG
-        vanishHandledObserverForTesting?(false)
-      #endif
-      return
-    }
-    guard liveness != .alive else {
-      #if DEBUG
-        vanishHandledObserverForTesting?(false)
-      #endif
-      return
-    }
+    await classifyLiveInterruption(
+      deviceID: deviceID, generation: generation, abnormalStop: false, reportVanishObserver: true)
+  }
 
-    // #1408: `.removed` is Core Audio confirming the device is gone, and earns
-    // the "Microphone disconnected" notice. `.unverified` means the read itself
-    // failed for a reason that says nothing about the device — the capture is
-    // still broken, so tear down and salvage exactly the same way, but report
-    // the honest cause so we never badge a mic that never left.
-    let cause: EngineInterruptionCause = liveness == .removed ? .deviceRemoved : .engineLost
-    AudioCaptureManager.btRouteLog(
-      "HALDeviceInputSource: device \(deviceID) \(liveness == .removed ? "went away" : "liveness unverified") — interrupting (\(cause.rawValue))"
-    )
-    // Tear down BEFORE firing onInterrupted (teardown-then-onInterrupted
-    // order). Without this, `isRunning`
-    // still reports true (we never called AudioOutputUnitStop), so the
-    // manager's warm-reuse check would try to resume capture on a HAL unit
-    // bound to a device that no longer exists on the NEXT recording instead
-    // of rebuilding fresh (cloud review P2).
-    teardownUnit()
-    onInterrupted?(cause)
-    #if DEBUG
-      vanishHandledObserverForTesting?(true)
-    #endif
+  /// #4934: Maximum budget for a live interruption's `device_liveness` lane check (shorter than
+  /// the 800 ms no-buffer watchdog so a stuck driver falls back to `.engineLost` promptly).
+  static let liveInterruptionLivenessBudget: Duration = .milliseconds(500)
+
+  /// #4934: Single bounded interruption classifier shared by `DeviceIsAlive` and
+  /// `IOStoppedAbnormally` on live capture. Deduplicates per unit `generation` so concurrent
+  /// unplug + abnormal-stop callbacks share ONE bounded `device_liveness` lane read, preserve
+  /// verified `.deviceRemoved` when CoreAudio confirms removal, fall back to `.engineLost`
+  /// otherwise, and fire `onInterrupted` at most once (always after `teardownUnit()`).
+  private func classifyLiveInterruption(
+    deviceID: AudioDeviceID,
+    generation: UInt64,
+    abnormalStop: Bool,
+    reportVanishObserver: Bool
+  ) async {
+    guard isCapturing, !isRecovering, liveResources?.generation == generation else { return }
+    if interruptionCheckGeneration == generation {
+      if abnormalStop {
+        abnormalStopObservedForCheck = true
+      } else {
+        // #4934: preserve one pending recheck if a newer DeviceIsAlive arrives while the first
+        // liveness read is in flight so a real disconnect right after an `.alive` sample is never dropped.
+        pendingLivenessRecheckForCheck = true
+      }
+      #if DEBUG
+        if reportVanishObserver { vanishHandledObserverForTesting?(false) }
+      #endif
+      return
+    }
+    interruptionCheckGeneration = generation
+    abnormalStopObservedForCheck = abnormalStop
+    pendingLivenessRecheckForCheck = false
+    let session = captureGeneration
+    let checkStart = lane.currentNow()
+    defer {
+      if interruptionCheckGeneration == generation {
+        interruptionCheckGeneration = nil
+        abnormalStopObservedForCheck = false
+        pendingLivenessRecheckForCheck = false
+      }
+    }
+    var rechecksRemaining = 1
+    while true {
+      pendingLivenessRecheckForCheck = false
+      // #4601 §3.5 / #4934: once abnormal stop is observed, bound the liveness check against the
+      // 500 ms absolute budget (shared across any recheck so a stuck driver falls back to
+      // `.engineLost` before the 800 ms watchdog); plain `DeviceIsAlive` reads keep the lane's
+      // full default read limit so a slow-but-working microphone is never torn down prematurely.
+      let readDeadline =
+        abnormalStopObservedForCheck
+        ? (checkStart + Self.liveInterruptionLivenessBudget)
+        : nil
+      let read = await lane.run("device_liveness", deadline: readDeadline) { [livenessReader] in
+        livenessReader(deviceID)
+      }
+      let liveness: DeviceLiveness =
+        if case .value(let answer) = read { answer } else { .unverified }
+      let sawAbnormalStop =
+        interruptionCheckGeneration == generation && abnormalStopObservedForCheck
+      // Revalidate after the await: a stale result must never tear down a replacement unit or end
+      // a newer take. If capture deactivated cleanly while an abnormal stop was classifying, still
+      // retire the dead warm unit so the next take never reuses it.
+      guard liveResources?.generation == generation else {
+        #if DEBUG
+          if reportVanishObserver { vanishHandledObserverForTesting?(false) }
+        #endif
+        return
+      }
+      guard captureGeneration == session, isCapturing, !isRecovering else {
+        if sawAbnormalStop, !isCapturing { rebuild() }
+        #if DEBUG
+          if reportVanishObserver { vanishHandledObserverForTesting?(false) }
+        #endif
+        return
+      }
+      if liveness == .alive {
+        // #4934: if a newer `DeviceIsAlive` arrived while this read was in flight, honor it:
+        // keep the 1-recheck cap ONLY when `sawAbnormalStop` is true (so abnormal stops remain
+        // bounded before falling back to `.engineLost`), while plain `DeviceIsAlive` callbacks
+        // always recheck so a disconnect arriving during a recheck is never dropped.
+        let allowRecheck = !sawAbnormalStop || rechecksRemaining > 0
+        if interruptionCheckGeneration == generation && pendingLivenessRecheckForCheck
+          && allowRecheck
+        {
+          if sawAbnormalStop { rechecksRemaining -= 1 }
+          continue
+        }
+        if !sawAbnormalStop {
+          #if DEBUG
+            if reportVanishObserver { vanishHandledObserverForTesting?(false) }
+          #endif
+          return
+        }
+      }
+
+      // #1408 / #4934: `.removed` is Core Audio confirming the device is gone, and earns the
+      // "Microphone disconnected" notice even if `IOStoppedAbnormally` also fired on the unplug.
+      // `.unverified` or `.alive` (when abnormal stop fired) still tears down and salvages
+      // identically, reporting the honest `.engineLost` cause.
+      let cause: EngineInterruptionCause = liveness == .removed ? .deviceRemoved : .engineLost
+      AudioCaptureManager.btRouteLog(
+        "HALDeviceInputSource: device \(deviceID) \(liveness == .removed ? "went away" : (sawAbnormalStop ? "IO stopped abnormally" : "liveness unverified")) — interrupting (\(cause.rawValue))"
+      )
+      teardownUnit()
+      onInterrupted?(cause)
+      #if DEBUG
+        if reportVanishObserver { vanishHandledObserverForTesting?(true) }
+      #endif
+      return
+    }
   }
 
 }
@@ -1280,14 +1484,12 @@ extension HALDeviceInputSource {
     let attempt = AudioUnitLane.Attempt.make()
     pendingAttempt = attempt
     let progress = HALUnitNative.Progress()
-    let handoff = HALUnitNative.Handoff()
-    pendingHandoff = handoff
     // #3.8: the observer is captured at admission, so the attempt reports exactly once to the
     // owner that started it.
     let finalize = onInputResolutionAttemptFinalized
     var request = HALUnitNative.OpenRequest(
       targetDeviceUID: targetDeviceUID, resolver: inputDeviceResolver,
-      inputChannelByDeviceUID: inputChannelByDeviceUID, captureLiveness: captureLiveness,
+      inputChannelByDeviceUID: inputChannelByDeviceUID,
       lifecycleSignal: onLifecycleSignal, nativeCalls: nativeCalls, listenerSink: listenerSink,
       progress: progress)
     #if DEBUG
@@ -1306,30 +1508,63 @@ extension HALDeviceInputSource {
     #endif
     let outcome = await lane.open(
       "microphone_start", attempt: attempt, deadline: deadline,
-      // §3.8: the facts known at the FIRST terminal decision are frozen there.
-      onTerminal: { progress.freeze() },
-      {
-        let result = openWork(snapshot)
-        if case .opened(let opened) = result { handoff.put(opened.resources) }
+      // #4934: single-lock prepare progress frozen atomically at the winning terminal decision
+      // under `AudioUnitLane.state.withLock` (strict lock order: lane state -> progress leaf lock;
+      // zero external call-outs, zero split-lock race with fact publication).
+      terminalProgress: progress,
+      recoveryDetail: { Self.openRecoveryDetail(for: $0) },
+      { [lane] lease in
+        var leasedRequest = snapshot
+        leasedRequest.retireFailedOpen = { resources in
+          resources.markStopping()
+          let releaseProgress = AudioUnitLane.ReleaseProgress()
+          lane.transitionOpenToRetire(
+            lease: lease,
+            progress: releaseProgress,
+            explicitUnit: .init(
+              deferVia: nil,
+              retireWork: { prog in resources.retire(progress: prog) }))
+        }
+        let result = openWork(leasedRequest)
+        switch result {
+        case .opened(let opened):
+          let resources = opened.resources
+          lane.stageOpenedUnit(
+            lease: lease,
+            unit: .init(
+              deferVia: { dispatch in resources.claimRetirement(dispatch: dispatch) },
+              retireWork: { prog in resources.retire(progress: prog) }))
+        case .failed:
+          lane.confirmNoAllocation(lease)
+        }
         return result
       },
-      disposeLate: { _ in
-        // The caller left first: whoever has not taken the unit yet, the lane retires it now.
-        handoff.take()?.retire()
+      disposeLate: { [lane] lease, result in
+        // The caller left first: route any opened unit onto `retireQueue` atomically via the
+        // shared lane-owned `OpenLease` (or confirm no allocation if failed pre-allocation).
+        switch result {
+        case .opened:
+          lane.transitionOpenToRetire(
+            lease: lease, progress: AudioUnitLane.ReleaseProgress())
+        case .failed:
+          lane.confirmNoAllocation(lease)
+        }
       })
     #if DEBUG
       afterOpenReturnedForTesting?()
     #endif
     // §5, one rule for every outcome: an attempt invalidated while it waited (abort, a newer
     // attempt, shutdown, task cancellation) ends as abandoned, with no notice, whatever the lane
-    // answered; a unit it was handed is retired here exactly once.
+    // answered; a unit it was handed is retired here exactly once via the shared OpenLease.
+    let lease = attempt.lease
     let invalidated = pendingAttempt !== attempt || attempt.isCancelled || Task.isCancelled
     if pendingAttempt === attempt {
       pendingAttempt = nil
-      pendingHandoff = nil
     }
     if invalidated {
-      if let unit = handoff.take() { queueRelease { unit } }
+      if let lease {
+        lane.transitionOpenToRetire(lease: lease, progress: AudioUnitLane.ReleaseProgress())
+      }
       finalize?(progress.terminal(failedStep: "HALDeviceInputSource.prepare.abandoned"))
       throw CancellationError()
     }
@@ -1341,10 +1576,15 @@ extension HALDeviceInputSource {
       let error = AudioError.microphoneNotResponding(source: "HALDeviceInputSource.prepare.timed_out")
       finalize?(progress.terminal(failedStep: "HALDeviceInputSource.prepare.timed_out"))
       throw error
-    case .wedged:
+    case .wedged(.openQueueWedged):
       let error = AudioError.microphoneNotResponding(
         source: "HALDeviceInputSource.prepare.lane_wedged")
       finalize?(progress.terminal(failedStep: "HALDeviceInputSource.prepare.lane_wedged"))
+      throw error
+    case .wedged(.retireCapReached):
+      let error = AudioError.microphoneNotResponding(
+        source: "HALDeviceInputSource.prepare.retire_cap_reached")
+      finalize?(progress.terminal(failedStep: "HALDeviceInputSource.prepare.retire_cap_reached"))
       throw error
     case .abandoned:
       finalize?(progress.terminal(failedStep: "HALDeviceInputSource.prepare.abandoned"))
@@ -1356,11 +1596,24 @@ extension HALDeviceInputSource {
       finalize?(failure.attempt.finalized(resolution: failure.resolution))
       throw failure.error
     case .opened(let opened):
-      // Taken from the hand-off: a quit that already took it owns its retirement.
-      guard handoff.take() != nil else {
+      // #4934: pre-commit abnormal IO stop check (registered BEFORE AudioOutputUnitStart).
+      if opened.resources.abnormalStopLatch.isSet() {
+        if let lease {
+          lane.transitionOpenToRetire(
+            lease: lease, progress: AudioUnitLane.ReleaseProgress())
+        }
+        finalize?(
+          progress.terminal(failedStep: "HALDeviceInputSource.prepare.io_stopped_abnormally"))
+        throw AudioError.formatCreationFailed(
+          source: "HALDeviceInputSource.prepare.io_stopped_abnormally")
+      }
+      // Atomically claim the in-transit lease and its carried UnitSlotToken: a quit or
+      // abandonment that already transitioned it to `.retired` wins cleanly.
+      guard let lease, let slotToken = lane.commitOpenLease(lease) else {
         finalize?(progress.terminal(failedStep: "HALDeviceInputSource.prepare.abandoned"))
         throw CancellationError()
       }
+      opened.resources.attachSlotToken(slotToken)
       lastBindOK = true
       let facts = opened.facts
       // Committed — every fallible step succeeded, so this is the one place
@@ -1400,6 +1653,10 @@ extension HALDeviceInputSource {
   }
 
   private func teardownUnit() {
+    cancelPendingStabilization()
+    interruptionCheckGeneration = nil
+    abnormalStopObservedForCheck = false
+    pendingLivenessRecheckForCheck = false
     // #1523: snapshot the live stop-metadata BEFORE any state is cleared, so the
     // device-vanish salvage (which tears the unit down before the manager reads
     // `captureStopMetadata`) still has rate/counters/channel-count. Only cache a
@@ -1429,9 +1686,8 @@ extension HALDeviceInputSource {
     if let resources = liveResources {
       liveResources = nil
       resources.markStopping()
-      // #4601 §3.4: the native retirement runs on the audio-unit lane and the main actor never
-      // waits for it; it stays ordered before any later open of this or any other source.
-      queueRelease { resources }
+      // #4601 §3.4 / #4934: native retirement runs on `retireQueue` via `probeGate` deferral.
+      queueRelease(resources)
     }
     boundDeviceID = nil
     boundUID = nil
@@ -1439,6 +1695,33 @@ extension HALDeviceInputSource {
     boundResolutionSource = nil
     boundNativeChannelCount = nil
     boundInputChannel = nil
+  }
+
+  /// #4934: converts an `OpenResult` into a low-cardinality `RecoveryDetail` for slow
+  /// `microphone_start` recovery telemetry.
+  nonisolated private static func openRecoveryDetail(
+    for result: HALUnitNative.OpenResult
+  ) -> AudioUnitLane.RecoveryDetail {
+    switch result {
+    case .opened:
+      return AudioUnitLane.RecoveryDetail(openOutcome: .opened)
+    case .failed(let failure):
+      let step: String?
+      let status: Int32?
+      switch failure.error {
+      case .formatCreationFailed(let source, let osStatus):
+        step = source
+        status = osStatus
+      case .noBuiltInMicrophoneFound:
+        step = "no_microphone_found"
+        status = nil
+      case .alreadyCapturing, .microphoneNotResponding:
+        step = "other"
+        status = nil
+      }
+      return AudioUnitLane.RecoveryDetail(
+        openOutcome: .failed, openStep: step, openStatus: status)
+    }
   }
 }
 
@@ -1545,7 +1828,7 @@ private func halRenderProc(
 /// `OpenRequest` carries `InputDeviceResolver` (plain closure fields), so it is
 /// not `Sendable`; the chunk that moves `open` onto the audio-unit lane owns the
 /// checked `Sendable` migration.
-enum HALUnitNative {
+package enum HALUnitNative {
   static let listenerQueue = DispatchQueue(
     label: "com.enviouswispr.audio.hal-device-listener"
   )
@@ -1564,38 +1847,51 @@ enum HALUnitNative {
     let deviceMayHaveVanished: @Sendable (_ deviceID: AudioDeviceID, _ generation: UInt64) -> Void
     let formatMayHaveChanged:
       @Sendable (_ deviceID: AudioDeviceID, _ selector: String, _ generation: UInt64) -> Void
+    let ioStoppedAbnormally: @Sendable (_ deviceID: AudioDeviceID, _ generation: UInt64) -> Void
+
+    init(
+      deviceMayHaveVanished: @escaping @Sendable (_ deviceID: AudioDeviceID, _ generation: UInt64)
+        -> Void,
+      formatMayHaveChanged: @escaping @Sendable (
+        _ deviceID: AudioDeviceID, _ selector: String, _ generation: UInt64
+      ) -> Void,
+      ioStoppedAbnormally: @escaping @Sendable (_ deviceID: AudioDeviceID, _ generation: UInt64) ->
+        Void = { _, _ in }
+    ) {
+      self.deviceMayHaveVanished = deviceMayHaveVanished
+      self.formatMayHaveChanged = formatMayHaveChanged
+      self.ioStoppedAbnormally = ioStoppedAbnormally
+    }
   }
 
   /// #4601 §3.8: the open's resolution and bind facts as soon as they exist, so a start that
   /// ends early (timed out, abandoned) freezes only what was really observed. Written on the
   /// lane, read on the main actor at the terminal decision; no hardware read fills a gap.
-  /// One opened unit in transit; `take()` returns it to exactly one caller.
-  final class Handoff: Sendable {
-    private let held = OSAllocatedUnfairLock<HALUnitResources?>(initialState: nil)
-    func put(_ resources: HALUnitResources) { held.withLock { $0 = resources } }
-    func take() -> HALUnitResources? {
-      held.withLock { held -> HALUnitResources? in
-        defer { held = nil }
-        return held
-      }
-    }
-  }
-
-  final class Progress: Sendable {
+  /// Single-lock prepare progress (#4601 §3.8, #4934): `frozen`, `resolution`, and `bind` all
+  /// live under ONE leaf `OSAllocatedUnfairLock` so `AudioUnitLane` freezing on the winning
+  /// terminal decision and worker publication are strictly atomic with zero external call-outs.
+  package final class Progress: Sendable {
     private struct Facts {
       var resolution: InputDeviceResolution?
       var bind: InputBindOutcome?
       var frozen = false
     }
     private let state = OSAllocatedUnfairLock(initialState: Facts())
+
+    package init() {}
+
     func publish(resolution: InputDeviceResolution) {
-      state.withLock { if !$0.frozen { $0.resolution = resolution } }
+      state.withLock {
+        if !$0.frozen { $0.resolution = resolution }
+      }
     }
     func publish(bind: InputBindOutcome) {
-      state.withLock { if !$0.frozen { $0.bind = bind } }
+      state.withLock {
+        if !$0.frozen { $0.bind = bind }
+      }
     }
-    /// Called at the first terminal decision: later publications are ignored.
-    func freeze() { state.withLock { $0.frozen = true } }
+    /// Non-calling-out leaf freeze invoked by `AudioUnitLane` at the winning terminal decision.
+    package func freeze() { state.withLock { $0.frozen = true } }
     /// A terminal snapshot of what was published before the freeze, failed at `step`.
     func terminal(failedStep: String) -> FinalizedInputResolutionAttempt {
       let facts = state.withLock { $0 }
@@ -1611,11 +1907,14 @@ enum HALUnitNative {
     let targetDeviceUID: String?
     let resolver: InputDeviceResolver
     let inputChannelByDeviceUID: [String: Int]
-    fileprivate let captureLiveness: HALCaptureLivenessFlag
     let lifecycleSignal: (@Sendable (String) -> Void)?
     let nativeCalls: HALNativeCalls
     let listenerSink: ListenerSink
     let progress: Progress
+    /// #4934: optional router installed by `HALDeviceInputSource.prepare()` inside `lane.open`
+    /// so failed-open retirement transfers the open's `UnitSlotToken` onto `retireQueue`.
+    /// Nil falls back to synchronous `resources.retire()` (unit tests).
+    var retireFailedOpen: (@Sendable (HALUnitResources) -> Void)? = nil
     #if DEBUG
       var debugZeroFillController: DebugZeroFillController? = nil
     #endif
@@ -1733,7 +2032,9 @@ enum HALUnitNative {
       // (#1851).
       let resources = HALUnitResources(unit: unit, native: request.nativeCalls)
       func failOpen(_ step: String, _ status: OSStatus? = nil) -> AudioError {
-        HALDeviceInputSource.failedOpenError(retiring: resources, failure: setupFailure(step, status))
+        HALDeviceInputSource.failedOpenError(
+          retiring: resources, failure: setupFailure(step, status), retire: request.retireFailedOpen
+        )
       }
 
       // Enable input on element 1, disable output on element 0 — input-only.
@@ -1880,13 +2181,16 @@ enum HALUnitNative {
 
       let ring = HALSampleRing(slotCount: ringSlotCount, capacityPerSlot: capacityFrames)
       let stopped = HALStoppedFlag()
+      // #4934: per-unit liveness flag so a retiring consumer thread can never mark a replacement
+      // unit live.
+      let unitLiveness = HALCaptureLivenessFlag()
       let fwd = PreRollForwarder()
       #if DEBUG
         fwd.debugZeroFillController = request.debugZeroFillController
       #endif
       let context = HALRenderContext(
         audioUnit: unit, scratch: scratch, capacityFrames: capacityFrames,
-        ring: ring, stopped: stopped, liveness: request.captureLiveness, forwarder: fwd,
+        ring: ring, stopped: stopped, liveness: unitLiveness, forwarder: fwd,
         nativeFormat: nativeFormat, targetFormat: targetFormat, converter: converter)
       let unmanaged = Unmanaged.passRetained(context)
       resources.attachCallbackStorage(context: context, unmanaged: unmanaged)
@@ -1915,6 +2219,10 @@ enum HALUnitNative {
         throw failOpen("HALDeviceInputSource.prepare.initialize", status)
       }
       resources.markInitialized()
+      // #4934: register abnormal-IO-stop BEFORE `AudioOutputUnitStart` so an early kernel IO stop
+      // during start is latched atomically (zero retain cycle via standalone `HALAbnormalStopLatch`).
+      registerIOStoppedAbnormallyListener(
+        deviceID: deviceID, resources: resources, sink: request.listenerSink)
       request.lifecycleSignal?("hal_configure_completed")
 
       request.lifecycleSignal?("hal_start_entered")
@@ -1925,7 +2233,12 @@ enum HALUnitNative {
         // their own results, which go to its report and never replace it.
         throw failOpen("HALDeviceInputSource.prepare.start", status)
       }
+      // #4934: mark `.started` BEFORE inspecting `abnormalStopLatch` so a latched start-window
+      // abnormal stop retires a `.started` unit and runs `AudioOutputUnitStop` before dispose.
       resources.markStarted()
+      if resources.abnormalStopLatch.isSet() {
+        throw failOpen("HALDeviceInputSource.prepare.io_stopped_abnormally")
+      }
       request.lifecycleSignal?("hal_start_completed")
 
       resources.attachConsumer(makeConsumerThread(context: context))
@@ -2017,85 +2330,112 @@ enum HALUnitNative {
     return (status == noErr ? format : nil, status)
   }
 
-  /// Device-vanish listener (#1408): its block reaches `handleDeviceMayHaveVanished`
-  /// on the main actor through the sink.
+  /// Device-vanish listener (#1408, #4934): retains a `@convention(block)` Objective-C block so
+  /// `AudioObjectAddPropertyListenerBlock` and `AudioObjectRemovePropertyListenerBlock` receive
+  /// the exact same block pointer identity.
   static func registerDeviceIsAliveListener(
     deviceID: AudioDeviceID, resources: HALUnitResources, sink: ListenerSink
   ) {
-    var addr = AudioObjectPropertyAddress(
+    let addr = AudioObjectPropertyAddress(
       mSelector: kAudioDevicePropertyDeviceIsAlive,
       mScope: kAudioObjectPropertyScopeGlobal,
       mElement: kAudioObjectPropertyElementMain
     )
     // The sink hops to the main actor before any source state is read (#4601).
     let generation = resources.generation
-    let block: AudioObjectPropertyListenerBlock = { _, _ in
+    let block: HALUnitResources.ListenerBlock = { _, _ in
       sink.deviceMayHaveVanished(deviceID, generation)
     }
-    let status = AudioObjectAddPropertyListenerBlock(deviceID, &addr, listenerQueue, block)
+    let status = resources.native.addListener(deviceID, addr, listenerQueue, block)
     if status == noErr {
-      // #4601 §3.2: the exact registration tuple lives with the unit it watches;
-      // `HALUnitResources.retire()` removes it with the same object, address,
-      // queue and block.
+      // #4601 §3.2 / #4934: the exact registration tuple (including retained ObjC block) lives
+      // with the unit it watches; `HALUnitResources.retire()` removes it with identical arguments.
       resources.addListener(
         .init(object: deviceID, address: addr, queue: listenerQueue, block: block))
     }
   }
 
-  /// Mid-recording format/rate-change observation — Apple's documented AirPods
-  /// behavior (forum 770232) is a transient wrong rate corrected via exactly
-  /// these notifications. Structural sibling of `registerDeviceIsAliveListener`:
-  /// one registration tuple PER selector (owned by `HALUnitResources`, #4601), the
-  /// shared `listenerQueue`, and a MainActor hop before touching source state. v1 is LOG + FLAG only — a forced
-  /// interruption would discard the dictation (#1408's known gap), converting
-  /// degraded audio into guaranteed total loss.
+  /// Mid-recording format/rate-change observation — retains `@convention(block)` handles per
+  /// selector so removal uses identical Objective-C block pointers (#4934).
   static func registerFormatChangeListeners(
     deviceID: AudioDeviceID, resources: HALUnitResources, sink: ListenerSink
   ) {
-    var formatAddr = AudioObjectPropertyAddress(
+    let formatAddr = AudioObjectPropertyAddress(
       mSelector: kAudioDevicePropertyStreamFormat,
       mScope: kAudioDevicePropertyScopeInput,
       mElement: kAudioObjectPropertyElementMain
     )
-    var rateAddr = AudioObjectPropertyAddress(
+    let rateAddr = AudioObjectPropertyAddress(
       mSelector: kAudioDevicePropertyNominalSampleRate,
       mScope: kAudioObjectPropertyScopeGlobal,
       mElement: kAudioObjectPropertyElementMain
     )
     let generation = resources.generation
-    let formatBlock: AudioObjectPropertyListenerBlock = { _, _ in
+    let formatBlock: HALUnitResources.ListenerBlock = { _, _ in
       sink.formatMayHaveChanged(deviceID, "streamFormat", generation)
     }
-    let rateBlock: AudioObjectPropertyListenerBlock = { _, _ in
+    let rateBlock: HALUnitResources.ListenerBlock = { _, _ in
       sink.formatMayHaveChanged(deviceID, "nominalRate", generation)
     }
-    if AudioObjectAddPropertyListenerBlock(deviceID, &formatAddr, listenerQueue, formatBlock)
-      == noErr
-    {
+    if resources.native.addListener(deviceID, formatAddr, listenerQueue, formatBlock) == noErr {
       resources.addListener(
         .init(object: deviceID, address: formatAddr, queue: listenerQueue, block: formatBlock))
     }
-    if AudioObjectAddPropertyListenerBlock(deviceID, &rateAddr, listenerQueue, rateBlock)
-      == noErr
-    {
+    if resources.native.addListener(deviceID, rateAddr, listenerQueue, rateBlock) == noErr {
       resources.addListener(
         .init(object: deviceID, address: rateAddr, queue: listenerQueue, block: rateBlock))
+    }
+  }
+
+  /// #4934: registers `kAudioDevicePropertyIOStoppedAbnormally` BEFORE `AudioOutputUnitStart`
+  /// with `queue: nil` so CoreAudio delivers the notification synchronously and `latch.set()` is
+  /// visible immediately to post-start/commit/`startCapture()` checks (while `sink.ioStoppedAbnormally`
+  /// still hops asynchronously to `@MainActor` with zero CoreAudio calls on the callback thread).
+  /// Captures ONLY the standalone `HALAbnormalStopLatch` (never `resources`) so no retain cycle
+  /// can form between the listener registration array and `HALUnitResources`, and retains a
+  /// `@convention(block)` Objective-C block so removal receives the exact same block pointer.
+  static func registerIOStoppedAbnormallyListener(
+    deviceID: AudioDeviceID, resources: HALUnitResources, sink: ListenerSink
+  ) {
+    let addr = AudioObjectPropertyAddress(
+      mSelector: kAudioDevicePropertyIOStoppedAbnormally,
+      mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain
+    )
+    let latch = resources.abnormalStopLatch
+    let generation = resources.generation
+    let block: HALUnitResources.ListenerBlock = { _, _ in
+      latch.set()
+      sink.ioStoppedAbnormally(deviceID, generation)
+    }
+    if resources.native.addListener(deviceID, addr, nil, block) == noErr {
+      resources.addListener(
+        .init(object: deviceID, address: addr, queue: nil, block: block))
     }
   }
 }
 
 // MARK: - Native unit ownership (#4601 §3.2)
 
-/// The native calls a unit's retirement makes. Injectable so tests can gate and
-/// fail them without hardware; `.live` is the real Core Audio API.
+/// The native calls a unit's listener registration and retirement make. Injectable so tests can
+/// gate, fail, and verify exact `(object, address, queue, block)` identity without hardware;
+/// `.live` is the real Core Audio API.
 struct HALNativeCalls: Sendable {
   var stop: @Sendable (AudioUnit) -> OSStatus
   var uninitialize: @Sendable (AudioUnit) -> OSStatus
   var dispose: @Sendable (AudioUnit) -> OSStatus
+  var addListener:
+    @Sendable (
+      AudioObjectID, AudioObjectPropertyAddress, DispatchQueue?,
+      @escaping HALUnitResources.ListenerBlock
+    ) -> OSStatus = { object, address, queue, block in
+      var address = address
+      return AudioObjectAddPropertyListenerBlock(object, &address, queue, block)
+    }
   var removeListener:
     @Sendable (
-      AudioObjectID, AudioObjectPropertyAddress, DispatchQueue,
-      @escaping AudioObjectPropertyListenerBlock
+      AudioObjectID, AudioObjectPropertyAddress, DispatchQueue?,
+      @escaping HALUnitResources.ListenerBlock
     ) -> OSStatus
   /// Observation only: called right after callback storage is freed. Production
   /// passes a no-op; tests use it to see WHEN storage was released.
@@ -2107,6 +2447,10 @@ struct HALNativeCalls: Sendable {
     stop: { AudioOutputUnitStop($0) },
     uninitialize: { AudioUnitUninitialize($0) },
     dispose: { AudioComponentInstanceDispose($0) },
+    addListener: { object, address, queue, block in
+      var address = address
+      return AudioObjectAddPropertyListenerBlock(object, &address, queue, block)
+    },
     removeListener: { object, address, queue, block in
       var address = address
       return AudioObjectRemovePropertyListenerBlock(object, &address, queue, block)
@@ -2141,34 +2485,60 @@ final class HALUnitResources: @unchecked Sendable {
     static func < (lhs: Stage, rhs: Stage) -> Bool { lhs.rawValue < rhs.rawValue }
   }
 
+  /// Objective-C block handle retained verbatim across `AudioObjectAddPropertyListenerBlock` and
+  /// `AudioObjectRemovePropertyListenerBlock` (#4934).
+  typealias ListenerBlock =
+    @convention(block) (UInt32, UnsafePointer<AudioObjectPropertyAddress>) -> Void
+
   /// One successful `AudioObjectAddPropertyListenerBlock`, kept exactly as
-  /// registered so removal uses the same object, address, queue and block.
+  /// registered so removal uses the same object, address, queue and ObjC block pointer.
   struct ListenerRegistration {
     let object: AudioObjectID
     let address: AudioObjectPropertyAddress
-    let queue: DispatchQueue
-    let block: AudioObjectPropertyListenerBlock
+    let queue: DispatchQueue?
+    let block: ListenerBlock
   }
 
-  /// What `retire()` did. Statuses are nil for calls the stage did not need.
+  /// What `retire()` did. Statuses are nil for calls the stage did not need or that were bypassed
+  /// after an empirical StopIO timeout return code (`60` / `0x10004003`).
   struct RetirementReport: Equatable {
     var listenerRemovals: [OSStatus]
     var stop: OSStatus?
     var uninitialize: OSStatus?
-    var dispose: OSStatus
+    var dispose: OSStatus?
+    var skippedDispose: Bool = false
     var storageReleased: Bool
+  }
+
+  /// #4934: empirical StopIO timeout return codes (`ETIMEDOUT` 60 or `MACH_RCV_TIMED_OUT`).
+  /// Only these two exact return codes from `AudioOutputUnitStop` bypass stacked
+  /// `AudioUnitUninitialize` + `AudioComponentInstanceDispose`.
+  static let machRcvTimedOut: OSStatus = 0x1000_4003
+
+  static func isStopTimeoutStatus(_ status: OSStatus) -> Bool {
+    status == OSStatus(ETIMEDOUT) || status == Self.machRcvTimedOut
+  }
+
+  private struct ProbeGateState {
+    var retireClaimed = false
+    var activeProbes = 0
+    var deferredRetire: (@Sendable () -> Void)?
   }
 
   let unit: AudioUnit
   /// #4601 §3.4: process-unique identity of this unit, assigned before any listener is
   /// registered; listener deliveries carry it so stale callbacks are ignored.
   let generation: UInt64
+  /// #4934: standalone latch set synchronously by the pre-start `IOStoppedAbnormally` listener.
+  let abnormalStopLatch = HALAbnormalStopLatch()
+  private let probeGate = OSAllocatedUnfairLock<ProbeGateState>(initialState: ProbeGateState())
+  private let slotTokenLock = OSAllocatedUnfairLock<AudioUnitLane.UnitSlotToken?>(initialState: nil)
   private(set) var stage: Stage = .created
   fileprivate private(set) var context: HALRenderContext?
   private var unmanaged: Unmanaged<HALRenderContext>?
   private var consumerThread: Thread?
   private(set) var listeners: [ListenerRegistration] = []
-  private let native: HALNativeCalls
+  fileprivate let native: HALNativeCalls
   private(set) var report: RetirementReport?
 
   private static let generations = OSAllocatedUnfairLock<UInt64>(initialState: 0)
@@ -2186,6 +2556,55 @@ final class HALUnitResources: @unchecked Sendable {
   /// flag, so no new samples reach the consumer while a retirement waits on the lane. Thread-safe
   /// (the flag has its own lock); `retire()` sets it again, harmlessly.
   func markStopping() { context?.stopped.set() }
+
+  /// #4934: attaches the `UnitSlotToken` committed from `AudioUnitLane.commitOpenLease`.
+  func attachSlotToken(_ token: AudioUnitLane.UnitSlotToken) {
+    slotTokenLock.withLock { $0 = token }
+  }
+
+  /// #4934: takes the carried `UnitSlotToken` once when handing the unit to `lane.retire`.
+  func takeSlotToken() -> AudioUnitLane.UnitSlotToken? {
+    slotTokenLock.withLock { token in
+      defer { token = nil }
+      return token
+    }
+  }
+
+  /// #4934: per-unit probe-vs-dispose gate. Returns `false` immediately without touching `unit`
+  /// once retirement is claimed; otherwise keeps retirement deferred until `body(unit)` exits.
+  /// Never holds `probeGate` across any native CoreAudio call or wait.
+  func withNativeUnitForProbe(_ body: (AudioUnit) -> Bool) -> Bool {
+    let allowed = probeGate.withLock { state -> Bool in
+      guard !state.retireClaimed else { return false }
+      state.activeProbes += 1
+      return true
+    }
+    guard allowed else { return false }
+    let running = body(unit)
+    let deferred = probeGate.withLock { state -> (@Sendable () -> Void)? in
+      state.activeProbes -= 1
+      guard state.activeProbes == 0 else { return nil }
+      defer { state.deferredRetire = nil }
+      return state.deferredRetire
+    }
+    deferred?()
+    return running
+  }
+
+  /// #4934: closes render admission immediately (`markStopping()` outside `probeGate` so an
+  /// abandoned late open stops pulling audio even if `retireQueue` is wedged), closes all future
+  /// probe admission, and invokes `dispatch` immediately (outside lock) when no probe is active or
+  /// defers `dispatch` until the last active probe exits.
+  func claimRetirement(dispatch: @escaping @Sendable () -> Void) {
+    markStopping()
+    let runNow = probeGate.withLock { state -> Bool in
+      state.retireClaimed = true
+      if state.activeProbes == 0 { return true }
+      state.deferredRetire = dispatch
+      return false
+    }
+    if runNow { dispatch() }
+  }
 
   /// Whether `retire()` has run. Read on the audio-unit lane, where retirement runs too.
   var isRetired: Bool { report != nil }
@@ -2217,24 +2636,26 @@ final class HALUnitResources: @unchecked Sendable {
     if let report { return report }
     // Set before anything blocks: the render callback and the consumer both check it.
     context?.stopped.set()
-    // #4934: mark before each native call, so a stuck release names the call it is in.
+    // #4934: native order is stop -> (uninitialize -> dispose, bypassed ONLY on empirical StopIO
+    // timeout return codes 60 / 0x10004003) -> exact-tuple listener removal -> cleanup.
+    if stage >= .started { progress?.mark(.stop) }
+    let stopStatus = stage >= .started ? native.stop(unit) : nil
+    let stopTimedOut = stopStatus.map(Self.isStopTimeoutStatus) ?? false
+    let uninitializeStatus: OSStatus?
+    let disposeStatus: OSStatus?
+    if stopTimedOut {
+      uninitializeStatus = nil
+      disposeStatus = nil
+    } else {
+      if stage >= .initialized { progress?.mark(.uninitialize) }
+      uninitializeStatus = stage >= .initialized ? native.uninitialize(unit) : nil
+      progress?.mark(.dispose)
+      disposeStatus = native.dispose(unit)
+    }
     if !listeners.isEmpty { progress?.mark(.listenerRemoval) }
     let removals = listeners.map {
       native.removeListener($0.object, $0.address, $0.queue, $0.block)
     }
-    // These are expected to be synchronous: `AudioOutputUnitStop` +
-    // `AudioUnitUninitialize` + dispose should leave no `halRenderProc`
-    // running, so nothing below races a live callback touching `scratch`.
-    // Apple's docs do NOT explicitly promise the callback has RETURNED
-    // (#1540), so the DEBUG quiescence assert below verifies it empirically
-    // rather than trusting the assumption — this is the load-bearing check
-    // before the in-process collapse (C1) makes a UAF here a full-app crash.
-    if stage >= .started { progress?.mark(.stop) }
-    let stopStatus = stage >= .started ? native.stop(unit) : nil
-    if stage >= .initialized { progress?.mark(.uninitialize) }
-    let uninitializeStatus = stage >= .initialized ? native.uninitialize(unit) : nil
-    progress?.mark(.dispose)
-    let disposeStatus = native.dispose(unit)
     progress?.mark(.cleanup)
     let safe = (stopStatus ?? noErr) == noErr && disposeStatus == noErr
     #if DEBUG
@@ -2283,12 +2704,19 @@ final class HALUnitResources: @unchecked Sendable {
     } else if unmanaged != nil {
       AudioCaptureManager.btRouteLog(
         "HAL retirement unsafe (#4601): stop=\(stopStatus.map(String.init) ?? "n/a") "
-          + "dispose=\(disposeStatus) — keeping callback storage until process exit")
+          + "dispose=\(disposeStatus.map(String.init) ?? "skipped") — keeping callback storage until process exit")
     }
     consumerThread = nil
+    progress?.recordResult(
+      detail: AudioUnitLane.RecoveryDetail(
+        stopStatus: stopStatus,
+        uninitializeStatus: uninitializeStatus,
+        disposeStatus: disposeStatus,
+        skippedDispose: stopTimedOut),
+      unitDisposed: disposeStatus == noErr)
     let finished = RetirementReport(
       listenerRemovals: removals, stop: stopStatus, uninitialize: uninitializeStatus,
-      dispose: disposeStatus, storageReleased: released)
+      dispose: disposeStatus, skippedDispose: stopTimedOut, storageReleased: released)
     report = finished
     return finished
   }
@@ -2301,12 +2729,19 @@ final class HALUnitResources: @unchecked Sendable {
 }
 
 extension HALDeviceInputSource {
-  /// Failed-open cleanup (#4601 §3.2): retires the partial unit and returns the
-  /// setup failure unchanged, whatever the retirement reported (#1851).
+  /// Failed-open cleanup (#4601 §3.2, #4934): retires the partial unit (routing onto `retireQueue`
+  /// when `retire` is provided by `lane.open`, or synchronously when nil) and returns the setup
+  /// failure unchanged, whatever the retirement reported (#1851).
   nonisolated static func failedOpenError(
-    retiring resources: HALUnitResources, failure: AudioError
+    retiring resources: HALUnitResources,
+    failure: AudioError,
+    retire: (@Sendable (HALUnitResources) -> Void)? = nil
   ) -> AudioError {
-    resources.retire()
+    if let retire {
+      retire(resources)
+    } else {
+      resources.retire()
+    }
     return failure
   }
 }
@@ -2355,6 +2790,9 @@ extension HALDeviceInputSource {
 
     /// Whether the stopped flag the callbacks read is set.
     var stoppedFlagIsSetForTesting: Bool { context?.stopped.isSet() ?? false }
+
+    /// #4934 test oracle: whether this unit's own per-unit `HALCaptureLivenessFlag` was marked.
+    var livenessWasReceivedForTesting: Bool { context?.liveness.wasReceived() ?? false }
 
     /// Test seam: installs a hook the consumer runs right before routing a chunk.
     func setBeforeRouteForTesting(_ hook: @escaping @Sendable () -> Void) {

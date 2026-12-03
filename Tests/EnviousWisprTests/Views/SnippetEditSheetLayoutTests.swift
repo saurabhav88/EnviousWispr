@@ -55,15 +55,24 @@ struct SnippetEditSheetLayoutTests {
     print("RENDERED \(url.path)")
   }
 
+  @Test("A saved receipt closes the sheet only while the draft is what was submitted")
+  func savedReceiptDoesNotDiscardLaterTyping() {
+    typealias Sheet = SnippetEditSheet
+    #expect(Sheet.answer(to: .saved, submitted: ["a", "b"], current: ["a", "b"]) == .dismiss)
+    #expect(Sheet.answer(to: .saved, submitted: ["a", "b"], current: ["a", "bc"]) == .keepOpen)
+    #expect(Sheet.answer(to: .failed("no"), submitted: ["a"], current: ["a"]) == .show("no"))
+  }
+
   @Test("Long content and a visible save error keep every sheet action inside its bounds")
-  func longContentKeepsFooterInsideSheet() throws {
+  func longContentKeepsFooterInsideSheet() async throws {
     let directory = TestTemporaryDirectory.url.appending(path: "ew.snippetLayout.\(UUID())")
     let coordinator = SnippetsCoordinator(manager: SnippetsManager(fileURL: directory.appending(path: "snippets.json")))
     let trigger = String(repeating: "meine ausführliche berufliche E-Mail-Signatur ", count: 25)
     let snippet = Snippet(trigger: trigger,
                           expansion: String(repeating: "Mit freundlichen Grüßen\nSaurabh\nEnvious Labs\n", count: 100))
     let existing = Snippet(trigger: trigger, expansion: "Existing fixture")
-    try #require(coordinator.save(existing))
+    await coordinator.started()
+    try #require(await coordinator.save(existing))
     let rendering = ProcessInfo.processInfo.environment["EW_RENDER_SNIPPETS_R1"] == "1"
     for dark in [false, true] {
       coordinator.errorMessage = nil
@@ -77,6 +86,10 @@ struct SnippetEditSheetLayoutTests {
       defer { window.contentView = nil }
       // Rendering advances the mounted sheet's initial load and refusal layout.
       let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: rep)
+      // The Save was admitted at load and answers through its receipt; a refresh queues behind
+      // it, so once that returns the sheet has the refusal. Render again to lay it out.
+      _ = await coordinator.admitRefresh().result()
       host.cacheDisplay(in: host.bounds, to: rep)
       let error = try #require(coordinator.errorMessage, "the sheet never refused the duplicate Save")
       #expect(error.contains("You already have a snippet"))
@@ -101,6 +114,7 @@ struct SnippetEditSheetLayoutTests {
     }
     if rendering {
       let pageCoordinator = SnippetsCoordinator(manager: SnippetsManager(fileURL: directory.appending(path: "page.json")))
+      await pageCoordinator.started()
       for width in [750, 820, 1300] {
         for dark in [false, true] {
           let pageWidth = SettingsRenderGeometry.pageWidth(window: CGFloat(width))

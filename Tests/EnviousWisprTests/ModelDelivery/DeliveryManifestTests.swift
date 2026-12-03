@@ -316,7 +316,7 @@ enum ManifestFixture {
 }
 
 /// #996 phase D, #3105: the correction judge's delivery manifest, Judge 1 v31.
-/// The golden digest and every byte-level constant were measured from the
+/// The byte-level constants were measured from the
 /// STAGED folder (`scripts/build-edit-judge-delivery-manifest.py`, export
 /// `20260925T232551Z-668f45b8` of run `20260925T221706Z-dbc928ac`, fp16), the
 /// same bytes the mirror receives (every hosted object verified by download). The package's own tree digest (what
@@ -330,14 +330,15 @@ enum ManifestFixture {
 /// what turns the download on.
 /// A re-export mints a new package digest even over identical weights (the
 /// package carries a fresh model id), so the identity, the revision and the
-/// golden digest move together and the weights digest need not.
+/// golden digest move together and the weights digest need not. The manifest
+/// digest also changes when license metadata changes.
 @Suite(.tags(.driftGuard)) struct EditJudgeManifestTests {
   static var manifestURL: URL {
     ParakeetShippedManifestTests.repoRoot.appendingPathComponent(
       "Sources/EnviousWispr/Resources/edit-judge-delivery-manifest.json")
   }
 
-  static let goldenDigest = "8177cb992bfa084d3a1c647b8c3bffd0395626e03a1e8ac90da45325a29087a4"
+  static let goldenDigest = "468eb4ac88d37e534bd2195ceac83f6b74a72be91d5fbdc3be5cee200422a3d7"
   static let weightsSHA256 = "b43396668bcf616113fe2ecd4b2e2a6186a8105e0345c9c20f94d878683c65a9"
 
   @Test func editJudgeManifestLoadsAndMatchesGoldenDigest() throws {

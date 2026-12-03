@@ -60,19 +60,4 @@ package enum AppleLocaleClaim {
     if reserveReturned || heldAfter { return .proceed }
     return recoveryAlreadyTried ? .unclaimed : .recover
   }
-
-  /// Which claim may be evicted to make room, or nil to leave the table alone.
-  ///
-  /// **Only ever a claim this process took and no longer needs.** One process can release another
-  /// LIVE process's claim, silently — measured: the holder's own next read came back empty. Today
-  /// every release in the app is a no-op so that hazard is inert; fixing the release form arms it.
-  /// A refused download is a bad outcome, and silently breaking another app's dictation is a worse
-  /// one, so when nothing is ours to give up this returns nil and Apple's own refusal surfaces.
-  ///
-  /// `reserved` order is preserved so the choice is deterministic for a given inventory reading.
-  package static func evictionVictim(
-    reserved: [String], owned: Set<String>, inUse: Set<String>
-  ) -> String? {
-    reserved.first { owned.contains($0) && !inUse.contains($0) }
-  }
 }

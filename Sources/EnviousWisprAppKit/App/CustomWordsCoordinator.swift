@@ -177,7 +177,7 @@ final class CustomWordsCoordinator {
     _ body: @escaping @MainActor (_ number: Int) async -> Value
   ) async -> Value {
     if let number = joinableCommand { return await body(number) }
-    guard quitReply == nil else { return closing() }
+    guard !isQuitClosed else { return closing() }
     lastCommandNumber += 1
     let number = lastCommandNumber
     probe?.emit(.admitted(command: number, operation: operation))
@@ -212,9 +212,27 @@ final class CustomWordsCoordinator {
 
   /// The one answer AppKit is owed while Quit waits for admitted commands; nil otherwise.
   private var quitReply: (@MainActor (Bool) -> Void)?
+  /// Quit was asked: new commands are refused and a change that did not happen is tracked.
+  /// Set at the first request, before Quit waits for History or the learning memory (#4930
+  /// phase 6), and cleared by a denial (`reopenAfterDeniedQuit`).
+  private var isQuitClosed = false
   /// An admitted command failed while Quit waited: that save was not made, so Quit stops
   /// and the person sees the error where they made the change.
   private var failedWhileQuitting = false
+
+  /// Quit's first step: stops admitting commands and starts tracking failures, so a save that
+  /// fails while Quit waits elsewhere still stops Quit. Idempotent.
+  func closeForQuit() {
+    guard !isQuitClosed else { return }
+    isQuitClosed = true
+    failedWhileQuitting = false
+  }
+
+  /// Quit was denied: the dictionary takes commands again.
+  func reopenAfterDeniedQuit() {
+    isQuitClosed = false
+    failedWhileQuitting = false
+  }
 
   /// Asked once per Quit (`applicationShouldTerminate`). Returns true when nothing is
   /// queued, and the app may quit now. Otherwise stops admitting new commands, lets every
@@ -224,15 +242,20 @@ final class CustomWordsCoordinator {
   /// the same reply. Never blocks the main actor.
   func requestQuit(reply: @escaping @MainActor (Bool) -> Void) -> Bool {
     guard quitReply == nil else { return false }
-    guard commands.isBusy else { return true }
+    // A save that failed since the first request (while Quit waited for History or the learning
+    // memory) still vetoes, so it is answered through the same wait.
+    guard commands.isBusy || failedWhileQuitting else { return true }
+    // Closed by the first Quit request already (the bootstrapper): stays closed through the
+    // answer. A request that closed it itself reopens once answered.
+    let closedEarlier = isQuitClosed
+    closeForQuit()
     quitReply = reply
-    failedWhileQuitting = false
     Task { @MainActor [self] in
       await commands.untilIdle()
       let proceed = !failedWhileQuitting
       let answer = quitReply
       quitReply = nil
-      failedWhileQuitting = false
+      if !proceed || !closedEarlier { reopenAfterDeniedQuit() }
       answer?(proceed)
     }
     return false
@@ -319,15 +342,17 @@ final class CustomWordsCoordinator {
       && stored.minSimilarityOverride == draft.minSimilarityOverride
   }
 
-  /// The add step shared by `add`, `addByUser` and `saveConfirmingSpelling`.
+  /// The add step shared by the dictionary editor and Quick Add.
   @discardableResult
-  private func addWithinCommand(_ word: CustomWord, _ number: Int) async throws
+  private func addWithinCommand(
+    _ word: CustomWord, _ number: Int, restoringDeletedBuiltin: Bool = true
+  ) async throws
     -> CustomWordsStoreReceipt<[CustomWord]>?
   {
     probe?.emit(.storageStarted(command: number, operation: .add))
     let receipt: CustomWordsStoreReceipt<[CustomWord]>?
     do {
-      receipt = try await manager.add(word: word)
+      receipt = try await manager.add(word: word, restoringDeletedBuiltin: restoringDeletedBuiltin)
     } catch {
       probe?.emit(.storageReturned(command: number, operation: .add, outcome: .failed))
       throw error
@@ -380,41 +405,96 @@ final class CustomWordsCoordinator {
   /// Write a word and PROVE the spelling is on it afterwards (Quick Add), as ONE command (#4086): the add-or-edit choice, the write and
   /// the check all see the same library, and no other command runs in between.
   ///
-  /// **A normal return from a write is not evidence the write happened**, and this is
-  /// the third distinct way that has been true in this feature. `add` writes nothing for
-  /// a duplicate canonical and for a deleted-built-in restore; `update` writes nothing
-  /// for a word another instance removed while this panel was open. The panel would then
-  /// close on a spelling that was never stored.
-  ///
-  /// Every one of those has one observable: is the spelling on the word now. So that is
-  /// what this asks, instead of asking three questions about how the write was routed.
+  /// An add writes nothing for a duplicate name or a deleted built-in. An edit writes nothing
+  /// if its target was removed. The receipt lets the panel report what actually persisted.
   ///
   /// `add` when the word is new to the user library; otherwise an edit that only appends
   /// the spelling to the word as it is now (#4086), so nothing else on `word`, which the
   /// panel copied earlier, can overwrite a change saved meanwhile. A converted pack term is
   /// NEW here even though its id is the pack's, which is why the decision is by membership
   /// rather than by `source`.
-  func saveConfirmingSpelling(_ word: CustomWord, carrying spelling: String) async -> String? {
-    await command(
-      customWords.contains { $0.id == word.id } ? .update : .add, closing: Self.quittingMessage
+  ///
+  /// #5075: every answer is read from THIS write's own transaction (the locked edit outcome, or the
+  /// committed add receipt naming the word's own id), never from the published list, and the kind
+  /// is confirmed from the stored word's explicit mark: Self-Learning needs the spelling in
+  /// `learnedAliases`; a hard swap needs it absent there AND a word that can take one.
+  func saveConfirmingSpelling(
+    _ word: CustomWord, carrying spelling: String, kind: QuickAddPanelModel.SaveKind
+  ) async -> QuickAddSaveResult {
+    let isEdit = customWords.contains { $0.id == word.id }
+    return await command(
+      isEdit ? .update : .add, closing: .refused(Self.quittingMessage)
     ) { [self] number in
+      let key = CustomWordEditRequest.persistenceKey
+      // A function, not a value: `notSaved` records a refusal during Quit, so it runs only on one.
+      @MainActor func refused() -> QuickAddSaveResult { .refused(notSaved(QuickAddPanelCopy.newWordNotSaved)) }
+      let stored: CustomWord
       do {
-        if customWords.contains(where: { $0.id == word.id }) {
+        if isEdit {
           let edit = try await editWithinCommand(
-            CustomWordEditRequest(appending: spelling, to: word), number)
-          if edit.outcome == .targetGone { return notSaved(QuickAddPanelCopy.wordNoLongerExists) }
+            CustomWordEditRequest(appending: spelling, to: word, learned: kind == .selfLearning),
+            number)
+          switch edit.outcome {
+          case .saved(_, let after):
+            stored = after
+          case .unchanged(let current)
+          where current.aliases.contains(where: { key($0) == key(spelling) }):
+            // The word already had this spelling: the merge kept its kind and wrote nothing.
+            return .alreadyHad
+          case .targetGone:
+            return .refused(notSaved(QuickAddPanelCopy.wordNoLongerExists))
+          case .unchanged, .conflict:
+            return refused()
+          }
         } else {
-          try await addWithinCommand(word, number)
+          // A converted pack term. Committed is not enough on an add: the stored word must be the
+          // one this add wrote, under the id it was given.
+          guard let receipt = try await addWithinCommand(word, number, restoringDeletedBuiltin: false),
+            receipt.committed, let added = receipt.value.first(where: { $0.id == word.id })
+          else { return refused() }
+          stored = added
         }
       } catch {
-        return note(error)
+        return .refused(note(error))
       }
-      let wanted = spelling.trimmingCharacters(in: .whitespacesAndNewlines)
-      let landed = customWords.contains { stored in
-        stored.canonical.caseInsensitiveCompare(word.canonical) == .orderedSame
-          && stored.aliases.contains { $0.caseInsensitiveCompare(wanted) == .orderedSame }
+      guard QuickAddPanelModel.SaveKind.stored(spelling, on: stored) == kind else { return refused() }
+      return .saved(confirmedKind: kind)
+    }
+  }
+
+  /// What Quick Add's compose save did (#5075), read from the add's own receipt under the lock.
+  enum QuickAddCreation: Equatable, Sendable {
+    /// The add committed and stored the draft under its own id: this add created the word.
+    case created(CustomWord)
+    /// The add wrote nothing because the canonical was already there; the word as the lock read it.
+    case alreadyThere(CustomWord)
+    /// The add was refused. Carries the user-facing reason.
+    case refused(String)
+  }
+
+  /// Quick Add's compose save (#5075): the same add command as `add`, answering from its receipt.
+  func addReportingCreation(_ word: CustomWord) async -> QuickAddCreation {
+    await command(.add, closing: .refused(Self.quittingMessage)) { [self] number in
+      let canonical = word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)
+      do {
+        guard let receipt = try await addWithinCommand(word, number, restoringDeletedBuiltin: false) else {
+          return .refused(notSaved(QuickAddPanelCopy.newWordNotSaved))
+        }
+        if receipt.committed {
+          guard let stored = receipt.value.first(where: { $0.id == word.id }) else {
+            return .refused(notSaved(QuickAddPanelCopy.newWordNotSaved))
+          }
+          return .created(stored)
+        }
+        guard
+          let existing = receipt.value.first(where: {
+            $0.canonical.caseInsensitiveCompare(canonical) == .orderedSame
+          })
+        else { return .refused(notSaved(QuickAddPanelCopy.newWordNotSaved)) }
+        return .alreadyThere(existing)
+      } catch {
+        return .refused(note(error))
       }
-      return landed ? nil : notSaved(QuickAddPanelCopy.newWordNotSaved)
     }
   }
 
@@ -451,7 +531,7 @@ final class CustomWordsCoordinator {
   /// Quit waits, it stops Quit, so the draft and its reason stay on screen (#4086).
   /// Quick Add's create path decides this itself, inside its command.
   func notSaved(_ message: String) -> String {
-    if quitReply != nil { failedWhileQuitting = true }
+    if isQuitClosed { failedWhileQuitting = true }
     return message
   }
 
@@ -813,56 +893,86 @@ final class CustomWordsCoordinator {
   /// The last Forget did not delete everything; the row says so.
   private(set) var learnMemoryForgetFailed = false
 
-  /// Every committed change (the watcher's refusals, Undo, a Settings delete,
-  /// Forget) updates the row, so an open Settings tab is never stale.
+  /// Every published change (a refusal, Undo, a Settings Remove, Forget, a refresh that found
+  /// another app copy's change) updates the row, so an open Settings tab is never stale. The
+  /// summary reads the memory's published snapshot only. The first read is queued here, off
+  /// the main actor.
   private func observeLearnMemory() {
     learnMemory.onChange = { [weak self] in self?.refreshLearnMemorySummary() }
+    _ = learnMemory.admitRefresh()
   }
 
+  /// Disk-free: takes the summary from the published snapshot.
   func refreshLearnMemorySummary() {
     learnMemoryStored = learnMemory.hasStoredMemory
     blockedPairs = learnMemory.blockedPairs
     learnMemoryBlockedCount = blockedPairs.count
   }
 
+  /// Settings appeared or the app became active: an ordered read of the file, which may hold
+  /// another app copy's changes. The summary updates when it publishes.
+  func requestLearnMemoryRefresh() {
+    _ = learnMemory.admitRefresh()
+  }
+
   /// What one Remove in the Blocked words list did (#5006).
-  enum UnblockResult: Equatable {
+  enum UnblockResult: Equatable, Sendable {
     case removed(LearnMemory.UnblockToken)
     case alreadyGone
     case notRemembered
   }
 
   /// What Undo of a Remove did (#5006).
-  enum UndoUnblockResult: Equatable {
+  enum UndoUnblockResult: Equatable, Sendable {
     case restored
     case expired
     case notRemembered
   }
 
-  /// Removes one blocked fix so it can be learned again. The list refreshes
-  /// either way, so a line another app copy already removed disappears.
-  func unblock(_ pair: LearnMemory.BlockedPair) -> UnblockResult {
-    defer { refreshLearnMemorySummary() }
-    switch learnMemory.removeBlocked(pair.key) {
-    case .committed(let token?): return .removed(token)
-    case .committed(nil): return .alreadyGone
-    case .notRemembered: return .notRemembered
+  /// A receipt that completes with `transform` of `receipt`'s answer, after the memory has
+  /// published (and the summary updated).
+  private func mapped<A: Sendable, B: Sendable>(
+    _ receipt: SerialCommandDrain.Receipt<A>, _ transform: @escaping @MainActor (A) -> B
+  ) -> SerialCommandDrain.Receipt<B> {
+    let mapped = SerialCommandDrain.Receipt<B>()
+    receipt.observe { mapped.complete(transform($0)) }
+    return mapped
+  }
+
+  /// The three Settings actions below admit at the click, in the memory's order, and answer
+  /// once the memory has published the result.
+
+  /// Removes one blocked fix so it can be learned again.
+  func unblock(_ pair: LearnMemory.BlockedPair) -> SerialCommandDrain.Receipt<UnblockResult> {
+    mapped(learnMemory.admitRemoveBlocked(pair.key)) {
+      switch $0 {
+      case .committed(let token?): return .removed(token)
+      case .committed(nil): return .alreadyGone
+      case .notRemembered: return .notRemembered
+      }
     }
   }
 
   /// Puts back what `unblock` removed, while the memory allows it (§3.3).
-  func undoUnblock(_ token: LearnMemory.UnblockToken) -> UndoUnblockResult {
-    defer { refreshLearnMemorySummary() }
-    switch learnMemory.restoreBlocked(token) {
-    case .committed(true): return .restored
-    case .committed(false): return .expired
-    case .notRemembered: return .notRemembered
+  func undoUnblock(_ token: LearnMemory.UnblockToken)
+    -> SerialCommandDrain.Receipt<UndoUnblockResult>
+  {
+    mapped(learnMemory.admitRestoreBlocked(token)) {
+      switch $0 {
+      case .committed(true): return .restored
+      case .committed(false): return .expired
+      case .notRemembered: return .notRemembered
+      }
     }
   }
 
-  /// Deletes the memory file and every corrupt copy; the row reads the result.
-  func forgetLearnMemory() {
-    learnMemoryForgetFailed = !learnMemory.forgetAll()
+  /// Deletes the memory file and every corrupt copy; the row reads the result. True only when
+  /// everything is proven gone.
+  func forgetLearnMemory() -> SerialCommandDrain.Receipt<Bool> {
+    mapped(learnMemory.admitForgetAll()) { [weak self] deleted in
+      self?.learnMemoryForgetFailed = !deleted
+      return deleted
+    }
   }
 
   // MARK: - User refusals (#3975)
@@ -889,7 +999,7 @@ final class CustomWordsCoordinator {
         }
         publish(stored.value.words, committed: stored.committed, number, .remove)
         customWordError = nil
-        recordUserNo(learnedPairs(of: stored.value.removed), source: .deleteWord)
+        await recordUserNo(learnedPairs(of: stored.value.removed), source: .deleteWord)
         guard stored.value.removed.isEmpty else { return nil }
         return notSaved(
           stored.value.words.contains { $0.id == shown.id }
@@ -906,7 +1016,7 @@ final class CustomWordsCoordinator {
     await command(.removeBatch, closing: Self.quittingMessage) { [self] number in
       do {
         let removal = try await removeWithinCommand(ids, number, .removeBatch)
-        recordUserNo(learnedPairs(of: removal.removed), source: .deleteWord)
+        await recordUserNo(learnedPairs(of: removal.removed), source: .deleteWord)
         return nil
       } catch {
         return note(error)
@@ -932,7 +1042,7 @@ final class CustomWordsCoordinator {
               return asked.contains(key) && !kept.contains(key)
             }
             .map { LearnedPair(original: $0, corrected: before.canonical) }
-          recordUserNo(removed, source: .removeSoundAlike)
+          await recordUserNo(removed, source: .removeSoundAlike)
         }
         return CustomWordEditorCopy.message(for: edit.outcome).map(notSaved)
       } catch {
@@ -971,16 +1081,21 @@ final class CustomWordsCoordinator {
     }
   }
 
-  /// One "no" per pair key; the first spelling seen for a key is kept.
+  /// One "no" per pair key; the first spelling seen for a key is kept. Every distinct refusal
+  /// of the edit is admitted before the first wait, so none is lost to a Quit that starts
+  /// meanwhile; a wait Quit's deadline released counts nothing (the write may still land).
   private func recordUserNo(
     _ pairs: [LearnedPair], source: TelemetryService.LearnFromEditsTelemetry.RefusalSource
-  ) {
+  ) async {
     var seen = Set<String>()
-    for pair in pairs where seen.insert(pair.key).inserted {
-      switch learnMemory.recordUndo(pair.key, display: (pair.original, pair.corrected)) {
-      case .committed(.watching): onLearnRefusedByUser?(source, .watching)
-      case .committed(.blocked): onLearnRefusedByUser?(source, .blocked)
-      case .notRemembered: break
+    let admitted = pairs.filter { seen.insert($0.key).inserted }.map {
+      learnMemory.admitUndo($0.key, display: ($0.original, $0.corrected))
+    }
+    for receipt in admitted {
+      switch await learnMemory.wait(for: receipt) {
+      case .committed(.watching)?: onLearnRefusedByUser?(source, .watching)
+      case .committed(.blocked)?: onLearnRefusedByUser?(source, .blocked)
+      case .notRemembered?, nil: break
       }
     }
   }

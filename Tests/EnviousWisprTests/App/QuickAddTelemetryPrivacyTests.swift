@@ -72,15 +72,23 @@ import Testing
     @Test("The resolved event carries no content either")
     func resolvedCarriesNoContent() throws {
       let events = captureEvents {
-        TelemetryService.shared.quickAddResolved(
-          outcome: "accepted", usedSearch: true, candidateRank: 0, targetKind: "user_word",
-          elapsedMilliseconds: 1200)
+        // Through the real bridge, so its kind-to-token mapping is what is asserted (#5075).
+        for kind: QuickAddPanelModel.SaveKind? in [.selfLearning, .hardSwap, nil] {
+          QuickAddTelemetryBridge.handler(
+            .resolved(
+              outcome: kind == nil ? .cancelled : .accepted, usedSearch: true,
+              candidateRank: kind == nil ? nil : 0, targetKind: kind == nil ? nil : .userWord,
+              elapsedMilliseconds: 1200, saveKind: kind))
+        }
       }
 
-      let event = try #require(events.first { $0.name == "quick_add.resolved" })
+      let resolved = events.filter { $0.name == "quick_add.resolved" }
+      let event = try #require(resolved.first)
       for value in allValues(event) {
         #expect(!value.contains(Self.secret))
       }
+      // #5075: the save kind is a fixed token, and an outcome with none sends no key at all.
+      #expect(resolved.map { $0.stringProps["save_kind"] } == ["self_learning", "hard_swap", nil])
     }
 
     @Test("The source app's bundle id IS sent, and that is the decision not an oversight")

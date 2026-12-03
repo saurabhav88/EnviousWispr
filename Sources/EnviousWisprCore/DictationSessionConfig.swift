@@ -26,6 +26,15 @@ public enum TriggerSource: String, Sendable, CaseIterable {
   case programmatic = "programmatic"
 }
 
+/// Whether this dictation follows the user's configured AI Polish setting or skips
+/// AI Polish (and AI-powered translation) for this take (#5109).
+///
+/// Raw values are snake-case to match the PostHog property convention.
+public enum DictationPolishIntent: String, Sendable, Equatable {
+  case configured = "configured"
+  case skipPolish = "skip_polish"
+}
+
 /// Per-recording configuration snapshot. Captured at `startRecording`; immutable for the
 /// duration of the recording. Settings mutated mid-recording apply to the NEXT recording.
 ///
@@ -116,6 +125,11 @@ public struct DictationSessionConfig: Sendable {
   public let llmModel: String
   public let polishInstructions: PolishInstructions
   public let translationTarget: DictationTranslationTarget?
+  /// #5109: whether this take requested configured AI Polish or a per-take skip-polish bypass.
+  /// Frozen at recording start alongside `llmProvider`, `polishModelID`, `llmModel`, and
+  /// `translationTarget`, so telemetry and downstream consumers can distinguish an explicit
+  /// skip-polish keybind from global AI Polish turned Off.
+  public let polishIntent: DictationPolishIntent
   /// #2649: the S1-mini control-line picks this recording polishes under.
   /// Frozen here for the same reason as provider and model: a pick changed
   /// mid-dictation governs the NEXT recording, never the one in flight. Read
@@ -203,7 +217,8 @@ public struct DictationSessionConfig: Sendable {
     recoveryPayload: Data? = nil,
     escapeRecoveryEnabled: Bool = false,
     s1Control: S1ControlSettings = .default,
-    translationTarget: DictationTranslationTarget? = nil
+    translationTarget: DictationTranslationTarget? = nil,
+    polishIntent: DictationPolishIntent = .configured
   ) {
     self.autoCopyToClipboard = autoCopyToClipboard
     self.inputMode = inputMode
@@ -229,6 +244,7 @@ public struct DictationSessionConfig: Sendable {
     self.llmModel = llmModel
     self.polishInstructions = polishInstructions
     self.translationTarget = translationTarget
+    self.polishIntent = polishIntent
     self.selectedInputDeviceUID = selectedInputDeviceUID
     self.preferredInputDeviceIDOverride = preferredInputDeviceIDOverride
     self.recoverySessionID = recoverySessionID

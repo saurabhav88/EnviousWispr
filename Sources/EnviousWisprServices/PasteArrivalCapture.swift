@@ -339,10 +339,14 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     /// #3437: who asked for the paste (`escape_recovery_undo`), or nil for an ordinary dictation.
     /// Carried on the report.
     package let origin: String?
+    /// #3305: whether the clipboard cleanup will judge this paste's landing at all. The executor
+    /// computes it once per attempted route and uses the same value to build the cleanup's check,
+    /// so the session never spends Accessibility work on a decision nobody will ask for.
+    package let landingCheckExpected: Bool
 
     package init(
       tier: PasteTier, pid: pid_t, takeID: String?, bundleID: String?, payload: String,
-      origin: String? = nil
+      origin: String? = nil, landingCheckExpected: Bool = false
     ) {
       self.tier = tier
       self.pid = pid
@@ -350,6 +354,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
       self.bundleID = bundleID
       self.payload = payload
       self.origin = origin
+      self.landingCheckExpected = landingCheckExpected
     }
   }
 
@@ -425,6 +430,8 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   package private(set) var landing: PasteArrivalLanding?
   private var resolveMs = 0
   private var lateCheck: PasteArrivalLateCheck = .notApplicable
+  /// #3305: the second witness for an app whose primary value can hide pasted text; nil elsewhere.
+  private var markerWitness: PasteMarkerWitness?
   private var reported = false
   private var landingWaiters: [CheckedContinuation<PasteArrivalLanding?, Never>] = []
 
@@ -537,6 +544,18 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     let finished = budget.completedPreparation()
     session.beforeMs = finished.elapsedMs
     session.prepareBudgetExhausted = finished.exhausted
+    if let patience, let bundleID = context.bundleID,
+      PasteLandingPolicy.markerWitnessApps.contains(bundleID)
+    {
+      session.markerWitness = PasteMarkerWitness(
+        context: context, baseline: baseline, active: patience.markerWitnesses,
+        // For marker reads and verdict, `!finished.exhausted` overlaps `PasteMarkerWitness.readCount`
+        // refusing `limitMs <= 0` (`remainingPreparationMs <= 0`), though removing it would log
+        // `stop=budget` instead of `stop=no_baseline`.
+        registrationComplete: session.registrationComplete && !finished.exhausted,
+        remainingPreparationMs: PasteLandingPrepareBudget.defaultMs - finished.elapsedMs,
+        ax: ax, scheduler: scheduler)
+    }
     if let capturedTarget { _ = ax.setMessagingTimeout(capturedTarget, seconds: restoreSeconds) }
     return session
   }
@@ -672,7 +691,9 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// What the clipboard cleanup may judge (#4426): the landing decision for anything that is not a
   /// potential miss; for a potential miss, `.found(.sameField)` at a sighting within the frozen
   /// patience, the original decision at patience only while the comparison stays intact, and nil
-  /// (never retains) when the comparison is lost first or the session is cancelled. Resolves exactly
+  /// (never retains) when the comparison is lost first or the session is cancelled. For a
+  /// `PasteLandingPolicy.markerWitnessApps` app, a valid marker-witness positive turns a potential
+  /// `absent` into `.found(.sameField)` (#3305). Resolves exactly
   /// once; nil for a session that was never committed or is edit-only. Concurrent callers share it.
   package func retentionVerdict() async -> PasteArrivalLanding? {
     if retentionResolved { return retention }
@@ -725,15 +746,37 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     if phase == .watching || phase == .shadowing { read() }
   }
 
-  private func schedulePoll() {
+  private func schedulePoll(afterMs: Int = PastedRegionTiming.arrivalPollMs) {
     poll?.cancel()
     let generation = self.generation
-    poll = scheduler.schedule(afterMs: PastedRegionTiming.arrivalPollMs) { [weak self] in
+    poll = scheduler.schedule(afterMs: afterMs) { [weak self] in
       guard let self, generation == self.generation,
         self.phase == .watching || self.phase == .shadowing
       else { return }
-      self.read()
-      if self.phase == .watching || self.phase == .shadowing { self.schedulePoll() }
+      let attempt = self.read()
+      var nextDelayMs = PastedRegionTiming.arrivalPollMs
+      // #3305: the witness's early samples, only after an ordinary poll while watching. The
+      // witness decides whether it may read; this site owns only the timing cutoff.
+      if let witness = self.markerWitness, self.phase == .watching, !self.retentionResolved,
+        let attempt
+      {
+        let now = self.scheduler.nowMs
+        let elapsed = now - self.committedAtMs
+        // Sample only during the existing clipboard grace, well before either its earliest
+        // cleanup or the normal landing deadline, keeping a full poll interval in reserve.
+        let cutoff = min(
+          TimingConstants.clipboardRestoreDelayMs,
+          PasteLandingPolicy.landingDeadlineMs(bundleID: self.context.bundleID))
+        if cutoff - elapsed > PastedRegionTiming.arrivalPollMs {
+          witness.sample(
+            after: attempt, invalidators: self.witnessInvalidators, payload: self.context.payload,
+            committedAtMs: self.committedAtMs, ax: self.ax, scheduler: self.scheduler)
+          nextDelayMs = max(0, nextDelayMs - (self.scheduler.nowMs - now))
+        }
+      }
+      if self.phase == .watching || self.phase == .shadowing {
+        self.schedulePoll(afterMs: nextDelayMs)
+      }
     }
   }
 
@@ -767,9 +810,11 @@ package final class PasteArrivalCapture: PasteEditCapturing {
 
   /// One read. A new occurrence ends the watch at once (before the decision: `found`; during the
   /// shadow: a late hit). Anything else waits for the next wakeup.
-  private func read() {
+  @discardableResult
+  private func read() -> PastedRegionArrivalAttempt? {
     enableManualAccessibilityIfNeeded()
     let attempt = arrivalAttempt()
+    markerWitness?.checkContinuity(attempt)
     guard let found = newOccurrence(in: attempt) else {
       if phase == .shadowing {
         if !stillObservable(attempt) {
@@ -781,7 +826,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
           resolveRetention(nil)
         }
       }
-      return
+      return attempt
     }
     switch phase {
     case .watching:
@@ -799,6 +844,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     case .armed, .finished:
       break
     }
+    return nil
   }
 
   /// `found` only when the field read before the write, through the same reader, now holds more
@@ -842,6 +888,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     guard phase == .watching else { return }
     enableManualAccessibilityIfNeeded()
     let attempt = arrivalAttempt()
+    markerWitness?.checkContinuity(attempt)
     if let found = newOccurrence(in: attempt) {
       recordSighting()
       publish(.found(found))
@@ -966,9 +1013,39 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     guard !retentionResolved, phase == .shadowing else { return }
     // One fresh read first: a sighting, or a lost destination, that arrives at the same moment as
     // the patience timer must decide the verdict instead of the last poll's cached evidence.
-    read()
+    let attempt = read()
     guard !retentionResolved, phase == .shadowing, let landing else { return }
+    // #3305: a potential miss that is still observable may be rescued by a valid witness positive,
+    // seen early or by one verdict-time sample of the original field.
+    if shadowObservable, landing == .absent, let witness = markerWitness {
+      witness.sampleAtVerdict(
+        after: attempt, invalidators: witnessInvalidators,
+        headroomMs: PasteRevealPatience.capMs - (scheduler.nowMs - committedAtMs),
+        payload: context.payload, committedAtMs: committedAtMs, ax: ax, scheduler: scheduler)
+      // Immediately before a positive is used, after any sample. A zero budget refuses the
+      // keyboard-focus read, so the token holds only the front app. Only the front app is
+      // compared: when the destination was the focus owner behind another front app, the fresh
+      // primary read above has just confirmed it still is (continuity).
+      witness.confirmDestination(invalidators: witnessInvalidators) {
+        let noAccessibilityRead = PasteLandingPrepareBudget(
+          totalMs: 0, scheduler: self.scheduler, ax: self.ax)
+        return self.ax.destinationSwitchToken(pid: self.context.pid, budget: noAccessibilityRead)
+          .frontPID == self.switchTokenBefore?.frontPID
+      }
+      if witness.hasValidPositive(witnessInvalidators) {
+        resolveRetention(.found(.sameField), byWitness: true)
+        return
+      }
+    }
     resolveRetention(shadowObservable ? landing : nil)
+  }
+
+  /// The invalidation facts the witness judges by; reading them performs no Accessibility call.
+  private var witnessInvalidators: PasteMarkerWitness.Invalidators {
+    .init(
+      cancelled: cancelled, focusChanged: sawFocusChanged, elementDestroyed: sawElementDestroyed,
+      destinationChanged: landing == .inconclusive(.appSwitched)
+        || landing == .inconclusive(.appTerminated))
   }
 
   /// The destination stopped being comparable during the watch: before the verdict that means no
@@ -979,10 +1056,16 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   }
 
   /// Fixes the retention verdict once and releases its waiters.
-  private func resolveRetention(_ value: PasteArrivalLanding?) {
+  private func resolveRetention(_ value: PasteArrivalLanding?, byWitness: Bool = false) {
     guard !retentionResolved else { return }
     retentionResolved = true
     retention = value
+    // #3305: the witness's outcome is fixed here, on every settlement path, from what is already
+    // known; later events never re-judge it.
+    let pendingMiss =
+      value != nil && value == landing && landing.map { PasteLandingPolicy.isMiss($0, appClass: appClass) } == true
+    markerWitness?.freeze(
+      suppliedVerdict: byWitness, pendingMiss: pendingMiss, invalidators: witnessInvalidators)
     patienceEnd?.cancel()
     patienceEnd = nil
     let waiters = retentionWaiters
@@ -1027,6 +1110,8 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     log(logLine(observation))
     reporter(observation)
     finish()
+    // #3305: logs the outcome frozen at settlement; it is never re-judged here.
+    if let markerWitness, context.origin == nil { log(markerWitness.logLine(for: observation)) }
   }
 
   /// Shape only: no text, selection, window title or take id. The UAT harness reads this line.
@@ -1067,6 +1152,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   private func finish() {
     guard phase != .finished else { return }
     phase = .finished
+    if let markerWitness, let patience { markerWitness.leave(patience.markerWitnesses) }
     generation += 1
     registration?.invalidate()
     registration = nil

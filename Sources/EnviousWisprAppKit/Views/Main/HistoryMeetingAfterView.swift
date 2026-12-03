@@ -1,6 +1,7 @@
 import AppKit
 import EnviousWisprCore
 import EnviousWisprPipeline
+import EnviousWisprPostProcessing
 import EnviousWisprServices
 import SwiftUI
 import UniformTypeIdentifiers
@@ -98,9 +99,39 @@ struct HistoryMeetingAfterView: View {
   // Actions
   @State private var completedTranscriptRead: TranscriptReadKey?
   @State private var orphanRowID: UUID?
+  @State private var subtitleCache: (
+    key: SubtitleCapabilitiesKey, capabilities: SubtitleCapabilities,
+    verified: HistoryDelivery.VerifiedSubtitleCapabilities?
+  )?
+
+  private struct SubtitleCapabilitiesKey: Equatable {
+    let rowID: UUID?
+    let generation: UUID?
+    let timingRevision: Int
+    let text: String?
+    let polishedText: String?
+    let processedText: String?
+    let turns: [Turn]?
+    let speakerNames: [String: String]?
+    let escapeRecoveredAt: Date?
+
+    init(row: Transcript?, timingRevision: Int) {
+      self.rowID = row?.id
+      self.generation = row?.meetingTranscriptGeneration
+      self.timingRevision = timingRevision
+      self.text = row?.text
+      self.polishedText = row?.polishedText
+      self.processedText = row?.processedText
+      self.turns = row?.turns
+      self.speakerNames = row?.speakerNames
+      self.escapeRecoveredAt = row?.escapeRecoveredAt
+    }
+  }
   /// Bumped when the view shows another meeting or goes away, so an action that finishes later
   /// never writes its result (a notice, a player, a refusal) into another meeting's screen.
   @State private var presentation = 0
+  @State private var subtitlePresentation = HistoryDelivery.SubtitlePresentationScope()
+  @State private var moreOpenSubtitleRefreshTask: Task<Void, Never>?
 
   private typealias P = MeetingAfterPresentation
 
@@ -163,6 +194,17 @@ struct HistoryMeetingAfterView: View {
       }
     }
     .background(Color.stPageBg)
+    .task(
+      id: SubtitleCapabilitiesKey(
+        row: currentSubtitleTargetRow,
+        timingRevision: currentSubtitleTargetRow.map { transcripts.timingRevision(for: $0.id) } ?? 0)
+    ) {
+      guard let row = currentSubtitleTargetRow else {
+        subtitleCache = nil
+        return
+      }
+      await refreshSubtitleCapabilities(for: row)
+    }
     .task(id: transcriptReadKey) {
       guard let key = transcriptReadKey else { return }
       let foundOrphan: UUID?
@@ -184,6 +226,9 @@ struct HistoryMeetingAfterView: View {
     }
     .onDisappear {
       presentation += 1
+      moreOpenSubtitleRefreshTask?.cancel()
+      moreOpenSubtitleRefreshTask = nil
+      subtitlePresentation = subtitlePresentation.invalidateAndReset()
       commands.transcriptPolish.cancel()
       // #4719: a first summary still being written survives the page closing.
       meetings.summaries?.closePreview(meetingID)
@@ -192,6 +237,9 @@ struct HistoryMeetingAfterView: View {
     .onChange(of: meetingID) {
       // A reused view never carries one meeting's screen state into another.
       presentation += 1
+      moreOpenSubtitleRefreshTask?.cancel()
+      moreOpenSubtitleRefreshTask = nil
+      subtitlePresentation = subtitlePresentation.invalidateAndReset()
       commands.actionInFlight = false
       pagePlayer.drop()
       notesPane.openMeeting(
@@ -730,11 +778,141 @@ struct HistoryMeetingAfterView: View {
       .fixedSize()
   }
 
+  private func refreshSubtitleCapabilities(for row: Transcript, forceRetry: Bool = false) async {
+    let targetMeetingID = meetingID
+    let targetID = row.id
+    func isStillCurrentTarget() -> Bool {
+      !Task.isCancelled && meetingID == targetMeetingID && currentSubtitleTargetRow?.id == targetID
+    }
+    let revisionBeforeRetry = transcripts.timingRevision(for: targetID)
+    let initialKey = SubtitleCapabilitiesKey(
+      row: row, timingRevision: revisionBeforeRetry)
+    if !forceRetry,
+      subtitleCache?.key == initialKey,
+      let cachedVerified = subtitleCache?.verified,
+      !cachedVerified.timingProof.isUnreadable,
+      !cachedVerified.timingReadFailed
+    {
+      return
+    }
+    await meetings.retryPendingTimingSettlements(only: targetMeetingID)
+    guard isStillCurrentTarget() else { return }
+    var verified: HistoryTransactionExecutor.VerifiedHistoryRowWithTiming?
+    for attempt in 0..<2 {
+      switch await transcripts.loadVerifiedRowWithTiming(id: targetID) {
+      case .loaded(let loaded):
+        verified = loaded
+      case .changedOrUnreadable:
+        if attempt == 0 {
+          await Task.yield()
+          guard isStillCurrentTarget() else { return }
+          continue
+        }
+      case .missing:
+        break
+      }
+      break
+    }
+    guard isStillCurrentTarget() else { return }
+    let revision = transcripts.timingRevision(for: targetID)
+    guard let verified else {
+      subtitleCache = (
+        SubtitleCapabilitiesKey(row: row, timingRevision: revision), .unavailable, nil)
+      refreshOpenMoreMenuIfNeeded()
+      return
+    }
+    let resolvedRow = verified.row
+    let resolvedSidecar = verified.timingSidecar
+    let resolvedKey = SubtitleCapabilitiesKey(
+      row: resolvedRow, timingRevision: revision)
+    guard let visibleTurnIDs = transcripts.meetingPresenter.visibleSubtitleTurnIDs(of: resolvedRow)
+    else {
+      subtitleCache = (resolvedKey, .unavailable, nil)
+      refreshOpenMoreMenuIfNeeded()
+      return
+    }
+    let meetingMediaEndMs: Int? = meetings.record(id: targetMeetingID).flatMap {
+      $0.recordedDurationMs > 0 ? $0.recordedDurationMs : nil
+    }
+    let caps = await HistoryDelivery.computeOffMain { () -> SubtitleCapabilities in
+      guard !Task.isCancelled else { return .unavailable }
+      return SubtitleExporter.meetingCapabilities(
+        resolvedRow, visibleTurnIDs: visibleTurnIDs, sidecar: resolvedSidecar,
+        mediaEndMs: meetingMediaEndMs)
+    }
+    guard !Task.isCancelled, isStillCurrentTarget(),
+      transcripts.timingRevision(for: targetID) == revision
+    else {
+      return
+    }
+    if let liveRow = currentSubtitleTargetRow,
+      SubtitleCapabilitiesKey(row: liveRow, timingRevision: revision) != resolvedKey
+    {
+      return
+    }
+    let verifiedSnapshot = HistoryDelivery.VerifiedSubtitleCapabilities(
+      versions: verified.versions, timingProof: verified.timingProof,
+      timingReadFailed: verified.timingReadFailed,
+      mode: .cleaned, visibleTurnIDs: visibleTurnIDs, capabilities: caps)
+    subtitleCache = (resolvedKey, caps, verifiedSnapshot)
+    refreshOpenMoreMenuIfNeeded()
+  }
+
+  private func refreshOpenMoreMenuIfNeeded() {
+    guard let anchor = commands.anchor.view, anchor.window != nil,
+      historyMenu.isOpen(from: anchor),
+      let liveRecord = meetings.record(id: meetingID), !liveRecord.deletionRequested
+    else { return }
+    let projection = committedRow(liveRecord).map {
+      transcripts.meetingPresenter.meetingProjection(of: $0)
+    }
+    let canDeliver: Bool = {
+      if case .visible? = projection { return true }
+      return false
+    }()
+    historyMenu.update(items: moreItems(liveRecord, canDeliver: canDeliver), from: anchor)
+  }
+
+  private func refreshSubtitleCapabilitiesIfChangedOnMoreOpen(for row: Transcript) {
+    let targetMeetingID = meetingID
+    let targetRowID = row.id
+    let cachedVerified = subtitleCache?.verified
+    let cachedProof = cachedVerified?.timingProof
+    moreOpenSubtitleRefreshTask?.cancel()
+    moreOpenSubtitleRefreshTask = Task { @MainActor in
+      let shouldRefresh: Bool
+      if meetings.hasPendingTimingSettlement(for: targetMeetingID)
+        || transcripts.hasPendingTimingSettlement(for: targetRowID)
+        || cachedProof == nil
+        || cachedProof?.isUnreadable == true
+        || cachedVerified?.timingReadFailed == true
+      {
+        shouldRefresh = true
+      } else {
+        let liveProof = await transcripts.currentTimingFileProof(for: targetRowID)
+        guard !Task.isCancelled, meetingID == targetMeetingID,
+          currentSubtitleTargetRow?.id == targetRowID
+        else { return }
+        shouldRefresh = liveProof != cachedProof
+      }
+      if shouldRefresh {
+        await refreshSubtitleCapabilities(for: row, forceRetry: true)
+      }
+    }
+  }
+
   /// The app's own More menu (#4611), under a round button.
   private func moreButton(_ record: MeetingRecord, canDeliver: Bool) -> some View {
     HistoryDocumentMoreButton(anchor: commands.anchor) {
       guard let anchor = commands.anchor.view else { return }
+      if historyMenu.isOpen(from: anchor) {
+        historyMenu.toggle(items: [], from: anchor)
+        return
+      }
       historyMenu.toggle(items: moreItems(record, canDeliver: canDeliver), from: anchor)
+      if let row = currentSubtitleTargetRow {
+        refreshSubtitleCapabilitiesIfChangedOnMoreOpen(for: row)
+      }
     }
   }
 
@@ -768,6 +946,9 @@ struct HistoryMeetingAfterView: View {
     let engines = meetings.transcribeAgainEngines
     let row = committedRow(record)
     let available = row != nil && canDeliver && !isActive(record) && !commands.actionInFlight
+    let subtitleCaps = row.map { subtitleCapabilities(for: $0) } ?? .unavailable
+    let canExportSubtitles =
+      available && !record.deletionRequested && subtitleCaps.canExport
     let labels = TranscriptDocumentPresenter.exportButtonLabels(mode: transcriptMode)
     let title = MeetingsPresentation.title(record)
     // No Rename: the title's pencil renames (founder #4611, 2026-11-17).
@@ -800,6 +981,11 @@ struct HistoryMeetingAfterView: View {
               "History meeting, More menu: saves the notes and the transcript as a text file."),
         systemImage: "square.and.arrow.down", isEnabled: canDeliver,
         kind: .action { save(defaultName: title) }),
+      HistoryDelivery.subtitleMenuItem(isEnabled: canExportSubtitles) { format in
+        guard let row else { return }
+        exportSubtitles(
+          row: row, defaultName: title, format: format, capabilities: subtitleCaps)
+      },
       .divider("d1"),
     ]
     // #4799: Save audio, after the text save, by the same rule as the meeting card.
@@ -1175,6 +1361,45 @@ struct HistoryMeetingAfterView: View {
           transcripts: transcripts, mode: transcriptMode, timesOn: timesOn)
       },
       onError: { commands.saveError = $0 })
+  }
+
+  private var currentSubtitleTargetRow: Transcript? {
+    guard let record = meetings.record(id: meetingID), !record.deletionRequested else {
+      return nil
+    }
+    return committedRow(record)
+  }
+
+  private func subtitleCapabilities(for row: Transcript) -> SubtitleCapabilities {
+    let key = SubtitleCapabilitiesKey(
+      row: row, timingRevision: transcripts.timingRevision(for: row.id))
+    guard let cached = subtitleCache, cached.key == key else { return .unavailable }
+    return cached.capabilities
+  }
+
+  private func verifiedSubtitleCapabilities(for row: Transcript)
+    -> HistoryDelivery.VerifiedSubtitleCapabilities?
+  {
+    let key = SubtitleCapabilitiesKey(
+      row: row, timingRevision: transcripts.timingRevision(for: row.id))
+    guard let cached = subtitleCache, cached.key == key else { return nil }
+    return cached.verified
+  }
+
+  private func exportSubtitles(
+    row: Transcript, defaultName: String, format: SubtitleFormat,
+    capabilities: SubtitleCapabilities
+  ) {
+    let scope = subtitlePresentation
+    let commands = self.commands
+    HistoryDelivery.saveMeetingSubtitles(
+      meetingID: meetingID, rowID: row.id, defaultName: defaultName, format: format,
+      capabilities: capabilities, verifiedCapabilities: verifiedSubtitleCapabilities(for: row),
+      expectedAttemptID: .exact(row.meetingTranscriptGeneration),
+      meetings: meetings,
+      transcripts: transcripts, isPresentationCurrent: { scope.isActive },
+      isCommandAllowed: { !commands.actionInFlight }
+    ) { commands.saveError = $0 }
   }
 
   // MARK: - Dock

@@ -29,25 +29,93 @@ import Foundation
     durableWritesInFlight.remove(id)
   }
 
-  func write(_ transcript: Transcript) async throws -> [HistoryCatalog.SourceVersion]? {
+  func write(
+    _ transcript: Transcript,
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,
+    allowContendedDirectoryPin: Bool = false
+  ) async throws -> TranscriptStore.Operations.RootCheckedSaveOutcome {
     let operations = store.operations()
-    let proof = store.historyRowProofReader()
     #if DEBUG
       let willWrite = ordinaryWriteWillStartForTesting
-    #endif
-    #if DEBUG
       let didWrite = ordinaryWriteDidFinishForTesting
+      let injectedError = ordinaryWriteErrorForTesting
+    #endif
+    return try await runOnStorageWorker {
+      #if DEBUG
+        willWrite?()
+        if let error = injectedError?(transcript) { throw error }
+      #endif
+      let outcome = try operations.saveWithProof(
+        transcript, expectedRootIdentity: expectedRootIdentity,
+        allowContendedDirectoryPin: allowContendedDirectoryPin)
+      if case .saved = outcome {
+        #if DEBUG
+          didWrite?()
+        #endif
+      }
+      return outcome
+    }
+  }
+
+  /// #4930 phase 2: a finished dictation's row, on the storage worker: the current transcript
+  /// root is read there and the write is root-checked under the shared-root lock, failing
+  /// closed when the lock is unavailable. `pending` writes an Escape Recovery row.
+  func writeFinishedTake(
+    _ transcript: Transcript, pending: Bool
+  ) async throws -> TranscriptStore.Operations.RootCheckedSaveOutcome {
+    let operations = store.operations()
+    let timing = store.timingOperations()
+    return try await runOnStorageWorker {
+      #if DEBUG
+        // #4930 Live UAT: `EW_FAULT_INJECTION=1 EW_FAULT_HISTORY_COMMIT_DELAY_MS=<ms>` holds a
+        // finished take's write on the storage worker, to stage a slow commit (Quit before and
+        // past its deadline, paste waiting on History).
+        let env = ProcessInfo.processInfo.environment
+        if env["EW_FAULT_INJECTION"] == "1",
+          let ms = env["EW_FAULT_HISTORY_COMMIT_DELAY_MS"].flatMap(UInt32.init), ms > 0
+        {
+          usleep(min(ms, 10_000) * 1_000)
+        }
+      #endif
+      guard let root = timing.directoryIdentity() else { return .staleRoot }
+      return pending
+        ? try operations.savePendingWithProof(transcript, expectedRootIdentity: root)
+        : try operations.saveWithProof(
+          transcript, expectedRootIdentity: root, failClosedWhenLockUnavailable: true)
+    }
+  }
+
+  func replaceRowIfUnchanged(
+    id: UUID,
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,
+    canWrite: (@Sendable () -> Bool)? = nil,
+    transform: @escaping @Sendable (Transcript) throws -> Transcript?
+  ) async throws -> (row: Transcript, versions: [HistoryCatalog.SourceVersion]?)? {
+    let operations = store.operations()
+    #if DEBUG
+      let willWrite = ordinaryWriteWillStartForTesting
+      let didWrite = ordinaryWriteDidFinishForTesting
+      let injectedError = ordinaryWriteErrorForTesting
     #endif
     return try await runOnStorageWorker {
       #if DEBUG
         willWrite?()
       #endif
-      try operations.save(transcript)
-      let versions = transcript.isImported ? try? proof(transcript.id) : nil
+      guard
+        let result = try operations.replaceIfUnchangedWithProof(
+          id: id, expectedRootIdentity: expectedRootIdentity, canWrite: canWrite,
+          transform: { liveRow in
+            guard let next = try transform(liveRow) else { return nil }
+            #if DEBUG
+              if let error = injectedError?(next) { throw error }
+            #endif
+            return next
+          })
+      else { return nil }
       #if DEBUG
         didWrite?()
       #endif
-      return versions
+      return result
     }
   }
 
@@ -135,6 +203,30 @@ import Foundation
     let versions: [HistoryCatalog.SourceVersion]
   }
 
+  struct VerifiedHistoryRowWithTiming: Sendable {
+    let row: Transcript
+    let versions: [HistoryCatalog.SourceVersion]
+    let timingSidecar: TranscriptTimingSidecar?
+    let timingProof: TranscriptTimingStore.FileProof
+    let timingReadFailed: Bool
+
+    init(
+      row: Transcript, versions: [HistoryCatalog.SourceVersion],
+      timingSidecar: TranscriptTimingSidecar?, timingProof: TranscriptTimingStore.FileProof,
+      timingReadFailed: Bool = false
+    ) {
+      self.row = row
+      self.versions = versions
+      self.timingSidecar = timingSidecar
+      self.timingProof = timingProof
+      self.timingReadFailed = timingReadFailed
+    }
+  }
+
+  var timingOperations: TranscriptTimingStore.Operations {
+    store.timingOperations()
+  }
+
   func readVerifiedHistoryRow(id: UUID, now: Date) async throws -> VerifiedHistoryRow? {
     let read = store.historyRowReader()
     let proof = store.historyRowProofReader()
@@ -144,6 +236,162 @@ import Foundation
       guard versions == (try proof(id)) else { throw CocoaError(.fileReadUnknown) }
       return row.map { VerifiedHistoryRow(row: $0, versions: versions) }
     }
+  }
+
+  func readVerifiedHistoryRowWithTiming(id: UUID, now: Date) async throws
+    -> VerifiedHistoryRowWithTiming?
+  {
+    let read = store.historyRowReader()
+    let proof = store.historyRowProofReader()
+    let timingOps = store.timingOperations()
+    return try await runOnStorageWorker {
+      let versions = try proof(id)
+      guard let row = try read(id, now) else { return nil }
+      guard
+        case .loaded(let timingSidecar, let timingProof, let timingReadFailed) =
+          timingOps.loadValidated(for: row),
+        versions == (try proof(id)),
+        timingProof == timingOps.fileProof(for: id)
+      else {
+        throw CocoaError(.fileReadUnknown)
+      }
+      return VerifiedHistoryRowWithTiming(
+        row: row, versions: versions, timingSidecar: timingSidecar, timingProof: timingProof,
+        timingReadFailed: timingReadFailed)
+    }
+  }
+
+  /// Reads the current `.timings/<id>.json` proof off the main actor (#5044).
+  func timingFileProof(for id: UUID) async -> TranscriptTimingStore.FileProof {
+    let timingOps = store.timingOperations()
+    return (try? await runOnStorageWorker { timingOps.fileProof(for: id) }) ?? .absent
+  }
+
+  func settleTiming(
+    _ sidecar: TranscriptTimingSidecar?, forRowID rowID: UUID, expectedAttemptID: UUID?,
+    durable: Bool = true
+  ) async throws -> TranscriptTimingStore.SaveOutcome {
+    let timingOps = store.timingOperations()
+    return try await runOnStorageWorker {
+      try timingOps.settle(
+        sidecar, forRowID: rowID, expectedAttemptID: expectedAttemptID, durable: durable)
+    }
+  }
+
+  func transcriptRootIdentity() -> TranscriptTimingStore.DirectoryIdentity? {
+    store.timingOperations().directoryIdentity()
+  }
+
+  func savePendingTiming(
+    _ record: TranscriptTimingStore.PendingTimingRecord,
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil
+  ) async throws {
+    let timingOps = store.timingOperations()
+    #if DEBUG
+      let didSave = pendingTimingDidSaveForTesting
+    #endif
+    try await runOnStorageWorker {
+      try timingOps.savePendingTiming(record, expectedRootIdentity: expectedRootIdentity)
+      #if DEBUG
+        didSave?()
+      #endif
+    }
+  }
+
+  func acquireInFlightJournalLock(
+    for rowID: UUID, expectedAttemptID: UUID?,
+    expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil
+  ) async -> TranscriptTimingStore.InFlightJournalLock? {
+    let timingOps = store.timingOperations()
+    return try? await runOnStorageWorker {
+      timingOps.acquireInFlightJournalLock(
+        for: rowID, expectedAttemptID: expectedAttemptID,
+        expectedRootIdentity: expectedRootIdentity)
+    }
+  }
+
+  func releaseInFlightJournalLock(
+    _ lock: TranscriptTimingStore.InFlightJournalLock?, for rowID: UUID, expectedAttemptID: UUID?
+  ) async {
+    guard let lock else { return }
+    let timingOps = store.timingOperations()
+    _ = try? await runOnStorageWorker {
+      timingOps.releaseInFlightJournalLock(lock.fd, for: rowID, expectedAttemptID: expectedAttemptID)
+    }
+  }
+
+  @discardableResult
+  func clearPendingTiming(
+    for rowID: UUID, expectedAttemptID: UUID?, skipIfInFlight: Bool = false,
+    onlyIfStale: Bool = false
+  ) async -> Bool {
+    let timingOps = store.timingOperations()
+    return (try? await runOnStorageWorker {
+      timingOps.clearPendingTiming(
+        for: rowID, expectedAttemptID: expectedAttemptID, skipIfInFlight: skipIfInFlight,
+        onlyIfStale: onlyIfStale)
+    }) ?? false
+  }
+
+  func hasPendingTimingJournal(for rowID: UUID, expectedAttemptID: UUID?) async -> Bool {
+    let timingOps = store.timingOperations()
+    return (try? await runOnStorageWorker {
+      timingOps.hasPendingTimingJournal(for: rowID, expectedAttemptID: expectedAttemptID)
+    }) ?? false
+  }
+
+  func hasAnyRowTimingFile(for rowID: UUID) async -> Bool {
+    let timingOps = store.timingOperations()
+    return (try? await runOnStorageWorker {
+      timingOps.hasAnyRowTimingFile(for: rowID)
+    }) ?? true
+  }
+
+  func recoverStartupTiming() async -> (
+    records: [TranscriptTimingStore.PendingTimingRecord], reconciled: Bool
+  ) {
+    var reconciled = await store.waitForTimingReconciliation()
+    let timingOps = store.timingOperations()
+    if !reconciled {
+      reconciled = (try? await runOnStorageWorker { timingOps.reconcileStagedRemovals() }) ?? false
+    }
+    let (records, journalsComplete) =
+      (try? await runOnStorageWorker {
+        timingOps.loadPendingTimingRecordsWithStatus()
+      }) ?? ([], false)
+    return (records, reconciled && journalsComplete)
+  }
+
+  enum RowAndTimingProofStatus: Equatable, Sendable {
+    case unchanged
+    case changed
+    case deleted
+  }
+
+  func checkRowAndTimingProof(
+    id: UUID, versions: [HistoryCatalog.SourceVersion],
+    timingProof: TranscriptTimingStore.FileProof
+  ) -> RowAndTimingProofStatus {
+    let proof = store.historyRowProofReader()
+    let liveVersions: [HistoryCatalog.SourceVersion]
+    do {
+      liveVersions = try proof(id)
+    } catch {
+      return .changed
+    }
+    guard liveVersions.contains(where: { !$0.fingerprint.isEmpty }) else {
+      return .deleted
+    }
+    guard liveVersions == versions else { return .changed }
+    let timingOps = store.timingOperations()
+    return timingOps.fileProof(for: id) == timingProof ? .unchanged : .changed
+  }
+
+  func verifyRowAndTimingProof(
+    id: UUID, versions: [HistoryCatalog.SourceVersion],
+    timingProof: TranscriptTimingStore.FileProof
+  ) -> Bool {
+    checkRowAndTimingProof(id: id, versions: versions, timingProof: timingProof) == .unchanged
   }
 
   private func runOnStorageWorker<T: Sendable>(
@@ -201,6 +449,10 @@ import Foundation
     /// Runs on the storage worker just after an ordinary write's file landed, before its
     /// publication, so a test can hold that window.
     var ordinaryWriteDidFinishForTesting: (@Sendable () -> Void)?
+    /// Runs on the storage worker right after `savePendingTiming` persists a journal (#5044).
+    var pendingTimingDidSaveForTesting: (@Sendable () -> Void)?
+    /// Returns an injected error before `operations.save(transcript)` runs in `#if DEBUG` tests (#5044).
+    var ordinaryWriteErrorForTesting: (@Sendable (Transcript) -> (any Error)?)?
     /// Whether a command is running or waiting.
     var hasQueuedCommandsForTesting: Bool { commands.isBusy }
   #endif

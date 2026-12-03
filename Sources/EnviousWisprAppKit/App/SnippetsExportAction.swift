@@ -28,14 +28,15 @@ enum SnippetsExportAction {
   /// destination, and running them here would freeze the settings window until the storage
   /// answers. Only the panel needs the main actor; the bytes do not. Matches the custom-words
   /// export path, which learned this in its own review.
-  /// - Parameter currentVocabulary: re-read AFTER the panel closes. A save panel is modal for
+  /// - Parameter currentVocabulary: re-read AFTER the panel closes, through the ordered
+  ///   refresh (#4930 phase 6), so it never reads the disk on the main actor. A save panel is modal for
   ///   this process and not for any other, so a second EnviousWispr — a shipped copy beside a
   ///   dev build, which is routine — can add or delete a snippet while the dialog is open. A
   ///   backup written from the pre-panel snapshot would silently omit what was added and keep
   ///   what was deleted, and the user would not find out until they restored it.
   static func run(
     vocabulary: SnippetVocabulary,
-    currentVocabulary: () -> SnippetVocabulary = { .empty }
+    currentVocabulary: () async -> SnippetsCoordinator.RefreshResult
   ) async -> Outcome {
     // Checked BEFORE the panel: opening a save dialog and then announcing there was nothing to
     // save wastes the one interaction the user paid for.
@@ -51,7 +52,13 @@ enum SnippetsExportAction {
       .first
 
     guard panel.runModal() == .OK, let destination = panel.url else { return .cancelled }
+    return await complete(to: destination, currentVocabulary: currentVocabulary)
+  }
 
+  /// Everything after the panel closed: the data-loss guard, the verified re-read, the write.
+  static func complete(
+    to destination: URL, currentVocabulary: () async -> SnippetsCoordinator.RefreshResult
+  ) async -> Outcome {
     // The data-loss guard. Choosing the app's own store would replace it with this document,
     // and the next launch would archive it as corrupt — the user destroying their snippets by
     // backing them up. Compared through the filesystem, not the strings.
@@ -62,10 +69,19 @@ enum SnippetsExportAction {
     }
 
     // Re-read here, not before the panel: this is the latest moment before the bytes are
-    // written, and it is the only read whose result the file actually reflects.
-    let latest = currentVocabulary()
-    let exported = latest.snippets.isEmpty ? vocabulary : latest
-    return await write(document(for: exported), to: destination, count: exported.snippets.count)
+    // written, and it is the only read whose result the file actually reflects. Only a
+    // VERIFIED list is exported. A verified empty list means there is nothing to back up (the
+    // pre-panel list may hold snippets since deleted), and one that could not be verified is a
+    // failure, never a success written from the cached list.
+    switch await currentVocabulary() {
+    case .verified(let latest):
+      guard !latest.snippets.isEmpty else { return .nothingToExport }
+      return await write(document(for: latest), to: destination, count: latest.snippets.count)
+    case .unreadable:
+      return .failed(SnippetsCoordinator.message(for: SnippetStoreError.existingFileUnreadable))
+    case .notVerified:
+      return .failed(SnippetsCoordinator.message(for: SnippetStoreError.busy))
+    }
   }
 
   /// The file's contents for a vocabulary. `SnippetsTransferDocument` is the one definition of

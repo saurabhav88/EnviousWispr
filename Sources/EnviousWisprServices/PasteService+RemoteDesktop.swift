@@ -444,8 +444,19 @@ extension PasteService {
     expectedWindow: AXUIElement?,
     budgetMs: Int = 150
   ) -> Bool {
+    focusedElementAndWindowMatch(expectedElement: expectedElement, expectedWindow: expectedWindow) {
+      focusedElementAndWindow(pid: pid, budgetMs: budgetMs)
+    }
+  }
+
+  @MainActor
+  static func focusedElementAndWindowMatch(
+    expectedElement: AXUIElement?,
+    expectedWindow: AXUIElement?,
+    sampleFocus: () -> (element: AXUIElement?, window: AXUIElement?)?
+  ) -> Bool {
     guard let expectedElement, let expectedWindow else { return false }
-    guard let current = focusedElementAndWindow(pid: pid, budgetMs: budgetMs) else { return false }
+    guard let current = sampleFocus() else { return false }
     guard let currentElement = current.element,
       let currentWindow = current.window,
       CFEqual(currentElement, expectedElement),

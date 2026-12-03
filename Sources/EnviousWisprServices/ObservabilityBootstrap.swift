@@ -144,22 +144,26 @@ public enum ObservabilityBootstrap {
           )
           return false
         }
-        PostHogSDK.shared.setup(makePostHogConfig(apiKey: apiKey))
+        // #4930: every PostHog SDK call runs on `PostHogLane`, in order with app captures.
+        // Calls whose result the caller reads wait on the lane (`sync`); `close` does not.
+        let config = makePostHogConfig(apiKey: apiKey)
+        PostHogLane.shared.sync { PostHogSDK.shared.setup(config) }
         return true
       },
-      postHogIsOptOut: { PostHogSDK.shared.isOptOut() },
-      postHogOptIn: { PostHogSDK.shared.optIn() },
+      postHogIsOptOut: { PostHogLane.shared.sync { PostHogSDK.shared.isOptOut() } },
+      postHogOptIn: { PostHogLane.shared.sync { PostHogSDK.shared.optIn() } },
       registerPostHog: {
         // Tag environment so dev dogfooding doesn't muddy production dashboards, and
         // `app` because project 354235 is shared with EnviousStaging (#2982; the
         // shared-project rule: every Envious Labs product tags its source).
-        PostHogSDK.shared.register([
+        let properties: [String: Any] = [
           "environment": environment, "app_version": appVersion, "app": appTag,
-        ])
+        ]
+        PostHogLane.shared.sync { PostHogSDK.shared.register(properties) }
       },
-      postHogDistinctID: { PostHogSDK.shared.getDistinctId() },
+      postHogDistinctID: { PostHogLane.shared.sync { PostHogSDK.shared.getDistinctId() } },
       savePostHogID: { id in ObservabilityBootstrap.savePostHogID(id) },
-      closePostHog: { PostHogSDK.shared.close() },
+      closePostHog: { PostHogLane.shared.async { PostHogSDK.shared.close() } },
       startSentry: { initializeSentry() },
       writeLaunchTags: { joinKey in
         // Set stable tags that rarely change — available on every event including fatal crashes
@@ -239,8 +243,10 @@ public enum ObservabilityBootstrap {
         // report sent during the change already follows OFF. One UUID for the whole period.
         let offPeriodID = isSentryRunning ? makeUUID() : nil
         if let offPeriodID { operations.publishIdentityPolicy(.metricsOff(userID: offPeriodID)) }
-        // Stops new capture and the flush timer. Rows already queued on disk stay there and a
-        // flush already under way may finish; the plan promises no exact cutoff.
+        // Stops new capture and the flush timer. `close` is queued on the PostHog lane (#4930):
+        // captures issued before OFF run first, and captures issued while OFF reach the stopped
+        // SDK before any later ON setup. Rows already queued on disk stay there and a flush
+        // already under way may finish; the plan promises no exact cutoff.
         if isPostHogRunning {
           operations.closePostHog()
           isPostHogRunning = false

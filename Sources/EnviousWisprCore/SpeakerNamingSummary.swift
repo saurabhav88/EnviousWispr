@@ -89,6 +89,7 @@ public struct SpeakerReadHealth: Equatable, Sendable {
   }
 
   public let captureAttempts: Int
+  package private(set) var firstZoomReadFailure: ZoomReadFailure?
   public let unreadableCaptures: Int
   public let truncatedCaptures: Int
   /// Complete copies whose call could not be told (`CallSpeakerAdmission` scope).
@@ -133,6 +134,17 @@ public struct SpeakerReadHealth: Equatable, Sendable {
       toleratedFailures: Self.optionalSum(healths, \.toleratedFailures),
       walkDurationCount: healths.reduce(0) { $0 + $1.walkDurationCount },
       skippedPageCaptures: Self.optionalSum(healths, \.skippedPageCaptures))
+    if log.singleSurface == .zoomApp {
+      // An earlier segment without health, or with an unclassified loss, cannot identify the
+      // first failure. Never use a later segment's diagnosis in its place.
+      for segment in log.segments {
+        guard let health = segment.health else { break }
+        if health.unreadableCaptures > 0 {
+          firstZoomReadFailure = health.firstZoomReadFailure
+          break
+        }
+      }
+    }
   }
 
   /// A counter that came after some saved logs: a segment that walked or attempted without it

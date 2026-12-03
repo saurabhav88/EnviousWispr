@@ -49,7 +49,7 @@ import Testing
         englishSpellingAfterPolish: EnglishSpellingStep(target: .polishedText),
         emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep()),
       textProcessingRunner: TextProcessingRunner(),
-      save: { transcript, _ in saved.transcript = transcript },
+      save: { transcript, _ in saved.transcript = transcript; return nil },
       deliverPaste: { _ in
         PasteDeliveryResult(
           tier: .cgEvent, durationMs: 1,

@@ -23,12 +23,15 @@ final class SnippetImportFlowModel {
   /// The collaborators the workflow needs, injected as narrow closures rather than a
   /// coordinator reference so tests drive the flow without constructing persistence.
   struct Dependencies {
-    /// The live list, read FROM DISK at each comparison so a stale-triggered rebuild sees
-    /// what another process wrote (`SnippetsCoordinator.refreshFromDisk`).
-    var existingSnippets: @MainActor () -> [Snippet]
+    /// The live list, refreshed FROM DISK at each comparison so a stale-triggered rebuild sees
+    /// what another process wrote (`SnippetsCoordinator.admitRefresh`, awaited).
+    var existingSnippets: @MainActor () async throws -> [Snippet]
+    /// Admits the write NOW, synchronously, and returns what waits for its answer (#4930 phase
+    /// 6): Confirm queues its commit at the click, before the waiter task exists, so a later
+    /// edit or refresh cannot overtake it.
     var commit:
-      @MainActor (SnippetsCoordinator.SnippetImportCommitPlan) async ->
-        SnippetsCoordinator.SnippetImportCommitOutcome
+      @MainActor (SnippetsCoordinator.SnippetImportCommitPlan) ->
+        (@MainActor () async -> SnippetsCoordinator.SnippetImportCommitOutcome)
     /// One row per attempt (plan §3d B). The reporter latches per attempt id.
     var report: @MainActor (UUID, SnippetImportAttemptReport) -> Void
     /// The one app-owned Sentry shape (plan §3d C): approved count, baseline count.
@@ -42,9 +45,9 @@ final class SnippetImportFlowModel {
 
     /// Production wiring: one reporter for the sheet's lifetime.
     @MainActor static func live(
-      existingSnippets: @escaping @MainActor () -> [Snippet],
-      commit: @escaping @MainActor (SnippetsCoordinator.SnippetImportCommitPlan) async ->
-        SnippetsCoordinator.SnippetImportCommitOutcome
+      existingSnippets: @escaping @MainActor () async throws -> [Snippet],
+      commit: @escaping @MainActor (SnippetsCoordinator.SnippetImportCommitPlan) ->
+        (@MainActor () async -> SnippetsCoordinator.SnippetImportCommitOutcome)
     ) -> Dependencies {
       let reporter = SnippetImportReporter.live()
       return Dependencies(
@@ -135,6 +138,10 @@ final class SnippetImportFlowModel {
   private var attempt = Attempt(id: UUID(), source: .paste)
   private var generation = 0
   private var activeTask: Task<Void, Never>?
+  /// Invoked on the main actor when an async load, comparison or commit task finishes
+  /// reconciling, including cancelled and superseded runs that leave `step` unchanged (#5086).
+  // periphery:ignore - test seam
+  @ObservationIgnored package var onTaskResolvedForTesting: (@MainActor () -> Void)?
 
   init(dependencies: Dependencies) {
     self.dependencies = dependencies
@@ -293,9 +300,7 @@ final class SnippetImportFlowModel {
     let run = attempt
     beginWork(.loadingCandidates)
 
-    activeTask = Task { [weak self] in
-      await self?.load(from: source, run: run, generation: runGeneration)
-    }
+    runTask { await $0.load(from: source, run: run, generation: runGeneration) }
   }
 
   /// Apply the current decisions in one atomic write. With nothing approved, no commit is
@@ -318,9 +323,11 @@ final class SnippetImportFlowModel {
     // change what this commit reports, and clearing the rows must not erase its counts.
     let run = attempt
     let report = attemptReport(outcome: .completed)
+    let admitted = dependencies.commit(plan)
     let runGeneration = abandonWork()
-    activeTask = Task { [weak self] in
-      await self?.commit(plan, run: run, report: report, generation: runGeneration)
+    runTask {
+      await $0.commit(
+        plan, admitted: admitted, run: run, report: report, generation: runGeneration)
     }
   }
 
@@ -373,8 +380,9 @@ final class SnippetImportFlowModel {
   private func compare(
     candidates: [SnippetImportCandidate], run: Attempt, generation: Int
   ) async {
-    let existing = dependencies.existingSnippets()
     do {
+      let existing = try await dependencies.existingSnippets()
+      guard isCurrent(generation) else { return }
       let built = try await SnippetImportRowBuilder.rows(candidates: candidates, existing: existing)
       guard isCurrent(generation) else { return }
       baseline = existing
@@ -396,10 +404,11 @@ final class SnippetImportFlowModel {
   }
 
   private func commit(
-    _ plan: SnippetsCoordinator.SnippetImportCommitPlan, run: Attempt,
-    report captured: SnippetImportAttemptReport, generation: Int
+    _ plan: SnippetsCoordinator.SnippetImportCommitPlan,
+    admitted: @MainActor () async -> SnippetsCoordinator.SnippetImportCommitOutcome,
+    run: Attempt, report captured: SnippetImportAttemptReport, generation: Int
   ) async {
-    let outcome = await dependencies.commit(plan)
+    let outcome = await admitted()
     // Reported from the CAPTURED context when the store call returns, whether or not the
     // sheet still exists or the rows are still there: a sheet closed during a successful
     // commit never reaches `showResult`, and a cancel clears the rows.
@@ -446,9 +455,7 @@ final class SnippetImportFlowModel {
       comment: "Snippets, import review: notice after the list changed during review.")
     beginWork(.comparing)
 
-    activeTask = Task { [weak self] in
-      await self?.compare(candidates: pending, run: run, generation: runGeneration)
-    }
+    runTask { await $0.compare(candidates: pending, run: run, generation: runGeneration) }
   }
 
   private func reportNonCommitTerminal(_ result: Result, run: Attempt) {
@@ -480,6 +487,15 @@ final class SnippetImportFlowModel {
     }
     report.failure = failure
     return report
+  }
+
+  private func runTask(_ work: @escaping @MainActor (SnippetImportFlowModel) async -> Void) {
+    let capturedOnResolved = onTaskResolvedForTesting
+    activeTask = Task { [weak self] in
+      defer { (self?.onTaskResolvedForTesting ?? capturedOnResolved)?() }
+      guard let self else { return }
+      await work(self)
+    }
   }
 
   @discardableResult

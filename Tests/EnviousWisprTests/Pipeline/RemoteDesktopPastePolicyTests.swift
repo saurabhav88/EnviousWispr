@@ -270,11 +270,15 @@ struct RemoteDesktopPastePolicyTests {
 
   @Test("Remote destination match requires both a captured element and a captured window (#1070)")
   func remoteMatchRequiresCapturedWindow() {
-    #expect(
-      !PasteService.focusedElementAndWindowMatch(
-        pid: ProcessInfo.processInfo.processIdentifier,
-        expectedElement: AXUIElementCreateSystemWide(),
-        expectedWindow: nil))
+    // A window can itself be the focused element. Its identity alone cannot fill a missing capture.
+    let window = AXUIElementCreateSystemWide()
+    func matches(capturedWindow: AXUIElement?) -> Bool {
+      PasteService.focusedElementAndWindowMatch(expectedElement: window, expectedWindow: capturedWindow) {
+        (element: window, window: window)
+      }
+    }
+    #expect(matches(capturedWindow: window))
+    #expect(!matches(capturedWindow: nil))
   }
 
   @Test("Screen Sharing and remote copied pills render expected copy (#1070)")

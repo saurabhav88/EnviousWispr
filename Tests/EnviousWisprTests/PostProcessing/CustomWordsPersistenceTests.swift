@@ -454,6 +454,29 @@ struct CustomWordsManagerPersistenceTests {
     #expect(out.minSimilarityOverride == 0.6 && out.enrichmentPending && out.learnedAt == learnedAt)
   }
 
+  @Test("a Self-Learning Quick Add append marks only the spelling it added; one already stored keeps its kind and writes nothing (#5075)")
+  func learnedAppendMarksOnlyTheSpellingItAdded() {
+    let word = CustomWord(canonical: "GitHub", aliases: ["git hub"])
+    var file = CustomWordsMutationPolicy.File(words: [word])
+    let added = CustomWordsMutationPolicy.edit(
+      CustomWordEditRequest(appending: "get up", to: word, learned: true), in: &file, builtins: [])
+    guard case .saved(_, let after) = added.value.outcome else {
+      Issue.record("new spelling not saved: \(added.value.outcome)")
+      return
+    }
+    #expect(added.shouldSave && after.aliases == ["git hub", "get up"])
+    #expect(after.learnedAliases == ["get up"])
+    // The stored hard swap, asked for again in other capitals and padding, stays a hard swap.
+    let again = CustomWordsMutationPolicy.edit(
+      CustomWordEditRequest(appending: " Git Hub ", to: word, learned: true), in: &file,
+      builtins: [])
+    guard case .unchanged(let kept) = again.value.outcome else {
+      Issue.record("existing spelling was not unchanged: \(again.value.outcome)")
+      return
+    }
+    #expect(!again.shouldSave && kept.learnedAliases == ["get up"])
+  }
+
   // MARK: - A learned word over a deleted built-in (#996)
 
   @Test("restore-and-learn brings a deleted built-in back as ONE user word with the built-in's UUID, the sound-alike marked; re-delete puts the tombstone back")

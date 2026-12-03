@@ -271,7 +271,7 @@ import Testing
       existing: [Snippet], commit: @escaping @MainActor (SnippetsCoordinator.SnippetImportCommitPlan) async -> SnippetsCoordinator.SnippetImportCommitOutcome
     ) -> SnippetImportFlowModel {
       SnippetImportFlowModel(
-        dependencies: .live(existingSnippets: { existing }, commit: commit))
+        dependencies: .live(existingSnippets: { existing }, commit: { plan in { await commit(plan) } }))
     }
 
     private func settle(_ condition: () -> Bool) async {

@@ -56,8 +56,51 @@ final class LivePreviewPacksModel {
   /// installer gives no per-item progress worth interleaving.
   private(set) var installingTag: String?
 
-  /// The tag whose last install failed, so its row can offer a retry without a banner.
-  private(set) var failedTag: String?
+  /// Tags whose last install failed, so each row can offer a retry without a banner. A set since
+  /// #5123: queued downloads can each fail (offline), and each row keeps its own message.
+  private(set) var failedTags: Set<String> = []
+
+  // MARK: Kept languages (#5123)
+
+  /// One user command: a Download or a Remove. Run one at a time, in press order.
+  enum Command: Equatable {
+    case download(String)
+    case remove(String)
+  }
+
+  /// A one-line message at the top of the sheet about the last command.
+  enum Notice: Equatable {
+    /// Downloaded, but macOS holds no claim for us, so it may delete it.
+    case unsecured(name: String)
+    /// The user keeps as many languages as allowed; `name` is the language refused.
+    case limitReached(name: String)
+    /// This Mac can keep no languages for us right now.
+    case zeroCapacity
+    /// Apple refused another claim.
+    case noFreeSlot
+    /// That language is downloading (from this sheet or the meeting card).
+    case downloadInProgress
+  }
+
+  /// Every language the user keeps, with its state (`PackCatalogState.kept`), including one
+  /// kept from the meeting card that this module cannot download.
+  private(set) var keptPacks: [LivePreviewPack] = []
+  /// How many languages may be kept right now; nil until first read.
+  private(set) var keepLimit: Int?
+  private(set) var notice: Notice?
+  /// Presses waiting behind the running command, in order.
+  private(set) var queued: [Command] = []
+  /// The tag being removed, if a Remove is running.
+  private(set) var removingTag: String?
+
+  /// A Download or Remove is running.
+  var isBusy: Bool { installingTag != nil || removingTag != nil }
+
+  /// The kept-language limit is reached for a NEW language.
+  var isAtKeepLimit: Bool {
+    guard let keepLimit else { return false }
+    return keptPacks.count >= keepLimit
+  }
 
   private let catalog: ApplePackCatalog
   /// Readable (not writable) outside so a test can JOIN the in-flight task instead of sleeping.
@@ -73,7 +116,9 @@ final class LivePreviewPacksModel {
   /// window, and a factory the owner cannot reach is no use to it.
   static func liveCatalog() -> ApplePackCatalog {
     if #available(macOS 26.0, *) {
-      return ApplePackCatalog(dependencies: .live(.dictation), claims: .shared)
+      return ApplePackCatalog(
+        dependencies: .live(.dictation), claims: .shared, log: ApplePackCatalog.appLog("dictation"),
+        report: LivePreviewPackTelemetry.sink(surface: "dictation"))
     }
     // Unreachable: the page gates on `isSupportedOnThisSystem`. Kept total rather than
     // force-unwrapping a version check, and an empty catalogue renders the honest
@@ -107,13 +152,24 @@ final class LivePreviewPacksModel {
     currentMode = source
   }
 
+  /// How often, and for how long, the sheet re-reads after a Remove until macOS has deleted the
+  /// language (#5123 UAT: Dutch was still listed by the read right after the release and gone
+  /// seconds later; the original measurement saw 5 to 25 s). Stops at the first read without it.
+  private let removalRecheck: (interval: Duration, attempts: Int)
+  /// Readable so a test can join the re-check instead of sleeping.
+  private(set) var removalWatch: Task<Void, Never>?
+  /// Set when the removal watch saw the purge while a command was running.
+  private var refreshWhenIdle = false
+
   init(
     catalog: ApplePackCatalog,
     resolveActive: @escaping @Sendable (LanguageMode) async -> ActiveLanguage =
-      LivePreviewPacksModel.liveResolve
+      LivePreviewPacksModel.liveResolve,
+    removalRecheck: (interval: Duration, attempts: Int) = (.seconds(5), 12)
   ) {
     self.catalog = catalog
     self.resolveActive = resolveActive
+    self.removalRecheck = removalRecheck
   }
 
   /// Re-read the list. Called on every appearance, not only the first.
@@ -121,27 +177,43 @@ final class LivePreviewPacksModel {
   /// Clears the last failure: the page is reappearing with a fresh read, and a "Try again" left
   /// over from a previous visit would sit next to a row the system now reports as Ready — the
   /// same contradiction the re-read is the authority against.
-  func load() async {
+  ///
+  /// `reportMissing` (#5140): only the language sheet's own presentation passes true, so each
+  /// fresh visit reports kept languages Apple no longer lists, and no other read does.
+  func load(reportMissing: Bool = false) async {
+    await reload(keepingFailures: false, reportMissing: reportMissing)
+  }
+
+  /// `keepingFailures`: a background refresh (after a Remove) keeps each still-missing language's
+  /// "did not finish"; only a fresh visit clears them.
+  private func reload(keepingFailures: Bool, reportMissing: Bool = false) async {
     // **Do not reload at all while a download is running.** Watching the generation was not
     // enough: a reload that STARTS during an install captures the install's own generation, so
     // the check still passes when its older snapshot lands after the install published, and an
     // installed pack reappears as downloadable. The install refreshes the list itself when it
-    // finishes, so there is nothing to lose by waiting.
-    guard installingTag == nil else { return }
+    // finishes, so there is nothing to lose by waiting. #5123: a Remove is held the same way.
+    guard !isBusy else { return }
     // Bumping is safe here precisely because of the guard above — it can never supersede an
     // in-flight install and strand its spinner. It orders overlapping RELOADS, so an older one
     // cannot win.
     generation &+= 1
     let mine = generation
-    let packs = await catalog.snapshot()
+    let fresh = await catalog.state(reportMissing: reportMissing)
+    let (packs, kept, limit) = (fresh.packs, fresh.kept, fresh.limit)
     // Ask the resolver the same question a recording asks, so the page reports what will really
     // happen rather than a second opinion assembled from the settings.
     let (resolved, resolvedFor) = await resolveCurrentActive()
-    guard generation == mine else { return }
-    failedTag = nil
+    guard generation == mine, !isBusy else { return }
+    if keepingFailures {
+      failedTags = failedTags.filter { tag in !packs.contains { $0.tag == tag && $0.isInstalled } }
+    } else {
+      failedTags = []
+    }
     active = resolved
     resolvedMode = resolvedFor
     state = Self.state(for: packs)
+    keptPacks = kept
+    keepLimit = limit
   }
 
   /// The one way any path asks "which language is live". Reads the mode itself, so no caller can
@@ -238,11 +310,108 @@ final class LivePreviewPacksModel {
   /// the genuine-failure path where the answer is usually unchanged; a republish that computes the
   /// same value costs one resolve, while a missing one is a page asserting something false.
   func install(tag: String) {
-    guard installingTag == nil else { return }
+    // #5123: a press while another command runs waits its turn instead of being ignored (the
+    // customer pressed French then Italian and believed both were downloading).
+    if isBusy {
+      enqueue(.download(tag))
+      return
+    }
+    notice = nil  // a new press by the user replaces the last message
+    startInstall(tag: tag)
+  }
+
+  /// Stop keeping a language (#5123). Waits its turn behind a running command.
+  func remove(tag: String) {
+    if isBusy {
+      enqueue(.remove(tag))
+      return
+    }
+    notice = nil
+    startRemove(tag: tag)
+  }
+
+  /// Whether a press for `tag` is waiting.
+  func isQueued(_ tag: String) -> Bool {
+    queued.contains(.download(tag)) || queued.contains(.remove(tag))
+  }
+
+  private func enqueue(_ command: Command) {
+    let running: Command? =
+      installingTag.map(Command.download) ?? removingTag.map(Command.remove)
+    guard command != running, !queued.contains(command) else { return }
+    queued.append(command)
+  }
+
+  /// Start the next waiting command, re-checked now rather than at press time.
+  private func advance() {
+    guard !isBusy else { return }
+    guard !queued.isEmpty else {
+      // A removal purge seen while a command ran: publish it now that everything is idle, after
+      // the command's own (possibly older) list.
+      if refreshWhenIdle {
+        refreshWhenIdle = false
+        removalWatch = Task { [weak self] in await self?.reload(keepingFailures: true) }
+      }
+      return
+    }
+    let next = queued.removeFirst()
+    switch next {
+    case .download(let tag):
+      // Already installed for this module (the current list says so): nothing left to do.
+      if case .loaded(let rows) = state, rows.contains(where: { $0.tag == tag && $0.isInstalled }) {
+        advance()
+        return
+      }
+      startInstall(tag: tag)
+    case .remove(let tag):
+      startRemove(tag: tag)
+    }
+  }
+
+  /// Never clears `notice`: when the queue moves on by itself, the last command's warning (for
+  /// example "macOS may remove it") must stay on screen. Only a new press by the user clears it.
+  private func startRemove(tag: String) {
+    removingTag = tag
+    generation &+= 1
+    let mine = generation
+    installTask = Task { [weak self, catalog] in
+      let (result, fresh) = await catalog.remove(tag: tag)
+      guard let self, !Task.isCancelled, self.generation == mine else {
+        self?.retireIfOwner(mine)
+        return
+      }
+      // Same rule as a download: `load()` is refused while this runs, so a language change made
+      // meanwhile is settled here, not left stale.
+      let (resolved, resolvedFor) = await self.resolveSettledActive()
+      guard !Task.isCancelled, self.generation == mine else {
+        self.retireIfOwner(mine)
+        return
+      }
+      self.state = Self.state(for: fresh.packs)
+      self.keptPacks = fresh.kept
+      self.keepLimit = fresh.limit
+      self.active = resolved
+      self.resolvedMode = resolvedFor
+      if result == .refusedInProgress { self.notice = .downloadInProgress }
+      self.removingTag = nil
+      self.advance()
+      if result == .released || result == .deferred,
+        fresh.packs.contains(where: { $0.tag == tag && $0.isInstalled })
+      {
+        // A deferred Remove releases when the last session using it ends, however long that is:
+        // the watch first waits for that release, then re-reads as for an immediate one.
+        self.watchRemoval(of: tag, afterRelease: result == .deferred)
+      }
+      await self.reloadIfStale(resolvedFor)
+    }
+  }
+
+  private func startInstall(tag: String) {
     // Set synchronously, BEFORE the await, so the row shows a spinner on the same runloop turn as
     // the press and a second press cannot slip in behind the suspension.
     installingTag = tag
-    failedTag = nil
+    // #5123: `notice` is left alone here, as in `startRemove`. A queued download starting must not erase ANOTHER row's "did not finish".
+    failedTags.remove(tag)
     generation &+= 1
     let mine = generation
 
@@ -251,14 +420,28 @@ final class LivePreviewPacksModel {
     // be dead code and the model would leak for the life of the process.
     installTask = Task { [weak self, catalog] in
       do {
-        let refreshed = try await catalog.install(tag: tag)
-        guard let self, !Task.isCancelled, self.generation == mine else { return }
+        let result = try await catalog.install(tag: tag)
+        let refreshed = result.packs
+        let (kept, limit) = (result.kept, result.limit)
+        guard let self, !Task.isCancelled, self.generation == mine else {
+          self?.retireIfOwner(mine)
+          return
+        }
         let (resolved, resolvedFor) = await self.resolveSettledActive()
-        guard !Task.isCancelled, self.generation == mine else { return }
+        guard !Task.isCancelled, self.generation == mine else {
+          self.retireIfOwner(mine)
+          return
+        }
         self.state = Self.state(for: refreshed)
+        self.keptPacks = kept
+        self.keepLimit = limit
+        if result.outcome == .installedUnsecured {
+          self.notice = .unsecured(name: ApplePackCatalog.localizedName(for: tag))
+        }
         self.active = resolved
         self.resolvedMode = resolvedFor
         self.installingTag = nil
+        self.advance()
         // The cap above can return a stale pair if the language moved during
         // every attempt. `installingTag` is nil NOW, so the ordinary reload is
         // no longer refused — hand back to it rather than leaving the page
@@ -269,31 +452,55 @@ final class LivePreviewPacksModel {
       } catch {
         // Re-read rather than trusting the failure: Apple may have installed it and then thrown
         // on something else, and the list must show what the system says, not what we inferred.
-        let refreshed = await catalog.snapshot()
+        let fresh = await catalog.state()
+        let (refreshed, kept, limit) = (fresh.packs, fresh.kept, fresh.limit)
+        // #5123: a refusal is not a failed download, so it gets its own sentence, not "did not
+        // finish".
+        let refusal = Self.notice(for: error, limit: limit, tag: tag)
         // **Every write happens AFTER the last suspension, in one guarded step.** The earlier
         // version cleared `installingTag` first and only then awaited the refresh, which unlocked
         // the Download button while this task was still parked: a quick retry that SUCCEEDED
         // would then be overwritten by this older task's stale rows, showing the language as
         // missing after it had installed. Cancelling mid-refresh had the same shape. The window
         // is closed rather than handled, so there is no ordering left to get wrong.
-        guard let self, !Task.isCancelled, self.generation == mine else { return }
+        guard let self, !Task.isCancelled, self.generation == mine else {
+          self?.retireIfOwner(mine)
+          return
+        }
         // Republished here too: Apple can install the pack and THEN throw, so this branch reaches
         // the same "the language just arrived" state the success branch does. Leaving it out kept
         // the summary saying the language was missing over a row that had installed.
         let (resolved, resolvedFor) = await self.resolveSettledActive()
-        guard !Task.isCancelled, self.generation == mine else { return }
+        guard !Task.isCancelled, self.generation == mine else {
+          self.retireIfOwner(mine)
+          return
+        }
         self.installingTag = nil
+        self.keptPacks = kept
+        self.keepLimit = limit
+        let landed = refreshed.contains { $0.tag == tag && $0.isInstalled }
+        // A new message replaces the last one; a plain failure leaves an earlier warning (for
+        // example French "may be removed") on screen. Apple installing and THEN throwing leaves a
+        // pack we do not keep, which macOS may delete: say so rather than look ready.
+        if let refusal {
+          self.notice = refusal
+        } else if landed, !kept.contains(where: { $0.tag == tag }) {
+          self.notice = .unsecured(name: ApplePackCatalog.localizedName(for: tag))
+        }
         // Only call it a failure if the pack is STILL missing. Apple can install successfully and
         // then throw on something afterwards, and the row would otherwise say "Ready" and "That
         // download did not finish" at the same time — two contradictory answers to one question.
         // The re-read above is the authority precisely so the error is not.
-        let landed = refreshed.contains { $0.tag == tag && $0.isInstalled }
-        self.failedTag = landed ? nil : tag
+        if landed || refusal != nil {
+          self.failedTags.remove(tag)
+        } else {
+          self.failedTags.insert(tag)
+        }
         self.state = Self.state(for: refreshed)
         self.active = resolved
         self.resolvedMode = resolvedFor
         // **Only when there is no failure to preserve.** `load()` clears
-        // `failedTag` unconditionally — correctly, since a fresh read is the
+        // `failedTags` unconditionally — correctly, since a fresh read is the
         // authority and a stale "Try again" beside a row the system now reports
         // as Ready is the contradiction this branch already guards against. But
         // calling it HERE would erase a failure one line after setting it, so a
@@ -304,10 +511,55 @@ final class LivePreviewPacksModel {
         // VISIBLE, actionable failure, and the page re-resolves on its next
         // appearance. Losing the failure is worse than deferring the refresh:
         // one is a delay, the other is a user who cannot tell the download broke.
+        self.advance()
         if landed {
           await self.reloadIfStale(resolvedFor)
         }
       }
+    }
+  }
+
+  /// After a released Remove, re-read until macOS stops listing the language, then reload once, so
+  /// the open sheet offers it for Download again and the page's count drops without a reopen.
+  /// Bounded; ends early on the first read without it; `load()` keeps its own busy guard.
+  private func watchRemoval(of tag: String, afterRelease: Bool = false) {
+    let (interval, attempts) = removalRecheck
+    removalWatch = Task { [weak self, catalog] in
+      if afterRelease { await catalog.waitUntilRemovalSettles(tag: tag) }
+      for _ in 0..<attempts {
+        try? await Task.sleep(for: interval)
+        guard self != nil else { return }
+        let stillThere = await catalog.state().packs.contains { $0.tag == tag && $0.isInstalled }
+        if !stillThere {
+          guard let self else { return }
+          if self.isBusy || !self.queued.isEmpty {
+            self.refreshWhenIdle = true  // the queue publishes it once idle (`advance()`)
+          } else {
+            await self.reload(keepingFailures: true)
+          }
+          return
+        }
+      }
+    }
+  }
+
+  /// A cancelled or superseded command that still owns the gate frees it and lets the queue move,
+  /// so a stale completion can never leave the sheet stuck on "Waiting".
+  private func retireIfOwner(_ mine: UInt64) {
+    guard generation == mine else { return }
+    installingTag = nil
+    removingTag = nil
+    advance()
+  }
+
+  /// The sentence a typed refusal deserves (#5123); nil for a genuine failure.
+  static func notice(for error: any Error, limit: Int, tag: String) -> Notice? {
+    switch error as? ApplePackCatalogError {
+    case .keepLimitReached?:
+      return limit == 0 ? .zeroCapacity : .limitReached(name: ApplePackCatalog.localizedName(for: tag))
+    case .noFreeSlot?: return .noFreeSlot
+    case .downloadInProgress?: return .downloadInProgress
+    case .moduleUnavailable?, .notInstalled?, nil: return nil
     }
   }
 

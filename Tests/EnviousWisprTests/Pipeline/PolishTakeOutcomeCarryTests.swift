@@ -147,7 +147,7 @@ struct PolishTakeOutcomeCarryTests {
       steps: steps(polish: polish),
       textProcessingRunner: TextProcessingRunner(
         timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0.0).run),
-      save: { _, _ in },
+      save: { _, _ in nil },
       deliverPaste: { _ in
         PasteDeliveryResult(
           tier: .cgEvent, durationMs: 1, outcome: .delivered(tier: .cgEvent, durationMs: 1))
@@ -318,7 +318,7 @@ struct PolishTakeOutcomeCarryTests {
       steps: Self.steps(polish: polish),
       textProcessingRunner: TextProcessingRunner(
         timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0.0).run),
-      save: { _, _ in },
+      save: { _, _ in nil },
       deliverPaste: { _ in
         PasteDeliveryResult(
           tier: .cgEvent, durationMs: 1, outcome: .delivered(tier: .cgEvent, durationMs: 1))

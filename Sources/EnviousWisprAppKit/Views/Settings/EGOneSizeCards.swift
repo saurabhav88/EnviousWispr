@@ -136,7 +136,7 @@ enum EGOneSizeCardCopy {
   /// #4525: the key under the memory bar, one entry per colour. Nil with no live figure (the
   /// bar is then today's single purple part and needs no key).
   struct MemoryKey: Equatable {
-    /// The gray part: "In use now", or "Other apps" when this size is running inside it.
+    /// The gray part: "Other apps" when a running model is accounted for, else "In use now".
     let inUse: String
     /// The purple part: "EG-1 adds 5.5 GB", or "EG-1 Mini, running".
     let size: String
@@ -147,14 +147,18 @@ enum EGOneSizeCardCopy {
   static func memoryKey(_ memory: EGOneSizeCard.Memory, size: EGOneSize) -> MemoryKey? {
     guard let percent = memory.projectedPercent else { return nil }
     let name = title(size)
+    let otherApps = String(
+      localized: "Other apps",
+      comment:
+        "AI Polish, EG-1 size card, key under the memory bar of the running size: the gray part, memory everything else uses.")
     switch memory.activity {
     case .inactive:
       let adds = memoryGigabytes(UInt64(max(0, memory.bytes)))
       return MemoryKey(
-        inUse: String(
+        inUse: memory.replacesModel ? otherApps : String(
           localized: "In use now",
           comment: "AI Polish, EG-1 size card, key under the memory bar: the gray part, memory the Mac uses now."),
-        size: String(
+        size: memory.replacesModel ? name : String(
           localized: "\(name) adds \(adds) GB",
           comment:
             "AI Polish, EG-1 size card, key under the memory bar: the purple part. %1$@ is the size's name, such as EG-1 Mini; %2$@ its memory, such as 2.9."
@@ -165,10 +169,6 @@ enum EGOneSizeCardCopy {
             "AI Polish, EG-1 size card, under the memory bar: memory in use now plus this size, as a percent of the Mac's memory."
         ))
     case .starting, .ready:
-      let otherApps = String(
-        localized: "Other apps",
-        comment:
-          "AI Polish, EG-1 size card, key under the memory bar of the running size: the gray part, memory everything else uses.")
       let inUsePercent = String(
         localized: "\(percent)% in use",
         comment:
@@ -487,14 +487,26 @@ private struct EGOneSizeCardView: View {
   private func factRow(_ label: String, value: String, mark: String?, tint: Color = .stTextPrimary)
     -> some View
   {
-    HStack(alignment: .firstTextBaseline, spacing: 6) {
-      Text(label).font(.stHelper).foregroundStyle(Color.stTextSecondary).lineLimit(1)
-      Spacer(minLength: 6)
+    let title = Text(label).font(.stHelper).foregroundStyle(Color.stTextSecondary)
+    let detail = HStack(alignment: .firstTextBaseline, spacing: 6) {
       Text(value).font(.stHelper).fontWeight(.semibold).monospacedDigit().foregroundStyle(tint)
         .lineLimit(1).fixedSize()
       if let mark {
         Text(verbatim: "· \(mark)").font(.stHelper).foregroundStyle(Color.stSuccess)
       }
+    }
+
+    return ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        title.fixedSize()
+        Spacer(minLength: 6)
+        detail.fixedSize()
+      }
+      VStack(alignment: .leading, spacing: 4) {
+        title
+        detail
+      }
+      .fixedSize(horizontal: false, vertical: true)
     }
   }
 

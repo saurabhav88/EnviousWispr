@@ -25,6 +25,7 @@ struct HotkeyHeldSpaceLockTests {
     let identity: String
     let action: String
     let windowTiming: String?
+    let recordRole: String?
   }
 
   @MainActor private final class Rig {
@@ -51,11 +52,11 @@ struct HotkeyHeldSpaceLockTests {
         effects: effects,
         telemetry: HotkeyTelemetrySink(
           registrationFailed: { _, _, _, _, _ in },
-          pressed: { trigger, mode, shape, identity, action, timing in
+          pressed: { trigger, mode, shape, identity, action, timing, recordRole in
             box.rig?.rows.append(
               PressRow(
                 trigger: trigger, mode: mode, shape: shape, identity: identity, action: action,
-                windowTiming: timing))
+                windowTiming: timing, recordRole: recordRole))
           },
           lockResolved: { committed, reason in
             box.rig?.lockDecisions.append((committed, reason))
@@ -125,7 +126,8 @@ struct HotkeyHeldSpaceLockTests {
       rig.rows.last
         == PressRow(
           trigger: "ptt_hotkey", mode: "pushToTalk", shape: "modifier_only",
-          identity: "right_option", action: "lock_held", windowTiming: nil))
+          identity: "right_option", action: "lock_held", windowTiming: nil,
+          recordRole: "record"))
   }
 
   @Test("a Space pressed before the start is accepted waits and publishes on acceptance")
@@ -276,5 +278,69 @@ struct HotkeyHeldSpaceLockTests {
     #expect(rig.actions == ["start", "lock_held", "stop"])
     #expect(rig.stops == 1)
     #expect(rig.cancels == 0)
+  }
+
+  @Test(
+    "Space locks bare recordUnpolished, handles both bare record keys held, rejects extra modifiers, and preserves Space chords"
+  )
+  func spaceLockForUnpolishedAndBothBareRecordKeys() async {
+    let rig = Rig()
+    let rightCmd = ModifierKeyCodes.rightCommand
+    rig.service.recordUnpolishedBinding = .keyboard(keyCode: rightCmd, modifiers: [])
+    rig.service.reapplyRecordUnpolishedBinding()
+    func press(_ key: UInt16, at t: TimeInterval) async {
+      rig.clock.now = 500 + t
+      await rig.keyboard.press(key, at: 500 + t)
+    }
+    func release(_ key: UInt16, at t: TimeInterval) async {
+      rig.clock.now = 500 + t
+      await rig.keyboard.release(key, at: 500 + t)
+    }
+
+    // 1. Bare recordUnpolished alone + Space locks with record_unpolished metadata.
+    await press(rightCmd, at: 0)
+    await rig.driver.resolve(.recording("U1"))
+    #expect(await rig.space(1.0) == .consume)
+    #expect(await rig.space(1.1, .keyUp) == .consume)
+    #expect(rig.published == ["U1"])
+    #expect(rig.rows.last?.recordRole == "record_unpolished")
+    #expect(rig.rows.last?.identity == "other_modifier")
+    await release(rightCmd, at: 1.5)
+    #expect(rig.stops == 0 && rig.service.isRecordingLocked)
+    await press(rightCmd, at: 2.5)
+    await release(rightCmd, at: 2.6)
+    #expect(rig.stops == 1 && !rig.service.isRecordingLocked)
+
+    // 2. Both bare record keys held (unpolished first, then primary): Space locks the admitted hold.
+    // Press past the early other-key dismissal window so the refused Shift+Space passes without dismissing U2.
+    await press(rightCmd, at: 4.0)
+    await rig.driver.resolve(call: 2, .recording("U2"))
+    await press(Self.option, at: 4.8)
+    // Extra unrelated modifier (Shift) still passes Space through.
+    await press(ModifierKeyCodes.rightShift, at: 5.0)
+    #expect(await rig.space(5.1) == .pass)
+    _ = await rig.space(5.15, .keyUp)
+    await release(ModifierKeyCodes.rightShift, at: 5.2)
+    #expect(await rig.space(5.4) == .consume)
+    #expect(await rig.space(5.45, .keyUp) == .consume)
+    #expect(rig.published == ["U1", "U2"])
+    #expect(rig.rows.last?.recordRole == "record_unpolished")
+    await release(Self.option, at: 5.6)
+    await release(rightCmd, at: 5.7)
+    await press(rightCmd, at: 6.5)
+    await release(rightCmd, at: 6.6)
+
+    // 3. Configured Space chord (armed Cancel on Command+Space) is preserved while bare
+    // recordUnpolished (Right Command) is held: Space passes through instead of locking.
+    rig.service.cancelKeyCode = 49
+    rig.service.cancelModifiers = [.command]
+    await press(rightCmd, at: 10.0)
+    await rig.driver.resolve(call: 3, .recording("U3"))
+    rig.service.registerCancelHotkey()
+    #expect(await rig.space(10.5) == .pass)
+    _ = await rig.space(10.6, .keyUp)
+    #expect(!rig.service.isRecordingLocked)
+    rig.service.unregisterCancelHotkey()
+    await release(rightCmd, at: 10.8)
   }
 }

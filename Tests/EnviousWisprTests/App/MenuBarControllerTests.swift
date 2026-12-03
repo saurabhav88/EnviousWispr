@@ -185,6 +185,48 @@ struct MenuBarControllerTests {
         == ["First", "Second"], "the polish tick disturbed the card section")
   }
 
+  @Test("the recording menu offers one exact recovery and retires only its own item")
+  func recoveryDiscardCarriesItsAttempt() async throws {
+    let lease = EngineLease()
+    guard case .granted(let token) = lease.admit(.crashRecovery) else {
+      Issue.record("Expected the first recovery to have the engine")
+      return
+    }
+    let offer = RecoveryDiscardOffer(token: token)
+    let spy = ActionSpy()
+    let controller = makeController(spy: spy)
+    let menu = NSMenu()
+    var state = fixture(pipelineState: .idle)
+    controller.renderMenu(into: menu, state: state)
+    #expect(menu.items.contains { $0.identifier == MenuBarItemID.recoveryDiscard } == false)
+    state.recoveryDiscard = offer
+    controller.renderMenu(into: menu, state: state)
+    let item = try #require(menu.items.first { $0.identifier == MenuBarItemID.recoveryDiscard })
+    #expect(item.title == "Discard recovering recording")
+    #expect(item.keyEquivalent.isEmpty && item.keyEquivalentModifierMask.isEmpty)
+    let index = menu.index(of: item)
+    #expect(menu.items[index + 1].isSeparatorItem)
+    let record = try #require(menu.items.first { $0.identifier == MenuBarItemID.record })
+    #expect(menu.index(of: record) < index)
+    try #require(record.action != item.action)
+    let toggled = BoundedWait.Signal()
+    spy.onToggleRecording = { toggled.fire() }
+    perform(record)
+    try await BoundedWait.until(toggled)
+    #expect(spy.fired == ["toggleRecording"] && spy.recoveryDiscards.isEmpty)
+    perform(item)
+    #expect(spy.recoveryDiscards == [offer])
+    #expect(lease.release(token))
+    guard case .granted(let other) = lease.admit(.crashRecovery) else {
+      Issue.record("Expected a new recovery admission")
+      return
+    }
+    controller.removeRecoveryDiscard(RecoveryDiscardOffer(token: other), from: menu)
+    #expect(menu.items.contains(item))
+    controller.removeRecoveryDiscard(offer, from: menu)
+    #expect(menu.items.contains(item) == false)
+  }
+
   @Test("iconState: update cue never overrides recording")
   func iconStateUpdateIgnoredWhileRecording() {
     let s = fixture(pipelineState: .recording, updateAvailable: true)
@@ -1595,6 +1637,133 @@ struct MenuBarControllerTests {
     #expect(animator.currentState == .idle)
   }
 
+  @Test(
+    "processing and meeting stop ticking while locked or asleep and resume on wake",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5172", "Pause timed frames"))
+  func timedStatesPauseWhileHidden() throws {
+    let workspace = NotificationCenter()
+    let distributed = NotificationCenter()
+    let scheduler = FakeAnimationScheduler()
+    var displayAsleep: Bool? = false
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    let animator = MenuBarIconAnimator(
+      workspaceNotificationCenter: workspace, distributedNotificationCenter: distributed,
+      shouldReduceMotion: { false }, isDisplayAsleepProvider: { displayAsleep },
+      isScreenLockedProvider: { false }, timerScheduler: scheduler.schedule)
+    animator.configure(button: button)
+    animator.transition(to: .processing)
+    let wheel = try #require(scheduler.activeHandle)
+    wheel.fire()
+    let held = try #require(button.image)
+    distributed.post(name: MenuBarIconAnimator.screenLockedNotification, object: nil)
+    #expect(wheel.invalidated && scheduler.activeHandle == nil && button.image === held)
+    distributed.post(name: MenuBarIconAnimator.screenUnlockedNotification, object: nil)
+    #expect(try #require(scheduler.activeHandle).invalidated == false && button.image === held)
+
+    // Entering the meeting while the display sleeps shows its frame and arms nothing.
+    workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    animator.transition(to: .meeting)
+    #expect(scheduler.activeHandle == nil && button.image != nil)
+    workspace.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    #expect(scheduler.activeHandle == nil, "a Reduce Motion restart while asleep stays paused")
+    workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+
+    // A running meeting stops on sleep, ignores its stale callback, stays paused while the
+    // display is still asleep after wake, then continues from the frame it showed.
+    let wave = try #require(scheduler.activeHandle)
+    for _ in 0..<3 { wave.fire() }
+    let shown = try #require(button.image)
+    workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
+    #expect(wave.invalidated && scheduler.activeHandle == nil)
+    wave.handler()
+    #expect(button.image === shown, "a stale callback draws nothing")
+    displayAsleep = true
+    workspace.post(name: NSWorkspace.didWakeNotification, object: nil)
+    #expect(scheduler.activeHandle == nil, "waking with the display still asleep stays paused")
+    displayAsleep = false
+    workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+    #expect(button.image === shown)
+    try #require(scheduler.activeHandle).fire()
+    _ = try expectLegacyPixels(
+      try #require(button.image), MenuBarIconAnimator.meetingWaveFrame(phase: 4.0 / 40, reduceMotion: false))
+  }
+
+  @Test(
+    "timed frames reuse cached legacy images that draw identically; meeting caches to tick 216,000",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5172", "Cached timed frames"))
+  func timedFramesReuseCachedLegacyImages() throws {
+    let scheduler = FakeAnimationScheduler()
+    let workspace = NotificationCenter()
+    var reduceMotion = true
+    let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    let animator = MenuBarIconAnimator(
+      workspaceNotificationCenter: workspace, distributedNotificationCenter: NotificationCenter(),
+      shouldReduceMotion: { reduceMotion }, isDisplayAsleepProvider: { false },
+      isScreenLockedProvider: { false }, timerScheduler: scheduler.schedule)
+    animator.configure(button: button)
+    animator.transition(to: .processing)
+    var timer = try #require(scheduler.activeHandle)
+    #expect(timer.interval == 1.0 / 15.0 && timer.tolerance == 0)
+    var cycle: [NSImage] = []
+    for tick in 1...240 {
+      timer.fire()
+      let legacy = MenuBarIconAnimator.renderProcessingWheel(angle: Double(tick % 120) * 3)
+      cycle.append(try expectLegacyPixels(try #require(button.image), legacy))
+    }
+    var misses = zip(cycle.prefix(120), cycle.suffix(120)).filter { $0 !== $1 }.count
+    animator.transition(to: .meeting)
+    #expect(scheduler.activeHandle == nil, "Reduce Motion shows a still with zero callbacks")
+    reduceMotion = false
+    let wave = { MenuBarIconAnimator.meetingWaveFrame(phase: $0, reduceMotion: false) }
+    for pass in 0..<2 {
+      workspace.post(.init(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification))
+      _ = try expectLegacyPixels(try #require(button.image), wave(0))
+      timer.handler()
+      timer = try #require(scheduler.activeHandle)
+      #expect(timer.interval == 1.0 / 20.0 && timer.tolerance == 0 && !timer.invalidated)
+      var phase = 0.0
+      for tick in 1...216_001 {
+        timer.fire()
+        phase += 1.0 / 40.0
+        if phase >= 1.0 { phase -= 1.0 }
+        if pass == 0 && tick <= 40 {
+          cycle.append(try expectLegacyPixels(try #require(button.image), wave(phase)))
+        }
+        misses += tick > 216_000 || button.image === cycle[240 + (tick - 1) % 40] ? 0 : 1
+      }
+      let fallback = try expectLegacyPixels(try #require(button.image), wave(phase))
+      #expect(!cycle.contains { $0 === fallback }, "tick 216,001 is fresh at a fresh phase")
+    }
+    #expect(misses == 0, "every warm wheel tick and certified meeting tick reuses its slot")
+    autoreleasepool { animator.configure(button: NSStatusBarButton()) }
+    animator.transition(to: .processing)
+    try #require(scheduler.activeHandle).fire()
+    #expect(scheduler.activeHandle == nil, "a callback whose button is gone stops its own timer")
+  }
+
+  private func expectLegacyPixels(_ image: NSImage, _ legacy: NSImage) throws -> NSImage {
+    for name in [CGColorSpace.sRGB, CGColorSpace.displayP3] {
+      let space = try #require(CGColorSpace(name: name))
+      for side in [22, 44] {
+        let bytes = try [legacy, image].map { drawn in
+          let ctx = try #require(
+            CGContext(
+              data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+              space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+          ctx.scaleBy(x: CGFloat(side) / 22, y: CGFloat(side) / 22)
+          NSGraphicsContext.saveGraphicsState()
+          NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+          drawn.draw(in: NSRect(x: 0, y: 0, width: 22, height: 22))
+          NSGraphicsContext.restoreGraphicsState()
+          return Array(UnsafeRawBufferPointer(start: ctx.data, count: side * side * 4))
+        }
+        #expect(bytes[0].contains { $0 != 0 } && bytes[0] == bytes[1], "\(side) px \(name)")
+      }
+    }
+    return image
+  }
+
   @Test("accessibility-warning item dispatches openPermissions")
   func warningItemDispatchesPermissions() {
     let spy = ActionSpy()
@@ -1793,7 +1962,10 @@ struct MenuBarControllerTests {
           spy.fired.append("openAIPolish")
           spy.openedAIPolishFor.append($0)
         },
-        toggleRecording: { spy.fired.append("toggleRecording") },
+        toggleRecording: {
+          spy.fired.append("toggleRecording")
+          spy.onToggleRecording?()
+        },
         meetingPhase: { spy.meetingPhase },
         requestMeetingStart: { spy.fired.append("requestMeetingStart") },
         stopMeeting: { spy.fired.append("stopMeeting") },
@@ -1815,6 +1987,7 @@ struct MenuBarControllerTests {
         polishDownload: { spy.polishDownload },
         openAIPolishForDownload: { spy.fired.append("openAIPolishForDownload") },
         resumePolishDownload: { spy.resumed.append($0) },
+        performRecoveryDiscard: { spy.recoveryDiscards.append($0) },
         overlayCard: { nil },
         performOverlayCardAction: { id, action in
           spy.fired.append("overlayCard:\(id.rawValue.uuidString):\(action)")
@@ -1993,6 +2166,8 @@ struct QuickAddMenuItemTests {
 /// Records which `MenuBarActions` closure fired, in order.
 @MainActor
 final class ActionSpy {
+  var onToggleRecording: (() -> Void)?
+  var recoveryDiscards: [RecoveryDiscardOffer] = []
   var fired: [String] = []
   /// #3972: what `meetingPhase` reports; nil means EnviousMeet is not there.
   var meetingPhase: MeetingCoordinator.Phase?
@@ -2021,7 +2196,7 @@ private final class FakeAnimationScheduler {
     let interval: TimeInterval
     let tolerance: TimeInterval
     let repeats: Bool
-    private let handler: @MainActor () -> Void
+    let handler: @MainActor () -> Void
     private(set) var invalidated = false
     private weak var owner: FakeAnimationScheduler?
 

@@ -329,7 +329,7 @@ import Testing
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true })
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let box = DeltaBox()
       TelemetryService.shared.testEventHook = { @Sendable event in
         if event.name == "settings.snapshot" { box.add(event) }
@@ -507,6 +507,12 @@ import Testing
       #expect(SettingsProjection.logicals(for: .copyLastModifiers) == [.copyLastHotkeyShape])
       #expect(SettingsProjection.Logical.pasteLastHotkeyShape.rawValue == "paste_last_hotkey_shape")
       #expect(SettingsProjection.Logical.copyLastHotkeyShape.rawValue == "copy_last_hotkey_shape")
+      #expect(
+        SettingsProjection.logicals(for: .recordUnpolishedBinding)
+          == [.recordUnpolishedHotkeyShape])
+      #expect(
+        SettingsProjection.Logical.recordUnpolishedHotkeyShape.rawValue
+          == "record_unpolished_hotkey_shape")
       #expect(SettingsProjection.logicals(for: .llmModel) == [.llmModel])
       #expect(SettingsProjection.logicals(for: .ollamaModel) == [.llmModel])
       #expect(SettingsProjection.logicals(for: .selectedBackend).isEmpty)
@@ -514,6 +520,27 @@ import Testing
       // neighbouring logical would double-count that setting and leave adoption
       // of this one invisible.
       #expect(SettingsProjection.logicals(for: .escapeRecoveryEnabled) == [.escapeRecovery])
+
+      let (settings, telemetry, box, _) = makeHarness()
+      defer { TelemetryService.shared.testEventHook = nil }
+      #expect(
+        SettingsProjection.value(
+          for: .recordUnpolishedHotkeyShape, settings: settings, list: CloudModelListSeed.current)
+          == "unset")
+      settings.recordUnpolishedBinding = .keyboard(
+        keyCode: ModifierKeyCodes.rightCommand, modifiers: [])
+      telemetry.flush()
+      settings.recordUnpolishedBinding = .keyboard(keyCode: 97, modifiers: [.control, .option])
+      telemetry.flush()
+      settings.recordUnpolishedBinding = .unbound
+      telemetry.flush()
+      let emitted = deltas(box, setting: "record_unpolished_hotkey_shape").map {
+        ($0.stringProps["from"], $0.stringProps["to"])
+      }
+      #expect(emitted.count == 3)
+      #expect(emitted[0].0 == "unset" && emitted[0].1 == "modifier_only")
+      #expect(emitted[1].0 == "modifier_only" && emitted[1].1 == "chord")
+      #expect(emitted[2].0 == "chord" && emitted[2].1 == "unset")
     }
 
     /// Discriminates the onboarding fan-out: the suppression branch must clear
@@ -566,7 +593,7 @@ import Testing
           keychainManager: KeychainManager(),
           customWordsCoordinator: CustomWordsCoordinator(),
           permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
-          snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }
+          snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
         ).emit()
         return box.value
       }

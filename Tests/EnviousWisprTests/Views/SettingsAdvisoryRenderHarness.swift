@@ -141,7 +141,7 @@ struct SettingsAdvisoryRenderHarness {
     let catalog = ApplePackCatalog(
       dependencies: .init(supportedTags: { ["en-US", "de-DE"] },
         installedTags: { ["en-US"] }, install: { _ in throw HarnessFailure.unexpectedWork }),
-      claims: LocaleClaims(inventory: LocaleInventory(
+      claims: LocaleClaims(keptStore: .ephemeral(), inventory: LocaleInventory(
         reserved: { [] }, reserve: { _ in throw HarnessFailure.unexpectedWork },
         release: { _ in false }, maximumReserved: { 5 })))
     let packs = LivePreviewPacksModel(catalog: catalog, resolveActive: { _ in

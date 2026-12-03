@@ -70,13 +70,11 @@ enum AudioUnitLaneReporting {
   static let readForOperation: [String: CoreAudioReadTelemetry.Read] = [
     "microphone_start": .microphoneStart,
     "microphone_release": .microphoneRelease,
-    // Every read on the lane checks the microphone or its route.
+    // Every read on the lane checks the microphone.
     "running_probe": .microphoneProbe,
     "warm_bind_check": .microphoneProbe,
-    "default_input_uid": .microphoneProbe,
     "native_rate": .microphoneProbe,
     "device_liveness": .microphoneProbe,
-    "route_resolve": .microphoneProbe,
   ]
 
   static func hooks() -> AudioUnitLane.Hooks {
@@ -86,11 +84,11 @@ enum AudioUnitLaneReporting {
           report(name: name, phase: .timedOut, limit: limit, after: nil, step: step)
         }
       },
-      operationRecovered: { _, name, after, limit, step, refused in
+      operationRecovered: { _, name, after, limit, step, refused, detail in
         Task { @MainActor in
           report(
             name: name, phase: .recovered, limit: limit, after: after, step: step,
-            refusedWhileStuck: refused)
+            refusedWhileStuck: refused, detail: detail)
         }
       })
     #if DEBUG
@@ -116,18 +114,50 @@ enum AudioUnitLaneReporting {
   static func report(
     name: String, phase: CoreAudioReadTelemetry.Phase, limit: Duration, after: Duration?,
     step: AudioUnitLane.ReleaseStep? = nil, refusedWhileStuck: Int? = nil,
+    detail: AudioUnitLane.RecoveryDetail? = nil,
     service: TelemetryService = .shared
   ) {
     guard let read = readForOperation[name] else { return }
+    let releaseDetail = (phase == .recovered && read == .microphoneRelease) ? detail : nil
+    let startDetail = (phase == .recovered && read == .microphoneStart) ? detail : nil
     service.coreAudioReadStuck(
       read: read, phase: phase, boundMs: CoreAudioLaneReporting.milliseconds(limit),
       returnedAfterMs: after.map(CoreAudioLaneReporting.milliseconds),
       releaseStep: read == .microphoneRelease ? releaseStep(step) : nil,
-      refusedWhileStuck: refusedWhileStuck)
+      refusedWhileStuck: refusedWhileStuck,
+      stopOSStatus: releaseDetail?.stopStatus.map(Int.init),
+      uninitializeOSStatus: releaseDetail?.uninitializeStatus.map(Int.init),
+      disposeOSStatus: releaseDetail?.disposeStatus.map(Int.init),
+      skippedDispose: releaseDetail.flatMap { $0.skippedDispose ? true : nil },
+      openOutcome: startDetail?.openOutcome.map(openOutcome),
+      openStep: startDetail.flatMap { openStep($0.openStep) },
+      openOSStatus: startDetail?.openStatus.map(Int.init))
   }
 
-  /// #4934: the lane's step in the event's closed vocabulary. A release job without a marker (the
-  /// quit barrier) is `unknown`.
+  /// #4934: maps a lane open outcome onto the event's closed vocabulary.
+  static func openOutcome(_ outcome: AudioUnitLane.OpenOutcome)
+    -> CoreAudioReadTelemetry.OpenOutcome
+  {
+    switch outcome {
+    case .opened: return .opened
+    case .failed: return .failed
+    }
+  }
+
+  /// #4934: maps a microphone-start failure step onto the closed vocabulary (never free text).
+  static func openStep(_ raw: String?) -> CoreAudioReadTelemetry.OpenStep? {
+    guard let raw, !raw.isEmpty else { return nil }
+    let suffix: String
+    if let range = raw.range(of: "HALDeviceInputSource.prepare.") {
+      suffix = String(raw[range.upperBound...])
+    } else {
+      suffix = raw
+    }
+    return CoreAudioReadTelemetry.OpenStep(rawValue: suffix) ?? .other
+  }
+
+  /// #4934: the lane's step in the event's closed vocabulary. A release report without a step
+  /// marker is `unknown`.
   static func releaseStep(_ step: AudioUnitLane.ReleaseStep?)
     -> CoreAudioReadTelemetry.ReleaseStep
   {

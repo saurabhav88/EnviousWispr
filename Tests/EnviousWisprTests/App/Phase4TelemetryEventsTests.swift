@@ -117,7 +117,7 @@ import EnviousWisprAppKitTestSupport
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: permissions, cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true })
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let box = capture { builder.emit() }
       let snap = box.named("settings.snapshot").first
       // New comprehensive fields ride alongside the ten legacy fields.
@@ -146,7 +146,7 @@ import EnviousWisprAppKitTestSupport
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true })
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let snap = capture { builder.emit() }.named("settings.snapshot").first
       #expect(snap?.stringProps["llm_model"] == "custom")  // deny-by-default, never the raw name
     }

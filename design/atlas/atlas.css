@@ -12,6 +12,7 @@
   --ew-st-accent: rgb(48.6% 22.7% 92.9% / 100%);
   --ew-st-accent-light: rgb(48.6% 22.7% 92.9% / 9%);
   --ew-st-accent-solid: rgb(48.6% 22.7% 92.9% / 100%);
+  --ew-st-accent-solid-hover: rgb(42.7% 15.7% 85.1% / 100%);
   --ew-st-toggle-on: rgb(0% 63.9% 40% / 100%);
   --ew-st-toggle-off: rgb(60.8% 55.7% 72.2% / 100%);
   --ew-st-success: rgb(0% 63.9% 40% / 100%);
@@ -202,6 +203,7 @@
     --ew-st-accent: rgb(65.5% 54.5% 98% / 100%);
     --ew-st-accent-light: rgb(65.5% 54.5% 98% / 16%);
     --ew-st-accent-solid: rgb(54.5% 27.5% 94.1% / 100%);
+    --ew-st-accent-solid-hover: rgb(45.9% 20.8% 87.8% / 100%);
     --ew-st-toggle-on: rgb(36.1% 78.8% 60.4% / 100%);
     --ew-st-toggle-off: rgb(29% 26.3% 37.6% / 100%);
     --ew-st-success: rgb(36.1% 78.8% 60.4% / 100%);
@@ -275,6 +277,7 @@
   --ew-st-accent: rgb(65.5% 54.5% 98% / 100%);
   --ew-st-accent-light: rgb(65.5% 54.5% 98% / 16%);
   --ew-st-accent-solid: rgb(54.5% 27.5% 94.1% / 100%);
+  --ew-st-accent-solid-hover: rgb(45.9% 20.8% 87.8% / 100%);
   --ew-st-toggle-on: rgb(36.1% 78.8% 60.4% / 100%);
   --ew-st-toggle-off: rgb(29% 26.3% 37.6% / 100%);
   --ew-st-success: rgb(36.1% 78.8% 60.4% / 100%);
@@ -427,7 +430,7 @@
   transition: background var(--ew-motion-quick-duration) ease-out, color 0.12s ease-out; }
 .ew-btn:hover { background: var(--ew-st-accent-solid); border-color: transparent; color: var(--ew-white); }
 .ew-btn--filled { background: var(--ew-st-accent-solid); border-color: transparent; color: var(--ew-white); }
-.ew-btn--filled:hover { background: var(--ew-st-accent); }
+.ew-btn--filled:hover { background: var(--ew-st-accent-solid-hover); }
 .ew-btn--quiet { background: transparent; border-color: var(--ew-st-divider); color: var(--ew-st-text-primary); }
 .ew-btn--quiet:hover { background: transparent; border-color: var(--ew-st-accent); color: var(--ew-st-accent); }
 .ew-btn--destructive { background: color-mix(in srgb, var(--ew-st-error) 12%, transparent);

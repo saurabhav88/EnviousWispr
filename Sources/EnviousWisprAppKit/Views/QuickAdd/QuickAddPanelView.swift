@@ -9,6 +9,37 @@ import SwiftUI
 /// 2026-08-24 design review can be asserted without rendering anything. Every separator here is a
 /// MIDDLE DOT, never a dash.
 enum QuickAddPanelCopy {
+  /// #5075: the choice row. Its two segments, the line shown when "Fix words it learned" is off,
+  /// and each segment's hint (hover and VoiceOver only, never in the panel body).
+  static var selfLearning: String {
+    String(
+      localized: "Self-Learning",
+      comment:
+        "Quick Add panel: choice segment. Saves the spelling so it is changed only when the sentence fits. Same feature as the Self-Learning Dictionary.")
+  }
+  static var hardSwap: String {
+    String(
+      localized: "Hard swap",
+      comment:
+        "Quick Add panel: choice segment. Saves the spelling as a direct dictionary replacement.")
+  }
+  static var selfLearningOff: String {
+    String(
+      localized: "Fix words it learned is off in Settings.",
+      comment:
+        "Quick Add panel: line under the choice when Self-Learning cannot be chosen. Quote the exact localized label of the 'Fix words it learned' switch.")
+  }
+  static var selfLearningHint: String {
+    String(
+      localized: "Changes it only when the sentence fits.",
+      comment: "Quick Add panel: hover and VoiceOver hint for the Self-Learning choice.")
+  }
+  static var hardSwapHint: String {
+    String(
+      localized: "Uses the dictionary's direct replacement.",
+      comment: "Quick Add panel: hover and VoiceOver hint for the Hard swap choice.")
+  }
+
   static var searchPlaceholder: String {
     String(
       localized: "Search your words", comment: "Quick Add panel: the search field's placeholder.")
@@ -464,8 +495,8 @@ struct QuickAddPanelView: View {
 
   @Bindable var model: QuickAddPanelModel
 
-  /// Accept a candidate: add the heard spelling to that word.
-  let onAccept: (QuickAddRanker.Candidate) -> Void
+  /// Accept a candidate: add the heard spelling to that word, as the kind captured at commit.
+  let onAccept: (QuickAddRanker.Candidate, QuickAddPanelModel.SaveKind) -> Void
   /// Move to the compose stage. The word itself is built by the model, not here.
   let onCreateNew: () -> Void
   /// Commit the authored word. Handed the word rather than the typed text, so the view cannot
@@ -490,6 +521,7 @@ struct QuickAddPanelView: View {
       case .composing: composingContent
       case .notice(let notice): noticeContent(notice)
       }
+      if showsKindChoice { kindChoice }
       Divider().overlay(Color.stDivider).padding(.top, 10)
       if model.stage == .picking { createNewRow }
       legend
@@ -502,6 +534,50 @@ struct QuickAddPanelView: View {
     //
     // Escape now has TWO meanings and the window still cannot tell them apart, which is why the
     // decision stayed on the model (`consumeCancel`) rather than moving back here.
+  }
+
+  /// #5075: Self-Learning or Hard swap, wherever a Return can save: the list (when there is a
+  /// selection to save) and the compose stage. Never in a notice, where nothing more is saved.
+  private var showsKindChoice: Bool {
+    (model.stage == .picking && model.refusal == nil) || model.stage == .composing
+  }
+
+  /// One segmented row. It shows the kind the highlighted row would be saved as, so a word the
+  /// app created shows Self-Learning with Hard swap greyed (founder Q8: no extra text). Clicking a
+  /// segment gives the field its focus back, so the next Return still saves. No key and no legend
+  /// item: the segments are clickable and Return is unchanged.
+  private var kindChoice: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      BrandedSegmentedPicker(
+        options: [
+          (label: QuickAddPanelCopy.selfLearning, systemImage: nil, value: .selfLearning),
+          (label: QuickAddPanelCopy.hardSwap, systemImage: nil, value: .hardSwap),
+        ],
+        // Explicit closures, as the search field's binding explains below.
+        selection: Binding(
+          get: { model.displayedKind },
+          set: { kind in
+            model.setPreferredKind(kind)
+            if model.stage == .composing { composeFocused = true } else { searchFocused = true }
+          }),
+        hint: { kind in
+          kind == .selfLearning ? QuickAddPanelCopy.selfLearningHint : QuickAddPanelCopy.hardSwapHint
+        },
+        isDisabled: { kind in
+          model.isSaving
+            || (kind == .selfLearning
+              ? !model.selfLearningOn || model.selfLearningBlocked
+              : model.hardSwapDisabledForHighlight)
+        })
+      if !model.selfLearningOn {
+        Text(QuickAddPanelCopy.selfLearningOff)
+          .font(.stHelper)
+          .foregroundStyle(.stTextTertiary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .padding(.horizontal, 12)
+    .padding(.top, 10)
   }
 
   /// The ranked list, and the refusal or failure above it.
@@ -716,7 +792,7 @@ struct QuickAddPanelView: View {
       // than a dead key.
       .onSubmit {
         guard let target = model.acceptTarget else { return }
-        onAccept(target)
+        onAccept(target, model.effectiveKind(for: target))
       }
     }
     .padding(.horizontal, 12)
@@ -754,7 +830,11 @@ struct QuickAddPanelView: View {
   /// five lines rather than the ten that a wrapped per-row subtitle costs.
   private func row(for candidate: QuickAddRanker.Candidate, isHighlighted: Bool) -> some View {
     Button {
-      onAccept(candidate)
+      switch model.clickOutcome(for: candidate) {
+      case .save(let kind): onAccept(candidate, kind)
+      // Only highlighted (#5075): give the field its focus back, so Return saves next.
+      case .highlightOnly: searchFocused = true
+      }
     } label: {
       HStack(spacing: 10) {
         Text(candidate.word.canonical)

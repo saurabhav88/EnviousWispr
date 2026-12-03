@@ -300,11 +300,8 @@ Never put `<!-- sentry-issue-id: ... -->` in this comment: that marker belongs i
 
 **6.5. Create-path gate (run before creating):** a brand-new fingerprint is not automatically a ticket. Dev-only, self-healed, single-event errors from the founder's dogfood machine must not become tracked issues.
 
-Fetch the events LIST (paginate the `Link:` header, cap 10 pages/1000 events; set `events_truncated=true` if the cap is hit with more pending):
-```bash
-curl -sD - -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" \
-  "https://us.sentry.io/api/0/organizations/envious-labs-llc/issues/{id}/events/?full=true&statsPeriod=90d&per_page=100"
-```
+Fetch full event pages with the pagination and file-based input recipe from Step 1.5. Use `events/?full=true&statsPeriod=90d&per_page=10`. Sentry returns at most 10 full events per page, so stop after 10 pages (up to 100 events). A page of ten measured about 2.4 MB. Follow the `Link:` header only while `rel="next"` has `results="true"`. Set `events_truncated=true` if there are unread pages or a page could not be read. Build the helper input as a JSON file from the saved pages.
+
 Per event, from `tags[]` (`{key,value}` pairs): `environment`, `app.build_type`, `release`, `synthetic` (present only when `"true"` — a deliberate fault-injection test; its absence means "not known-synthetic", never "known-real"), and `level` — `level` may ALSO appear top-level on the event; either source is fine, prefer whichever is actually present. **`level` fallback:** pass the issue/latest-event `level` (what Step 5 reads as `issue_level`) as the helper's `issue_level` input. The helper applies it as a per-event fallback ONLY for a single-event fingerprint (latest == the only event); in a MULTI-event list a missing per-event `level` is unclassifiable and fails open to `create`, so include each event's own `level` whenever the events API returns it, from either source.
 
 **`duplicate_check` (REQUIRED input, #2194).** The gate is pure and cannot see GitHub; the outcome of this fingerprint's Step 2 duplicate check is its only window onto it — and its absence is the enforcement. Supply exactly one of:
@@ -313,10 +310,9 @@ Per event, from `tags[]` (`{key,value}` pairs): `environment`, `app.build_type`,
 - `unknown` — the Step 2 search errored or did not run (see Failure handling). The gate returns `undecidable`.
 Never omit or invent this field. The gate treats a missing or misspelt value as `unknown`: it can only ever cost a create, never grant one.
 
-Run the helper:
+Build `events` from the saved pages. For each event, write top-level helper fields `environment`, `build_type` (from the `app.build_type` tag), `release`, `level` and `synthetic` using the extraction above. Write that list with `issue_level`, `events_truncated` and `duplicate_check` to the per-fingerprint input file. Pass the file through stdin:
 ```bash
-echo '{"events":[...],"issue_level":"<level>","events_truncated":<bool>,"duplicate_check":"<open_found|none_found|unknown>"}' \
-  | python3 workers/sentry-triage/tik_eligibility.py --create
+python3 workers/sentry-triage/tik_eligibility.py --create < "$CREATE_INPUT"
 ```
 Returns `{verdict, family, reason, dev_count, event_count}`, `family` in `create`/`digest`/`suppress`/`refuse`. A non-zero exit or unparseable output → treat as `undecidable` (see Failure handling).
 
@@ -400,7 +396,7 @@ If severity differs from the prior comment's, prepend `**Reversing prior agent s
 
 A closed issue's fingerprint just fired again (or Step 2.6 routed a related fingerprint here). Per the one rule at the top of this prompt: **evaluating this is not the same as reopening it.**
 
-**1. Fetch the events LIST** for the post-close activity (same paginate-the-`Link:`-header recipe as Path A's step 6.5-A; cap 10 pages, set `events_truncated=true` if the cap is hit with more pending). Per event, always pull: `dateCreated`, `user.id` (top-level); `release`, `environment`, `app.build_type` (from `tags[]`) — these feed the release-math helper below. **Also pull the full `tags[]` and `extra`/`contexts` payload for each event.** The checkpoint in step 4 needs whatever field the PRIOR explanation actually hinged on (e.g. `paste.focus_class`, `paste.target_element_role`, `paste.tiers_attempted`, or any other domain-specific tag cited in the prior close/hold comment) — read the prior comment FIRST to know which fields matter, then confirm the new events carry the same values before concluding SAME. A comparison based only on timestamp/user/release, with the actual per-event evidence field never fetched, is not a real comparison — treat it as UNKNOWN, not SAME. Any page-fetch failure → treat as `ambiguous`/`manual-review` below, do not silent-hold.
+**1. Fetch the events LIST** for the post-close activity (same full-event, file-based pagination as Path A Step 6.5, with a cap of 10 pages and up to 100 events). Per event, always pull: `dateCreated`, `user.id` (top-level); `release`, `environment`, `app.build_type` (from `tags[]`) — these feed the release-math helper below. **Also pull the full `tags[]` and `extra`/`contexts` payload for each event.** The checkpoint in step 4 needs whatever field the PRIOR explanation actually hinged on (e.g. `paste.focus_class`, `paste.target_element_role`, `paste.tiers_attempted`, or any other domain-specific tag cited in the prior close/hold comment) — read the prior comment FIRST to know which fields matter, then confirm the new events carry the same values before concluding SAME. A comparison based only on timestamp/user/release, with the actual per-event evidence field never fetched, is not a real comparison — treat it as UNKNOWN, not SAME. Any page-fetch failure → treat as `ambiguous`/`manual-review` below, do not silent-hold.
 
 **2. Resolve `close_class`, then separately the fix boundary** (close-stamp first; TIK is banned from PR tools, so never read a PR). **These are two independent questions — determine `close_class` ONCE and never let the boundary step below overwrite it.** The helper's `duplicate` and `not-a-bug`/`by-design` branches (`route-to-canonical`, `hold-nonbug`) fire on `close_class` alone and never consult `fix_released_version`/`fix_merged` at all (`tik_eligibility.py` `_decide_inner`) — so a boundary that can't be derived is not evidence that the class is wrong.
 
@@ -413,10 +409,9 @@ A closed issue's fingerprint just fired again (or Step 2.6 routed a related fing
 - Stamp has `fix-released=none` + a `fix-commit` SHA (or no stamp, SHA found in the closing comment per 2a) → verify locally (`git rev-parse --verify "<sha>^{commit}"` then `git merge-base --is-ancestor "<sha>" origin/main`, both exit 0) → `git tag --contains "<sha>" -l 'v*' | sort -V | head -1` (the `-l 'v*'` filter is mandatory — non-release tags like `autopilot-checkpoint-*` sort before `v*`); non-empty → that's `fix_released`; empty → `fix_merged=true, fix_released=none`. Either git check failing → `fix_merged=false, fix_released_version=null` (fails open via the release-relation gate below — `close_class` stays whatever 2a set, it does NOT become `unknown` here). **When either git check fails, also capture `git rev-parse HEAD` and `git log -1 --format=%ci origin/main` right there** — the cheap discriminator between a stale/incomplete local checkout and a genuine resolution gap (#1585, where a real merged SHA was reported unresolvable). If this issue reaches `manual-review`, name both values in that comment's one-sentence summary; do not guess at the cause without them.
 - No `fix-commit` and no `fix-released` on a `fixed`/`fixed-merged-unreleased` stamp → `fix_merged=false, fix_released_version=null` (same fail-open; `close_class` is unaffected).
 
-**3. Run the helper** (unchanged from #1143 — this module only answers the objective release-math question):
+**3. Run the helper.** For each event in `events`, put `dateCreated`, `user_id` (from `user.id`) and the extracted `release`, `environment` and `build_type` (from `app.build_type`) at the top level. Keep the saved pages available for the evidence comparison in Step 4. Write `events`, `closed_at`, `close_class`, `fix_released_version`, `fix_merged`, `latest_release` and `events_truncated` to the per-fingerprint input file. Use `null` when there is no known fix release.
 ```bash
-echo '{"events":[...],"closed_at":"<ISO>","close_class":"<class>","fix_released_version":<v|null>,"fix_merged":<bool>,"latest_release":"<vX.Y.Z>","events_truncated":<bool>}' \
-  | python3 workers/sentry-triage/tik_eligibility.py
+python3 workers/sentry-triage/tik_eligibility.py < "$REOPEN_INPUT"
 ```
 `latest_release` = `git tag -l 'v*' | sort -V | tail -1`. Returns `{verdict, family, reason, eligible_user_count, eligible_count, excluded_dev_count, observed_production_releases, dev_canary}`. Non-zero exit or unparseable output → treat as `ambiguous`/`manual-review`.
 

@@ -94,6 +94,25 @@ final class MeetingLiveWordsRowModel {
   private(set) var appleDownloadingTag: String?
   /// The Apple tag whose last download did not finish.
   private(set) var appleFailedTag: String?
+  /// #5123: a sentence about the last Apple download that is not a failure: refused at the kept
+  /// limit, no free claim, already downloading elsewhere, or downloaded but not held. Shown beside
+  /// the card's own state; readiness stays the inventory's.
+  private(set) var appleNotice: (tag: String, text: String, isLimitRefusal: Bool)?
+
+  /// The notice, only while the card's choice is still the language it is about: switching
+  /// language or engine must not leave a sentence about another language beside the new one.
+  var visibleAppleNotice: String? {
+    guard let notice = appleNotice else { return nil }
+    switch status {
+    case .notDownloaded(.apple, let tag), .failed(.apple, let tag), .ready(.apple, let tag),
+      .downloading(.apple, let tag, _):
+      return tag == notice.tag ? notice.text : nil
+    case .notSetUp(let suggestion?) where suggestion.engine == .apple:
+      return suggestion.language == notice.tag ? notice.text : nil
+    default:
+      return nil
+    }
+  }
   /// The Apple install in flight, readable so a test can join it.
   private(set) var appleDownloadTask: Task<Void, Never>?
 
@@ -111,7 +130,9 @@ final class MeetingLiveWordsRowModel {
   /// (the row then reads Apple as unavailable from the inventory).
   static func liveMeetingCatalog() -> ApplePackCatalog {
     if #available(macOS 26.0, *) {
-      return ApplePackCatalog(dependencies: .live(.meeting), claims: .shared)
+      return ApplePackCatalog(
+        dependencies: .live(.meeting), claims: .shared, log: ApplePackCatalog.appLog("meeting"),
+        report: LivePreviewPackTelemetry.sink(surface: "meeting"))
     }
     return ApplePackCatalog(
       dependencies: .init(supportedTags: { [] }, installedTags: { [] }, install: { _ in }),
@@ -139,6 +160,13 @@ final class MeetingLiveWordsRowModel {
     // A failure the system has since resolved (the language is installed) is history.
     if let failed = appleFailedTag, inventory.appleInstalledTags.contains(failed) {
       appleFailedTag = nil
+    }
+    // #5123: "remove a language" is history once the user made room (in Live Preview settings).
+    // Only the limit refusal clears this way; a may-be-removed warning stays.
+    if appleNotice?.isLimitRefusal == true {
+      let room = await environment.appleCatalog.state()
+      guard mine == refreshGeneration, appleNotice?.isLimitRefusal == true else { return }
+      if room.kept.count < room.limit { appleNotice = nil }
     }
   }
 
@@ -394,22 +422,46 @@ final class MeetingLiveWordsRowModel {
     // press cannot slip in behind it.
     appleDownloadingTag = tag
     appleFailedTag = nil
+    appleNotice = nil
     // Owned here, not by a view: closing Settings never cancels it, and the catalogue holds the
     // locale claim until `downloadAndInstall` returns. `[weak self]` so the task never keeps the
     // model alive (the bootstrapper does).
     appleDownloadTask = Task { [weak self, catalog = environment.appleCatalog] in
       let landed: Bool
+      var notice: String?
+      var isLimitRefusal = false
       do {
-        landed = try await catalog.install(tag: tag).contains { $0.tag == tag && $0.isInstalled }
+        let result = try await catalog.install(tag: tag)
+        landed = result.packs.contains { $0.tag == tag && $0.isInstalled }
+        if result.outcome == .installedUnsecured {
+          notice = LivePreviewSettingsCopy.unsecuredNotice(ApplePackCatalog.localizedName(for: tag))
+        }
       } catch {
         // Apple can install and then throw: the system's list is the authority.
-        landed = await catalog.snapshot().contains { $0.tag == tag && $0.isInstalled }
+        let fresh = await catalog.state()
+        landed = fresh.packs.contains { $0.tag == tag && $0.isInstalled }
+        switch LivePreviewPacksModel.notice(for: error, limit: fresh.limit, tag: tag) {
+        case .limitReached?:
+          notice = LivePreviewSettingsCopy.meetingKeptFull
+          isLimitRefusal = true
+        case .zeroCapacity?: notice = LivePreviewSettingsCopy.keptZeroCapacity
+        case .noFreeSlot?: notice = LivePreviewSettingsCopy.packNoFreeSlot
+        case .downloadInProgress?: notice = LivePreviewSettingsCopy.packDownloadInProgress
+        case .unsecured?, nil:
+          // Installed and THEN threw, without our keep: macOS may delete it, so say so.
+          let keptIt = fresh.kept.contains { $0.tag == tag }
+          notice =
+            landed && !keptIt
+            ? LivePreviewSettingsCopy.unsecuredNotice(ApplePackCatalog.localizedName(for: tag)) : nil
+        }
       }
       guard let self else { return }
       await self.refresh()
       // Released only after the refresh settled, so a retry never races this task's results.
       self.appleDownloadingTag = nil
-      self.appleFailedTag = landed ? nil : tag
+      self.appleNotice = notice.map { (tag: tag, text: $0, isLimitRefusal: isLimitRefusal) }
+      // A refusal is not a failed download: no "Try again" beside a sentence that says why.
+      self.appleFailedTag = (landed || notice != nil) ? nil : tag
       if landed { _ = await self.environment.choice.materializeIfUnset() }
       await self.refresh()
     }

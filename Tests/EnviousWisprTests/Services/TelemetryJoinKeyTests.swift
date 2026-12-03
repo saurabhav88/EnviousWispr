@@ -95,7 +95,7 @@ struct TelemetryJoinKeyTests {
     let scan = try Self.scan(at: RepoRoot.sourceURL("Sources"))
 
     // Reached-the-tree control: a scan that read nothing reports "clean" for the
-    // wrong reason. `PostHogSDK.shared.capture(` exists in the emitter today, so
+    // wrong reason. `PostHogSDK.shared.capture(` exists in the PostHog lane today, so
     // zero control hits means the walk or the read, not the codebase, changed.
     // The forbidden pattern's OWN two-way proof is the fixture tests below —
     // `capture` and `(identify|alias)` are different regexes, so a hit on one

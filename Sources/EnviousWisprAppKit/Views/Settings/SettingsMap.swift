@@ -637,6 +637,12 @@ enum SettingsMap {
       parent: .sectionKeybindsRecording, destination: .keybinds, dictionaryTab: nil,
       visibility: .always, target: .recordKeybind, fallbacks: []),
     SettingsMapNode(
+      id: .recordUnpolishedKeybind, structure: .item, item: .setting,
+      title: .resource(KeybindsSettingsCopy.recordUnpolishedTitle),
+      description: .resource(KeybindsSettingsCopy.recordUnpolishedShort),
+      parent: .sectionKeybindsRecording, destination: .keybinds, dictionaryTab: nil,
+      visibility: .always, target: .recordUnpolishedKeybind, fallbacks: []),
+    SettingsMapNode(
       id: .cancelKeybind, structure: .item, item: .setting,
       title: .resource(KeybindsSettingsCopy.cancelTitle),
       description: .resource(KeybindsSettingsCopy.cancelShort),
@@ -1720,7 +1726,6 @@ enum SettingsMap {
 
   private static let recordedFaults = OSAllocatedUnfairLock<[String]>(initialState: [])
 }
-
 
 // MARK: - Where a chosen result can land (#3545)
 

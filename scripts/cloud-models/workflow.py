@@ -483,10 +483,11 @@ def open_pr(github, checkout, remote, branch, facts, listed, body, result, bot):
 
 
 def file_candidate_issues(github, receipt, facts, bot):
-    """One deduplicated issue per failed candidate, and the call-recipe issue on exhaustion.
-    Bodies hold only provider, id, closed classes and the run link."""
+    """Collect this attempt's candidate failures in the existing bot-owned call-recipe tracker."""
     run = f"https://github.com/{facts['repository']}/actions/runs/{facts['runID']}"
-    marker = f"<!-- cloud-model-routine run={facts['runID']} attempt={facts['runAttempt']} -->"
+    # Older comments used a per-model marker and may describe just the first failed search.
+    marker = f"<!-- cloud-model-candidates run={facts['runID']} attempt={facts['runAttempt']} -->"
+    failures = []
     for provider in receipt.get("providers", []):
         for candidate in provider.get("candidates", []):
             if candidate.get("outcome") in ("pass", "passViaSearch"):
@@ -496,12 +497,14 @@ def file_candidate_issues(github, receipt, facts, bot):
                 raise Refused("a candidate identity is not a plain model id")
             error = candidate.get("errorClass") or candidate.get("outcome")
             search = (candidate.get("search") or {}).get("outcome")
-            body = f"`{ident}` did not pass: `{error}`" + (f", search `{search}`" if search else "") + \
-                f". Run: {run}"
-            report_once(github, f"Cloud model routine: {ident} failed", bot, marker, body)
-            if search == "requestRejectedSearchExhausted":
-                report_once(github, CALL_RECIPE_ISSUE, bot, marker,
-                            f"Every approved setting was rejected for `{ident}`. Run: {run}")
+            row = f"- `{ident}`: `{error}`"
+            if search:
+                row += f" (search: `{search}`)"
+            failures.append(row)
+    if failures:
+        body = f"Candidate failures from [run {facts['runID']}, attempt {facts['runAttempt']}]({run}):\n\n"
+        report_once(github, CALL_RECIPE_ISSUE, bot, marker, body + "\n".join(failures))
+
 
 
 # MARK: - PR check

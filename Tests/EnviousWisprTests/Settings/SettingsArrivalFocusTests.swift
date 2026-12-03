@@ -338,7 +338,7 @@ struct SettingsArrivalFocusTests {
       [.sectionAiPolishModel, .aiPolishProviderSection]
     ),
     ("snippets", [.snippetKeyword, .snippetsAdd, .snippetsSearch], [.snippets]),
-    ("keybinds", [.recordKeybind, .recordingMode, .escapeRecovery], [.sectionKeybindsRecording]),
+    ("keybinds", [.recordKeybind, .recordUnpolishedKeybind, .recordingMode, .escapeRecovery], [.sectionKeybindsRecording]),
     ("dictation.microphone", [.inputDevice, .micReadiness, .silentMicWarning, .bluetoothGuideLearnMore], [.sectionMicrophone, .bluetoothGuide]),
     (
       "dictation.engine.switchesOn",

@@ -69,9 +69,21 @@ package final class LaunchSequencer<Target: LaunchTarget> {
   @ObservationIgnored private var heldActivation = false
   @ObservationIgnored private var didDelivered = false
   @ObservationIgnored private var terminationRequestedWhileStarting = false
+  @ObservationIgnored private let drainTelemetryWithoutTarget: @MainActor () -> Void
+  @ObservationIgnored private var drainedWithoutTarget = false
 
-  package init(startImmediately: Bool, makeTarget: @escaping @MainActor () -> Target) {
+  /// `drainTelemetryWithoutTarget` runs when the app quits before a target was ever built (the
+  /// first-launch Move offer, including a successful move's hand-off): no `AppLifecycleCoordinator`
+  /// exists to wait for queued PostHog calls, so the sequencer waits instead (#4930).
+  package init(
+    startImmediately: Bool,
+    drainTelemetryWithoutTarget: @escaping @MainActor () -> Void = {
+      TelemetryService.shared.drainForTermination()
+    },
+    makeTarget: @escaping @MainActor () -> Target
+  ) {
     self.makeTarget = makeTarget
+    self.drainTelemetryWithoutTarget = drainTelemetryWithoutTarget
     if startImmediately {
       phase = .starting
       target = makeTarget()
@@ -128,11 +140,21 @@ package final class LaunchSequencer<Target: LaunchTarget> {
       target?.applicationWillTerminate()
     case .waiting:
       phase = .terminal
+      drainTelemetryOnceWithoutTarget()
     case .starting:
       // Construction is running right now. Finish the contract once it returns.
       terminationRequestedWhileStarting = true
-    case .terminal: break
+    case .terminal:
+      // A hand-off (successful move) ends `waiting` without a target; its quit lands here.
+      if target == nil { drainTelemetryOnceWithoutTarget() }
     }
+  }
+
+  /// A started target drains in its own termination; this covers quits with no target.
+  private func drainTelemetryOnceWithoutTarget() {
+    guard !drainedWithoutTarget else { return }
+    drainedWithoutTarget = true
+    drainTelemetryWithoutTarget()
   }
 
   /// The move succeeded and this process is quitting: nothing may start the app afterwards.

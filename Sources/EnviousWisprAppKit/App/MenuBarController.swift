@@ -3,6 +3,7 @@ import EnviousWisprCore
 import EnviousWisprLocalPolish
 import EnviousWisprServices
 import Foundation
+import SwiftUI
 
 /// PR-B.3 of #763 — App-owned home for the menu bar surface: the
 /// `NSStatusItem`, the dropdown menu, the animated icon, the `NSMenuDelegate`
@@ -558,6 +559,20 @@ final class MenuBarController: NSObject {
       menu.addItem(autoStopItem)
     }
 
+    if let offer = state.recoveryDiscard {
+      let label = DictationNarrator.discardRecoveringRecordingLabel
+      let item = NSMenuItem(
+        title: label, action: #selector(discardRecoveringRecording(_:)), keyEquivalent: "")
+      item.attributedTitle = NSAttributedString(
+        string: label, attributes: [.foregroundColor: NSColor(Color.stError)])
+      item.keyEquivalentModifierMask = []
+      item.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
+      item.target = self
+      item.representedObject = offer
+      item.identifier = MenuBarItemID.recoveryDiscard
+      menu.addItem(item)
+    }
+
     menu.addItem(.separator())
 
     // Quick Add (#2412) and Paste Last Dictation: the two shortcut helpers, their own group under
@@ -829,7 +844,7 @@ final class MenuBarController: NSObject {
     quickAddContext: SelectionReader.AcquisitionContext = .init(
       pid: nil, bundleIdentifier: nil, focusedSubrole: nil),
     lastDictationTarget: NSRunningApplication? = nil,
-    overlayCard: OverlayCardMenu? = nil
+    overlayCard: OverlayCardMenu? = nil, recoveryDiscard: RecoveryDiscardOffer? = nil
   ) -> MenuBarViewState {
     // #1019: read the pending-update state (non-critical only — critical routes
     // to Sparkle's own UX) and the active-dictation guard.
@@ -882,7 +897,7 @@ final class MenuBarController: NSObject {
         MeetingsPresentation.menuItems($0, now: Date())
       } ?? [],
       meetingCapturing: actions.meetingPhase().map { $0 != .idle } ?? false,
-      overlayCard: overlayCard
+      overlayCard: overlayCard, recoveryDiscard: recoveryDiscard
     )
   }
 
@@ -1153,6 +1168,19 @@ final class MenuBarController: NSObject {
     sparkleUpdateController.updateCoordinator?.installFromMenu()
   }
 
+  @objc private func discardRecoveringRecording(_ sender: NSMenuItem) {
+    guard let offer = sender.representedObject as? RecoveryDiscardOffer else { return }
+    actions.performRecoveryDiscard(offer)
+  }
+
+  /// An open menu can outlive the recovery it offered to stop.
+  func removeRecoveryDiscard(_ offer: RecoveryDiscardOffer, from menu: NSMenu? = nil) {
+    guard let menu = menu ?? statusItem?.menu,
+      let item = menu.items.first(where: { $0.identifier == MenuBarItemID.recoveryDiscard }),
+      item.representedObject as? RecoveryDiscardOffer == offer else { return }
+    menu.removeItem(item)
+  }
+
   /// #5047: a persistent overlay card's choice, answered from the menu.
   @objc private func overlayCardChoiceAction(_ sender: NSMenuItem) {
     guard let box = sender.representedObject as? OverlayCardChoiceBox else { return }
@@ -1262,7 +1290,7 @@ extension MenuBarController: NSMenuDelegate {
             quickAdd: quickAdd, quickAddContext: readContext,
             lastDictationTarget: lastDictationTarget,
             // #5047: sampled only when the menu opens; icon updates pass nil.
-            overlayCard: actions.overlayCard()))
+            overlayCard: actions.overlayCard(), recoveryDiscard: actions.recoveryDiscard()))
       }
       updateIcon()
     }
@@ -1323,6 +1351,9 @@ struct MenuBarActions: Sendable {
   var openAIPolishForDownload: @MainActor () -> Void = {}
   /// #4845: resume this exact model's paused download, if it is still the selection and paused.
   var resumePolishDownload: @MainActor (LocalPolishModelID) -> Void = { _ in }
+  /// A recovery attempt that has blocked a requested dictation.
+  var recoveryDiscard: @MainActor () -> RecoveryDiscardOffer? = { nil }
+  var performRecoveryDiscard: @MainActor (RecoveryDiscardOffer) -> Void = { _ in }
   /// #5047: the persistent overlay card the host is showing now, as a menu section, or nil.
   var overlayCard: @MainActor () -> OverlayCardMenu? = { nil }
   /// #5047: answer that card with one of its choices (the director re-checks both).
@@ -1529,6 +1560,7 @@ struct MenuBarViewState: Equatable {
   var meetingCapturing: Bool = false
   /// #5047: the persistent overlay card on screen when the menu opened, or nil. Display only.
   var overlayCard: OverlayCardMenu? = nil
+  var recoveryDiscard: RecoveryDiscardOffer? = nil
 }
 
 /// #5047: what a card choice in the menu answers, carried on the item.
@@ -1557,6 +1589,7 @@ extension MenuBarItemID {
   static let polishSlotEnd = NSUserInterfaceItemIdentifier("menu.polishSlotEnd")
   /// #5047: a persistent overlay card's choice at the top of the menu.
   static let overlayCardChoice = NSUserInterfaceItemIdentifier("menu.overlayCardChoice")
+  static let recoveryDiscard = NSUserInterfaceItemIdentifier("menu.recoveryDiscard")
 }
 
 /// Late binding for the settings change hook, which is installed before the menu bar exists

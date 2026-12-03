@@ -41,64 +41,78 @@ struct LearnMemoryTests {
     return LearnMemory(fileURL: url)
   }
 
+  /// A new instance that has read the file (an instance reads nothing until a command asks).
+  private static func relaunched(_ dir: URL, clock: Clock? = nil) async -> LearnMemory {
+    let memory = Self.memory(dir, clock: clock)
+    await memory.reload()
+    return memory
+  }
+
+  /// Another app copy's commit, from the worker's seam window: plain, nonisolated file work.
+  private nonisolated static func commitFromAnotherInstance(
+    _ pairs: [String: LearnMemory.Entry], to url: URL
+  ) {
+    let store = Store(version: LearnMemory.currentVersion, pairs: pairs)
+    try? LearnMemory.encoder().encode(store).write(to: url, options: .atomic)
+  }
+
   // MARK: Refusal and repeat
 
   @Test("a pair the judge refused is a repeat, and survives a restart")
-  func refusalIsRepeatAcrossRestart() {
+  func refusalIsRepeatAcrossRestart() async {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let first = Self.memory(dir)
     #expect(first.isRepeat(Self.cenit) == false)
-    #expect(first.recordJudgeRefusal(Self.cenit) == .committed(true))
+    #expect(await first.recordJudgeRefusal(Self.cenit) == .committed(true))
     #expect(first.isRepeat(Self.cenit))
     #expect(first.isRepeat(Self.sify) == false)
-    let relaunched = Self.memory(dir)
-    #expect(relaunched.isRepeat(Self.cenit))
+    #expect(await Self.relaunched(dir).isRepeat(Self.cenit))
   }
 
   @Test("pair identity ignores case, as the filter's keys do")
-  func caseInsensitiveKey() {
+  func caseInsensitiveKey() async {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    memory.recordJudgeRefusal(Self.cenit)
+    await memory.recordJudgeRefusal(Self.cenit)
     #expect(memory.isRepeat(CorrectionPairKey.make(original: "senate", corrected: "cenit")))
   }
 
   // MARK: User no
 
   @Test("first no watches, second no blocks, a blocked pair is no longer a repeat")
-  func secondNoBlocks() {
+  func secondNoBlocks() async {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    memory.recordJudgeRefusal(Self.cenit)
-    #expect(memory.recordUndo(Self.cenit) == .committed(.watching))
+    await memory.recordJudgeRefusal(Self.cenit)
+    #expect(await memory.recordUndo(Self.cenit) == .committed(.watching))
     #expect(memory.isBlocked(Self.cenit) == false)
     #expect(memory.isRepeat(Self.cenit))
-    #expect(memory.recordUndo(Self.cenit) == .committed(.blocked))
+    #expect(await memory.recordUndo(Self.cenit) == .committed(.blocked))
     #expect(memory.isBlocked(Self.cenit))
     #expect(memory.isRepeat(Self.cenit) == false)
     #expect(memory.blockedKeys == [Self.cenit])
     #expect(memory.blockedCount == 1)
-    #expect(Self.memory(dir).isBlocked(Self.cenit))
+    #expect(await Self.relaunched(dir).isBlocked(Self.cenit))
   }
 
   // MARK: Bounds
 
   @Test("an unblocked entry expires after 90 days unseen; a block never does")
-  func expiryKeepsBlocks() {
+  func expiryKeepsBlocks() async {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let clock = Clock()
     let memory = Self.memory(dir, clock: clock)
-    memory.recordJudgeRefusal(Self.sify)
-    memory.recordUndo(Self.cenit)
-    memory.recordUndo(Self.cenit)
+    await memory.recordJudgeRefusal(Self.sify)
+    await memory.recordUndo(Self.cenit)
+    await memory.recordUndo(Self.cenit)
     clock.now = clock.now.addingTimeInterval(LearnMemory.unblockedLifetime - 60)
-    #expect(Self.memory(dir, clock: clock).isRepeat(Self.sify))
+    #expect(await Self.relaunched(dir, clock: clock).isRepeat(Self.sify))
     clock.now = clock.now.addingTimeInterval(120)
-    let later = Self.memory(dir, clock: clock)
+    let later = await Self.relaunched(dir, clock: clock)
     #expect(later.isRepeat(Self.sify) == false)
     #expect(later.isBlocked(Self.cenit))
     // The SAME instance, with the file unchanged since it read it, answers
@@ -126,7 +140,7 @@ struct LearnMemoryTests {
   }
 
   @Test("at the block cap a new block is not remembered and nothing changes")
-  func blockCapRefuses() throws {
+  func blockCapRefuses() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
@@ -138,8 +152,8 @@ struct LearnMemoryTests {
     try Self.writeStore(pairs, to: url)
     var signals: [LearnMemoryDiagnostic] = []
     let memory = LearnMemory(fileURL: url, now: { at }, report: { signals.append($0) })
-    #expect(memory.recordUndo(Self.cenit) == .committed(.watching))
-    #expect(memory.recordUndo(Self.cenit) == .notRemembered)
+    #expect(await memory.recordUndo(Self.cenit) == .committed(.watching))
+    #expect(await memory.recordUndo(Self.cenit) == .notRemembered)
     #expect(signals == [.notRemembered(.blockCap)])
     #expect(memory.isBlocked(Self.cenit) == false)
     #expect(memory.entry(Self.cenit)?.userNos == 1)
@@ -147,92 +161,94 @@ struct LearnMemoryTests {
   }
 
   @Test("onChange fires after each committed change and after Forget, never for an event not remembered")
-  func onChangeFollowsCommits() throws {
+  func onChangeFollowsCommits() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
     var changes = 0
     memory.onChange = { changes += 1 }
-    memory.recordJudgeRefusal(Self.sify)
-    memory.recordUndo(Self.sify)
+    await memory.recordJudgeRefusal(Self.sify)
+    await memory.recordUndo(Self.sify)
     #expect(changes == 2)
     let lockPath = memory.fileURL.appendingPathExtension("lock").path
     let fd = open(lockPath, O_RDWR | O_CREAT, 0o600)
     try #require(fd >= 0)
     defer { close(fd) }
     try #require(flock(fd, LOCK_EX | LOCK_NB) == 0)
-    #expect(memory.recordUndo(Self.cenit) == .notRemembered)
+    #expect(await memory.recordUndo(Self.cenit) == .notRemembered)
     #expect(changes == 2, "nothing committed")
     flock(fd, LOCK_UN)
-    #expect(memory.forgetAll())
+    #expect(await memory.forgetAll())
     #expect(changes == 3)
   }
 
   // MARK: Failure contracts
 
   @Test("a held lock: the event is not remembered and committed state is unchanged")
-  func busyLockDropsTheEvent() throws {
+  func busyLockDropsTheEvent() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    memory.recordJudgeRefusal(Self.sify)
+    await memory.recordJudgeRefusal(Self.sify)
     let lockPath = memory.fileURL.appendingPathExtension("lock").path
     let fd = open(lockPath, O_RDWR | O_CREAT, 0o600)
     try #require(fd >= 0)
     defer { close(fd) }
     try #require(flock(fd, LOCK_EX | LOCK_NB) == 0)
-    #expect(memory.recordJudgeRefusal(Self.cenit) == .notRemembered)
-    #expect(memory.recordUndo(Self.sify) == .notRemembered)
+    #expect(await memory.recordJudgeRefusal(Self.cenit) == .notRemembered)
+    #expect(await memory.recordUndo(Self.sify) == .notRemembered)
     flock(fd, LOCK_UN)
     #expect(memory.isRepeat(Self.cenit) == false)
     #expect(memory.entry(Self.sify)?.userNos == 0)
-    #expect(Self.memory(dir).isRepeat(Self.cenit) == false)
+    #expect(await Self.relaunched(dir).isRepeat(Self.cenit) == false)
   }
 
   @Test("a failed write: not remembered, committed state unchanged")
-  func failedWriteDropsTheEvent() throws {
+  func failedWriteDropsTheEvent() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    memory.recordJudgeRefusal(Self.sify)
+    await memory.recordJudgeRefusal(Self.sify)
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
-    #expect(memory.recordJudgeRefusal(Self.cenit) == .notRemembered)
+    #expect(await memory.recordJudgeRefusal(Self.cenit) == .notRemembered)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
     #expect(memory.isRepeat(Self.cenit) == false)
     #expect(memory.isRepeat(Self.sify))
   }
 
   @Test("a corrupt or wrong-version file is set aside, the memory starts empty, one copy kept")
-  func corruptFileSetAside() throws {
+  func corruptFileSetAside() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
     try Data("not json".utf8).write(to: url)
     let memory = LearnMemory(fileURL: url)
+    await memory.reload()
     #expect(memory.isRepeat(Self.cenit) == false)
     #expect(try memory.corruptedCopies().count == 1)
     #expect(memory.hasStoredMemory)
     try Data(#"{"version":99,"pairs":{}}"#.utf8).write(to: url)
+    await memory.reload()
     #expect(memory.isBlocked(Self.cenit) == false)
     #expect(try memory.corruptedCopies().count == 1)
-    #expect(memory.recordJudgeRefusal(Self.cenit) == .committed(true))
-    #expect(Self.memory(dir).isRepeat(Self.cenit))
+    #expect(await memory.recordJudgeRefusal(Self.cenit) == .committed(true))
+    #expect(await Self.relaunched(dir).isRepeat(Self.cenit))
   }
 
   // MARK: Forget
 
   @Test("Forget deletes the file and every corrupt copy")
-  func forgetDeletesEverything() throws {
+  func forgetDeletesEverything() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
     try Data("broken".utf8).write(to: url)
     let memory = LearnMemory(fileURL: url)
-    _ = memory.isRepeat(Self.cenit)
-    memory.recordUndo(Self.cenit)
-    memory.recordUndo(Self.cenit)
+    await memory.reload()
+    await memory.recordUndo(Self.cenit)
+    await memory.recordUndo(Self.cenit)
     #expect(memory.hasStoredMemory)
-    #expect(memory.forgetAll())
+    #expect(await memory.forgetAll())
     #expect(!FileManager.default.fileExists(atPath: url.path))
     #expect(try memory.corruptedCopies().isEmpty)
     #expect(memory.hasStoredMemory == false)
@@ -240,39 +256,43 @@ struct LearnMemoryTests {
   }
 
   @Test("two instances: each sees the other's commits, and a Forget is not resurrected")
-  func twoInstances() {
+  func twoInstances() async {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let a = Self.memory(dir)
     let b = Self.memory(dir)
-    a.recordUndo(Self.cenit)
-    b.recordUndo(Self.cenit)
+    await a.recordUndo(Self.cenit)
+    await b.recordUndo(Self.cenit)
+    await a.reload()
     #expect(a.isBlocked(Self.cenit))
     #expect(b.isBlocked(Self.cenit))
-    b.recordJudgeRefusal(Self.sify)
+    await b.recordJudgeRefusal(Self.sify)
+    await a.reload()
     #expect(a.isRepeat(Self.sify))
-    #expect(b.forgetAll())
+    #expect(await b.forgetAll())
+    await a.reload()
     #expect(a.isBlocked(Self.cenit) == false)
-    a.recordJudgeRefusal(CorrectionPairKey.make(original: "Hanwar", corrected: "Hanwha"))
+    await a.recordJudgeRefusal(CorrectionPairKey.make(original: "Hanwar", corrected: "Hanwha"))
+    await b.reload()
     #expect(b.isBlocked(Self.cenit) == false)
     #expect(b.isRepeat(Self.sify) == false)
   }
 
   @Test("Forget removes every corrupt copy, and reports failure when a deletion fails")
-  func forgetFailsHonestly() throws {
+  func forgetFailsHonestly() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    memory.recordUndo(Self.cenit)
+    await memory.recordUndo(Self.cenit)
     for _ in 0..<2 {
       try Data("x".utf8).write(
         to: dir.appendingPathComponent(LearnMemory.fileName + ".corrupted-" + UUID().uuidString))
     }
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
-    #expect(memory.forgetAll() == false)
+    #expect(await memory.forgetAll() == false)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
     #expect(memory.entry(Self.cenit)?.userNos == 1)
-    #expect(memory.forgetAll())
+    #expect(await memory.forgetAll())
     #expect(try memory.corruptedCopies().isEmpty)
     #expect(memory.hasStoredMemory == false)
   }
@@ -280,7 +300,7 @@ struct LearnMemoryTests {
   // MARK: File format
 
   @Test("reads a hand-written file in the plan's schema (ISO 8601 dates)")
-  func readsLiteralFixture() throws {
+  func readsLiteralFixture() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
@@ -289,51 +309,64 @@ struct LearnMemoryTests {
       """
     try Data(literal.utf8).write(to: url)
     let memory = LearnMemory(fileURL: url, now: { Date(timeIntervalSince1970: 1_800_000_000) })
+    await memory.reload()
     #expect(memory.isRepeat(Self.cenit))
     #expect(memory.isBlocked(Self.sify))
     // #5006: an entry written before spellings were kept lists its key's words.
     #expect(memory.blockedPairs == [.init(key: Self.sify, heard: "cifi", fixed: "sify")])
-    memory.recordJudgeRefusal(CorrectionPairKey.make(original: "a", corrected: "B"))
+    await memory.recordJudgeRefusal(CorrectionPairKey.make(original: "a", corrected: "B"))
     let written = try String(contentsOf: url, encoding: .utf8)
     #expect(written.contains("\"lastSeen\" : \"2027-01-15T10:00:00Z\""))
   }
 
   // MARK: Two instances, interleaved
 
+  /// Runs its action the first time only; the seams run on the worker thread.
+  private final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fired = false
+    func run(_ action: () -> Void) {
+      let first = lock.withLock { () -> Bool in
+        defer { fired = true }
+        return !fired
+      }
+      if first { action() }
+    }
+  }
+
   @Test("a commit from another instance between read and re-stat is not missed")
-  func staleReadIsRetried() {
+  func staleReadIsRetried() async {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let a = Self.memory(dir)
-    let b = Self.memory(dir)
-    a.recordJudgeRefusal(Self.sify)
-    b.recordUndo(Self.cenit)
-    var fired = false
+    await a.recordJudgeRefusal(Self.sify)
+    let url = a.fileURL
+    let once = Once()
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let blocked = LearnMemory.Entry(judgeRefusals: 0, userNos: 2, blocked: true, lastSeen: at)
     a.afterReadForTesting = {
-      guard !fired else { return }
-      fired = true
-      b.recordUndo(Self.cenit)
+      once.run { Self.commitFromAnotherInstance([Self.cenit: blocked], to: url) }
     }
-    #expect(a.isBlocked(Self.cenit))
-    a.afterReadForTesting = nil
-    #expect(a.isBlocked(Self.cenit))
+    await a.reload()
+    #expect(a.isBlocked(Self.cenit), "the stale read was retried")
+    #expect(a.snapshot.isVerified)
   }
 
   @Test("a corrupt file replaced by another instance's valid commit is read, not wiped")
-  func corruptThenReplaced() throws {
+  func corruptThenReplaced() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
     try Data("broken".utf8).write(to: url)
     var signals: [LearnMemoryDiagnostic] = []
     let a = LearnMemory(fileURL: url, report: { signals.append($0) })
-    let b = LearnMemory(fileURL: url)
-    var fired = false
+    let once = Once()
+    let seen = Date(timeIntervalSince1970: 1_800_000_000)
+    let refused = LearnMemory.Entry(judgeRefusals: 1, userNos: 0, blocked: false, lastSeen: seen)
     a.afterReadForTesting = {
-      guard !fired else { return }
-      fired = true
-      b.recordJudgeRefusal(Self.cenit)
+      once.run { Self.commitFromAnotherInstance([Self.cenit: refused], to: url) }
     }
+    await a.reload()
     #expect(a.isRepeat(Self.cenit))
     #expect(signals.isEmpty)
   }
@@ -341,24 +374,24 @@ struct LearnMemoryTests {
   // MARK: Diagnostics
 
   @Test("diagnostics: reset, busy lock, failed write and block cap are reported, text-free")
-  func diagnostics() throws {
+  func diagnostics() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
     try Data("broken".utf8).write(to: url)
     var signals: [LearnMemoryDiagnostic] = []
     let memory = LearnMemory(fileURL: url, report: { signals.append($0) })
-    _ = memory.isBlocked(Self.cenit)
+    await memory.reload()
     #expect(signals == [.memoryReset])
     let fd = open(url.appendingPathExtension("lock").path, O_RDWR | O_CREAT, 0o600)
     try #require(fd >= 0)
     try #require(flock(fd, LOCK_EX | LOCK_NB) == 0)
-    memory.recordJudgeRefusal(Self.cenit)
+    await memory.recordJudgeRefusal(Self.cenit)
     flock(fd, LOCK_UN)
     close(fd)
     #expect(signals.last == .notRemembered(.lockBusy))
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
-    memory.recordJudgeRefusal(Self.cenit)
+    await memory.recordJudgeRefusal(Self.cenit)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
     #expect(signals.last == .notRemembered(.writeFailed))
   }
@@ -366,7 +399,7 @@ struct LearnMemoryTests {
   // MARK: Reload cost
 
   @Test("the largest allowed file (10,000 blocked + 2,000 unblocked) reloads well inside the 50 ms budget (measured, printed)")
-  func largeReloadCost() throws {
+  func largeReloadCost() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
@@ -383,7 +416,7 @@ struct LearnMemoryTests {
     try Self.writeStore(pairs, to: url)
     let memory = LearnMemory(fileURL: url, now: { at })
     let clock = ContinuousClock()
-    let elapsed = clock.measure { _ = memory.blockedCount }
+    let elapsed = await clock.measure { await memory.reload() }
     print("LearnMemory max-size reload: \(elapsed)")
     #expect(memory.blockedCount == LearnMemory.blockedCap)
     // Hang guard only; the measured value is reported in the PR.
@@ -402,27 +435,27 @@ struct LearnMemoryTests {
     String(decoding: try! JSONEncoder().encode(key), as: UTF8.self)
   }
 
-  private static func writeStore(_ pairs: [String: LearnMemory.Entry], to url: URL) throws {
+  private nonisolated static func writeStore(_ pairs: [String: LearnMemory.Entry], to url: URL) throws {
     try LearnMemory.encoder().encode(Store(version: LearnMemory.currentVersion, pairs: pairs)).write(
       to: url)
   }
 
   // MARK: Blocked words list (#5006)
 
-  private static func block(_ memory: LearnMemory, _ key: String, _ heard: String, _ fixed: String) {
-    memory.recordUndo(key, display: (heard, fixed))
-    memory.recordUndo(key, display: (heard, fixed))
+  private static func block(_ memory: LearnMemory, _ key: String, _ heard: String, _ fixed: String) async {
+    await memory.recordUndo(key, display: (heard, fixed))
+    await memory.recordUndo(key, display: (heard, fixed))
   }
 
   @Test("Remove unblocks only that pair, keeps its spelling for Undo, and Undo puts it back")
-  func removeAndRestore() throws {
+  func removeAndRestore() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    Self.block(memory, Self.cenit, "Senate", "CENIT")
-    Self.block(memory, Self.sify, "CIFI", "Sify")
+    await Self.block(memory, Self.cenit, "Senate", "CENIT")
+    await Self.block(memory, Self.sify, "CIFI", "Sify")
     #expect(Set(memory.blockedPairs.map(\.fixed)) == ["CENIT", "Sify"])
-    guard case .committed(let token?) = memory.removeBlocked(Self.cenit) else {
+    guard case .committed(let token?) = await memory.removeBlocked(Self.cenit) else {
       Issue.record("removeBlocked did not commit a token")
       return
     }
@@ -430,61 +463,362 @@ struct LearnMemoryTests {
     let url = dir.appendingPathComponent(LearnMemory.fileName)
     let identity = { try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? Int }
     let before = try identity()
-    #expect(memory.removeBlocked(Self.cenit) == .committed(nil))
+    #expect(await memory.removeBlocked(Self.cenit) == .committed(nil))
     #expect(try identity() == before, "a miss writes nothing (every save replaces the file)")
-    #expect(Self.memory(dir).restoreBlocked(token) == .committed(true))
+    #expect(await Self.memory(dir).restoreBlocked(token) == .committed(true))
+    await memory.reload()
     #expect(memory.blockedPairs.map(\.heard).contains("Senate"))
   }
 
   @Test("after a Remove the next no counts as the first")
-  func removedPairStartsOver() {
+  func removedPairStartsOver() async {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    Self.block(memory, Self.cenit, "Senate", "CENIT")
-    memory.removeBlocked(Self.cenit)
-    #expect(memory.recordUndo(Self.cenit) == .committed(.watching))
+    await Self.block(memory, Self.cenit, "Senate", "CENIT")
+    await memory.removeBlocked(Self.cenit)
+    #expect(await memory.recordUndo(Self.cenit) == .committed(.watching))
   }
 
   @Test("Undo survives an unrelated write but not the same pair returning or a Forget all elsewhere")
-  func undoEligibility() {
+  func undoEligibility() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    func removed() -> LearnMemory.UnblockToken? {
-      Self.block(memory, Self.cenit, "Senate", "CENIT")
-      guard case .committed(let token?) = memory.removeBlocked(Self.cenit) else { return nil }
+    func removed() async throws -> LearnMemory.UnblockToken {
+      await Self.block(memory, Self.cenit, "Senate", "CENIT")
+      guard case .committed(let token?) = await memory.removeBlocked(Self.cenit) else {
+        throw CancellationError()
+      }
       return token
     }
-    let unrelated = removed()
-    memory.recordJudgeRefusal(Self.sify)
-    #expect(unrelated.map { memory.restoreBlocked($0) } == .committed(true))
-    memory.removeBlocked(Self.cenit)
-    let samePair = removed()
-    memory.recordJudgeRefusal(Self.cenit)
-    #expect(samePair.map { memory.restoreBlocked($0) } == .committed(false), "the pair exists again")
-    memory.removeBlocked(Self.cenit)
-    let forgotten = removed()
+    let unrelated = try await removed()
+    await memory.recordJudgeRefusal(Self.sify)
+    #expect(await memory.restoreBlocked(unrelated) == .committed(true))
+    await memory.removeBlocked(Self.cenit)
+    let samePair = try await removed()
+    await memory.recordJudgeRefusal(Self.cenit)
+    #expect(await memory.restoreBlocked(samePair) == .committed(false), "the pair exists again")
+    await memory.removeBlocked(Self.cenit)
+    let forgotten = try await removed()
     let other = Self.memory(dir)
-    other.forgetAll()
-    other.recordJudgeRefusal(Self.sify)
-    #expect(forgotten.map { memory.restoreBlocked($0) } == .committed(false), "a new memory after Forget all")
+    await other.forgetAll()
+    await other.recordJudgeRefusal(Self.sify)
+    #expect(
+      await memory.restoreBlocked(forgotten) == .committed(false), "a new memory after Forget all")
     #expect(CorrectionPairKey.parts("v1:[\"a\",") == nil)
   }
 
   @Test("Undo into an unreadable memory is unavailable and leaves the file untouched")
-  func undoIntoUnreadableFile() throws {
+  func undoIntoUnreadableFile() async throws {
     let dir = Self.tempDir()
     defer { Self.cleanup(dir) }
     let memory = Self.memory(dir)
-    Self.block(memory, Self.cenit, "Senate", "CENIT")
-    guard case .committed(let token?) = memory.removeBlocked(Self.cenit) else {
+    await Self.block(memory, Self.cenit, "Senate", "CENIT")
+    guard case .committed(let token?) = await memory.removeBlocked(Self.cenit) else {
       Issue.record("removeBlocked did not commit a token")
       return
     }
     let url = dir.appendingPathComponent(LearnMemory.fileName)
     try Data("not json".utf8).write(to: url)
-    #expect(memory.restoreBlocked(token) == .committed(false))
+    #expect(await memory.admitRestoreBlocked(token).result() == .committed(false))
+    #expect(!memory.snapshot.isVerified, "the old snapshot is known to be obsolete")
     #expect(try Data(contentsOf: url) == Data("not json".utf8))
+    #expect(await memory.restoreBlocked(token) == .committed(false))
+    #expect(try Data(contentsOf: url) == Data("not json".utf8))
+  }
+
+  @Test("a corrupt file that cannot be set aside is never published as an empty store")
+  func failedRepairKeepsStaleSnapshot() async throws {
+    let dir = Self.tempDir()
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    defer {
+      try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: url.path)
+      Self.cleanup(dir)
+    }
+    var signals: [LearnMemoryDiagnostic] = []
+    let memory = LearnMemory(fileURL: url, report: { signals.append($0) })
+    await Self.block(memory, Self.cenit, "Senate", "CENIT")
+    try Data("not json".utf8).write(to: url)
+    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: url.path)
+    #expect(await memory.admitRefresh().result() == false)
+    #expect(!memory.snapshot.isVerified && memory.snapshot.pairs[Self.cenit]?.blocked == true)
+    #expect(signals.isEmpty, "no reset is reported for a repair that did not happen")
+    #expect(try Data(contentsOf: url) == Data("not json".utf8))
+  }
+
+  @Test("a Restore whose file is replaced by corrupt bytes before publication reports success, publishes stale, and leaves the bytes")
+  func restoreReconcileDoesNotRepair() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let memory = Self.memory(dir)
+    await Self.block(memory, Self.cenit, "Senate", "CENIT")
+    guard case .committed(let token?) = await memory.removeBlocked(Self.cenit) else {
+      Issue.record("removeBlocked did not commit a token")
+      return
+    }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    memory.afterCommitForTesting = { try? Data("not json".utf8).write(to: url) }
+    #expect(await memory.admitRestoreBlocked(token).result() == .committed(true))
+    #expect(!memory.snapshot.isVerified)
+    #expect(try Data(contentsOf: url) == Data("not json".utf8), "not set aside")
+    #expect(try memory.corruptedCopies().isEmpty)
+  }
+
+  @Test("a Forget that cannot confirm the primary file fails and keeps Forget available")
+  func forgetNeedsConfirmedAbsence() async {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    // After the lock is taken the folder is unreadable: the stat fails, and so does the listing.
+    let memory = LearnMemory(
+      fileURL: dir.appendingPathComponent(LearnMemory.fileName),
+      lockSyscall: { fd, flags in
+        defer { chmod(dir.path, 0o400) }
+        return flock(fd, flags)
+      })
+    #expect(await memory.admitForgetAll().result() == false)
+    chmod(dir.path, 0o700)
+    #expect(!memory.snapshot.isVerified)
+    #expect(memory.snapshot.pairs.isEmpty)
+    #expect(memory.snapshot.hasStoredMemory, "Forget stays available")
+  }
+
+  // MARK: Ordered commands off the main actor (#4930 phase 6)
+
+  /// Parks a worker thread until the test releases it. It releases itself after 3 s, so a
+  /// run that wrongly parks the main actor fails instead of hanging.
+  private final class Hold: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var reached = false
+    private var released = false
+    private var backstop = false
+
+    var releasedByBackstop: Bool {
+      condition.lock()
+      defer { condition.unlock() }
+      return backstop
+    }
+
+    func park() {
+      condition.lock()
+      defer { condition.unlock() }
+      reached = true
+      let deadline = Date().addingTimeInterval(3)
+      while !released, condition.wait(until: deadline) {}
+      if !released { (released, backstop) = (true, true) }
+    }
+
+    func release() {
+      condition.lock()
+      released = true
+      condition.broadcast()
+      condition.unlock()
+    }
+
+    var isReached: Bool {
+      condition.lock()
+      defer { condition.unlock() }
+      return reached
+    }
+
+    /// Returns once something is parked, polling without holding the main actor; records a
+    /// failure when nothing parks in time, so a test never continues past a missed window.
+    func untilReached() async {
+      for _ in 0..<1_000 {
+        if isReached { return }
+        try? await Task.sleep(for: .milliseconds(5))
+      }
+      Issue.record("nothing parked: the intended window was never reached")
+    }
+  }
+
+  @Test("two admitted commands: main stays free behind a held lock, each publishes before its receipt completes")
+  func orderedPublicationBehindHeldLock() async {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let hold = Hold()
+    let memory = LearnMemory(
+      fileURL: dir.appendingPathComponent(LearnMemory.fileName),
+      lockSyscall: { fd, flags in
+        hold.park()
+        return flock(fd, flags)
+      })
+    var published: [Int] = []
+    memory.onChange = { published.append(memory.snapshot.pairs[Self.cenit]?.userNos ?? 0) }
+    let first = memory.admitUndo(Self.cenit)
+    let second = memory.admitUndo(Self.cenit)
+    await hold.untilReached()
+    #expect(!hold.releasedByBackstop, "the main actor was held behind the lock")
+    #expect(memory.snapshot.pairs.isEmpty && published.isEmpty, "nothing is published while held")
+    hold.release()
+    #expect(await first.result() == .committed(.watching))
+    #expect(published.first == 1)
+    #expect(await second.result() == .committed(.blocked))
+    #expect(published == [1, 2])
+    #expect(memory.snapshot.pairs[Self.cenit]?.blocked == true)
+  }
+
+  @Test("a file replaced by another instance before publication is reconciled; the receipt keeps its own outcome")
+  func replacementBeforePublication() async {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let (a, other, hold) = (Self.memory(dir), Self.memory(dir), Hold())
+    a.afterCommitForTesting = { hold.park() }
+    let receipt = a.admitJudgeRefusal(Self.sify)
+    await hold.untilReached()
+    await other.recordUndo(Self.cenit)
+    hold.release()
+    #expect(await receipt.result() == .committed(true))
+    #expect(a.snapshot.pairs[Self.sify]?.judgeRefusals == 1)
+    #expect(a.snapshot.pairs[Self.cenit]?.userNos == 1, "the verified replacement is published")
+    #expect(a.snapshot.isVerified)
+  }
+
+  @Test("a set-aside copy added with the primary file unchanged is published")
+  func archiveOnlyChange() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let (memory, hold) = (Self.memory(dir), Hold())
+    await memory.recordJudgeRefusal(Self.sify)
+    memory.afterCommitForTesting = { hold.park() }
+    let receipt = memory.admitRemoveBlocked(Self.cenit)
+    await hold.untilReached()
+    try Data("x".utf8).write(
+      to: dir.appendingPathComponent(LearnMemory.fileName + ".corrupted-" + UUID().uuidString))
+    hold.release()
+    #expect(await receipt.result() == .committed(nil))
+    #expect(memory.snapshot.archives == .present)
+    #expect(memory.snapshot.pairs[Self.sify] != nil)
+  }
+
+  @Test("a failed primary probe keeps the last verified pairs as stale and never authorizes learning")
+  func failedProbeKeepsStaleSnapshot() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let memory = Self.memory(dir)
+    await Self.block(memory, Self.cenit, "Senate", "CENIT")
+    #expect(memory.snapshot.isVerified)
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
+    #expect(await memory.admitRefresh().result() == false)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+    let stale = memory.snapshot
+    #expect(!stale.isVerified)
+    #expect(stale.pairs[Self.cenit]?.blocked == true, "not cleared by a failed stat")
+    #expect(stale.hasStoredMemory && stale.archives == .unknown, "Forget stays available")
+    #expect(await memory.admitRefresh().result())
+    #expect(memory.snapshot.isVerified)
+  }
+
+  @Test("a Forget that cannot delete a copy reports failure, publishes the survivors, and Restore behind it changes nothing")
+  func partialForgetThenRestore() async throws {
+    let dir = Self.tempDir()
+    let aside = dir.appendingPathComponent(LearnMemory.fileName + ".corrupted-kept")
+    defer {
+      try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: aside.path)
+      Self.cleanup(dir)
+    }
+    let memory = Self.memory(dir)
+    await Self.block(memory, Self.cenit, "Senate", "CENIT")
+    await memory.recordJudgeRefusal(Self.sify)
+    guard case .committed(let token?) = await memory.removeBlocked(Self.cenit) else {
+      Issue.record("removeBlocked did not commit a token")
+      return
+    }
+    try Data("x".utf8).write(to: aside)
+    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: aside.path)
+    var afterForget: LearnMemory.Snapshot?
+    memory.onChange = { afterForget = afterForget ?? memory.snapshot }
+    let forget = memory.admitForgetAll()
+    let restore = memory.admitRestoreBlocked(token)
+    #expect(await forget.result() == false)
+    #expect(await restore.result() == .committed(false))
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    #expect(!FileManager.default.fileExists(atPath: url.path), "Restore did not resurrect the entry")
+    #expect(try Data(contentsOf: aside) == Data("x".utf8))
+    #expect(try memory.corruptedCopies().count == 1)
+    let survivors = afterForget
+    #expect(survivors?.pairs.isEmpty == true && survivors?.archives == .present)
+    #expect(survivors?.hasStoredMemory == true, "Forget stays available")
+  }
+
+  @Test("a block another copy writes right after a repair unlocks is published, not hidden by the repair's view (#4930 phase 6)")
+  func blockAfterRepairIsNotMissed() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    try Data("not json".utf8).write(to: url)
+    let memory = LearnMemory(fileURL: url)
+    let once = Once()
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let blocked = LearnMemory.Entry(judgeRefusals: 0, userNos: 2, blocked: true, lastSeen: at)
+    // The seam runs after the repair's lock is gone.
+    memory.afterCommitForTesting = {
+      once.run { Self.commitFromAnotherInstance([Self.cenit: blocked], to: url) }
+    }
+    #expect(await memory.admitRefresh().result())
+    #expect(memory.isBlocked(Self.cenit), "the block is in the published state")
+    #expect(memory.snapshot.isVerified)
+  }
+
+  @Test("a repair inside the reread is verified too: a block written after the second unlock is published (#4930 phase 6)")
+  func blockAfterSecondRepairIsNotMissed() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    try Data("not json".utf8).write(to: url)
+    let memory = LearnMemory(fileURL: url)
+    let calls = Counter()
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let blocked = LearnMemory.Entry(judgeRefusals: 0, userNos: 2, blocked: true, lastSeen: at)
+    // After the first repair's unlock: the file is corrupt again (the reread repairs it too).
+    // After that second unlock: another copy writes a block.
+    memory.afterCommitForTesting = {
+      switch calls.next() {
+      case 1: try? Data("not json".utf8).write(to: url, options: .atomic)
+      case 2: Self.commitFromAnotherInstance([Self.cenit: blocked], to: url)
+      default: break
+      }
+    }
+    #expect(await memory.admitRefresh().result())
+    #expect(memory.isBlocked(Self.cenit), "the block is in the published state")
+    #expect(memory.snapshot.isVerified)
+  }
+
+  private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func next() -> Int { lock.withLock { count += 1; return count } }
+  }
+
+  @Test("after Quit closes admission a command answers at once; a released wait ends while the accepted command still lands")
+  func closedAdmissionAndReleasedWait() async {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let (memory, hold) = (Self.memory(dir), Hold())
+    memory.afterCommitForTesting = { hold.park() }
+    let accepted = memory.admitUndo(Self.cenit)
+    await hold.untilReached()
+    var finished = 0
+    #expect(memory.observeAcceptedTail { finished += 1 } != nil, "the accepted tail is pending")
+    memory.closeAdmission()
+    #expect(await memory.admitUndo(Self.sify).result() == .notRemembered, "late admission is refused")
+    #expect(await memory.admitRefresh().result() == false)
+    let epoch = memory.forgetEpoch
+    #expect(await memory.admitForgetAll().result() == false)
+    #expect(memory.forgetEpoch == epoch, "a Forget refused during Quit ran nothing")
+
+    let waiter = Task { await memory.wait(for: accepted) }
+    await Task.yield()
+    memory.releaseWaiters()
+    #expect(await waiter.value == nil, "the deadline released the wait")
+    #expect(finished == 0)
+    hold.release()
+    #expect(await accepted.result() == .committed(.watching), "the accepted write still landed")
+    #expect(finished == 1 && memory.observeAcceptedTail { } == nil)
+    memory.reopenAdmission()
+    _ = memory.admitForgetAll()
+    #expect(memory.forgetEpoch == epoch + 1, "an accepted Forget counts")
+    #expect(await memory.admitUndo(Self.sify).result() == .committed(.watching))
+    #expect(await memory.wait(for: memory.admitRefresh()) == true, "waits work again after a denial")
   }
 }

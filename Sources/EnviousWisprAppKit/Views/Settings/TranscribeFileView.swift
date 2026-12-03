@@ -2,6 +2,7 @@ import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
 import EnviousWisprPipeline
+import EnviousWisprPostProcessing
 import EnviousWisprServices
 import SwiftUI
 import UniformTypeIdentifiers
@@ -58,7 +59,14 @@ struct TranscribeFileView: View {
   /// for a moment. The founder, 2026-09-13: pressing it "doesn't give any feedback that it
   /// worked. We need a copied pill so folks know it is actually copied." View-owned: it is a
   /// fact about this screen's last press, cleared with the document's generation.
+  private struct SubtitleCapCache {
+    let key: FileImportCoordinator.SubtitleCapabilitiesCacheKey
+    let capabilities: SubtitleCapabilities
+    let originalFallbackAvailable: Bool
+  }
+
   @State private var copiedAt: Date?
+  @State private var cachedSubtitleCaps: SubtitleCapCache?
 
   var body: some View {
     // #3482 §3.4: the step bar is a fixed search target; the window's page owner arrives there.
@@ -92,6 +100,7 @@ struct TranscribeFileView: View {
     // EG-1. Attached to the whole page rather than the Polish step, because the editor's
     // state must survive stepping forward to Review and back.
     .modifier(ProviderSetupLifecycle(model: setupModel, surface: .fileImport))
+    .onDisappear { coordinator.noteWizardDismissed() }
   }
 
   /// The five steps that scroll as one page. Done is not among them (#2817 item 7): its
@@ -230,24 +239,21 @@ struct TranscribeFileView: View {
   private func stepBarRow(compact: Bool) -> some View {
     HStack(spacing: 2) {
       ForEach(FileImportCoordinator.Step.allCases, id: \.self) { step in
+        let canGo = coordinator.canGo(to: step)
+        let chip = stepChip(step, compact: compact, canGo: canGo)
+        let title = SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title
         // Working is never reached by navigation (`canGo(to: .working)` is always false),
         // so it is drawn as a label: a button that can never be pressed is a dead control.
         if step == .working {
-          stepChip(step, compact: compact)
+          chip
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-              SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title)
+            .accessibilityLabel(title)
             .accessibilityAddTraits(.isStaticText)
         } else {
-          Button {
-            coordinator.jump(to: step)
-          } label: {
-            stepChip(step, compact: compact)
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(
-            SettingsMapRef.dynamic(.transcribeFileSteps, .transcribeFileStep(step)).title)
-          .disabled(!coordinator.canGo(to: step))
+          Button { coordinator.jump(to: step) } label: { chip }
+            .buttonStyle(StepButtonStyle())
+            .accessibilityLabel(title)
+            .disabled(!canGo)
         }
       }
     }
@@ -256,20 +262,27 @@ struct TranscribeFileView: View {
     .overlay(alignment: .bottom) { Divider() }
   }
 
-  private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool) -> some View {
+  /// Match a plain button's press feedback without dimming its readable progress text when disabled.
+  private struct StepButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+      configuration.label.opacity(configuration.isPressed ? 0.75 : 1)
+    }
+  }
+
+  private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool, canGo: Bool) -> some View {
     let done = step.rawValue < coordinator.step.rawValue
     let current = step == coordinator.step
     // The design's tab: a numbered ring that FILLS once the step is
     // behind you, and a 2pt underline on the one you are standing in.
-    let tint: Color = current ? .stAccent : (done ? .stTextSecondary : .stTextTertiary)
+    let tint: Color = current ? .stAccent : (canGo ? .stTextPrimary : .stTextSecondary)
     return HStack(spacing: 8) {
       Group {
         if done {
           Image(systemName: "checkmark")
             .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(canGo ? Color.white : Color.stPageBg)
             .frame(width: 19, height: 19)
-            .background(Circle().fill(Color.stAccentSolid))
+            .background(Circle().fill(canGo ? Color.stAccentSolid : Color.stTextSecondary))
         } else {
           Text("\(step.rawValue)")
             .font(.system(size: 11, weight: .bold))
@@ -308,6 +321,7 @@ struct TranscribeFileView: View {
       .background(RoundedRectangle(cornerRadius: radius).fill(Color.stAccentLight))
       .overlay(
         RoundedRectangle(cornerRadius: radius).strokeBorder(Color.stAccent.opacity(0.32)))
+      .accessibilityHidden(true)
   }
 
   private func stepHeading(_ title: String) -> some View {
@@ -1934,16 +1948,71 @@ struct TranscribeFileView: View {
           copiedAt = nil
         }
         .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
-        wizardSecondary(
-          coordinator.exportButtonLabels.save, isEnabled: coordinator.hasDocument,
-          systemImage: "square.and.arrow.down",
-          action: {
-            switch TranscribeFileExport.save(coordinator.exportText, suggestedName: coordinator.file?.name) {
-            case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
-            case .failed(let error): coordinator.noteSaveFailed(error)
-            case nil: break
-            }
-          })
+        let savePlainText = {
+          switch TranscribeFileExport.save(coordinator.exportText, suggestedName: coordinator.file?.name) {
+          case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
+          case .failed(let error): coordinator.noteSaveFailed(error)
+          case nil: break
+          }
+        }
+        let subtitleCapKey = coordinator.subtitleCapabilitiesCacheKey
+        let subtitleCaps =
+          cachedSubtitleCaps?.key == subtitleCapKey
+          ? cachedSubtitleCaps!.capabilities : .unavailable
+        let showOriginalSubtitleHint =
+          cachedSubtitleCaps?.key == subtitleCapKey
+          && (cachedSubtitleCaps?.originalFallbackAvailable ?? false)
+        Menu {
+          Button(
+            String(
+              localized: "Plain text (.txt)…",
+              comment: "Transcribe a File, Save menu: saves the transcript as a plain text file."
+            ),
+            action: savePlainText)
+          Divider()
+          Button(
+            String(
+              localized: "SRT (.srt)…",
+              comment: "Transcribe a File, Save menu: exports timed subtitles in SRT format."
+            )
+          ) {
+            TranscribeFileExport.saveSubtitles(
+              coordinator: coordinator, format: .srt, capabilities: subtitleCaps)
+          }
+          .disabled(!subtitleCaps.canExport)
+          Button(
+            String(
+              localized: "WebVTT (.vtt)…",
+              comment: "Transcribe a File, Save menu: exports timed subtitles in WebVTT format."
+            )
+          ) {
+            TranscribeFileExport.saveSubtitles(
+              coordinator: coordinator, format: .vtt, capabilities: subtitleCaps)
+          }
+          .disabled(!subtitleCaps.canExport)
+          if showOriginalSubtitleHint {
+            Divider()
+            Button(SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage) {}
+              .disabled(true)
+          }
+        } label: {
+          EnviousButtonLabel(
+            verbatim: coordinator.exportButtonLabels.save,
+            size: .medium,
+            systemImage: "square.and.arrow.down",
+            trailingSystemImage: "chevron.down"
+          )
+          .modifier(
+            EnviousButtonFace(
+              emphasis: .quiet, shape: .roundedRect, size: .medium,
+              paintsEnabled: coordinator.hasDocument)
+          )
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .disabled(!coordinator.hasDocument)
         // #2772 finding 10a: the prototype has FOUR buttons and this one was missing
         // entirely. Anchored to its own frame so the macOS picker points at the button the
         // user pressed rather than at the window corner.
@@ -1961,6 +2030,34 @@ struct TranscribeFileView: View {
       }
       .padding(.horizontal, SettingsLayout.rowPaddingH)
       .padding(.vertical, SettingsLayout.rowPaddingV)
+      .task(id: coordinator.subtitleCapabilitiesCacheKey) {
+        let key = coordinator.subtitleCapabilitiesCacheKey
+        guard cachedSubtitleCaps?.key != key else { return }
+        guard let inputs = coordinator.makeSubtitleCapabilityInputs() else {
+          cachedSubtitleCaps = SubtitleCapCache(
+            key: key, capabilities: .unavailable, originalFallbackAvailable: false)
+          return
+        }
+        let result = await HistoryDelivery.computeOffMain { () -> (SubtitleCapabilities, Bool) in
+          guard !Task.isCancelled else { return (.unavailable, false) }
+          let caps = SubtitleExporter.documentCapabilities(
+            rawText: inputs.rawText, cleanedText: inputs.cleanedText, turns: inputs.turns,
+            speakerNames: inputs.speakerNames, language: inputs.language, sidecar: inputs.sidecar,
+            mode: inputs.mode)
+          guard !Task.isCancelled else { return (.unavailable, false) }
+          let originalFallback =
+            !caps.canExport && inputs.mode == .cleaned
+            && SubtitleExporter.documentCapabilities(
+              rawText: inputs.rawText, cleanedText: nil, turns: inputs.turns,
+              speakerNames: inputs.speakerNames, language: inputs.language,
+              sidecar: inputs.sidecar, mode: .original
+            ).canExport
+          return (caps, originalFallback)
+        }
+        guard !Task.isCancelled else { return }
+        cachedSubtitleCaps = SubtitleCapCache(
+          key: key, capabilities: result.0, originalFallbackAvailable: result.1)
+      }
     }
     // Sits directly under the buttons that produce it, and stays there, because
     // New transcription is one click away and it clears the document.

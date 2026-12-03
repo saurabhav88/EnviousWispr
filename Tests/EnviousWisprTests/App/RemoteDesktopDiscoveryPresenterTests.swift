@@ -422,7 +422,7 @@ struct RemoteDesktopDiscoveryPresenterTests {
       showOverlay: { shownIntents.append($0) },
       cancelPendingWarning: {},
       schedulePolishFailedWarning: { _ in },
-      appendCompletedTranscript: { _ in },
+      refreshCompletedTranscript: { _, _ in },
       reportDictationCompleted: { _ in },
       reportPipelineFailed: { _ in },
       scheduleHistorySaveFailedWarning: { _ in },

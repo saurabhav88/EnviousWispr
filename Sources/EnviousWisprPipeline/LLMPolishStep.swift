@@ -714,6 +714,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   private var afmPrewarmPrepared: (any Sendable)?
   private(set) var afmPrewarmTask: Task<Void, Never>?
   private var afmPrewarmGeneration = 0
+  package var onAFMPrewarmResolvedForTesting: (@MainActor (String) -> Void)?
 
   /// Start preparing the Apple session for `takeID` (called at key-up, B3). Replaces
   /// any earlier slot. Does nothing unless Apple Intelligence is the provider. Never
@@ -722,13 +723,17 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// locked language code, or nil for automatic (English, no language clause).
   package func beginAFMPrewarm(takeID: String, expectedDetectedLanguage: String?) {
     clearAFMPrewarm()
-    guard llmProvider == .appleIntelligence else { return }
+    guard llmProvider == .appleIntelligence else {
+      onAFMPrewarmResolvedForTesting?(takeID)
+      return
+    }
     afmPrewarmGeneration += 1
     let generation = afmPrewarmGeneration
     afmPrewarmTakeID = takeID
     let prepare = prepareAFMSession
     afmPrewarmTask = Task { [weak self] in
       let prepared = try? await prepare(expectedDetectedLanguage)
+      defer { self?.onAFMPrewarmResolvedForTesting?(takeID) }
       guard let self, !Task.isCancelled, self.afmPrewarmGeneration == generation,
         self.afmPrewarmTakeID == takeID
       else { return }
@@ -779,6 +784,22 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     return (result, nil)
   }
 
+  package var polishClaimedAFMSessionForTesting:
+    (@Sendable (String, (any Sendable)?) async throws -> (
+      LLMResult, AppleIntelligenceConnector.AFMPrewarmOutcome
+    ))?
+
+  package var appleDeadlineExecutor:
+    @MainActor (
+      Double,
+      @escaping @Sendable () async -> Result<
+        (LLMResult, AppleIntelligenceConnector.AFMPrewarmOutcome?), any Error
+      >
+    ) async -> Result<(LLMResult, AppleIntelligenceConnector.AFMPrewarmOutcome?), any Error>? = {
+      seconds, operation in
+      await withDeadline(seconds: seconds, operation: operation)
+    }
+
   /// #5026: Apple's call returns at the deadline whether or not it honors cancellation, then
   /// throws `TimeoutError` (the runner's silent skip). An abandoned call runs to its own end and
   /// its result is dropped here. Cancelling this step still cancels the call.
@@ -792,17 +813,23 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         "Apple polish deadline overridden for testing: \(seconds)s", level: .info, category: "LLM")
     }
     try Task.checkCancellation()
+    let testOverride = polishClaimedAFMSessionForTesting
     // The Apple connector never calls `onToken`, so none is passed to the abandonable call.
     let call = Task { @MainActor in
       try Task.checkCancellation()
+      if let testOverride {
+        let out = try await testOverride(text, claimed)
+        return (out.0, Optional(out.1))
+      }
       return try await Self.polishApple(
         polisher, text: text, instructions: instructions, config: config, onToken: nil,
         claimed: claimed)
     }
     // Every exit stops the call: the deadline, a cancel, and a cancel that lands between them.
     defer { call.cancel() }
+    let runWithinDeadline = appleDeadlineExecutor
     let outcome = await withTaskCancellationHandler {
-      await withDeadline(seconds: seconds) { await call.result }
+      await runWithinDeadline(seconds) { await call.result }
     } onCancel: {
       call.cancel()
     }

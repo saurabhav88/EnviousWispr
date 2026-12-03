@@ -29,6 +29,14 @@ struct HistoryMenuItem: Identifiable {
   }
 }
 
+@MainActor @Observable
+private final class HistoryMenuContent {
+  var items: [HistoryMenuItem]
+  init(items: [HistoryMenuItem]) {
+    self.items = items
+  }
+}
+
 /// Opens one History menu at a time. Built once by `WisprBootstrapper` and handed to History
 /// through the environment; the menu window reaches the screen only through the app's
 /// `PanelPresenting` seam, so no test can put a real window on the desktop.
@@ -36,6 +44,7 @@ struct HistoryMenuItem: Identifiable {
 final class HistoryMenuPresenter {
   @ObservationIgnored private let panels: any PanelPresenting
   @ObservationIgnored private var panel: HistoryMenuPanel?
+  @ObservationIgnored private var content: HistoryMenuContent?
   @ObservationIgnored private weak var openedFrom: NSView?
   /// Keeps the page still while the menu is open, like a native menu (founder #4611). Nil in
   /// previews and tests: the page under the menu still scrolls.
@@ -44,6 +53,23 @@ final class HistoryMenuPresenter {
   init(panels: any PanelPresenting, scrollHold: (any ScrollHolding)? = nil) {
     self.panels = panels
     self.scrollHold = scrollHold
+  }
+
+  /// Whether the menu is currently open from `anchor`.
+  func isOpen(from anchor: NSView) -> Bool {
+    panel != nil && openedFrom === anchor
+  }
+
+  /// The live items currently held by the open menu, if any (used by tests to inspect updates).
+  var openMenuItems: [HistoryMenuItem] {
+    content?.items ?? []
+  }
+
+  /// Replaces the currently open menu's items in place (without closing/reopening) when async
+  /// subtitle recovery settles while the menu is open (#5044).
+  func update(items: [HistoryMenuItem], from anchor: NSView) {
+    guard panel != nil, openedFrom === anchor, let content else { return }
+    content.items = items
   }
 
   /// Opens `items` under `anchor`, or hides the menu when it is already open from there. The
@@ -55,8 +81,9 @@ final class HistoryMenuPresenter {
     }
     dismiss()
     guard let window = anchor.window else { return }
+    let menuContent = HistoryMenuContent(items: items)
     let host = NSHostingView(
-      rootView: HistoryMenuView(items: items, dismiss: { [weak self] in self?.dismiss() }))
+      rootView: HistoryMenuView(content: menuContent, dismiss: { [weak self] in self?.dismiss() }))
     host.sizingOptions = [.intrinsicContentSize]
     let size = host.fittingSize
     let button = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
@@ -79,6 +106,7 @@ final class HistoryMenuPresenter {
     panel.contentView = host
     panels.makeKeyAndOrderFront(panel)
     self.panel = panel
+    self.content = menuContent
     openedFrom = anchor
     // Only the menu's own window may scroll; the page under it stays where it is.
     scrollHold?.holdScrolling { [weak panel] event in
@@ -102,6 +130,7 @@ final class HistoryMenuPresenter {
     guard let panel else { return }
     scrollHold?.releaseScrolling()
     self.panel = nil
+    self.content = nil
     openedFrom = nil
     panel.onResign = nil
     panel.orderOut(nil)
@@ -129,19 +158,27 @@ private final class HistoryMenuPanel: NSPanel {
 }
 
 private struct HistoryMenuView: View {
-  let items: [HistoryMenuItem]
+  let content: HistoryMenuContent
   let dismiss: () -> Void
 
-  /// The open submenu, if any, and the highlighted row in what is shown.
-  @State private var submenu: [HistoryMenuItem]?
+  /// The open submenu ID, if any, and the highlighted row in what is shown.
+  @State private var openSubmenuID: String?
   @State private var highlighted: String?
   @FocusState private var focused: Bool
 
-  private var shown: [HistoryMenuItem] { submenu ?? items }
+  private var shown: [HistoryMenuItem] {
+    if let openSubmenuID,
+      let parent = content.items.first(where: { $0.id == openSubmenuID }),
+      case .submenu(let children) = parent.kind
+    {
+      return children
+    }
+    return content.items
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if submenu != nil {
+      if openSubmenuID != nil {
         row(
           HistoryMenuItem(
             id: "back",
@@ -149,7 +186,7 @@ private struct HistoryMenuView: View {
               localized: "Back", comment: "History More menu: leaves the Polish again list."),
             systemImage: "chevron.left",
             kind: .action {
-              submenu = nil
+              openSubmenuID = nil
               highlighted = nil
             }))
         Divider().padding(.vertical, DesignSpacing.xs).padding(.horizontal, DesignSpacing.sm)
@@ -193,8 +230,8 @@ private struct HistoryMenuView: View {
       return .handled
     }
     .onKeyPress(.leftArrow) {
-      guard submenu != nil else { return .ignored }
-      submenu = nil
+      guard openSubmenuID != nil else { return .ignored }
+      openSubmenuID = nil
       highlighted = nil
       return .handled
     }
@@ -250,7 +287,7 @@ private struct HistoryMenuView: View {
         action()
       }
     case .submenu(let children):
-      submenu = children
+      openSubmenuID = item.id
       highlighted = children.first(where: \.isSelectable)?.id
     case .divider:
       break

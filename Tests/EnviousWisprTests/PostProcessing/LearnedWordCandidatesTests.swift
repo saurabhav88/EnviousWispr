@@ -36,6 +36,31 @@ struct LearnedWordCandidatesTests {
         .contains { String(text[$0.range]) == "home" && $0.word == "Tuist" })
   }
 
+  @Test("#5075: a spelling that is, or holds, one of the user's words would never be asked about")
+  func checkerWouldAskFollowsTheSettledRule() {
+    let library = [CustomWord(canonical: "GitHub"), CustomWord(canonical: "GitHub Actions")]
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: "get up", for: "GitHub", in: library))
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub axons", for: "GitHub Actions", in: library)
+        == false)
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub", for: "GitHub Actions", in: library) == false)
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: " ", for: "GitHub", in: library) == false)
+    // A shorter learned spelling inside the phrase is asked, but the phrase itself is not.
+    let withAxons = [
+      library[0], CustomWord(canonical: "GitHub Actions", aliases: ["axons"], learnedAliases: ["axons"]),
+    ]
+    #expect(
+      LearnedWordCandidates.checkerWouldAsk(about: "GitHub axons", for: "GitHub Actions", in: withAxons)
+        == false)
+    // The per-dictation question limit is not the settled rule: many words sharing a spelling
+    // must not make it look settled.
+    let crowded = (1...16).map {
+      CustomWord(canonical: "A\($0)", aliases: ["marmot"], learnedAliases: ["marmot"])
+    }
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: "marmot", for: "Zword", in: crowded))
+  }
+
   @Test("text already spelled as one of the user's words is never asked about")
   func settledSpellingsAreNotAsked() {
     // Founder live test 2026-09-25: a correct dictionary word was swapped for a learned
@@ -191,6 +216,23 @@ struct LearnedWordCandidatesTests {
     #expect(twist.contextRewritten == "The plot Tuist surprised me.")
     #expect(twist.sentence == text)
     #expect(twist.rewritten == "We use cotton daily. The plot Tuist surprised me.")
+  }
+
+  @Test("a pasted accented word keeps the complete checker sentence", .bug("https://github.com/saurabhav88/EnviousWispr/issues/5124"))
+  func bridgedAccentedWordKeepsSentenceEnding() throws {
+    // JSONSerialization supplies a Foundation-backed word, as pasting into a text editor can.
+    let decoded = try JSONSerialization.jsonObject(with: Data(#"["Jesús"]"#.utf8))
+    let word = try #require((decoded as? [String])?.first)
+    let learned = [LearnedWord(canonical: word, observedMisspellings: ["Jesus"])]
+    for (text, expected) in [
+      ("Jesus was here. Later we spoke.", "Jesús was here."),
+      ("Jesus met Rene\u{301}. Later we spoke.", "Jesús met Rene\u{301}."),
+    ] {
+      let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+      try #require(questions.count == 1)
+      #expect(questions[0].contextRewritten.utf8.elementsEqual(expected.utf8))
+      #expect(questions[0].rewritten.utf8.elementsEqual((expected + " Later we spoke.").utf8))
+    }
   }
 
   @Test("a dotted term stays in the spot's sentence")

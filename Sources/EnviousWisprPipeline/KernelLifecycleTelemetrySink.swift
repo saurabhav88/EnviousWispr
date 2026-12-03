@@ -98,7 +98,9 @@ final class KernelLifecycleTelemetrySink {
       // reports withheld text as a delivered dictation.
       _ deliveryDisposition: String?,
       // #3546 §3.7 T1: the take's frozen model attribution, nil when unknown.
-      _ model: ASRModelAttribution?
+      _ model: ASRModelAttribution?,
+      // #5109: `configured` / `skip_polish` frozen on the minted take; nil when unknown.
+      _ polishIntent: String?
     ) -> Void
 
   typealias CaptureErrorSink =
@@ -254,7 +256,7 @@ final class KernelLifecycleTelemetrySink {
       inputSelectionMode, wholeBufferRMS, maxWindowRMS, peakAudioLevel, durationMs,
       captureNativeRateHz, captureNativeChannelCount, captureInputChannel, vadRawSampleCount,
       vadFilteredSampleCount, vadRetainedRatio, vadConditioningReason, deliveryDisposition,
-      model in
+      model, polishIntent in
       TelemetryService.shared.dictationTerminal(
         takeID: takeID, backend: backend, result: result, reason: reason, model: model,
         inputDeviceKind: inputDeviceKind, effectiveTransport: effectiveTransport,
@@ -268,7 +270,8 @@ final class KernelLifecycleTelemetrySink {
         vadRawSampleCount: vadRawSampleCount,
         vadFilteredSampleCount: vadFilteredSampleCount,
         vadRetainedRatio: vadRetainedRatio,
-        vadConditioningReason: vadConditioningReason)
+        vadConditioningReason: vadConditioningReason,
+        polishIntent: polishIntent)
     },
     captureError: @escaping CaptureErrorSink = { error, category, stage, extra in
       // #2021: promote the groupable capture fields to per-event TAGS. This sink
@@ -394,7 +397,8 @@ final class KernelLifecycleTelemetrySink {
       attribution?.captureInputChannel,
       conditioning?.rawSampleCount, conditioning?.filteredSampleCount,
       conditioning?.retainedRatio, conditioning?.conditioningReason,
-      snapshot.deliveryDisposition.rawValue, snapshot.modelAttribution)
+      snapshot.deliveryDisposition.rawValue, snapshot.modelAttribution,
+      snapshot.polishIntent?.rawValue)
   }
 
   /// Switch over the 12-case lifecycle vocabulary and emit each PR-1 §B.7.2
@@ -808,8 +812,9 @@ final class KernelLifecycleTelemetrySink {
       if let v = t.captureTail200Rms { payload["capture_tail_200_rms"] = v }
       if let v = t.captureTail200Peak { payload["capture_tail_200_peak"] = v }
       if let v = t.asrInputDurationMs { payload["asr_input_duration_ms"] = v }
-      if let v = t.asrLastTokenEndMs { payload["asr_last_token_end_ms"] = v }
-      if let v = t.asrLastTokenGapMs { payload["asr_last_token_gap_ms"] = v }
+      // Sentry uses alignment timing names for these integer measurements (#4500).
+      if let v = t.asrLastTokenEndMs { payload["asr_last_alignment_end_ms"] = v }
+      if let v = t.asrLastTokenGapMs { payload["asr_trailing_gap_ms"] = v }
       if let v = t.asrChunked { payload["asr_chunked"] = v }
     }
     // #1434 degraded-lead salvage (omit-on-nil; set only on a salvaged
@@ -1137,7 +1142,7 @@ final class KernelLifecycleTelemetrySink {
         isActivelyCapturing: audioCapture.isActivelyCapturing,
         captureSourceType: audioCapture.captureSourceType,
         inputDeviceUIDPreferred: preferredID.isEmpty ? nil : preferredID,
-        inputDeviceUIDSystemDefault: AudioDeviceEnumerator.defaultInputDeviceUID(),
+        inputDeviceUIDSystemDefault: audioCapture.cachedSystemDefaultInputDeviceUID,
         selectedTransport: resolvedRoute?.selected,
         effectiveTransport: resolvedRoute?.effective,
         routeReason: resolvedRoute?.routeReason,

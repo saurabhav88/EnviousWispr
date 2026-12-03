@@ -36,12 +36,13 @@ struct ShortcutSettingsTests {
     return .keyboard(keyCode: captured.keyCode, modifiers: captured.modifiers)
   }
 
-  @Test("each row saves into its own two fields, recording into the toggle pair")
+  @Test("each row saves into its own setting, recording into the toggle pair")
   func eachRoleWritesItsOwnPair() {
     let s = Self.settings()
-    // F1 to F5 with Control-Option: no default and no Mac shortcut uses them.
+    // F1 to F6 with Control-Option: no default and no Mac shortcut uses them.
     let codes: [ShortcutRole: UInt16] = [
-      .record: 122, .cancel: 120, .quickAdd: 99, .pasteLast: 118, .copyLast: 96,
+      .record: 122, .cancel: 120, .recordUnpolished: 97, .quickAdd: 99, .pasteLast: 118,
+      .copyLast: 96,
     ]
     for role in ShortcutRole.allCases {
       let code = codes[role]!
@@ -52,6 +53,7 @@ struct ShortcutSettingsTests {
     }
     #expect(s.toggleKeyCode == 122 && s.toggleModifiers == [.control, .option])
     #expect(s.cancelKeyCode == 120 && s.cancelModifiers == [.control, .option])
+    #expect(s.recordUnpolishedBinding == .keyboard(keyCode: 97, modifiers: [.control, .option]))
     #expect(s.quickAddKeyCode == 99 && s.quickAddModifiers == [.control, .option])
     #expect(s.pasteLastKeyCode == 118 && s.pasteLastModifiers == [.control, .option])
     #expect(s.copyLastKeyCode == 96 && s.copyLastModifiers == [.control, .option])
@@ -146,37 +148,79 @@ struct ShortcutSettingsTests {
     #expect(!s.claimGlobeKeyGuidancePresentation(for: ModifierKeyCodes.globe), "claimed once")
   }
 
-  @Test("the fields read back what the row shows")
+  @Test("the whole-binding reader returns what the row shows")
   func fieldsReadTheSavedPair() {
     let s = Self.settings()
     for role in ShortcutRole.allCases {
-      #expect(
-        ShortcutBinding.keyboard(
-          keyCode: s[keyPath: ShortcutSettings.keyCodeField(for: role)],
-          modifiers: s[keyPath: ShortcutSettings.modifiersField(for: role)])
-          == s.shortcutBindings[role], "\(role)")
+      #expect(ShortcutSettings.binding(for: role, in: s) == s.shortcutBindings[role], "\(role)")
     }
   }
 
-  @Test("the shared save asks first, then writes the key code and the modifiers, once each")
+  @Test("the shared save asks first, then writes the whole binding once")
   func commitOrder() {
     var events: [String] = []
     let candidate = ShortcutBinding.keyboard(keyCode: 2, modifiers: [.command, .shift])
     let refused = ShortcutSettings.commit(
       candidate,
-      validate: { events.append("validate \($0 == candidate)"); return .sameAs(.record) },
-      writeKeyCode: { _ in events.append("keyCode") },
-      writeModifiers: { _ in events.append("modifiers") })
+      validate: {
+        events.append("validate \($0 == candidate)")
+        return .sameAs(.record)
+      },
+      write: { _ in events.append("write") })
     #expect(refused == .sameAs(.record))
-    #expect(events == ["validate true"], "a refusal writes neither half")
+    #expect(events == ["validate true"], "a refusal writes nothing")
 
     events = []
     let allowed = ShortcutSettings.commit(
       candidate,
-      validate: { _ in events.append("validate"); return nil },
-      writeKeyCode: { events.append("keyCode \($0)") },
-      writeModifiers: { events.append("modifiers \($0 == [.command, .shift])") })
+      validate: { _ in
+        events.append("validate")
+        return nil
+      },
+      write: { events.append("write \($0 == candidate)") })
     #expect(allowed == nil)
-    #expect(events == ["validate", "keyCode 2", "modifiers true"])
+    #expect(events == ["validate", "write true"])
+  }
+
+  @Test("recordUnpolishedBinding persists atomically, handles ANSI A and corrupt data, and clears")
+  func unpolishedBindingPersistenceAndClear() {
+    let suiteName = "ew.tests.5109.unpolished.\(UUID().uuidString)"
+    let defaults = TestDefaults.suite(suiteName)!
+    let s = SettingsManager(defaults: defaults)
+    #expect(s.recordUnpolishedBinding == .unbound)
+
+    var changed: [SettingsManager.SettingKey] = []
+    s.onChange = { changed.append($0) }
+
+    // ANSI A (keyCode == 0) with Control-Shift (no Option, since primary Record defaults to bare Right Option).
+    let ansiAChord = ShortcutBinding.keyboard(keyCode: 0, modifiers: [.control, .shift])
+    #expect(ShortcutSettings.assign(ansiAChord, to: .recordUnpolished, in: s) == nil)
+    #expect(changed == [.recordUnpolishedBinding])
+    #expect(SettingsManager(defaults: defaults).recordUnpolishedBinding == ansiAChord)
+
+    // Required shortcut refuses Clear; optional shortcut clears and restores displaced lower role.
+    #expect(ShortcutSettings.assign(.unbound, to: .record, in: s) == .requiredShortcut)
+    #expect(s.toggleKeyCode == ShortcutRole.record.defaultKeyCode)
+
+    let rightCmd = ShortcutBinding.keyboard(keyCode: ModifierKeyCodes.rightCommand, modifiers: [])
+    #expect(ShortcutSettings.assign(rightCmd, to: .recordUnpolished, in: s) == nil)
+    #expect(!ShortcutMatcher.ownsItsBinding(.pasteLast, in: s.shortcutBindings))
+    #expect(ShortcutSettings.assign(.unbound, to: .recordUnpolished, in: s) == nil)
+    #expect(s.recordUnpolishedBinding == .unbound)
+    #expect(ShortcutMatcher.ownsItsBinding(.pasteLast, in: s.shortcutBindings))
+    #expect(SettingsManager(defaults: defaults).recordUnpolishedBinding == .unbound)
+
+    // Corrupt / modifiers-only / Bool-typed / 2^64-overflow defaults values load cleanly as .unbound.
+    for bad in [
+      ["modifiers": 123] as Any,
+      ["keyCode": true, "modifiers": 0] as Any,
+      ["keyCode": -1, "modifiers": 0] as Any,
+      ["keyCode": pow(2.0, 64.0), "modifiers": 0] as Any,
+      ["keyCode": 0, "modifiers": pow(2.0, 64.0)] as Any,
+      "not-a-dict" as Any,
+    ] {
+      defaults.set(bad, forKey: "recordUnpolishedBinding")
+      #expect(SettingsManager(defaults: defaults).recordUnpolishedBinding == .unbound)
+    }
   }
 }

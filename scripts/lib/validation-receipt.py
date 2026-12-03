@@ -26,7 +26,7 @@ Usage:
   validation-receipt.py capture    --root R           identity JSON on stdout
   validation-receipt.py publish    --root R --start JSON --field KEY=VALUE ...
   validation-receipt.py validate   FILE [--tree T] [--toolchain B]
-  validation-receipt.py adopt      --root R --start JSON --from FILE --tested-on HOST
+  validation-receipt.py adopt      --root R --start JSON --from FILE --tested-on HOST [--retry-evidence FILE]
   validation-receipt.py --self-test
 
 Exit codes: 0 ok; 3 ineligible (reason on stderr, no receipt); 1 error.
@@ -61,6 +61,11 @@ EXPECTED_BUNDLES = {"EnviousWisprTests", "EnviousWisprDesktopEffectsTests", "Env
 # is Dev (shared with the dev app); a machine without the dev signing identity
 # builds Debug. scripts/xcode-test.sh owns the choice.
 XCODE_CONFIGURATIONS = {"Dev", "Debug"}
+
+
+# #5106: optional. A run that passed only after the group supervisor's one isolated
+# retry names the retried cases (space-separated identifiers, 1 or 2); the count is derived.
+OPTIONAL = {"flaky_retried": int, "flaky_cases": list, "flaky_run_id": str, "tested_on": str}
 
 
 class Ineligible(Exception):
@@ -203,6 +208,18 @@ def validate(data, tree=None, build=None, root=None):
         raise ValueError("receipt xcode_configuration is not Dev or Debug")
     if data["executed_tests"] < 1 or not data["bundles"]:
         raise ValueError("receipt records no executed tests or bundles")
+    for key, kind in OPTIONAL.items():
+        if key in data and (not isinstance(data[key], kind) or isinstance(data[key], bool)):
+            raise ValueError(f"receipt {key} is not a {kind.__name__}")
+    if len({key in data for key in ("flaky_retried", "flaky_cases", "flaky_run_id")}) != 1:
+        raise ValueError("receipt names some of flaky_retried, flaky_cases and flaky_run_id but not all")
+    if "flaky_run_id" in data and not data["flaky_run_id"].strip():
+        raise ValueError("receipt flaky_run_id is empty")
+    if "flaky_cases" in data:
+        cases = data["flaky_cases"]
+        if (not 1 <= len(cases) <= 2 or data["flaky_retried"] != len(cases) or len(set(cases)) != len(cases)
+                or any(not isinstance(c, str) or not c or any(ch.isspace() for ch in c) for c in cases)):
+            raise ValueError("receipt flaky_cases must name 1 or 2 distinct cases, matching flaky_retried")
     if tree is not None and data["tree"] != tree:
         raise ValueError("receipt tree does not match")
     if build is not None and data["toolchain"] != build:
@@ -228,9 +245,11 @@ def publish(root, start, fields):
             raise RuntimeError(f"field {item!r} is not KEY=VALUE")
         if key == "executed_tests":
             value = int(value)
-        elif key == "bundles":
+        elif key in ("bundles", "flaky_cases"):
             value = value.split()
         data[key] = value
+    if "flaky_cases" in data:
+        data["flaky_retried"] = len(data["flaky_cases"])
     validate(data, root=root)
     final = receipt_path(root)
     final.parent.mkdir(parents=True, exist_ok=True)
@@ -247,7 +266,26 @@ def publish(root, start, fields):
     return final
 
 
-def adopt(root, start, remote_file, host):
+def retry_evidence_problem(data, evidence):
+    """#5106: None when the fetched lane's retry.json backs the receipt's flaky label, else why not."""
+    try:
+        record = json.loads(Path(evidence).read_text()) if evidence else None
+    except (OSError, ValueError) as error:
+        return f"its retry record cannot be read ({error})"
+    if not isinstance(record, dict):
+        return "no retry record came back with it"
+    named = sorted(f"{c.get('bundle')}/{c.get('node_identifier')}" for c in record.get("cases") or []
+                   if isinstance(c, dict))
+    if record.get("accepted") is not True or record.get("completion_proven") is not True:
+        return "its retry record does not accept the retry"
+    if record.get("run_id") != data["flaky_run_id"]:
+        return "its retry record is from another run"
+    if named != sorted(data["flaky_cases"]):
+        return "its retry record names other cases"
+    return None
+
+
+def adopt(root, start, remote_file, host, evidence=None):
     """#4507: publish a backup Mac's receipt as this checkout's proof.
 
     The backup Mac ran the full lane on the tree this checkout captured at its
@@ -259,6 +297,11 @@ def adopt(root, start, remote_file, host):
                                                  "executed_tests", "debug_verdict", "eval_verdict")]
     fields += ["bundles=" + " ".join(data["bundles"]), f"result_bundle={host}:{data['result_bundle']}",
                f"tested_on={host}"]
+    if "flaky_cases" in data:  # #5106: a retried pass stays labelled, and only with its own record
+        problem = retry_evidence_problem(data, evidence)
+        if problem:
+            raise ValueError(f"the backup Mac's receipt is labelled flaky, but {problem}")
+        fields += ["flaky_cases=" + " ".join(data["flaky_cases"]), f"flaky_run_id={data['flaky_run_id']}"]
     return publish(root, start, fields)
 
 
@@ -273,7 +316,8 @@ def main(argv):
     i = 0
     while i < len(rest):
         a = rest[i]
-        if a in ("--root", "--start", "--tree", "--toolchain", "--from", "--tested-on") and i + 1 < len(rest):
+        if a in ("--root", "--start", "--tree", "--toolchain", "--from", "--tested-on",
+                 "--retry-evidence") and i + 1 < len(rest):
             opts[a[2:]] = rest[i + 1]; i += 2
         elif a == "--field" and i + 1 < len(rest):
             fields.append(rest[i + 1]); i += 2
@@ -289,7 +333,8 @@ def main(argv):
         elif cmd == "publish":
             print(publish(opts["root"], json.loads(opts["start"]), fields))
         elif cmd == "adopt":
-            print(adopt(opts["root"], json.loads(opts["start"]), opts["from"], opts["tested-on"]))
+            print(adopt(opts["root"], json.loads(opts["start"]), opts["from"], opts["tested-on"],
+                        opts.get("retry-evidence")))
         elif cmd == "validate":
             data = json.loads(Path(positional[0]).read_text())
             validate(data, tree=opts.get("tree"), build=opts.get("toolchain"), root=opts.get("root"))
@@ -370,6 +415,28 @@ def self_test():
         case("adopt publishes a backup Mac's receipt for the same tree",
              adopted["tree"] == start["tree"] and adopted["tested_on"] == "m6"
              and adopted["executed_tests"] == 5)
+        invalidate(root)
+        # #5106: a retried pass names its cases, and adoption keeps the label.
+        remote.write_text(json.dumps(dict(data, flaky_cases=["B/S/a()"], flaky_retried=1, flaky_run_id="r1")))
+        evidence = tmp / "retry.json"
+        record = {"accepted": True, "completion_proven": True, "run_id": "r1",
+                  "cases": [{"bundle": "B", "node_identifier": "S/a()"}]}
+        for name, ev in (("no retry record", None),
+                         ("a refused retry record", dict(record, accepted=False)),
+                         ("another run's record", dict(record, run_id="r0")),
+                         ("a record for another case", dict(record, cases=[{"bundle": "B", "node_identifier": "S/b()"}]))):
+            if ev is not None:
+                evidence.write_text(json.dumps(ev))
+            try:
+                adopt(root, start, remote, "m6", str(evidence) if ev is not None else None)
+                case(f"adopt refuses a flaky receipt with {name}", False)
+            except ValueError:
+                case(f"adopt refuses a flaky receipt with {name}", not receipt_path(root).exists())
+        evidence.write_text(json.dumps(record))
+        adopted = json.loads(adopt(root, start, remote, "m6", str(evidence)).read_text())
+        case("adopt keeps a retried pass's flaky cases with its own record",
+             adopted.get("flaky_cases") == ["B/S/a()"] and adopted.get("flaky_retried") == 1
+             and adopted.get("flaky_run_id") == "r1")
         invalidate(root)
         other = dict(data, tree="0" * 40)
         remote.write_text(json.dumps(other))
@@ -497,6 +564,26 @@ def self_test():
             validate(debug_built); case("validate accepts a Debug-configuration receipt (no dev identity)", True)
         except ValueError as e:
             case("validate accepts a Debug-configuration receipt (no dev identity)", False, str(e))
+        invalidate(root)
+        flaky = json.loads(publish(root, s4, fields + ["flaky_cases=S/a() S/b(value:)", "flaky_run_id=r1"]).read_text())
+        invalidate(root)
+        case("publish records flaky cases and derives their count",
+             flaky.get("flaky_cases") == ["S/a()", "S/b(value:)"] and flaky.get("flaky_retried") == 2)
+        try:
+            validate(flaky); case("validate accepts a retried pass", True)
+        except ValueError as e:
+            case("validate accepts a retried pass", False, str(e))
+        rejects("validate rejects flaky_cases without flaky_retried", lambda d: d.update(flaky_cases=["S/a()"], flaky_run_id="r1"))
+        rejects("validate rejects a flaky count that disagrees",
+                lambda d: d.update(flaky_cases=["S/a()"], flaky_retried=2, flaky_run_id="r1"))
+        rejects("validate rejects three flaky cases",
+                lambda d: d.update(flaky_cases=["S/a()", "S/b()", "S/c()"], flaky_retried=3, flaky_run_id="r1"))
+        rejects("validate rejects a repeated flaky case",
+                lambda d: d.update(flaky_cases=["S/a()", "S/a()"], flaky_retried=2, flaky_run_id="r1"))
+        rejects("validate rejects a flaky case with a space",
+                lambda d: d.update(flaky_cases=["S/a b()"], flaky_retried=1, flaky_run_id="r1"))
+        rejects("validate rejects a non-list flaky_cases", lambda d: d.update(flaky_cases="S/a()", flaky_retried=1, flaky_run_id="r1"))
+        rejects("validate rejects flaky cases without a run id", lambda d: d.update(flaky_cases=["S/a()"], flaky_retried=1))
         rejects("validate rejects an empty toolchain", lambda d: d.update(toolchain="  "))
         rejects("validate rejects an empty result bundle path", lambda d: d.update(result_bundle=""))
         try:
