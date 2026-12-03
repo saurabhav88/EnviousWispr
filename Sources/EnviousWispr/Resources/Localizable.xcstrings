@@ -67805,6 +67805,29 @@
         }
       }
     },
+    "You already have a snippet for each of these triggers, so nothing was changed." : {
+      "comment" : "Snippets, import result: every imported trigger already has a snippet in the list (its text may differ).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast für jeden dieser Auslöser bereits einen Textbaustein. Es wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya tienes un fragmento de texto para cada uno de estos activadores, así que no se ha cambiado nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez déjà un extrait pour chacun de ces déclencheurs. Aucune modification n’a été effectuée."
+          }
+        }
+      }
+    },
     "You already have this, as another spelling of %@." : {
       "comment" : "Your Words, import review: a row's note. %@ is the existing word.",
       "localizations" : {

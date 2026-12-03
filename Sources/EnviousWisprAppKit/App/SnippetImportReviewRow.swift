@@ -145,6 +145,11 @@ enum SnippetImportResultCopy {
       return String(
         localized: "You skipped everything, so nothing was changed.",
         comment: "Snippets, import result: the user skipped every row.")
+    case .alreadyHaveAll:
+      return String(
+        localized: "You already have a snippet for each of these triggers, so nothing was changed.",
+        comment:
+          "Snippets, import result: every imported trigger already has a snippet in the list (its text may differ).")
     case .failed(let message):
       return message
     }
