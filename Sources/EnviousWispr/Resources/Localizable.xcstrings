@@ -25016,25 +25016,25 @@
         }
       }
     },
-    "File format" : {
-      "comment" : "Your Words export: the label beside the file format choice in the save dialog.",
+    "File format:" : {
+      "comment" : "Your Words export: the label beside the file format choice in the save dialog, like the dialog's own \"Where:\" label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dateiformat"
+            "value" : "Dateiformat:"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Format de fichier"
+            "value" : "Format de fichier :"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Formato de archivo"
+            "value" : "Formato de archivo:"
           }
         }
       }
