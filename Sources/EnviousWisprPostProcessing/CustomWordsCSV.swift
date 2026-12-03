@@ -231,7 +231,10 @@ package struct CSVWordsImportFileParser: ImportFileParser {
   /// Excel's `sep=,` / `sep=;` first line declares the separator. It is used, and blanked (its
   /// line break kept, so later line numbers stay true) so it is never read as a word.
   private static func removingSeparatorDeclaration(_ text: String) -> (String, Unicode.Scalar?) {
-    let firstLineEnd = text.firstIndex(where: \.isNewline) ?? text.endIndex
+    // The CSV reader's line breaks only: LF, CR, and CRLF (one Swift Character). Not
+    // `isNewline`, which also matches U+2028 and friends that the reader keeps as text.
+    let firstLineEnd =
+      text.firstIndex(where: { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }) ?? text.endIndex
     let firstLine = text[..<firstLineEnd].trimmingCharacters(in: .whitespaces)
       .replacingOccurrences(of: "\u{FEFF}", with: "")
     guard firstLine.lowercased().hasPrefix("sep="), firstLine.unicodeScalars.count == 5,

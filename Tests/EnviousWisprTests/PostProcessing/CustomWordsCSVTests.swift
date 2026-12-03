@@ -77,6 +77,10 @@ struct CustomWordsCSVTests {
     #expect(
       try parse("sep=;\r\nword;notes\r\nAcme, Labs;Company\r\n").map(\.canonical) == ["Acme, Labs"],
       "sep=; CRLF")
+    // U+2028 is text to the CSV reader, so it does not end the sep= line: no declaration.
+    #expect(
+      try parse("sep=,\u{2028}\r\nClaude\r\n").map(\.canonical) == ["sep=", "Claude"],
+      "U+2028 is not a line break")
     // superwhisper: `word` is what was heard; a blank replacement is a plain word.
     let superwhisper = try parse("word,replacement\nすーぱーうぃすぱー,Superwhisper\n山田太郎,\n")
     #expect(superwhisper.map(\.canonical) == ["Superwhisper", "山田太郎"])
