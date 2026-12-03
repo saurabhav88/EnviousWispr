@@ -144,19 +144,19 @@ struct ImportFileParserTests {
 
   // MARK: - Unsupported and unreadable
 
-  @Test("a spreadsheet is never quietly read as a word list")
-  func csvIsRefusedRatherThanMangledByThePlainTextParser() async throws {
+  @Test("a spreadsheet reaches the spreadsheet reader, and a comma-filled .txt stays a word list")
+  func csvGoesToTheSpreadsheetReaderNotThePlainTextParser() async throws {
     // The bug this freezes: CSV conforms to public.plain-text, so a
-    // conformance-based match handed spreadsheets to the plain-text parser.
-    // That parser splits on commas, so this single row would have imported
-    // three "words" — the header included — silently corrupting the user's
-    // dictionary. Refusing the file is the only honest outcome until a real
-    // CSV parser is registered.
-    let url = try write("canonical,alias,category\nGitHub,git hub,brand", as: "words.csv")
+    // conformance-based match handed spreadsheets to the plain-text parser,
+    // which imported one row as three "words", header included. The CSV
+    // reader (#1698) is reached by the exact extension only.
+    let csv = try write("word,aliases,category\nGitHub,git hub,brand", as: "words.csv")
+    let batch = try await FileImportSource(url: csv).loadCandidates()
+    #expect(batch.sourceID == "csv-words")
+    #expect(batch.candidates.map(\.canonical) == ["GitHub"])
 
-    await #expect(throws: ImportFileError.unsupportedType(".csv")) {
-      _ = try await FileImportSource(url: url).loadCandidates()
-    }
+    let text = try write("GitHub,git hub,brand", as: "words.txt")
+    #expect(try await FileImportSource(url: text).loadCandidates().sourceID == "plain-text")
   }
 
   @Test("a tab-separated file is refused for the same reason")
@@ -237,7 +237,7 @@ struct ImportFileParserTests {
     let types = ImportFileRegistry.v1.acceptedContentTypes
     #expect(types.contains(.json))
     #expect(types.contains(.plainText))
-    #expect(!types.contains(.commaSeparatedText))
+    #expect(types.contains(.commaSeparatedText))
   }
 
   @Test("registering a format is all it takes to make it readable")
@@ -247,7 +247,7 @@ struct ImportFileParserTests {
 
     #expect(ImportFileRegistry.v1.parser(for: json)?.identifier == "exported-words")
     #expect(ImportFileRegistry.v1.parser(for: text)?.identifier == "plain-text")
-    #expect(ImportFileRegistry.v1.parser(for: try write("a", as: "a.csv")) == nil)
+    #expect(ImportFileRegistry.v1.parser(for: try write("a", as: "a.csv"))?.identifier == "csv-words")
   }
 
   // MARK: - Text encodings
@@ -629,9 +629,9 @@ struct ImportFileParserTests {
     // Case and path shape are irrelevant to the decision.
     #expect(
       registry.parser(for: URL(fileURLWithPath: "/tmp/A.JSON"))?.identifier == "exported-words")
-    // Spreadsheets stay refused: the CSV split bug was the reason dispatch is
-    // exact-match in the first place, and that must survive the mechanism change.
-    #expect(registry.parser(for: URL(fileURLWithPath: "/tmp/a.csv")) == nil)
+    // Spreadsheets reach their own reader by the exact extension (#1698); tab-separated files
+    // stay refused, since no parser claims them.
+    #expect(registry.parser(for: URL(fileURLWithPath: "/tmp/a.csv"))?.identifier == "csv-words")
     #expect(registry.parser(for: URL(fileURLWithPath: "/tmp/a.tsv")) == nil)
     #expect(registry.parser(for: URL(fileURLWithPath: "/tmp/noextension")) == nil)
   }

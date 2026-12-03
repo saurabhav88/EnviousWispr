@@ -4,6 +4,14 @@ public enum WordCategory: String, Codable, CaseIterable, Sendable {
   case general, person, brand, acronym, domain
 }
 
+/// The two named values of `CustomWord.minSimilarityOverride` (#634): what the word editor's
+/// Loose and Strict choices store (nil is Standard). One owner, because the editor and the CSV
+/// file (#1698), which writes them as the words `loose` and `strict`, must agree to the bit.
+public enum CustomWordStrictness {
+  public static let loose = 0.72
+  public static let strict = 0.92
+}
+
 /// Origin of a `CustomWord`. Runtime-only — NOT persisted to disk.
 ///
 /// Phase 0 (#640) introduces this enum so the corrector vs polish lane split

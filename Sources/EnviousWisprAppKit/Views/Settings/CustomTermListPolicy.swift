@@ -125,9 +125,9 @@ enum MatchStrictness: String, CaseIterable {
 
   var override: Double? {
     switch self {
-    case .loose: return 0.72
+    case .loose: return CustomWordStrictness.loose
     case .standard: return nil
-    case .strict: return 0.92
+    case .strict: return CustomWordStrictness.strict
     }
   }
 

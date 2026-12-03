@@ -475,6 +475,7 @@ Founder, 2026-11-16: every drop-down opens a menu that looks like the History Mo
 - **The open menu looks like the Mac's own menu.** One row per choice: an optional SF Symbol, then the name in regular weight and the reading colour. Hairline dividers separate groups. A delete-type action is red (`Button(role: .destructive)`) and comes last. A choice list marks the current choice with a check only, never a tinted row or an accent name.
 - **A short choice list uses `SettingsMenuPicker`.** Its button is the outlined rounded-rectangle face at medium size (the Import button) with the current choice and an up-down chevron. It opens the real Mac menu. Never use a bare `Picker` in menu style: it draws the system capsule.
 - **An action menu is a SwiftUI `Menu`** with `Label` rows, `Divider()` groups and a destructive role for delete, as in `HistoryDictationCard`'s More menu.
+- **Inside a macOS save or open panel, use the Mac's own pop-up** (`NSPopUpButton`) with a secondary-grey label ending in a colon, as TextEdit does (founder 2026-12-03, #1698). The panel is a system window: our purple face clashed with its grey fields and blue button, and a SwiftUI menu inside the panel's modal loop did not take a choice. `CustomWordsExportPanel`'s File format row is the example.
 - **A choice that needs a grey line or a badge under its name** (microphone, AI Polish provider and model, spoken punctuation language) keeps its line and uses `settingsDropdown` with `SettingsDropdownRow`, drawn to read like the Mac menu above (founder decision 2026-11-16).
 
 ## Approved parts

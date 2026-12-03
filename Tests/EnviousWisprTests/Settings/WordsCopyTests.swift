@@ -210,7 +210,7 @@ struct WordsCopyTests {
     #expect(CustomWordsImportFilePanel.promptText == "Import")
     #expect(
       CustomWordsImportFilePanel.messageText
-        == "Choose a file you exported from EnviousWispr, or a plain text list of words.")
+        == "Choose a file you exported from EnviousWispr, a spreadsheet saved as CSV, or a plain text list of words.")
     #expect(CustomWordsExportPanel.titleText == "Export your words")
     #expect(CustomWordsExportPanel.promptText == "Export")
     #expect(
