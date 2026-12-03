@@ -355,12 +355,15 @@ final class CustomWordsImportFlowModel {
   func confirm() {
     guard step == .review else { return }
     let additions = approvedRows.map(\.comparison.candidate)
-    guard !additions.isEmpty else {
+    // Nothing new at all: every row matched a word the list already has. That
+    // result names what is in the list, so it goes through the commit with an
+    // empty plan, whose stale check (no backup, no write) catches a list that
+    // changed while Review was open and rebuilds Review instead (#5201). An
+    // empty Review (e.g. after cancel) keeps the old result.
+    let nothingWasNew = !rows.isEmpty && !rows.contains(where: \.isAddable)
+    guard !additions.isEmpty || nothingWasNew else {
       beginWork(.committing)
-      // `.alreadyHaveAll` only when there were rows and none could be added;
-      // an empty Review (e.g. after cancel) keeps the old result (#5201).
-      let nothingWasNew = !rows.isEmpty && !rows.contains(where: \.isAddable)
-      showResult(nothingWasNew ? .alreadyHaveAll : .nothingApproved)
+      showResult(.nothingApproved)
       return
     }
 
@@ -397,7 +400,7 @@ final class CustomWordsImportFlowModel {
     // #2951: the report is the fact, the result screen is its presentation, so it goes
     // out first, and even when the sheet was closed meanwhile. Only this branch wrote
     // words; `.stale` comes back here through Review and reports when its own commit lands.
-    if case .committed(let receipt) = outcome {
+    if case .committed(let receipt) = outcome, !plan.isEmpty {
       dependencies.report(
         CustomWordsImportReport(
           sourceID: sourceID, found: found, imported: receipt.addedIDs.count))
@@ -405,6 +408,8 @@ final class CustomWordsImportFlowModel {
     // A sheet closed or restarted meanwhile shows nothing from this commit.
     guard isCurrent(generation) else { return }
     switch outcome {
+    case .committed where plan.isEmpty:
+      showResult(.alreadyHaveAll)
     case .committed(let receipt):
       droppedAliasCollisionCount = receipt.droppedAliasCollisions.count
       showResult(

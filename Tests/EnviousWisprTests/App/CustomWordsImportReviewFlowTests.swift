@@ -340,6 +340,10 @@ struct CustomWordsImportReviewFlowTests {
     compare.results = [
       [Self.comparison("GitHub", .exact(existing: CustomWord(canonical: "GitHub")))]
     ]
+    commit.outcomes = [
+      .committed(
+        CustomWordsImportCommitReceipt(addedIDs: [], replacedIDs: [], droppedAliasCollisions: []))
+    ]
     let model = Self.makeModel(compare: compare, commit: commit)
     await Self.runToReview(model, candidates: [Self.candidate("GitHub")])
 
@@ -347,9 +351,35 @@ struct CustomWordsImportReviewFlowTests {
 
     await model.awaitCommitForTesting()
 
-    #expect(commit.plans.isEmpty)
+    // An empty plan, sent only so the stale check runs; it writes nothing.
+    #expect(commit.plans.count == 1)
+    #expect(commit.plans.first?.isEmpty == true)
     // Nothing could be added, so the person skipped nothing (#5201).
     #expect(model.step == .result(.alreadyHaveAll))
+  }
+
+  @Test("when every word is already owned but the list changed, Review is rebuilt")
+  func everyWordAlreadyOwnedButListChangedRebuildsReview() async {
+    let compare = CompareSpy()
+    let commit = CommitSpy()
+    // Review matched GitHub; meanwhile it was removed (e.g. Undo of a learned
+    // word), so the empty plan fails the stale check and GitHub is new again.
+    compare.results = [
+      [Self.comparison("GitHub", .exact(existing: CustomWord(canonical: "GitHub")))],
+      [Self.comparison("GitHub", .new)],
+    ]
+    commit.outcomes = [.stale]
+    let model = Self.makeModel(compare: compare, commit: commit)
+    await Self.runToReview(model, candidates: [Self.candidate("GitHub")])
+
+    model.confirm()
+
+    await model.awaitCommitForTesting()
+    await Self.settle(model, waitingFor: "the rebuilt review screen") { $0.step == .review }
+
+    #expect(model.step == .review)
+    #expect(model.rows.first?.isAddable == true)
+    #expect(model.staleNotice != nil)
   }
 
   @Test("confirm with a new word set to Skip writes nothing and says it was skipped")
@@ -534,7 +564,11 @@ struct CustomWordsImportReviewFlowTests {
       [Self.comparison("Kubernetes", .new)],
       [Self.comparison("GitHub", .exact(existing: CustomWord(canonical: "GitHub")))],
     ]
-    commit.outcomes = [.failed(message: "disk full")]
+    commit.outcomes = [
+      .failed(message: "disk full"),
+      .committed(
+        CustomWordsImportCommitReceipt(addedIDs: [], replacedIDs: [], droppedAliasCollisions: [])),
+    ]
     let model = Self.makeModel(compare: compare, commit: commit, report: report)
 
     await Self.runToReview(model, candidates: [Self.candidate("Kubernetes")])
