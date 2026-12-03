@@ -166,7 +166,7 @@ struct CustomWordsImportSheet: View {
         // Routed through requestCancel() (#1700): a `.nothingFound`,
         // `.nothingCompatible` or `.failed` result still holds an uncommitted
         // draft, so Done confirms first in those cases;
-        // `.completed`/`.nothingApproved` proceed silently, same
+        // `.completed`/`.nothingApproved`/`.alreadyHaveAll` proceed silently, same
         // as before. The overlaid, zero-opacity button gives Escape the same
         // route: without it, this screen has no `.cancelAction` button at
         // all, so Escape would dismiss the system sheet directly and reach
@@ -287,7 +287,7 @@ struct CustomWordsImportSheet: View {
       return String(
         localized: "Nothing compatible",
         comment: "Your Words, import words: sheet title, no word could be imported.")
-    case .result(.nothingApproved):
+    case .result(.nothingApproved), .result(.alreadyHaveAll):
       return String(
         localized: "Nothing added",
         comment: "Your Words, import words: sheet title, the user added none.")
@@ -759,7 +759,7 @@ private struct ImportResultScreen: View {
   private var icon: String {
     switch result {
     case .completed: return "checkmark.circle.fill"
-    case .nothingFound, .nothingCompatible, .nothingApproved: return "info.circle"
+    case .nothingFound, .nothingCompatible, .nothingApproved, .alreadyHaveAll: return "info.circle"
     case .failed: return "exclamationmark.triangle"
     }
   }
@@ -767,7 +767,7 @@ private struct ImportResultScreen: View {
   private var tint: Color {
     switch result {
     case .completed: return .stSuccess
-    case .nothingFound, .nothingCompatible, .nothingApproved: return .stAccent
+    case .nothingFound, .nothingCompatible, .nothingApproved, .alreadyHaveAll: return .stAccent
     case .failed: return .stWarning
     }
   }

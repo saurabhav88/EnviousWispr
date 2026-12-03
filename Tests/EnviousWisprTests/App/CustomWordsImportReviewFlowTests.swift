@@ -333,8 +333,8 @@ struct CustomWordsImportReviewFlowTests {
     #expect(try! #require(commit.plans.first).enrichmentEligible == true)
   }
 
-  @Test("confirm with everything skipped writes nothing")
-  func confirmWithAllSkippedWritesNothing() async {
+  @Test("confirm when every word is already owned writes nothing and says so")
+  func confirmWithEveryWordAlreadyOwnedWritesNothing() async {
     let compare = CompareSpy()
     let commit = CommitSpy()
     compare.results = [
@@ -342,6 +342,31 @@ struct CustomWordsImportReviewFlowTests {
     ]
     let model = Self.makeModel(compare: compare, commit: commit)
     await Self.runToReview(model, candidates: [Self.candidate("GitHub")])
+
+    model.confirm()
+
+    await model.awaitCommitForTesting()
+
+    #expect(commit.plans.isEmpty)
+    // Nothing could be added, so the person skipped nothing (#5201).
+    #expect(model.step == .result(.alreadyHaveAll))
+  }
+
+  @Test("confirm with a new word set to Skip writes nothing and says it was skipped")
+  func confirmWithNewWordSkippedWritesNothing() async {
+    let compare = CompareSpy()
+    let commit = CommitSpy()
+    compare.results = [
+      [
+        Self.comparison("GitHub", .exact(existing: CustomWord(canonical: "GitHub"))),
+        Self.comparison("Kubernetes", .new),
+      ]
+    ]
+    let model = Self.makeModel(compare: compare, commit: commit)
+    await Self.runToReview(
+      model, candidates: [Self.candidate("GitHub"), Self.candidate("Kubernetes")])
+    let newRow = try! #require(model.rows.first { $0.canonical == "Kubernetes" })
+    model.setDecision(.skip, forRow: newRow.id)
 
     model.confirm()
 
@@ -520,7 +545,7 @@ struct CustomWordsImportReviewFlowTests {
     await Self.runToReview(second, candidates: [Self.candidate("GitHub")])
     second.confirm()
     await second.awaitCommitForTesting()
-    #expect(second.step == .result(.nothingApproved))
+    #expect(second.step == .result(.alreadyHaveAll))
 
     #expect(report.reports.isEmpty)
   }
@@ -586,6 +611,31 @@ struct CustomWordsImportReviewFlowTests {
     // Informational only: it must not change what the user may do.
     #expect(rows[0].allowedDecisions == [.add, .skip])
     #expect(rows[0].decision == .add)
+  }
+
+  @Test("a word the user already has shows no spelling note, even when its spellings collide")
+  func alreadyOwnedRowHidesCollisionNote() {
+    // Re-importing your own export: the file's spellings belong to the word
+    // you already have. The row is Skip-only and adds nothing, so a note
+    // about its spellings would warn about a change that cannot happen (#5201).
+    let owned = CustomWord(canonical: "anand", aliases: ["anan", "annand", "aanand"])
+    let collisions = owned.aliases.map {
+      CustomWordsImportAliasCollision(alias: $0, heldBy: owned.id)
+    }
+    let other = CustomWord(canonical: "Anika", aliases: ["annie"])
+    let rows = Row.rows(
+      from: [
+        Self.comparison("anand", .exact(existing: owned), collisions: collisions),
+        Self.comparison(
+          "Anikah", .variant(existing: other, matchedAlias: "annie"),
+          collisions: [CustomWordsImportAliasCollision(alias: "annie", heldBy: other.id)]),
+      ],
+      existingWords: [owned, other]
+    )
+
+    #expect(rows[0].matchSummary == "You already have anand.")
+    #expect(rows[0].collisionNote == nil)
+    #expect(rows[1].collisionNote == nil)
   }
 
   @Test("a row with no collision has no note")

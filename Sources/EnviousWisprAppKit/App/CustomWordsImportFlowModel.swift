@@ -96,6 +96,11 @@ final class CustomWordsImportFlowModel {
     /// from `.nothingFound` because "we found nothing" and "you kept nothing"
     /// are different things to tell someone.
     case nothingApproved
+    /// Candidates were found and reviewed, but every one is a word the user
+    /// already has, so no row could be added. Distinct from `.nothingApproved`
+    /// because "you skipped everything" is untrue when there was nothing new
+    /// to add (#5201).
+    case alreadyHaveAll
     case failed(message: String)
   }
 
@@ -273,7 +278,7 @@ final class CustomWordsImportFlowModel {
   /// `.result(.failed)`, since none of them committed anything and the pasted
   /// text is still sitting, uncommitted, in `pasteDraft`.
   ///
-  /// `.result(.completed)`/`.result(.nothingApproved)` are only genuinely
+  /// `.result(.completed)`/`.result(.nothingApproved)`/`.result(.alreadyHaveAll)` are only genuinely
   /// nothing-to-lose when THIS result's own method was paste — that's the
   /// only case where `pasteDraft`'s content is guaranteed to be exactly what
   /// was just committed. If the user typed a paste draft, went Back, and
@@ -283,7 +288,7 @@ final class CustomWordsImportFlowModel {
     switch step {
     case .working(.committing):
       return false
-    case .result(.completed), .result(.nothingApproved):
+    case .result(.completed), .result(.nothingApproved), .result(.alreadyHaveAll):
       guard selectedMethod != .paste else { return false }
       return hasNonWhitespacePasteDraft
     case .methodPicker, .paste, .upload, .smartImportAppPicker, .review,
@@ -306,7 +311,7 @@ final class CustomWordsImportFlowModel {
   /// "Keep editing" from a confirmation dialog (#1700). No `.result` case has
   /// a Back button, so any terminal result `hasDiscardableDraft` judged worth
   /// protecting — `.nothingFound`/`.nothingCompatible`/`.failed` always, or
-  /// `.completed`/`.nothingApproved` when they're guarding an abandoned draft from a
+  /// `.completed`/`.nothingApproved`/`.alreadyHaveAll` when they're guarding an abandoned draft from a
   /// different, already-finished method (Codex code-diff review) — actively
   /// returns to Paste with the draft intact. Everywhere else there is nothing
   /// to do: the user is already looking at their editable draft, or the guard
@@ -352,7 +357,7 @@ final class CustomWordsImportFlowModel {
     let additions = approvedRows.map(\.comparison.candidate)
     guard !additions.isEmpty else {
       beginWork(.committing)
-      showResult(.nothingApproved)
+      showResult(rows.contains(where: \.isAddable) ? .nothingApproved : .alreadyHaveAll)
       return
     }
 

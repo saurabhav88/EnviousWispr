@@ -103,6 +103,12 @@ struct WordsCopyTests {
           == "Found \(found) \(found == 1 ? "entry" : "entries"), but none were compatible. Nothing was changed."
       )
     }
+    #expect(
+      CustomWordsImportResultCopy.message(for: .nothingApproved)
+        == "You skipped everything, so nothing was changed.")
+    #expect(
+      CustomWordsImportResultCopy.message(for: .alreadyHaveAll)
+        == "You already have all of these, so nothing was changed.")
     for n in [0, 1, 2, 1_234] {
       #expect(
         CustomWordsImportResultCopy.droppedCollisionMessage(count: n)
