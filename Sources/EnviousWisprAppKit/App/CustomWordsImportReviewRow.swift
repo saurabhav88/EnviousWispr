@@ -68,6 +68,10 @@ enum CustomWordsImportResultCopy {
       return String(
         localized: "You skipped everything, so nothing was changed.",
         comment: "Your Words, import result: the user added nothing.")
+    case .alreadyHaveAll:
+      return String(
+        localized: "You already have all of these, so nothing was changed.",
+        comment: "Your Words, import result: every imported word was already in the list.")
     case .failed(let message):
       return message
     }
@@ -103,7 +107,10 @@ struct CustomWordsImportReviewRow: Identifiable, Sendable, Equatable {
   /// Non-nil when this candidate's aliases would land on a trigger another
   /// word already owns. Informational only — it never changes which decisions
   /// are available, and PR-F2b is the guarantee that a colliding alias is
-  /// never persisted.
+  /// never persisted. Shown only on a row that can be added: a Skip-only row
+  /// (a word the user already has) adds nothing, aliases included, so a note
+  /// about its aliases would warn about a change that cannot happen, and its
+  /// collision is usually with that same existing word (#5201).
   let collisionNote: String?
   var decision: CustomWordsImportDecision
 
@@ -155,8 +162,9 @@ struct CustomWordsImportReviewRow: Identifiable, Sendable, Equatable {
       CustomWordsImportReviewRow(
         comparison: comparison,
         matchSummary: matchSummary(for: comparison.classification),
-        collisionNote: collisionNote(
-          for: comparison.collidingAliases, namesByID: namesByID),
+        collisionNote: allowedDecisions(for: comparison.classification).contains(.add)
+          ? collisionNote(for: comparison.collidingAliases, namesByID: namesByID)
+          : nil,
         decision: defaultDecision(for: comparison.classification)
       )
     }

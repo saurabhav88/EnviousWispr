@@ -96,6 +96,11 @@ final class CustomWordsImportFlowModel {
     /// from `.nothingFound` because "we found nothing" and "you kept nothing"
     /// are different things to tell someone.
     case nothingApproved
+    /// Candidates were found and reviewed, but every one is a word the user
+    /// already has, so no row could be added. Distinct from `.nothingApproved`
+    /// because "you skipped everything" is untrue when there was nothing new
+    /// to add (#5201).
+    case alreadyHaveAll
     case failed(message: String)
   }
 
@@ -273,17 +278,17 @@ final class CustomWordsImportFlowModel {
   /// `.result(.failed)`, since none of them committed anything and the pasted
   /// text is still sitting, uncommitted, in `pasteDraft`.
   ///
-  /// `.result(.completed)`/`.result(.nothingApproved)` are only genuinely
+  /// `.result(.completed)`/`.result(.nothingApproved)`/`.result(.alreadyHaveAll)` are only genuinely
   /// nothing-to-lose when THIS result's own method was paste — that's the
   /// only case where `pasteDraft`'s content is guaranteed to be exactly what
-  /// was just committed. If the user typed a paste draft, went Back, and
+  /// was just reviewed (and committed, or deliberately not added). If the user typed a paste draft, went Back, and
   /// completed a DIFFERENT method's import instead, `pasteDraft` still holds
   /// that abandoned, never-committed text (Codex code-diff review, #1700).
   var hasDiscardableDraft: Bool {
     switch step {
     case .working(.committing):
       return false
-    case .result(.completed), .result(.nothingApproved):
+    case .result(.completed), .result(.nothingApproved), .result(.alreadyHaveAll):
       guard selectedMethod != .paste else { return false }
       return hasNonWhitespacePasteDraft
     case .methodPicker, .paste, .upload, .smartImportAppPicker, .review,
@@ -306,7 +311,7 @@ final class CustomWordsImportFlowModel {
   /// "Keep editing" from a confirmation dialog (#1700). No `.result` case has
   /// a Back button, so any terminal result `hasDiscardableDraft` judged worth
   /// protecting — `.nothingFound`/`.nothingCompatible`/`.failed` always, or
-  /// `.completed`/`.nothingApproved` when they're guarding an abandoned draft from a
+  /// `.completed`/`.nothingApproved`/`.alreadyHaveAll` when they're guarding an abandoned draft from a
   /// different, already-finished method (Codex code-diff review) — actively
   /// returns to Paste with the draft intact. Everywhere else there is nothing
   /// to do: the user is already looking at their editable draft, or the guard
@@ -350,7 +355,13 @@ final class CustomWordsImportFlowModel {
   func confirm() {
     guard step == .review else { return }
     let additions = approvedRows.map(\.comparison.candidate)
-    guard !additions.isEmpty else {
+    // Nothing new at all: every row matched a word the list already has. That
+    // result names what is in the list, so it goes through the commit with an
+    // empty plan, whose stale check (no backup, no write) catches a list that
+    // changed while Review was open and rebuilds Review instead (#5201). An
+    // empty Review (e.g. after cancel) keeps the old result.
+    let nothingWasNew = !rows.isEmpty && !rows.contains(where: \.isAddable)
+    guard !additions.isEmpty || nothingWasNew else {
       beginWork(.committing)
       showResult(.nothingApproved)
       return
@@ -389,7 +400,7 @@ final class CustomWordsImportFlowModel {
     // #2951: the report is the fact, the result screen is its presentation, so it goes
     // out first, and even when the sheet was closed meanwhile. Only this branch wrote
     // words; `.stale` comes back here through Review and reports when its own commit lands.
-    if case .committed(let receipt) = outcome {
+    if case .committed(let receipt) = outcome, !plan.isEmpty {
       dependencies.report(
         CustomWordsImportReport(
           sourceID: sourceID, found: found, imported: receipt.addedIDs.count))
@@ -397,6 +408,8 @@ final class CustomWordsImportFlowModel {
     // A sheet closed or restarted meanwhile shows nothing from this commit.
     guard isCurrent(generation) else { return }
     switch outcome {
+    case .committed where plan.isEmpty:
+      showResult(.alreadyHaveAll)
     case .committed(let receipt):
       droppedAliasCollisionCount = receipt.droppedAliasCollisions.count
       showResult(
