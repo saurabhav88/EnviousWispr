@@ -145,7 +145,7 @@ struct SnippetImportSheet: View {
       case .result:
         // Routed through requestCancel(): a `.nothingFound`, `.nothingCompatible` or
         // `.failed` result still holds an uncommitted draft, so Done confirms first in
-        // those cases; `.completed`/`.nothingApproved` proceed silently, same as before.
+        // those cases; `.completed`/`.nothingApproved`/`.alreadyHaveAll` proceed silently.
         // The overlaid, zero-opacity button gives Escape the same route: without it, this
         // screen has no `.cancelAction` button at all, so Escape would dismiss the system
         // sheet directly and reach `.onDisappear`'s unconfirmed cleanup, the exact bug
@@ -264,7 +264,7 @@ struct SnippetImportSheet: View {
       return String(
         localized: "Nothing compatible",
         comment: "Snippets, import snippets: sheet title, nothing could be imported.")
-    case .result(.nothingApproved):
+    case .result(.nothingApproved), .result(.alreadyHaveAll):
       return String(
         localized: "Nothing added",
         comment: "Snippets, import snippets: sheet title, the user skipped everything.")
@@ -744,7 +744,7 @@ private struct SnippetImportResultScreen: View {
   private var icon: String {
     switch result {
     case .completed: return "checkmark.circle.fill"
-    case .nothingFound, .nothingCompatible, .nothingApproved: return "info.circle"
+    case .nothingFound, .nothingCompatible, .nothingApproved, .alreadyHaveAll: return "info.circle"
     case .failed: return "exclamationmark.triangle"
     }
   }
@@ -752,7 +752,7 @@ private struct SnippetImportResultScreen: View {
   private var tint: Color {
     switch result {
     case .completed: return .stSuccess
-    case .nothingFound, .nothingCompatible, .nothingApproved: return .stAccent
+    case .nothingFound, .nothingCompatible, .nothingApproved, .alreadyHaveAll: return .stAccent
     case .failed: return .stWarning
     }
   }

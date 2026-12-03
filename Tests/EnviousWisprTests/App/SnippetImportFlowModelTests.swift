@@ -328,6 +328,94 @@ struct SnippetImportFlowModelTests {
     #expect(report.reports.first?.1.skippedUnticked == 1)
   }
 
+  @Test("Every row already owned: the result says so, and nothing is committed (#5203)")
+  func everyRowAlreadyOwnedSaysSo() async {
+    let commit = CommitSpy()
+    let report = ReportSpy()
+    let model = Self.makeModel(
+      disk: Disk([Snippet(trigger: "sig", expansion: "a"), Snippet(trigger: "addr", expansion: "b")]),
+      commit: commit, report: report)
+    model.select(.paste)
+    model.pasteDraft = "sig = a"
+    await Self.reachReview(
+      model,
+      source: StubSource(candidates: [Self.candidate("sig"), Self.candidate("addr"), Self.candidate("sig")]))
+    #expect(model.rows.allSatisfy { !$0.isAddable })
+
+    model.confirm()
+    await Self.eventually("the result screen") { if case .result = model.step { return true }; return false }
+
+    #expect(model.step == .result(.alreadyHaveAll))
+    #expect(commit.plans.isEmpty)
+    #expect(commit.admissions == 0)
+    #expect(report.reports.map(\.1.outcome) == [.nothingApproved], "telemetry keeps its closed vocabulary")
+    #expect(report.reports.first?.1.skippedExisting == 3)
+    #expect(report.reports.first?.1.skippedUnticked == 0)
+    #expect(model.hasDiscardableDraft == false, "the paste draft was fully reviewed")
+  }
+
+  @Test("A trigger deleted elsewhere during Review returns to a rebuilt Review, not 'you have all' (#5203)")
+  func ownedTriggerDeletedDuringReviewRecompares() async {
+    let commit = CommitSpy()
+    let report = ReportSpy()
+    let disk = Disk([Snippet(trigger: "sig", expansion: "a"), Snippet(trigger: "addr", expansion: "b")])
+    let model = Self.makeModel(disk: disk, commit: commit, report: report)
+    await Self.reachReview(
+      model, source: StubSource(candidates: [Self.candidate("sig"), Self.candidate("addr")]))
+    #expect(model.rows.allSatisfy { !$0.isAddable })
+    // Another app copy deletes "sig" while Review is open.
+    disk.snippets = [Snippet(trigger: "addr", expansion: "b")]
+
+    model.confirm()
+    await Self.eventually("the rebuilt review") { model.step == .review }
+
+    #expect(model.staleNotice != nil)
+    #expect(model.rows.filter(\.isAddable).map(\.trigger) == ["sig"])
+    #expect(commit.plans.isEmpty, "the check writes nothing")
+    #expect(report.reports.map(\.1.outcome) == [.stale])
+  }
+
+  @Test("A failed re-read shows the failure, not 'you have all' (#5203)")
+  func ownedCheckReadFailureFails() async {
+    let report = ReportSpy()
+    let reads = Disk([])  // counts reads through its list length
+    let model = Model(
+      dependencies: .init(
+        existingSnippets: {
+          reads.snippets.append(Snippet(trigger: "read", expansion: "x"))
+          if reads.snippets.count > 1 { throw SnippetImportSourceError.unreadable }
+          return [Snippet(trigger: "sig", expansion: "a")]
+        },
+        commit: { _ in { .stale } },
+        report: { attempt, r in report.reports.append((attempt, r)) },
+        fileReviewCommitMismatch: { _, _ in }))
+    await Self.reachReview(model, source: StubSource(candidates: [Self.candidate("sig")]))
+
+    model.confirm()
+    await Self.eventually("the result screen") { if case .result = model.step { return true }; return false }
+
+    guard case .result(.failed) = model.step else {
+      Issue.record("expected a failed result, got \(model.step)")
+      return
+    }
+    #expect(report.reports.map(\.1.outcome) == [.failed])
+  }
+
+  @Test("A new snippet the user skipped beside owned ones still reads as skipped (#5203)")
+  func skippedNewBesideOwnedReadsAsSkipped() async throws {
+    let commit = CommitSpy()
+    let model = Self.makeModel(disk: Disk([Snippet(trigger: "sig", expansion: "a")]), commit: commit)
+    await Self.reachReview(
+      model, source: StubSource(candidates: [Self.candidate("sig"), Self.candidate("addr")]))
+    let newRow = try #require(model.rows.first { $0.isAddable })
+    model.setDecision(.skip, forRow: newRow.id)
+
+    model.confirm()
+
+    #expect(model.step == .result(.nothingApproved))
+    #expect(commit.plans.isEmpty)
+  }
+
   // MARK: - Terminals without review
 
   @Test("An empty source is 'nothing found'; a source whose rows were all refused is 'nothing compatible'")
@@ -646,6 +734,9 @@ struct SnippetImportFlowModelTests {
     #expect(
       SnippetImportResultCopy.message(for: .nothingApproved)
         == "You skipped everything, so nothing was changed.")
+    #expect(
+      SnippetImportResultCopy.message(for: .alreadyHaveAll)
+        == "You already have a snippet for each of these triggers, so nothing was changed.")
     #expect(SnippetImportResultCopy.message(for: .failed(message: "why")) == "why")
     #expect(SnippetImportResultCopy.reviewSummary(new: 2, existing: 1, duplicates: 0) == "2 new snippets, 1 you already have.")
     #expect(SnippetImportResultCopy.reviewSummary(new: 0, existing: 0, duplicates: 0) == "Nothing to review.")

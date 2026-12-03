@@ -83,8 +83,15 @@ final class SnippetImportFlowModel {
     /// The source held entries and every one was deliberately refused (a rival app's
     /// disabled rows; a file whose every line lacked a separator).
     case nothingCompatible(found: Int)
-    /// Candidates were found and reviewed, and every one was skipped.
+    /// Candidates were found and reviewed, at least one could be added, and the user skipped
+    /// every one.
     case nothingApproved
+    /// Candidates were found and reviewed, and no row could be added: every trigger already
+    /// has a snippet (its text may differ, which is why the copy names triggers), or repeats
+    /// an earlier row in the batch, so there was nothing to skip (#5203). Reported as `nothing_approved`; the attempt's skip counts tell the two
+    /// apart. Confirm re-reads the list first (`confirmNothingNew`), so a trigger another app
+    /// copy deleted during Review returns to Review instead of being claimed as owned.
+    case alreadyHaveAll
     case failed(message: String)
   }
 
@@ -250,13 +257,14 @@ final class SnippetImportFlowModel {
 
   /// True iff closing the sheet right now would silently throw away text the user typed.
   /// Mirrors `CustomWordsImportFlowModel.hasDiscardableDraft`: a commit in flight is not a
-  /// draft; a failed or empty result still holds the uncommitted paste; a completed or
-  /// nothing-approved result is nothing-to-lose only when THIS result's method was paste.
+  /// draft; a failed or empty result still holds the uncommitted paste; a completed,
+  /// nothing-approved or already-have-all result is nothing-to-lose only when THIS result's
+  /// method was paste.
   var hasDiscardableDraft: Bool {
     switch step {
     case .working(.committing):
       return false
-    case .result(.completed), .result(.nothingApproved):
+    case .result(.completed), .result(.nothingApproved), .result(.alreadyHaveAll):
       guard selectedMethod != .paste else { return false }
       return hasNonWhitespacePasteDraft
     case .methodPicker, .paste, .file, .appPicker, .review,
@@ -304,11 +312,16 @@ final class SnippetImportFlowModel {
   }
 
   /// Apply the current decisions in one atomic write. With nothing approved, no commit is
-  /// invoked at all (the store's own empty no-op is the second boundary).
+  /// invoked at all (the store's own empty no-op is the second boundary). When no row could
+  /// have been added, the result says so rather than blaming the user for skipping (#5203).
   func confirm() {
     guard step == .review else { return }
     let approved = approvedRows
     guard !approved.isEmpty else {
+      if !rows.isEmpty && !rows.contains(where: \.isAddable) {
+        confirmNothingNew()
+        return
+      }
       beginWork(.committing)
       reportNonCommitTerminal(.nothingApproved, run: attempt)
       showResult(.nothingApproved)
@@ -441,6 +454,47 @@ final class SnippetImportFlowModel {
     }
   }
 
+  /// No row could be added. Before saying "you already have a snippet for each of these
+  /// triggers", re-read the list through the same refresh every comparison uses: another app
+  /// copy may have deleted or renamed one during Review. Nothing is written either way. A
+  /// trigger that is gone sends the user back to a rebuilt Review, like a stale commit.
+  /// `.comparing`, not `.committing`: the screen says "Checking your list", and a paste draft
+  /// abandoned for another method stays protected while the check runs.
+  private func confirmNothingNew() {
+    staleNotice = nil
+    beginWork(.comparing)
+    let run = attempt
+    let report = attemptReport(outcome: .nothingApproved)
+    let keys = Set(rows.map { Snippet(trigger: $0.trigger, expansion: $0.expansion).collisionKey })
+    let runGeneration = abandonWork()
+    runTask { model in
+      do {
+        let current = try await model.dependencies.existingSnippets()
+        guard model.isCurrent(runGeneration) else { return }
+        let owned = Set(current.map(\.collisionKey))
+        if keys.isSubset(of: owned) {
+          model.dependencies.report(run.id, report)
+          model.showResult(.alreadyHaveAll)
+        } else {
+          var stale = report
+          stale.outcome = .stale
+          model.dependencies.report(run.id, stale)
+          model.recompareAfterStaleCommit()
+        }
+      } catch is CancellationError {
+        return
+      } catch {
+        guard model.isCurrent(runGeneration) else { return }
+        model.dependencies.report(
+          run.id,
+          SnippetImportAttemptReport(
+            source: run.source, outcome: .failed,
+            failure: SnippetImportTelemetryFailure.forLoadError(error)))
+        model.showResult(.failed(message: error.localizedDescription))
+      }
+    }
+  }
+
   /// The list changed while Review was open. Nothing was written. Rebuild the comparison
   /// against the current list (read from disk by `existingSnippets`) and return to Review
   /// with every decision reset. The reconfirmation is a new attempt.
@@ -463,7 +517,7 @@ final class SnippetImportFlowModel {
     switch result {
     case .nothingFound: outcome = .nothingFound
     case .nothingCompatible: outcome = .nothingCompatible
-    case .nothingApproved: outcome = .nothingApproved
+    case .nothingApproved, .alreadyHaveAll: outcome = .nothingApproved
     case .completed, .failed: return  // reported by their own paths
     }
     dependencies.report(run.id, attemptReport(outcome: outcome))
