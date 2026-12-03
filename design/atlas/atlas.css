@@ -352,7 +352,7 @@
   /* Dark pill capsule: OverlayCapsuleBackground (App/Overlay/Views/OverlayCapsuleBackgrounds.swift). */
   --ew-pill-dark-fill: rgb(7.8% 7.8% 11% / 82%);
   --ew-pill-dark-edge: rgb(100% 100% 100% / 10%);
-  /* macOS system orange (AccessibilityWarningBanner uses .orange, not a DESIGN.md token). */
+  /* macOS system orange (NotificationStyle.warning uses .orange, not a DESIGN.md token). */
   --ew-system-orange: #ff9500;
   /* Pure white and the toggle knob shadow (BrandedToggleStyle). */
   --ew-white: #ffffff;
@@ -375,7 +375,7 @@
 .ew-sidebar-brand img { width: 28px; height: 28px; }
 .ew-sidebar-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px;
   border-radius: var(--ew-settings-hover-row-radius, 9px); color: var(--ew-st-text-primary);
-  font-size: var(--ew-font-st-row-label-size); font-weight: 500; }
+  font-size: var(--ew-font-st-body-size); font-weight: var(--ew-font-st-body-weight); }
 .ew-sidebar-item[aria-current="page"] { background: var(--ew-st-accent-solid); color: var(--ew-white); }
 .ew-content { flex: 1; min-width: 0; background: var(--ew-st-page-bg);
   border-radius: var(--ew-settings-layout-window-card-radius); overflow: hidden; }
@@ -433,6 +433,7 @@
 .ew-btn--filled:hover { background: var(--ew-st-accent-solid-hover); }
 .ew-btn--quiet { background: transparent; border-color: var(--ew-st-divider); color: var(--ew-st-text-primary); }
 .ew-btn--quiet:hover { background: transparent; border-color: var(--ew-st-accent); color: var(--ew-st-accent); }
+.ew-btn--toolbar-gift { background: var(--ew-st-section-bg); border-color: var(--ew-st-divider); color: var(--ew-st-accent); padding: 6px 10px; }
 .ew-btn--destructive { background: color-mix(in srgb, var(--ew-st-error) 12%, transparent);
   border-color: var(--ew-st-error); color: var(--ew-st-error); }
 .ew-btn--destructive:hover { background: var(--ew-st-error); border-color: transparent; color: var(--ew-white); }
@@ -441,7 +442,7 @@
 .ew-btn--large { font-size: 15px; padding: 10px 22px; }
 .ew-btn:disabled, .ew-btn[aria-disabled="true"] { background: transparent; border-color: var(--ew-st-divider);
   color: var(--ew-st-text-tertiary); cursor: default; }
-.ew-close { background: none; border: 0; color: var(--ew-st-text-primary); font-size: 16px; cursor: pointer; }
+.ew-close { background: none; border: 0; color: var(--ew-st-text-secondary); font-size: 11px; font-weight: 700; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 
 /* Switch (BrandedToggleStyle) */
 .ew-switch { width: 38px; height: 22px; border-radius: 11px; background: var(--ew-st-toggle-off);
@@ -490,16 +491,11 @@
   color: var(--ew-st-text-secondary); }
 .ew-inset-icon { color: var(--ew-st-accent); }
 
-/* Banners: AccessibilityWarningBanner (warning tint) and MeetingNoticeBanner */
+/* Banners: AccessibilityWarningBanner and MeetingNoticeBanner */
 .ew-banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 10px;
   background: color-mix(in srgb, var(--ew-st-warning) 12%, transparent); color: var(--ew-st-text-primary);
   font-size: var(--ew-font-st-body-size); }
 .ew-banner-icon { color: var(--ew-st-warning); }
-.ew-banner--accessibility { border-radius: 8px; padding: 8px 14px; align-items: center;
-  background: color-mix(in srgb, var(--ew-system-orange) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ew-system-orange) 30%, transparent); }
-.ew-banner--accessibility .ew-banner-icon { color: var(--ew-system-orange); }
-.ew-btn--orange { background: var(--ew-system-orange); border-color: transparent; color: var(--ew-white); font-size: 11px; padding: 3px 9px; border-radius: 5px; }
 
 /* Engine card (EngineCard) and summary card (SettingsSummaryCard) */
 .ew-engine { background: var(--ew-st-section-bg); border: 1px solid var(--ew-st-divider); border-radius: 12px;
@@ -569,7 +565,7 @@
 .ew-sidebar-group { font-size: var(--ew-font-st-section-header-size); font-weight: var(--ew-font-st-section-header-weight);
   color: var(--ew-st-text-secondary); text-transform: uppercase; margin: 12px 10px 4px; }
 .ew-sidebar .ew-field { margin: 0 0 8px; }
-.ew-beta { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; color: var(--ew-st-text-primary);
+.ew-beta { font-size: var(--ew-font-st-body-size); font-weight: 700; padding: 0 6px; border-radius: 999px; color: var(--ew-st-text-primary);
   background: linear-gradient(90deg, var(--ew-st-warning-soft), var(--ew-st-accent-light)); }
 
 /* Checker fixes: engine radio, icon tile, rail end mark, version tag, sidebar icons */

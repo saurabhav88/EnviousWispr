@@ -8,10 +8,10 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 
 ## page-aiPolish-egOne
 **AI Polish > EG-1 on this Mac.** Turns AI Polish on and picks the polish model. In this picture EG-1 runs on this Mac and you pick its size.
-- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the EG-1 summary card, "EG-1 · choose a size" ("This Mac: 64 GB memory") with three size cards, WHY USE EG-1 help text, and Dictation output language with the Claude requirement.
-- **Controls:** Enable AI Polish: switch (on). Size cards: EG-1 ("Best quality", badge "Best for this Mac", selected), EG-1 Mini ("Fast all-rounder"), EG-1 Micro ("Smallest and fastest"), each "Not downloaded".
+- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the EG-1 summary card, "EG-1 · choose a size" ("This Mac: 64 GB memory") with three size cards, "Unload polish model after" row below the size cards, WHY USE EG-1 help text, and Dictation output language with the Claude requirement.
+- **Controls:** Enable AI Polish: switch (on). Size cards: EG-1 ("Best quality", badge "Best for this Mac", selected), EG-1 Mini ("Fast all-rounder"), EG-1 Micro ("Smallest and fastest"), each "Not downloaded". Unload polish model after: dropdown (`SettingsMenuPicker`, set to "Never").
 - **Buttons:** Change (outlined, up/down chevrons), Download (filled, on EG-1), Download (outlined, on EG-1 Mini and EG-1 Micro).
-- **Parts:** BrandedSection, BrandedToggleStyle, SettingsSectionHeading, SettingsSummaryCard, EngineCard, SettingsHelpText.
+- **Parts:** BrandedSection, BrandedToggleStyle, SettingsRow, SettingsMenuPicker, SettingsInfoButton, SettingsHelpText (AIPolishProviderPicker, EGOneSizeCard, PolishSectionHeading, PolishSectionCard).
 - **Fixture state:** EG-1 chosen with a "Recommended" badge, "Not installed", no size downloaded.
 
 ## page-aiPolish-off
@@ -25,17 +25,17 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 ## page-aiPolish-openAI-savedKey
 **AI Polish > OpenAI with a saved key.** AI Polish set to the OpenAI cloud model, with an API key already saved.
 - **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the OpenAI "Cloud" summary card, "OPENAI · only for this model" card with OpenAI API Key and Model rows, WHY USE OPENAI help text, and Dictation output language with the Claude requirement.
-- **Controls:** Enable AI Polish: switch (on). OpenAI API Key: secure field (dots) with eye toggle. Model: dropdown (disabled until the key is saved) with a refresh icon button.
-- **Buttons:** Change (outlined, chevrons), Save (quiet, disabled), Clear (destructive), links "Get your free API key at platform.openai.com" and "OpenAI rate limits by tier".
-- **Parts:** BrandedSection, BrandedToggleStyle, SettingsSectionHeading, SettingsSummaryCard, SettingsRow, SettingsRowIcon, .settingsFieldChrome, SettingsHelpText, SettingsHelpArticleLink.
+- **Controls:** Enable AI Polish: switch (on). OpenAI API Key: secure field (dots) with eye toggle. Model: dropdown ("Save API key to discover models", disabled until models are discovered) with a refresh icon button.
+- **Buttons:** Change (outlined, chevrons), Save (filled, disabled), Clear (destructive), links "Get your free API key at platform.openai.com" and "OpenAI rate limits by tier".
+- **Parts:** BrandedSection, BrandedToggleStyle, SettingsSectionHeading, SettingsSummaryCard, SettingsRow, SettingsRowIcon, .settingsFieldChrome, .settingsButton, SettingsDropdownField, AIPolishProviderPicker, SettingsHelpText, SettingsHelpArticleLink.
 - **Fixture state:** saved key, status "Not checked", no models listed yet.
 
 ## page-appSettings-appearance
 **App Settings > Appearance.** Sets the app's theme, interface language, Dock icon and menu bar update alert.
-- **Top to bottom:** tab strip (Appearance, Permissions, Privacy, Licenses; Appearance selected), APPEARANCE.
-- **Controls:** Theme: choice bar (System, Light, Dark; System selected). Language: dropdown "System default". Show app in Dock: switch (on). Update alert in menu bar: switch (on).
+- **Top to bottom:** two-row tab strip (Appearance, Permissions, Privacy, Recordings / Licenses; Appearance selected), APPEARANCE.
+- **Controls:** Theme: choice bar (System, Light, Dark; System selected). Language: dropdown (`SettingsMenuPicker`) "System default". Show app in Dock: switch (on). Update alert in menu bar: switch (on).
 - **Buttons:** none besides the ? help buttons.
-- **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle.
+- **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, SettingsMenuPicker, BrandedToggleStyle.
 
 ## page-appSettings-licenses
 **App Settings > Licenses.** Shows the app's open source license and third-party notices.
@@ -68,9 +68,9 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 ## page-diagnostics
 **Diagnostics.** Developer tools (Debug builds only): debug switches, log files, system logging and benchmarks.
 - **Top to bottom:** DEBUG MODE, PILL PREVIEW, LOG FILES, OSLOG, PERFORMANCE.
-- **Controls:** Enable debug mode: switch (off). Use tuned on-device adapter (PoC): switch (on). Save dictation audio for debugging: switch (off). Pill review mode: switch (off). Log path text. "Model status:" with value "Unloaded". Rows have no icons and no ? buttons.
-- **Buttons:** stock macOS buttons (grey fill, not the Settings button part): Open Log Directory, Copy Log Path, Open Console.app, Run ASR Benchmark, Run Pipeline Benchmark; Clear Logs in red text.
-- **Parts:** SettingsSectionHeading, BrandedSection, BrandedRow, BrandedToggleStyle.
+- **Controls:** Enable debug mode: switch (off). Use tuned on-device adapter (PoC): switch (on). Pill review mode: switch (off). Log path text. "Model status:" with value "Unloaded". Rows have no icons and no ? buttons.
+- **Buttons:** outlined Settings buttons (`EnviousButtonLabel` + `.settingsButton`): Open Log Directory, Copy Log Path, Open Console.app, Run ASR Benchmark, Run Pipeline Benchmark; Clear Logs (destructive outlined Settings button).
+- **Parts:** BrandedSection, BrandedRow, BrandedToggleStyle, .settingsButton.
 - **Fixture state:** adapter note says "EW_AFM_ADAPTER_PATH not set".
 
 ## page-dictation-chimes
@@ -83,16 +83,16 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 ## page-dictation-clipboard
 **Dictation > Clipboard.** Sets how dictation uses and restores the clipboard.
 - **Top to bottom:** tab strip (Clipboard selected), CLIPBOARD ("Changes apply to the next recording"), QUICK ADD.
-- **Controls:** Paste dictations automatically: switch (on). Auto-copy to clipboard: switch (on). Restore clipboard after paste: switch (on). Hide dictations from clipboard manager apps: switch (off). Smart insertion: switch (on). Read selections through the clipboard: switch (on).
+- **Controls:** Paste dictations automatically: switch (on). Auto-copy to clipboard: switch (on). Restore clipboard after paste: switch (on). Hide dictations from clipboard manager apps: switch (off). Remote desktop paste: dropdown (`SettingsMenuPicker`, set to "Off (copy only)"). Smart insertion: switch (on). Read selections through the clipboard: switch (on).
 - **Buttons:** none besides the ? help buttons.
-- **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
+- **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, SettingsMenuPicker.
 
 ## page-dictation-engine
 **Dictation > Engine.** Picks the transcription engine and sets language and text cleanup options.
-- **Top to bottom:** tab strip (Engine selected), TRANSCRIPTION ENGINE ("Changes apply to the next recording") with the "Fast Parakeet v3" summary card, FAST · PARAKEET V3, APPLIES TO BOTH ENGINES.
-- **Controls:** Auto-detect language: switch (off). English: language row. Faster Transcription: switch (off). Stop recording on silence: off. Remove filler words (um, uh, hmm...): on. Convert spoken emoji (e.g. "thumbs up emoji" → 👍): on. Spoken punctuation: off. Casual mode: off. Unload model after: dropdown "Never".
-- **Buttons:** Change (outlined, engine card), Change (small quiet, English row), Reset suggestions (link), refresh icon.
-- **Parts:** SettingsTabStrip, SettingsSectionHeading, SettingsSummaryCard, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
+- **Top to bottom:** two-row tab strip (Engine selected), TRANSCRIPTION ENGINE ("Changes apply to the next recording") with the "Fast Parakeet v3" summary card, FAST · PARAKEET V3, APPLIES TO BOTH ENGINES.
+- **Controls:** Auto-detect language: switch (off). English: language row. Faster Transcription: switch (off). Stop recording on silence: off. Remove filler words (um, uh, hmm...): on. Convert spoken emoji (e.g. "thumbs up emoji" → 👍): on. Spoken punctuation: off. Casual mode: off. Unload model after: dropdown (`SettingsMenuPicker`) "Never".
+- **Buttons:** Change (outlined, engine card), Change (outlined, English row), Reset suggestions (link), refresh icon.
+- **Parts:** SettingsTabStrip, SettingsSectionHeading, SettingsSummaryCard, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, SettingsMenuPicker, BrandedToggleStyle, .settingsButton.
 - **Fixture state:** "Checking model status...".
 
 ## page-dictation-livePreview
@@ -142,10 +142,10 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 
 ## page-dictionary-yourWords-withWords
 **Dictionary > Your Words (with words).** Lists, searches and edits the words you added to the dictionary.
-- **Top to bottom:** DICTIONARY with Enable Dictionary switch, intro line, side list (Your Words selected, Vocabulary Packs, Learn from..., Quick Add), "Switching from another dictation app?" card, 13 WORDS card with toolbar, category chips and word list.
-- **Controls:** Enable Dictionary: switch (on). Search field "Search by word, mish..." (truncated). Category chips: All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word list rows (word plus category).
+- **Top to bottom:** DICTIONARY with Enable Dictionary switch, intro line, side list (Your Words selected, Vocabulary Packs, Learn from..., Quick Add), "Switching from another dictation app?" card, 13 WORDS card with toolbar (`SearchActionToolbarLayout`), category filter buttons and word list.
+- **Controls:** Enable Dictionary: switch (on). Search field "Search words" (via `SearchActionToolbarLayout`). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word list rows (word plus category).
 - **Buttons:** Add word (filled), Import (outlined), Export your words (outlined), Mass edit (outlined), Edit (outlined) per row, chevron on the switching card.
-- **Parts:** SettingsSectionHeading, SettingsInfoButton, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome.
+- **Parts:** SettingsSectionHeading, SettingsInfoButton, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
 - **Fixture state:** 13 sample words (API, ChatGPT, Claude, CLI, EG-1, Envious, Envious Labs, EnviousWispr, GitHub, iOS, macOS, OpenAI, VS Code).
 
 ## page-keybinds
@@ -171,18 +171,18 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 
 ## page-meetings-models
 **EnviousMeet > Models.** Picks the engines and languages for meeting Live Preview, transcripts and speaker labels.
-- **Top to bottom:** EnviousMeet title, tab strip (Models selected), LIVE PREVIEW, TRANSCRIPT ENGINE, TRANSCRIPT LANGUAGE, SPEAKER LABELS.
-- **Controls:** Choose an engine: engine cards Apple (dimmed, "Not on this Mac. Needs macOS 26.") and Universal (Whisper Small, 270 MB, 100 languages, Apple GPU). Transcript engine summary card: Parakeet. Auto-detect language: switch (on). Transcript language: "Auto".
-- **Buttons:** Keep current Live Preview engine (link), Change (outlined), Download (stock macOS button, grey fill, twice), Change (stock, disabled).
-- **Parts:** SettingsTabStrip, SettingsSectionHeading, EngineCard, SettingsSummaryCard, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
-- **Fixture state:** engine chooser open, "Checking" statuses, Whisper Large v3 Turbo and Speaker labels ("Needs a download") not downloaded.
+- **Top to bottom:** EnviousMeet title with BETA badge, two-row tab strip (Models selected), LIVE PREVIEW, TRANSCRIPT ENGINE, TRANSCRIPT LANGUAGE, SPEAKER LABELS.
+- **Controls:** Choose an engine: engine cards Apple (dimmed, "Not on this Mac. Needs macOS 26.") and Universal (Whisper Small, 270 MB, 100 languages, Apple GPU). Transcript engine summary card: Parakeet ("Checking model status..."). Auto-detect language: switch (on). Transcript language: "Auto". Speaker labels: "Needs a download".
+- **Buttons:** Keep current Live Preview engine (link), Change (outlined, on Transcript engine), Change (outlined, disabled, on Transcript language), Download (filled rounded-rect `.settingsButton`, on Speaker labels).
+- **Parts:** SettingsTabStrip, SettingsSectionHeading, EngineCard, SettingsSummaryCard, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, .settingsButton.
+- **Fixture state:** engine chooser open, Parakeet ("Checking model status..."), Speaker labels ("Needs a download") not downloaded.
 
 ## page-meetings-permissions
 **EnviousMeet > Permissions.** Shows and fixes the permissions EnviousMeet needs.
-- **Top to bottom:** EnviousMeet title, tab strip (Permissions selected), one permissions card.
+- **Top to bottom:** EnviousMeet title with BETA badge, two-row tab strip (Permissions selected), one permissions card.
 - **Controls:** Microphone ("Allowed"), Call sound permission, Calendar ("Not asked yet. Turn on Name meetings from my calendar to ask."), Accessibility ("Not allowed. EnviousMeet can't notice calls until you allow it.").
-- **Buttons:** Open System Settings and Allow Accessibility (stock macOS buttons, grey fill, not the Settings button part).
-- **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton.
+- **Buttons:** Open System Settings and Allow Accessibility (outlined Settings buttons).
+- **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, .settingsButton.
 - **Fixture state:** Accessibility not allowed, Calendar not asked.
 
 ## page-meetings-summaries
@@ -195,10 +195,10 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 
 ## page-snippets
 **Snippets.** Saves text you paste often and inserts it when you say a keyword and trigger.
-- **Top to bottom:** "Switching from another dictation app?" card, "Paste the text you type over and over, by voice" card with Keyword row, YOUR SNIPPETS ("6 snippets") with toolbar and list.
+- **Top to bottom:** "Switching from another dictation app?" card, "Paste the text you type over and over, by voice" card with Keyword row, YOUR SNIPPETS ("6 snippets") with `SearchActionToolbarLayout` toolbar and list.
 - **Controls:** Keyword: field "backslash". Search snippets: field. Snippet list rows with "Example" tag and chevron: my email, my phone, my address, my calendar, my signature, my intro.
-- **Buttons:** Import (outlined), Export (outlined), Add snippet (filled), chevron on the switching card.
-- **Parts:** BrandedPanel, SettingsSectionHeading, SettingsInfoButton, .settingsFieldChrome.
+- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add snippet (filled rounded-rect), chevron on the switching card.
+- **Parts:** BrandedSection, SettingsSectionHeading, SettingsInfoButton, .settingsFieldChrome, .settingsButton, WrappingHStack.
 - **Fixture state:** six example snippets.
 
 ## page-transcribeFile
@@ -338,7 +338,7 @@ Short messages that take the pill's place after or around a recording. Built fro
 **Parakeet Ultra download.** A dark capsule: blue download icon, "Downloading Parakeet Ultra", a grey line "Keep dictating. We’ll switch when it’s ready." and a thin blue progress line along the bottom. Other phases (installing, ready) reuse this look with other words. `ColdStartNoticeView`, words from `DictationNarrator`.
 
 ## notice-polish-setup-card
-**AI Polish setup card.** A large light card (it stays light): bold title "Choose a model for Claude.", the line "Pasted without AI polish.", a filled purple "Select a new cloud model" button and a quiet purple "Not now" link. Other polish problems reuse this card with other words. `PolishSetupCardView`.
+**AI Polish setup card.** A large card (light in light mode, dark in dark mode): bold title "Choose a model for Claude.", the line "Pasted without AI polish.", a filled purple "Select a new cloud model" button and a quiet purple "Not now" link. Other polish problems reuse this card with other words. `PolishSetupCardView`.
 
 # Logos
 
@@ -354,7 +354,7 @@ Use the files in `logos/`; never redraw a mark. Each SVG names its Swift owner.
 **Logo mark.** The rainbow waveform mark in the Settings sidebar (the website favicon adds a glow; the app does not). SVG: `logos/logo-mark.svg`. Swift: `WisprLogoMark`.
 
 ## logo-envious-meet
-**EnviousMeet mark.** Apple's two-people-with-sound-waves symbol (`person.2.wave.2`, semibold) filled with the rainbow gradient. Picture only. Swift: `MeetingRainbowLogo`.
+**EnviousMeet mark.** Apple's two-people-with-sound-waves symbol (`person.2.wave.2`, semibold) filled with the rainbow gradient. Plays its iterative variable-color wave twice on appear and then rests still (captured still in the harness, #4987). Picture only. Swift: `MeetingRainbowLogo`.
 
 ## logo-menu-bar-idle
 **Menu bar icon, idle.** The lips bars in one dark tone; macOS turns it light in a dark menu bar. 22pt. SVG: `logos/menu-bar-idle.svg`. Swift: `MenuBarIconAnimator`.
@@ -380,20 +380,13 @@ Every approved part on one sheet, from `DesignPartsSheets` (`Tests/EnviousWisprT
 Taken from the running dev app because the photo test cannot set these screens up. Refresh by hand.
 
 ## hand-window-dictation
-**Full window, Dictation Settings > Engine.** The main window as users see it (1512 x 863 pt here). Manual photo, refresh by hand (2026-11-12, v2.6.0).
-- **Title bar:** traffic lights, the EnviousWispr name with the small rainbow mark in the middle, and on the right a gift button (What's New menu, `WhatsNewMenuView`), a bug button on a light purple tile (Send Feedback, `FeedbackToolbarButton`) and a filled purple "Record" button with a microphone glyph.
-- **Sidebar card (left):** logo mark, "EnviousWispr" with a "v2.6.0" tag, a "Search settings" field, then History, RECORD (Dictation Settings, Keybinds, Transcribe a File, EnviousMeet with a BETA tag), PROCESS (AI Polish, Dictionary, Snippets), SYSTEM (App Settings, Diagnostics). The selected row is a filled purple pill with white text.
+**Full window, Dictation Settings > Engine.** The main window as users see it (`MainWindowPresenter` default window size is `1100 x 760 pt`; captured at `1512 x 863 pt` in this photo). Manual photo, refresh by hand (captured 2026-11-12 on v2.6.0; live `Info.plist` is `2.6.2`).
+- **Title bar:** traffic lights, the small rainbow mark to the left of the EnviousWispr name, and on the right a rest-hidden status badge, a gift button (What's New menu, `WhatsNewMenuView`), a bug button on a light purple tile (Send Feedback, `FeedbackToolbarButton`) and a filled purple "Record" button with a microphone glyph.
+- **Sidebar card (left):** logo mark, "EnviousWispr" with a "v2.6.0" tag (live `Info.plist` is `2.6.2`), a "Search settings" field, then History, RECORD (Dictation Settings, Keybinds, Transcribe a File, EnviousMeet with a BETA tag), PROCESS (AI Polish, Dictionary, Snippets), SYSTEM (App Settings, Diagnostics). The selected row is a filled purple pill with white text.
 - **Content card (right):** the Settings page (`page-dictation-engine`), on the page background, inset from the window edge like the sidebar card.
 - **Swift:** `UnifiedWindowView` (`Views/Settings/SettingsView.swift`); the sidebar is a `ScrollView` of button rows. Frame: `SettingsLayout.windowFrameInset` and `windowCardRadius`.
 
-## hand-history
-**History.** The default page: past dictations. Manual photo, refresh by hand (2026-11-12). Dictation text is blurred for privacy.
-- **Layout:** the window frame with the sidebar (History selected), a middle column and a detail area.
-- **Middle column:** "Search history" field with the item count, a filter bar A / D / T / M (All, Dictation, Transcribe a File, Meetings), a status card (Engine, model name and state; AI Polish, model), then dictation cards newest first. Each card: date and time in monospaced type, the text, and tags (Dictation, the polish model such as eg-1, the engine such as Parakeet). "Delete all history" (destructive link with trash glyph) at the bottom.
-- **Detail area:** with nothing selected, a microphone glyph, "Ready to Transcribe", "Press the record button to start dictating." and the record keybind.
-- **Swift:** `SettingsSection` drives History; the photo test cannot stage it (it needs saved records and many services).
-
 ## hand-menu-bar-menu
-**Menu bar menu.** The menu from the lips icon in the macOS menu bar. Manual photo, refresh by hand (2026-11-12). It follows the macOS appearance, so only a dark photo exists. The last dictation preview line is blurred for privacy.
-- **Items top to bottom:** engine and polish model (greyed, e.g. "Parakeet Ultra — EG-1"), "Version: 2.6.0" (greyed); Open EnviousWispr; Start Recording, Transcribe a File..., Start Meeting Recording; Add to Dictionary (^⇧W), Paste Last Dictation (^⌘V) with the last dictation's first words under it; Microphone ›, Appearance ›; Help Center, Check for Updates...; Quit EnviousWispr (⌘Q).
+**Menu bar menu.** The menu from the lips icon in the macOS menu bar. Manual photo, refresh by hand (captured 2026-11-12 on v2.6.0; live `Info.plist` is `2.6.2`). It follows the macOS appearance, so only a dark photo exists. The last dictation preview line is blurred for privacy.
+- **Items top to bottom:** engine and polish model (greyed, e.g. "Parakeet Ultra — EG-1"), "Version: 2.6.0" (greyed; live version string is `2.6.2`); Open EnviousWispr; Start Recording, Transcribe a File..., Start Meeting Recording (followed by a conditional `Auto-stop on silence: On` row when active); Add to Dictionary (^⇧W), Paste Last Dictation (^⌘V) with the last dictation's first words under it; Microphone ›, Appearance ›; Help Center, Check for Updates...; Quit EnviousWispr (⌘Q).
 - **Swift:** `MenuBarController`.
