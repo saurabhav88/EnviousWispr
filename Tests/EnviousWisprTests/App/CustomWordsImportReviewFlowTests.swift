@@ -521,6 +521,8 @@ struct CustomWordsImportReviewFlowTests {
 
     #expect(commit.plans.isEmpty)
     #expect(report.reports.isEmpty)
+    // An empty Review is not "you already have all of these" (#5201).
+    #expect(model.step != .result(.alreadyHaveAll))
   }
 
   @Test("a failed commit and an all-skipped review report nothing")

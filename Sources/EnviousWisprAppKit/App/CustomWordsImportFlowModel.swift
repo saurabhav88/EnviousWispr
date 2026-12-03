@@ -281,7 +281,7 @@ final class CustomWordsImportFlowModel {
   /// `.result(.completed)`/`.result(.nothingApproved)`/`.result(.alreadyHaveAll)` are only genuinely
   /// nothing-to-lose when THIS result's own method was paste — that's the
   /// only case where `pasteDraft`'s content is guaranteed to be exactly what
-  /// was just committed. If the user typed a paste draft, went Back, and
+  /// was just reviewed (and committed, or deliberately not added). If the user typed a paste draft, went Back, and
   /// completed a DIFFERENT method's import instead, `pasteDraft` still holds
   /// that abandoned, never-committed text (Codex code-diff review, #1700).
   var hasDiscardableDraft: Bool {
@@ -357,7 +357,10 @@ final class CustomWordsImportFlowModel {
     let additions = approvedRows.map(\.comparison.candidate)
     guard !additions.isEmpty else {
       beginWork(.committing)
-      showResult(rows.contains(where: \.isAddable) ? .nothingApproved : .alreadyHaveAll)
+      // `.alreadyHaveAll` only when there were rows and none could be added;
+      // an empty Review (e.g. after cancel) keeps the old result (#5201).
+      let nothingWasNew = !rows.isEmpty && !rows.contains(where: \.isAddable)
+      showResult(nothingWasNew ? .alreadyHaveAll : .nothingApproved)
       return
     }
 

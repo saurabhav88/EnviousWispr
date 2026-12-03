@@ -166,7 +166,8 @@ struct CustomWordsImportSheet: View {
         // Routed through requestCancel() (#1700): a `.nothingFound`,
         // `.nothingCompatible` or `.failed` result still holds an uncommitted
         // draft, so Done confirms first in those cases;
-        // `.completed`/`.nothingApproved`/`.alreadyHaveAll` proceed silently, same
+        // `.completed`/`.nothingApproved`/`.alreadyHaveAll` proceed silently
+        // unless a paste draft from a different method was abandoned, same
         // as before. The overlaid, zero-opacity button gives Escape the same
         // route: without it, this screen has no `.cancelAction` button at
         // all, so Escape would dismiss the system sheet directly and reach
