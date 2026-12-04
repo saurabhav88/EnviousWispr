@@ -135,6 +135,7 @@ import Testing
       captureTelemetry: captureTelemetry,
       telemetryState: telemetryState,
       breadcrumb: { stage, message, data in
+        expectNoScrubbedNumericBreadcrumbKeys(data, breadcrumb: "\(stage): \(message)")
         recorder.breadcrumbs.append(
           Recorder.BreadcrumbCall(
             stage: stage, message: message,
