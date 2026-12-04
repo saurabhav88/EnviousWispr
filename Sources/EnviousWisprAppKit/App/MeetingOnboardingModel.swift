@@ -57,8 +57,14 @@ final class MeetingOnboardingModel {
   private(set) var microphone: PermissionState = .notAsked
   private(set) var callSound: PermissionState = .notAsked
   private(set) var calendar: PermissionState = .notAsked
+  private enum PromptDomain {
+    case microphone, callSound, calendar
+  }
+
   /// A permission request is waiting on macOS; its button is disabled meanwhile.
-  private(set) var asking = false
+  var asking: Bool { activePrompt != nil }
+  private var activePrompt: PromptDomain?
+  @ObservationIgnored private var observingPermissions = false
   /// Times the user set "Name meetings from my calendar" on the EnviousMeet page, so a late
   /// calendar answer never overrides that choice.
   @ObservationIgnored private var calendarNamesChoices = 0
@@ -88,7 +94,32 @@ final class MeetingOnboardingModel {
       visitReported = false
       furthest = screen
     }
+    startObservingPermissionsIfNeeded()
     refresh()
+  }
+
+  private func startObservingPermissionsIfNeeded() {
+    guard !observingPermissions else { return }
+    observingPermissions = true
+    observePermissions()
+  }
+
+  private func observePermissions() {
+    withObservationTracking {
+      _ = deps.microphoneStatus()
+      _ = deps.calendarStatus()
+    } onChange: { [weak self] in
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        if self.activePrompt != .microphone {
+          self.applyMicrophoneStatusFromDeps()
+        }
+        if self.activePrompt != .calendar {
+          self.applyCalendarStatusFromDeps()
+        }
+        self.observePermissions()
+      }
+    }
   }
 
   /// Reads cached permission posture and triggers independent non-blocking refreshes for
@@ -168,11 +199,11 @@ final class MeetingOnboardingModel {
   }
 
   func allowMicrophone() async {
-    guard !asking else { return }
+    guard activePrompt == nil else { return }
     micRefreshGeneration &+= 1
-    asking = true
+    activePrompt = .microphone
     await deps.requestMicrophone()
-    asking = false
+    activePrompt = nil
     applyMicrophoneStatusFromDeps()
   }
 
@@ -181,12 +212,12 @@ final class MeetingOnboardingModel {
   /// late answer changes only what the row shows; settings an answer decides are written only
   /// while setup is still open (`finish` writes the rest).
   func allowCallSound() async {
-    guard !asking else { return }
-    asking = true
+    guard activePrompt == nil else { return }
+    activePrompt = .callSound
     // Allow is the choice to record the call sound, whatever macOS answers.
     deps.settings.meetingCaptureCallSound = true
     let answer = await deps.requestCallSound()
-    asking = false
+    activePrompt = nil
     guard let answer else {
       // Nothing was asked: the first recording with the call sound explains and asks.
       callSound = .askedAtFirstRecording
@@ -202,13 +233,13 @@ final class MeetingOnboardingModel {
   }
 
   func allowCalendar() async {
-    guard !asking else { return }
+    guard activePrompt == nil else { return }
     calendarRefreshGeneration &+= 1
-    asking = true
+    activePrompt = .calendar
     // A late grant still turns calendar names on, unless the user set the switch meanwhile.
     let choiceBefore = calendarNamesChoices
     let outcome = await deps.requestCalendar()
-    asking = false
+    activePrompt = nil
     switch outcome {
     case .value(.granted):
       calendar = .granted
@@ -225,7 +256,7 @@ final class MeetingOnboardingModel {
   }
 
   func skipCalendar() {
-    if calendar != .granted, !asking {
+    if calendar != .granted, activePrompt == nil {
       calendarRefreshGeneration &+= 1
       calendar = .skipped
     }

@@ -32,11 +32,12 @@ public enum CalendarAccess {
     }
   }
 
-  /// Makes macOS ask for full calendar access. Prompt-only so callers read the updated status
-  /// off-main via `PermissionsService.requestCalendarAccess()`.
-  public static func request() async {
+  /// Makes macOS ask for full calendar access. Returns `true` when EventKit confirms full
+  /// access was granted, allowing callers to honor a confirmed grant immediately even if a
+  /// follow-up `authorizationStatus` check stalls.
+  public static func request() async -> Bool {
     let store = EKEventStore()
-    _ = try? await store.requestFullAccessToEvents()
+    return (try? await store.requestFullAccessToEvents()) ?? false
   }
 
   /// The event a meeting that starts at `date` matches, as plain values (#4017 R5; #4286): an

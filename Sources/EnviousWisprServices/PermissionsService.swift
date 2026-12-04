@@ -397,7 +397,7 @@ public final class PermissionsService {
   private let openMicrophoneSettings: @MainActor (URL) -> Void
   private let accessibilityPrompter: @MainActor () -> Bool
   private let calendarReader: @Sendable () -> CalendarAccess.Status
-  private let calendarRequester: @Sendable () async -> Void
+  private let calendarRequester: @Sendable () async -> Bool
   private let emitTelemetry: @MainActor (String, String, String) -> Void
   private let permissionPollIntervalNanoseconds: UInt64
 
@@ -419,7 +419,7 @@ public final class PermissionsService {
         ["AXTrustedCheckOptionPrompt" as CFString: true as CFBoolean] as CFDictionary)
     },
     calendarReader: @escaping @Sendable () -> CalendarAccess.Status = { CalendarAccess.status() },
-    calendarRequester: @escaping @Sendable () async -> Void = { await CalendarAccess.request() },
+    calendarRequester: @escaping @Sendable () async -> Bool = { await CalendarAccess.request() },
     emitTelemetry: @escaping @MainActor (String, String, String) -> Void = {
       TelemetryService.shared.permissionStatus(permission: $0, status: $1, context: $2)
     },
@@ -545,7 +545,10 @@ public final class PermissionsService {
     return realGranted
   }
 
-  private func applyAccessibilityResult(_ nowGranted: Bool) {
+  private func applyAccessibilityResult(
+    _ nowGranted: Bool,
+    emitChangeTelemetry: Bool = true
+  ) {
     let hadPriorResolved = hasResolvedAccessibility
     let wasRealGranted = realAccessibilityGranted
     let previousPublished = accessibilityGranted
@@ -567,12 +570,26 @@ public final class PermissionsService {
       if wasRealGranted && !nowGranted {
         resetAccessibilityWarningDismissal()
       }
-      if !isSimulated {
+      if emitChangeTelemetry && !isSimulated {
         emitTelemetry("accessibility", nowGranted ? "granted" : "denied", "changed")
       }
     }
 
     if previousPublished != publishedNow || previousShowWarning != shouldShowAccessibilityWarning {
+      onPermissionChange?()
+    }
+    restartMonitoringIfNeeded()
+    resolveInitialSnapshotGatesIfReady()
+  }
+
+  private func publishMicrophoneState(_ effectiveReal: AVAuthorizationStatus) {
+    let previousPublished = microphoneStatus
+    realMicrophoneStatus = effectiveReal
+    hasResolvedMicrophone = true
+    let publishedNow = effectiveMicrophone(effectiveReal)
+    microphoneStatus = publishedNow
+
+    if previousPublished != publishedNow {
       onPermissionChange?()
     }
     restartMonitoringIfNeeded()
@@ -588,17 +605,7 @@ public final class PermissionsService {
         pendingPromptMicGrant = false
       }
     }
-    let previousPublished = microphoneStatus
-    realMicrophoneStatus = effectiveReal
-    hasResolvedMicrophone = true
-    let publishedNow = effectiveMicrophone(effectiveReal)
-    microphoneStatus = publishedNow
-
-    if previousPublished != publishedNow {
-      onPermissionChange?()
-    }
-    restartMonitoringIfNeeded()
-    resolveInitialSnapshotGatesIfReady()
+    publishMicrophoneState(effectiveReal)
   }
 
   private func applyCalendarResult(_ nowStatus: CalendarAccess.Status) {
@@ -616,7 +623,12 @@ public final class PermissionsService {
     if domains.contains(.accessibility) {
       #if DEBUG
         if let simAX = simulated?.accessibility {
+          let prev = accessibilityGranted
+          let prevShow = shouldShowAccessibilityWarning
           accessibilityGranted = simAX
+          if prev != simAX || prevShow != shouldShowAccessibilityWarning {
+            onPermissionChange?()
+          }
         } else {
           accessibilityLane.trigger()
         }
@@ -627,7 +639,11 @@ public final class PermissionsService {
     if domains.contains(.microphone) {
       #if DEBUG
         if let simMic = simulated?.microphone {
+          let prev = microphoneStatus
           microphoneStatus = simMic
+          if prev != simMic {
+            onPermissionChange?()
+          }
         } else {
           microphoneLane.trigger()
         }
@@ -663,14 +679,21 @@ public final class PermissionsService {
     _ = await calendarLane.fetch(deadline: .now + bound)
   }
 
-  /// Prompt for calendar access and run one bounded off-main status read before returning.
+  /// Prompt for calendar access, honoring a confirmed `true` grant immediately even if the
+  /// follow-up OS status read stalls; otherwise runs one bounded off-main clarification read.
   public func requestCalendarAccess(bound: Duration = .seconds(2)) async -> PermissionQueryOutcome<
     CalendarAccess.Status
   > {
     let simGen = simulationGeneration
-    await calendarRequester()
+    let granted = await calendarRequester()
     guard !Task.isCancelled else { return .cancelled }
     guard simulationGeneration == simGen else { return .unavailable }
+    if granted {
+      applyCalendarResult(.granted)
+      calendarLane.invalidate()
+      calendarLane.trigger()
+      return .value(.granted)
+    }
     calendarLane.invalidate()
     return await calendarLane.fetch(deadline: .now + bound)
   }
@@ -733,15 +756,9 @@ public final class PermissionsService {
       microphoneLane.trigger()
       return microphoneStatus == .authorized
     }
-    let previousPublished = microphoneStatus
     let fallbackStatus: AVAuthorizationStatus = granted ? .authorized : .denied
     pendingPromptMicGrant = granted
-    realMicrophoneStatus = fallbackStatus
-    hasResolvedMicrophone = true
-    microphoneStatus = fallbackStatus
-    if previousPublished != fallbackStatus {
-      onPermissionChange?()
-    }
+    publishMicrophoneState(fallbackStatus)
     microphoneLane.invalidate()
     microphoneLane.trigger()
     emitTelemetry("microphone", granted ? "granted" : "denied", "request")
@@ -777,6 +794,17 @@ public final class PermissionsService {
         _ = await requestMicrophoneAccess()
       }
     }
+  }
+
+  /// Opens System Settings directly on Privacy & Security, Microphone without running a prompt
+  /// or waiting on a stalled TCC read (e.g., while startup checks remain unresolved).
+  public func openMicrophoneSettingsPane() {
+    if isSimulated { return }
+    guard
+      let url = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+    else { return }
+    openMicrophoneSettings(url)
   }
 
   /// #3972: opens System Settings on Privacy & Security, Screen & System Audio Recording, where
@@ -842,9 +870,7 @@ public final class PermissionsService {
       return accessibilityGranted
     }
     let trusted = accessibilityPrompter()
-    realAccessibilityGranted = trusted
-    hasResolvedAccessibility = true
-    accessibilityGranted = trusted
+    applyAccessibilityResult(trusted, emitChangeTelemetry: false)
     accessibilityLane.invalidate()
     accessibilityLane.trigger()
     emitTelemetry("accessibility", trusted ? "granted" : "denied", "request")

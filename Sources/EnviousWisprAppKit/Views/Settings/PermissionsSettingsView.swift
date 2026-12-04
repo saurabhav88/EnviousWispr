@@ -23,10 +23,16 @@ struct PermissionsSettingsView: View {
                   LocalizedStringResource(
                     "Microphone access granted", comment: "Permissions settings: status when granted."))
               } else {
-                Button(action: requestMicrophone) {
+                Button {
+                  if resolvedMicrophone == nil {
+                    permissions.openMicrophoneSettingsPane()
+                  } else {
+                    requestMicrophone()
+                  }
+                } label: {
                   EnviousButtonLabel(SettingsItemCopy.AppSettings.requestAccess)
                 }
-                .settingsButton(isEnabled: resolvedMicrophone != nil)
+                .settingsButton(isEnabled: true)
                 .settingsMapRegistration(.permissionMicrophoneRequest)
               }
             }
@@ -48,11 +54,15 @@ struct PermissionsSettingsView: View {
                     "Accessibility access granted", comment: "Permissions settings: status when granted."))
               } else {
                 Button {
-                  _ = permissions.requestAccessibilityAccess()
+                  if resolvedAccessibility == nil {
+                    permissions.openAccessibilitySettings()
+                  } else {
+                    _ = permissions.requestAccessibilityAccess()
+                  }
                 } label: {
                   EnviousButtonLabel(SettingsItemCopy.AppSettings.openSystemSettings)
                 }
-                .settingsButton(isEnabled: resolvedAccessibility != nil)
+                .settingsButton(isEnabled: true)
                 .settingsMapRegistration(.permissionAccessibilityOpenSettings)
               }
             }

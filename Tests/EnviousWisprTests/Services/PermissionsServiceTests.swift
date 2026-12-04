@@ -427,7 +427,10 @@ import Testing
           _ = releaseSem.wait(timeout: .now() + 2)
           return .granted
         },
-        calendarRequester: { promptCalls.set(true) },
+        calendarRequester: {
+          promptCalls.set(true)
+          return false
+        },
         initialSnapshot: PermissionsService.Snapshot(
           microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
       defer { releaseSem.signal() }
@@ -720,6 +723,67 @@ import Testing
       try? await Task.sleep(for: .milliseconds(30))
       #expect(svc.resolvedAccessibilityGranted == true)
       #expect(emitted == false)
+    }
+
+    @MainActor
+    @Test("requestCalendarAccess honors confirmed true grant even when status read stalls")
+    func calendarPromptHonorsConfirmedGrantEvenWhenReadStalls() async {
+      let releaseSem = DispatchSemaphore(value: 0)
+      let svc = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: { .authorized },
+        calendarReader: {
+          _ = releaseSem.wait(timeout: .now() + 2)
+          return .notAsked
+        },
+        calendarRequester: { true },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+      defer { releaseSem.signal() }
+
+      let outcome = await svc.requestCalendarAccess(bound: .milliseconds(40))
+      #expect(outcome == .value(.granted))
+      #expect(svc.calendarStatus == .granted)
+    }
+
+    @MainActor
+    @Test("requestAccessibilityAccess notifies menu bar immediately when prompt finds a grant")
+    func accessibilityPromptNotifiesMenuBarOnGrant() {
+      let svc = PermissionsService(
+        accessibilityReader: { false },
+        accessibilityPrompter: { true },
+        emitTelemetry: { _, _, _ in },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: false))
+      var notified = 0
+      svc.onPermissionChange = { notified += 1 }
+
+      let granted = svc.requestAccessibilityAccess()
+      #expect(granted == true)
+      #expect(svc.accessibilityGranted == true)
+      #expect(notified == 1)
+    }
+
+    @MainActor
+    @Test("openMicrophoneSettingsPane opens System Settings without blocking while unresolved")
+    func openMicrophoneSettingsPaneWorksWhenUnresolved() {
+      let sem = DispatchSemaphore(value: 0)
+      var openedURL: URL?
+      let svc = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: {
+          _ = sem.wait(timeout: .now() + 2)
+          return .denied
+        },
+        openMicrophoneSettings: { openedURL = $0 },
+        calendarReader: { .notAsked })
+      defer { sem.signal() }
+
+      #expect(svc.resolvedMicrophoneStatus == nil)
+      svc.openMicrophoneSettingsPane()
+      #expect(
+        openedURL?.absoluteString
+          == "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
     }
   }
 

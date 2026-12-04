@@ -493,4 +493,64 @@ struct MeetingOnboardingModelTests {
     await calendarTask.value
     #expect(model.calendar == .granted)
   }
+
+  @Test("late observable microphone grant after bounded wait timeout still unlocks setup")
+  func lateObservableMicrophoneGrantUpdatesModel() async throws {
+    final class LocalMicBox: @unchecked Sendable {
+      private let lock = NSLock()
+      private var stored: AVAuthorizationStatus = .notDetermined
+      func set(_ status: AVAuthorizationStatus) { lock.withLock { stored = status } }
+      func read() -> AVAuthorizationStatus { lock.withLock { stored } }
+    }
+    let micSem = DispatchSemaphore(value: 0)
+    let micEntered = BoundedWait.Signal()
+    let micResult = LocalMicBox()
+    let permissions = PermissionsService(
+      accessibilityReader: { true },
+      microphoneReader: {
+        micEntered.fire()
+        _ = micSem.wait(timeout: .now() + 2)
+        return micResult.read()
+      },
+      calendarReader: { .notAsked },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true))
+    defer { micSem.signal() }
+
+    let settings = SettingsManager(
+      defaults: try #require(TestDefaults.suite("ew.tests.4973.latemic.\(UUID().uuidString)")))
+    let model = MeetingOnboardingModel(
+      dependencies: .init(
+        microphoneStatus: { permissions.microphoneStatus },
+        requestMicrophone: {},
+        callSoundStatus: { .granted },
+        requestCallSound: { .granted },
+        calendarStatus: { permissions.calendarStatus },
+        requestCalendar: { .value(.notAsked) },
+        refreshMicrophoneStatus: {
+          await permissions.refreshMicrophoneStatusAsync(deadline: .now + .milliseconds(25))
+        },
+        refreshCalendarStatus: nil,
+        openCallSoundSettings: {}, openCalendarSettings: {},
+        callSoundSupported: { true },
+        settings: settings,
+        emit: { _ in },
+        requestSpeakerLabelsModel: {}))
+
+    model.begin()
+    try await BoundedWait.until(micEntered)
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(model.microphone == .notAsked)
+
+    let micUpdated = BoundedWait.Signal()
+    permissions.onPermissionChange = {
+      if permissions.microphoneStatus == .authorized { micUpdated.fire() }
+    }
+    micResult.set(.authorized)
+    micSem.signal()
+
+    try await BoundedWait.until(micUpdated)
+    await Task.yield()
+    #expect(model.microphone == .granted)
+  }
 }
