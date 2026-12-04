@@ -354,6 +354,7 @@ public final class PermissionsService {
   private var initialSnapshotWaiters: [UUID: SnapshotWaiter] = [:]
   private let initialSnapshotTimers = SnapshotTimerBox()
   private var pendingPromptMicGrant = false
+  private var pendingPromptCalendarGrant = false
 
   /// Whether the user has explicitly dismissed the accessibility warning banner.
   /// Stored property so @Observable tracks changes and SwiftUI re-renders.
@@ -609,6 +610,18 @@ public final class PermissionsService {
   }
 
   private func applyCalendarResult(_ nowStatus: CalendarAccess.Status) {
+    var effective = nowStatus
+    if pendingPromptCalendarGrant {
+      if nowStatus == .notAsked {
+        effective = .granted
+      } else {
+        pendingPromptCalendarGrant = false
+      }
+    }
+    publishCalendarState(effective)
+  }
+
+  private func publishCalendarState(_ nowStatus: CalendarAccess.Status) {
     realCalendarStatus = nowStatus
     hasResolvedCalendar = true
     if calendarStatus != nowStatus {
@@ -689,7 +702,8 @@ public final class PermissionsService {
     guard !Task.isCancelled else { return .cancelled }
     guard simulationGeneration == simGen else { return .unavailable }
     if granted {
-      applyCalendarResult(.granted)
+      pendingPromptCalendarGrant = true
+      publishCalendarState(.granted)
       calendarLane.invalidate()
       calendarLane.trigger()
       return .value(.granted)
@@ -781,15 +795,13 @@ public final class PermissionsService {
     guard !Task.isCancelled, simulationGeneration == simGen, !isSimulated else { return }
 
     switch outcome {
-    case .unavailable, .cancelled:
+    case .cancelled:
       return
+    case .unavailable:
+      openMicrophoneSettingsPane()
     case .value(let status):
       if status == .denied || status == .restricted {
-        if let url = URL(
-          string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
-        {
-          openMicrophoneSettings(url)
-        }
+        openMicrophoneSettingsPane()
       } else {
         _ = await requestMicrophoneAccess()
       }

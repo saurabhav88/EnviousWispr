@@ -398,7 +398,7 @@ import Testing
         },
         initialSnapshot: PermissionsService.Snapshot(
           microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
-      defer { releaseSem.signal() }
+      defer { for _ in 0..<4 { releaseSem.signal() } }
 
       svc.refreshCalendarStatus()
       try await BoundedWait.until(entered)
@@ -433,7 +433,7 @@ import Testing
         },
         initialSnapshot: PermissionsService.Snapshot(
           microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
-      defer { releaseSem.signal() }
+      defer { for _ in 0..<4 { releaseSem.signal() } }
 
       let outcome = await blockedSvc.requestCalendarAccess(bound: .milliseconds(50))
       #expect(promptCalls.read() == true)
@@ -442,7 +442,7 @@ import Testing
     }
 
     @MainActor
-    @Test("requestMicrophoneAccessOrOpenSettings does not prompt or open Settings when timed out or cancelled")
+    @Test("requestMicrophoneAccessOrOpenSettings opens Settings on timeout without prompting and does nothing when cancelled")
     func micSettingsActionDoesNotMisrouteOnTimeout() async {
       let releaseSem = DispatchSemaphore(value: 0)
       let opened = BoolBox(false)
@@ -467,17 +467,19 @@ import Testing
         releaseSem.signal()
       }
 
-      await svc.requestMicrophoneAccessOrOpenSettings(bound: .milliseconds(40))
-      #expect(opened.read() == false)
-      #expect(requested.read() == false)
-
+      // When cancelled before completion, neither prompts nor opens Settings.
       let task = Task { @MainActor in
         await svc.requestMicrophoneAccessOrOpenSettings(bound: .seconds(1))
       }
       task.cancel()
       await task.value
-
       #expect(opened.read() == false)
+      #expect(requested.read() == false)
+
+      // When the live read stalls (.unavailable), opens System Settings directly for user recovery
+      // without invoking a system permission prompt.
+      await svc.requestMicrophoneAccessOrOpenSettings(bound: .milliseconds(40))
+      #expect(opened.read() == true)
       #expect(requested.read() == false)
     }
 
@@ -726,24 +728,36 @@ import Testing
     }
 
     @MainActor
-    @Test("requestCalendarAccess honors confirmed true grant even when status read stalls")
+    @Test("requestCalendarAccess honors confirmed true grant even when status read stalls or lags .notAsked")
     func calendarPromptHonorsConfirmedGrantEvenWhenReadStalls() async {
       let releaseSem = DispatchSemaphore(value: 0)
+      let calBox = CalendarBox(.notAsked)
       let svc = PermissionsService(
         accessibilityReader: { true },
         microphoneReader: { .authorized },
         calendarReader: {
           _ = releaseSem.wait(timeout: .now() + 2)
-          return .notAsked
+          return calBox.read()
         },
         calendarRequester: { true },
         initialSnapshot: PermissionsService.Snapshot(
           microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
-      defer { releaseSem.signal() }
+      defer { for _ in 0..<4 { releaseSem.signal() } }
 
       let outcome = await svc.requestCalendarAccess(bound: .milliseconds(40))
       #expect(outcome == .value(.granted))
       #expect(svc.calendarStatus == .granted)
+
+      // Release the stalled read returning `.notAsked`: lagging read must not undo `.granted`.
+      releaseSem.signal()
+      await svc.refreshCalendarStatusAsync()
+      #expect(svc.calendarStatus == .granted)
+
+      // A later conclusive revocation (`.denied`) supersedes the confirmed grant.
+      calBox.set(.denied)
+      releaseSem.signal()
+      await svc.refreshCalendarStatusAsync()
+      #expect(svc.calendarStatus == .denied)
     }
 
     @MainActor
