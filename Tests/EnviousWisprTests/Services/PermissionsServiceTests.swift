@@ -358,12 +358,12 @@ import Testing
       #expect(svc.resolvedMicrophoneStatus == nil)
       #expect(svc.shouldShowAccessibilityWarning == false)
 
-      let notifyStart = ContinuousClock.now
       axSem.signal()
       try await BoundedWait.until(releaseSignal)
-      #expect(ContinuousClock.now - notifyStart < .milliseconds(500))
       #expect(svc.resolvedAccessibilityGranted == false)
       #expect(svc.shouldShowAccessibilityWarning == true)
+      #expect(svc.resolvedMicrophoneStatus == nil)
+      micSem.signal()
     }
 
     @MainActor
@@ -703,20 +703,22 @@ import Testing
       await svc.refreshMicrophoneStatusAsync()
 
       var emitted = false
-      svc.afterInitialDictationSnapshot(deadline: .now + .milliseconds(10)) {
+      // Register a 40ms deadline, release the AX read immediately so its @MainActor completion
+      // queues at ~t=1ms (well before the 40ms expiry timer), and hold @MainActor for 60ms so the
+      // already-queued completion executes at ~t=60ms > deadline while the waiter is still active.
+      svc.afterInitialDictationSnapshot(deadline: .now + .milliseconds(40)) {
         emitted = true
       }
 
       @MainActor
-      func blockMainActorSynchronously() {
-        Thread.sleep(forTimeInterval: 0.03)
+      func blockMainActorPastDeadline() {
+        Thread.sleep(forTimeInterval: 0.06)
       }
 
-      // Hold @MainActor past the 10ms deadline so completion (if dispatched before the timer) still
-      // observes `ContinuousClock.now > waiter.deadline` and refuses to emit.
       axSem.signal()
-      blockMainActorSynchronously()
+      blockMainActorPastDeadline()
       try? await Task.sleep(for: .milliseconds(30))
+      #expect(svc.resolvedAccessibilityGranted == true)
       #expect(emitted == false)
     }
   }

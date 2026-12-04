@@ -430,8 +430,14 @@ struct MeetingOnboardingModelTests {
   @Test("independent microphone refresh still updates during an active calendar prompt")
   func micRefreshLandingDuringCalendarPromptUpdatesRow() async throws {
     let micAnswered = BoundedWait.Signal()
+    let micParked = BoundedWait.Signal()
+    let calParked = BoundedWait.Signal()
     var releaseMicRefresh: CheckedContinuation<Void, Never>?
     var releaseCalendarPrompt: CheckedContinuation<Void, Never>?
+    defer {
+      releaseMicRefresh?.resume()
+      releaseCalendarPrompt?.resume()
+    }
     let settings = SettingsManager(
       defaults: try #require(TestDefaults.suite("ew.tests.4973.micduringcal.\(UUID().uuidString)")))
     var micStatus: AVAuthorizationStatus = .notDetermined
@@ -444,11 +450,17 @@ struct MeetingOnboardingModelTests {
         requestCallSound: { .granted },
         calendarStatus: { .notAsked },
         requestCalendar: {
-          await withCheckedContinuation { releaseCalendarPrompt = $0 }
+          await withCheckedContinuation { continuation in
+            releaseCalendarPrompt = continuation
+            calParked.fire()
+          }
           return .value(.granted)
         },
         refreshMicrophoneStatus: {
-          await withCheckedContinuation { releaseMicRefresh = $0 }
+          await withCheckedContinuation { continuation in
+            releaseMicRefresh = continuation
+            micParked.fire()
+          }
           micStatus = .authorized
           micAnswered.fire()
         },
@@ -460,18 +472,24 @@ struct MeetingOnboardingModelTests {
         requestSpeakerLabelsModel: {}))
 
     model.begin()
+    try await BoundedWait.until(micParked)
+
     let calendarTask = Task { @MainActor in
       await model.allowCalendar()
     }
-    await Task.yield()
+    try await BoundedWait.until(calParked)
     #expect(model.asking == true)
 
-    releaseMicRefresh?.resume()
+    let micContinuation = releaseMicRefresh
+    releaseMicRefresh = nil
+    micContinuation?.resume()
     try await BoundedWait.until(micAnswered)
     await Task.yield()
     #expect(model.microphone == .granted)
 
-    releaseCalendarPrompt?.resume()
+    let calContinuation = releaseCalendarPrompt
+    releaseCalendarPrompt = nil
+    calContinuation?.resume()
     await calendarTask.value
     #expect(model.calendar == .granted)
   }
