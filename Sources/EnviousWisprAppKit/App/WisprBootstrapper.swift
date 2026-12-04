@@ -3708,7 +3708,7 @@ package final class WisprBootstrapper {
           await permissions.refreshMicrophoneStatusAsync()
         },
         refreshCalendarStatus: { [permissions] in
-          await permissions.refreshCalendarStatusAsync()
+          _ = await permissions.refreshCalendarStatusAsync()
         },
         openCallSoundSettings: { [permissions] in permissions.openSystemAudioRecordingSettings() },
         openCalendarSettings: { [permissions] in permissions.openCalendarSettings() },

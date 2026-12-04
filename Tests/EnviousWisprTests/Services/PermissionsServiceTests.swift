@@ -758,17 +758,20 @@ import Testing
       #expect(outcome == .value(.granted))
       #expect(svc.calendarStatus == .granted)
 
-      // Unblock the stalled `.notAsked` read and await lane drain: lagging read must not undo `.granted`.
+      // Unblock the stalled `.notAsked` read and require the service to return `.value(.notAsked)`
+      // (proving `applyCalendarResult(.notAsked)` ran without timing out) while keeping `.granted`.
       try await BoundedWait.until(firstReadEntered)
       blockFirstRead.set(false)
       releaseSem.signal()
-      await svc.refreshCalendarStatusAsync()
+      let notAskedOutcome = await svc.refreshCalendarStatusAsync()
       #expect(stalledNotAskedReturned.read())
+      #expect(notAskedOutcome == .value(.notAsked))
       #expect(svc.calendarStatus == .granted)
 
       // A later conclusive revocation (`.denied`) supersedes the confirmed grant.
       calBox.set(.denied)
-      await svc.refreshCalendarStatusAsync()
+      let deniedOutcome = await svc.refreshCalendarStatusAsync()
+      #expect(deniedOutcome == .value(.denied))
       #expect(svc.calendarStatus == .denied)
     }
 

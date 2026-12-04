@@ -688,8 +688,11 @@ public final class PermissionsService {
   }
 
   /// Bounded off-main calendar status refresh.
-  public func refreshCalendarStatusAsync(bound: Duration = .seconds(2)) async {
-    _ = await calendarLane.fetch(deadline: .now + bound)
+  @discardableResult
+  public func refreshCalendarStatusAsync(bound: Duration = .seconds(2)) async -> PermissionQueryOutcome<
+    CalendarAccess.Status
+  > {
+    await calendarLane.fetch(deadline: .now + bound)
   }
 
   /// Prompt for calendar access, honoring a confirmed `true` grant immediately even if the
