@@ -1,0 +1,159 @@
+import EnviousWisprServices
+import Foundation
+import Testing
+
+#if DEBUG
+
+  /// #4532 Smart Grant. When this fails, a returning user whose Accessibility switch shows on but
+  /// no longer works presses Grant and nothing happens, so the dictation key stays dead.
+  @Suite("Accessibility Smart Grant (#4532)", .tags(.productOutcome), .serialized)
+  @MainActor
+  struct AccessibilitySmartGrantTests {
+    typealias Outcome = PermissionsService.AccessibilitySelfHeal.Outcome
+
+    /// Fakes every system effect and counts it; `wait` parks on any counter with a deadline.
+    @MainActor
+    final class Harness {
+      var trusted = false, grantOnPrompt = false
+      var outcome: Outcome = .reset
+      var prompts = 0, paneOpens = 0, reads = 0
+      var resets: [String] = []
+      var reports: [(status: String, healID: String)] = []
+      private var waiters = CountWaiters("smart-grant")
+      private var watched: (() -> Int)?
+      let suite = "ew-test-4532-\(UUID().uuidString)"
+
+      func service(onboarded: Bool = true, poll: UInt64 = 60_000_000_000) -> PermissionsService {
+        let outcome = outcome
+        return PermissionsService(
+          accessibilityReader: { [unowned self] in
+            reads += 1
+            tick()
+            return trusted
+          },
+          openMicrophoneSettings: { [unowned self] _ in
+            paneOpens += 1
+            tick()
+          },
+          accessibilityPrompter: { [unowned self] in
+            prompts += 1
+            if grantOnPrompt { trusted = true }
+            return trusted
+          },
+          permissionPollIntervalNanoseconds: poll,
+          selfHeal: PermissionsService.AccessibilitySelfHeal(
+            bundleID: "com.enviouswispr.app.dev",
+            reset: { @MainActor [unowned self] id in
+              resets.append(id)
+              if outcome == .skippedTrusted { trusted = true }
+              return outcome
+            },
+            report: { [unowned self] in reports.append(($0, $1)) }),
+          onboardingEverCompleted: { onboarded },
+          flagStore: UserDefaults(suiteName: suite)!)
+      }
+
+      func tick() { if let watched { waiters.notify(reached: watched()) } }
+
+      /// True once `counter` reaches `target`; false with a recorded issue at the deadline.
+      func wait(_ counter: @escaping () -> Int, reaches target: Int) async -> Bool {
+        if counter() >= target { return true }
+        watched = counter
+        let id = UUID()
+        let deadline = Task { @MainActor in
+          try? await Task.sleep(for: .seconds(5))  // deadline-fallback: fail fast if the signal never arrives
+          waiters.resume(id: id)
+        }
+        await withCheckedContinuation { waiters.install(id: id, target: target, $0) }
+        deadline.cancel()
+        watched = nil
+        return counter() >= target
+      }
+
+      deinit { UserDefaults().removePersistentDomain(forName: suite) }
+    }
+
+    @Test("returning user: Grant resets only our entry once, reports it, prompts, opens the pane")
+    func returningUserIsRepaired() async {
+      let h = Harness()
+      let svc = h.service()
+      #expect(svc.requestAccessibilityAccess() == false)
+      _ = svc.requestAccessibilityAccess()  // a second press while the repair runs: plain prompt
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      #expect(h.resets == ["com.enviouswispr.app.dev"])
+      #expect(h.prompts == 2)
+      #expect(h.reports.map(\.status) == ["reset"])
+      #expect(h.reports.first?.healID.count == 36)
+    }
+
+    @Test("granted before on this build (no Setup flag): the stored flag allows the repair")
+    func everGrantedFlagSurvivesRelaunch() async {
+      let h = Harness()
+      h.trusted = true
+      _ = h.service(onboarded: false)  // first launch reads granted and stores the flag
+      h.trusted = false
+      h.outcome = .failed
+      let relaunched = h.service(onboarded: false)
+      _ = relaunched.requestAccessibilityAccess()
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      #expect(h.reports.map(\.status) == ["reset_failed"])
+    }
+
+    @Test(
+      "switch back on before the reset (queued or at launch): no outcome, granted shown at once",
+      arguments: [false, true])
+    func trustReturnedSkipsAndShowsGranted(atLaunch: Bool) async {
+      let h = Harness()
+      h.outcome = .skippedTrusted  // the launch-time check: the fake turns the switch on first
+      let svc = h.service()
+      _ = svc.requestAccessibilityAccess()
+      #expect(svc.accessibilityGranted == false)
+      if !atLaunch { h.trusted = true }  // turned on before the queued repair runs
+      let readsAtPress = h.reads
+      // A trust read, then the refresh read that ends the skip.
+      #expect(await h.wait({ h.reads }, reaches: readsAtPress + 2))
+      #expect(svc.accessibilityGranted)
+      #expect(h.reports.isEmpty)
+      #expect(h.paneOpens == 0)
+      #expect(h.resets.count == (atLaunch ? 1 : 0))
+    }
+
+    @Test("new user, trusted app, unlisted id and simulation never reset")
+    func controlsNeverReset() {
+      let newUser = Harness()
+      let trusted = Harness()
+      let simulated = Harness()
+      trusted.trusted = true
+      let services = [newUser.service(onboarded: false), trusted.service(), simulated.service()]
+      services[2].simulated = .init(accessibility: false)
+      for svc in services { _ = svc.requestAccessibilityAccess() }
+      #expect([newUser, trusted, simulated].allSatisfy { $0.resets.isEmpty })
+      let prompts: [Int] = [newUser.prompts, trusted.prompts, simulated.prompts]
+      #expect(prompts == [1, 1, 0])
+      for id in ["com.apple.dt.xctest.tool", nil] as [String?] {
+        let heal = PermissionsService.AccessibilitySelfHeal(bundleID: id) { _ in Outcome.reset }
+        #expect(heal == nil)
+      }
+    }
+
+    @Test(
+      "after a repair one more prompt comes on the next poll only while untrusted, never later",
+      arguments: [false, true])
+    func promptRetryOnlyWhileUntrusted(promptGrants: Bool) async {
+      let h = Harness()
+      h.grantOnPrompt = promptGrants
+      let svc = h.service(poll: 2_000_000)
+      _ = svc.requestAccessibilityAccess()
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      #expect(svc.accessibilityGranted == promptGrants)
+      h.trusted = false  // still untrusted, or a later revoke after the granted repair
+      h.grantOnPrompt = false
+      svc.refreshAccessibilityStatus()
+      svc.restartMonitoringIfNeeded()
+      let reads = h.reads
+      #expect(await h.wait({ h.reads }, reaches: reads + 4))  // several monitor ticks
+      #expect(h.prompts == (promptGrants ? 1 : 2))
+    }
+  }
+
+#endif

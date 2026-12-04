@@ -301,7 +301,9 @@ package final class WisprBootstrapper {
     // #1047: apply the persisted appearance before any window is built so a
     // pinned Dark never flashes white. `.system` clears the override (follow OS).
     AppearanceController.apply(settings.appearancePreference)
-    let permissions = PermissionsService()
+    // #4532: a completed Setup marks a returning user, so Grant may repair a stale entry.
+    let permissions = PermissionsService(
+      onboardingEverCompleted: { [weak settings] in settings?.onboardingEverCompleted ?? false })
     // #1177 (Telemetry Bible Phase 8): inject the live LLM-module telemetry sink at the
     // composition root. This is the ONLY KeychainManager that gets `.live`; it carries
     // the sink for the legacy-key-cleanup (Q3.3) + cloud-prewarm (A6) quiet limbs.

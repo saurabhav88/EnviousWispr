@@ -11,7 +11,87 @@ public final class PermissionsService {
   /// #4017: calendar access, stored so the EnviousMeet page's rows redraw when it changes.
   /// Refreshed after each request and when the app becomes active.
   public private(set) var calendarStatus: CalendarAccess.Status = .notAsked
-  public private(set) var accessibilityGranted: Bool = false
+  public private(set) var accessibilityGranted: Bool = false {
+    didSet {
+      // #4532 D2: remember that Accessibility worked for this build on this Mac. Simulated
+      // values never count.
+      if accessibilityGranted && !isSimulated { markAccessibilityEverGranted() }
+    }
+  }
+
+  /// #4532 D2: true once Accessibility has read granted for this build on this Mac (per-build key
+  /// on `.standard`, like the warning dismissal, because TCC grants are per build). Never cleared.
+  /// With `onboardingEverCompleted` it marks a returning user, the only kind Smart Grant resets.
+  public private(set) var accessibilityEverGranted: Bool
+
+  /// #4532: the Accessibility self-repair a Grant press may run. Pairs the app's own bundle id
+  /// (allowlisted) with the resetter, so a test can never name a real id without also replacing
+  /// the real reset.
+  public struct AccessibilitySelfHeal: Sendable {
+    /// tools-and-apps.md RULE: tccutil-bundle-id-scope: only our own two ids, never a bare reset.
+    public static let allowedBundleIDs: Set<String> = [
+      "com.enviouswispr.app", "com.enviouswispr.app.dev",
+    ]
+    /// What one reset did. `skippedTrusted`: Accessibility already worked again right before the
+    /// launch, so nothing ran (a reset then would clear a working grant).
+    public enum Outcome: Sendable { case reset, failed, skippedTrusted }
+
+    public let bundleID: String
+    public let reset: @Sendable (String) async -> Outcome
+    /// Sends `permission.status context=self_heal` with the outcome and the attempt's `heal_id`.
+    /// Injected so a test captures its own repair without the process-wide telemetry hook.
+    public let report: @MainActor @Sendable (_ status: String, _ healID: String) -> Void
+
+    /// Nil unless `bundleID` is one of `allowedBundleIDs` (test runners and renamed copies get no
+    /// repair).
+    public init?(
+      bundleID: String?, reset: @escaping @Sendable (String) async -> Outcome,
+      report: @escaping @MainActor @Sendable (_ status: String, _ healID: String) -> Void = {
+        TelemetryService.shared.permissionStatus(
+          permission: "accessibility", status: $0, context: "self_heal", healID: $1)
+      }
+    ) {
+      guard let bundleID, Self.allowedBundleIDs.contains(bundleID) else { return nil }
+      self.bundleID = bundleID
+      self.reset = reset
+      self.report = report
+    }
+
+    /// The running app's own id with the real reset.
+    public static var live: AccessibilitySelfHeal? {
+      AccessibilitySelfHeal(bundleID: Bundle.main.bundleIdentifier, reset: liveReset)
+    }
+
+    /// Runs `/usr/bin/tccutil reset Accessibility <id>` off the main actor as the logged-in user
+    /// (no admin). It clears only this app's Accessibility entry, so the switch shows off and
+    /// the user turns it on once. `.reset` only for a clean exit 0. Trust is read once more
+    /// right before the launch; what remains is the OS race between that read and the launch.
+    @Sendable static func liveReset(_ bundleID: String) async -> Outcome {
+      await Task.detached(priority: .userInitiated) {
+        if AXIsProcessTrusted() { return .skippedTrusted }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        process.arguments = ["reset", "Accessibility", bundleID]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return .failed }
+        process.waitUntilExit()
+        return process.terminationReason == .exit && process.terminationStatus == 0
+          ? .reset : .failed
+      }.value
+    }
+  }
+
+  private let selfHeal: AccessibilitySelfHeal?
+  private let onboardingEverCompleted: @MainActor () -> Bool
+  private let flagStore: UserDefaults
+  static let accessibilityEverGrantedKey = "ew.accessibility.everGranted"
+  /// One reset at a time; a press while one runs takes today's prompt path.
+  private var selfHealInFlight = false
+  /// #4532 §16: after a reset the app can be missing from the Accessibility list until a later
+  /// prompt re-adds it. Set after a repair; the next monitor tick prompts once more if still
+  /// untrusted, then clears.
+  private var promptRetryPending = false
 
   /// Called when either permission's status changes — set by AppDelegate/MenuBarController for
   /// icon and menu updates. #2549: renamed from `onAccessibilityChange`; the monitor below now
@@ -81,7 +161,10 @@ public final class PermissionsService {
     },
     calendarReader: @escaping () -> CalendarAccess.Status = { CalendarAccess.status() },
     permissionPollIntervalNanoseconds: UInt64 = UInt64(
-      TimingConstants.accessibilityPollIntervalSec * 1_000_000_000)
+      TimingConstants.accessibilityPollIntervalSec * 1_000_000_000),
+    selfHeal: AccessibilitySelfHeal? = .live,
+    onboardingEverCompleted: @escaping @MainActor () -> Bool = { false },
+    flagStore: UserDefaults = .standard
   ) {
     self.accessibilityReader = accessibilityReader
     self.microphoneReader = microphoneReader
@@ -90,9 +173,21 @@ public final class PermissionsService {
     self.accessibilityPrompter = accessibilityPrompter
     self.calendarReader = calendarReader
     self.permissionPollIntervalNanoseconds = permissionPollIntervalNanoseconds
+    self.selfHeal = selfHeal
+    self.onboardingEverCompleted = onboardingEverCompleted
+    self.flagStore = flagStore
+    accessibilityEverGranted = flagStore.bool(forKey: Self.accessibilityEverGrantedKey)
     microphoneStatus = microphoneReader()
     accessibilityGranted = accessibilityReader()
     calendarStatus = calendarReader()
+    // Property observers do not run in init; record the initial trusted read here.
+    if accessibilityGranted { markAccessibilityEverGranted() }
+  }
+
+  private func markAccessibilityEverGranted() {
+    guard !accessibilityEverGranted else { return }
+    accessibilityEverGranted = true
+    flagStore.set(true, forKey: Self.accessibilityEverGrantedKey)
   }
 
   private let calendarReader: () -> CalendarAccess.Status
@@ -261,16 +356,56 @@ public final class PermissionsService {
   /// Prompt the user to grant Accessibility permission in System Settings.
   /// Only called from explicit user action (e.g., Settings button). Never called automatically.
   /// Returns true if already granted; otherwise opens the System Settings prompt.
+  ///
+  /// #4532 Smart Grant: a returning user whose app is not trusted usually has a stale entry (the
+  /// switch shows on, macOS no longer matches it, and the prompt does nothing). Then the press
+  /// clears only this app's entry, prompts so the app is listed, and opens the Accessibility
+  /// pane, where one switch turn fixes it. Returns false at once; the repair finishes async. A
+  /// new user, a press while a repair runs, or a build without an allowlisted id takes today's
+  /// prompt.
   public func requestAccessibilityAccess() -> Bool {
     if isSimulated {
       accessibilityGranted = readAccessibility()
       return accessibilityGranted
+    }
+    if !selfHealInFlight, let selfHeal, !readAccessibility(),
+      accessibilityEverGranted || onboardingEverCompleted()
+    {
+      accessibilityGranted = false
+      runSelfHeal(selfHeal)
+      return false
     }
     let trusted = accessibilityPrompter()
     accessibilityGranted = trusted
     TelemetryService.shared.permissionStatus(
       permission: "accessibility", status: trusted ? "granted" : "denied", context: "request")
     return trusted
+  }
+
+  private func runSelfHeal(_ selfHeal: AccessibilitySelfHeal) {
+    selfHealInFlight = true
+    let healID = UUID().uuidString
+    Task { [weak self] in
+      guard let self else { return }
+      defer { self.selfHealInFlight = false }
+      // The press set the cached grant to false. If the user turned the switch on since then, a
+      // reset would clear a working grant: skip it, send no outcome, and show the real state.
+      guard !self.isSimulated else { return }
+      guard !self.readAccessibility() else { return self.refreshAccessibilityStatus() }
+      let outcome = await selfHeal.reset(selfHeal.bundleID)
+      // Simulation may have started while the reset ran: no prompt, pane or telemetry then.
+      guard !self.isSimulated else { return }
+      guard outcome != .skippedTrusted else { return self.refreshAccessibilityStatus() }
+      selfHeal.report(outcome == .reset ? "reset" : "reset_failed", healID)
+      _ = self.accessibilityPrompter()
+      self.openAccessibilitySettings()
+      self.refreshAccessibilityStatus()
+      // One more prompt on the next poll, only while still untrusted; the monitor runs then.
+      if !self.accessibilityGranted {
+        self.promptRetryPending = true
+        self.restartMonitoringIfNeeded()
+      }
+    }
   }
 
   /// Live Accessibility read for a telemetry SEAM that must observe the RESOLVED
@@ -365,6 +500,10 @@ public final class PermissionsService {
         try? await Task.sleep(nanoseconds: pollInterval)
         guard let self, !Task.isCancelled else { return }
         self.refreshAccessibilityStatus()
+        if self.promptRetryPending {
+          self.promptRetryPending = false
+          if !self.accessibilityGranted && !self.isSimulated { _ = self.accessibilityPrompter() }
+        }
         // #2549: read the mic status ONCE this tick and reuse the single
         // snapshot for the assignment, the change-notification comparison,
         // and the exit decision — never a second, independent
@@ -394,6 +533,7 @@ public final class PermissionsService {
         }
 
         if self.accessibilityGranted && microphoneAuthorizedNow {
+          self.promptRetryPending = false
           self.permissionMonitorTask = nil
           return
         }
