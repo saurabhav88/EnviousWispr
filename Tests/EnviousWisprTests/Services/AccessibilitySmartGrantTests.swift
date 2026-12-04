@@ -147,12 +147,24 @@ import Testing
       #expect(await h.wait({ h.paneOpens }, reaches: 1))
       #expect(svc.accessibilityGranted == promptGrants)
       h.trusted = false  // still untrusted, or a later revoke after the granted repair
-      h.grantOnPrompt = false
+      h.grantOnPrompt = !promptGrants  // the retry prompt itself restores trust
+      var edgeAt: Int?
+      svc.onAccessibilityGranted = {
+        edgeAt = h.reads
+        h.tick()
+      }
       svc.refreshAccessibilityStatus()
       svc.restartMonitoringIfNeeded()
       let reads = h.reads
-      #expect(await h.wait({ h.reads }, reaches: reads + 4))  // several monitor ticks
-      #expect(h.prompts == (promptGrants ? 1 : 2))
+      if promptGrants {
+        #expect(await h.wait({ h.reads }, reaches: reads + 4))  // several monitor ticks
+        #expect(h.prompts == 1)
+      } else {
+        // Granted on the retry's own tick (its one refresh read), not on the next poll.
+        #expect(await h.wait({ edgeAt ?? 0 }, reaches: reads + 1))
+        #expect(edgeAt == reads + 1)
+        #expect(h.prompts == 2)
+      }
     }
   }
 

@@ -13,11 +13,23 @@ public final class PermissionsService {
   public private(set) var calendarStatus: CalendarAccess.Status = .notAsked
   public private(set) var accessibilityGranted: Bool = false {
     didSet {
-      // #4532 D2: remember that Accessibility worked for this build on this Mac. Simulated
-      // values never count.
-      if accessibilityGranted && !isSimulated { markAccessibilityEverGranted() }
+      // Every writer (refresh, Grant, Smart Grant, simulation) lands here, so this is the one
+      // place a real grant is noticed. Simulated values never count.
+      guard !isSimulated, accessibilityGranted else { return }
+      // #4532 D2: remember that Accessibility worked for this build on this Mac.
+      markAccessibilityEverGranted()
+      // #4532 D3: a real false-to-true edge, once.
+      if !oldValue && !suppressGrantEdge { onAccessibilityGranted?() }
     }
   }
+
+  /// #4532 D3: called once on each real false-to-true Accessibility edge, from a refresh, a Grant
+  /// press or a Smart Grant repair; never for the initial read or a simulation change. The
+  /// keyboard listener retries at once instead of on its 5 s timer. A separate slot because
+  /// `onPermissionChange` is MenuBarController's single slot.
+  public var onAccessibilityGranted: (() -> Void)?
+  /// True while ending a DEBUG simulation re-reads the real value: that is not a grant edge.
+  private var suppressGrantEdge = false
 
   /// #4532 D2: true once Accessibility has read granted for this build on this Mac (per-build key
   /// on `.standard`, like the warning dismissal, because TCC grants are per build). Never cleared.
@@ -210,7 +222,9 @@ public final class PermissionsService {
     public var simulated: SimulatedPermissions? {
       didSet {
         microphoneStatus = readMicrophone()
+        suppressGrantEdge = true
         accessibilityGranted = readAccessibility()
+        suppressGrantEdge = false
         onPermissionChange?()
       }
     }
@@ -421,8 +435,12 @@ public final class PermissionsService {
   /// Re-check Accessibility permission using `AXIsProcessTrusted()` (no prompt).
   /// Detects revocation transitions (granted → revoked) and re-arms the warning.
   public func refreshAccessibilityStatus() {
+    applyAccessibilityRead(readAccessibility())
+  }
+
+  /// Store one Accessibility answer and report a flip, if any (#4532: also the retry prompt's).
+  private func applyAccessibilityRead(_ nowGranted: Bool) {
     let wasGranted = accessibilityGranted
-    let nowGranted = readAccessibility()
     accessibilityGranted = nowGranted
 
     guard wasGranted != nowGranted else { return }
@@ -502,7 +520,11 @@ public final class PermissionsService {
         self.refreshAccessibilityStatus()
         if self.promptRetryPending {
           self.promptRetryPending = false
-          if !self.accessibilityGranted && !self.isSimulated { _ = self.accessibilityPrompter() }
+          // A retry prompt that answers trusted is applied like a refresh read (one `changed`
+          // flip), so the grant edge and the listener install happen on this tick.
+          if !self.accessibilityGranted && !self.isSimulated && self.accessibilityPrompter() {
+            self.applyAccessibilityRead(true)
+          }
         }
         // #2549: read the mic status ONCE this tick and reuse the single
         // snapshot for the assignment, the change-notification comparison,

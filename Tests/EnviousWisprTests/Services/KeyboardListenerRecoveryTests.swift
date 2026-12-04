@@ -251,6 +251,7 @@ struct KeyboardListenerRecoveryTests {
     defer { rig.service.stop() }
     rig.stormHealth()
     await rig.storm(through: rig.effects.keyboardListenerSink)
+    rig.service.accessibilityDidReturn()  // the storm cooldown stands
     rig.service.suspend()
     rig.clock.now = 560
     rig.timers.fireDue()
@@ -336,11 +337,16 @@ struct KeyboardListenerRecoveryTests {
     }
     #expect(rig.effects.keyboardListenerInstalls == 3)
     #expect(rig.health.isEmpty)
-    // Access granted: the next retry installs, with no key input at all.
+    // #4532 D3: access granted. The next retry fires and queues its hop to main, but the grant
+    // edge arrives first and installs at once; the queued retry then installs nothing.
     rig.effects.failKeyboardListenerInstall = false
     rig.clock.now += TimingConstants.accessibilityPollIntervalSec
     rig.timers.fireDue()
+    rig.service.accessibilityDidReturn()
+    #expect(rig.effects.keyboardListenerInstalls == 4)
     await rig.retries.wait(until: 3)
+    #expect(rig.effects.keyboardListenerInstalls == 4)
+    #expect(rig.timers.pendingCount == 0)
     #expect(
       rig.health == [
         HotkeyListenerHealthReport(
@@ -351,6 +357,8 @@ struct KeyboardListenerRecoveryTests {
     rig.service.suspend()
     rig.service.resume()
     #expect(rig.health.count == 1)
+    rig.service.accessibilityDidReturn()  // already listening: no second listener
+    #expect(rig.effects.keyboardListenerInstalls == 5)
   }
 
   @Test("installs that never succeed report once when shortcuts stop, and only once")
@@ -367,6 +375,9 @@ struct KeyboardListenerRecoveryTests {
     #expect(rig.health.isEmpty)
     rig.service.stop()
     rig.service.stop()
+    rig.effects.failKeyboardListenerInstall = false
+    rig.service.accessibilityDidReturn()  // stopped: a grant installs nothing
+    #expect(rig.effects.keyboardListenerInstalls == 3)
     #expect(
       rig.health == [
         HotkeyListenerHealthReport(
@@ -396,6 +407,9 @@ struct KeyboardListenerRecoveryTests {
     #expect(rig.health.last?.installAttempts == 3)
     #expect(rig.health.last?.installFailures == 2)
     #expect(rig.health.last?.installs == 1)
+    rig.effects.failKeyboardListenerInstall = false
+    rig.service.accessibilityDidReturn()  // suspended after failures: installs nothing
+    #expect(rig.effects.keyboardListenerInstalls == 3)
     rig.service.resume()
   }
 

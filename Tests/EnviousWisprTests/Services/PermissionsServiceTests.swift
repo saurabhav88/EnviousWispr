@@ -35,8 +35,14 @@ import Testing
       }
       defer { TelemetryService.shared.testEventHook = nil }
 
+      var edges = 0  // #4532 D3: the grant edge that installs the shortcut listener at once
+      svc.onAccessibilityGranted = { edges += 1 }
       granted = false
       svc.refreshAccessibilityStatus()
+      granted = true
+      svc.simulated = .init(accessibility: false)
+      svc.simulated = nil  // ending a simulation re-reads the real grant: no edge
+      #expect(edges == 0)
 
       #expect(box.events.count == 1)
       let event = box.events.first
@@ -59,10 +65,20 @@ import Testing
       }
       defer { TelemetryService.shared.testEventHook = nil }
 
+      var prompted = false
+      let pressed = PermissionsService(
+        accessibilityReader: { granted }, accessibilityPrompter: { prompted }, selfHeal: nil)
+      var edges = 0
+      svc.onAccessibilityGranted = { edges += 1 }
+      pressed.onAccessibilityGranted = { edges += 10 }
       granted = true
       svc.refreshAccessibilityStatus()
+      svc.refreshAccessibilityStatus()  // a repeated true read is no second edge
+      prompted = true
+      _ = pressed.requestAccessibilityAccess()  // the Grant press answers trusted
+      #expect(edges == 11)
 
-      #expect(box.events.count == 1)
+      #expect(box.events.count == 2)
       #expect(box.events.first?.stringProps["status"] == "granted")
       #expect(box.events.first?.stringProps["context"] == "changed")
     }
@@ -71,6 +87,7 @@ import Testing
     @Test("no state change emits nothing (idempotent)")
     func noChangeNoEmit() {
       let svc = PermissionsService(accessibilityReader: { true })
+      svc.onAccessibilityGranted = { Issue.record("the initial granted read is not an edge") }
 
       let box = EventBox()
       TelemetryService.shared.testEventHook = { @Sendable event in

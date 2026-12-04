@@ -1063,6 +1063,10 @@ package final class WisprBootstrapper {
     // #1175: the live telemetry sink is constructor-injected so it is in place
     // before `start()` runs any registration (heart path + bootstrap ordering).
     let hotkeyService = HotkeyService(effects: makeHotkeyEffects(), telemetry: .live)
+    // #4532 D3: a returning Accessibility grant installs the missing keyboard listener at once.
+    permissions.onAccessibilityGranted = { [weak hotkeyService] in
+      hotkeyService?.accessibilityDidReturn()
+    }
 
     // 2c: the Remove drain's engine-unload seam — assignable only now that the
     // driver (and its adapter) exist; the wiring that built the coordinator ran

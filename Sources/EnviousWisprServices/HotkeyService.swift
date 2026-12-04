@@ -1498,6 +1498,17 @@ public final class HotkeyService {
     }
   }
 
+  /// #4532 D3: Accessibility just became granted (a real edge from `PermissionsService`). When the
+  /// last install failed and no listener is installed, install now instead of waiting up to the
+  /// 5 s retry. The install cancels the pending retry and moves the generation on, so a retry
+  /// already queued for the old attempt does nothing. A storm cooldown (no failed install) and a
+  /// stopped or suspended service are left alone.
+  public func accessibilityDidReturn() {
+    guard isEnabled, !isSuspended, keyboardListenerToken == nil, listenerFailuresSinceInstall > 0
+    else { return }
+    installKeyboardListener()
+  }
+
   /// Route one failed listener install (#3848). A missing Accessibility grant is an OS permission
   /// condition, not our defect (founder 2026-10-17), reported once per failure run as
   /// `listenerAwaitingAccessibility`. With the grant, the failure may be ours and
