@@ -55,6 +55,9 @@ struct PermissionsSettingsView: View {
                   }
                 }
                 .settingsButton(isEnabled: true)
+                // While stuck this button reads "Fix Now" but keeps this map identity: search
+                // lists the entry in every permission state today, because `.permissionState`
+                // visibility is never evaluated (#5230 owns showing it only with its button).
                 .settingsMapRegistration(.permissionAccessibilityOpenSettings)
               }
             }

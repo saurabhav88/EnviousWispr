@@ -185,10 +185,10 @@ public final class PermissionsService {
 
   /// The one warning projection, ignoring dismissal; nil when nothing is wrong. Stuck wins over
   /// not allowed because `requestAccessibilityAccess()` repairs the stuck state first, under the
-  /// same eligibility as here (not simulated, a repair available); otherwise Grant takes the
-  /// ordinary path and no stuck wording is shown.
+  /// same eligibility as here (not simulated, a repair available, Accessibility still read
+  /// allowed); otherwise Grant takes the ordinary path and no stuck wording is shown.
   public var accessibilityProblem: AccessibilityWarning? {
-    if accessibilityStuck, !isSimulated, selfHeal != nil {
+    if accessibilityStuck, !isSimulated, selfHeal != nil, accessibilityGranted {
       let restarts = selfHeal != nil && !repairRestartSpent && requestRepairRelaunch != nil
       return restarts ? .stuckWillRestart : .stuckOpensSettings
     }

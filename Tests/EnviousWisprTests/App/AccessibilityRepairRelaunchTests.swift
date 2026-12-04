@@ -77,6 +77,8 @@ import Testing
       #expect(relauncher.commits.count == 1 && relauncher.stillWanted[0]())
       h.trusted = false  // switched off before the quit: the queued restart is no longer wanted
       #expect(!relauncher.stillWanted[0]())
+      svc.refreshAccessibilityStatus()  // once the denial is read, every surface says not allowed
+      #expect(svc.accessibilityProblem == .notAllowed)
       relauncher.refusals[0]()
       _ = svc.requestAccessibilityAccess()  // read live at the click: Smart Grant, not a restart
       #expect(await h.wait({ h.paneOpens }, reaches: 1))  // the Smart Grant repair ran
