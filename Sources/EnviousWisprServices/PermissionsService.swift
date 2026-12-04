@@ -486,7 +486,8 @@ public final class PermissionsService {
     if !selfHealInFlight, let selfHeal, !readAccessibility(),
       accessibilityEverGranted || onboardingEverCompleted()
     {
-      accessibilityGranted = false
+      // A denial first seen here is a real revocation: re-arm the warning and report the flip.
+      applyAccessibilityRead(false)
       runSelfHeal(selfHeal)
       return false
     }

@@ -162,7 +162,11 @@ struct AppLanguagePreferenceTests {
           idle.notRelaunched += 1
           done.resume()
         },
-        wait: { idle.waits += 1 },
+        sharedBusy: { false },
+        wait: {
+          idle.waits += 1
+          await Task.yield()
+        },
         relaunch: { stillBusy, _, notRelaunched in
           idle.relaunches += 1
           if idle.relaunches == 1 {
@@ -184,9 +188,11 @@ struct AppLanguagePreferenceTests {
           recovered.notRelaunched += 1
           done.resume()
         },
+        sharedBusy: { false },
         wait: {
           recovered.waits += 1
           if recovered.waits == 3 { recovered.wanted = false }
+          await Task.yield()
         },
         relaunch: { _, _, _ in recovered.relaunches += 1 })
     }
@@ -201,7 +207,11 @@ struct AppLanguagePreferenceTests {
           failed.notRelaunched += 1
           done.resume()
         },
-        wait: { failed.waits += 1 },
+        sharedBusy: { false },
+        wait: {
+          failed.waits += 1
+          await Task.yield()
+        },
         relaunch: { _, _, notRelaunched in
           failed.relaunches += 1
           notRelaunched(.helperFailed)

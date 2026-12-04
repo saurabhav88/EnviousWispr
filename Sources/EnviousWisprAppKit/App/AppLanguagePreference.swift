@@ -202,12 +202,15 @@ enum AppRelauncher {
   /// shared relaunch guards once per `wait`, then asks `relaunch` (normally `relaunchWhenSafe`, whose
   /// final check still refuses at the last moment). A last-moment `.busy` refusal goes back to
   /// waiting. `onNotRelaunched` runs once, when the request is no longer wanted or the quit failed
-  /// for another reason.
+  /// for another reason. `sharedBusy` is the app-wide guard set (injected by tests only).
   @MainActor static func relaunchWhenIdle(
     isBusy: @escaping @MainActor () -> Bool,
     stillWanted: @escaping @MainActor () -> Bool,
     onTerminationCommit: @escaping @MainActor () -> Void,
     onNotRelaunched: @escaping @MainActor () -> Void,
+    sharedBusy: @escaping @MainActor () -> Bool = {
+      relaunchPending || ClipboardCleanup.hasPending || backgroundWorkInFlight()
+    },
     wait: @escaping @MainActor () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
     relaunch: @escaping @MainActor (
       _ stillBusy: @escaping @MainActor () -> Bool,
@@ -220,7 +223,7 @@ enum AppRelauncher {
   ) {
     Task { @MainActor in
       while stillWanted() {
-        if isBusy() || relaunchPending || ClipboardCleanup.hasPending || backgroundWorkInFlight() {
+        if isBusy() || sharedBusy() {
           await wait()
           continue
         }
@@ -228,7 +231,8 @@ enum AppRelauncher {
           if reason == .busy, stillWanted() {
             relaunchWhenIdle(
               isBusy: isBusy, stillWanted: stillWanted, onTerminationCommit: onTerminationCommit,
-              onNotRelaunched: onNotRelaunched, wait: wait, relaunch: relaunch)
+              onNotRelaunched: onNotRelaunched, sharedBusy: sharedBusy, wait: wait,
+              relaunch: relaunch)
           } else {
             onNotRelaunched()
           }

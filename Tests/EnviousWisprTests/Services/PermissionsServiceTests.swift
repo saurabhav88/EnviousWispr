@@ -311,6 +311,21 @@ import Testing
       #expect(!svc.hasAccessibilityPermission)
     }
 
+    @Test("a denial first seen by Grant re-arms a dismissed warning")
+    func grantSeenDenialRearmsWarning() async {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      svc.dismissAccessibilityWarning()  // the saved not-allowed dismissal from an earlier outage
+      defer { svc.resetAccessibilityWarningDismissal() }
+      #expect(svc.accessibilityWarningDismissed)
+      h.trusted = false  // switched off; no poll has read it yet
+      _ = svc.requestAccessibilityAccess()  // Smart Grant reads the denial first
+      #expect(!svc.accessibilityWarningDismissed)
+      #expect(svc.accessibilityWarning == .notAllowed)
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+    }
+
     @Test("stuck shows no stuck wording when Grant cannot repair it (no repair, or simulated)")
     func stuckWordingFollowsGrantEligibility() {
       var prompts = 0
