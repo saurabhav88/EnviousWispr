@@ -380,9 +380,9 @@ Every approved part on one sheet, from `DesignPartsSheets` (`Tests/EnviousWisprT
 Taken from the running dev app because the photo test cannot set these screens up. Refresh by hand.
 
 ## hand-window-dictation
-**Full window, Dictation Settings > Engine.** The main window as users see it (`MainWindowPresenter` default window size is `1100 x 760 pt`; captured at `1512 x 863 pt` in this photo). Manual photo, refresh by hand (captured 2026-11-12 on v2.6.0; live `Info.plist` is `2.6.2`).
+**Full window, Dictation Settings > Engine.** The main window shown at its minimum width (`750 x 863 pt`). The default window size is `1100 x 760 pt` (`MainWindowPresenter`). Manual photo, refresh by hand (captured 2026-12-04 on the v2.6.2 development build).
 - **Title bar:** traffic lights, the small rainbow mark to the left of the EnviousWispr name, and on the right a rest-hidden status badge, a gift button (What's New menu, `WhatsNewMenuView`), a bug button on a light purple tile (Send Feedback, `FeedbackToolbarButton`) and a filled purple "Dictate" button with a microphone glyph.
-- **Sidebar card (left):** logo mark, "EnviousWispr" with a "v2.6.0" tag (live `Info.plist` is `2.6.2`), a "Search settings" field, then History, RECORD (Dictation Settings, Keybinds, Transcribe a File, EnviousMeet with a BETA tag), PROCESS (AI Polish, Dictionary, Snippets), SYSTEM (App Settings, Diagnostics). The selected row is a filled purple pill with white text.
+- **Sidebar card (left):** logo mark, "EnviousWispr" with a "v2.6.2" tag, a "Search settings" field, then History, RECORD (Dictation Settings, Keybinds, Transcribe a File, EnviousMeet with a BETA tag), PROCESS (AI Polish, Dictionary, Snippets), SYSTEM (App Settings, Diagnostics). The selected row is a filled purple pill with white text.
 - **Content card (right):** the Settings page (`page-dictation-engine`), on the page background, inset from the window edge like the sidebar card.
 - **Swift:** `UnifiedWindowView` (`Views/Settings/SettingsView.swift`); the sidebar is a `ScrollView` of button rows. Frame: `SettingsLayout.windowFrameInset` and `windowCardRadius`.
 
