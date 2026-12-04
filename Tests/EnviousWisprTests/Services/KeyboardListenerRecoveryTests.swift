@@ -901,7 +901,8 @@ struct KeyboardListenerRecoveryTests {
   }
 
   /// #4532: a key-combo record shortcut is a Carbon chord that starts dictation without the tap,
-  /// so a failing tap is not reported as a stuck dictation shortcut. A key change recomputes it.
+  /// so a failing tap is not reported as a stuck dictation shortcut, unless Record Without Polish
+  /// is a bare modifier. A change to either key recomputes it.
   @Test("a key-combo record shortcut is never reported stuck; a key change recomputes it")
   func chordRecordKeyIsNotStuck() async {
     let rig = Rig()
@@ -919,6 +920,11 @@ struct KeyboardListenerRecoveryTests {
     #expect(stuck == [true])
     rig.service.toggleKeyCode = 49
     #expect(stuck == [true, false])
+    // A bare-modifier Record Without Polish key needs the tap too, even with a chord record key.
+    rig.service.recordUnpolishedBinding = .keyboard(keyCode: bareKey, modifiers: [])
+    #expect(stuck == [true, false, true])
+    rig.service.recordUnpolishedBinding = .unbound
+    #expect(stuck == [true, false, true, false])
     rig.service.stop()
   }
 }

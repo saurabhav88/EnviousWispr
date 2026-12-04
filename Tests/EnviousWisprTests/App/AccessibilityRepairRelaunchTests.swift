@@ -45,20 +45,31 @@ import Testing
       let svc = h.service()
       let relauncher = Relauncher(svc)
       svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityProblem == .stuckWillRestart)
       #expect(svc.requestAccessibilityAccess() == false)
       _ = svc.requestAccessibilityAccess()  // a repeat click shares the first request
       #expect(relauncher.commits.count == 1)
       #expect(h.resets.isEmpty && h.prompts == 0 && h.paneOpens == 0)
       relauncher.refusals[0](false)  // helper failed or quit refused
+      // The warning stops promising a restart; Fix Now opens the Accessibility pane instead.
+      #expect(svc.accessibilityProblem == .stuckOpensSettings)
+      _ = svc.requestAccessibilityAccess()
+      #expect(relauncher.commits.count == 1)
+      #expect(h.paneOpens == 1)
+      // A working listener re-arms the restart; the next stuck episode restarts again.
+      svc.noteListenerInstalled()
+      svc.setAccessibilityStuck(false)
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityProblem == .stuckWillRestart)
       _ = svc.requestAccessibilityAccess()
       #expect(relauncher.commits.count == 2)
       #expect(h.flags.object(forKey: key) == nil)  // nothing written before AppKit commits
       #expect(relauncher.stillWanted[1]())
       relauncher.commits[1]()
       let marker = h.flags.dictionary(forKey: key)
-      #expect(h.reports.map(\.status) == ["stuck", "relaunch_refused", "relaunch"])
-      #expect(Set(h.reports.map(\.healID)).count == 1)
-      #expect(marker?["id"] as? String == h.reports.first?.healID)
+      let restarts = h.reports.map(\.status).filter { $0.hasPrefix("relaunch") }
+      #expect(restarts == ["relaunch_refused", "relaunch"])
+      #expect(marker?["id"] as? String == h.reports.last?.healID)
       #expect(marker?["t"] as? Double == h.clock.timeIntervalSince1970)
       // The shortcut recovers while the restart waits: the request is no longer wanted.
       svc.noteListenerInstalled()

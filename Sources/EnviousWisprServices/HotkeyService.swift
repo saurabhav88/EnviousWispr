@@ -347,6 +347,7 @@ public final class HotkeyService {
     didSet {
       if recordUnpolishedBinding != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
+      publishAccessibilityStuck()
     }
   }
 
@@ -1660,9 +1661,13 @@ public final class HotkeyService {
     publishAccessibilityStuck()
   }
 
-  /// Recomputes `accessibilityStuck` from the streak and the record key (also on a key change).
+  /// Recomputes `accessibilityStuck` from the streak and the recording keys (also on a key change).
+  /// Stuck only while a recording key needs the listener: a bare-modifier record key, or a
+  /// bare-modifier Record Without Polish key (a chord for either works through Carbon).
   private func publishAccessibilityStuck() {
-    let stuck = trustedTapFailureStreak >= 2 && !recordBinding.isCarbonRegistrable
+    let needsListener =
+      !recordBinding.isCarbonRegistrable || recordUnpolishedBinding.isBareModifier
+    let stuck = trustedTapFailureStreak >= 2 && needsListener
     guard stuck != accessibilityStuck else { return }
     accessibilityStuck = stuck
     onAccessibilityStuckChanged?(stuck)

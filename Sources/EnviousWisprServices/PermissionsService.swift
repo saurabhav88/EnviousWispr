@@ -520,6 +520,9 @@ public final class PermissionsService {
       { [weak self] cancelled in
         self?.repairRelaunchPending = false
         // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
+        // Refused (the helper failed or the quit was refused): the warning stops promising a
+        // restart and Fix Now opens the Accessibility pane, until a real install re-arms it.
+        if !cancelled { self?.repairRestartSpent = true }
         selfHeal.report(cancelled ? "relaunch_cancelled" : "relaunch_refused", healID)
       },
       // Read right before the quit: the episode that asked must still be stuck, and Accessibility
