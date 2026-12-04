@@ -120,7 +120,7 @@ public final class VolumeSpaceCache: Sendable {
 
   /// The folder itself, or its nearest existing ancestor (a meeting store not created yet).
   /// Runs on the worker: `fileExists` can stall like the capacity query itself.
-  private static func nearestExistingFolder(_ path: String) -> String {
+  package static func nearestExistingFolder(_ path: String) -> String {
     var probe = URL(filePath: path, directoryHint: .isDirectory).standardizedFileURL
     while !FileManager.default.fileExists(atPath: probe.path) {
       let parent = probe.deletingLastPathComponent()
