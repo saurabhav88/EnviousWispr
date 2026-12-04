@@ -2,9 +2,9 @@
 """Environment probes every Live UAT recipe depends on, in one place (#2775).
 
 Each probe answers ONE question about the machine and returns
-`(level, detail)` with level in {"ok", "warn", "fail", "info"}. `uat.py preflight` runs them all and prints the result. After routing, AudioRig and
-take_gate reuse the raw mute reading before admitting loopback takes (#4133); that check
-does not apply the acoustic volume floor. Nothing here drives the app or blocks it.
+`(level, detail)` with level in {"ok", "warn", "fail", "info"}. `uat.py preflight` prints
+the results. AudioRig and take_gate reuse the mute and output level probe before admitting
+loopback takes (#4133, #4430). Nothing here drives the app or blocks it.
 
 Why these probes and not others: every one is a trap this repo already paid
 for, written up in `uat-testing.md` FACT: uat-gotchas or `code-tooling.md`
@@ -24,7 +24,7 @@ import os
 import subprocess
 import sys
 
-# The speaker is part of the instrument: TTS plays through the system output and
+# The system output is part of the instrument: TTS plays through it and
 # the app hears it through the microphone. Below this level a take is silent,
 # the app correctly reports empty text, and a UAT reads that as a product
 # defect. The value was 25 in `faultInjection.py`'s inline probe, which now

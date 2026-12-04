@@ -204,7 +204,7 @@ def frontmost_bundle():
 
 
 def check_loopback_output():
-    """Prove the current loopback route and mute state at this admission point (#4133).
+    """Prove the current loopback route and usable output level at admission (#4133, #4430).
 
     The bookends refuse an observed route change; they are not an atomic OS snapshot.
     Read only: mute/volume changes would need device-specific recovery journals.
@@ -215,10 +215,10 @@ def check_loopback_output():
             "audio-route",
             f"output is {device!r}, not {SILENT_DEVICE!r}. Use audio_rig.AudioRig, or set "
             "EW_UAT_SPEAKER_REASON for a deliberate speaker take")
-    _classification, _detail, _level, muted = preflight.output_volume()
+    classification, detail, _level, muted = preflight.output_volume()
     after = output_device()
     if after != device:
-        raise SetupFailed("audio-route", f"output changed from {device!r} to {after!r} while reading mute")
+        raise SetupFailed("audio-route", f"output changed from {device!r} to {after!r} while reading its level")
     if muted is True:
         raise SetupFailed(
             "audio-output",
@@ -228,8 +228,10 @@ def check_loopback_output():
     if muted is not False:
         raise SetupFailed("audio-output", f"could not read {SILENT_DEVICE}'s output mute state; "
                           "repair the osascript output-volume probe before retrying")
-    # The reader also classifies an acoustic volume floor. Loopback mute admission does
-    # not inherit that physical-speaker policy; an unmuted flag is not signal proof.
+    if classification != "ok":
+        raise SetupFailed(
+            "audio-output",
+            f"{SILENT_DEVICE}: {detail} Verify BlackHole is the active output before adjusting it")
 
 
 def check_before_play():
@@ -382,10 +384,13 @@ def _output_mute_self_test():
     rows = (
         ("muted output refuses", 75, True, [SILENT_DEVICE] * 2, "audio-output"),
         ("unmuted output admits", 75, False, [SILENT_DEVICE] * 2, None),
-        ("loopback does not inherit the acoustic volume floor", 19, False, [SILENT_DEVICE] * 2, None),
+        ("unmuted output below the floor refuses", 8, False, [SILENT_DEVICE] * 2, "audio-output"),
+        ("output one point under the floor refuses", preflight.MIN_OUTPUT_VOLUME - 1, False,
+         [SILENT_DEVICE] * 2, "audio-output"),
+        ("output at the floor admits", preflight.MIN_OUTPUT_VOLUME, False, [SILENT_DEVICE] * 2, None),
         ("unknown mute refuses", None, None, [SILENT_DEVICE] * 2, "audio-output"),
         ("wrong output refuses", 75, False, ["Speakers"], "audio-route"),
-        ("output changes during the mute read", 75, False, [SILENT_DEVICE, "Speakers"], "audio-route"),
+        ("output changes during the level read", 75, False, [SILENT_DEVICE, "Speakers"], "audio-route"),
     )
     with mock.patch.dict(os.environ, {"EW_UAT_SPEAKER_REASON": ""}), \
             mock.patch(__name__ + "._target", target), \
