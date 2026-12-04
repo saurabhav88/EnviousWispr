@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import Foundation
 import Testing
@@ -210,7 +211,7 @@ struct VolumeSpaceCacheTests {
 
   @Test("the important reader walks a missing folder to its nearest existing ancestor")
   func missingFolderReadsNearestAncestor() {
-    let existing = FileManager.default.temporaryDirectory.standardizedFileURL.path
+    let existing = TestTemporaryDirectory.url.standardizedFileURL.path
     #expect(VolumeSpaceCache.nearestExistingFolder(existing + "/ew-\(UUID().uuidString)/a/b") == existing)
     #expect(VolumeSpaceCache.nearestExistingFolder(existing) == existing)
   }
