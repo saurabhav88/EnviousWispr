@@ -4180,11 +4180,12 @@ package final class WisprBootstrapper {
       isMinting: { [weak self] in self?.engineCoordinator.isMintingAnySession ?? false },
       meetings: meetingCoordinator)
     // #4532 W2'': Grant while the shortcut is stuck restarts the app once, through the same safe
-    // relaunch, also refused while Setup is open.
+    // relaunch. While a dictation, a file import or Setup is busy it waits and then restarts
+    // (founder 2026-12-04), unless the shortcut recovers first.
     permissions.requestRepairRelaunch = { [weak self] commit, notRelaunched, stillWanted in
-      AppRelauncher.relaunchWhenSafe(
-        stillBusy: { [weak self] in (self?.repairRelaunchBusy ?? true) || !stillWanted() },
-        onTerminationCommit: commit, onNotRelaunched: { _ in notRelaunched() })
+      AppRelauncher.relaunchWhenIdle(
+        isBusy: { [weak self] in self?.repairRelaunchBusy ?? true }, stillWanted: stillWanted,
+        onTerminationCommit: commit, onNotRelaunched: notRelaunched)
     }
     AppLanguagePreference.live.forgetUnshippedOverride()
     // #1029: install the notification tap delegate eagerly at launch (decoupled

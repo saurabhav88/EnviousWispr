@@ -197,6 +197,48 @@ enum AppRelauncher {
     }
   }
 
+  /// #4532 (founder 2026-12-04): the repair restart waits for busy work to end instead of being
+  /// refused. While `stillWanted` holds, it checks `isBusy` (dictation, file import, Setup) and the
+  /// shared relaunch guards once per `wait`, then asks `relaunch` (normally `relaunchWhenSafe`, whose
+  /// final check still refuses at the last moment). A last-moment `.busy` refusal goes back to
+  /// waiting. `onNotRelaunched` runs once, when the request is no longer wanted or the quit failed
+  /// for another reason.
+  @MainActor static func relaunchWhenIdle(
+    isBusy: @escaping @MainActor () -> Bool,
+    stillWanted: @escaping @MainActor () -> Bool,
+    onTerminationCommit: @escaping @MainActor () -> Void,
+    onNotRelaunched: @escaping @MainActor () -> Void,
+    wait: @escaping @MainActor () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
+    relaunch: @escaping @MainActor (
+      _ stillBusy: @escaping @MainActor () -> Bool,
+      _ commit: @escaping @MainActor () -> Void,
+      _ notRelaunched: @escaping @MainActor (NotRelaunched) -> Void
+    ) -> Void = { stillBusy, commit, notRelaunched in
+      relaunchWhenSafe(
+        stillBusy: stillBusy, onTerminationCommit: commit, onNotRelaunched: notRelaunched)
+    }
+  ) {
+    Task { @MainActor in
+      while stillWanted() {
+        if isBusy() || relaunchPending || ClipboardCleanup.hasPending || backgroundWorkInFlight() {
+          await wait()
+          continue
+        }
+        relaunch({ isBusy() || !stillWanted() }, onTerminationCommit) { reason in
+          if reason == .busy, stillWanted() {
+            relaunchWhenIdle(
+              isBusy: isBusy, stillWanted: stillWanted, onTerminationCommit: onTerminationCommit,
+              onNotRelaunched: onNotRelaunched, wait: wait, relaunch: relaunch)
+          } else {
+            onNotRelaunched()
+          }
+        }
+        return
+      }
+      onNotRelaunched()
+    }
+  }
+
   /// True from a Settings relaunch request until its final decision has run, so a second click (or
   /// the other button) cannot start a second helper shell before AppKit handles the first (#4785).
   @MainActor private static var relaunchPending = false

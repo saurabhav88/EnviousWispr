@@ -140,6 +140,76 @@ struct AppLanguagePreferenceTests {
     #expect(AppLanguagePreference.name(of: "en") == "English")
   }
 
+  /// #4532 (founder 2026-12-04): when this fails, Fix Now during a dictation, a file import or
+  /// Setup does nothing, restarts mid-work, or restarts after the shortcut already recovered.
+  @MainActor
+  @Test("the repair restart waits for busy work, retries a last-moment refusal, stops when unwanted")
+  func repairRestartWaitsForIdle() async {
+    @MainActor final class Box {
+      var busyChecks = 0, waits = 0, relaunches = 0, notRelaunched = 0
+      var wanted = true
+    }
+    // Busy for two checks, then idle; the first restart is refused busy at the last moment.
+    let idle = Box()
+    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+      AppRelauncher.relaunchWhenIdle(
+        isBusy: {
+          idle.busyChecks += 1
+          return idle.busyChecks <= 2
+        },
+        stillWanted: { idle.wanted }, onTerminationCommit: {},
+        onNotRelaunched: {
+          idle.notRelaunched += 1
+          done.resume()
+        },
+        wait: { idle.waits += 1 },
+        relaunch: { stillBusy, _, notRelaunched in
+          idle.relaunches += 1
+          if idle.relaunches == 1 {
+            notRelaunched(.busy)
+          } else {
+            #expect(!stillBusy())
+            done.resume()
+          }
+        })
+    }
+    #expect(idle.waits == 2 && idle.relaunches == 2 && idle.notRelaunched == 0)
+
+    // The shortcut recovers while waiting: no restart, one "not relaunched".
+    let recovered = Box()
+    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+      AppRelauncher.relaunchWhenIdle(
+        isBusy: { true }, stillWanted: { recovered.wanted }, onTerminationCommit: {},
+        onNotRelaunched: {
+          recovered.notRelaunched += 1
+          done.resume()
+        },
+        wait: {
+          recovered.waits += 1
+          if recovered.waits == 3 { recovered.wanted = false }
+        },
+        relaunch: { _, _, _ in recovered.relaunches += 1 })
+    }
+    #expect(recovered.waits == 3 && recovered.relaunches == 0 && recovered.notRelaunched == 1)
+
+    // Another failure (helper or quit refused) ends the request once, without waiting again.
+    let failed = Box()
+    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+      AppRelauncher.relaunchWhenIdle(
+        isBusy: { false }, stillWanted: { true }, onTerminationCommit: {},
+        onNotRelaunched: {
+          failed.notRelaunched += 1
+          done.resume()
+        },
+        wait: { failed.waits += 1 },
+        relaunch: { _, _, notRelaunched in
+          failed.relaunches += 1
+          notRelaunched(.helperFailed)
+        })
+    }
+    #expect(failed.waits == 0 && failed.relaunches == 1 && failed.notRelaunched == 1)
+  }
+
   /// #4532 W2'': when this fails, a repair restart is lost, acted on after a refused quit (the
   /// app reopens at a later ordinary Quit), or started while work is in flight.
   @MainActor
