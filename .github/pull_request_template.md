@@ -24,8 +24,8 @@
 <!-- Leftovers this PR does not fix: anything found in the PR's own area that was not small
      enough to fix here, review findings left for later, and unrelated findings. One line each:
      what it is, why it is not fixed here, and the later PR or plan step that owns it, if any.
-     A new GitHub issue only when evidence shows how a user meets the defect in an ordinary
-     workflow (global GR-STAY-IN-SCOPE, founder 2026-12-04). Write "None" when there are none. -->
+     A new GitHub issue only as global GR-STAY-IN-SCOPE allows (founder 2026-12-04).
+     Write "None" when there are none. -->
 
 -
 
