@@ -4334,14 +4334,21 @@ package final class WisprBootstrapper {
       reply: reply)
   }
 
-  /// #4532 W2'': a repair restart now would lose work: dictation, a file transcription, Setup, the
-  /// shortcut box, an open sheet or modal, or Quick Add. Not detected: half-typed text in an inline
-  /// field or popover (title rename, summary editor, Feedback); an ordinary quit loses it the same
-  /// way. A focused text field is not a busy signal: a search field keeps focus and would block
-  /// the restart the user just asked for. Listed in the #4532 PR's Known limits.
+  /// #4532 W2'': a repair restart now would lose work. Enumerated from what quitting stops
+  /// (`applicationWillTerminate`) and what holds a draft only in memory: dictation, a meeting, a
+  /// file import from choosing the file until its words are saved (`externalImportBlock`, which
+  /// includes a finished transcript History did not save), a History audio export, Setup, the
+  /// shortcut box, an open sheet or modal, and Quick Add. Not detected: half-typed text in an
+  /// inline field or popover (title rename, summary editor, Feedback), which an ordinary quit loses
+  /// the same way, and a model download, which starts again after the restart. A focused text
+  /// field is not a busy signal: a search field keeps focus and would block the restart the user
+  /// just asked for. Listed in the #4532 PR's Known limits.
   private var repairRelaunchBusy: Bool {
     AppRelauncher.workInFlight(
       dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
+      || meetingCoordinator.isMeetingActive
+      || fileImportCoordinator.externalImportBlock != nil
+      || !historyAudioExport.inFlight.isEmpty
       || NSApp.windows.contains {
         OnboardingWindowIdentity.matches($0) && ($0.isVisible || $0.isMiniaturized)
       }

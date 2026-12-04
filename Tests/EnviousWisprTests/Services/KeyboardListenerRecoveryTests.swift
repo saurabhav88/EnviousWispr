@@ -882,6 +882,29 @@ struct KeyboardListenerRecoveryTests {
     #expect(rig.effects.keyboardListenerToken != nil)
   }
 
+  /// #4532: when this fails, turning shortcuts off while the shortcut is stuck leaves a keyboard
+  /// listener running, because the stuck flip finds a returning grant and installs one.
+  @Test("stopping while stuck never reinstalls the listener from the stuck flip")
+  func stopWhileStuckInstallsNothing() async {
+    let rig = Rig()
+    rig.service.onAccessibilityStuckChanged = { [weak rig] stuck in
+      if !stuck { rig?.service.accessibilityDidReturn() }  // the grant edge a refresh can find
+    }
+    rig.service.start()
+    rig.effects.keyboardListenerHealthAnswer = KeyboardListenerHealth(
+      terminal: .accessRevoked, disableEpisodes: 1, reenables: 0, cost: nil)
+    await rig.send(.accessRevoked, through: rig.effects.keyboardListenerSink)  // 1
+    rig.effects.failKeyboardListenerInstall = true
+    await rig.failedRetry(1)  // 2: stuck
+    #expect(rig.service.accessibilityStuck)
+    rig.effects.failKeyboardListenerInstall = false
+    let installs = rig.effects.keyboardListenerInstalls
+    rig.service.stop()
+    #expect(!rig.service.accessibilityStuck)
+    #expect(rig.effects.keyboardListenerInstalls == installs)
+    #expect(rig.effects.keyboardListenerToken == nil)
+  }
+
   @Test("stuck needs two trusted tap failures in a row, across retries; anything else ends it")
   func stuckStreakBoundaries() async {
     let rig = Rig()

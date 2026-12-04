@@ -674,8 +674,11 @@ public final class HotkeyService {
     unregisterToggleHotkey()
     removeCarbonEventHandler()
     removeKeyboardListener(reason: "stop")
-    noteTapResult(trustedTapFailure: false)
+    // #4532: stopped before the stuck flip is published, which can refresh permissions and reach
+    // `accessibilityDidReturn()`; that must see a stopped service and install nothing.
     isEnabled = false
+    listenerRevokedSinceInstall = false
+    noteTapResult(trustedTapFailure: false)
     engine.forgetHeld()
     performCleanup()
   }
