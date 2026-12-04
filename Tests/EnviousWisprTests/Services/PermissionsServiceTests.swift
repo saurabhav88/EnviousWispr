@@ -311,6 +311,19 @@ import Testing
       #expect(!svc.hasAccessibilityPermission)
     }
 
+    @Test("stuck cleared by a retry that reads Accessibility off: the not-allowed warning takes over")
+    func stuckClearedByRevocationWarnsNotAllowed() {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityProblem == .stuckOpensSettings)  // no restart wired here
+      h.trusted = false  // switched off; the next listener retry reads it and ends the streak
+      svc.setAccessibilityStuck(false)
+      #expect(svc.accessibilityProblem == .notAllowed)
+      #expect(!svc.hasAccessibilityPermission)
+    }
+
     @Test("a denial first seen by Grant re-arms a dismissed warning")
     func grantSeenDenialRearmsWarning() async {
       let h = Harness()

@@ -128,6 +128,10 @@ public final class PermissionsService {
       resolveRelaunchOutcome(fixed: false)
     } else if !stuck {
       stuckHealID = nil  // the episode ended; a later one gets its own id
+      // Stuck also clears when a retry finds Accessibility switched off; read it now (polling may
+      // be stopped) so the not-allowed warning takes over and monitoring watches for the grant.
+      refreshAccessibilityStatus()
+      restartMonitoringIfNeeded()
     }
     onPermissionChange?()
   }

@@ -146,77 +146,92 @@ struct AppLanguagePreferenceTests {
   @Test("the repair restart waits for busy work, retries a last-moment refusal, stops when unwanted")
   func repairRestartWaitsForIdle() async {
     @MainActor final class Box {
-      var busyChecks = 0, waits = 0, relaunches = 0, notRelaunched = 0
+      var busyChecks = 0, waits = 0, relaunches = 0, notRelaunched = 0, ends = 0
       var wanted = true
+      private var waiters = CountWaiters("relaunch-when-idle")
+      /// The request ended: a restart was asked for, or "not relaunched" was reported.
+      func end() {
+        ends += 1
+        waiters.notify(reached: ends)
+      }
+      /// True once the request ended; records a failure instead of hanging if it never does.
+      func ended() async -> Bool {
+        if ends >= 1 { return true }
+        let id = UUID()
+        let deadline = Task { @MainActor in
+          try? await Task.sleep(for: .seconds(5))  // deadline-fallback: fail fast if the signal never arrives
+          self.waiters.resume(id: id)
+        }
+        await withCheckedContinuation { waiters.install(id: id, target: 1, $0) }
+        deadline.cancel()
+        return ends >= 1
+      }
     }
     // Busy for two checks, then idle; the first restart is refused busy at the last moment.
     let idle = Box()
-    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-      AppRelauncher.relaunchWhenIdle(
-        isBusy: {
-          idle.busyChecks += 1
-          return idle.busyChecks <= 2
-        },
-        stillWanted: { idle.wanted }, onTerminationCommit: {},
-        onNotRelaunched: {
-          idle.notRelaunched += 1
-          done.resume()
-        },
-        sharedBusy: { false },
-        wait: {
-          idle.waits += 1
-          await Task.yield()
-        },
-        relaunch: { stillBusy, _, notRelaunched in
-          idle.relaunches += 1
-          if idle.relaunches == 1 {
-            notRelaunched(.busy)
-          } else {
-            #expect(!stillBusy())
-            done.resume()
-          }
-        })
-    }
+    AppRelauncher.relaunchWhenIdle(
+      isBusy: {
+        idle.busyChecks += 1
+        return idle.busyChecks <= 2
+      },
+      stillWanted: { idle.wanted }, onTerminationCommit: {},
+      onNotRelaunched: {
+        idle.notRelaunched += 1
+        idle.end()
+      },
+      sharedBusy: { false },
+      wait: {
+        idle.waits += 1
+        await Task.yield()
+      },
+      relaunch: { stillBusy, _, notRelaunched in
+        idle.relaunches += 1
+        if idle.relaunches == 1 {
+          notRelaunched(.busy)
+        } else {
+          #expect(!stillBusy())
+          idle.end()
+        }
+      })
+    #expect(await idle.ended())
     #expect(idle.waits == 2 && idle.relaunches == 2 && idle.notRelaunched == 0)
 
     // The shortcut recovers while waiting: no restart, one "not relaunched".
     let recovered = Box()
-    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-      AppRelauncher.relaunchWhenIdle(
-        isBusy: { true }, stillWanted: { recovered.wanted }, onTerminationCommit: {},
-        onNotRelaunched: {
-          recovered.notRelaunched += 1
-          done.resume()
-        },
-        sharedBusy: { false },
-        wait: {
-          recovered.waits += 1
-          if recovered.waits == 3 { recovered.wanted = false }
-          await Task.yield()
-        },
-        relaunch: { _, _, _ in recovered.relaunches += 1 })
-    }
+    AppRelauncher.relaunchWhenIdle(
+      isBusy: { true }, stillWanted: { recovered.wanted }, onTerminationCommit: {},
+      onNotRelaunched: {
+        recovered.notRelaunched += 1
+        recovered.end()
+      },
+      sharedBusy: { false },
+      wait: {
+        recovered.waits += 1
+        if recovered.waits == 3 { recovered.wanted = false }
+        await Task.yield()
+      },
+      relaunch: { _, _, _ in recovered.relaunches += 1 })
+    #expect(await recovered.ended())
     #expect(recovered.waits == 3 && recovered.relaunches == 0 && recovered.notRelaunched == 1)
 
     // Another failure (helper or quit refused) ends the request once, without waiting again.
     let failed = Box()
-    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-      AppRelauncher.relaunchWhenIdle(
-        isBusy: { false }, stillWanted: { true }, onTerminationCommit: {},
-        onNotRelaunched: {
-          failed.notRelaunched += 1
-          done.resume()
-        },
-        sharedBusy: { false },
-        wait: {
-          failed.waits += 1
-          await Task.yield()
-        },
-        relaunch: { _, _, notRelaunched in
-          failed.relaunches += 1
-          notRelaunched(.helperFailed)
-        })
-    }
+    AppRelauncher.relaunchWhenIdle(
+      isBusy: { false }, stillWanted: { true }, onTerminationCommit: {},
+      onNotRelaunched: {
+        failed.notRelaunched += 1
+        failed.end()
+      },
+      sharedBusy: { false },
+      wait: {
+        failed.waits += 1
+        await Task.yield()
+      },
+      relaunch: { _, _, notRelaunched in
+        failed.relaunches += 1
+        notRelaunched(.helperFailed)
+      })
+    #expect(await failed.ended())
     #expect(failed.waits == 0 && failed.relaunches == 1 && failed.notRelaunched == 1)
   }
 
