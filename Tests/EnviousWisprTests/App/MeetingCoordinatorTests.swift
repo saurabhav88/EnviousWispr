@@ -411,6 +411,9 @@ struct MeetingCoordinatorTests {
     var freeBytes: Int64? = 50_000_000_000
     /// #4118: how many times the coordinator read the free space (once per segment update).
     var freeBytesReads = 0
+    /// #4893 repro: how long each free-space read blocks its caller, and whether one began.
+    var freeBytesStall: TimeInterval = 0
+    let freeBytesEntered = OSAllocatedUnfairLock(initialState: false)
     /// #4105: the transcript language Settings holds now (`meetingLanguageMode`).
     var language: LanguageMode = .auto
     var activitiesBegun = 0
@@ -494,6 +497,10 @@ struct MeetingCoordinatorTests {
         },
         freeDiskBytes: { [self] in
           freeBytesReads += 1
+          if freeBytesStall > 0 {
+            freeBytesEntered.withLock { $0 = true }
+            Thread.sleep(forTimeInterval: freeBytesStall)
+          }
           return freeBytes
         },
         meetingCalendarAtStart: { [self] startedAt in
@@ -2385,6 +2392,32 @@ struct MeetingCoordinatorTests {
     #expect(recording.allSatisfy { $0.segments.values.reduce(0) { $0 + $1.count } <= 2 })
     let stopped = try #require(writes.first { $0.state == .queued })
     #expect(stopped.segments[.callSound] == expected)
+  }
+
+  @Test(
+    "#4893 repro: a slow free-space read at segment end does not freeze the app",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/4893", "meeting disk check on main"))
+  func slowDiskReadAtSegmentEndKeepsAppResponsive() async throws {
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    await coordinator.start(from: .history)
+    let recorder = try #require(harness.recorders.first)
+    await Self.drainMeetingFiles()
+    harness.freeBytesStall = 2.5
+    let entered = harness.freeBytesEntered
+    let hop = Task.detached { () -> Duration in
+      while !entered.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) }
+      let clock = ContinuousClock()
+      let start = clock.now
+      await MainActor.run {}
+      return clock.now - start
+    }
+    recorder.onSegment(
+      .callSound, MeetingSegmentInfo(index: 1, fileName: "system-1.caf", startMs: 0, frameCount: 160))
+    let blocked = await hop.value
+    harness.freeBytesStall = 0
+    #expect(blocked < .milliseconds(500), "the main thread waited \(blocked) for the disk read")
+    await coordinator.stop(reason: .user)
   }
 
   @Test("#4118: an interrupted meeting offers no playback until its pass ends")
