@@ -759,7 +759,10 @@ struct SettingsMapRenderingTests {
     let granted = state != "denied"
     let permissions = PermissionsService(
       accessibilityReader: { granted }, microphoneReader: { granted ? .authorized : .denied },
-      openMicrophoneSettings: { _ in })
+      openMicrophoneSettings: { _ in },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: granted ? .authorized : .denied,
+        accessibilityGranted: granted))
     var page: AnyView
     switch state {
     case "restartNeeded":

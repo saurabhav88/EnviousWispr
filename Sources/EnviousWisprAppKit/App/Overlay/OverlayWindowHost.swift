@@ -125,7 +125,9 @@ final class OverlayWindowHost: OverlayWindowHosting {
   private var spaceChangeObservation: (any WorkspaceObservation)?
 
   init(
-    screens: @escaping () -> OverlayScreenResolver = { .live },
+    screens: @escaping () -> OverlayScreenResolver = {
+      .live(isAccessibilityTrusted: { false })
+    },
     effects: DesktopOverlayEffects
   ) {
     self.screens = screens
@@ -463,18 +465,29 @@ struct OverlayScreenResolver {
   }
 
   @MainActor
-  static let live = OverlayScreenResolver(
-    containing: { rect in
-      let displays = NSScreen.screens
-      return displayIndex(containing: rect, in: displays.map(\.frame)).map {
-        geometry(displays[$0])
-      }
-    },
-    fresh: { targetDisplay(preferForegroundWindow: true) },
-    current: { targetDisplay(preferForegroundWindow: false) })
+  static func live(isAccessibilityTrusted: @escaping @MainActor () -> Bool)
+    -> OverlayScreenResolver
+  {
+    OverlayScreenResolver(
+      containing: { rect in
+        let displays = NSScreen.screens
+        return displayIndex(containing: rect, in: displays.map(\.frame)).map {
+          geometry(displays[$0])
+        }
+      },
+      fresh: {
+        targetDisplay(preferForegroundWindow: true, isAccessibilityTrusted: isAccessibilityTrusted())
+      },
+      current: {
+        targetDisplay(
+          preferForegroundWindow: false, isAccessibilityTrusted: isAccessibilityTrusted())
+      })
+  }
 
   @MainActor
-  private static func targetDisplay(preferForegroundWindow: Bool) -> ScreenGeometry? {
+  private static func targetDisplay(
+    preferForegroundWindow: Bool, isAccessibilityTrusted: Bool
+  ) -> ScreenGeometry? {
     let displays = NSScreen.screens
     let pointer = NSEvent.mouseLocation
     guard
@@ -494,7 +507,10 @@ struct OverlayScreenResolver {
     }
 
     let display = displays[fallback]
-    return geometry(display, hasFullScreenSpace: isFrontmostAppFullScreen(on: display))
+    return geometry(
+      display,
+      hasFullScreenSpace: isFrontmostAppFullScreen(
+        on: display, isAccessibilityTrusted: isAccessibilityTrusted))
   }
 
   @MainActor
@@ -568,8 +584,10 @@ struct OverlayScreenResolver {
   /// requesting Screen Recording, which is a product decision and not something
   /// to fold into a positioning fix.
   @MainActor
-  private static func isFrontmostAppFullScreen(on screen: NSScreen) -> Bool {
-    guard screen == NSScreen.main, AXIsProcessTrusted(),
+  private static func isFrontmostAppFullScreen(
+    on screen: NSScreen, isAccessibilityTrusted: Bool
+  ) -> Bool {
+    guard screen == NSScreen.main, isAccessibilityTrusted,
       let frontApp = NSWorkspace.shared.frontmostApplication
     else { return false }
     let axApp = AXUIElementCreateApplication(frontApp.processIdentifier)

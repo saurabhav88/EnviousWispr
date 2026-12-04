@@ -111,7 +111,9 @@ import EnviousWisprAppKitTestSupport
     func snapshotConfigBlock() {
       let suite = TestDefaults.suite("P4Snap-\(UUID().uuidString)")!
       let settings = SettingsManager(defaults: suite)
-      let permissions = PermissionsService(accessibilityReader: { true })
+      let permissions = PermissionsService(
+        accessibilityReader: { true },
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true))
       let builder = StandingSnapshotBuilder(
         settings: settings,
         keychainManager: KeychainManager(),
@@ -145,7 +147,10 @@ import EnviousWisprAppKitTestSupport
         settings: settings,
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
-        permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
+        permissions: PermissionsService(
+          accessibilityReader: { true },
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true)),
+        cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let snap = capture { builder.emit() }.named("settings.snapshot").first
       #expect(snap?.stringProps["llm_model"] == "custom")  // deny-by-default, never the raw name

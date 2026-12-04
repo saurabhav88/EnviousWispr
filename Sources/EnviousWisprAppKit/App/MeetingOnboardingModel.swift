@@ -35,7 +35,9 @@ final class MeetingOnboardingModel {
     /// Nil when no request could be made (the TCC functions are missing on this macOS).
     var requestCallSound: @MainActor () async -> SystemAudioPermission.Status?
     var calendarStatus: @MainActor () -> CalendarAccess.Status
-    var requestCalendar: @MainActor () async -> CalendarAccess.Status
+    var requestCalendar: @MainActor () async -> PermissionQueryOutcome<CalendarAccess.Status>
+    var refreshMicrophoneStatus: (@MainActor () async -> Void)? = nil
+    var refreshCalendarStatus: (@MainActor () async -> Void)? = nil
     var openCallSoundSettings: @MainActor () -> Void
     var openCalendarSettings: @MainActor () -> Void
     /// Whether this Mac can record the call sound at all (#4346: macOS 14.2+, the same floor as
@@ -70,6 +72,8 @@ final class MeetingOnboardingModel {
   private var visitReported = false
   /// The furthest screen this visit reached, for `meeting.setup` (R8).
   private var furthest: Screen = .welcome
+  @ObservationIgnored private var micRefreshGeneration: UInt64 = 0
+  @ObservationIgnored private var calendarRefreshGeneration: UInt64 = 0
 
   init(dependencies: Dependencies) {
     deps = dependencies
@@ -87,16 +91,50 @@ final class MeetingOnboardingModel {
     refresh()
   }
 
-  /// Reads what macOS says now. Called on appear and when the app becomes active again (the
-  /// user may have changed a permission in System Settings). A skip the user chose stays a
-  /// skip unless macOS now reports access.
+  /// Reads cached permission posture and triggers independent non-blocking refreshes for
+  /// microphone and calendar so a stall in one never delays the other. A skip the user chose
+  /// stays a skip unless macOS now reports access.
   func refresh() {
-    microphone = Self.microphoneState(deps.microphoneStatus(), current: microphone)
+    applyMicrophoneStatusFromDeps()
     switch deps.callSoundStatus() {
     case .granted: callSound = .granted
     case .denied: callSound = .denied
     case .unknown: break
     }
+    applyCalendarStatusFromDeps()
+
+    if let refreshMic = deps.refreshMicrophoneStatus {
+      micRefreshGeneration &+= 1
+      let expectedGen = micRefreshGeneration
+      let visit = visitStart
+      Task { [weak self] in
+        await refreshMic()
+        guard let self, self.micRefreshGeneration == expectedGen,
+          self.visitStart == visit, !self.asking
+        else { return }
+        self.applyMicrophoneStatusFromDeps()
+      }
+    }
+
+    if let refreshCalendar = deps.refreshCalendarStatus {
+      calendarRefreshGeneration &+= 1
+      let expectedGen = calendarRefreshGeneration
+      let visit = visitStart
+      Task { [weak self] in
+        await refreshCalendar()
+        guard let self, self.calendarRefreshGeneration == expectedGen,
+          self.visitStart == visit, !self.asking
+        else { return }
+        self.applyCalendarStatusFromDeps()
+      }
+    }
+  }
+
+  private func applyMicrophoneStatusFromDeps() {
+    microphone = Self.microphoneState(deps.microphoneStatus(), current: microphone)
+  }
+
+  private func applyCalendarStatusFromDeps() {
     switch deps.calendarStatus() {
     case .granted: calendar = .granted
     case .denied: calendar = calendar == .skipped ? .skipped : .denied
@@ -131,10 +169,11 @@ final class MeetingOnboardingModel {
 
   func allowMicrophone() async {
     guard !asking else { return }
+    micRefreshGeneration &+= 1
     asking = true
     await deps.requestMicrophone()
     asking = false
-    refresh()
+    applyMicrophoneStatusFromDeps()
   }
 
   /// A permission answer can arrive long after the press (the user may finish setup, or
@@ -164,24 +203,33 @@ final class MeetingOnboardingModel {
 
   func allowCalendar() async {
     guard !asking else { return }
+    calendarRefreshGeneration &+= 1
     asking = true
     // A late grant still turns calendar names on, unless the user set the switch meanwhile.
     let choiceBefore = calendarNamesChoices
-    let answer = await deps.requestCalendar()
+    let outcome = await deps.requestCalendar()
     asking = false
-    switch answer {
-    case .granted:
+    switch outcome {
+    case .value(.granted):
       calendar = .granted
       if !isComplete || calendarNamesChoices == choiceBefore {
         deps.settings.meetingUseCalendarForNames = true
       }
-    case .denied: calendar = .denied
-    case .unavailable: calendar = .unavailable
-    case .notAsked: calendar = .notAsked
+    case .value(.denied): calendar = .denied
+    case .value(.unavailable): calendar = .unavailable
+    case .value(.notAsked): calendar = .notAsked
+    case .unavailable, .cancelled:
+      // Preserve existing calendar row state and switch choices on timeout/cancellation.
+      break
     }
   }
 
-  func skipCalendar() { if calendar != .granted, !asking { calendar = .skipped } }
+  func skipCalendar() {
+    if calendar != .granted, !asking {
+      calendarRefreshGeneration &+= 1
+      calendar = .skipped
+    }
+  }
 
   func openCallSoundSettings() { deps.openCallSoundSettings() }
   func openCalendarSettings() { deps.openCalendarSettings() }

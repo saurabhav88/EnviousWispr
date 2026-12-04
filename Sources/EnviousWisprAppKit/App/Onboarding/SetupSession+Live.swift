@@ -46,8 +46,10 @@ extension SetupSession {
             suspendHotkeys: { owners.dictationRuntime.suspendHotkeys() },
             resumeHotkeys: { owners.dictationRuntime.resumeHotkeys() }),
           permissions: SetupPermissionsSources(
-            microphone: { owners.permissions.microphoneStatusLive },
-            accessibilityAllowed: { owners.permissions.accessibilityGrantedLive },
+            microphone: { owners.permissions.microphoneStatus },
+            accessibilityAllowed: { owners.permissions.accessibilityGranted },
+            resolvedMicrophone: { owners.permissions.resolvedMicrophoneStatus },
+            resolvedAccessibilityAllowed: { owners.permissions.resolvedAccessibilityGranted },
             dictationKey: {
               // The same spoken name the key screen reads for this binding.
               let record = owners.settings.shortcutBindings.record
