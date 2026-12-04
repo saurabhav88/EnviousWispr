@@ -57,7 +57,15 @@ package final class MeetingParakeetEngine {
   private let admission: ASRManager
   private let makeBackend: () -> any MeetingSpeechBackend
   private let isModelSourceUsable: @MainActor () -> Bool
-  private var backend: (any MeetingSpeechBackend)?
+  nonisolated(unsafe) private var backend: (any MeetingSpeechBackend)?
+
+  deinit {
+    var retiring: (any MeetingSpeechBackend)? = backend
+    backend = nil
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&retiring)
+    }
+  }
   private(set) package var loadedSelection: ParakeetModelSelection?
   /// The last queued operation; the next one starts after it.
   private var tail: Task<Void, Never>?
@@ -129,23 +137,29 @@ package final class MeetingParakeetEngine {
       throw EngineError.offlineModeBusy
     }
     defer { admission.releaseOfflineModeAdmission() }
-    let fresh = makeBackend()
+    var fresh: (any MeetingSpeechBackend)? = makeBackend()
     do {
-      try await fresh.prepareMeeting(selection: selection)
+      guard let active = fresh else { return }
+      try await active.prepareMeeting(selection: selection)
     } catch {
-      // Whatever the failed prepare built is released before this throws.
-      await fresh.unload()
+      // Whatever the failed prepare built is released before this throws, and the emptied
+      // wrapper is dropped off-main after unload completes inside serialized.
+      await fresh?.unload()
+      OffMainModelTeardown.release(&fresh)
       throw error
     }
     backend = fresh
+    fresh = nil
     loadedSelection = selection
   }
 
   private func unloadNow() async {
-    guard let backend else { return }
+    var retiring: (any MeetingSpeechBackend)? = backend
+    guard retiring != nil else { return }
     self.backend = nil
     loadedSelection = nil
-    await backend.unload()
+    await retiring?.unload()
+    OffMainModelTeardown.release(&retiring)
   }
 
   private func serialized<T: Sendable>(

@@ -415,10 +415,10 @@ import EnviousWisprAppKitTestSupport
     // prepare failed (released before it is ever published). Neither is dictation's backend.
     CallSite(
       file: "Sources/EnviousWisprASR/MeetingParakeetEngine.swift", matcher: "unload",
-      text: "await backend.unload()", classification: .structurallySafe),
+      text: "await retiring?.unload()", classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprASR/MeetingParakeetEngine.swift", matcher: "unload",
-      text: "await fresh.unload()", classification: .structurallySafe),
+      text: "await fresh?.unload()", classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprPipeline/MeetingTranscriptionJob.swift", matcher: "transcribe",
       text: "self.transcribe = transcribe", classification: .structurallySafe),
@@ -768,7 +768,7 @@ import EnviousWisprAppKitTestSupport
     // existing accepted site.
     CallSite(
       file: "Sources/EnviousWisprASR/ASRManager.swift", matcher: "unload",
-      text: "Task { await retiring.unload() }", classification: .structurallySafe),
+      text: "Task.detached(priority: .utility) { await retiring.unload() }", classification: .structurallySafe),
     // `startStreaming(options:)` — reached via BenchmarkSuite's gated claim
     // AND `ParakeetEngineAdapter.beginSession`'s structurally-safe
     // (session-start / minting-window) call; its own protection is inherited.

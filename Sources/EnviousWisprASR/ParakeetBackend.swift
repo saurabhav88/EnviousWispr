@@ -15,7 +15,7 @@ public typealias ASRResult = EnviousWisprCore.ASRResult
 public actor ParakeetBackend: ASRBackend {
   public private(set) var isReady = false
 
-  private var fluidAsrManager: AsrManager?
+  nonisolated(unsafe) private var fluidAsrManager: AsrManager?
   /// #2787: see `setDecodeChunkObserver`.
   private var decodeChunkObserver: (@Sendable () -> Void)?
   /// #2918: FluidAudio's `transcriptionProgressStream` value IS a fraction
@@ -29,10 +29,33 @@ public actor ParakeetBackend: ASRBackend {
   public func setDecodeChunkObserver(_ observer: (@Sendable () -> Void)?) async {
     decodeChunkObserver = observer
   }
-  private var fluidModels: AsrModels?
+  nonisolated(unsafe) private var fluidModels: AsrModels?
 
   // Streaming ASR state
-  private var streamingManager: SlidingWindowAsrManager?
+  nonisolated(unsafe) private var streamingManager: SlidingWindowAsrManager?
+
+  private struct HeavyResources {
+    let fluidAsrManager: AsrManager?
+    let fluidModels: AsrModels?
+    let streamingManager: SlidingWindowAsrManager?
+  }
+
+  deinit {
+    guard fluidAsrManager != nil || fluidModels != nil || streamingManager != nil else { return }
+    var heavy: HeavyResources? = HeavyResources(
+      fluidAsrManager: fluidAsrManager,
+      fluidModels: fluidModels,
+      streamingManager: streamingManager
+    )
+    fluidAsrManager = nil
+    fluidModels = nil
+    streamingManager = nil
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&heavy)
+    } else {
+      heavy = nil
+    }
+  }
 
   /// #3546 A3: retired streams remain in use until their recognizer tasks finish. The vendor
   /// `cancel()` requests completion; it does not prove it. Each retired stream's `finish()`

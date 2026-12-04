@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// On-device safety classifier for Apple Intelligence polish output.
@@ -48,10 +49,19 @@ public final class OutputClassifierHolder {
     case disabled(OutputClassifierDisabledReason)
   }
 
-  private var state: LoadState
+  nonisolated(unsafe) private var state: LoadState
   /// #3853: bumped by `release()`. A load compares it after its `await` and drops its result when
   /// it moved, so a classifier nobody needs any more is never published.
   private var generation: UInt64 = 0
+
+  deinit {
+    guard case .ready(let classifier) = state else { return }
+    state = .notStarted
+    var retiring: (any OutputClassifierProtocol)? = classifier
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&retiring)
+    }
+  }
 
   /// #3853: read synchronously when a load is REQUESTED and passed back as `requestedAt`, so a
   /// request still queued when `release()` runs is refused rather than loading for no consumer.
@@ -93,7 +103,11 @@ public final class OutputClassifierHolder {
     let generationAtStart = generation
     do {
       let classifier = try await loader()
-      guard generation == generationAtStart else { return .discardedAfterRelease }
+      guard generation == generationAtStart else {
+        var stale: (any OutputClassifierProtocol)? = classifier
+        OffMainModelTeardown.release(&stale)
+        return .discardedAfterRelease
+      }
       state = .ready(classifier)
       return .succeeded
     } catch let error as OutputClassifierError {
@@ -121,7 +135,13 @@ public final class OutputClassifierHolder {
   @discardableResult
   public func release() -> Bool {
     switch state {
-    case .ready, .loading:
+    case .ready(let classifier):
+      generation &+= 1
+      state = .notStarted
+      var retiring: (any OutputClassifierProtocol)? = classifier
+      OffMainModelTeardown.release(&retiring)
+      return true
+    case .loading:
       generation &+= 1
       state = .notStarted
       return true

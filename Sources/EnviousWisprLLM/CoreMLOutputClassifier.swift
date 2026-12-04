@@ -1,5 +1,6 @@
 import ArgmaxOSS
 import CoreML
+import EnviousWisprCore
 import Foundation
 
 /// Core ML implementation of the on-device output-safety classifier.
@@ -19,12 +20,29 @@ import Foundation
 ///   7. fixture self-test (discriminating, finite, ordered) proves the whole
 ///      tokenize→score path is coherent
 public actor CoreMLOutputClassifier: OutputClassifierProtocol {
-  private let model: MLModel
-  private let adapter: PairEncodingAdapter
+  private struct HeavyResources {
+    let model: MLModel?
+    let adapter: PairEncodingAdapter?
+  }
+
+  nonisolated(unsafe) private var model: MLModel?
+  nonisolated(unsafe) private var adapter: PairEncodingAdapter?
 
   private init(model: MLModel, adapter: PairEncodingAdapter) {
     self.model = model
     self.adapter = adapter
+  }
+
+  deinit {
+    guard model != nil || adapter != nil else { return }
+    var heavy: HeavyResources? = HeavyResources(model: model, adapter: adapter)
+    model = nil
+    adapter = nil
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&heavy)
+    } else {
+      heavy = nil
+    }
   }
 
   /// The compute-unit policy this model was actually loaded with. Exists so a
@@ -34,7 +52,7 @@ public actor CoreMLOutputClassifier: OutputClassifierProtocol {
   /// nothing public. Reports the REQUESTED policy, not Core ML's undisclosed
   /// physical placement.
   var configuredComputeUnits: MLComputeUnits {
-    model.configuration.computeUnits
+    model?.configuration.computeUnits ?? .cpuOnly
   }
 
   /// Where the fallback compile of a bundled `.mlpackage` lives between loads:
@@ -161,6 +179,7 @@ public actor CoreMLOutputClassifier: OutputClassifierProtocol {
   // MARK: - Scoring
 
   public func score(input: String, polished: String) async throws -> Double {
+    guard let adapter else { throw OutputClassifierError.disabled(.inferenceError) }
     let encoded = adapter.encodePair(input: input, output: polished)
     let provider: MLFeatureProvider
     let prediction: MLFeatureProvider
@@ -194,7 +213,8 @@ public actor CoreMLOutputClassifier: OutputClassifierProtocol {
   /// so overload resolution picks the synchronous `prediction(from:)` and the
   /// non-Sendable `MLModel` never crosses an isolation boundary.
   private func predictSync(_ provider: MLFeatureProvider) throws -> MLFeatureProvider {
-    try model.prediction(from: provider)
+    guard let model else { throw OutputClassifierError.disabled(.inferenceError) }
+    return try model.prediction(from: provider)
   }
 
   private static func featureProvider(for encoded: EncodedClassifierInput) throws

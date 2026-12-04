@@ -105,7 +105,17 @@ enum SmoothedVADPhase: Sendable {
 /// they have different timing, different thresholds, and serve different consumers
 /// (WhisperKit clipTimestamps vs recording-stop UX). See issue #604.
 public actor SilenceDetector {
-  private var vadManager: (any StreamingVad)?
+  nonisolated(unsafe) private var vadManager: (any StreamingVad)?
+
+  deinit {
+    var vad: (any StreamingVad)? = vadManager
+    vadManager = nil
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&vad)
+    } else {
+      vad = nil
+    }
+  }
   /// #905 seam — builds the VAD lazily in `prepare()`. Defaults to the real
   /// `VadManager`; a test injects a fake. Behavior-identical by default.
   private let makeStreamingVad: @Sendable () async throws -> any StreamingVad

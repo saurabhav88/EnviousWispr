@@ -60,12 +60,27 @@ struct MeetingParakeetEngineTests {
     let log: Log
     let prepareError: Error?
     let transcribeGate: Gate?
+    let unloadGate: Gate?
+    let onDeinit: (@Sendable (Bool) -> Void)?
 
-    init(id: Int, log: Log, prepareError: Error? = nil, transcribeGate: Gate? = nil) {
+    init(
+      id: Int,
+      log: Log,
+      prepareError: Error? = nil,
+      transcribeGate: Gate? = nil,
+      unloadGate: Gate? = nil,
+      onDeinit: (@Sendable (Bool) -> Void)? = nil
+    ) {
       self.id = id
       self.log = log
       self.prepareError = prepareError
       self.transcribeGate = transcribeGate
+      self.unloadGate = unloadGate
+      self.onDeinit = onDeinit
+    }
+
+    deinit {
+      onDeinit?(Thread.isMainThread)
     }
 
     func prepareMeeting(selection: ParakeetModelSelection) async throws {
@@ -81,7 +96,13 @@ struct MeetingParakeetEngineTests {
         text: "ok", language: nil, duration: 1, processingTime: 0, backendType: .parakeet)
     }
 
-    func unload() async { await record("unload\(id)") }
+    func unload() async {
+      if let unloadGate {
+        await record("unload\(id):start")
+        await unloadGate.pass()
+      }
+      await record("unload\(id)")
+    }
 
     @MainActor private func record(_ event: String) { log.events.append(event) }
   }
@@ -316,5 +337,62 @@ struct MeetingParakeetEngineTests {
     #expect(text.split(separator: " ").count >= 10, "too few words: \(text)")
     #expect(physicalLoads == 0)
     #expect(provider.current == nil)
+  }
+
+  @Test("unload and failed prepare drop backend off-main and serialize subsequent load behind unload (#5165)")
+  func offMainUnloadAndSerializedReload() async throws {
+    let log = Log()
+    let unloadGate = Gate()
+    let provider = ParakeetSelectionProvider()
+    let manager = manager(provider)
+    let firstDroppedOffMain = AsyncStream<Bool>.makeStream()
+    let failedDroppedOffMain = AsyncStream<Bool>.makeStream()
+    var nextID = 0
+    let engine = MeetingParakeetEngine(
+      offlineModeAdmission: manager,
+      makeBackend: {
+        nextID += 1
+        switch nextID {
+        case 1:
+          return FakeBackend(
+            id: 1, log: log, unloadGate: unloadGate,
+            onDeinit: { isMain in
+              firstDroppedOffMain.continuation.yield(isMain)
+              firstDroppedOffMain.continuation.finish()
+            })
+        case 2:
+          return FakeBackend(id: 2, log: log)
+        default:
+          return FakeBackend(
+            id: 3, log: log, prepareError: CancellationError(),
+            onDeinit: { isMain in
+              failedDroppedOffMain.continuation.yield(isMain)
+              failedDroppedOffMain.continuation.finish()
+            })
+        }
+      },
+      isModelSourceUsable: { true })
+
+    try await engine.load(selection: selection(.v3))
+    let unloadTask = Task { await engine.unload() }
+    #expect(await unloadGate.waitUntilParked(), "first unload should park on unloadGate")
+    let reloadTask = Task { try await engine.load(selection: selection(.ultra)) }
+    await Task.yield()
+    #expect(log.events == ["prepare1:v3", "unload1:start"], "load must wait behind incomplete unload")
+    unloadGate.open()
+    await unloadTask.value
+    try await reloadTask.value
+    var firstMain: Bool?
+    for await value in firstDroppedOffMain.stream { firstMain = value }
+    #expect(firstMain == false, "retired backend deinit must run off-main")
+    #expect(log.events == ["prepare1:v3", "unload1:start", "unload1", "prepare2:ultra"])
+
+    await engine.unload()
+    await #expect(throws: CancellationError.self) {
+      try await engine.load(selection: selection(.v3))
+    }
+    var failedMain: Bool?
+    for await value in failedDroppedOffMain.stream { failedMain = value }
+    #expect(failedMain == false, "failed prepare backend deinit must run off-main")
   }
 }

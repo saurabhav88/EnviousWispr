@@ -116,9 +116,20 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
   package static let attentionMaskFeature = "attention_mask"
   package static let logitsFeature = "logits"
 
+  private struct HeavyResources {
+    let model: MLModel?
+    let adapter: PairEncodingAdapter?
+  }
+
+  private enum ClosedError: Error {
+    case closed
+  }
+
   package nonisolated let identity: Identity
-  private let model: MLModel
-  private let adapter: PairEncodingAdapter
+  nonisolated(unsafe) private var model: MLModel?
+  nonisolated(unsafe) private var adapter: PairEncodingAdapter?
+  private var isClosed = false
+  private var closeTask: Task<Void, Never>?
   private let malformedObserver: (@Sendable (MalformedCause) -> Void)?
 
   /// Synchronous Core ML inference on the actor's executor: non-async on
@@ -126,7 +137,8 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
   /// non-Sendable `MLModel` never crosses an isolation boundary (the same
   /// shape `CoreMLOutputClassifier.predictSync` uses).
   private func predictSync(_ provider: MLFeatureProvider) throws -> MLFeatureProvider {
-    try model.prediction(from: provider)
+    guard !isClosed, let model else { throw ClosedError.closed }
+    return try model.prediction(from: provider)
   }
 
   private init(
@@ -137,6 +149,18 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
     self.model = model
     self.adapter = adapter
     self.malformedObserver = malformedObserver
+  }
+
+  deinit {
+    guard model != nil || adapter != nil else { return }
+    var heavy: HeavyResources? = HeavyResources(model: model, adapter: adapter)
+    model = nil
+    adapter = nil
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&heavy)
+    } else {
+      heavy = nil
+    }
   }
 
   // MARK: Load
@@ -404,13 +428,17 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
 
   /// The tensors one candidate produces, for parity against the Python path.
   package func encoded(original: String, replacement: String, context: String) -> EncodedClassifierInput {
-    adapter.encodePair(
+    guard !isClosed, let adapter else {
+      return EncodedClassifierInput(inputIDs: [], attentionMask: [], tokenTypeIDs: [])
+    }
+    return adapter.encodePair(
       input: Self.pairInput(original: original, replacement: replacement, form: identity.pairInputForm),
       output: context)
   }
 
-  /// The raw logits and `p[1]` for one candidate; nil when inference fails.
+  /// The raw logits and `p[1]` for one candidate; nil when inference fails or closed.
   package func score(original: String, replacement: String, context: String) -> (logits: [Double], probability: Double)? {
+    guard !isClosed, model != nil, adapter != nil else { return nil }
     let encoded = encoded(original: original, replacement: replacement, context: context)
     guard let provider = try? Self.featureProvider(for: encoded),
       let prediction = try? predictSync(provider),
@@ -431,12 +459,29 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
   /// One prediction per candidate, in id order; the first failure of any kind
   /// answers for the whole request as a typed bypass. Never throws, never
   /// retries, never touches the text.
-  /// Actor barrier: resumes once every judgement queued before it has run,
-  /// so a caller about to delete the delivered bytes can wait out an
-  /// in-flight inference on the mapped model (phase D, round 16).
-  package func drain() async {}
+  /// Closes the judge, refuses subsequent scoring/encoding/verdicts, detaches model and
+  /// adapter before suspending, and awaits off-main destruction. Concurrent closes join the same
+  /// release.
+  package func close() async {
+    if let closeTask {
+      await closeTask.value
+      return
+    }
+    isClosed = true
+    var heavy: HeavyResources? =
+      (model != nil || adapter != nil) ? HeavyResources(model: model, adapter: adapter) : nil
+    self.model = nil
+    self.adapter = nil
+    let handle = OffMainModelTeardown.release(&heavy)
+    let task = Task<Void, Never> {
+      await handle.wait()
+    }
+    closeTask = task
+    await task.value
+  }
 
   package func judge(_ request: CorrectionJudgeRequest) async -> CorrectionJudgeOutcome {
+    guard !isClosed, let adapter else { return .bypass(.unavailable) }
     var decisions: [CorrectionJudgeDecision] = []
     for candidate in request.candidates {
       if Task.isCancelled { return .bypass(.cancelled) }
@@ -454,6 +499,8 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
           return .bypass(.malformed)
         }
         logits = (0..<array.count).map { array[$0].doubleValue }
+      } catch is ClosedError {
+        return .bypass(.unavailable)
       } catch {
         malformedObserver?(.predictionThrew)
         return .bypass(.malformed)

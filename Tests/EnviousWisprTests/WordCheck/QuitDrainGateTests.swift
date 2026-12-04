@@ -62,4 +62,28 @@ struct QuitDrainGateTests {
     #expect(gate.drain(timeout: 0.1) == false)
     gate.leave()
   }
+
+  @Test("a successful drain permanently seals normal and quit admission")
+  func successfulDrainSealsAdmission() {
+    let gate = QuitDrainGate()
+    #expect(gate.drain(timeout: 5))
+    #expect(gate.enter() == false)
+    #expect(gate.enter(duringQuit: true) == false)
+    #expect(gate.enterTicket() == nil)
+    #expect(gate.enterTicket(duringQuit: true) == nil)
+  }
+
+  @Test("a reservation ticket keeps the drain open through nested cleanup until finished")
+  func ticketKeepsDrainOpenUntilFinished() {
+    let gate = QuitDrainGate()
+    let ticket = gate.enterTicket()
+    #expect(ticket != nil)
+    #expect(gate.drain(timeout: 0) == false)
+    #expect(gate.enter(duringQuit: true))
+    gate.leave()
+    #expect(gate.drain(timeout: 0) == false)
+    ticket?.finish()
+    #expect(gate.drain(timeout: 0))
+    #expect(gate.enter(duringQuit: true) == false)
+  }
 }
