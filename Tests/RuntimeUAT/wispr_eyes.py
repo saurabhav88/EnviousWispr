@@ -256,18 +256,20 @@ def _find_match(root, text, role_filter=None, exact=False, mx=10, dep=0, _terms=
         if f: return f
     return None
 
-def _text_visible(text):
+def _text_visible(text, *, roots=None):
     """Walk AX tree, return True as soon as text (or its translation, `_ui_terms`) is found."""
     needles = [t.lower() for t in _ui_terms(text)]
     def _search(el, dep=0):
         if dep > 10: return False
+        if roots is not None and get_attr(el, "AXRole") in ("AXMenuBar", "AXMenu"):
+            return False
         for a in _TEXT_ATTRS:   # one owner for the searchable set (#2511)
             v = get_attr(el, a)
             if v and isinstance(v, str) and any(n in v.lower() for n in needles): return True
         for c in (get_attr(el,"AXChildren") or []):
             if _search(c, dep+1): return True
         return False
-    return _search(_app)
+    return _search(_app) if roots is None else any(_search(root) for root in roots)
 
 # ── Public API ───────────────────────────────────────────────────────
 def connect(app="EnviousWispr"):
@@ -1369,14 +1371,22 @@ def end_test():
 def close_window():
     """Close the frontmost app window via AXCloseButton."""
     _ensure_connected()
-    try:
-        from ui_helpers import find_all_elements, perform_action
-        for w in find_all_elements(_app, role="AXWindow"):
-            btn = get_attr(w, "AXCloseButton")
+
+    def close_listed_window():
+        # The application already exposes its windows directly. A whole-app walk
+        # asks AppKit to populate the Apple menu and can stall the take (#4754).
+        for window in get_attr(_app, "AXWindows") or []:
+            btn = get_attr(window, "AXCloseButton")
             if btn:
                 perform_action(btn, "AXPress")
                 print("Window closed")
                 return True
+        return False
+
+    try:
+        # The list can be empty while the app is publishing its windows.
+        if wait_for_condition(close_listed_window, timeout=1.0):
+            return True
         print("No window to close")
         return False
     except Exception as e: print(f"close_window error: {e}"); return False
@@ -1961,8 +1971,11 @@ def _wait_for_pipeline_completion(log_state_before, clip_before, timeout, *, req
     print(f"Watching pipeline ({mode})...")
 
     while time.monotonic() - t_stop < timeout:
+        # Optional pill observations must not enter the Apple menu while the
+        # app is trying to finish the take (#4754).
+        windows = (get_attr(_app, "AXWindows") or ()) if _app is not None else ()
         for label in ("Transcribing", "Loading model", "Polishing", "Starting"):
-            if _text_visible(label) and label not in states_seen:
+            if label not in states_seen and _text_visible(label, roots=windows):
                 states_seen.append(label)
                 print(f"  [{time.monotonic() - t_stop:.1f}s] {label}...")
 
@@ -4474,20 +4487,46 @@ def _self_test():
     terminal = ("[2026-01-01T12:00:01-05:00] [INFO] [Telemetry] "
                 "dictation_terminal result=completed reason=nil take=abc backend=parakeet")
     clock = Mock()
-    clock.monotonic.side_effect = [0, 11, 11, 12, 12, 12]
+    clock.monotonic.side_effect = [0, 11, 11, 12, 12, 12, 12]
     read = Mock(side_effect=[([timing], after_timing), ([terminal], (1, 200, 0))])
-    with patch.multiple(sys.modules[__name__], time=clock, _read_new_log_lines=read,
-                        _text_visible=lambda _label: False):
-        completed, signal, _, _, _, lines = _wait_for_pipeline_completion(
+    menu = _el("AXMenu")
+    pill = _el("AXStaticText", value="Polishing")
+    overlay = _el("AXWindow", children=[menu, pill])
+    application = _el("AXApplication", children=[menu, overlay])
+    application["AXWindows"] = [overlay]
+
+    def overlay_attribute(element, attribute):
+        if attribute == "AXChildren" and (element is menu or element is application):
+            raise AssertionError("pipeline polling expanded the application or a menu")
+        return element.get(attribute)
+
+    with patch.multiple(
+            sys.modules[__name__], time=clock, _read_new_log_lines=read, _app=application,
+            get_attr=overlay_attribute, _ui_terms=lambda label: [label]):
+        completed, signal, _, states, _, lines = _wait_for_pipeline_completion(
             cursor, "", 30, require_terminal=True
         )
-    if (completed, signal, lines, [args[0] for args, _ in read.call_args_list]) != (
-        True, "log", [timing, terminal], [cursor, after_timing]
+    if (completed, signal, states, lines, [args[0] for args, _ in read.call_args_list]) != (
+        True, "log", ["Polishing"], [timing, terminal], [cursor, after_timing]
     ):
-        failures.append("#4648: PTT failed to await the terminal on the existing log cursor")
+        failures.append("#4648 and #4754: PTT should await its terminal and observe window text")
+
+    app, window, close_button = object(), object(), object()
+    for responses in (([window], close_button), ([], [window], close_button)):
+        read = Mock(side_effect=responses)
+        press = Mock()
+        with patch.multiple(
+                sys.modules[__name__], _app=app, _ensure_connected=Mock(), get_attr=read,
+                perform_action=press, wait_for_condition=lambda check, **_: check() or check()):
+            closed = close_window()
+        if not closed or [call.args for call in press.call_args_list] != [(close_button, "AXPress")]:
+            failures.append("#4754: closing a window should retry an empty window list and press once")
+        if any(attribute not in ("AXWindows", "AXCloseButton")
+               for _, attribute in (call.args for call in read.call_args_list)):
+            failures.append("#4754: closing a window should only read the window list and its button")
 
     total = (len(pr3_rows) + guard_rows + len(banner_cases) + banner_rows_extra + file_rows
-             + len(window_cases) + entry_rows + find_rows + wrap_rows_total + 1)
+             + len(window_cases) + entry_rows + find_rows + wrap_rows_total + 3)
     if failures:
         for f in failures:
             print(f"  FAIL    {f}")
