@@ -163,7 +163,52 @@ struct VolumeSpaceCacheTests {
       #expect(cache.importantBytes(at: "/a", minGeneration: genA2) == 222)
       #expect(cache.importantBytes(at: "/b", minGeneration: genB) == 333)
     }
+
+    @Test("waiters before a read share it; a waiter during the read gets the follow-up after a nil publish")
+    func awaitingRefreshFollowsGenerations() async {
+      let (events, eventsCont) = AsyncStream.makeStream(of: String.self)
+      var next = events.makeAsyncIterator()
+      let guardTask = Task {
+        try? await Task.sleep(for: .seconds(5))
+        eventsCont.finish()
+      }
+      defer { guardTask.cancel() }
+      let release = DispatchSemaphore(value: 0)
+      defer { for _ in 0..<3 { release.signal() } }
+      let results = OSAllocatedUnfairLock(initialState: [Int64?]([nil, 7]))
+      let cache = VolumeSpaceCache(
+        readPlain: { _ in nil },
+        readImportant: { path in
+          eventsCont.yield("read \(path)")
+          _ = release.wait(timeout: .now() + 5)
+          return path == "/hold" ? 1 : results.withLock { $0.removeFirst() }
+        })
+      cache.installWaitHookForTesting { path, _ in eventsCont.yield("wait \(path)") }
+
+      _ = cache.requestRefresh(at: "/hold")
+      #expect(await next.next() == "read /hold")
+      async let first = cache.importantBytesAwaitingRefresh(at: "/p")
+      async let second = cache.importantBytesAwaitingRefresh(at: "/p")
+      #expect(await next.next() == "wait /p")
+      #expect(await next.next() == "wait /p")
+      release.signal()  // The /p read starts with both waiters in its snapshot.
+      #expect(await next.next() == "read /p")
+      async let during = cache.importantBytesAwaitingRefresh(at: "/p")
+      #expect(await next.next() == "wait /p")
+      release.signal()  // That read publishes nil.
+      #expect(await first == nil)
+      #expect(await second == nil)
+      #expect(await next.next() == "read /p")  // The follow-up for the waiter minted during it.
+      release.signal()
+      #expect(await during == 7)
+    }
   #endif
+
+  @Test("the important reader walks a missing folder to its nearest existing ancestor")
+  func missingFolderReadsNearestAncestor() async {
+    let missing = FileManager.default.temporaryDirectory.appending(path: "ew-\(UUID().uuidString)/a/b").path
+    #expect(await VolumeSpaceCache().importantBytesAwaitingRefresh(at: missing) != nil)
+  }
 
   @Test("hung importantUsage reader never blocks caller or queues duplicate closures")
   func hungReaderDoesNotBlockOrPileUp() async {
