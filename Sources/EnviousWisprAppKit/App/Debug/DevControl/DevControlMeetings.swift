@@ -35,6 +35,8 @@
 
     /// A `meeting.start` is awaiting its outcome; another is refused until it returns.
     private var startInFlight = false
+    private var importing: (id: UUID, fixture: DevControlMeetingFixture)?
+    private var importReceipts: [(id: UUID, fixture: DevControlMeetingFixture, outcome: Result)] = []
     /// The most stored transcript text `meeting.get` returns whole; larger asks page the turns.
     static let maxTextBytes = 256 * 1024
 
@@ -125,6 +127,84 @@
     }
 
     // MARK: - Reads
+
+    /// The local pass may outlast one socket request. Return the new ID first;
+    /// a read-only request observes the outcome for that exact fixture.
+    func startImport(_ args: [String: Any]) -> Result {
+      let id: UUID
+      switch Self.meetingID(args, allowed: ["meetingID", "audio", "transcript", "title"]) {
+      case .failure(let result): return result
+      case .success(let value): id = value
+      }
+      let fixture: DevControlMeetingFixture
+      do { fixture = try DevControlMeetingFixture(args.filter { $0.key != "meetingID" }) } catch {
+        return .failure(
+          .badArgs, "meeting.import takes an absolute WAV path and optional transcript path and title")
+      }
+      guard let coordinator = sources.coordinator() else { return unwiredResult }
+      let accepted = Result.ok(["meetingID": id.uuidString, "state": "importing"])
+      if let previous = importReceipts.first(where: { $0.id == id })?.fixture
+        ?? (importing?.id == id ? importing?.fixture : nil)
+      {
+        return previous == fixture
+          ? accepted : .failure(.badArgs, "the import ID already belongs to different inputs")
+      }
+      guard importing == nil else { return .failure(.busy, "another fixture is being imported") }
+      guard coordinator.record(id: id) == nil else {
+        return .errorWithReceipt(
+          code: DevControlDispatcher.ErrorCode.rejected.rawValue,
+          message: "a meeting already has that ID; read the saved meeting with meeting.get",
+          receipt: ["meetingID": id.uuidString])
+      }
+      importing = (id, fixture)
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        let outcome: Result
+        do {
+          let record = try await coordinator.importFixture(fixture, meetingID: id)
+          if let failure = record.failureCode {
+            outcome = .errorWithReceipt(
+              code: DevControlDispatcher.ErrorCode.checkFailed.rawValue,
+              message: "the local transcription finished with gaps",
+              receipt: ["meetingID": id.uuidString, "state": "ready", "failureCode": failure])
+          } else {
+            outcome = .ok(["meetingID": id.uuidString, "state": "ready"])
+          }
+        } catch {
+          let (code, message) = Self.fixtureFailure(error)
+          outcome = .errorWithReceipt(
+            code: code.rawValue, message: message, receipt: ["meetingID": id.uuidString])
+        }
+        importing = nil
+        importReceipts.append((id, fixture, outcome))
+        if importReceipts.count > 16 { importReceipts.removeFirst() }
+      }
+      return accepted
+    }
+
+    func importStatus(_ args: [String: Any]) -> Result {
+      switch Self.meetingID(args, allowed: ["meetingID"]) {
+      case .failure(let result): return result
+      case .success(let id):
+        guard sources.coordinator() != nil else { return unwiredResult }
+        if importing?.id == id { return .ok(["meetingID": id.uuidString, "state": "importing"]) }
+        return importReceipts.first { $0.id == id }?.outcome
+          ?? .failure(.unknownReceipt, "no active receipt has that ID; use meeting.get for a saved meeting")
+      }
+    }
+
+    private static func fixtureFailure(_ error: Error) -> (DevControlDispatcher.ErrorCode, String) {
+      switch error as? DevControlMeetingFixture.InputError {
+      case .audio: return (.badValue, "the WAV is missing, unreadable, empty or incompatible")
+      case .transcript: return (.badValue, "the fixture transcript is unreadable or has invalid turns")
+      case .busy: return (.busy, "a meeting capture or after-recording pass is active")
+      case .engine: return (.checkFailed, "no local meeting speech engine is ready")
+      case .arguments: return (.badArgs, "the fixture arguments are invalid")
+      case .storage, nil:
+        if error is CancellationError { return (.superseded, "the fixture import was interrupted") }
+        return (.storeFailed, "the fixture could not be completed and published")
+      }
+    }
 
     /// `{}`: the coordinator's live state, with the Start flow's pending steps.
     func status(_ args: [String: Any]) -> Result {

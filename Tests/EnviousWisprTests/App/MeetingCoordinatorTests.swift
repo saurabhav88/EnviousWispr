@@ -581,12 +581,12 @@ struct MeetingCoordinatorTests {
   }
 
   static func result(
-    text: String = "hello there", turns: [Turn] = []
+    text: String = "hello there", turns: [Turn] = [], failedPieces: Int = 0
   ) -> MeetingTranscriptionJob.Result {
     MeetingTranscriptionJob.Result(
       composition: MeetingComposition(
         text: text, turns: turns, speakerNames: [:], echoTurnIDs: ["mic-3"], speakerCount: 1),
-      speakerOutcomes: [.microphone: .single], forcedCuts: 0, failedPieces: 0, failedRanges: [:],
+      speakerOutcomes: [.microphone: .single], forcedCuts: 0, failedPieces: failedPieces, failedRanges: [:],
       resumedPieces: 0, checkpointSaveFailures: 0, yieldCount: 0, processingSeconds: 1,
       audioSeconds: 1, resolved: placeholderResolved)
   }

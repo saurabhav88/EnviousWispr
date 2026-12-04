@@ -66,6 +66,8 @@
       case dictationCancel = "dictation.cancel"
       case dictationReceipt = "dictation.receipt"
       case meetingStart = "meeting.start"
+      case meetingImport = "meeting.import"
+      case meetingImportStatus = "meeting.importStatus"
       case meetingStop = "meeting.stop"
       case meetingStatus = "meeting.status"
       case meetingList = "meeting.list"
@@ -349,6 +351,10 @@
         return dictation.receipt(args)
       case .meetingStart:
         return await meetings.start(args)
+      case .meetingImport:
+        return meetings.startImport(args)
+      case .meetingImportStatus:
+        return meetings.importStatus(args)
       case .meetingStop:
         return await meetings.stop(args)
       case .meetingStatus:

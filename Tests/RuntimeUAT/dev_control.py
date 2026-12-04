@@ -325,6 +325,12 @@ no text, no key), for checking that a cancelled EG-1 summary frees its slot (#43
 meeting live-words-status prints the Live Preview engine and language a meeting would use
 now, without saving a guess. meeting start --live-engine apple|universal forces that engine
 for one meeting.
+meeting import --audio /abs/audio.wav waits for a ready fixture meeting. Optional
+--transcript /abs/turns.json supplies an array of turns with speaker, startMs, endMs
+and text. With no transcript, the local after-recording pass supplies the turns.
+--title names the fixture. meeting import-status ID reads an accepted import on the same launch.
+After relaunch, meeting get ID reads any saved meeting. Reuse the ID with --request-id
+to retry the same import without creating another meeting.
 call simulate fakes call apps holding the microphone (--holders JSON list of {bundleID,
 input, evidence, url?, pid?}); the rules, the panel and every Start run as in production.
 --clear returns to the real microphone; --press presses a button the call panel shows;
@@ -507,6 +513,13 @@ def build_parser():
     call_sound.add_argument("--no-call-sound", dest="call_sound", action="store_const",
                             const=False)
     meeting_start.add_argument("--live-engine", choices=["auto", "apple", "universal"])
+    meeting_import = meeting.add_parser("import", help="load a local meeting fixture")
+    meeting_import.add_argument("--audio", required=True)
+    meeting_import.add_argument("--transcript")
+    meeting_import.add_argument("--title")
+    meeting_import.add_argument("--request-id")
+    meeting_import.add_argument("--timeout", type=float, default=900.0)
+    meeting.add_parser("import-status").add_argument("id")
     meeting.add_parser("status")
     meeting.add_parser("list").add_argument("--limit", type=int)
     meeting_get = meeting.add_parser("get")
@@ -684,6 +697,24 @@ def route(args):
         if args.live_engine is not None:
             wire["liveEngine"] = args.live_engine
         return "meeting.start", wire, True
+    if key == ("meeting", "import"):
+        if not math.isfinite(args.timeout) or args.timeout <= 0:
+            raise CliError("usage", "--timeout must be positive and finite", EXIT_USAGE)
+        if not os.path.isabs(args.audio) or (args.transcript is not None and
+                                               not os.path.isabs(args.transcript)):
+            raise CliError("usage", "meeting fixture paths must be absolute", EXIT_USAGE)
+        try:
+            request_id = uuid.UUID(args.request_id) if args.request_id is not None else uuid.uuid4()
+        except ValueError:
+            raise CliError("usage", "--request-id must be a UUID", EXIT_USAGE) from None
+        wire = {"meetingID": str(request_id).upper(), "audio": args.audio}
+        if args.transcript is not None:
+            wire["transcript"] = args.transcript
+        if args.title is not None:
+            wire["title"] = args.title
+        return "meeting.import", wire, True
+    if key == ("meeting", "import-status"):
+        return "meeting.importStatus", {"meetingID": args.id}, False
     if key == ("meeting", "status"):
         return "meeting.status", None, False
     if key == ("meeting", "list"):
@@ -1082,6 +1113,38 @@ def _wait(session, receipt, wait_timeout, boundaries, timeout):
                      "executable": reply.get("executable"), "door": reply.get("door")}
 
 
+def _wait_for_meeting_import(session, meeting_id, accepted, wait_timeout, boundaries, timeout):
+    """Wait for the exact fixture ID on the launch that accepted it."""
+    initial = accepted["result"]
+    if initial.get("meetingID") != meeting_id or initial.get("state") != "importing":
+        raise CliError("doorError", "meeting.import returned an invalid receipt", EXIT_FAILED,
+                       meetingID=meeting_id)
+    deadline = boundaries.monotonic() + wait_timeout
+    while True:
+        remaining = deadline - boundaries.monotonic()
+        if remaining <= 0:
+            raise CliError(
+                "waitTimeout", "fixture import is still pending; read meeting import-status",
+                EXIT_FAILED, meetingID=meeting_id)
+        try:
+            status, reply = _door_call(session, "meeting.importStatus", {"meetingID": meeting_id},
+                                       False, timeout=min(remaining, timeout))
+        except CliError as error:
+            raise CliError(error.code, error.message, error.exit_status, meetingID=meeting_id) from error
+        if status != EXIT_OK:
+            return status, reply
+        result = reply["result"]
+        if result.get("meetingID") != meeting_id:
+            raise CliError("doorError", "import status returned a different meeting", EXIT_FAILED,
+                           meetingID=meeting_id)
+        if result.get("state") == "ready":
+            return status, reply
+        if result.get("state") != "importing":
+            raise CliError("doorError", "import status returned an unknown state", EXIT_FAILED,
+                           meetingID=meeting_id)
+        boundaries.sleep(min(1.0, max(0.0, deadline - boundaries.monotonic())))
+
+
 def _transcribe(args, root, boundaries, timeout):
     if not boundaries.is_main_thread():
         raise CliError("dependencyUnavailable", "file transcribe must run on the main thread",
@@ -1149,7 +1212,17 @@ def run(argv, boundaries, timeout=10.0):
         cmd, wire, _ = socket_route
         session = _open_session(root, boundaries, timeout)
         try:
-            status, reply = _door_call(session, cmd, wire, mutation)
+            try:
+                status, reply = _door_call(session, cmd, wire, mutation)
+            except CliError as error:
+                if cmd != "meeting.import":
+                    raise
+                raise CliError(
+                    error.code, error.message, error.exit_status,
+                    **(error.details | {"meetingID": wire["meetingID"]})) from error
+            if cmd == "meeting.import" and status == EXIT_OK:
+                return _wait_for_meeting_import(
+                    session, wire["meetingID"], reply, args.timeout, boundaries, timeout)
         finally:
             session.connection.close()
         return status, reply
