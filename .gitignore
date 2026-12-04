@@ -188,6 +188,7 @@ scripts/*
 scripts/lib/*
 !scripts/lib/ensure-generated.sh
 !scripts/lib/ensure-generated-test.sh
+!scripts/lib/uat-project-cache-key.py
 !scripts/lib/launch-check.sh
 !scripts/lib/launch-check-test.sh
 !scripts/lib/spm-seed-lock.sh

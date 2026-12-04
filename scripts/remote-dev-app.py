@@ -191,6 +191,16 @@ def build(host):
     q = shlex.quote
     co = checkout(host)
     b = f"{host['root']}/uat-inputs/{run_id}.bundle"
+    marker = "EnviousWispr.xcodeproj/.ew-uat-project-cache"
+    cache_key = f"python3 scripts/lib/uat-project-cache-key.py {q(tree)} 2>/dev/null"
+    # Keep the generated files only when their contents match the last successful
+    # build of this tree. Remove the marker before any build can modify them.
+    cleanup = (f"if [ -s {marker} ] && key=$({cache_key}) && "
+               f"[ \"$(cat {marker})\" = \"$key\" ]; then "
+               "git clean -q -ffdx -e .derivedData -e build "
+               "-e '/Derived/' -e '/EnviousWispr.xcodeproj/' -e '/EnviousWispr.xcworkspace/'; "
+               "else git clean -q -ffdx -e .derivedData -e build; fi; "
+               f"rm -f {marker}")
     ref = None
     with tempfile.TemporaryDirectory(prefix="ew-uat-") as tmp:
         local = Path(tmp) / "uat.bundle"
@@ -203,7 +213,7 @@ def build(host):
                             + remote_ship.verify_bundle_script('"$B"', host["repo_url"], 'rm -f "$B";') + "; "
                             f"git fetch -q \"$B\" {q(ref + ':' + ref)}; rm -f \"$B\"; "
                             f"git checkout -q --detach {q(commit)}; git update-ref -d {q(ref)}; "
-                            "git clean -q -ffdx -e .derivedData -e build")
+                            + cleanup)
             for attempt in (1, 2):
                 r = ssh(host, f"mkdir -p {q(host['root'] + '/uat-inputs')}", timeout=60)
                 if r.returncode == 0:
@@ -229,7 +239,9 @@ def build(host):
               # (same step as remote-job.py); its password file is never printed.
               "K=\"$HOME/Library/Keychains/ew-dev.keychain-db\"; P=\"$HOME/.config/ew-dev-keychain-pass\"; "
               "if [ -f \"$K\" ]; then security unlock-keychain -p \"$(cat \"$P\")\" \"$K\" || exit 49; fi; "
-              f"bash scripts/build-dev-app.sh && printf '%s\\n' {q(tree)} > .ew-uat-tree")
+              "bash scripts/build-dev-app.sh && "
+              f"{{ if key=$({cache_key}); then printf '%s\\n' \"$key\" > {marker} || true; fi; }} && "
+              f"printf '%s\\n' {q(tree)} > .ew-uat-tree")
     return ssh(host, script, stream=True).returncode
 
 
@@ -394,6 +406,24 @@ def self_test():
     def case(name, ok):
         results.append(ok)
         print(f"{'ok  ' if ok else 'FAIL'} [{name}]")
+
+    with tempfile.TemporaryDirectory(prefix="ew-uat-project-test-") as tmp:
+        fixture = Path(tmp)
+        files = ("EnviousWispr.xcodeproj/project.pbxproj",
+                 "EnviousWispr.xcworkspace/contents.xcworkspacedata",
+                 "Derived/Sources/Generated.swift")
+        for relative in files:
+            path = fixture / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(relative)
+        helper = ROOT / "scripts/lib/uat-project-cache-key.py"
+        command = [sys.executable, str(helper), "fixture-tree"]
+        before = subprocess.check_output(command, cwd=fixture)
+        unchanged = subprocess.check_output(command, cwd=fixture)
+        (fixture / files[-1]).unlink()
+        after = subprocess.check_output(command, cwd=fixture)
+        case("same-tree project reuse requires the same generated files",
+             bool(before.strip()) and before == unchanged and before != after)
 
     real_locks, real_local, real_backups = HOST_LOCKS, local_lock, backups
     # A fixed holder identity (this process), so the result does not depend on
