@@ -61,7 +61,7 @@ package final class PreflightShareNoticeGate {
     case eligibleStandalone
   }
 
-  private var pendingNotice: SharedMediaNotice?
+  private var pendingNotices: [SharedMediaNotice] = []
   private var drainTask: Task<Void, Never>?
   private var drainToken: UUID?
   private let presentAlert: @MainActor (MainRunLoopModal.AlertPlacement, SharedMediaNotice) async -> Bool
@@ -83,7 +83,9 @@ package final class PreflightShareNoticeGate {
     eligibility: @escaping @MainActor (SharedMediaNotice) -> Eligibility
   ) {
     guard eligibility(notice) != .ineligible else { return }
-    pendingNotice = notice
+    if !pendingNotices.contains(notice) {
+      pendingNotices.append(notice)
+    }
     guard drainTask == nil else { return }
     let token = UUID()
     drainToken = token
@@ -93,16 +95,18 @@ package final class PreflightShareNoticeGate {
   }
 
   package func cancel() {
-    pendingNotice = nil
+    pendingNotices.removeAll()
     drainToken = nil
     drainTask?.cancel()
     drainTask = nil
   }
 
-  /// Cancels only when the queued (not-yet-presented) notice matches `notice`.
+  /// Cancels only queued (not-yet-presented) notices matching `notice`.
   package func cancelPending(_ notice: SharedMediaNotice) {
-    guard pendingNotice == notice else { return }
-    cancel()
+    pendingNotices.removeAll { $0 == notice }
+    if pendingNotices.isEmpty {
+      cancel()
+    }
   }
 
   private func drain(
@@ -113,21 +117,21 @@ package final class PreflightShareNoticeGate {
       if drainToken == token {
         drainToken = nil
         drainTask = nil
-        pendingNotice = nil
+        pendingNotices.removeAll()
       }
     }
     while !Task.isCancelled {
-      guard let current = pendingNotice else { return }
+      pendingNotices.removeAll { eligibility($0) == .ineligible }
+      guard let current = pendingNotices.first else { return }
       switch eligibility(current) {
       case .ineligible:
-        return
+        continue
       case .awaitOfferOrProgress:
         guard let offerID = MainRunLoopModal.activeRelocationOfferID else {
           await MainRunLoopModal.waitForStateChange()
           continue
         }
-        guard let notice = pendingNotice else { return }
-        pendingNotice = nil
+        let notice = pendingNotices.removeFirst()
         let shown = await presentAlert(
           .nestedOverRelocationOffer(
             offerID: offerID,
@@ -135,19 +139,18 @@ package final class PreflightShareNoticeGate {
           ),
           notice
         )
-        if !shown, pendingNotice == nil, eligibility(notice) != .ineligible {
-          pendingNotice = notice
+        if !shown, !pendingNotices.contains(notice), eligibility(notice) != .ineligible {
+          pendingNotices.insert(notice, at: 0)
           await MainRunLoopModal.waitForStateChange()
         }
-        if pendingNotice == nil { return }
+        if pendingNotices.isEmpty { return }
 
       case .eligibleStandalone:
         guard !MainRunLoopModal.isActive else {
           await MainRunLoopModal.waitForStateChange()
           continue
         }
-        guard let notice = pendingNotice else { return }
-        pendingNotice = nil
+        let notice = pendingNotices.removeFirst()
         let shown = await presentAlert(
           .queued(
             reason: "preflightShareNotice",
@@ -155,11 +158,11 @@ package final class PreflightShareNoticeGate {
           ),
           notice
         )
-        if !shown, pendingNotice == nil, eligibility(notice) != .ineligible {
-          pendingNotice = notice
+        if !shown, !pendingNotices.contains(notice), eligibility(notice) != .ineligible {
+          pendingNotices.insert(notice, at: 0)
           await MainRunLoopModal.waitForStateChange()
         }
-        if pendingNotice == nil { return }
+        if pendingNotices.isEmpty { return }
       }
     }
   }

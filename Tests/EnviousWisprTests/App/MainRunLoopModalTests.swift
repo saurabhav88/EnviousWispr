@@ -73,20 +73,14 @@ struct MainRunLoopModalTests {
       return allowStandalone ? .eligibleStandalone : .awaitOfferOrProgress
     }
 
+    // Earlier .unavailable is NOT erased when a later valid share arrives and cancels .moveToApplications on start.
     gate.enqueue(.unavailable, eligibility: eligibility)
     gate.enqueue(.moveToApplications, eligibility: eligibility)
     await Task.yield()
     #expect(presented.isEmpty)
     #expect(MainRunLoopModal.isActive == false)
 
-    // Delivering claimed shares on start cancels only a pending .moveToApplications notice.
-    gate.cancelPending(.unavailable)
     gate.cancelPending(.moveToApplications)
-    await Task.yield()
-    #expect(presented.isEmpty)
-
-    // Re-queue .unavailable before normal startup finishes; transitioning to started keeps .unavailable visible.
-    gate.enqueue(.unavailable, eligibility: eligibility)
     await Task.yield()
     #expect(presented.isEmpty)
 

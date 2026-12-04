@@ -231,6 +231,17 @@ struct MainRunLoopModalRealBoundaryTests {
     let effects = RecordingDesktopPresentationEffects()
     let presenter = CenteredRelocationPresenter(application: effects, panels: effects)
 
+    // Arm an independent RunLoop failsafe BEFORE launching presentationTask so that if a
+    // regression ever runs a synchronous blocking NSApp.runModal directly on @MainActor, the
+    // modal still exits and fails assertions instead of hanging the suite.
+    // deadline-fallback: stop any blocking modal loop after 5.0s
+    let failsafeTimer = Timer(timeInterval: 5.0, repeats: false) { _ in
+      MainActor.assumeIsolated { NSApp.stopModal() }
+    }
+    RunLoop.main.add(failsafeTimer, forMode: .modalPanel)
+    RunLoop.main.add(failsafeTimer, forMode: .default)
+    defer { failsafeTimer.invalidate() }
+
     let presentationTask = Task { @MainActor in
       await runModal(presenter)
     }
