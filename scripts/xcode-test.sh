@@ -295,7 +295,7 @@ DEBUG_XCODE_CONFIG="Debug"
 DEBUG_DERIVED_DATA="$DERIVED_DATA"
 if [ "$CONFIGURATION" != "Release" ] && [ -z "${DERIVED_DATA_PATH:-}" ] && [ -z "${CI:-}" ]; then
   if SIGNING_IDENTITIES="$(security find-identity -p codesigning 2>&1)"; then
-    if printf '%s\n' "$SIGNING_IDENTITIES" | grep -qF '"EnviousWispr Dev"'; then
+    if grep -qF '"EnviousWispr Dev"' <<<"$SIGNING_IDENTITIES"; then
       DEBUG_XCODE_CONFIG="Dev"
       DEBUG_DERIVED_DATA="$PROJECT_ROOT/.derivedData/Dev"
     else
