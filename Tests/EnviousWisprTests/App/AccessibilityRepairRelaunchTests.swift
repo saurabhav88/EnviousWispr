@@ -66,6 +66,24 @@ import Testing
       #expect(!relauncher.stillWanted[1]())
     }
 
+    @Test("Accessibility switched off while stuck: Grant takes the ordinary repair, never a restart")
+    func revokedWhileStuckTakesOrdinaryRepair() async {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      let relauncher = Relauncher(svc)
+      svc.setAccessibilityStuck(true)
+      _ = svc.requestAccessibilityAccess()
+      #expect(relauncher.commits.count == 1 && relauncher.stillWanted[0]())
+      h.trusted = false  // switched off before the quit: the queued restart is no longer wanted
+      #expect(!relauncher.stillWanted[0]())
+      relauncher.refusals[0]()
+      _ = svc.requestAccessibilityAccess()  // read live at the click: Smart Grant, not a restart
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))  // the Smart Grant repair ran
+      #expect(relauncher.commits.count == 1)
+      #expect(h.resets == ["com.enviouswispr.app.dev"])
+    }
+
     @Test("a malformed, future or expired marker is deleted and never acted on")
     func badMarkersAreIgnored() {
       let h = Harness()

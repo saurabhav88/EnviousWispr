@@ -311,6 +311,7 @@ public final class HotkeyService {
     didSet {
       if toggleKeyCode != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
+      publishAccessibilityStuck()
     }
   }
 
@@ -319,6 +320,7 @@ public final class HotkeyService {
     didSet {
       if toggleModifiers != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
+      publishAccessibilityStuck()
     }
   }
 
@@ -446,7 +448,9 @@ public final class HotkeyService {
   /// #4532 W1'': consecutive trusted tap-creation failures (failed installs and revoked taps),
   /// across retry generations. Not a telemetry counter. Two in a row is "stuck".
   private var trustedTapFailureStreak = 0
-  /// Whether the shortcut listener is stuck: Accessibility reads granted, yet no tap can be made.
+  /// Whether the dictation shortcut is stuck: Accessibility reads granted, yet no tap can be made,
+  /// and the record key needs the tap (a bare modifier). A Carbon chord still starts dictation
+  /// without the tap, so it is never reported stuck.
   public private(set) var accessibilityStuck = false
   /// Told on main when `accessibilityStuck` flips (wired to `PermissionsService`).
   public var onAccessibilityStuckChanged: ((Bool) -> Void)?
@@ -1649,7 +1653,12 @@ public final class HotkeyService {
   /// or a suspend ends the streak.
   private func noteTapResult(trustedTapFailure: Bool) {
     trustedTapFailureStreak = trustedTapFailure ? trustedTapFailureStreak + 1 : 0
-    let stuck = trustedTapFailureStreak >= 2
+    publishAccessibilityStuck()
+  }
+
+  /// Recomputes `accessibilityStuck` from the streak and the record key (also on a key change).
+  private func publishAccessibilityStuck() {
+    let stuck = trustedTapFailureStreak >= 2 && !recordBinding.isCarbonRegistrable
     guard stuck != accessibilityStuck else { return }
     accessibilityStuck = stuck
     onAccessibilityStuckChanged?(stuck)

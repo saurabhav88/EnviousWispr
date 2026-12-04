@@ -477,7 +477,9 @@ public final class PermissionsService {
       accessibilityGranted = readAccessibility()
       return accessibilityGranted
     }
-    if accessibilityStuck, let selfHeal {
+    // Read live at the click: if Accessibility was switched off since the stuck warning, the
+    // ordinary not-allowed repair runs instead of a restart.
+    if accessibilityStuck, let selfHeal, readAccessibility() {
       repairStuck(selfHeal)
       return false
     }
@@ -511,8 +513,12 @@ public final class PermissionsService {
         self?.repairRelaunchPending = false
         selfHeal.report("relaunch_refused", healID)
       },
-      // Read right before the quit: the episode that asked must still be stuck.
-      { [weak self] in self?.accessibilityStuck == true && self?.stuckHealID == healID })
+      // Read right before the quit: the episode that asked must still be stuck, and Accessibility
+      // must still read allowed (switched off, the ordinary repair applies instead).
+      { [weak self] in
+        guard let self else { return false }
+        return accessibilityStuck && stuckHealID == healID && readAccessibility()
+      })
   }
 
   /// Inside AppKit's termination callback: synchronous, before teardown.

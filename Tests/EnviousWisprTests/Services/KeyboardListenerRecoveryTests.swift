@@ -850,4 +850,26 @@ struct KeyboardListenerRecoveryTests {
     rig.service.stop()
     #expect(stuck == [true, false, true, false, true, false])
   }
+
+  /// #4532: a key-combo record shortcut is a Carbon chord that starts dictation without the tap,
+  /// so a failing tap is not reported as a stuck dictation shortcut. A key change recomputes it.
+  @Test("a key-combo record shortcut is never reported stuck; a key change recomputes it")
+  func chordRecordKeyIsNotStuck() async {
+    let rig = Rig()
+    var stuck: [Bool] = []
+    rig.service.onAccessibilityStuckChanged = { stuck.append($0) }
+    let bareKey = rig.service.toggleKeyCode
+    rig.service.toggleKeyCode = 49  // Space: a chord Carbon can register
+    rig.service.toggleModifiers = [.option]
+    rig.effects.failKeyboardListenerInstall = true
+    rig.service.start()  // 1
+    await rig.failedRetry(1)  // 2, but the chord still works
+    #expect(stuck.isEmpty && !rig.service.accessibilityStuck)
+    rig.service.toggleModifiers = []
+    rig.service.toggleKeyCode = bareKey  // back to a bare modifier: the tap is needed
+    #expect(stuck == [true])
+    rig.service.toggleKeyCode = 49
+    #expect(stuck == [true, false])
+    rig.service.stop()
+  }
 }
