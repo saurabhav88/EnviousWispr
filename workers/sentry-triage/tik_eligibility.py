@@ -680,7 +680,9 @@ def _out_create(verdict, reason, dev_count=0, event_count=0):
 #   - production, in-app frame (or a stack we cannot read), at least that many
 #     production users -> `freeze-many-users` (family `score`: its own issue, today's
 #     scoring). It differs from `score-as-today` only so the routine's one-event
-#     first look knows the user count, not the event, decided it.
+#     first look knows the user count, not the event, decided it. Likewise
+#     `freeze-dev-only-unconfirmed` (family `score`): development freezes only, but
+#     the sample is not explicitly complete (`events_truncated` is not `false`).
 # Anything that is not provably a freeze (a crash, fatal level, a non-AppHang
 # event, an unrecognised environment, an unreadable event or page) scores as today,
 # so a real crash can never hide behind this rule. User counting over-counts on
@@ -696,6 +698,7 @@ FREEZE_VERDICT_FAMILY = {
     "freeze-few-users": "route-freeze",
     "freeze-dev-only": "digest-freeze",
     "freeze-many-users": "score",
+    "freeze-dev-only-unconfirmed": "score",
     "score-as-today": "score",
 }
 
@@ -867,10 +870,12 @@ def decide_freeze(data: dict) -> dict:
     n = len(events)
     truncated = _as_bool(data.get("events_truncated", False))
     if prod_events == 0:
-        if truncated:
-            # older events were not read: a production report may hide there
-            return _out_freeze("score-as-today",
-                               "development freezes only, but the sample is truncated", n)
+        if data.get("events_truncated") is not False:
+            # older events were not read (or completeness is not stated): a
+            # production report may hide there. Not final on the routine's first look.
+            return _out_freeze("freeze-dev-only-unconfirmed",
+                               "development freezes only, but the sample is not known "
+                               "to be complete", n)
         return _out_freeze("freeze-dev-only",
                            "every event is a freeze from a development build", n)
     users = len(prod_keys) + prod_anon

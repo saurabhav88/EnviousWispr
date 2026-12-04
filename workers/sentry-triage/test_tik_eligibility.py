@@ -847,9 +847,25 @@ def test_freeze_9f_dev_build_fixture_is_digest_only():
     assert df([fev(env="development", build="")])["verdict"] == "score-as-today"
     assert df([fev(env="", build="debug")])["verdict"] == "score-as-today"
     # a truncated development-only sample may hide older production events
-    out = df([fev(env="development", build="debug")], events_truncated=True,
-             issue_user_count=1)
-    assert out["verdict"] == "score-as-today"
+    dev1 = [fev(env="development", build="debug")]
+    out = df(dev1, events_truncated=True, issue_user_count=1)
+    assert out["verdict"] == "freeze-dev-only-unconfirmed" and out["family"] == "score"
+    # completeness must be stated as false, never assumed
+    for t in (None, "unknown", "false", 0):
+        d = {"events": dev1, "events_unreadable": False, "issue_level": "error"}
+        if t is not None:
+            d["events_truncated"] = t
+        assert decide_freeze(d)["verdict"] == "freeze-dev-only-unconfirmed", t
+
+
+def test_freeze_dev_only_first_look_then_full_sample_digests():
+    # the routine's two calls in sequence: the one-event first look is truncated and
+    # must not be final; the complete page sample then digests (8Z/EP shape)
+    dev = fev(FREEZE_FRAMES + [UNSYMBOLICATED_APP_FRAME], env="development", build="debug")
+    first = df([dev], events_truncated=True, issue_user_count=1)
+    assert first["verdict"] != "score-as-today"      # not final on first look
+    full = df([dev] * 7, events_truncated=False)
+    assert full["verdict"] == "freeze-dev-only" and full["family"] == "digest-freeze"
 
 
 def test_freeze_dev_events_never_count_as_production_users():
@@ -1053,7 +1069,7 @@ def test_freeze_output_family_is_always_a_known_family():
     assert set(FREEZE_VERDICT_FAMILY.values()) == {"score", "route-freeze", "digest-freeze"}
     # the routine's first look treats exactly this verdict as final
     assert [v for v, f in FREEZE_VERDICT_FAMILY.items() if f == "score"] == [
-        "freeze-many-users", "score-as-today"]
+        "freeze-many-users", "freeze-dev-only-unconfirmed", "score-as-today"]
     for data in (None, {}, {"events": [fev()]}, {"events": [fev(), None]},
                  {"events": [fev(env="development", build="debug")]}):
         assert decide_freeze(data)["family"] in {"score", "route-freeze", "digest-freeze"}
