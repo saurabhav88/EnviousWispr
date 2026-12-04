@@ -39,7 +39,8 @@ struct PermissionsSettingsView: View {
               icon: "hand.raised",
               help: "Allow Accessibility access so a modifier key used on its own works as a keybind and EnviousWispr can paste your dictation into other apps."
             ) {
-              if permissions.hasAccessibilityPermission {
+              // #4532 W1'': stuck reads allowed, but Grant stays offered so the repair is reachable.
+              if permissions.hasAccessibilityPermission, permissions.accessibilityProblem == nil {
                 grantedStatus(
                   LocalizedStringResource(
                     "Accessibility access granted", comment: "Permissions settings: status when granted."))
@@ -47,14 +48,20 @@ struct PermissionsSettingsView: View {
                 Button {
                   _ = permissions.requestAccessibilityAccess()
                 } label: {
-                  EnviousButtonLabel(SettingsItemCopy.AppSettings.openSystemSettings)
+                  if let problem = permissions.accessibilityProblem, problem != .notAllowed {
+                    EnviousButtonLabel("Fix Now")
+                  } else {
+                    EnviousButtonLabel(SettingsItemCopy.AppSettings.openSystemSettings)
+                  }
                 }
                 .settingsButton(isEnabled: true)
                 .settingsMapRegistration(.permissionAccessibilityOpenSettings)
               }
             }
             .rowStatus {
-              if !permissions.hasAccessibilityPermission {
+              if let problem = permissions.accessibilityProblem, problem != .notAllowed {
+                Text(AccessibilityWarningCopy.banner(problem)).settingsHelperCopy()
+              } else if !permissions.hasAccessibilityPermission {
                 Text("Accessibility needed for modifier keys used on their own and for pasting").settingsHelperCopy()
                 Text("After rebuilding the app you may need to re-grant this permission.")
                   .font(.stRowHelper)

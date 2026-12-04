@@ -118,6 +118,7 @@ public final class PermissionsService {
   public func setAccessibilityStuck(_ stuck: Bool) {
     guard stuck != accessibilityStuck else { return }
     accessibilityStuck = stuck
+    if stuck { stuckEpisode += 1 }
     if stuck, !isSimulated, let selfHeal {
       // A new repair episode, unless this launch is settling a repair restart: then the restart
       // did not fix it (stuck is the confirmed failure) and the episode keeps its id.
@@ -171,10 +172,55 @@ public final class PermissionsService {
     }
   }
 
+  /// #4532 W1'': which Accessibility warning the menu, the History banner and the Permissions row
+  /// show. The stuck kinds name what Grant does now.
+  public enum AccessibilityWarning: Equatable, Sendable {
+    /// Accessibility is not allowed: paste needs it.
+    case notAllowed
+    /// Allowed, but the shortcut listener cannot start: Grant restarts the app once.
+    case stuckWillRestart
+    /// Stuck after the repair restart (or no restart is available): Grant opens the pane.
+    case stuckOpensSettings
+  }
+
+  /// The one warning projection, ignoring dismissal; nil when nothing is wrong. Stuck wins over
+  /// not allowed because `requestAccessibilityAccess()` repairs the stuck state first, under the
+  /// same eligibility as here (not simulated, a repair available); otherwise Grant takes the
+  /// ordinary path and no stuck wording is shown.
+  public var accessibilityProblem: AccessibilityWarning? {
+    if accessibilityStuck, !isSimulated, selfHeal != nil {
+      let restarts = selfHeal != nil && !repairRestartSpent && requestRepairRelaunch != nil
+      return restarts ? .stuckWillRestart : .stuckOpensSettings
+    }
+    return accessibilityGranted ? nil : .notAllowed
+  }
+
+  /// The warning to show now: `accessibilityProblem` minus a dismissal. A not-allowed dismissal
+  /// is remembered until the next revocation; a stuck dismissal hides the History banner for that
+  /// stuck episode only (the menu ignores it: `menuAccessibilityWarning`).
+  public var accessibilityWarning: AccessibilityWarning? {
+    guard let problem = accessibilityProblem else { return nil }
+    if problem == .notAllowed {
+      return accessibilityWarningDismissed ? nil : problem
+    }
+    return dismissedStuckEpisode == stuckEpisode ? nil : problem
+  }
+
+  /// The menu bar's warning: a stuck shortcut stays in the menu after the History banner is
+  /// dismissed (that dismissal is History's only); a not-allowed warning keeps today's dismissal.
+  public var menuAccessibilityWarning: AccessibilityWarning? {
+    guard let problem = accessibilityProblem else { return nil }
+    return problem == .notAllowed ? accessibilityWarning : problem
+  }
+
   /// True when the accessibility warning should be shown in the UI.
   public var shouldShowAccessibilityWarning: Bool {
-    !accessibilityGranted && !accessibilityWarningDismissed
+    accessibilityWarning != nil
   }
+
+  /// Counts stuck transitions this launch; a History dismissal names the episode it hid.
+  private var stuckEpisode = 0
+  private var dismissedStuckEpisode: Int?
 
   /// Injected so tests can drive a grant/revoke flip deterministically; defaults
   /// to the live no-prompt system check in production.
@@ -582,9 +628,14 @@ public final class PermissionsService {
       context: "changed")
   }
 
-  /// Mark the accessibility warning as dismissed by the user.
+  /// Mark the accessibility warning as dismissed by the user. While a stuck warning shows, only
+  /// this stuck episode's History banner is dismissed (#4532 W1''): a later episode warns again.
   public func dismissAccessibilityWarning() {
-    accessibilityWarningDismissed = true
+    if let problem = accessibilityProblem, problem != .notAllowed {
+      dismissedStuckEpisode = stuckEpisode
+    } else {
+      accessibilityWarningDismissed = true
+    }
   }
 
   /// Re-arm the accessibility warning (e.g., after permission is revoked).

@@ -51940,6 +51940,29 @@
         }
       }
     },
+    "Shortcut not responding: fix Accessibility" : {
+      "comment" : "Menu bar menu: the dictation shortcut cannot listen although Accessibility reads allowed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel reagiert nicht: Bedienungshilfen reparieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le raccourci ne répond pas : réparer l’Accessibilité"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El atajo no responde: reparar Accesibilidad"
+          }
+        }
+      }
+    },
     "Show Bluetooth tips" : {
       "comment" : "Microphone settings: switch that turns the Bluetooth tip card on or off.",
       "localizations" : {
@@ -68910,6 +68933,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dictado mantiene toda su velocidad. Desactiva “Transcripción más rápida” para ver la vista previa."
+          }
+        }
+      }
+    },
+    "Your dictation shortcut still isn't responding. Open Accessibility settings and turn EnviousWispr on." : {
+      "comment" : "History banner and Permissions settings: the shortcut is still stuck after the repair restart; Fix Now opens the Accessibility pane.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Diktier-Tastenkürzel reagiert immer noch nicht. Öffne die Einstellungen für Bedienungshilfen und schalte EnviousWispr ein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre raccourci de dictée ne répond toujours pas. Ouvrez les réglages Accessibilité et activez EnviousWispr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu atajo de dictado sigue sin responder. Abre los ajustes de Accesibilidad y activa EnviousWispr."
+          }
+        }
+      }
+    },
+    "Your dictation shortcut stopped responding. Fix Now restarts EnviousWispr to repair it." : {
+      "comment" : "History banner and Permissions settings: Accessibility reads allowed but the dictation shortcut cannot listen; Fix Now restarts the app once.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Diktier-Tastenkürzel reagiert nicht mehr. „Jetzt beheben“ startet EnviousWispr neu, um das Problem zu beheben."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre raccourci de dictée ne répond plus. « Corriger maintenant » redémarre EnviousWispr pour le réparer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu atajo de dictado ha dejado de responder. «Corregir ahora» reinicia EnviousWispr para repararlo."
           }
         }
       }

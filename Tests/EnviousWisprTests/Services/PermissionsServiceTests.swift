@@ -236,4 +236,100 @@ import Testing
     }
   }
 
+  /// #4532 W1'': which Accessibility warning shows, and what Grant then does.
+  ///
+  /// Product Outcome: when this fails, a stuck dictation shortcut shows no warning, or the warning
+  /// promises a restart that Grant does not do, or a dismissed warning never comes back.
+  @Suite("Accessibility stuck warning (#4532)", .tags(.productOutcome), .serialized)
+  @MainActor
+  struct AccessibilityStuckWarningTests {
+    typealias Harness = AccessibilitySmartGrantTests.Harness
+    typealias Relauncher = AccessibilityRepairRelaunchTests.Relauncher
+
+    @Test("stuck shows the restart warning; a dismissal hides that episode only")
+    func stuckWarningAndEpisodeDismissal() {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      let relauncher = Relauncher(svc)
+      let dismissedBefore = svc.accessibilityWarningDismissed
+      #expect(svc.accessibilityProblem == nil && svc.accessibilityWarning == nil)
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityWarning == .stuckWillRestart)
+      #expect(svc.shouldShowAccessibilityWarning && svc.hasAccessibilityPermission)
+      svc.dismissAccessibilityWarning()
+      #expect(svc.accessibilityWarning == nil)  // the History banner hides
+      #expect(svc.accessibilityProblem == .stuckWillRestart)  // Settings still offers Fix Now
+      #expect(svc.menuAccessibilityWarning == .stuckWillRestart)  // the menu keeps warning
+      #expect(svc.accessibilityWarningDismissed == dismissedBefore)  // the saved flag is untouched
+      svc.setAccessibilityStuck(false)
+      #expect(svc.accessibilityProblem == nil)
+      svc.setAccessibilityStuck(true)  // a later episode warns again
+      #expect(svc.accessibilityWarning == .stuckWillRestart)
+      _ = svc.requestAccessibilityAccess()  // the wording matches the action: a restart request
+      #expect(relauncher.commits.count == 1 && h.paneOpens == 0)
+    }
+
+    @Test("after the repair restart, or with no restart available, the warning says open settings")
+    func paneOnlyWording() {
+      let h = Harness()
+      h.trusted = true
+      h.flags.set(
+        ["t": h.clock.timeIntervalSince1970, "id": UUID().uuidString],
+        forKey: PermissionsService.healAfterRelaunchKey)
+      let svc = h.service()
+      let relauncher = Relauncher(svc)
+      svc.refreshOnLaunch()
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityWarning == .stuckOpensSettings)
+      _ = svc.requestAccessibilityAccess()  // the wording matches the action: the pane only
+      #expect(relauncher.commits.isEmpty && h.paneOpens == 1)
+      svc.noteListenerInstalled()  // a real install re-arms the restart
+      svc.setAccessibilityStuck(false)
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityWarning == .stuckWillRestart)
+
+      let unwired = Harness()
+      unwired.trusted = true
+      let bare = unwired.service()  // no restart wired: Grant opens the pane
+      bare.setAccessibilityStuck(true)
+      #expect(bare.accessibilityWarning == .stuckOpensSettings)
+      _ = bare.requestAccessibilityAccess()
+      #expect(unwired.paneOpens == 1)
+    }
+
+    @Test("not allowed keeps the ordinary warning and its saved dismissal")
+    func ordinaryPath() {
+      let h = Harness()
+      h.trusted = false
+      let svc = h.service()
+      #expect(svc.accessibilityProblem == .notAllowed)
+      let expected: PermissionsService.AccessibilityWarning? =
+        svc.accessibilityWarningDismissed ? nil : .notAllowed
+      #expect(svc.accessibilityWarning == expected)
+      #expect(svc.menuAccessibilityWarning == expected)
+      #expect(!svc.hasAccessibilityPermission)
+    }
+
+    @Test("stuck shows no stuck wording when Grant cannot repair it (no repair, or simulated)")
+    func stuckWordingFollowsGrantEligibility() {
+      var prompts = 0
+      let plain = PermissionsService(
+        accessibilityReader: { true }, accessibilityPrompter: { prompts += 1; return true },
+        selfHeal: nil)
+      plain.setAccessibilityStuck(true)
+      #expect(plain.accessibilityProblem == nil && plain.menuAccessibilityWarning == nil)
+      _ = plain.requestAccessibilityAccess()  // the ordinary prompt path, as no wording promised
+      #expect(prompts == 1)
+
+      let h = Harness()
+      h.trusted = true
+      let simulated = h.service()
+      simulated.simulated = .init(accessibility: true)
+      simulated.setAccessibilityStuck(true)
+      #expect(simulated.accessibilityProblem == nil)
+      simulated.simulated = nil
+    }
+  }
+
 #endif
