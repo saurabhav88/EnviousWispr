@@ -871,14 +871,18 @@ def scenario_live(run_dir, made, checks, engine, audio=None):
                 f"{first} -> {later}")
         c.check("every track is running", set(track_statuses().values()) == {"running"},
                 json.dumps(track_statuses()))
-        # A dictation with dictation's own live preview while the meeting records.
-        isolated_dictation(c, players, audio, DICTATIONS[0])
-        after = track_text_lengths()
-        time.sleep(15)  # deadline-fallback: live words after the dictation, read again after it
-        resumed = track_text_lengths()
-        c.check("call live words grow in the 15 s after the dictation",
-                resumed["callSound"] > after["callSound"],
-                f"{after} -> {resumed}")
+        # The user's meeting setting can intentionally reject a dictation press.
+        if door_ok("settings", "get", "meetingTurnsOffDictation").get("value") is True:
+            c.cannot_tell("dictation during the meeting",
+                          "Skipped because Meetings turn off dictation is enabled")
+        else:
+            isolated_dictation(c, players, audio, DICTATIONS[0])
+            after = track_text_lengths()
+            time.sleep(15)  # deadline-fallback: live words after the dictation, read again after it
+            resumed = track_text_lengths()
+            c.check("call live words grow in the 15 s after the dictation",
+                    resumed["callSound"] > after["callSound"],
+                    f"{after} -> {resumed}")
         # Console only, never the receipt: the words may be private (`--audio`).
         for line in live_lines():
             print(f"  live {line.get('track')}: {(line.get('text') or '')[-300:]}")
