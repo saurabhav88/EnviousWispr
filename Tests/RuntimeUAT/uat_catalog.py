@@ -107,6 +107,7 @@ RECIPES = {
     },
     "quality": {
         "function": "record_tts",
+        "kwargs": {"until_terminal": True, "wait": 30.0},
         "purpose": "One dictation whose raw ASR and polished output are read from the log. For transcription/polish quality questions.",
         "verdict": "app.log CORRECTION_DEBUG rows, read WHOLE by uat.py verdict (record_tts's own `polished` field is one line, #2547)",
         "audio": True,
@@ -331,6 +332,9 @@ def _self_test():
     check("meeting is script-backed", RECIPES["meeting"].get("script") == "meeting_uat.py")
     check("only paste-check-app takes --target as its app",
           [rid for rid, r in RECIPES.items() if r.get("target")] == ["paste-check-app"])
+    check("quality waits for its take to finish, including slow polish (#5013)",
+          RECIPES["quality"].get("kwargs", {}).get("until_terminal") is True
+          and RECIPES["quality"].get("kwargs", {}).get("wait", 0) > 10)
     check("recipe ids are shell-safe", all(re.fullmatch(r"[a-z][a-z0-9-]*", rid) for rid in RECIPES))
     check("test_hands_free is broken (#2409)", HARNESS_STATUS["test_hands_free"]["status"] == "broken")
 
