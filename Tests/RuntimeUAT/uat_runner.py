@@ -1307,7 +1307,10 @@ def test_settings_tab_switch(ctx):
                          children=lambda el: list(get_attr(el, "AXChildren") or []),
                          press=lambda el: perform_action(el, "AXPress"))
     root_of = lambda: get_ax_app(ctx.pid)
-    popover = settings_nav.open_gift(ax, root_of)
+    popover = settings_nav.open_gift(ax, root_of, skip_unread=True)
+    if popover is None:
+        ctx.log("What's New has unread release notes; popover left unopened")
+        return
     perform_action(popover, "AXCancel")
     settings_nav.wait_until(ax, lambda: not any(ax.same(e, popover) for e in ax.walk(root_of())),
                             3.0, "the gift dropdown closing")
