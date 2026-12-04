@@ -1265,6 +1265,8 @@ final class MeetingCoordinator {
     /// #4350: called when `startSpeakerSession` returns for a recording, on every path (a late
     /// result from a stopped recording included).
     @ObservationIgnored var speakerSessionStartFinishedForTesting: (@MainActor (UUID) -> Void)?
+    /// #4893: called when a segment update returns, on every path (a late disk answer included).
+    @ObservationIgnored var segmentFinalizedForTesting: (@MainActor (UUID) -> Void)?
     /// #4350: the frozen mute rules (with the recording's Zoom words) and whose they are.
     var speakerMuteRulesForTesting: (meetingID: UUID, rules: CallMuteRules)? { speakerMuteRules }
   #endif
@@ -1821,6 +1823,9 @@ final class MeetingCoordinator {
   }
 
   private func segmentFinalized(meetingID: UUID, saves: MeetingSegmentSaves) async {
+    #if DEBUG
+      defer { segmentFinalizedForTesting?(meetingID) }
+    #endif
     guard !quitting, meetingID == activeMeetingID, segmentSaves[meetingID] === saves,
       let record = live[meetingID]
     else { return }
