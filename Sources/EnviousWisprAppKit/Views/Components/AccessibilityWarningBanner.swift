@@ -17,6 +17,10 @@ enum AccessibilityWarningCopy {
         comment:
           "History banner and Permissions settings: Accessibility reads allowed but the dictation shortcut cannot listen; Fix Now restarts the app once.")
     case .stuckOpensSettings:
+      // One wording for every macOS version. On 27.3 Fix Now opens System & App Protection
+      // Override, which this sentence does not name; version-aware wording is not added because
+      // this state needs a repair restart that did not fix the shortcut (founder 2026-12-04: skip
+      // rare cases; #4532 PR Known limits).
       LocalizedStringResource(
         "Your dictation shortcut still isn't responding. Open Accessibility settings, turn EnviousWispr off, then turn it on again.",
         comment:
