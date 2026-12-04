@@ -1067,6 +1067,10 @@ package final class WisprBootstrapper {
     permissions.onAccessibilityGranted = { [weak hotkeyService] in
       hotkeyService?.accessibilityDidReturn()
     }
+    // #4532 W3'': real listener install results settle a repair restart's outcome.
+    hotkeyService.onListenerInstalled = { [weak permissions] in
+      permissions?.noteListenerInstalled()
+    }
     // #4532 W1'': the listener's stuck streak feeds the one Accessibility warning state.
     hotkeyService.onAccessibilityStuckChanged = { [weak permissions] stuck in
       permissions?.setAccessibilityStuck(stuck)
@@ -4175,6 +4179,13 @@ package final class WisprBootstrapper {
       isRecovering: { [weak self] in self?.recoveryCoordinator.isRecovering ?? false },
       isMinting: { [weak self] in self?.engineCoordinator.isMintingAnySession ?? false },
       meetings: meetingCoordinator)
+    // #4532 W2'': Grant while the shortcut is stuck restarts the app once, through the same safe
+    // relaunch, also refused while Setup is open.
+    permissions.requestRepairRelaunch = { [weak self] commit, notRelaunched, stillWanted in
+      AppRelauncher.relaunchWhenSafe(
+        stillBusy: { [weak self] in (self?.repairRelaunchBusy ?? true) || !stillWanted() },
+        onTerminationCommit: commit, onNotRelaunched: { _ in notRelaunched() })
+    }
     AppLanguagePreference.live.forgetUnshippedOverride()
     // #1029: install the notification tap delegate eagerly at launch (decoupled
     // from posting) so a tap on an already-delivered "update ready" notification —
@@ -4322,7 +4333,18 @@ package final class WisprBootstrapper {
       reply: reply)
   }
 
+  /// #4532 W2'': a repair restart now would lose work: dictation, a file transcription, or Setup.
+  private var repairRelaunchBusy: Bool {
+    AppRelauncher.workInFlight(
+      dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
+      || NSApp.windows.contains {
+        OnboardingWindowIdentity.matches($0) && ($0.isVisible || $0.isMiniaturized)
+      }
+  }
+
   package func applicationWillTerminate() {
+    // #4532 W2'': AppKit committed the quit; persist a requested repair restart before teardown.
+    AppRelauncher.runTerminationCommit()
     #if DEBUG
       // #2885: stop answering, and stop watching, before anything below tears down.
       debugImportDoor.uninstall()

@@ -1,0 +1,140 @@
+import EnviousWisprServices
+import Foundation
+import Testing
+
+#if DEBUG
+
+  /// #4532 W2''/W3'': the one repair restart for a stuck shortcut.
+  ///
+  /// Product Outcome: when this fails, Grant on a stuck shortcut does nothing or restarts in a
+  /// loop, a restart is lost or acted on twice, or the app reports a repair it never verified.
+  @Suite("Accessibility repair restart (#4532)", .tags(.productOutcome), .serialized)
+  @MainActor
+  struct AccessibilityRepairRelaunchTests {
+    typealias Harness = AccessibilitySmartGrantTests.Harness
+    let key = PermissionsService.healAfterRelaunchKey
+
+    /// Records each restart request with its commit (AppKit quits) and refusal actions.
+    @MainActor
+    final class Relauncher {
+      var commits: [() -> Void] = [], refusals: [() -> Void] = [], stillWanted: [() -> Bool] = []
+      init(_ svc: PermissionsService) {
+        svc.requestRepairRelaunch = { [unowned self] commit, refused, wanted in
+          commits.append(commit)
+          refusals.append(refused)
+          stillWanted.append(wanted)
+        }
+      }
+    }
+
+    /// A fresh launch: the marker (if any) is stored, an earlier listener result may arrive, then
+    /// the launch refresh reads the marker.
+    func launch(_ h: Harness, marker: Any?, trusted: Bool, early: Bool? = nil) -> PermissionsService {
+      h.trusted = trusted
+      h.flags.set(marker, forKey: key)
+      let svc = h.service()
+      if early == true { svc.noteListenerInstalled() }
+      svc.refreshOnLaunch()
+      return svc
+    }
+
+    @Test("Grant while stuck asks for one restart; a refusal reports once; the commit writes the marker")
+    func grantRequestsOneRestart() {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      let relauncher = Relauncher(svc)
+      svc.setAccessibilityStuck(true)
+      #expect(svc.requestAccessibilityAccess() == false)
+      _ = svc.requestAccessibilityAccess()  // a repeat click shares the first request
+      #expect(relauncher.commits.count == 1)
+      #expect(h.resets.isEmpty && h.prompts == 0 && h.paneOpens == 0)
+      relauncher.refusals[0]()  // busy, helper failed or quit refused
+      _ = svc.requestAccessibilityAccess()
+      #expect(relauncher.commits.count == 2)
+      #expect(h.flags.object(forKey: key) == nil)  // nothing written before AppKit commits
+      #expect(relauncher.stillWanted[1]())
+      relauncher.commits[1]()
+      let marker = h.flags.dictionary(forKey: key)
+      #expect(h.reports.map(\.status) == ["stuck", "relaunch_refused", "relaunch"])
+      #expect(Set(h.reports.map(\.healID)).count == 1)
+      #expect(marker?["id"] as? String == h.reports.first?.healID)
+      #expect(marker?["t"] as? Double == h.clock.timeIntervalSince1970)
+      // The shortcut recovers while the restart waits: the request is no longer wanted.
+      svc.noteListenerInstalled()
+      svc.setAccessibilityStuck(false)
+      #expect(!relauncher.stillWanted[1]())
+    }
+
+    @Test("a malformed, future or expired marker is deleted and never acted on")
+    func badMarkersAreIgnored() {
+      let h = Harness()
+      let now = h.clock.timeIntervalSince1970
+      let id = UUID().uuidString
+      let bad: [Any] = [
+        "x", ["t": now, "id": "not-a-uuid"], ["t": "now", "id": id], ["t": now + 5, "id": id],
+        ["t": now - 121, "id": id],
+      ]
+      for marker in bad {
+        let svc = launch(h, marker: marker, trusted: true)
+        #expect(h.flags.object(forKey: key) == nil)
+        svc.setAccessibilityStuck(true)
+      }
+      #expect(h.reports.allSatisfy { $0.status == "stuck" })
+      #expect(h.resets.isEmpty)
+    }
+
+    @Test("trusted after the restart: the first real listener result settles the outcome once")
+    func trustedOutcome() {
+      let h = Harness()
+      let id = UUID().uuidString
+      let valid: [String: Any] = ["t": h.clock.timeIntervalSince1970 - 30, "id": id]
+      let first = launch(h, marker: valid, trusted: true, early: true)  // an install before the read
+      #expect(h.flags.object(forKey: key) == nil)  // read once, deleted before acting
+      let firstRelauncher = Relauncher(first)
+      first.setAccessibilityStuck(true)  // a later, separate failure may restart again
+      _ = first.requestAccessibilityAccess()
+      #expect(firstRelauncher.commits.count == 1)
+      _ = launch(h, marker: valid, trusted: true)  // hotkeys off: no result, no outcome
+      let svc = launch(h, marker: valid, trusted: true)
+      let relauncher = Relauncher(svc)
+      svc.setAccessibilityStuck(true)  // two trusted tap failures: the restart did not fix it
+      _ = svc.requestAccessibilityAccess()  // the restart is spent: the pane only
+      #expect(relauncher.commits.isEmpty)
+      #expect(h.paneOpens == 1)
+      svc.noteListenerInstalled()  // a real install ends the episode and re-arms the restart
+      svc.setAccessibilityStuck(false)
+      svc.setAccessibilityStuck(true)  // a later, separate failure
+      _ = svc.requestAccessibilityAccess()
+      #expect(relauncher.commits.count == 1)
+      let statuses = h.reports.map(\.status)
+      #expect(statuses == ["relaunch_fixed", "stuck", "stuck", "relaunch_still_stuck", "stuck"])
+      let sameAsRestart = h.reports.map { $0.healID == id }
+      #expect(sameAsRestart == [true, false, true, true, false])
+    }
+
+    @Test("a restart fixed by a later install is fixed, never first reported still stuck")
+    func oneFailureIsNotTheOutcome() {
+      let h = Harness()
+      let id = UUID().uuidString
+      let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
+      svc.noteListenerInstalled()  // after one failed install, the retry worked
+      svc.setAccessibilityStuck(true)  // a later failure is a new episode, not this outcome
+      #expect(h.reports.map(\.status) == ["relaunch_fixed", "stuck"])
+      #expect(h.reports.last?.healID != id)
+    }
+
+    @Test("not trusted after the restart: Smart Grant repairs under the same id")
+    func untrustedRunsSmartGrant() async {
+      let h = Harness()
+      let id = UUID().uuidString
+      let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: false)
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      #expect(svc.accessibilityGranted == false)
+      #expect(h.resets.count == 1)
+      #expect(h.reports.map(\.status) == ["reset"])
+      #expect(h.reports.first?.healID == id)
+    }
+  }
+
+#endif

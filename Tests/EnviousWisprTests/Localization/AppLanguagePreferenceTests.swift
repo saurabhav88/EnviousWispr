@@ -139,4 +139,47 @@ struct AppLanguagePreferenceTests {
     #expect(AppLanguagePreference.name(of: "de") == "Deutsch")
     #expect(AppLanguagePreference.name(of: "en") == "English")
   }
+
+  /// #4532 W2'': when this fails, a repair restart is lost, acted on after a refused quit (the
+  /// app reopens at a later ordinary Quit), or started while work is in flight.
+  @MainActor
+  @Test("the relaunch commit runs only when AppKit commits the quit, and only once")
+  func relaunchCommitTiming() {
+    @MainActor final class Log { var lines: [String] = [] }
+    let log = Log()
+    func effects(helper: Bool, quits: Bool) -> AppRelauncher.Effects {
+      var disarm: (@MainActor () -> Void)?
+      if helper { disarm = { log.lines.append("disarm") } }
+      let startHelper: @MainActor () -> (@MainActor () -> Void)? = {
+        log.lines.append("helper")
+        return disarm
+      }
+      let terminate: @MainActor () -> Void = {
+        log.lines.append("terminate")
+        guard quits else { return }
+        AppRelauncher.runTerminationCommit()  // AppKit's termination callback
+        AppRelauncher.runTerminationCommit()
+      }
+      return AppRelauncher.Effects(startHelper: startHelper, terminate: terminate)
+    }
+    let commit: @MainActor () -> Void = { log.lines.append("commit") }
+    let busy = AppRelauncher.decide(
+      stillBusy: { true }, commit: commit, effects: effects(helper: true, quits: true))
+    #expect(busy == .busy)
+    #expect(log.lines.isEmpty)
+    let failed = AppRelauncher.decide(
+      stillBusy: { false }, commit: commit, effects: effects(helper: false, quits: true))
+    #expect(failed == .helperFailed)
+    #expect(log.lines == ["helper"])
+    log.lines = []
+    let refused = AppRelauncher.decide(
+      stillBusy: { false }, commit: commit, effects: effects(helper: true, quits: false))
+    AppRelauncher.runTerminationCommit()  // a later ordinary Quit
+    #expect(refused == .quitRefused)
+    #expect(log.lines == ["helper", "terminate", "disarm"])
+    log.lines = []
+    _ = AppRelauncher.decide(
+      stillBusy: { false }, commit: commit, effects: effects(helper: true, quits: true))
+    #expect(log.lines == ["helper", "terminate", "commit", "disarm"])
+  }
 }

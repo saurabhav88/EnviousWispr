@@ -97,6 +97,7 @@ public final class PermissionsService {
   private let selfHeal: AccessibilitySelfHeal?
   private let onboardingEverCompleted: @MainActor () -> Bool
   private let flagStore: UserDefaults
+  private let now: () -> Date
   static let accessibilityEverGrantedKey = "ew.accessibility.everGranted"
   /// One reset at a time; a press while one runs takes today's prompt path.
   private var selfHealInFlight = false
@@ -117,8 +118,44 @@ public final class PermissionsService {
   public func setAccessibilityStuck(_ stuck: Bool) {
     guard stuck != accessibilityStuck else { return }
     accessibilityStuck = stuck
+    if stuck, !isSimulated, let selfHeal {
+      // A new repair episode, unless this launch is settling a repair restart: then the restart
+      // did not fix it (stuck is the confirmed failure) and the episode keeps its id.
+      let healID = awaitingRelaunchOutcome ?? UUID().uuidString
+      stuckHealID = healID
+      selfHeal.report("stuck", healID)
+      resolveRelaunchOutcome(fixed: false)
+    } else if !stuck {
+      stuckHealID = nil  // the episode ended; a later one gets its own id
+    }
     onPermissionChange?()
   }
+
+  /// #4532 W2'': restarts the app once to repair a stuck listener; wired by AppKit, nil = none.
+  /// `commit` runs inside AppKit's termination callback; `notRelaunched` when no quit happened.
+  public var requestRepairRelaunch:
+    (
+      @MainActor (
+        _ commit: @escaping @MainActor () -> Void,
+        _ notRelaunched: @escaping @MainActor () -> Void,
+        _ stillWanted: @escaping @MainActor () -> Bool
+      ) -> Void
+    )?
+  /// One restart request at a time; a repeat click shares the first request's outcome.
+  private var repairRelaunchPending = false
+  /// A repair restart ran this episode: Grant opens the pane until a real install succeeds.
+  private var repairRestartSpent = false
+  /// The current stuck episode's id: set on the stuck transition, ended when stuck clears or a
+  /// real install succeeds.
+  private var stuckHealID: String?
+  /// Set at launch by a valid marker while trusted: the restart's id, until a real install
+  /// (fixed) or the stuck confirmation (still stuck) settles it.
+  private var awaitingRelaunchOutcome: String?
+  /// A real listener install happened this launch (it can come before the marker is read).
+  private var listenerInstalledThisLaunch = false
+  public static let healAfterRelaunchKey = "ew.accessibility.healAfterRelaunch"
+  /// A marker older than this (or from the future) is discarded, never acted on.
+  static let healMarkerLifetime: TimeInterval = 120
 
   private var permissionMonitorTask: Task<Void, Never>?
 
@@ -186,7 +223,8 @@ public final class PermissionsService {
       TimingConstants.accessibilityPollIntervalSec * 1_000_000_000),
     selfHeal: AccessibilitySelfHeal? = .live,
     onboardingEverCompleted: @escaping @MainActor () -> Bool = { false },
-    flagStore: UserDefaults = .standard
+    flagStore: UserDefaults = .standard,
+    now: @escaping () -> Date = Date.init
   ) {
     self.accessibilityReader = accessibilityReader
     self.microphoneReader = microphoneReader
@@ -198,6 +236,7 @@ public final class PermissionsService {
     self.selfHeal = selfHeal
     self.onboardingEverCompleted = onboardingEverCompleted
     self.flagStore = flagStore
+    self.now = now
     accessibilityEverGranted = flagStore.bool(forKey: Self.accessibilityEverGrantedKey)
     microphoneStatus = microphoneReader()
     accessibilityGranted = accessibilityReader()
@@ -392,6 +431,10 @@ public final class PermissionsService {
       accessibilityGranted = readAccessibility()
       return accessibilityGranted
     }
+    if accessibilityStuck, let selfHeal {
+      repairStuck(selfHeal)
+      return false
+    }
     if !selfHealInFlight, let selfHeal, !readAccessibility(),
       accessibilityEverGranted || onboardingEverCompleted()
     {
@@ -406,9 +449,78 @@ public final class PermissionsService {
     return trusted
   }
 
-  private func runSelfHeal(_ selfHeal: AccessibilitySelfHeal) {
+  /// #4532 W2'': Grant while stuck. One restart per episode; after it, the pane only.
+  private func repairStuck(_ selfHeal: AccessibilitySelfHeal) {
+    guard !repairRestartSpent, let requestRepairRelaunch else {
+      openAccessibilitySettings()
+      return
+    }
+    guard !repairRelaunchPending else { return }
+    repairRelaunchPending = true
+    let healID = stuckHealID ?? UUID().uuidString
+    stuckHealID = healID
+    requestRepairRelaunch(
+      { [weak self] in self?.commitRepairRelaunch(healID) },
+      { [weak self] in
+        self?.repairRelaunchPending = false
+        selfHeal.report("relaunch_refused", healID)
+      },
+      // Read right before the quit: the episode that asked must still be stuck.
+      { [weak self] in self?.accessibilityStuck == true && self?.stuckHealID == healID })
+  }
+
+  /// Inside AppKit's termination callback: synchronous, before teardown.
+  private func commitRepairRelaunch(_ healID: String) {
+    flagStore.set(
+      ["t": now().timeIntervalSince1970, "id": healID], forKey: Self.healAfterRelaunchKey)
+    selfHeal?.report("relaunch", healID)
+  }
+
+  /// #4532 W3'': at launch, read and delete the marker before acting, so a crash cannot loop.
+  private func consumeRepairMarker() {
+    let raw = flagStore.object(forKey: Self.healAfterRelaunchKey)
+    flagStore.removeObject(forKey: Self.healAfterRelaunchKey)
+    guard let marker = raw as? [String: Any], let stamp = marker["t"] as? Double,
+      let healID = marker["id"] as? String, UUID(uuidString: healID) != nil
+    else { return }
+    let age = now().timeIntervalSince1970 - stamp
+    guard age >= 0, age <= Self.healMarkerLifetime, !isSimulated else { return }
+    repairRestartSpent = true
+    if !readAccessibility() {
+      // Not listed or switched off after the restart: Smart Grant, under the same id.
+      if let selfHeal, !selfHealInFlight {
+        accessibilityGranted = false
+        runSelfHeal(selfHeal, healID: healID)
+      }
+      return
+    }
+    awaitingRelaunchOutcome = healID
+    if listenerInstalledThisLaunch {
+      resolveRelaunchOutcome(fixed: true)
+    } else if accessibilityStuck {
+      resolveRelaunchOutcome(fixed: false)
+    }
+  }
+
+  /// #4532 W3'': a real keyboard listener install succeeded (from `HotkeyService`). Ends the stuck
+  /// episode, re-arms the restart, and settles a pending restart as fixed.
+  public func noteListenerInstalled() {
+    listenerInstalledThisLaunch = true
+    repairRestartSpent = false
+    stuckHealID = nil
+    resolveRelaunchOutcome(fixed: true)
+  }
+
+  private func resolveRelaunchOutcome(fixed: Bool) {
+    guard let healID = awaitingRelaunchOutcome else { return }
+    awaitingRelaunchOutcome = nil
+    // Fixed: the restart is re-armed, whichever of the install and the marker read came first.
+    if fixed { repairRestartSpent = false }
+    selfHeal?.report(fixed ? "relaunch_fixed" : "relaunch_still_stuck", healID)
+  }
+
+  private func runSelfHeal(_ selfHeal: AccessibilitySelfHeal, healID: String = UUID().uuidString) {
     selfHealInFlight = true
-    let healID = UUID().uuidString
     Task { [weak self] in
       guard let self else { return }
       defer { self.selfHealInFlight = false }
@@ -492,6 +604,7 @@ public final class PermissionsService {
     if !accessibilityGranted {
       resetAccessibilityWarningDismissal()
     }
+    consumeRepairMarker()
   }
 
   /// #2549: true while EITHER permission still needs the monitor watching it.

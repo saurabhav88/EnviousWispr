@@ -133,12 +133,48 @@ enum AppRelauncher {
     { [weak meetings] in isRecovering() || isMinting() || (meetings?.isWorkInFlight ?? false) }
   }
 
+  /// #4532: why a relaunch request ended without quitting.
+  enum NotRelaunched: Equatable {
+    /// Work in flight, a clipboard restore that never settled, or another request already pending.
+    case busy
+    case helperFailed
+    /// AppKit returned control to the running app.
+    case quitRefused
+  }
+
+  /// The two OS effects of a relaunch. Live: the helper shell and `NSApp.terminate`.
+  struct Effects {
+    /// Starts the helper; returns the action that disarms it, or nil when it did not start.
+    var startHelper: @MainActor () -> (@MainActor () -> Void)?
+    var terminate: @MainActor () -> Void
+  }
+
+  /// #4532 W2'': armed right before the quit request, run once by AppKit's termination callback
+  /// (`WisprBootstrapper.applicationWillTerminate`), cleared if the quit is refused.
+  @MainActor private static var terminationCommit: (@MainActor () -> Void)?
+
+  /// Called first thing by the termination callback, before any teardown.
+  @MainActor static func runTerminationCommit() {
+    let commit = terminationCommit
+    terminationCommit = nil
+    commit?()
+  }
+
   /// Relaunches once the clipboard restore that follows a dictation has finished
   /// (`ClipboardCleanup.hasPending`, the window the update installer also refuses; about 200 ms),
   /// waiting up to 2 seconds. Does nothing if `stillBusy` turns true, `backgroundWorkInFlight` is
   /// true, or the restore never settles. One request at a time, from either button.
-  @MainActor static func relaunchWhenSafe(stillBusy: @escaping @MainActor () -> Bool) {
-    guard !relaunchPending else { return }
+  /// `onTerminationCommit` runs inside the termination callback once AppKit commits the quit;
+  /// `onNotRelaunched` says why no quit happened, once (#4532).
+  @MainActor static func relaunchWhenSafe(
+    stillBusy: @escaping @MainActor () -> Bool,
+    onTerminationCommit: (@MainActor () -> Void)? = nil,
+    onNotRelaunched: (@MainActor (NotRelaunched) -> Void)? = nil
+  ) {
+    guard !relaunchPending else {
+      onNotRelaunched?(.busy)
+      return
+    }
     relaunchPending = true
     Task { @MainActor in
       for _ in 0..<40 where ClipboardCleanup.hasPending {
@@ -153,10 +189,9 @@ enum AppRelauncher {
       RunLoop.main.perform(inModes: [.default]) {
         MainActor.assumeIsolated {
           defer { relaunchPending = false }
-          guard !ClipboardCleanup.hasPending, !backgroundWorkInFlight(), !stillBusy() else {
-            return
+          if let reason = decide(stillBusy: stillBusy, commit: onTerminationCommit) {
+            onNotRelaunched?(reason)
           }
-          relaunch()
         }
       }
     }
@@ -166,7 +201,26 @@ enum AppRelauncher {
   /// the other button) cannot start a second helper shell before AppKit handles the first (#4785).
   @MainActor private static var relaunchPending = false
 
-  @MainActor private static func relaunch() {
+  /// The final decision, on the main run loop right before the quit. Returns why no quit happened;
+  /// a committed quit never returns.
+  @MainActor static func decide(
+    stillBusy: () -> Bool, commit: (@MainActor () -> Void)?, effects: Effects = .live
+  ) -> NotRelaunched? {
+    guard !ClipboardCleanup.hasPending, !backgroundWorkInFlight(), !stillBusy() else {
+      return .busy
+    }
+    guard let disarmHelper = effects.startHelper() else { return .helperFailed }
+    terminationCommit = commit
+    effects.terminate()
+    // AppKit returned control (the quit was refused, e.g. a Custom Words save failed): disarm the
+    // commit and the restart so a later ordinary Quit does not reopen the app (#4785).
+    terminationCommit = nil
+    disarmHelper()
+    return .quitRefused
+  }
+
+  /// Starts the helper shell; returns its disarm action, or nil when it did not start.
+  @MainActor fileprivate static func startHelper() -> (@MainActor () -> Void)? {
     let pid = ProcessInfo.processInfo.processIdentifier
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -184,16 +238,18 @@ enum AppRelauncher {
           "[AppLanguage] relaunch helper did not start: \(error.localizedDescription)", level: .info,
           category: "AppLanguage")
       }
-      return
+      return nil
     }
     Task {
       await AppLogger.shared.log(
         "[AppLanguage] relaunching to apply a launch-time setting", level: .info,
         category: "AppLanguage")
     }
-    NSApp.terminate(nil)
-    // If AppKit returns control to the running app (the quit was refused, e.g. a Custom Words save
-    // failed), disarm this restart so a later ordinary Quit does not reopen the app (#4785).
-    if process.isRunning { process.terminate() }
+    return { if process.isRunning { process.terminate() } }
   }
+}
+
+extension AppRelauncher.Effects {
+  @MainActor static let live = Self(
+    startHelper: { AppRelauncher.startHelper() }, terminate: { NSApp.terminate(nil) })
 }

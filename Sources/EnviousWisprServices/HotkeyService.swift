@@ -450,6 +450,8 @@ public final class HotkeyService {
   public private(set) var accessibilityStuck = false
   /// Told on main when `accessibilityStuck` flips (wired to `PermissionsService`).
   public var onAccessibilityStuckChanged: ((Bool) -> Void)?
+  /// #4532 W3'': told on each real listener install (a failure is confirmed by `accessibilityStuck`).
+  public var onListenerInstalled: (() -> Void)?
   private var listenerRetry: RecordGestureEngine.TimerHandle?
   /// While no listener is installed (storm cooldown, failed installs), the check that ends a
   /// listener-owned record hold whose key came up unseen. Nil when none is pending. Install
@@ -1492,6 +1494,7 @@ public final class HotkeyService {
       listenerLastFailureUntrusted = false
       listenerInstalls += 1
       noteTapResult(trustedTapFailure: false)
+      onListenerInstalled?()
       keyboardListenerIngress = ingress
       // The new installation's own watchdog covers a hold it never saw down.
       cancelOrphanedHoldCheck()

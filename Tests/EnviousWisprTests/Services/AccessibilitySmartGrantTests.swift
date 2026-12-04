@@ -22,6 +22,8 @@ import Testing
       private var waiters = CountWaiters("smart-grant")
       private var watched: (() -> Int)?
       let suite = "ew-test-4532-\(UUID().uuidString)"
+      var clock = Date(timeIntervalSince1970: 2_000_000_000)
+      lazy var flags: UserDefaults = TestDefaults.suite(suite)!
 
       func service(onboarded: Bool = true, poll: UInt64 = 60_000_000_000) -> PermissionsService {
         let outcome = outcome
@@ -50,7 +52,7 @@ import Testing
             },
             report: { [unowned self] in reports.append(($0, $1)) }),
           onboardingEverCompleted: { onboarded },
-          flagStore: UserDefaults(suiteName: suite)!)
+          flagStore: flags, now: { [unowned self] in clock })
       }
 
       func tick() { if let watched { waiters.notify(reached: watched()) } }
