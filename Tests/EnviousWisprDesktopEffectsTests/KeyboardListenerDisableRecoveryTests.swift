@@ -1,5 +1,4 @@
 #if DEBUG
-  import EnviousWisprServices
   import Foundation
   import Testing
   import os
@@ -18,7 +17,8 @@
       private let lock = OSAllocatedUnfairLock()
       private var _canCreateTap = true
       var probes = 0, enables = 0, runLoopStops = 0
-      var told: [KeyEventValue.Kind] = []
+      /// Each notice the listener sent, by its kind's name (this target does not import Services).
+      var told: [String] = []
       var canCreateTap: Bool {
         get { lock.withLock { _canCreateTap } }
         set { lock.withLock { _canCreateTap = newValue } }
@@ -27,7 +27,7 @@
       func listener(trusted: Bool = true) -> LiveKeyboardListener {
         LiveKeyboardListener(
           sink: { [self] event in
-            lock.withLock { told.append(event.kind) }
+            lock.withLock { told.append(String(describing: event.kind)) }
             return .pass
           },
           isTrusted: { trusted },
@@ -74,7 +74,7 @@
       }
       let enablesBeforeLast = LiveKeyboardListener.stormEpisodes - 1
       #expect(os.enables == enablesBeforeLast)  // the last disable is never re-enabled
-      #expect(os.told == [revoked ? .accessRevoked : .stormStopped])
+      #expect(os.told == [revoked ? "accessRevoked" : "stormStopped"])
       #expect(os.runLoopStops == 1)
       #expect(listener.terminalReason == (revoked ? .accessRevoked : .disableStorm))
       listener.noticeDisable(schedule: { $0() }, ops: { os.ops })  // after the stop: nothing
