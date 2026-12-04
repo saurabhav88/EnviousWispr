@@ -71,25 +71,46 @@ enum SearchText {
   }
 
   /// Optimal string alignment distance, stopping early above `limit`: a swap of two neighbouring
-  /// letters is one edit.
+  /// letters is one edit. Returns the exact distance when `<= limit`, or `limit + 1` otherwise.
   static func editDistance(_ a: String, _ b: String, limit: Int) -> Int {
+    guard limit >= 0 else { return limit + 1 }
     let x = Array(a)
     let y = Array(b)
     if abs(x.count - y.count) > limit { return limit + 1 }
-    if x.isEmpty || y.isEmpty { return max(x.count, y.count) }
-    var d = Array(repeating: Array(repeating: 0, count: y.count + 1), count: x.count + 1)
-    for i in 0...x.count { d[i][0] = i }
-    for j in 0...y.count { d[0][j] = j }
-    for i in 1...x.count {
-      for j in 1...y.count {
-        let cost = x[i - 1] == y[j - 1] ? 0 : 1
-        d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
-        if i > 1, j > 1, x[i - 1] == y[j - 2], x[i - 2] == y[j - 1] {
-          d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
-        }
-      }
+    if x.isEmpty || y.isEmpty {
+      let distance = max(x.count, y.count)
+      return distance <= limit ? distance : limit + 1
     }
-    return d[x.count][y.count]
+    let width = y.count + 1
+    var twoBack = [Int](repeating: 0, count: width)
+    var oneBack = Array(0..<width)
+    var current = [Int](repeating: 0, count: width)
+    var oneBackMin = 0
+
+    for i in 1...x.count {
+      current[0] = i
+      var rowMin = i
+      let xi = x[i - 1]
+      let xPrev = i > 1 ? x[i - 2] : xi
+      for j in 1...y.count {
+        let yj = y[j - 1]
+        let cost = xi == yj ? 0 : 1
+        var value = min(oneBack[j] + 1, current[j - 1] + 1, oneBack[j - 1] + cost)
+        if i > 1, j > 1, xi == y[j - 2], xPrev == yj {
+          value = min(value, twoBack[j - 2] + 1)
+        }
+        current[j] = value
+        if value < rowMin { rowMin = value }
+      }
+      if i >= 2, rowMin > limit, oneBackMin > limit {
+        return limit + 1
+      }
+      swap(&twoBack, &oneBack)
+      swap(&oneBack, &current)
+      oneBackMin = rowMin
+    }
+    let distance = oneBack[y.count]
+    return distance <= limit ? distance : limit + 1
   }
 }
 
@@ -231,6 +252,12 @@ struct SettingsSearchIndex: Sendable {
   typealias Field = [String: String]
 
   struct Place: Sendable {
+    struct TypoTarget: Sendable {
+      let word: String
+      let count: Int
+      let surface: String
+    }
+
     let id: String
     let kind: SettingsMapItemKind
     /// Title words in the app language: what the result row shows.
@@ -242,7 +269,8 @@ struct SettingsSearchIndex: Sendable {
     var phrase: Field = [:]
     var description: Field = [:]
     var context: Field = [:]
-    var typoTargets: Field = [:]
+    /// Pre-sorted after choice-to-parent merges in `init` so typo lookup never sorts per query.
+    var sortedTypoTargets: [TypoTarget] = []
     var wholeTitles: Set<String> = []
     var bias = 0.0
   }
@@ -412,6 +440,7 @@ struct SettingsSearchIndex: Sendable {
     }
 
     var built: [Place] = []
+    var typoTargetsByPlace: [Field] = []
     for document in documents {
       var place = Place(id: document.id, kind: document.kind)
       for language in interface {
@@ -434,11 +463,12 @@ struct SettingsSearchIndex: Sendable {
         for word in block.words { addTerm(word, to: &place.meaning) }
         for phrase in block.phrases { addTerm(phrase, to: &place.phrase) }
       }
-      place.typoTargets = place.visibleTitle.merging(place.otherTitle) { first, _ in first }
+      let typoTargets = place.visibleTitle.merging(place.otherTitle) { first, _ in first }
         .merging(place.meaning) { first, _ in first }
         .merging(place.context) { first, _ in first }
       place.bias = document.bias
       built.append(place)
+      typoTargetsByPlace.append(typoTargets)
     }
     // A choice's title words also lead a typo to its parent setting.
     let indexByID = Dictionary(
@@ -447,7 +477,13 @@ struct SettingsSearchIndex: Sendable {
     for (index, document) in documents.enumerated() where document.kind == .choice {
       guard let parent = document.parentID, let parentIndex = indexByID[parent] else { continue }
       let titles = built[index].visibleTitle.merging(built[index].otherTitle) { first, _ in first }
-      built[parentIndex].typoTargets.merge(titles) { first, _ in first }
+      typoTargetsByPlace[parentIndex].merge(titles) { first, _ in first }
+    }
+    for index in built.indices {
+      let targets = typoTargetsByPlace[index]
+      built[index].sortedTypoTargets = targets.keys.sorted().compactMap { word in
+        targets[word].map { Place.TypoTarget(word: word, count: word.count, surface: $0) }
+      }
     }
     places = built
   }
@@ -480,8 +516,12 @@ struct SettingsSearchIndex: Sendable {
 
   /// The distinct meaningful words of a search: filler removed unless every word is filler.
   func tokens(_ query: String) -> [String] {
+    tokens(from: SearchText.words(query))
+  }
+
+  private func tokens(from rawWords: [String]) -> [String] {
     var seen: Set<String> = []
-    let all = SearchText.words(query).filter { seen.insert($0).inserted }
+    let all = rawWords.filter { seen.insert($0).inserted }
     let meaningful = all.filter { !stop.contains($0) }
     return meaningful.isEmpty ? all : meaningful
   }
@@ -554,33 +594,62 @@ struct SettingsSearchIndex: Sendable {
   /// The ranked places for a search (plan §3.2): coverage first, then score, then kind (setting,
   /// choice, feature, action), then map order; at most 30.
   func results(for query: String) -> [SettingsSearchResult] {
-    let tokens = tokens(query)
-    guard !tokens.isEmpty else { return [] }
-    let wholeQuery = SearchText.words(query).joined(separator: " ")
+    resultsAndWordCount(for: query)?.results ?? []
+  }
+
+  /// Cooperative, cancellation-aware search returning ranked places plus the pre-deduplication
+  /// folded word count for failed-search telemetry (#4928), or `nil` when cancelled.
+  func resultsAndWordCount(
+    for query: String, isCancelled: () -> Bool = { false }
+  ) -> (results: [SettingsSearchResult], wordCount: Int)? {
+    if isCancelled() { return nil }
+    let rawWords = SearchText.words(query)
+    let wordCount = rawWords.count
+    let tokens = tokens(from: rawWords)
+    guard !tokens.isEmpty else { return ([], wordCount) }
+    let wholeQuery = rawWords.joined(separator: " ")
     let joinedTokens = tokens.joined(separator: " ")
     // Typo tolerance only for a long token that matches nothing anywhere.
-    let typoTokens = Set(
-      tokens.filter { token in
-        token.count >= 5 && !places.contains { score(token, $0) != nil }
-      })
+    var typoTokens: [String: Int] = [:]
+    for token in tokens {
+      let tokenCount = token.count
+      guard tokenCount >= 5 else { continue }
+      if isCancelled() { return nil }
+      var matchedAny = false
+      for place in places {
+        if isCancelled() { return nil }
+        if score(token, place) != nil {
+          matchedAny = true
+          break
+        }
+      }
+      if !matchedAny { typoTokens[token] = tokenCount }
+    }
     var ranked: [(index: Int, result: SettingsSearchResult)] = []
     for (index, place) in places.enumerated() {
+      if isCancelled() { return nil }
       var total = place.bias
       var missed: [String] = []
       var hint: String?
       var visibleExplainsAll = true
       for token in tokens {
+        if isCancelled() { return nil }
         if let hit = score(token, place) {
           total += hit.score
           if hit.hint != nil { visibleExplainsAll = false }
           if hint == nil { hint = hit.hint }
-        } else if typoTokens.contains(token), let target = typoTarget(token, place) {
+        } else if let tokenCount = typoTokens[token],
+          let target = typoTarget(token, tokenCount: tokenCount, place, isCancelled: isCancelled)
+        {
+          if isCancelled() { return nil }
           total += Weight.typo
-          if !typoIsVisible(token, place) {
+          if !typoIsVisible(token, tokenCount: tokenCount, place, isCancelled: isCancelled) {
+            if isCancelled() { return nil }
             if hint == nil { hint = target }
             visibleExplainsAll = false
           }
         } else {
+          if isCancelled() { return nil }
           missed.append(token)
         }
       }
@@ -601,6 +670,7 @@ struct SettingsSearchIndex: Sendable {
             hint: visibleExplainsAll ? nil : hint)
         ))
     }
+    if isCancelled() { return nil }
     ranked.sort {
       if $0.result.coverage != $1.result.coverage { return $0.result.coverage > $1.result.coverage }
       if $0.result.score != $1.result.score { return $0.result.score > $1.result.score }
@@ -608,26 +678,37 @@ struct SettingsSearchIndex: Sendable {
       if kinds.0 != kinds.1 { return kinds.0 < kinds.1 }
       return $0.index < $1.index
     }
-    return ranked.prefix(Self.resultCap).map(\.result)
+    if isCancelled() { return nil }
+    return (ranked.prefix(Self.resultCap).map(\.result), wordCount)
   }
 
-  private func typoTarget(_ token: String, _ place: Place) -> String? {
-    let limit = token.count >= 9 ? 2 : 1
-    // Sorted so the same search always shows the same hint.
-    guard
-      let word = place.typoTargets.keys.sorted().first(where: {
-        SearchText.editDistance(token, $0, limit: limit) <= limit
-      })
-    else { return nil }
-    return place.typoTargets[word]
+  private func typoTarget(
+    _ token: String, tokenCount: Int, _ place: Place, isCancelled: () -> Bool
+  ) -> String? {
+    let limit = tokenCount >= 9 ? 2 : 1
+    // `sortedTypoTargets` is pre-sorted alphabetically so the same search always shows the same hint.
+    for entry in place.sortedTypoTargets {
+      if isCancelled() { return nil }
+      if abs(entry.count - tokenCount) > limit { continue }
+      if SearchText.editDistance(token, entry.word, limit: limit) <= limit {
+        return entry.surface
+      }
+    }
+    return nil
   }
 
   /// Whether a typo landed on a word the row already shows, so it needs no hint.
-  private func typoIsVisible(_ token: String, _ place: Place) -> Bool {
-    let limit = token.count >= 9 ? 2 : 1
-    return place.visibleTitle.keys.contains {
-      SearchText.editDistance(token, $0, limit: limit) <= limit
+  private func typoIsVisible(
+    _ token: String, tokenCount: Int, _ place: Place, isCancelled: () -> Bool
+  ) -> Bool {
+    let limit = tokenCount >= 9 ? 2 : 1
+    for word in place.visibleTitle.keys {
+      if isCancelled() { return false }
+      if SearchText.editDistance(token, word, limit: limit) <= limit {
+        return true
+      }
     }
+    return false
   }
 
   private static func kindRank(_ kind: SettingsMapItemKind) -> Int {
