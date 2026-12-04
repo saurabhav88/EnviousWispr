@@ -3,7 +3,6 @@ import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLivePreview
-import EnviousWisprModelDelivery
 import EnviousWisprPipeline
 import EnviousWisprPostProcessing
 import EnviousWisprServices
@@ -274,7 +273,8 @@ enum MeetingWiring {
         settleDictationHold: { [otherAudioHold = inputs.otherAudioHold] in
           await otherAudioHold.meetingRecordingWillStart()
         },
-        freeDiskBytes: { ModelDeliveryController.volumeAvailableBytes(store.root) },
+        freeDiskBytes: { await VolumeSpaceCache.shared.importantBytesAwaitingRefresh(at: store.root.path) },
+        cachedFreeDiskBytes: { VolumeSpaceCache.shared.importantBytes(at: store.root.path) },
         meetingCalendarAtStart: { [settings = inputs.settings] startedAt in
           guard settings.meetingUseCalendarForNames else { return nil }
           return await MeetingCalendarLookup.lookup(at: startedAt, bound: .seconds(1))

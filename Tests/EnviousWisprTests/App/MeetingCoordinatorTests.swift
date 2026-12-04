@@ -411,9 +411,10 @@ struct MeetingCoordinatorTests {
     var freeBytes: Int64? = 50_000_000_000
     /// #4118: how many times the coordinator read the free space (once per segment update).
     var freeBytesReads = 0
-    /// #4893 repro: how long each free-space read blocks its caller, and whether one began.
-    var freeBytesStall: TimeInterval = 0
-    let freeBytesEntered = OSAllocatedUnfairLock(initialState: false)
+    /// #4893: when set, the next free-space read parks on it (then it is cleared), and
+    /// `gatedFreeBytesAnswers` counts those reads once they answer.
+    var freeBytesGate: Gate?
+    var gatedFreeBytesAnswers = 0
     /// #4105: the transcript language Settings holds now (`meetingLanguageMode`).
     var language: LanguageMode = .auto
     var activitiesBegun = 0
@@ -497,12 +498,14 @@ struct MeetingCoordinatorTests {
         },
         freeDiskBytes: { [self] in
           freeBytesReads += 1
-          if freeBytesStall > 0 {
-            freeBytesEntered.withLock { $0 = true }
-            Thread.sleep(forTimeInterval: freeBytesStall)
+          if let gate = freeBytesGate {
+            freeBytesGate = nil
+            await gate.wait()
+            gatedFreeBytesAnswers += 1
           }
           return freeBytes
         },
+        cachedFreeDiskBytes: { [self] in freeBytes },
         meetingCalendarAtStart: { [self] startedAt in
           calendarLookups.append(startedAt)
           await calendarGate?.wait()
@@ -2395,7 +2398,7 @@ struct MeetingCoordinatorTests {
   }
 
   @Test(
-    "#4893 repro: a slow free-space read at segment end does not freeze the app",
+    "#4893: a held disk read at segment end leaves the app running, and a late low answer stops nothing",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4893", "meeting disk check on main"))
   func slowDiskReadAtSegmentEndKeepsAppResponsive() async throws {
     let harness = try Harness()
@@ -2403,21 +2406,61 @@ struct MeetingCoordinatorTests {
     await coordinator.start(from: .history)
     let recorder = try #require(harness.recorders.first)
     await Self.drainMeetingFiles()
-    harness.freeBytesStall = 2.5
-    let entered = harness.freeBytesEntered
-    let hop = Task.detached { () -> Duration in
-      while !entered.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) }
-      let clock = ContinuousClock()
-      let start = clock.now
-      await MainActor.run {}
-      return clock.now - start
-    }
+    harness.freeBytes = 0
+    let gate = Gate()
+    harness.freeBytesGate = gate
     recorder.onSegment(
       .callSound, MeetingSegmentInfo(index: 1, fileName: "system-1.caf", startMs: 0, frameCount: 160))
-    let blocked = await hop.value
-    harness.freeBytesStall = 0
-    #expect(blocked < .milliseconds(500), "the main thread waited \(blocked) for the disk read")
+    // The main actor keeps running while the read is held: this wait runs on it.
+    await Self.eventually("segment read parked") { gate.parked }
     await coordinator.stop(reason: .user)
+    gate.open()
+    await Self.eventually("held read answered") { harness.gatedFreeBytesAnswers == 1 }
+    #expect(coordinator.notice != .stoppedLowDisk, "a late low read stopped a meeting that had ended")
+  }
+
+  @Test("#4893: Start waits for its disk read as Starting; a low answer refuses, a Stop supersedes")
+  func startAwaitsDiskRead() async throws {
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    harness.freeBytes = 10
+    let gate = Gate()
+    harness.freeBytesGate = gate
+    let first = Task { await coordinator.start(from: .history) }
+    await Self.eventually("Start read parked") { gate.parked }
+    #expect(coordinator.phase == .starting)
+    #expect(await coordinator.start(from: .menu) == .notIdle)
+    gate.open()
+    #expect(await first.value == .refused(.lowDisk))
+    #expect(coordinator.phase == .idle && coordinator.notice == .lowDisk && harness.settleCalls == 0)
+    let gate2 = Gate()
+    harness.freeBytesGate = gate2
+    let second = Task { await coordinator.start(from: .history) }
+    await Self.eventually("second Start read parked") { gate2.parked }
+    await coordinator.stop(reason: .user)
+    gate2.open()
+    #expect(await second.value == .superseded(meetingID: nil))
+  }
+
+  @Test("#4893: a meeting deleted during the queue's disk read is skipped, notice untouched")
+  func queueSkipsMeetingDeletedDuringDiskRead() async throws {
+    let harness = try Harness()
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    try harness.store.create(record)
+    record.state = .recording
+    try harness.store.save(record)
+    try MeetingAudioFixture.writeSegment(
+      in: harness.store.folder(for: record.id), index: 1, startMs: 0, frames: 8_000)
+    harness.freeBytes = 0
+    let gate = Gate()
+    harness.freeBytesGate = gate
+    let coordinator = harness.coordinator
+    coordinator.launch()
+    await Self.eventually("queue read parked") { gate.parked }
+    #expect(await coordinator.delete(meetingID: record.id))
+    gate.open()
+    await Self.eventually("held read answered") { harness.gatedFreeBytesAnswers == 1 }
+    #expect(coordinator.notice != .lowDisk && !coordinator.queueWaitsForSpace)
   }
 
   @Test("#4118: an interrupted meeting offers no playback until its pass ends")

@@ -345,7 +345,11 @@ final class MeetingCoordinator {
     /// Ends a dictation's output hold and waits for media to settle; false when it did not
     /// settle in time (R28).
     var settleDictationHold: @MainActor () async -> Bool
-    var freeDiskBytes: @MainActor () -> Int64?
+    /// Free space for important use on the meetings volume, read fresh off the main thread
+    /// (#4893: the macOS query can stall for seconds). Nil when it could not be read.
+    var freeDiskBytes: @MainActor () async -> Int64?
+    /// The latest such reading already taken, without a new read; nil when none.
+    var cachedFreeDiskBytes: @MainActor () -> Int64?
     /// The calendar event a meeting starting at this time matches, from the user's calendar
     /// (#4017 R5, R11; #4286): its title names the meeting, its invited people become the
     /// meeting's facts. Nil when the setting is off, access is missing, nothing matches or the
@@ -1295,17 +1299,24 @@ final class MeetingCoordinator {
       emitStartFailed(entryPoint, microphone: .denied)
       return .refused(.microphoneDenied)
     }
-    if let free = deps.freeDiskBytes(), free < Self.diskFloorBytes {
-      notice = .lowDisk
-      emitStartFailed(entryPoint, microphone: .off)
-      return .refused(.lowDisk)
-    }
     let liveVocabulary = deps.liveVocabulary()
     startGeneration += 1
     let generation = startGeneration
     phase = .starting
     callSoundFailedWhileStarting = false
     workChanged()
+    // #4893: the disk read waits off the main thread, with this Start already `.starting` so no
+    // second Start gets in meanwhile.
+    let free = await deps.freeDiskBytes()
+    // A Stop or quit while waiting already owns the outcome.
+    guard isCurrentStart(generation) else { return .superseded(meetingID: nil) }
+    if let free, free < Self.diskFloorBytes {
+      phase = .idle
+      notice = .lowDisk
+      emitStartFailed(entryPoint, microphone: .off)
+      workChanged()
+      return .refused(.lowDisk)
+    }
     guard await deps.settleDictationHold() else {
       // A Stop or quit while waiting already owns the outcome.
       guard isCurrentStart(generation) else { return .superseded(meetingID: nil) }
@@ -1543,7 +1554,7 @@ final class MeetingCoordinator {
 
   func startWouldBeRefused() -> Bool {
     if !deps.microphoneAuthorized() { return true }
-    if let free = deps.freeDiskBytes(), free < Self.diskFloorBytes { return true }
+    if let free = deps.cachedFreeDiskBytes(), free < Self.diskFloorBytes { return true }
     return false
   }
 
@@ -1823,8 +1834,10 @@ final class MeetingCoordinator {
     }
     // The checkpoint itself comes from `persist`'s projection.
     if update.shouldSave { await persist(record) }
-    if let free = deps.freeDiskBytes(), free < Self.diskFloorBytes, isRecording,
-      meetingID == activeMeetingID
+    // #4893: after the off-main read, act only for the meeting that still owns this segment.
+    if let free = await deps.freeDiskBytes(), free < Self.diskFloorBytes, !quitting, isRecording,
+      meetingID == activeMeetingID, segmentSaves[meetingID] === saves,
+      !deleting.contains(meetingID), live[meetingID]?.deletionRequested != true
     {
       notice = .stoppedLowDisk
       openAttempts[meetingID]?.diskStopped = true
@@ -1877,21 +1890,14 @@ final class MeetingCoordinator {
       // failed pass never adds one (#4008).
       attempted.subtract(retriedDuringDrain)
       retriedDuringDrain = []
-      guard
-        let next = meetings.last(where: {
-          $0.state == .queued && !$0.deletionRequested && !deleting.contains($0.id)
-            && !attempted.contains($0.id) && !closeOwned.contains($0.id)
-            // The live copy decides (#3994): a Delete audio whose save is still on its way has
-            // already changed it, while `meetings` still shows the meeting queued.
-            && live[$0.id]?.state == .queued && live[$0.id]?.audioKept == true
-            && !removingAudio.contains($0.id)
-            // #3973 C2: a receipt this launch could not settle is never written over; the
-            // meeting waits for the next launch. A timing-only pending receipt never blocks queue retry (#5044).
-            && !hasUnresolvedTranscriptReceipt($0.id)
-        })
+      guard let next = meetings.last(where: { isQueueEligible($0.id) && !attempted.contains($0.id) })
       else { break }
       attempted.insert(next.id)
-      if let free = deps.freeDiskBytes(), free < Self.diskFloorBytes {
+      let free = await deps.freeDiskBytes()
+      guard !quitting else { return }
+      // #4893: a meeting deleted, emptied or closed during the read is skipped, notice untouched.
+      guard isQueueEligible(next.id) else { continue }
+      if let free, free < Self.diskFloorBytes {
         // Stays queued; Transcribe again (offered while the queue waits for space), a later
         // launch or a new Stop tries again, each through this same disk check.
         notice = .lowDisk
@@ -1900,6 +1906,20 @@ final class MeetingCoordinator {
       }
       await process(next.id)
     }
+  }
+
+  /// Whether the queue may run `id` now, from the current shown and live records.
+  private func isQueueEligible(_ id: UUID) -> Bool {
+    guard let shown = meetings.first(where: { $0.id == id }) else { return false }
+    return shown.state == .queued && !shown.deletionRequested && !deleting.contains(id)
+      && !closeOwned.contains(id)
+      // The live copy decides (#3994): a Delete audio whose save is still on its way has
+      // already changed it, while `meetings` still shows the meeting queued.
+      && live[id]?.state == .queued && live[id]?.audioKept == true
+      && !removingAudio.contains(id)
+      // #3973 C2: a receipt this launch could not settle is never written over; the
+      // meeting waits for the next launch. A timing-only pending receipt never blocks queue retry (#5044).
+      && !hasUnresolvedTranscriptReceipt(id)
   }
 
   private func process(_ meetingID: UUID) async {
