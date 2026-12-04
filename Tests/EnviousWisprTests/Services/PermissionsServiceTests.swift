@@ -65,20 +65,27 @@ import Testing
       }
       defer { TelemetryService.shared.testEventHook = nil }
 
-      var prompted = false
+      // The press's own reader stays false until its prompt answers: the grant comes from the
+      // prompt's result, not from the live read the press does first.
+      var pressedTrusted = false
       let pressed = PermissionsService(
-        accessibilityReader: { granted }, accessibilityPrompter: { prompted }, selfHeal: nil)
+        accessibilityReader: { pressedTrusted },
+        accessibilityPrompter: {
+          pressedTrusted = true
+          return true
+        }, selfHeal: nil)
       var edges = 0
       svc.onAccessibilityGranted = { edges += 1 }
       pressed.onAccessibilityGranted = { edges += 10 }
       granted = true
       svc.refreshAccessibilityStatus()
       svc.refreshAccessibilityStatus()  // a repeated true read is no second edge
-      prompted = true
-      _ = pressed.requestAccessibilityAccess()  // the Grant press answers trusted
+      #expect(pressed.requestAccessibilityAccess())  // the Grant press answers trusted
+      #expect(pressed.accessibilityGranted)
       #expect(edges == 11)
 
-      // #4532: the press reads live first (a `changed` flip), then reports its `request`.
+      // #4532: the prompt's answer is applied as one `changed` flip, then the press reports its
+      // `request`.
       #expect(box.events.map { $0.stringProps["context"] } == ["changed", "changed", "request"])
       #expect(box.events.allSatisfy { $0.stringProps["status"] == "granted" })
     }
