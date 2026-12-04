@@ -16,8 +16,9 @@ self-contained bundle), stage the shipped supervisor in the run directory, and
 run it with this process's heartbeat on its stdin. Raw output streams through;
 1500 s of silence on the stream closes the session (exit 5, hung); a lost session
 or any setup failure exits 4 (never a test result). Results come back to
-build/lanes/remote-<run id>/ in this checkout. Only this run's bundle and ref are
-removed afterwards. A passing full run's receipt is adopted through
+build/lanes/remote-<run id>/ in this checkout. The run's transfer bundle is
+removed as soon as the backup Mac has verified the fetched tree, with the final
+cleanup still covering earlier exits. A passing full run's receipt is adopted through
 scripts/lib/validation-receipt.py adopt (same tree, same Xcode build).
 """
 
@@ -176,6 +177,7 @@ def run(host_name, start, args):
                      + remote_ship.verify_bundle_script('"$R/transfer.bundle"', host["repo_url"]) + "; "
                      f"git fetch -q \"$R/transfer.bundle\" {q(ref + ':' + ref)}; "
                      f"[ \"$(git rev-parse {q(commit + '^{tree}')})\" = {q(tree)} ] || exit 48; "
+                     'rm -f -- "$R/transfer.bundle" || true; '
                      "mkdir \"$R/supervisor\"; "
                      f"git archive {q(commit)} scripts/lib/remote-job.py scripts/lib/remote_ship.py "
                      "| tar -x -C \"$R/supervisor\"")
