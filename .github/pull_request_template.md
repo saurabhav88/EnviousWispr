@@ -20,6 +20,14 @@
        git commit --allow-empty --trailer "Recipe: #N" -m "test: name recipe #N"
      A normal rebase keeps trailers; a squash or fixup can drop them. -->
 
+## Known limits
+<!-- Leftovers this PR does not fix: anything found in the PR's own area that was not small
+     enough to fix here, review findings left for later, and unrelated findings. One line each:
+     what it is and why it is not fixed here. File a GitHub issue only for a defect users can hit
+     in normal use (global GR-STAY-IN-SCOPE, founder 2026-12-04). Write "None" when there are none. -->
+
+-
+
 ## Pre-Merge Checklist
 
 ### Build Verification
