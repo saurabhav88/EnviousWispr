@@ -840,6 +840,16 @@ def test_freeze_9f_dev_build_fixture_is_digest_only():
     assert out["severity_cap"] is None
     # a production-tagged event with a -dev release string is development too
     assert df([fev(release="com.enviouswispr.app@2.6.1-3-gabc123-dev")])["family"] == "digest-freeze"
+    # development environment on a Release-configuration dev build
+    assert df([fev(env="development", build="release")])["family"] == "digest-freeze"
+    # conflicting or partial tags are not development: they score
+    assert df([fev(env="production", build="debug")])["verdict"] == "score-as-today"
+    assert df([fev(env="development", build="")])["verdict"] == "score-as-today"
+    assert df([fev(env="", build="debug")])["verdict"] == "score-as-today"
+    # a truncated development-only sample may hide older production events
+    out = df([fev(env="development", build="debug")], events_truncated=True,
+             issue_user_count=1)
+    assert out["verdict"] == "score-as-today"
 
 
 def test_freeze_dev_events_never_count_as_production_users():
@@ -864,19 +874,24 @@ def test_freeze_app_frame_under_three_production_users_is_routed():
     out = df([fev(FREEZE_FRAMES + [A6_APP_FRAME], user="same") for _ in range(50)])
     assert out["verdict"] == "freeze-few-users" and out["prod_users"] == 1
     # three users -> its own issue (#5031: 6 users, fixed)
-    assert df(many(3, frames=FREEZE_FRAMES + [A6_APP_FRAME]))["family"] == "score"
+    out = df(many(3, frames=FREEZE_FRAMES + [A6_APP_FRAME]))
+    assert out["family"] == "score" and out["verdict"] == "freeze-many-users"
 
 
 def test_freeze_user_identity_prefers_join_tag_and_overcounts_anonymous():
     base = fev(FREEZE_FRAMES + [A6_APP_FRAME], user=None)
     # three events without any identity count as three users -> own issue
     assert df([base, base, base])["family"] == "score"
-    # the PostHog join tag joins events whose Sentry user.id differs
+    # Sentry user.id wins over a shared PostHog join tag (never under-count)
     tagged = []
     for i in range(3):
-        e = fev(FREEZE_FRAMES + [A6_APP_FRAME], user=f"launch{i}")
+        e = fev(FREEZE_FRAMES + [A6_APP_FRAME], user=f"machine{i}")
         e["tags"] = e["tags"] + [{"key": "analytics.distinct_id", "value": "ph1"}]
         tagged.append(e)
+    assert df(tagged)["verdict"] == "freeze-many-users"
+    # the join tag identifies events that carry no user.id
+    for e in tagged:
+        e.pop("user")
     out = df(tagged)
     assert out["verdict"] == "freeze-few-users" and out["prod_users"] == 1
     # malformed ids are anonymous (over-count), never a shared id
@@ -999,6 +1014,8 @@ def test_freeze_unreadable_or_malformed_input_scores_as_today():
     for frames in ([], [{"function": "x"}], [{"function": "x", "inApp": "no"}], ["x"]):
         assert df([fev(frames)])["verdict"] == "freeze-few-users", frames
         assert df(many(3, frames=frames))["family"] == "score", frames
+    assert df([{**good, "entries": good["entries"] + [None]}])["verdict"] == "score-as-today"
+    assert df([{**good, "entries": good["entries"] + ["x"]}])["verdict"] == "score-as-today"
     two = good["entries"] + good["entries"]
     assert df([{**good, "entries": two}])["family"] == "score"            # two exceptions
     assert df([{**good, "entries": [{"type": "exception", "data": {"values": ["x"]}}]}])["family"] == "score"
@@ -1034,6 +1051,9 @@ def test_freeze_one_value_with_app_frame_among_two_scores_as_today():
 
 def test_freeze_output_family_is_always_a_known_family():
     assert set(FREEZE_VERDICT_FAMILY.values()) == {"score", "route-freeze", "digest-freeze"}
+    # the routine's first look treats exactly this verdict as final
+    assert [v for v, f in FREEZE_VERDICT_FAMILY.items() if f == "score"] == [
+        "freeze-many-users", "score-as-today"]
     for data in (None, {}, {"events": [fev()]}, {"events": [fev(), None]},
                  {"events": [fev(env="development", build="debug")]}):
         assert decide_freeze(data)["family"] in {"score", "route-freeze", "digest-freeze"}
@@ -1072,6 +1092,8 @@ def test_freeze_prompt_treats_an_invalid_family_as_score():
     assert "whose `family` is not `score`, `route-freeze` or `digest-freeze`" in prompt
     assert '"issue_user_count"' in prompt   # the truncated-sample guard needs the aggregate
     assert "dev-build freeze {shortId}" in prompt
+    assert "only verdict `score-as-today` is final" in prompt   # first look
+    assert "set `EVENTS_TRUNCATED=false`" in prompt
     assert "freeze check failed for {shortId}" in prompt
     assert "decide this BEFORE reading #4604" in prompt   # unknown duplicate check never reads #4604
     assert "all pages up to 10 (1000 comments" in prompt   # newest comments must be seen

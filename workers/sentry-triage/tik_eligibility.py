@@ -678,7 +678,9 @@ def _out_create(verdict, reason, dev_count=0, event_count=0):
 #   - production, in-app frame, fewer than FREEZE_OWN_ISSUE_MIN_PROD_USERS distinct
 #     production users -> `freeze-few-users` (route-freeze);
 #   - production, in-app frame (or a stack we cannot read), at least that many
-#     production users -> `score-as-today` (its own issue, today's scoring).
+#     production users -> `freeze-many-users` (family `score`: its own issue, today's
+#     scoring). It differs from `score-as-today` only so the routine's one-event
+#     first look knows the user count, not the event, decided it.
 # Anything that is not provably a freeze (a crash, fatal level, a non-AppHang
 # event, an unrecognised environment, an unreadable event or page) scores as today,
 # so a real crash can never hide behind this rule. User counting over-counts on
@@ -693,6 +695,7 @@ FREEZE_VERDICT_FAMILY = {
     "freeze-no-app-frame": "route-freeze",
     "freeze-few-users": "route-freeze",
     "freeze-dev-only": "digest-freeze",
+    "freeze-many-users": "score",
     "score-as-today": "score",
 }
 
@@ -747,7 +750,10 @@ def _freeze_build(event) -> str | None:
                            "build_type": "release"}):
             return "development"
         return "production"
-    if env == "development" or build == "debug":
+    # Our development builds report environment=development (Debug or Release
+    # configuration); a shipped app cannot. A production tag with a debug build is
+    # conflicting evidence and scores as today.
+    if env == "development" and build in ("debug", "release"):
         return "development"
     return None
 
@@ -755,15 +761,18 @@ def _freeze_build(event) -> str | None:
 def _freeze_user_key(event):
     """A stable identity for one production event, or None (counted as its own user).
 
-    Prefers the PostHog join tag, then Sentry's `user.id`."""
-    v = _tag(event, "analytics.distinct_id")
-    if isinstance(v, str) and v.strip():
-        return "a:" + v.strip()
+    Prefers Sentry's `user.id` (the machine's installation id, or a random id per
+    launch with usage metrics off: both can only over-count), then the PostHog join
+    tag. The join tag is never preferred: two machines sharing one PostHog id would
+    count as one user."""
     user = event.get("user")
     if isinstance(user, dict):
         uid = user.get("id")
         if isinstance(uid, (str, int)) and not isinstance(uid, bool) and str(uid).strip():
             return "u:" + str(uid).strip()
+    v = _tag(event, "analytics.distinct_id")
+    if isinstance(v, str) and v.strip():
+        return "a:" + v.strip()
     return None
 
 
@@ -784,7 +793,9 @@ def _freeze_event(event, issue_level):
     entries = event.get("entries")
     if not isinstance(entries, list):
         return "no entries", build, True
-    exc = [e for e in entries if isinstance(e, dict) and e.get("type") == "exception"]
+    if not all(isinstance(e, dict) for e in entries):
+        return "an entry is not an object", build, True
+    exc = [e for e in entries if e.get("type") == "exception"]
     if len(exc) != 1:
         return "not exactly one exception entry", build, True
     data = exc[0].get("data")
@@ -854,11 +865,15 @@ def decide_freeze(data: dict) -> dict:
             else:
                 prod_keys.add(key)
     n = len(events)
+    truncated = _as_bool(data.get("events_truncated", False))
     if prod_events == 0:
+        if truncated:
+            # older events were not read: a production report may hide there
+            return _out_freeze("score-as-today",
+                               "development freezes only, but the sample is truncated", n)
         return _out_freeze("freeze-dev-only",
                            "every event is a freeze from a development build", n)
     users = len(prod_keys) + prod_anon
-    truncated = _as_bool(data.get("events_truncated", False))
     if truncated:
         agg = _valid_count(data.get("issue_user_count"))
         if agg is None:
@@ -874,7 +889,7 @@ def decide_freeze(data: dict) -> dict:
         return _out_freeze("freeze-few-users",
                            f"every event is a freeze; {users} production user(s), under "
                            f"{FREEZE_OWN_ISSUE_MIN_PROD_USERS}", n, users)
-    return _out_freeze("score-as-today",
+    return _out_freeze("freeze-many-users",
                        f"freeze with an in-app frame from {users} production users", n,
                        users)
 
