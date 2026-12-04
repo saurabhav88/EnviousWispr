@@ -4334,7 +4334,8 @@ package final class WisprBootstrapper {
       reply: reply)
   }
 
-  /// #4532 W2'': a repair restart now would lose work: dictation, a file transcription, or Setup.
+  /// #4532 W2'': a repair restart now would lose work: dictation, a file transcription, Setup, the
+  /// shortcut box, or an open sheet or modal.
   private var repairRelaunchBusy: Bool {
     AppRelauncher.workInFlight(
       dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
@@ -4343,6 +4344,10 @@ package final class WisprBootstrapper {
       }
       // The shortcut box is recording a new binding (it suspends hotkeys while open).
       || hotkeyService.isSuspended
+      // A sheet or modal holds a draft until Save (custom word edit, for one); a queued restart
+      // that fires after the work above ends must not discard it.
+      || NSApp.modalWindow != nil
+      || NSApp.windows.contains { $0.attachedSheet != nil }
   }
 
   package func applicationWillTerminate() {
