@@ -137,9 +137,11 @@ package final class LaunchSequencer<Target: LaunchTarget> {
     switch phase {
     case .started:
       phase = .terminal
+      MainRunLoopModal.notifyStateWaiters()
       target?.applicationWillTerminate()
     case .waiting:
       phase = .terminal
+      MainRunLoopModal.notifyStateWaiters()
       drainTelemetryOnceWithoutTarget()
     case .starting:
       // Construction is running right now. Finish the contract once it returns.
@@ -160,7 +162,10 @@ package final class LaunchSequencer<Target: LaunchTarget> {
   /// The move succeeded and this process is quitting: nothing may start the app afterwards.
   /// A no-op in every phase except `waiting`.
   package func handOff() {
-    if phase == .waiting { phase = .terminal }
+    if phase == .waiting {
+      phase = .terminal
+      MainRunLoopModal.notifyStateWaiters()
+    }
   }
 
   /// Builds the target once, then delivers the held launch callbacks in order. Returns whether
@@ -189,6 +194,7 @@ package final class LaunchSequencer<Target: LaunchTarget> {
     }
 
     phase = .started
+    MainRunLoopModal.notifyStateWaiters()
     replayMissedActivationIfDue()
     return phase == .started
   }
@@ -329,6 +335,8 @@ package final class RelocationLaunchPlan {
   let blockingState: ApplicationLocationState?
 
   package var offersFirst: Bool { blockingState != nil }
+  package var isOfferPending: Bool { offersFirst && !coordinator.hasOfferResolved }
+  package var isHandoffCommitted: Bool { coordinator.isHandoffCommitted }
 
   package convenience init(
     presentation: DesktopPresentationEffects, relauncher: any RelocationRelaunching
@@ -381,7 +389,8 @@ package final class LaunchOfferDriver<Target: LaunchTarget> {
   struct Steps {
     var prepareObservability: @MainActor () -> Void
     var runPreflight: @MainActor (ApplicationLocationState) async -> PreflightOutcome
-    var presentFailure: @MainActor (RelocationFailurePresentation) -> Void
+    var presentFailure:
+      @MainActor (RelocationFailurePresentation, @escaping @MainActor () -> Bool) async -> Void
     /// Runs the work on a later main-loop turn. The app can become active first, and launch
     /// continues without awaiting the offer.
     var schedule: @MainActor (@escaping @MainActor () async -> Void) -> Void
@@ -403,7 +412,9 @@ package final class LaunchOfferDriver<Target: LaunchTarget> {
       steps: Steps(
         prepareObservability: { LaunchObservability.initializeForOffer() },
         runPreflight: { await coordinator.runPreflight(state: $0) },
-        presentFailure: { coordinator.presentFailure($0) },
+        presentFailure: { failure, isEligible in
+          await coordinator.presentFailure(failure, isEligible: isEligible)
+        },
         schedule: { work in Task { @MainActor in await work() } }))
   }
 
@@ -440,7 +451,7 @@ package final class LaunchOfferDriver<Target: LaunchTarget> {
       // The card runs on a later turn; termination in between must not bring it up.
       steps.schedule { [sequencer, steps] in
         guard sequencer.phase == .started else { return }
-        steps.presentFailure(failure)
+        await steps.presentFailure(failure) { sequencer.phase == .started }
       }
     }
   }

@@ -33,6 +33,8 @@ package final class LiveApplication {
   /// starts (#3252): a download copy running from a temporary or read-only location whose offer
   /// is due. A healthy launch has none and runs none of that code.
   private let offerDriver: LaunchOfferDriver<WisprBootstrapper>?
+  private let relocationPlan: RelocationLaunchPlan
+  private let preflightShareNotices = PreflightShareNoticeGate()
 
   package init() {
     // Construction stays synchronous and in this order for the same reason it
@@ -71,6 +73,7 @@ package final class LiveApplication {
         otherAudioEffects: OtherAudioEffects(
           volume: LiveOutputVolumeEffects(), media: LiveMediaPlaybackEffects()))
     }
+    self.relocationPlan = relocation
     self.sequencer = sequencer
     offerDriver = LaunchOfferDriver(sequencer: sequencer, plan: relocation)
   }
@@ -159,14 +162,29 @@ package final class LiveApplication {
     else { return }
     guard let claim = transfer.claim(url) else {
       // The original URL is gone after a cancellation or another delivery claimed it.
-      if FileManager.default.fileExists(atPath: url.path) { SharedMediaNotice.unavailable.present() }
+      if FileManager.default.fileExists(atPath: url.path) {
+        if sequencer.phase == .started {
+          SharedMediaNotice.unavailable.present()
+        } else {
+          enqueuePreflightShareNotice(.unavailable)
+        }
+      }
       return
     }
     guard sequencer.phase == .started, let target = sequencer.target else {
-      SharedMediaNotice.moveToApplications.present()
+      enqueuePreflightShareNotice(.moveToApplications)
       return
     }
     target.openSharedMedia(claim)
+  }
+
+  private func enqueuePreflightShareNotice(_ notice: SharedMediaNotice) {
+    preflightShareNotices.enqueue(notice) { [sequencer, relocationPlan] in
+      guard sequencer.phase == .waiting, !relocationPlan.isHandoffCommitted else {
+        return .ineligible
+      }
+      return relocationPlan.isOfferPending ? .awaitOfferOrProgress : .eligibleStandalone
+    }
   }
 
   package func applicationShouldHandleReopen() -> Bool {

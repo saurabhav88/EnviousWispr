@@ -459,7 +459,10 @@ private final class DriverRig {
           onPreflight?()
           return self.outcome
         },
-        presentFailure: { [unowned self] card in log.add("card \(card.failure.rawValue)") },
+        presentFailure: { [unowned self] card, isEligible in
+          guard isEligible() else { return }
+          log.add("card \(card.failure.rawValue)")
+        },
         schedule: { [unowned self] work in queue.append(work) }))
   }
 
