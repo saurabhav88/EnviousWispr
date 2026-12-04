@@ -522,14 +522,16 @@ public final class PermissionsService {
         // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
         // Refused (the helper failed or the quit was refused): nothing restarted, so the restart
         // stays available to retry, and the Accessibility pane opens now as the other way out.
-        if !cancelled { self?.openAccessibilitySettings() }
+        guard let self, !self.isSimulated else { return }  // a debug simulation reports nothing
+        if !cancelled { self.openAccessibilitySettings() }
         selfHeal.report(cancelled ? "relaunch_cancelled" : "relaunch_refused", healID)
       },
       // Read right before the quit: the episode that asked must still be stuck, and Accessibility
       // must still read allowed (switched off, the ordinary repair applies instead).
       { [weak self] in
         guard let self else { return false }
-        return accessibilityStuck && stuckHealID == healID && readAccessibility()
+        // A debug simulation that started while it waited never turns into a real restart.
+        return !isSimulated && accessibilityStuck && stuckHealID == healID && readAccessibility()
       })
   }
 

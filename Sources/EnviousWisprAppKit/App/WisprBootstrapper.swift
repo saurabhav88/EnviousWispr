@@ -4342,7 +4342,9 @@ package final class WisprBootstrapper {
   /// inline field or popover (title rename, summary editor, Feedback), which an ordinary quit loses
   /// the same way, and a model download, which starts again after the restart. A focused text
   /// field is not a busy signal: a search field keeps focus and would block the restart the user
-  /// just asked for. Listed in the #4532 PR's Known limits.
+  /// just asked for. Founder 2026-12-04: Fix Now while busy is already rare, so this list is the
+  /// accepted coverage; the waiting restart shows no waiting state and has no cancel, and other
+  /// exports (subtitles, text) are not tracked. Listed in the #4532 PR's Known limits.
   private var repairRelaunchBusy: Bool {
     AppRelauncher.workInFlight(
       dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
