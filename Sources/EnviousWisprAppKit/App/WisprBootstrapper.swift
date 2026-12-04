@@ -3732,6 +3732,9 @@ package final class WisprBootstrapper {
           (meetingStartFlow?.detectedStartIsBlocked() ?? true)
             || (meetingCoordinator?.startWouldBeRefused() ?? true)
         },
+        refreshStartCapacity: { [weak meetingCoordinator] in
+          await meetingCoordinator?.refreshStartCapacity()
+        },
         dictationActive: { [liveRecordingState] in liveRecordingState.isDictationActive },
         // #4058: the prompt's Open settings and its turn-off-an-app tips point at Call Apps.
         showMeetingPage: { [navigationCoordinator, appWindowCoordinator] in

@@ -26,6 +26,9 @@ final class CallDetectionCoordinator {
     /// Whether a detected Start would stop for setup, a macOS prompt or the explainer
     /// (`MeetingStartFlow.detectedStartIsBlocked`); a switch checks it before stopping.
     var detectedStartIsBlocked: @MainActor () -> Bool
+    /// #4893: a fresh disk-space read off the main thread, so a switch Yes checks
+    /// `detectedStartIsBlocked` against a current value (`MeetingCoordinator.refreshStartCapacity`).
+    var refreshStartCapacity: @MainActor () async -> Void
     var dictationActive: @MainActor () -> Bool
     var showMeetingPage: @MainActor () -> Void
     /// #4578: EnviousMeet > Models, where a speech engine is downloaded.
@@ -97,6 +100,8 @@ final class CallDetectionCoordinator {
     let token: Int
     let button: CallDetectionPolicy.Button
     let request: RefreshRequest?
+    /// #4893: a Yes on a switch question reads disk space before it can stop the recording.
+    let readsCapacity: Bool
   }
   private var pressRefreshTask: Task<Void, Never>?
   private var activePress: PendingPress?
@@ -731,7 +736,10 @@ final class CallDetectionCoordinator {
     }
     guard let target = policy.refreshTarget(token: token),
       activePress?.token != token, queuedPress?.token != token else { return }
-    let request = PendingPress(token: token, button: button, request: refreshRequest(target))
+    var readsCapacity = false
+    if case .switchCall = policy.interaction { readsCapacity = true }
+    let request = PendingPress(
+      token: token, button: button, request: refreshRequest(target), readsCapacity: readsCapacity)
     // Claimed now, answered after the fresh read: a Yes in time is never lost to the timeout.
     policy.claim(token: token)
     if pressRefreshTask != nil {
@@ -748,6 +756,8 @@ final class CallDetectionCoordinator {
       defer { self.finishPress(press.token) }
       // Fresh readings for a Yes: the call may have ended or moved since the last read (r4 F3).
       // A question replaced meanwhile has a new token, so this press then answers nothing.
+      // #4893: disk space first, so the call readings are not aged by a slow disk read.
+      if press.readsCapacity { await self.deps.refreshStartCapacity() }
       await self.refreshNow(press.request)
       // The rules see this moment's settings first: a question whose app was switched off
       // since it showed is withdrawn.

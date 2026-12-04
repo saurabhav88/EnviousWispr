@@ -3,7 +3,6 @@ import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLivePreview
-import EnviousWisprModelDelivery
 import EnviousWisprPipeline
 import EnviousWisprPostProcessing
 import EnviousWisprServices
@@ -234,6 +233,9 @@ enum MeetingWiring {
 
   static func make(_ inputs: Inputs) -> MeetingCoordinator {
     let store = inputs.store
+    // #4893: the meetings' own disk worker, so a slow meeting read never delays dictation
+    // recovery or Setup on `VolumeSpaceCache.shared`.
+    let meetingDisk = VolumeSpaceCache()
     let lane = MeetingLocalModelLane()
     let correctionAdmission = admission(lane: lane, dictationIdle: inputs.isDictationIdle)
     let coordinator = MeetingCoordinator(
@@ -274,7 +276,8 @@ enum MeetingWiring {
         settleDictationHold: { [otherAudioHold = inputs.otherAudioHold] in
           await otherAudioHold.meetingRecordingWillStart()
         },
-        freeDiskBytes: { ModelDeliveryController.volumeAvailableBytes(store.root) },
+        freeDiskBytes: { await meetingDisk.importantBytesAwaitingRefresh(at: store.root.path) },
+        cachedFreeDiskBytes: { meetingDisk.importantBytes(at: store.root.path) },
         meetingCalendarAtStart: { [settings = inputs.settings] startedAt in
           guard settings.meetingUseCalendarForNames else { return nil }
           return await MeetingCalendarLookup.lookup(at: startedAt, bound: .seconds(1))
