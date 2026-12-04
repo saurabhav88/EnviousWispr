@@ -843,7 +843,8 @@ def decide_freeze(data: dict) -> dict:
     """Freeze gate (#4908; one-freeze-issue rule 2026-12-04). Input (JSON):
     {events: [<full Sentry event>...], events_truncated, events_unreadable,
     issue_level, issue_user_count}. Output: {verdict, family, severity_cap, reason,
-    event_count, prod_users}. `issue_user_count` is the Sentry aggregate `userCount`
+    event_count, prod_users}. `prod_users` is the distinct production users SEEN in the
+    events; the decision uses that count, raised on a truncated sample. `issue_user_count` is the Sentry aggregate `userCount`
     (lifetime, includes development); it is used only when the sample is truncated,
     and then only to raise the count."""
     if not isinstance(data, dict):
@@ -868,9 +869,10 @@ def decide_freeze(data: dict) -> dict:
             else:
                 prod_keys.add(key)
     n = len(events)
-    truncated = _as_bool(data.get("events_truncated", False))
+    # completeness must be stated as JSON false; anything else is incomplete
+    truncated = data.get("events_truncated") is not False
     if prod_events == 0:
-        if data.get("events_truncated") is not False:
+        if truncated:
             # older events were not read (or completeness is not stated): a
             # production report may hide there. Not final on the routine's first look.
             return _out_freeze("freeze-dev-only-unconfirmed",
@@ -878,7 +880,7 @@ def decide_freeze(data: dict) -> dict:
                                "to be complete", n)
         return _out_freeze("freeze-dev-only",
                            "every event is a freeze from a development build", n)
-    users = len(prod_keys) + prod_anon
+    users = seen = len(prod_keys) + prod_anon
     if truncated:
         agg = _valid_count(data.get("issue_user_count"))
         if agg is None:
@@ -889,14 +891,14 @@ def decide_freeze(data: dict) -> dict:
     if not any_app:
         return _out_freeze("freeze-no-app-frame",
                            "every production event is a freeze with no in-app frame "
-                           "beyond the app entry point", n, users)
+                           "beyond the app entry point", n, seen)
     if users < FREEZE_OWN_ISSUE_MIN_PROD_USERS:
         return _out_freeze("freeze-few-users",
                            f"every event is a freeze; {users} production user(s), under "
-                           f"{FREEZE_OWN_ISSUE_MIN_PROD_USERS}", n, users)
+                           f"{FREEZE_OWN_ISSUE_MIN_PROD_USERS}", n, seen)
     return _out_freeze("freeze-many-users",
                        f"freeze with an in-app frame from {users} production users", n,
-                       users)
+                       seen)
 
 
 def _out_freeze(verdict, reason, event_count=0, prod_users=0):

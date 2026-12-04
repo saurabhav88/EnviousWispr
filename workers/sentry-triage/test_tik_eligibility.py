@@ -922,7 +922,16 @@ def test_freeze_truncated_sample_uses_the_aggregate_user_count():
     # not truncated: the sample decides
     assert df(one, issue_user_count=40)["verdict"] == "freeze-few-users"
     # truncated: the larger aggregate wins; a missing or bad aggregate files
-    assert df(one, events_truncated=True, issue_user_count=2)["verdict"] == "freeze-few-users"
+    out = df(one, events_truncated=True, issue_user_count=2)
+    assert out["verdict"] == "freeze-few-users"
+    assert out["prod_users"] == 1          # the comment reports users actually seen
+    # unstated completeness counts as truncated
+    for t in ("unknown", None, "false", 0):
+        d = {"events": one, "events_unreadable": False, "issue_level": "error",
+             "issue_user_count": 3}
+        if t is not None:
+            d["events_truncated"] = t
+        assert decide_freeze(d)["verdict"] == "freeze-many-users", t
     assert df(one, events_truncated=True, issue_user_count=3)["family"] == "score"
     for bad in (None, "5", -1, True, 2.5):
         assert df(one, events_truncated=True, issue_user_count=bad)["family"] == "score", bad
