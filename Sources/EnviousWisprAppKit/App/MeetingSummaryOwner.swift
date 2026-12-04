@@ -24,8 +24,10 @@ import Observation
 /// - **One telemetry row per settled attempt** (`meeting.summary_finished`). An attempt a quit
 ///   stopped, or whose owed mark could not be cleared, is not settled: it stays owed and its one
 ///   row is sent when a later run settles it.
-/// - **Drains.** A deletion waits until its attempt has physically ended; an attempt calling a
-///   model or saving holds a relaunch (`hasWorkInFlight`); one only waiting for its turn does not.
+/// - **Drains.** A deletion waits until its logical attempt (and document save) has settled,
+///   without touching meeting files afterwards; physical exclusion holds the local lane until the
+///   underlying model call exits (#5027). An attempt calling a model or saving holds a relaunch
+///   (`hasWorkInFlight`); one only waiting for its turn does not.
 @MainActor
 @Observable
 final class MeetingSummaryOwner {
@@ -314,8 +316,9 @@ final class MeetingSummaryOwner {
     }
   }
 
-  /// The meeting is being deleted: its attempt ends, and this returns once it has physically
-  /// ended, so nothing it does later touches the meeting's files.
+  /// The meeting is being deleted: its attempt ends, and this returns once logical attempt and
+  /// document work has settled (so nothing it does later touches the meeting's files; for
+  /// abandoned Apple calls on macOS 26, physical lane exclusion still waits for call exit).
   func cancelAndWait(_ meetingID: UUID) async {
     previews[meetingID] = nil
     activity[meetingID] = nil
@@ -330,8 +333,8 @@ final class MeetingSummaryOwner {
   }
 
   /// A newer transcript of the meeting is ready: every attempt over the old one is cancelled
-  /// and this returns once each has physically ended and settled (mark cleared, one row sent),
-  /// so the new transcript's owed mark is written after them and none of them can clear it.
+  /// and this returns once each has settled (mark cleared, one row sent), so the new
+  /// transcript's owed mark is written after them and none of them can clear it.
   func settleBeforeNewTranscript(_ meetingID: UUID) async {
     previews[meetingID] = nil
     if case .failed(.modelLimit)? = activity[meetingID] { activity[meetingID] = nil }
@@ -791,7 +794,9 @@ final class MeetingSummaryOwner {
     // it ends; the waits between calls hold neither.
     let call = prepared.complete
     complete = { [weak self] instructions, prompt in
-      if local { await self?.markLocalCallStarted(attempt) }
+      if local {
+        guard await self?.claimLocalCallStart(attempt) == true else { throw CancellationError() }
+      }
       do {
         let answer = try await call(instructions, prompt)
         await self?.callEnded(attempt, local: local)
@@ -821,7 +826,6 @@ final class MeetingSummaryOwner {
         complete)
     } catch let failure as MeetingSummary.Failure {
       if local {
-        lane.endSummaryCall()
         releaseUnstartedLocalCall(attempt)
       }
       switch failure {
@@ -844,13 +848,11 @@ final class MeetingSummaryOwner {
       }
     } catch {
       if local {
-        lane.endSummaryCall()
         releaseUnstartedLocalCall(attempt)
       }
       return Ending(end: Task.isCancelled ? .cancelled : .problem(.providerFailed))
     }
     if local {
-      lane.endSummaryCall()
       releaseUnstartedLocalCall(attempt)
     }
     if Task.isCancelled { return Ending(end: .cancelled) }
@@ -917,27 +919,34 @@ final class MeetingSummaryOwner {
     }
   }
 
-  /// A call has physically ended.
+  /// A call has physically ended: only the matching owner releases the local lane and identity.
   private func callEnded(_ attempt: UUID, local: Bool) {
-    if local {
+    if local, let call = runningLocalCall, call.attempt == attempt {
       lane.endSummaryCall()
-      // The physical call ended: its protection ends with it, and only its own.
-      if let call = runningLocalCall, call.attempt == attempt {
-        runningLocalCall = nil
-        if call.provider == .ollama { onOllamaModelReleased?() }
-      }
+      runningLocalCall = nil
+      if call.provider == .ollama { onOllamaModelReleased?() }
     }
     busy.remove(attempt)
   }
 
-  private func markLocalCallStarted(_ attempt: UUID) {
-    if runningLocalCall?.attempt == attempt { runningLocalCall?.started = true }
+  /// Claims physical execution for `attempt`. A late worker arriving after cancellation, deadline
+  /// loss, or early release fails this claim atomically and must skip invoking the provider (#5027).
+  private func claimLocalCallStart(_ attempt: UUID) -> Bool {
+    guard !Task.isCancelled, !CancellableDeadlineScope.isAborted,
+      let call = runningLocalCall, call.attempt == attempt
+    else {
+      return false
+    }
+    runningLocalCall?.started = true
+    return true
   }
 
   /// A write that ends (or gives up) after admission but before its call began never reaches
-  /// `callEnded`, so it releases the identity here. A started call keeps it until its own end.
+  /// `callEnded`, so it releases both the lane and the identity here. A started call keeps them
+  /// until its own physical exit (`callEnded`).
   private func releaseUnstartedLocalCall(_ attempt: UUID) {
     if let call = runningLocalCall, call.attempt == attempt, !call.started {
+      lane.endSummaryCall()
       runningLocalCall = nil
     }
   }
@@ -950,7 +959,9 @@ final class MeetingSummaryOwner {
     activity[meetingID] = .waiting
     while true {
       let provider = selection.provider
-      await MeetingWorkAdmission.waitUntil({ [deps] in deps.isLocalTurn(provider) }, wakes: deps.wakes)
+      await MeetingWorkAdmission.waitUntil(
+        { [deps, lane] in deps.isLocalTurn(provider) && !lane.summaryCallRunning },
+        wakes: deps.wakes)
       try Task.checkCancellation()
       if deps.isLocalTurn(provider), !lane.summaryCallRunning {
         lane.beginSummaryCall()

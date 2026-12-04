@@ -35,6 +35,8 @@ final class AIAvailabilityCoordinator {
   /// The trigger of the debounced check waiting to start, or nil. An automatic repair never
   /// replaces a pending check, so it can never cancel a manual re-check.
   private var pendingDebounceTrigger: String?
+  private var pendingDebounceID: UInt = 0
+  private var activeCheckCancel: (@MainActor () -> Void)?
 
   /// Moves every time a check stores a report. Automatic repair work captures it and is
   /// discarded when a newer report landed first (#3897).
@@ -97,14 +99,32 @@ final class AIAvailabilityCoordinator {
   /// Run a full diagnostics check. Emits telemetry and persists result.
   /// - Parameter trigger: What caused this check (for telemetry).
   func checkAvailability(trigger: String = "manual_refresh") async {
+    debounceTask?.cancel()
+    pendingDebounceID &+= 1
+    pendingDebounceTrigger = nil
     currentRequestToken &+= 1
-    let myToken = currentRequestToken
+    await runCheck(trigger: trigger, token: currentRequestToken)
+  }
+
+  private func runCheck(trigger: String, token myToken: UInt) async {
+    activeCheckCancel?()
     isChecking = true
 
-    let report = await repairDependencies.runDiagnostics()
+    let run = repairDependencies.runDiagnostics
+    let diagTask = Task { await run() }
+    activeCheckCancel = { diagTask.cancel() }
+    let report = await withTaskCancellationHandler {
+      await diagTask.value
+    } onCancel: {
+      diagTask.cancel()
+    }
+    if myToken == currentRequestToken { activeCheckCancel = nil }
 
-    // Discard if a newer check was started while we were running
-    guard myToken == currentRequestToken else { return }
+    // Discard if cancelled or if a newer check superseded this token (including manual debounce).
+    guard !Task.isCancelled, myToken == currentRequestToken else {
+      if myToken == currentRequestToken { isChecking = false }
+      return
+    }
 
     latestReport = report
     reportGeneration &+= 1
@@ -133,14 +153,35 @@ final class AIAvailabilityCoordinator {
     trigger: String = "manual_refresh", admit: (@MainActor () -> Bool)? = nil
   ) {
     debounceTask?.cancel()
+    pendingDebounceID &+= 1
+    let debounceID = pendingDebounceID
     pendingDebounceTrigger = trigger
+    let manualToken: UInt?
+    if admit == nil {
+      activeCheckCancel?()
+      activeCheckCancel = nil
+      currentRequestToken &+= 1
+      manualToken = currentRequestToken
+      isChecking = true
+    } else {
+      manualToken = nil
+    }
     let wait = repairDependencies.debounceWait
     debounceTask = Task {
       await wait()
-      guard !Task.isCancelled else { return }
-      pendingDebounceTrigger = nil
+      if debounceID == pendingDebounceID { pendingDebounceTrigger = nil }
+      guard !Task.isCancelled else {
+        if let manualToken, manualToken == currentRequestToken { isChecking = false }
+        return
+      }
       if let admit, !admit() { return }
-      await checkAvailability(trigger: trigger)
+      if let manualToken {
+        guard manualToken == currentRequestToken else { return }
+        await runCheck(trigger: trigger, token: manualToken)
+      } else {
+        currentRequestToken &+= 1
+        await runCheck(trigger: trigger, token: currentRequestToken)
+      }
     }
   }
 

@@ -282,3 +282,136 @@ public func withOffActorOrderedDeadline<T: Sendable>(
     }
   }
 }
+
+/// Outcome of a cancellable deadline race (`withCancellableDeadline`, #5027).
+public enum DeadlineOutcome<T: Sendable>: Sendable {
+  case completed(T)
+  case timedOut
+  case cancelled
+}
+
+/// Exposes the enclosing `withCancellableDeadline` race's locked terminal state to the running
+/// worker task, including across actor hops (`@MainActor` claim guards), so a worker starting
+/// right as timeout/cancellation wins sees the loss atomically before `Task.cancel()` runs (#5027).
+package enum CancellableDeadlineScope {
+  @TaskLocal private static var abortedCheck: (@Sendable () -> Bool)?
+  package static var isAborted: Bool { abortedCheck?() ?? false }
+
+  fileprivate static func withCheck<R>(
+    _ check: @escaping @Sendable () -> Bool,
+    operation: () async -> R
+  ) async -> R {
+    await $abortedCheck.withValue(check, operation: operation)
+  }
+}
+
+private struct CancellableDeadlineState<T: Sendable>: Sendable {
+  var continuation: UnsafeContinuation<DeadlineOutcome<T>, Never>?
+  var worker: Task<Void, Never>?
+  var timer: Task<Void, Never>?
+  var winner: DeadlineOutcome<T>?
+}
+
+/// Like `withDeadline`, returns at `seconds` without awaiting a blocked operation, AND wakes the
+/// caller immediately on outer task cancellation (`onCancel`) with `.cancelled` rather than waiting
+/// for the full sleep timer (#5027). Uses `withUnsafeContinuation` + `@_optimize(none)` (#2718,
+/// #3299). Worker cancellation is detached off the caller/timer return path so a blocking worker
+/// `onCancel` handler cannot delay resumption.
+public func withCancellableDeadline<T: Sendable>(
+  seconds: Double,
+  operation: @escaping @Sendable () async -> T
+) async -> DeadlineOutcome<T> {
+  await withCancellableDeadlineImpl(
+    seconds: seconds, waitForDeadline: nil, operation: operation)
+}
+
+/// Package seam for deterministic signal-based deadline tests (#5027). Production callers use
+/// `withCancellableDeadline(seconds:operation:)`.
+@_optimize(none)
+package func withCancellableDeadlineImpl<T: Sendable>(
+  seconds: Double,
+  deadline: ContinuousClock.Instant? = nil,
+  waitForDeadline: (@Sendable () async throws -> Void)? = nil,
+  operation: @escaping @Sendable () async -> T
+) async -> DeadlineOutcome<T> {
+  if Task.isCancelled { return .cancelled }
+  let targetDeadline = deadline ?? ContinuousClock.now.advanced(by: .seconds(seconds))
+  if waitForDeadline == nil, ContinuousClock.now >= targetDeadline { return .timedOut }
+  let state = OSAllocatedUnfairLock(initialState: CancellableDeadlineState<T>())
+
+  func finish(_ outcome: DeadlineOutcome<T>) {
+    let pending = state.withLock {
+      s -> (
+        UnsafeContinuation<DeadlineOutcome<T>, Never>?, Task<Void, Never>?, Task<Void, Never>?
+      )? in
+      guard s.winner == nil else { return nil }
+      s.winner = outcome
+      defer {
+        s.continuation = nil
+        s.worker = nil
+        s.timer = nil
+      }
+      return (s.continuation, s.worker, s.timer)
+    }
+    guard let (continuation, worker, timer) = pending else { return }
+    timer?.cancel()
+    continuation?.resume(returning: outcome)
+    // Detach worker.cancel() so a synchronous blocking onCancel inside the worker never delays
+    // returning the deadline/cancellation outcome to the caller (#5027).
+    if let worker { Task(priority: .utility) { worker.cancel() } }
+  }
+
+  return await withTaskCancellationHandler {
+    await withUnsafeContinuation {
+      (continuation: UnsafeContinuation<DeadlineOutcome<T>, Never>) in
+      let earlyWinner = state.withLock { s -> DeadlineOutcome<T>? in
+        if let winner = s.winner {
+          s.worker = nil
+          s.timer = nil
+          return winner
+        }
+        s.continuation = continuation
+        return nil
+      }
+      if let earlyWinner {
+        continuation.resume(returning: earlyWinner)
+        return
+      }
+      let worker = Task(priority: .userInitiated) {
+        if waitForDeadline == nil, ContinuousClock.now >= targetDeadline {
+          finish(.timedOut)
+          return
+        }
+        guard state.withLock({ $0.winner == nil }) else { return }
+        let value = await CancellableDeadlineScope.withCheck(
+          {
+            state.withLock { $0.winner != nil }
+              || (waitForDeadline == nil && ContinuousClock.now >= targetDeadline)
+          },
+          operation: operation)
+        finish(.completed(value))
+      }
+      let timer = Task {
+        if let waitForDeadline {
+          try? await waitForDeadline()
+        } else {
+          try? await Task.sleep(until: targetDeadline, clock: .continuous)
+        }
+        guard !Task.isCancelled else { return }
+        finish(.timedOut)
+      }
+      let stale = state.withLock { s -> Bool in
+        guard s.winner == nil else { return true }
+        s.worker = worker
+        s.timer = timer
+        return false
+      }
+      if stale {
+        timer.cancel()
+        Task(priority: .utility) { worker.cancel() }
+      }
+    }
+  } onCancel: {
+    finish(.cancelled)
+  }
+}

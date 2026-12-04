@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprCore
@@ -181,7 +182,10 @@ struct MeetingSummaryOwnerTests {
       return record.id
     }
 
-    func makeOwner(documents: MeetingDocumentsOwner? = nil) -> MeetingSummaryOwner {
+    func makeOwner(
+      documents: MeetingDocumentsOwner? = nil,
+      waitForDeadline: (@Sendable () async throws -> Void)? = nil
+    ) -> MeetingSummaryOwner {
       let world = world
       return MeetingSummaryOwner(
         dependencies: .init(
@@ -231,6 +235,13 @@ struct MeetingSummaryOwnerTests {
           saveReferences: { _, document in
             world.savedReferences.append(document)
             return true
+          },
+          write: {
+            transcript, notes, facts, window, timeout, references, admit, complete in
+            try await MeetingSummary.write(
+              transcript: transcript, notes: notes, facts: facts, window: window,
+              callTimeoutSeconds: timeout, references: references,
+              waitForDeadline: waitForDeadline, admit: admit, complete: complete)
           },
           artifactRevision: { _ in world.artifactRevision }),
         documents: documents ?? self.documents, lane: lane)
@@ -1696,6 +1707,59 @@ struct MeetingSummaryOwnerTests {
     await Self.eventually("waiting") { rig.lane.summaryWaiting == 1 }
     #expect(rig.owner.hasWorkInFlight == false, "it is owed on disk and resumes")
     rig.owner.prepareForTermination()
+  }
+
+  @Test("#5027: timed-out Apple call settles logical attempt while holding physical lane until call exits")
+  func abandonedAppleTimeoutHoldsPhysicalLaneUntilCallExits() async throws {
+    let rig = try Rig()
+    let deadline1 = AsyncStream<Void>.makeStream()
+    let deadline2 = AsyncStream<Void>.makeStream()
+    let deadlineIndex = OSAllocatedUnfairLock(initialState: 0)
+    defer {
+      deadline1.continuation.finish()
+      deadline2.continuation.finish()
+      rig.world.releaseCall()
+      rig.world.releaseCall()
+    }
+    rig.owner = rig.makeOwner(waitForDeadline: {
+      let n = deadlineIndex.withLock {
+        $0 += 1
+        return $0
+      }
+      let stream = (n == 1 ? deadline1 : deadline2).stream
+      for await _ in stream {}
+    })
+    let id1 = try rig.readyMeeting()
+    let id2 = try rig.readyMeeting()
+    rig.world.provider = .appleIntelligence
+    rig.world.execution = .local
+    rig.world.window = MeetingSummaryProviders.prepareApple(contextTokens: 4_096).window
+    rig.world.holdCalls = true
+
+    _ = await Self.schedule(rig, id1)
+    await Self.eventually("attempt 1 in physical call") { rig.world.callsWaiting == 1 }
+    // Fire attempt 1's deadline only after attempt 1 is confirmed inside the physical call.
+    deadline1.continuation.finish()
+    await Self.eventually("attempt 1 timed out") { rig.world.finished.count == 1 }
+    #expect(rig.world.finished == [Self.row(.failed, .local)])
+    #expect(rig.owner.isWriting(id1) == false)
+    #expect(rig.lane.summaryCallRunning, "physical Apple call still holds lane")
+    #expect(rig.owner.runningLocalSummaryProvider == .appleIntelligence)
+
+    // Attempt 2 queues in `.waiting` without running concurrently while physical call 1 runs.
+    _ = await Self.schedule(rig, id2)
+    await Self.eventually("attempt 2 waiting on physical lane") { rig.owner.waitsForLocalTurn(id2) }
+    #expect(rig.world.callsWaiting == 1, "attempt 2 must wait until physical call 1 exits")
+
+    // Physical call 1 exits -> lane clears -> attempt 2 starts automatically.
+    rig.world.releaseCall()
+    await Self.eventually("attempt 2 entered call") {
+      rig.owner.activity[id2] == .writing && rig.world.callsWaiting == 1
+    }
+    rig.world.releaseCall()
+    await Self.eventually("attempt 2 finished") { rig.world.finished.count == 2 }
+    #expect(rig.lane.summaryCallRunning == false)
+    #expect(rig.owner.runningLocalSummaryProvider == nil)
   }
 
   @Test("a quit right after the start sends nothing and leaves the summary owed")

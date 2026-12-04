@@ -95,16 +95,21 @@ public enum MeetingSummary {
     /// (EG-1 Mini and Micro, which otherwise rewrite the transcript).
     public let endReminder: Bool
     public let recovery: Recovery
+    /// #5027: when true (Apple Intelligence), a call hitting its timeout or cancelled by the
+    /// caller returns immediately without awaiting a stubborn child that ignores `Task.cancel()`.
+    public let abandonsTimedOutCall: Bool
 
     public init(
       contextTokens: Int, outputReserveTokens: Int, listTarget: ListTarget = .words,
-      endReminder: Bool = false, recovery: Recovery = .none
+      endReminder: Bool = false, recovery: Recovery = .none,
+      abandonsTimedOutCall: Bool = false
     ) {
       self.contextTokens = contextTokens
       self.outputReserveTokens = outputReserveTokens
       self.listTarget = listTarget
       self.endReminder = endReminder
       self.recovery = recovery
+      self.abandonsTimedOutCall = abandonsTimedOutCall
     }
   }
 
@@ -538,6 +543,18 @@ public enum MeetingSummary {
     callTimeoutSeconds: Double, references: ReferenceRequest? = nil, admit: Admit,
     complete: @escaping Complete
   ) async throws -> Written {
+    try await write(
+      transcript: transcript, notes: notes, facts: facts, window: window,
+      callTimeoutSeconds: callTimeoutSeconds, references: references, waitForDeadline: nil,
+      admit: admit, complete: complete)
+  }
+
+  package static func write(
+    transcript: String, notes: String, facts: String, window: Window,
+    callTimeoutSeconds: Double, references: ReferenceRequest? = nil,
+    waitForDeadline: (@Sendable () async throws -> Void)? = nil, admit: Admit,
+    complete: @escaping Complete
+  ) async throws -> Written {
     let attempts = AttemptCounter()
     let block = facts
     let referencing = references != nil
@@ -547,8 +564,9 @@ public enum MeetingSummary {
           transcript: transcript, notes: notes, facts: block, window: window, counting: counting,
           referencing: referencing),
         transcript: transcript, facts: block, referencing: referencing, listTarget: window.listTarget,
-        endReminder: window.endReminder, timeoutSeconds: callTimeoutSeconds, attempts: attempts,
-        admit: admit, complete: complete)
+        endReminder: window.endReminder, timeoutSeconds: callTimeoutSeconds,
+        abandonsTimedOutCall: window.abandonsTimedOutCall, waitForDeadline: waitForDeadline,
+        attempts: attempts, admit: admit, complete: complete)
       guard let references else { return written }
       return withReferences(written, references)
     }
@@ -602,8 +620,9 @@ public enum MeetingSummary {
 
   private static func write(
     _ plan: Plan, transcript: String, facts: String, referencing: Bool, listTarget: ListTarget,
-    endReminder: Bool, timeoutSeconds: Double, attempts: AttemptCounter, admit: Admit,
-    complete: @escaping Complete
+    endReminder: Bool, timeoutSeconds: Double, abandonsTimedOutCall: Bool,
+    waitForDeadline: (@Sendable () async throws -> Void)? = nil,
+    attempts: AttemptCounter, admit: Admit, complete: @escaping Complete
   ) async throws -> Written {
     let counting = plan.counting
     let system = systemInstructions(referencing: referencing)
@@ -611,8 +630,9 @@ public enum MeetingSummary {
     let keepClause = referencing ? MeetingSummaryReferences.keepClause : ""
     func ask(_ prompt: String) async throws -> String {
       try await call(
-        prompt, instructions: system, timeoutSeconds: timeoutSeconds, attempts: attempts,
-        admit: admit, complete: complete)
+        prompt, instructions: system, timeoutSeconds: timeoutSeconds,
+        abandonsTimedOutCall: abandonsTimedOutCall, waitForDeadline: waitForDeadline,
+        attempts: attempts, admit: admit, complete: complete)
     }
     guard let pieces = plan.pieces else {
       // The whole transcript, which `plan` has just measured against the budget.
@@ -805,12 +825,14 @@ public enum MeetingSummary {
 
   /// One call with its retries. Each attempt counts against `maxAttempts` and is admitted on
   /// its own, and cancellation is checked after the wait for admission and after the answer.
-  /// The time limit covers the model call only, never the wait in `admit`. It cancels the call
-  /// and waits for it to end (`withThrowingTimeout`), so a local model still finishes one call
-  /// before the next starts (R44); a call that ignores cancellation can run past the limit.
+  /// The time limit covers the model call only, never the wait in `admit`. Non-Apple providers
+  /// cancel and wait for the call (`withThrowingTimeout`, R44). When `abandonsTimedOutCall` is
+  /// true (Apple Intelligence on macOS 26, #5027), `withCancellableDeadline` returns at the
+  /// deadline or cancellation without awaiting a model call that ignores `Task.cancel()`.
   private static func call(
-    _ prompt: String, instructions: String, timeoutSeconds: Double, attempts: AttemptCounter,
-    admit: Admit, complete: @escaping Complete
+    _ prompt: String, instructions: String, timeoutSeconds: Double, abandonsTimedOutCall: Bool,
+    waitForDeadline: (@Sendable () async throws -> Void)? = nil,
+    attempts: AttemptCounter, admit: Admit, complete: @escaping Complete
   ) async throws -> String {
     var retries = 0
     while true {
@@ -820,9 +842,19 @@ public enum MeetingSummary {
         try Task.checkCancellation()
         attempts.count += 1
         guard attempts.count <= maxAttempts else { throw Failure.providerFailed }
-        let answer = try await withThrowingTimeout(seconds: timeoutSeconds) {
-          try await complete(instructions, prompt)
-        }.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawAnswer: String
+        if abandonsTimedOutCall {
+          rawAnswer = try await callWithinDeadline(
+            seconds: timeoutSeconds, waitForDeadline: waitForDeadline
+          ) {
+            try await complete(instructions, prompt)
+          }
+        } else {
+          rawAnswer = try await withThrowingTimeout(seconds: timeoutSeconds) {
+            try await complete(instructions, prompt)
+          }
+        }
+        let answer = rawAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
         try Task.checkCancellation()
         guard !answer.isEmpty else { throw Failure.empty }
         return answer
@@ -848,6 +880,31 @@ public enum MeetingSummary {
           throw Failure.providerFailed
         }
       }
+    }
+  }
+
+  private static func callWithinDeadline(
+    seconds: Double,
+    waitForDeadline: (@Sendable () async throws -> Void)? = nil,
+    operation: @escaping @Sendable () async throws -> String
+  ) async throws -> String {
+    switch await withCancellableDeadlineImpl(
+      seconds: seconds, waitForDeadline: waitForDeadline,
+      operation: { () -> Result<String, any Error> in
+        do {
+          try Task.checkCancellation()
+          return .success(try await operation())
+        } catch {
+          return .failure(error)
+        }
+      })
+    {
+    case .completed(let result):
+      return try result.get()
+    case .timedOut:
+      throw TimeoutError(seconds: seconds)
+    case .cancelled:
+      throw CancellationError()
     }
   }
 }

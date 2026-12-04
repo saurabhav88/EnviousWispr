@@ -620,4 +620,34 @@ struct AIAvailabilityRecheckPolicyTests {
   func boundedWaitGivesUp() async {
     #expect(await Self.eventually { false } == false)
   }
+
+  @Test("#5027: manual re-check holds spinner across debounce and discards superseded report")
+  func manualDebounceProtectsSpinnerAndDiscardsSupersededReport() async throws {
+    let script = Script()
+    script.holdChecks = true
+    script.reports = [Self.available]
+    let c = try Self.coordinator(script, seed: nil)
+    let first = Task { await c.checkAvailability(trigger: "app_launch") }
+    try #require(await Self.eventually { script.gate != nil })
+
+    script.holdDebounce = true
+    c.debouncedCheck()
+    await Self.waitForHeldDebounce(script)
+    #expect(c.isChecking, "manual debounce owns the spinner while waiting")
+
+    // Old check finishing during debounce must neither publish nor turn off `isChecking`.
+    script.gate?.resume()
+    script.gate = nil
+    await first.value
+    #expect(c.latestReport == nil)
+    #expect(c.isChecking)
+
+    script.releaseDebounce()
+    try #require(await Self.eventually { script.gate != nil })
+    script.gate?.resume()
+    script.gate = nil
+    await Self.settle(c)
+    #expect(c.isChecking == false)
+    #expect(c.latestReport?.overallStatus == .available)
+  }
 }

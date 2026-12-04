@@ -3460,7 +3460,7 @@ final class MeetingCoordinator {
     let hadNotes = !documents.notes(meetingID).isEmpty
     // Marked: no draft may be written any more (the store also refuses).
     documents.forget(meetingID)
-    // A summary being written ends, and has physically ended before the folder is removed.
+    // Logical summary attempt and document work end before the folder is removed (#5027).
     await summaries?.cancelAndWait(meetingID)
     switch phase {
     case .recording(let id, _) where id == meetingID: await stop(reason: .user)
