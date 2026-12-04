@@ -47,6 +47,13 @@ public final class OutputClassifierHolder {
     case loading
     case ready(OutputClassifierProtocol)
     case disabled(OutputClassifierDisabledReason)
+
+    mutating func takeReadyClassifier() -> (any OutputClassifierProtocol)? {
+      var current: LoadState = .notStarted
+      swap(&self, &current)
+      if case .ready(let classifier) = current { return classifier }
+      return nil
+    }
   }
 
   nonisolated(unsafe) private var state: LoadState
@@ -55,9 +62,7 @@ public final class OutputClassifierHolder {
   private var generation: UInt64 = 0
 
   deinit {
-    guard case .ready(let classifier) = state else { return }
-    state = .notStarted
-    var retiring: (any OutputClassifierProtocol)? = classifier
+    var retiring = state.takeReadyClassifier()
     if Thread.isMainThread {
       OffMainModelTeardown.release(&retiring)
     }
@@ -102,13 +107,13 @@ public final class OutputClassifierHolder {
     }
     let generationAtStart = generation
     do {
-      let classifier = try await loader()
+      var loaded: (any OutputClassifierProtocol)? = try await loader()
       guard generation == generationAtStart else {
-        var stale: (any OutputClassifierProtocol)? = classifier
-        OffMainModelTeardown.release(&stale)
+        OffMainModelTeardown.release(&loaded)
         return .discardedAfterRelease
       }
-      state = .ready(classifier)
+      state = .ready(loaded!)
+      loaded = nil
       return .succeeded
     } catch let error as OutputClassifierError {
       guard generation == generationAtStart else { return .discardedAfterRelease }
@@ -135,10 +140,9 @@ public final class OutputClassifierHolder {
   @discardableResult
   public func release() -> Bool {
     switch state {
-    case .ready(let classifier):
+    case .ready:
       generation &+= 1
-      state = .notStarted
-      var retiring: (any OutputClassifierProtocol)? = classifier
+      var retiring = state.takeReadyClassifier()
       OffMainModelTeardown.release(&retiring)
       return true
     case .loading:

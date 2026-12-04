@@ -871,7 +871,7 @@ import EnviousWisprAppKitTestSupport
     // method-name coincidence.
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WordCheckRuntime.swift", matcher: "warmUp",
-      text: "try await model.warmUp()", classification: .unrelatedDomain),
+      text: "try await model?.warmUp()", classification: .unrelatedDomain),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WordCheckRuntime.swift", matcher: "unload",
       text: "self.unload(reason: \"idle\")", classification: .unrelatedDomain),

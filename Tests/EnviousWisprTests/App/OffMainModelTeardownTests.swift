@@ -18,11 +18,11 @@ import os
 struct OffMainModelTeardownTests {
 
   private final class DeinitSignal: @unchecked Sendable {
-    private let lock = OSAllocatedUnfairLock<CheckedContinuation<Bool, Never>?>(initialState: nil)
+    private let lock = OSAllocatedUnfairLock<CheckedContinuation<Bool?, Never>?>(initialState: nil)
     private let recorded = OSAllocatedUnfairLock<Bool?>(initialState: nil)
 
     func fire(isMainThread: Bool) {
-      let waiter = lock.withLock { slot -> CheckedContinuation<Bool, Never>? in
+      let waiter = lock.withLock { slot -> CheckedContinuation<Bool?, Never>? in
         recorded.withLock { $0 = isMainThread }
         let c = slot
         slot = nil
@@ -31,16 +31,60 @@ struct OffMainModelTeardownTests {
       waiter?.resume(returning: isMainThread)
     }
 
-    func waitForDeinitThread() async -> Bool {
+    func waitForDeinitThread(
+      named event: String = "deinit", timeout: Duration = .seconds(5)
+    ) async -> Bool {
       if let already = recorded.withLock({ $0 }) { return already }
-      return await withCheckedContinuation { continuation in
+      let result: Bool? = await withCheckedContinuation { continuation in
         let early = lock.withLock { slot -> Bool? in
           if let done = recorded.withLock({ $0 }) { return done }
           slot = continuation
           return nil
         }
-        if let early { continuation.resume(returning: early) }
+        if let early {
+          continuation.resume(returning: early)
+          return
+        }
+        Task {
+          // deadline-fallback: fail loudly naming missing event instead of hanging on leak.
+          try? await Task.sleep(for: timeout)
+          let timedOut = lock.withLock { slot -> CheckedContinuation<Bool?, Never>? in
+            let c = slot
+            slot = nil
+            return c
+          }
+          timedOut?.resume(returning: nil)
+        }
       }
+      guard let result else {
+        Issue.record("Timed out after \(timeout) waiting for \(event) off-main teardown signal")
+        return true
+      }
+      return result
+    }
+  }
+
+  private static func awaitFirst<T: Sendable>(
+    _ stream: AsyncStream<T>,
+    named event: String,
+    timeout: Duration = .seconds(5)
+  ) async -> T? {
+    await withTaskGroup(of: T?.self) { group in
+      group.addTask {
+        for await value in stream { return value }
+        return nil
+      }
+      group.addTask {
+        // deadline-fallback: fail loudly naming missing event instead of hanging.
+        try? await Task.sleep(for: timeout)
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      if first == nil {
+        Issue.record("Timed out after \(timeout) waiting for \(event)")
+      }
+      return first
     }
   }
 
@@ -147,29 +191,48 @@ struct OffMainModelTeardownTests {
       await holder.beginLoadIfNeeded {
         entered.continuation.yield()
         entered.continuation.finish()
-        for await _ in proceed.stream { break }
+        _ = await Self.awaitFirst(proceed.stream, named: "classifier_proceed")
         return ProbeClassifier(signal: signal)
       }
     }
-    for await _ in entered.stream { break }
+    #expect(
+      await Self.awaitFirst(entered.stream, named: "classifier_loader_entry") != nil,
+      "classifier loader did not enter before timeout")
     #expect(holder.release())
     proceed.continuation.yield()
     proceed.continuation.finish()
     let outcome = await task.value
     #expect(outcome == .discardedAfterRelease)
-    let ranOnMain = await signal.waitForDeinitThread()
+    let ranOnMain = await signal.waitForDeinitThread(named: "stale_classifier_deinit")
     #expect(!ranOnMain)
   }
 
   @Test("KevWordCheckModel failure before MLX admission performs no MLX cleanup")
   func kevFailureBeforeMLXAdmissionPerformsNoMLXCleanup() async throws {
-    let dir = TestTemporaryDirectory.url
-      .appendingPathComponent("ew-kev-preadmit-\(UUID().uuidString)", isDirectory: true)
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: dir) }
-    await #expect(throws: Error.self) {
-      _ = try await KevWordCheckModel(folder: dir)
+    let child = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
+      // deadline-fallback: hung child fails instead of stranding the suite
+      DispatchQueue.global().asyncAfter(deadline: .now() + 60) {
+        _exit(1)
+      }
+      let childDir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("ew-kev-preadmit-\(UUID().uuidString)", isDirectory: true)
+      try? FileManager.default.createDirectory(at: childDir, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: childDir) }
+      var threw = false
+      do {
+        _ = try await KevWordCheckModel(folder: childDir)
+      } catch {
+        threw = true
+      }
+      let cleared = KevWordCheckModel.releaseCachedBuffers()
+      let line = "kev-preadmit threw=\(threw) mlx_cleared=\(cleared)\n"
+      FileHandle.standardOutput.write(Data(line.utf8))
+      exit(0)
     }
+    let childResult = try #require(child)
+    let output = try #require(String(bytes: childResult.standardOutputContent, encoding: .utf8))
+    let lines = output.split(whereSeparator: \.isNewline).map(String.init)
+    #expect(lines.contains("kev-preadmit threw=true mlx_cleared=false"))
   }
 
   @Test("ModelDeliveryHome keeps edit-judge removal fenced while file deletion is pending")
@@ -187,13 +250,14 @@ struct OffMainModelTeardownTests {
     home.deleteEditJudgeOverrideForTests = {
       deleteStarted.continuation.yield()
       deleteStarted.continuation.finish()
-      for await _ in resumeDelete.stream { break }
+      _ = await Self.awaitFirst(resumeDelete.stream, named: "resume_judge_delete")
       return false
     }
     let removalTask = Task { @MainActor in
       await home.removeEditJudge()
     }
-    for await _ in deleteStarted.stream { break }
+    let started = await Self.awaitFirst(deleteStarted.stream, named: "edit_judge_delete_start")
+    #expect(started != nil, "expected delete override to start")
     #expect(home.isRemovingEditJudge, "reload fence must stay up while file deletion is pending")
     resumeDelete.continuation.yield()
     resumeDelete.continuation.finish()

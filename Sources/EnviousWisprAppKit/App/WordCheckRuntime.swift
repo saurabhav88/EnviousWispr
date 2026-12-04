@@ -270,22 +270,29 @@ final class WordCheckRuntime {
       let started = ContinuousClock.now
       self?.onLoadReadingForTests()
       do {
-        let (model, contract) = try await Self.loadAndWarm(folder: folder)
+        var candidate: KevWordCheckModel? = try await Self.loadAndWarm(folder: folder)
         let elapsed = ContinuousClock.now - started
-        // Retire the initialized model off-main before returning if this load became stale
-        // or unwanted, so successor loads waiting in `runningLoads` see the teardown finish.
+        // Retire the initialized model off-main without retaining a second local alias if this
+        // load became stale or unwanted, so successors waiting on `runningLoads` see teardown
+        // finish first.
         guard let self, self.loadGeneration == generation else {
-          var stale: KevWordCheckModel? = model
-          await OffMainModelTeardown.release(&stale).wait()
+          await Self.retireDiscardedModel(&candidate)
           return
         }
         self.loadTask = nil
         guard self.isAdmitted, self.wanted || self.activeSelections > 0 else {
-          var unwanted: KevWordCheckModel? = model
-          await OffMainModelTeardown.release(&unwanted).wait()
+          await Self.retireDiscardedModel(&candidate)
           return
         }
-        self.loaded = (model, contract)
+        let contract = await candidate!.contract
+        guard self.loadGeneration == generation, self.isAdmitted,
+          self.wanted || self.activeSelections > 0
+        else {
+          await Self.retireDiscardedModel(&candidate)
+          return
+        }
+        self.loaded = (candidate!, contract)
+        candidate = nil
         self.scheduleIdleUnload()
         self.onStatusChange()
         await AppLogger.shared.log(
@@ -323,26 +330,37 @@ final class WordCheckRuntime {
   }
 
   @concurrent
-  private static func loadAndWarm(folder: URL) async throws -> (
-    model: KevWordCheckModel, contract: KevContract
-  ) {
-    let model = try await KevWordCheckModel(folder: folder)
+  private static func loadAndWarm(folder: URL) async throws -> KevWordCheckModel {
+    var model: KevWordCheckModel? = try await KevWordCheckModel(folder: folder)
     do {
-      try await model.warmUp()
-      let contract = await model.contract
-      return (model, contract)
+      try await model?.warmUp()
+      var ready: KevWordCheckModel? = nil
+      swap(&ready, &model)
+      return ready!
     } catch {
-      var victim: KevWordCheckModel? = model
-      await OffMainModelTeardown.release(&victim).wait()
+      await retireDiscardedModel(&model)
       throw error
     }
   }
 
+  private static func retireDiscardedModel(_ slot: inout KevWordCheckModel?) async {
+    let ticket = KevWordCheckModel.reserveQuitCleanupTicket()
+    await OffMainModelTeardown.release(&slot) { drop in
+      drop()
+      ticket?.finish()
+    }.wait()
+  }
+
   deinit {
-    var retiring: KevWordCheckModel? = loaded?.model
-    loaded = nil
+    guard loaded != nil else { return }
     if Thread.isMainThread {
-      OffMainModelTeardown.release(&retiring)
+      let ticket = KevWordCheckModel.reserveQuitCleanupTicket()
+      OffMainModelTeardown.release(&loaded) { drop in
+        drop()
+        ticket?.finish()
+      }
+    } else {
+      loaded = nil
     }
   }
 
@@ -352,12 +370,14 @@ final class WordCheckRuntime {
     idleUnloadTask = nil
     loadTask?.cancel()
     loadTask = nil
-    var retiring: KevWordCheckModel? = loaded?.model
-    guard retiring != nil else { return }
-    loaded = nil
+    guard loaded != nil else { return }
     // Clear the runtime slot synchronously and enqueue physical model/MLX teardown off-main.
     // A successor `startLoadIfNeeded()` awaits this retirement handle before loading.
-    pendingRetirementHandle = OffMainModelTeardown.release(&retiring)
+    let ticket = KevWordCheckModel.reserveQuitCleanupTicket()
+    pendingRetirementHandle = OffMainModelTeardown.release(&loaded) { drop in
+      drop()
+      ticket?.finish()
+    }
     #if DEBUG
       OffMainModelTeardown.enqueue {
         if let memory = KevWordCheckModel.memorySnapshotIfPermitted() {
@@ -390,9 +410,11 @@ final class WordCheckRuntime {
     idleUnloadTask = nil
     loadTask?.cancel()
     loadTask = nil
-    var retiring: KevWordCheckModel? = loaded?.model
-    loaded = nil
-    let modelHandle = OffMainModelTeardown.release(&retiring)
+    let modelTicket = loaded != nil ? KevWordCheckModel.reserveQuitCleanupTicket() : nil
+    let modelHandle = OffMainModelTeardown.release(&loaded) { drop in
+      drop()
+      modelTicket?.finish()
+    }
     pendingRetirementHandle = modelHandle
     let cleanupTicket = KevWordCheckModel.reserveQuitCleanupTicket()
     let logger = Self.quitLogger

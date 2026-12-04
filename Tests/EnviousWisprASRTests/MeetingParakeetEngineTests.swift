@@ -339,10 +339,35 @@ struct MeetingParakeetEngineTests {
     #expect(provider.current == nil)
   }
 
+  private static func awaitBounded(
+    _ stream: AsyncStream<Bool>, named event: String, timeout: Duration = .seconds(5)
+  ) async -> Bool? {
+    await withTaskGroup(of: Bool?.self) { group in
+      group.addTask {
+        for await value in stream { return value }
+        return nil
+      }
+      group.addTask {
+        // deadline-fallback: fail loudly naming missing event instead of hanging on leak.
+        try? await Task.sleep(for: timeout)
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      if first == nil {
+        Issue.record("Timed out after \(timeout) waiting for \(event)")
+      }
+      return first
+    }
+  }
+
   @Test("unload and failed prepare drop backend off-main and serialize subsequent load behind unload (#5165)")
   func offMainUnloadAndSerializedReload() async throws {
     let log = Log()
     let unloadGate = Gate()
+    defer { unloadGate.open() }
+    let reloadQueuedGate = Gate()
+    defer { reloadQueuedGate.open() }
     let provider = ParakeetSelectionProvider()
     let manager = manager(provider)
     let firstDroppedOffMain = AsyncStream<Bool>.makeStream()
@@ -376,14 +401,15 @@ struct MeetingParakeetEngineTests {
     try await engine.load(selection: selection(.v3))
     let unloadTask = Task { await engine.unload() }
     #expect(await unloadGate.waitUntilParked(), "first unload should park on unloadGate")
+    engine.onSerializedWaitForTests = { reloadQueuedGate.open() }
     let reloadTask = Task { try await engine.load(selection: selection(.ultra)) }
-    await Task.yield()
+    await reloadQueuedGate.pass()
+    engine.onSerializedWaitForTests = nil
     #expect(log.events == ["prepare1:v3", "unload1:start"], "load must wait behind incomplete unload")
     unloadGate.open()
     await unloadTask.value
     try await reloadTask.value
-    var firstMain: Bool?
-    for await value in firstDroppedOffMain.stream { firstMain = value }
+    let firstMain = await Self.awaitBounded(firstDroppedOffMain.stream, named: "first_backend_deinit")
     #expect(firstMain == false, "retired backend deinit must run off-main")
     #expect(log.events == ["prepare1:v3", "unload1:start", "unload1", "prepare2:ultra"])
 
@@ -391,8 +417,7 @@ struct MeetingParakeetEngineTests {
     await #expect(throws: CancellationError.self) {
       try await engine.load(selection: selection(.v3))
     }
-    var failedMain: Bool?
-    for await value in failedDroppedOffMain.stream { failedMain = value }
+    let failedMain = await Self.awaitBounded(failedDroppedOffMain.stream, named: "failed_prepare_deinit")
     #expect(failedMain == false, "failed prepare backend deinit must run off-main")
   }
 }

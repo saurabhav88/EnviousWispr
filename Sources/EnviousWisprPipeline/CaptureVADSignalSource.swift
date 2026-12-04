@@ -49,10 +49,10 @@ package final class CaptureVADSignalSource: VADSignalSource {
   nonisolated(unsafe) private var silenceDetector: SilenceDetector?
 
   deinit {
-    var retiring: SilenceDetector? = silenceDetector
-    silenceDetector = nil
     if Thread.isMainThread {
-      OffMainModelTeardown.release(&retiring)
+      OffMainModelTeardown.release(&silenceDetector)
+    } else {
+      silenceDetector = nil
     }
   }
   private var detectorSilenceTimeout: TimeInterval?
@@ -235,10 +235,8 @@ package final class CaptureVADSignalSource: VADSignalSource {
     sessionConfig = config
     invalidateMonitor()
     if detectorSilenceTimeout != nil && detectorSilenceTimeout != config.vadSilenceTimeout {
-      var retiring = silenceDetector
-      silenceDetector = nil
       detectorSilenceTimeout = nil
-      OffMainModelTeardown.release(&retiring)
+      OffMainModelTeardown.release(&silenceDetector)
     }
     directDetectorPrepared = false
     setEvidenceProvider { .unavailable }
@@ -288,8 +286,8 @@ package final class CaptureVADSignalSource: VADSignalSource {
       let modelReused: Bool
       if let existing = self.silenceDetector {
         modelReused = await existing.isReady
-      } else if let created = createdDetector {
-        modelReused = await created.isReady
+      } else if createdDetector != nil {
+        modelReused = await createdDetector!.isReady
       } else {
         return
       }
@@ -302,9 +300,10 @@ package final class CaptureVADSignalSource: VADSignalSource {
         OffMainModelTeardown.release(&createdDetector)
         return
       }
-      guard let directDetector = self.silenceDetector ?? createdDetector else { return }
-      self.silenceDetector = directDetector
-      createdDetector = nil
+      if self.silenceDetector == nil {
+        swap(&self.silenceDetector, &createdDetector)
+      }
+      guard let directDetector = self.silenceDetector else { return }
       self.detectorSilenceTimeout = config.vadSilenceTimeout
       await directDetector.reset()
       await directDetector.updateConfig(vadConfig)

@@ -18,8 +18,9 @@ public enum OffMainModelTeardown {
   private final class TransferSlot<Value>: @unchecked Sendable {
     private var value: Value?
 
-    init(_ value: Value) {
-      self.value = value
+    init(taking slot: inout Value?) {
+      self.value = nil
+      swap(&self.value, &slot)
     }
 
     func clear() {
@@ -90,9 +91,8 @@ public enum OffMainModelTeardown {
     _ slot: inout T?,
     duringDrop: (@Sendable (_ drop: () -> Void) -> Void)? = nil
   ) -> ReleaseHandle {
-    guard let value = slot else { return .completed }
-    slot = nil
-    let transfer = TransferSlot(value)
+    guard slot != nil else { return .completed }
+    let transfer = TransferSlot(taking: &slot)
     let pending = PendingRelease()
     queue.async {
       if let duringDrop {

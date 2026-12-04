@@ -60,10 +60,10 @@ package final class MeetingParakeetEngine {
   nonisolated(unsafe) private var backend: (any MeetingSpeechBackend)?
 
   deinit {
-    var retiring: (any MeetingSpeechBackend)? = backend
-    backend = nil
     if Thread.isMainThread {
-      OffMainModelTeardown.release(&retiring)
+      OffMainModelTeardown.release(&backend)
+    } else {
+      backend = nil
     }
   }
   private(set) package var loadedSelection: ParakeetModelSelection?
@@ -139,8 +139,7 @@ package final class MeetingParakeetEngine {
     defer { admission.releaseOfflineModeAdmission() }
     var fresh: (any MeetingSpeechBackend)? = makeBackend()
     do {
-      guard let active = fresh else { return }
-      try await active.prepareMeeting(selection: selection)
+      try await fresh!.prepareMeeting(selection: selection)
     } catch {
       // Whatever the failed prepare built is released before this throws, and the emptied
       // wrapper is dropped off-main after unload completes inside serialized.
@@ -154,20 +153,26 @@ package final class MeetingParakeetEngine {
   }
 
   private func unloadNow() async {
-    var retiring: (any MeetingSpeechBackend)? = backend
-    guard retiring != nil else { return }
-    self.backend = nil
+    guard backend != nil else { return }
+    var retiring: (any MeetingSpeechBackend)? = nil
+    swap(&retiring, &self.backend)
     loadedSelection = nil
     await retiring?.unload()
     OffMainModelTeardown.release(&retiring)
   }
 
+  package var onSerializedWaitForTests: (@MainActor () -> Void)?
+
   private func serialized<T: Sendable>(
     _ operation: @escaping @MainActor () async throws -> T
   ) async throws -> T {
     let previous = tail
+    let onWait = onSerializedWaitForTests
     let task = Task { @MainActor in
-      await previous?.value
+      if let previous {
+        onWait?()
+        await previous.value
+      }
       return try await operation()
     }
     tail = Task { _ = await task.result }

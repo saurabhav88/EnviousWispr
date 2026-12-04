@@ -185,10 +185,10 @@ final class LearnFromEditsWiring {
   }
 
   deinit {
-    var retiring: CoreMLCorrectionJudge? = deliveredJudge
-    deliveredJudge = nil
     if Thread.isMainThread {
-      OffMainModelTeardown.release(&retiring)
+      OffMainModelTeardown.release(&deliveredJudge)
+    } else {
+      deliveredJudge = nil
     }
   }
   /// The delivery-side phase the row shows while no classifier serves.
@@ -677,8 +677,8 @@ final class LearnFromEditsWiring {
     let previousTask = loadTask
     previousTask?.cancel()
     watcher.modelBecameUnavailable()
-    let judge = deliveredJudge
-    deliveredJudge = nil
+    var judge: CoreMLCorrectionJudge? = nil
+    swap(&judge, &deliveredJudge)
     productionJudge = nil
     if case .admitted = lastDeliveryState { judgePhase = .downloadedNotLoaded }
     reselect()

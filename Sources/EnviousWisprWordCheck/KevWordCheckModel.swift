@@ -41,7 +41,6 @@ public actor KevWordCheckModel {
   /// other access is on the actor.
   nonisolated(unsafe) private var weights: Weights?
   nonisolated(unsafe) private var tokenizer: ArgmaxKevTokenizer?
-  nonisolated(unsafe) private var lifetimeTicket: QuitDrainGate.Ticket?
   private let temperature: Float
   private let padID: Int
   private var scoringFailed = false
@@ -111,10 +110,10 @@ public actor KevWordCheckModel {
       try JSONDecoder().decode(BaseConfiguration.self, from: configData).perLayerQuantization
         != nil
     else { throw LoadError.quantizationMissing }
-    // Admit the load before its first MLX call and keep that ticket on the initialized model until
-    // its weights are destroyed and the cache cleared. On admitted init failure, unwind local MLX
-    // resources inside `loadAdmittedResources`, clear the cache once off-main, then release the
-    // ticket.
+    // Admit the load before its first MLX call and release that load ticket as soon as init
+    // finishes so idle checker references never stall quit drain (#3939, #4927). On admitted init
+    // failure, unwind local MLX resources inside `loadAdmittedResources`, clear the cache once
+    // off-main, then release the ticket.
     guard let ticket = Self.gate.enterTicket() else { throw LoadError.terminating }
     Self.beginMLXUse()
     do {
@@ -127,7 +126,7 @@ public actor KevWordCheckModel {
       self.temperature = loaded.temperature
       self.padID = loaded.padID
       self.onRelease = onRelease
-      self.lifetimeTicket = ticket
+      ticket.finish()
     } catch {
       await OffMainModelTeardown.enqueue {
         Memory.clearCache()
@@ -178,11 +177,10 @@ public actor KevWordCheckModel {
 
   /// A plain deinit, not `isolated deinit`: the isolated form needs macOS 15.4 and the app supports
   /// macOS 14 (#3289, found by the Release build). Extracts heavy fields off `@MainActor` via
-  /// `OffMainModelTeardown` when dropped on main, destroying weights BEFORE clearing the cache and
-  /// finishing the model's lifetime reservation ticket last.
+  /// `OffMainModelTeardown` when dropped on main, destroying weights BEFORE clearing the cache.
+  /// Reserves a `QuitDrainGate` cleanup ticket before dispatch and skips MLX calls if a
+  /// successful quit drain has already sealed admission.
   deinit {
-    let ticket = lifetimeTicket
-    lifetimeTicket = nil
     let onRelease = self.onRelease
     var heavy: HeavyResources? =
       (weights != nil || tokenizer != nil)
@@ -190,6 +188,14 @@ public actor KevWordCheckModel {
       : nil
     weights = nil
     tokenizer = nil
+    guard let ticket = Self.gate.enterTicket(duringQuit: true) else {
+      if Thread.isMainThread {
+        OffMainModelTeardown.release(&heavy)
+      } else {
+        heavy = nil
+      }
+      return
+    }
     let cleanup: @Sendable (_ drop: () -> Void) -> Void = { drop in
       let before = Memory.snapshot()
       drop()
@@ -201,13 +207,13 @@ public actor KevWordCheckModel {
           "word check model released mlx_active_before=\(before.activeMemory) mlx_cache_before=\(before.cacheMemory) mlx_active_after=\(after.activeMemory) mlx_cache_after=\(after.cacheMemory)"
         Task { await AppLogger.shared.log(line, category: "WordCheck") }
       #endif
-      ticket?.finish()
+      ticket.finish()
     }
     if Thread.isMainThread {
       if heavy != nil {
         OffMainModelTeardown.release(&heavy, duringDrop: cleanup)
-      } else if let ticket {
-        OffMainModelTeardown.enqueue { ticket.finish() }
+      } else {
+        OffMainModelTeardown.enqueue { cleanup {} }
       }
     } else {
       cleanup { heavy = nil }
