@@ -729,33 +729,45 @@ import Testing
 
     @MainActor
     @Test("requestCalendarAccess honors confirmed true grant even when status read stalls or lags .notAsked")
-    func calendarPromptHonorsConfirmedGrantEvenWhenReadStalls() async {
+    func calendarPromptHonorsConfirmedGrantEvenWhenReadStalls() async throws {
       let releaseSem = DispatchSemaphore(value: 0)
+      let firstReadEntered = BoundedWait.Signal()
+      let blockFirstRead = BoolBox(true)
+      let stalledNotAskedReturned = BoolBox(false)
       let calBox = CalendarBox(.notAsked)
       let svc = PermissionsService(
         accessibilityReader: { true },
         microphoneReader: { .authorized },
         calendarReader: {
-          _ = releaseSem.wait(timeout: .now() + 2)
-          return calBox.read()
+          if blockFirstRead.read() {
+            firstReadEntered.fire()
+            _ = releaseSem.wait(timeout: .now() + 2)
+          }
+          let status = calBox.read()
+          if status == .notAsked {
+            stalledNotAskedReturned.set(true)
+          }
+          return status
         },
         calendarRequester: { true },
         initialSnapshot: PermissionsService.Snapshot(
           microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
-      defer { for _ in 0..<4 { releaseSem.signal() } }
+      defer { releaseSem.signal() }
 
       let outcome = await svc.requestCalendarAccess(bound: .milliseconds(40))
       #expect(outcome == .value(.granted))
       #expect(svc.calendarStatus == .granted)
 
-      // Release the stalled read returning `.notAsked`: lagging read must not undo `.granted`.
+      // Unblock the stalled `.notAsked` read and await lane drain: lagging read must not undo `.granted`.
+      try await BoundedWait.until(firstReadEntered)
+      blockFirstRead.set(false)
       releaseSem.signal()
       await svc.refreshCalendarStatusAsync()
+      #expect(stalledNotAskedReturned.read())
       #expect(svc.calendarStatus == .granted)
 
       // A later conclusive revocation (`.denied`) supersedes the confirmed grant.
       calBox.set(.denied)
-      releaseSem.signal()
       await svc.refreshCalendarStatusAsync()
       #expect(svc.calendarStatus == .denied)
     }
