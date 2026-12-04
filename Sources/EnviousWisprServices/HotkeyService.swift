@@ -1513,14 +1513,16 @@ public final class HotkeyService {
       ingress.close()
       listenerInstallFailures += 1
       listenerFailuresSinceInstall += 1
-      noteTapResult(
-        trustedTapFailure: failure == .tapCreationFailed && effects.isAccessibilityTrusted)
+      let trustedTapFailure = failure == .tapCreationFailed && effects.isAccessibilityTrusted
       reportListenerInstallFailure(
         kind: ShortcutRole.record.telemetryKind,
         keyShape: recordBinding.isBareModifier ? "modifier_only" : "chord",
         failure: failure)
       scheduleListenerRetry(generation)
       armOrphanedHoldCheck()
+      // #4532: last, because the stuck flip can synchronously refresh permissions and, through the
+      // grant edge, start a newer install; this attempt's retry is already scheduled by then.
+      noteTapResult(trustedTapFailure: trustedTapFailure)
     }
   }
 
@@ -1644,9 +1646,11 @@ public final class HotkeyService {
   private func listenerAccessRevoked(installation: UInt64) {
     guard installation == listenerGeneration, keyboardListenerToken != nil else { return }
     removeKeyboardListener(reason: "access_revoked")
-    noteTapResult(trustedTapFailure: true)
+    // A failed attempt like any other, so a returning grant retries at once (D3), not after 5 s.
+    listenerFailuresSinceInstall += 1
     scheduleListenerRetry(listenerGeneration)
     armOrphanedHoldCheck()
+    noteTapResult(trustedTapFailure: true)  // last: see the install failure path
   }
 
   /// #4532 W1'': one listener result for the stuck streak. A success, any other failure or a stop
@@ -1773,6 +1777,9 @@ public final class HotkeyService {
   private func scheduleListenerRetry(
     _ generation: UInt64, after delay: TimeInterval = TimingConstants.accessibilityPollIntervalSec
   ) {
+    // #4532: an attempt a newer install has replaced never schedules (its timer would replace the
+    // newer attempt's and then do nothing).
+    guard generation == listenerGeneration else { return }
     // Weak at every level: a pending retry must not keep a released service alive.
     listenerRetry = listenerRetryScheduler(delay) {
       [weak self] in

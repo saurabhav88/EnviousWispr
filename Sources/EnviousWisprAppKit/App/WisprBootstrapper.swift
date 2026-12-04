@@ -4341,6 +4341,8 @@ package final class WisprBootstrapper {
       || NSApp.windows.contains {
         OnboardingWindowIdentity.matches($0) && ($0.isVisible || $0.isMiniaturized)
       }
+      // The shortcut box is recording a new binding (it suspends hotkeys while open).
+      || hotkeyService.isSuspended
   }
 
   package func applicationWillTerminate() {

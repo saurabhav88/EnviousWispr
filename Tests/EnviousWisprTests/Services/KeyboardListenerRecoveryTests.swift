@@ -57,7 +57,8 @@ struct KeyboardListenerRecoveryTests {
     }
 
     /// A lifecycle notice of `kind` from the listener's thread, then the main turn it hops to.
-    func send(_ kind: KeyEventValue.Kind, through sink: (@Sendable (KeyEventValue) -> Void)?) async {
+    func send(_ kind: KeyEventValue.Kind, through sink: (@Sendable (KeyEventValue) -> Void)?) async
+    {
       let sink = sink
       await Task.detached {
         sink?(KeyEventValue(kind: kind, keyCode: 0, rawFlags: 0, timestamp: nil))
@@ -629,7 +630,8 @@ struct KeyboardListenerRecoveryTests {
     #expect(n.rig.health.map(\.reason) == ["secure_input_notice"])
   }
 
-  @Test("Secure Input observed inside a take's first second notices it; later in the take it does not")
+  @Test(
+    "Secure Input observed inside a take's first second notices it; later in the take it does not")
   func secureInputEnteredDuringATake() async {
     let n = NoticeRig()
     defer { n.rig.service.stop() }
@@ -687,7 +689,8 @@ struct KeyboardListenerRecoveryTests {
     #expect(n.notices == ["fresh"], "the superseded start's session was noticed")
   }
 
-  @Test("no Secure Input notice where the other-key rule does not apply, or from a replaced listener")
+  @Test(
+    "no Secure Input notice where the other-key rule does not apply, or from a replaced listener")
   func secureInputNoticeOnlyWhereItMatters() async {
     // Toggle mode: the other-key rule is push-to-talk only.
     let toggle = NoticeRig(mode: .toggle)
@@ -829,6 +832,52 @@ struct KeyboardListenerRecoveryTests {
     rig.timers.fireDue()
     await rig.retries.wait(until: 2)
     #expect(stuck == [true, false])
+  }
+
+  /// #4532: when this fails, a user who turns Accessibility back on after the entry was removed
+  /// waits up to 5 s for the shortcut instead of getting it back at once.
+  @Test("a grant that returns after a revoked tap installs the listener at once")
+  func revokedTapReinstallsWhenAccessReturns() async throws {
+    let rig = Rig()
+    rig.service.start()
+    defer { rig.service.stop() }
+    rig.effects.keyboardListenerHealthAnswer = KeyboardListenerHealth(
+      terminal: .accessRevoked, disableEpisodes: 1, reenables: 0, cost: nil)
+    await rig.send(.accessRevoked, through: rig.effects.keyboardListenerSink)
+    #expect(rig.effects.keyboardListenerToken == nil)
+    let installs = rig.effects.keyboardListenerInstalls
+    rig.service.accessibilityDidReturn()  // no timer fires
+    #expect(rig.effects.keyboardListenerInstalls == installs + 1)
+    #expect(rig.effects.keyboardListenerToken != nil)
+  }
+
+  /// #4532: when this fails, the stuck flip starts a newer install whose retry the older failed
+  /// attempt then replaces with a dead one, and the shortcut is never retried again.
+  @Test("an install started by the stuck flip keeps its own retry")
+  func reentrantInstallKeepsItsRetry() async {
+    let rig = Rig()
+    var reentered = false
+    rig.service.onAccessibilityStuckChanged = { [weak rig] stuck in
+      guard stuck, !reentered else { return }
+      reentered = true
+      rig?.service.accessibilityDidReturn()  // what the permission refresh does on a grant edge
+    }
+    rig.effects.failKeyboardListenerInstall = true
+    rig.service.start()  // 1
+    defer { rig.service.stop() }
+    await rig.failedRetry(1)  // 2: stuck, and the flip installs again (it fails too)
+    #expect(reentered)
+    // Three retries asked for (start, the timed retry, the newer install), not a fourth from the
+    // older attempt over the newer one's.
+    let poll = TimingConstants.accessibilityPollIntervalSec
+    #expect(rig.timers.requestedDelays.filter { $0 == poll }.count == 3)
+    let installs = rig.effects.keyboardListenerInstalls
+    rig.effects.failKeyboardListenerInstall = false
+    rig.clock.now += poll
+    rig.timers.fireDue()
+    await rig.retries.wait(until: 2)
+    #expect(rig.effects.keyboardListenerInstalls == installs + 1)
+    #expect(rig.effects.keyboardListenerToken != nil)
   }
 
   @Test("stuck needs two trusted tap failures in a row, across retries; anything else ends it")
