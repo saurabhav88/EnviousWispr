@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import ApplicationServices
 import CoreGraphics
 import EnviousWisprServices
 import Foundation
@@ -26,6 +27,13 @@ import os
 /// (`.stormStopped`), with no key event needed; the replacement and its cooldown belong to the
 /// owner (`HotkeyService`, #3544 P3). Both numbers are the plan's provisional baselines (§14).
 ///
+/// **Removed Accessibility entry** (#4532 §17.6). If the entry is removed while this tap runs, the
+/// process keeps reading Accessibility as granted, the tap stays enabled, and key input freezes
+/// until the OS disables the tap. Before any re-enable, while the process reads granted, the
+/// worker tries one fresh test tap. If that fails, the installation stops for good without a
+/// re-enable and reports `.accessRevoked`. The check runs on this thread, after the callback
+/// returns, never inside it.
+///
 /// **Secure Input** (#3544 P3, plan A2). The worker samples `IsSecureEventInputEnabled` when the
 /// installation becomes active and every 5 s on its run loop (no key input needed), and reports
 /// each change as `.secureInputChanged`, with the owner's pid when the session names one. Never
@@ -42,6 +50,34 @@ final class LiveKeyboardListener: @unchecked Sendable {
     case removed
     case startFailed
     case disableStorm
+    case accessRevoked
+  }
+
+  /// #4532: what one noticed disable leads to, before any re-enable.
+  enum DisableVerdict: Equatable {
+    case reenable
+    case accessRevoked
+  }
+
+  /// Untrusted: today's re-enable (the permission monitor owns that state). Trusted: a fresh test
+  /// tap tells a removed entry (no tap can be made) from an ordinary OS disable.
+  static func disableVerdict(
+    isTrusted: () -> Bool, canCreateTap: () -> Bool
+  ) -> DisableVerdict {
+    guard isTrusted() else { return .reenable }
+    return canCreateTap() ? .reenable : .accessRevoked
+  }
+
+  /// One active test tap, created and invalidated at once; never added to a run loop.
+  static func liveCanCreateTap() -> Bool {
+    guard
+      let probe = CGEvent.tapCreate(
+        tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+        eventsOfInterest: CGEventMask(1 << CGEventType.flagsChanged.rawValue),
+        callback: { _, _, event, _ in Unmanaged.passUnretained(event) }, userInfo: nil)
+    else { return false }
+    CFMachPortInvalidate(probe)
+    return true
   }
 
   /// Provisional baselines from the plan (§14): storm = this many disable episodes ...
@@ -68,6 +104,8 @@ final class LiveKeyboardListener: @unchecked Sendable {
     /// `stormEpisodes` long.
     var episodeStarts: [TimeInterval] = []
     var inDisabledEpisode = false
+    /// A disable notice from the callback is queued to run after the callback returns; one at a time.
+    var disableCheckQueued = false
     var disableEpisodes = 0
     var reenables = 0
     #if DEBUG
@@ -76,6 +114,8 @@ final class LiveKeyboardListener: @unchecked Sendable {
   }
 
   private let sink: @Sendable (KeyEventValue) -> KeyboardEventDisposition
+  private let isTrusted: @Sendable () -> Bool
+  private let canCreateTap: @Sendable () -> Bool
   private let state = OSAllocatedUnfairLock(uncheckedState: State())
   private let startedSignal = DispatchSemaphore(value: 0)
   private let finishedSignal = DispatchSemaphore(value: 0)
@@ -88,8 +128,14 @@ final class LiveKeyboardListener: @unchecked Sendable {
   private var secureInput = SecureInputChangeDetector()
   private var context: Unmanaged<CallbackContext>?
 
-  init(sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition) {
+  init(
+    sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition,
+    isTrusted: @escaping @Sendable () -> Bool = { AXIsProcessTrusted() },
+    canCreateTap: @escaping @Sendable () -> Bool = { LiveKeyboardListener.liveCanCreateTap() }
+  ) {
     self.sink = sink
+    self.isTrusted = isTrusted
+    self.canCreateTap = canCreateTap
   }
 
   var terminalReason: TerminalReason? { state.withLock { $0.terminalReason } }
@@ -179,7 +225,7 @@ final class LiveKeyboardListener: @unchecked Sendable {
       kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + Self.watchdogInterval,
       Self.watchdogInterval, 0, 0
     ) { [unowned self] _ in
-      if let tap = self.tap, !CGEvent.tapIsEnabled(tap: tap) { self.recoverFromDisable() }
+      if let tap = self.tap, !CGEvent.tapIsEnabled(tap: tap) { self.noticeDisable() }
     }
     self.watchdog = watchdog
     CFRunLoopAddTimer(runLoop, watchdog, .commonModes)
@@ -278,42 +324,81 @@ final class LiveKeyboardListener: @unchecked Sendable {
     }
   #endif
 
-  /// Called for a disable notification and by the watchdog. One episode per disable, however many
-  /// times it is noticed; a storm stops the installation.
-  fileprivate func recoverFromDisable() {
-    guard let tap else { return }
-    let now = ProcessInfo.processInfo.systemUptime
-    let storm = state.withLock { s -> Bool? in
-      guard !s.stopRequested else { return nil }
-      if !s.inDisabledEpisode {
-        s.inDisabledEpisode = true
-        s.disableEpisodes += 1
-        s.episodeStarts.removeAll { now - $0 > Self.stormWindow }
-        s.episodeStarts.append(now)
-        if s.episodeStarts.count >= Self.stormEpisodes {
-          s.terminalReason = .disableStorm
-          s.stopRequested = true
-          return true
-        }
-      }
-      return false
+  /// The tap operations recovery needs. Live: the installed tap and this thread's run loop.
+  struct TapOps {
+    let enable: () -> Void
+    let isEnabled: () -> Bool
+    let stopRunLoop: () -> Void
+  }
+
+  private func liveTapOps() -> TapOps? {
+    guard let tap else { return nil }
+    return TapOps(
+      enable: { CGEvent.tapEnable(tap: tap, enable: true) },
+      isEnabled: { CGEvent.tapIsEnabled(tap: tap) },
+      stopRunLoop: { CFRunLoopStop(CFRunLoopGetCurrent()) })
+  }
+
+  /// Queue a block on this (the worker's) run loop: it runs after the current callback returns.
+  private static func onThisRunLoop(_ block: @escaping () -> Void) {
+    let runLoop: CFRunLoop = CFRunLoopGetCurrent()
+    CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue, block)
+    CFRunLoopWakeUp(runLoop)
+  }
+
+  /// A disable noticed by the tap callback (whatever `tapIsEnabled` reads) or by the watchdog.
+  fileprivate func noticeDisable() {
+    noticeDisable(schedule: Self.onThisRunLoop) { [unowned self] in self.liveTapOps() }
+  }
+
+  /// Both entry points share one queued recovery, which runs on the worker after the callback
+  /// returns, so the trust read and the test tap never run inside the callback.
+  func noticeDisable(
+    schedule: (@escaping () -> Void) -> Void, ops: @escaping () -> TapOps?
+  ) {
+    let queue = state.withLock { s -> Bool in
+      guard !s.stopRequested, !s.disableCheckQueued else { return false }
+      s.disableCheckQueued = true
+      return true
     }
-    guard let storm else { return }
-    if storm {
-      // Told once, before cleanup: the owner replaces this installation after its cooldown.
-      _ = sink(
-        KeyEventValue(
-          kind: .stormStopped, keyCode: 0, rawFlags: 0,
-          timestamp: ProcessInfo.processInfo.systemUptime))
-      CFRunLoopStop(CFRunLoopGetCurrent())
+    guard queue else { return }
+    schedule { [self] in
+      state.withLock { $0.disableCheckQueued = false }
+      if let ops = ops() { recoverFromDisable(using: ops) }
+    }
+  }
+
+  /// One episode per disable, however many times it is noticed. A removed Accessibility entry is
+  /// told apart first (#4532 §17.6): before the storm rule and before any re-enable.
+  func recoverFromDisable(using ops: TapOps) {
+    let now = ProcessInfo.processInfo.systemUptime
+    let newEpisode = state.withLock { s -> Bool? in
+      guard !s.stopRequested else { return nil }
+      guard !s.inDisabledEpisode else { return false }
+      s.inDisabledEpisode = true
+      s.disableEpisodes += 1
+      s.episodeStarts.removeAll { now - $0 > Self.stormWindow }
+      s.episodeStarts.append(now)
+      return true
+    }
+    guard let newEpisode else { return }
+    if Self.disableVerdict(isTrusted: isTrusted, canCreateTap: canCreateTap) == .accessRevoked {
+      // No re-enable: a re-enabled tap keeps key input frozen. The owner retries at its normal
+      // cadence.
+      stop(as: .accessRevoked, telling: .accessRevoked, ops: ops)
+      return
+    }
+    if newEpisode, state.withLock({ $0.episodeStarts.count >= Self.stormEpisodes }) {
+      // The owner replaces this installation after its cooldown.
+      stop(as: .disableStorm, telling: .stormStopped, ops: ops)
       return
     }
     // Same rule as startup: enable only inside the lock, with the latch checked. A failed
     // re-enable leaves the episode open and the watchdog tries again.
     let report = state.withLockUnchecked { s -> Bool in
       guard !s.stopRequested else { return false }
-      CGEvent.tapEnable(tap: tap, enable: true)
-      guard CGEvent.tapIsEnabled(tap: tap) else { return false }
+      ops.enable()
+      guard ops.isEnabled() else { return false }
       s.inDisabledEpisode = false
       s.reenables += 1
       return s.delivering
@@ -324,6 +409,21 @@ final class LiveKeyboardListener: @unchecked Sendable {
           kind: .tapReenabled, keyCode: 0, rawFlags: 0,
           timestamp: ProcessInfo.processInfo.systemUptime))
     }
+  }
+
+  /// Stop for good, told once before cleanup; cleanup disables and invalidates the tap.
+  private func stop(as reason: TerminalReason, telling kind: KeyEventValue.Kind, ops: TapOps) {
+    let first = state.withLock { s -> Bool in
+      guard !s.stopRequested else { return false }
+      s.terminalReason = reason
+      s.stopRequested = true
+      return true
+    }
+    guard first else { return }
+    _ = sink(
+      KeyEventValue(
+        kind: kind, keyCode: 0, rawFlags: 0, timestamp: ProcessInfo.processInfo.systemUptime))
+    ops.stopRunLoop()
   }
 
   /// Worker thread, never inside the tap callback. Reports a change only.
@@ -366,6 +466,7 @@ final class LiveKeyboardListener: @unchecked Sendable {
       case .removed: .removed
       case .startFailed: .startFailed
       case .disableStorm: .disableStorm
+      case .accessRevoked: .accessRevoked
       case nil: nil
       }
     #if DEBUG
@@ -482,7 +583,7 @@ private func keyboardTapCallback(
   case .keyUp:
     if listener.deliver(event, kind: .keyUp) == .consume { return nil }
   case .tapDisabledByTimeout, .tapDisabledByUserInput:
-    listener.recoverFromDisable()
+    listener.noticeDisable()
   default:
     break
   }

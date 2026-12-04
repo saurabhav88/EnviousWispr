@@ -110,6 +110,16 @@ public final class PermissionsService {
   /// observes both permissions, so a single accessibility-only name would be misleading.
   public var onPermissionChange: (() -> Void)?
 
+  /// #4532 W1'': Accessibility reads granted, but the shortcut listener cannot make a tap (two
+  /// trusted tap-creation failures in a row, from `HotkeyService`). In memory only.
+  public private(set) var accessibilityStuck = false
+
+  public func setAccessibilityStuck(_ stuck: Bool) {
+    guard stuck != accessibilityStuck else { return }
+    accessibilityStuck = stuck
+    onPermissionChange?()
+  }
+
   private var permissionMonitorTask: Task<Void, Never>?
 
   /// Whether the user has explicitly dismissed the accessibility warning banner.

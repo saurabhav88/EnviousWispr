@@ -73,6 +73,8 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
   private(set) var keyboardListenerSink: (@Sendable (KeyEventValue) -> Void)?
   /// Make the next listener installs fail at tap creation.
   var failKeyboardListenerInstall = false
+  /// The reason those failures carry.
+  var keyboardListenerFailure: KeyboardListenerStartFailure = .tapCreationFailed
   /// What the Accessibility trust read answers (#3848). Trusted by default, so a failed install
   /// takes the registration-failure route unless a test says the grant is missing.
   var accessibilityTrusted = true
@@ -90,7 +92,7 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
     keyboardListenerInstalls += 1
-    guard !failKeyboardListenerInstall else { return .failure(.tapCreationFailed) }
+    guard !failKeyboardListenerInstall else { return .failure(keyboardListenerFailure) }
     let token = DesktopEffectToken()
     keyboardListenerToken = token
     // Most tests deliver events and ignore the answer; the answer stays reachable for the ones

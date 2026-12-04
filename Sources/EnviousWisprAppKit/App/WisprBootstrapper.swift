@@ -1067,6 +1067,10 @@ package final class WisprBootstrapper {
     permissions.onAccessibilityGranted = { [weak hotkeyService] in
       hotkeyService?.accessibilityDidReturn()
     }
+    // #4532 W1'': the listener's stuck streak feeds the one Accessibility warning state.
+    hotkeyService.onAccessibilityStuckChanged = { [weak permissions] stuck in
+      permissions?.setAccessibilityStuck(stuck)
+    }
 
     // 2c: the Remove drain's engine-unload seam — assignable only now that the
     // driver (and its adapter) exist; the wiring that built the coordinator ran

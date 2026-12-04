@@ -150,7 +150,7 @@ package struct KeyStateTracker: Equatable, Sendable {
       ordinaryDown.remove(event.keyCode)
       ordinaryReadUpAt[event.keyCode] = nil
       return false
-    case .flagsChanged, .tapReenabled, .secureInputChanged, .stormStopped:
+    case .flagsChanged, .tapReenabled, .secureInputChanged, .stormStopped, .accessRevoked:
       return false
     }
   }

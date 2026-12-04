@@ -53,11 +53,27 @@ struct KeyboardListenerRecoveryTests {
 
     /// The listener's own storm notice, from its thread, then the main turn it hops to.
     func storm(through sink: (@Sendable (KeyEventValue) -> Void)?) async {
+      await send(.stormStopped, through: sink)
+    }
+
+    /// A lifecycle notice of `kind` from the listener's thread, then the main turn it hops to.
+    func send(_ kind: KeyEventValue.Kind, through sink: (@Sendable (KeyEventValue) -> Void)?) async {
       let sink = sink
       await Task.detached {
-        sink?(KeyEventValue(kind: .stormStopped, keyCode: 0, rawFlags: 0, timestamp: nil))
+        sink?(KeyEventValue(kind: kind, keyCode: 0, rawFlags: 0, timestamp: nil))
       }.value
       await Self.mainTurn()
+    }
+
+    /// Fire the next failed-install retry, with the trust read and failure reason it sees.
+    func failedRetry(
+      _ count: Int, trusted: Bool = true, failure: KeyboardListenerStartFailure = .tapCreationFailed
+    ) async {
+      effects.accessibilityTrusted = trusted
+      effects.keyboardListenerFailure = failure
+      clock.now += TimingConstants.accessibilityPollIntervalSec
+      timers.fireDue()
+      await retries.wait(until: count)
     }
 
     /// Wait for main to run everything queued on it before this call (FIFO).
@@ -779,5 +795,59 @@ struct KeyboardListenerRecoveryTests {
     #expect(pastes == 0, "the old key's release pasted before the chord was released")
     rig.service.handleCarbonHotkey(id: pasteLastID, isRelease: true)
     #expect(pastes == 1)
+  }
+
+  /// #4532 §17.6: when this fails, a tap whose Accessibility entry was removed is kept (input stays
+  /// frozen), waits out the storm cooldown, or never leads to the stuck warning.
+  @Test("a revoked tap is retired at once, retried at the normal cadence, and counts toward stuck")
+  func revokedTapIsRetiredAndRetried() async throws {
+    let rig = Rig()
+    var stuck: [Bool] = []
+    rig.service.onAccessibilityStuckChanged = { stuck.append($0) }
+    rig.service.start()
+    defer { rig.service.stop() }
+    let first = try #require(rig.effects.keyboardListenerToken)
+    let oldSink = rig.effects.keyboardListenerSink
+    rig.effects.keyboardListenerHealthAnswer = KeyboardListenerHealth(
+      terminal: .accessRevoked, disableEpisodes: 1, reenables: 0, cost: nil)
+    await rig.send(.accessRevoked, through: oldSink)
+    #expect(rig.effects.removed.contains(first))
+    #expect(rig.effects.keyboardListenerToken == nil)
+    #expect(rig.health.map(\.terminal) == ["access_revoked"])
+    #expect(rig.health.map(\.reason) == ["access_revoked"])
+    #expect(rig.timers.requestedDelays.last == TimingConstants.accessibilityPollIntervalSec)
+    #expect(stuck.isEmpty)
+    rig.effects.failKeyboardListenerInstall = true
+    await rig.failedRetry(1)  // the retry cannot make a tap either: stuck
+    #expect(stuck == [true])
+    #expect(rig.service.accessibilityStuck)
+    await rig.send(.accessRevoked, through: oldSink)  // late, from the retired installation
+    #expect(rig.effects.keyboardListenerInstalls == 2)
+    #expect(rig.health.count == 1)
+    rig.effects.failKeyboardListenerInstall = false
+    rig.clock.now += TimingConstants.accessibilityPollIntervalSec
+    rig.timers.fireDue()
+    await rig.retries.wait(until: 2)
+    #expect(stuck == [true, false])
+  }
+
+  @Test("stuck needs two trusted tap failures in a row, across retries; anything else ends it")
+  func stuckStreakBoundaries() async {
+    let rig = Rig()
+    var stuck: [Bool] = []
+    rig.service.onAccessibilityStuckChanged = { stuck.append($0) }
+    rig.effects.failKeyboardListenerInstall = true
+    rig.service.start()  // 1
+    await rig.failedRetry(1)  // 2: stuck
+    await rig.failedRetry(2, trusted: false)  // a missing grant is not "stuck"
+    await rig.failedRetry(3)  // 1
+    await rig.failedRetry(4, failure: .enableConfirmationFailed)  // another cause: 0
+    await rig.failedRetry(5)  // 1
+    await rig.failedRetry(6)  // 2: stuck
+    rig.service.suspend()
+    rig.service.resume()  // 1
+    await rig.failedRetry(7)  // 2: stuck
+    rig.service.stop()
+    #expect(stuck == [true, false, true, false, true, false])
   }
 }

@@ -161,8 +161,9 @@ public struct HotkeyTelemetrySink: Sendable {
 /// One `hotkey.listener_health` row (#3544 P3, P6).
 ///
 /// Sent only when something happened, so a quiet launch sends none: when an installation
-/// ends after the OS disabled its tap at least once (`terminal` `removed` / `disable_storm`,
-/// `reason` `stop` / `suspend` / `storm` / `reinstall`, with that installation's
+/// ends after the OS disabled its tap at least once (`terminal` `removed` / `disable_storm` /
+/// `access_revoked` (#4532), `reason` `stop` / `suspend` / `storm` / `reinstall` /
+/// `access_revoked`, with that installation's
 /// `disableEpisodes` and confirmed `reenables`); when an install succeeds after failed
 /// attempts (`terminal` `none`, `reason` `installed_after_failures`, episode counts 0); and when
 /// shortcuts stop or suspend while installs are still failing (`terminal` `start_failed`,
