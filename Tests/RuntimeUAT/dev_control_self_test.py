@@ -1033,6 +1033,67 @@ def output_cases(r, tree):
             out.getvalue())
 
 
+def meeting_import_cases(r, tree):
+    exe = tree.dev(tree.wt)
+    meeting_id = str(uuid.uuid4()).upper()
+    base = ["meeting", "import", "--audio", "/fixture.wav", "--transcript", "/turns.json",
+            "--title", "Fixture", "--request-id", meeting_id]
+    importing = {"meetingID": meeting_id, "state": "importing"}
+    ready = {"meetingID": meeting_id, "state": "ready"}
+
+    def scripted(statuses):
+        door = FakeDoor(111, exe)
+        answers = iter(statuses)
+
+        def respond(request):
+            if request["cmd"] == "meeting.import":
+                return [door.frame(door.envelope(request, result=importing))]
+            if request["cmd"] == "meeting.importStatus":
+                return [door.frame(door.envelope(request, result=next(answers, importing)))]
+            return door.reply_ok(request)
+
+        door.respond = respond
+        boundaries = ClockBoundaries(
+            {111: exe}, door=door, lock=FakeLock(session=AGENT), toplevel=tree.wt)
+        return door, boundaries
+
+    door, boundaries = scripted([importing, ready])
+    status, reply, _, _ = _run(base, boundaries)
+    requests = [(request["cmd"], request.get("args")) for request in door.received
+                if request["cmd"] != "ping"]
+    r.check("import", "fixture waits for its own ready meeting", status == 0
+            and reply["result"] == ready and requests == [
+                ("meeting.import", {"meetingID": meeting_id, "audio": "/fixture.wav", "transcript": "/turns.json",
+                                    "title": "Fixture"}),
+                ("meeting.importStatus", {"meetingID": meeting_id}),
+                ("meeting.importStatus", {"meetingID": meeting_id}),
+            ])
+
+    _, boundaries = scripted([{"meetingID": str(uuid.uuid4()), "state": "ready"}])
+    status, reply, _, _ = _run(base, boundaries)
+    r.check("import", "a different ready meeting cannot fulfill the import", status != 0
+            and _code(reply) == "doorError")
+
+    _, boundaries = scripted([importing])
+    status, reply, _, _ = _run(base + ["--timeout", "0.5"], boundaries)
+    r.check("import", "fixture timeout retains the ID for status lookup", status != 0
+            and _code(reply) == "waitTimeout" and reply["error"]["meetingID"] == meeting_id)
+
+    door, boundaries = scripted([])
+    respond = door.respond
+    door.respond = lambda request: "close" if request["cmd"] == "meeting.import" else respond(request)
+    status, reply, _, _ = _run(base, boundaries)
+    r.check("import", "the first reply can be lost without losing the request ID",
+            status != 0 and _code(reply) == "outcomeUnknown" and reply["error"]["meetingID"] == meeting_id)
+
+    for audio, timeout in (("relative.wav", "10"), ("/fixture.wav", "nan")):
+        _, boundaries = scripted([])
+        status, reply, _, _ = _run(
+            ["meeting", "import", "--audio", audio, "--timeout", timeout], boundaries)
+        r.check("import", f"invalid fixture arguments refuse before contacting the app ({audio}, {timeout})",
+                status != 0 and _code(reply) == "usage" and not boundaries.touched)
+
+
 def dictation_cases(r, tree):
     """Dictation commands and `dictation wait` against a scripted door and a fake clock."""
     exe = tree.dev(tree.wt)
@@ -1495,6 +1556,7 @@ def run_self_test():
         identity_cases(r, tree)
         framing_cases(r, tree)
         import_cases(r, tree)
+        meeting_import_cases(r, tree)
         dictation_cases(r, tree)
         key_cases(r, tree)
         client_cases(r, tree)

@@ -549,6 +549,9 @@ final class MeetingCoordinator {
 
   private let deps: Dependencies
   private let writer: MeetingFileWriter
+  #if DEBUG
+    @ObservationIgnored private var importingFixture = false
+  #endif
   /// Each meeting's notes and summary (#3972 R46): drafts, debounce and their file writes.
   let documents: MeetingDocumentsOwner
   /// Writes each ready meeting's summary (#3972 R39). Set by `MeetingWiring`; nil writes none.
@@ -1021,7 +1024,12 @@ final class MeetingCoordinator {
     fileWorkInFlight += 1
     let listings: [MeetingStore.Listing]
     do {
-      listings = try await writer.run { try $0.loadAll() }
+      listings = try await writer.run {
+        #if DEBUG
+          try? $0.removeAbandonedFixtureStaging()
+        #endif
+        return try $0.loadAll()
+      }
     } catch {
       fileWorkInFlight -= 1
       // Never an empty success: the failure is visible.
@@ -1273,6 +1281,9 @@ final class MeetingCoordinator {
     -> StartOutcome
   {
     guard phase == .idle, !quitting else { return .notIdle }
+    #if DEBUG
+      guard !importingFixture else { return .notIdle }
+    #endif
     let captureCall = captureCallSound ?? deps.captureCallSound()
     // #4105: the transcript language this Start asked for, read before any wait so a change
     // during the waits belongs to the next meeting.
@@ -1845,6 +1856,9 @@ final class MeetingCoordinator {
 
   private func startQueueIfNeeded() {
     guard queueTask == nil, !quitting else { return }
+    #if DEBUG
+      guard !importingFixture else { return }
+    #endif
     queueTask = Task { [weak self] in
       await self?.drainQueue()
       self?.queueTask = nil
@@ -2935,6 +2949,141 @@ final class MeetingCoordinator {
       speakerNameSources: composition.turns.isEmpty || sources.isEmpty ? nil : sources,
       meetingID: record.id, meetingTranscriptAttemptID: result.resolved.attemptID)
   }
+
+  #if DEBUG
+    /// A fixture uses the local after-recording job without entering the live
+    /// capture or automatic summary flows. Nothing is visible until its audio,
+    /// ready record and History receipt are complete.
+    func importFixture(
+      _ fixture: DevControlMeetingFixture, meetingID: UUID
+    ) async throws -> MeetingRecord {
+      guard phase == .idle, !quitting, !importingFixture, queueTask == nil,
+        launchTask == nil, processing == nil, job == nil, !committing
+      else { throw DevControlMeetingFixture.InputError.busy }
+      importingFixture = true
+      fileWorkInFlight += 1
+      workChanged()
+      defer {
+        job = nil
+        processingResolution = nil
+        if processing?.meetingID == meetingID { releaseProcessingClaim() }
+        fileWorkInFlight -= 1
+        importingFixture = false
+        workChanged()
+        startQueueIfNeeded()
+      }
+
+      let engine = deps.meetingTranscriptEngine()
+      let language = deps.meetingLanguage()
+      let lookups = fixture.transcriptURL == nil ? deps.liveVocabulary().lookups : nil
+      let lease = try await writer.run { try $0.fixtureStagingStore(for: meetingID) }
+      let staging = lease.store
+      do {
+        let folder = staging.folder(for: meetingID)
+        let audio = try await Task.detached(priority: .utility) {
+          try FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+          let segments = try await fixture.writeAudio(meetingID: meetingID, folder: folder)
+          let duration = segments.last?.endMs ?? 0
+          let composition = try fixture.composition(durationMs: duration)
+          return (segments: segments, duration: duration, composition: composition)
+        }.value
+        guard !quitting else { throw CancellationError() }
+        let endedAt = Date()
+        var record = MeetingRecord(
+          id: meetingID, title: fixture.title,
+          createdAt: endedAt.addingTimeInterval(-Double(audio.duration) / 1_000),
+          engine: engine, trackStatus: [.microphone: .captured, .callSound: .off])
+        record.transcriptLanguageMode = language
+        record.segments[.microphone] = audio.segments
+        record.endedAt = endedAt
+        let row: Transcript
+        let timing: TranscriptTimingSidecar?
+        if let composition = audio.composition {
+          let generation = UUID()
+          record.committedTranscriptAttemptID = generation
+          record.speakerOutcomes[.microphone] = composition.speakerCount == 1 ? .single : .labeled
+          row = Transcript(
+            id: record.transcriptID, text: composition.text,
+            duration: Double(audio.duration) / 1_000, backendType: record.engine.backendType,
+            createdAt: record.createdAt, speakerAnalysis: .labeled(count: composition.speakerCount),
+            speakerNames: composition.speakerNames, turns: composition.turns, meetingID: meetingID,
+            meetingTranscriptAttemptID: generation)
+          timing = nil
+        } else {
+          // Settings must see the same owned pass before it can remove a model.
+          processing = Processing(meetingID: meetingID, stage: nil)
+          workChanged()
+          let attempt = record.attemptFromStartValues(supports: deps.engineSupportsLanguage)
+          guard let resolution = await deps.resolveEngine(attempt) else {
+            throw DevControlMeetingFixture.InputError.engine
+          }
+          guard !quitting else { throw CancellationError() }
+          let track = await Task.detached(priority: .utility) {
+            MeetingTrackAudio(segments: audio.segments, in: folder)
+          }.value
+          guard !track.isEmpty, track.problems.isEmpty else {
+            throw DevControlMeetingFixture.InputError.audio
+          }
+          guard !quitting else { throw CancellationError() }
+          processingResolution = resolution
+          let pass = deps.makeJob(resolution)
+          job = pass
+          let result = try await pass.run(
+            tracks: [.microphone: track], microphoneCopy: .raw(nil),
+            language: resolution.effectiveLanguage, checkpoint: nil,
+            missingAudio: [:], callSpeakers: .absent,
+            onStage: { [weak self] stage in self?.processing?.stage = stage }, attempt: attempt)
+          guard !quitting else { throw CancellationError() }
+          record.commitAttempt(result.resolved)
+          record.speakerOutcomes = result.speakerOutcomes
+          record.echoTurnIDs = result.composition.echoTurnIDs
+          if result.failedPieces > 0 { record.failureCode = "pieces_failed" }
+          row = Self.transcript(for: record, result: result)
+          timing = result.composition.timingSidecar?.withAttemptID(result.resolved.attemptID)
+        }
+        record.state = .ready
+        let ready = record
+        guard let generation = ready.committedTranscriptGeneration,
+          row.meetingTranscriptGeneration == generation
+        else { throw DevControlMeetingFixture.InputError.storage }
+        let receipt = MeetingTranscriptReplacement(
+          meetingID: meetingID, previous: nil, previousRow: nil,
+          candidate: .init(
+            generation: generation, echoTurnIDs: ready.echoTurnIDs,
+            speakerOutcomes: ready.speakerOutcomes),
+          candidateRow: row, candidateTimingSidecar: timing)
+        try await writer.run { store in
+          try staging.save(ready)
+          try staging.saveTranscriptReplacement(receipt)
+          try store.publishFixtureFolder(meetingID: meetingID)
+        }
+        unpublishedReceipts[meetingID] = receipt
+        unresolvedReceipts.insert(meetingID)
+        persistence.adopt(ready)
+        publish()
+        guard let published = await publishCommitted(receipt, inMemoryCandidateTiming: timing) else {
+          throw DevControlMeetingFixture.InputError.storage
+        }
+        if let lookups, !hasUnresolvedTranscriptReceipt(meetingID), isStillOwned(meetingID) {
+          await deps.correctTranscript(
+            published, lookups,
+            { [weak self] in
+              guard let self else { return false }
+              return self.isStillOwned(meetingID)
+                && self.records[meetingID]?.committedTranscriptGeneration == generation
+            },
+            { _ in })
+        }
+        guard isStillOwned(meetingID) else { throw CancellationError() }
+        try? await writer.run { _ in try lease.remove() }
+        return ready
+      } catch {
+        try? await writer.run { _ in try lease.remove() }
+        throw error
+      }
+    }
+  #endif
 
   // MARK: - User actions on a meeting
 

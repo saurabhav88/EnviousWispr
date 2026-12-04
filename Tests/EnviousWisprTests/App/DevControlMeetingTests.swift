@@ -1,4 +1,5 @@
 #if DEBUG
+  import AVFoundation
   import EnviousWisprLocalPolish
   import Foundation
   import Testing
@@ -8,7 +9,9 @@
   @testable import EnviousWisprCore
   @testable import EnviousWisprLLM
   @testable import EnviousWisprLivePreview
+  @testable import EnviousWisprPostProcessing
   @testable import EnviousWisprServices
+  @testable import EnviousWisprStorage
 
   /// #3972 C6a: when these fail, an agent's meeting command reports a meeting that never
   /// started, stops or deletes the wrong meeting, or reads back text it was not asked for. No
@@ -86,6 +89,8 @@
       let unwired = DevControlMeetings.unwired()
       let id = UUID().uuidString
       #expect(Self.code(await unwired.start(["entryPoint": "menu"])) == "notWired")
+      #expect(Self.code(unwired.startImport(["audio": "/fixture.wav", "meetingID": id])) == "notWired")
+      #expect(Self.code(unwired.importStatus(["meetingID": id])) == "notWired")
       #expect(Self.code(await unwired.stop(["meetingID": id])) == "notWired")
       #expect(Self.code(unwired.status([:])) == "notWired")
       #expect(Self.code(unwired.list([:])) == "notWired")
@@ -104,7 +109,7 @@
       let meetingCommands = DevControlDispatcher.Command.allCases.filter {
         $0.rawValue.hasPrefix("meeting.")
       }
-      #expect(meetingCommands.count == 15)
+      #expect(meetingCommands.count == 17)
     }
 
     @Test("malformed arguments are refused before any owner is called")
@@ -118,6 +123,11 @@
         ("meeting.start", ["entryPoint": "menu", "extra": true]),
         ("meeting.start", ["entryPoint": "menu", "liveEngine": "dictation"]),
         ("meeting.start", ["entryPoint": "menu", "liveEngine": 1]),
+        ("meeting.import", ["meetingID": id, "audio": "fixture.wav"]),
+        ("meeting.import", ["meetingID": id, "audio": "/fixture.wav", "transcript": 9]),
+        ("meeting.import", ["meetingID": id, "audio": "/fixture.wav", "extra": true]),
+        ("meeting.import", ["meetingID": "bad-id", "audio": "/fixture.wav"]),
+        ("meeting.importStatus", ["meetingID": "not-a-uuid"]),
         ("meeting.stop", ["meetingID": "not-a-uuid"]),
         ("meeting.stop", ["meetingID": id, "force": true]),
         ("meeting.status", ["x": 1]),
@@ -140,6 +150,139 @@
         #expect(Self.code(await rig.call(name, args)) == "badArgs", "\(name) \(args)")
       }
       #expect(rig.harness.recorders.isEmpty, "no refused Start reached the recorder")
+    }
+
+    @Test("fixture import writes a ready meeting and its matching History row", arguments: [false, true])
+    func importsFixture(providedTranscript: Bool) async throws {
+      let rig = try Rig()
+      let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+      defer { try? FileManager.default.removeItem(at: folder) }
+      let audio = folder.appendingPathComponent("sample.wav")
+      try Self.writeFixtureWAV(to: audio)
+      var arguments: [String: Any] = ["audio": audio.path, "title": "Fixture meeting"]
+      if providedTranscript {
+        let turns = folder.appendingPathComponent("turns.json")
+        try Data(
+          """
+          [{"speaker":"Ada","startMs":0,"endMs":120,"text":"Grüße 🤝"},
+           {"speaker":"Ben","startMs":90,"endMs":180,"text":"Hello"}]
+          """.utf8
+        ).write(to: turns)
+        arguments["transcript"] = turns.path
+      }
+      let fixture = try DevControlMeetingFixture(arguments)
+      let id = UUID()
+      rig.harness.wordLookups = WordCorrector.buildLookups(
+        words: [CustomWord(canonical: "Howdy", aliases: ["Hello"])])
+      rig.harness.jobBehavior = { _ in
+        rig.harness.jobs.last?.isOwnModelResident = true
+        #expect(rig.harness.coordinator.isFinalPassOwnModelResident(.parakeet))
+        return MeetingCoordinatorTests.result()
+      }
+      var correctionCount = 0
+      rig.harness.afterPlainSave = { _, _ in correctionCount += 1 }
+      let record = try await rig.harness.coordinator.importFixture(fixture, meetingID: id)
+      #expect(record.state == .ready)
+      #expect(record.recordedDurationMs == 200)
+      #expect(record.title == "Fixture meeting")
+      let endedAt = try #require(record.endedAt)
+      #expect(endedAt <= Date())
+      #expect(try rig.harness.store.load(id: id) == record)
+      let published = try #require(rig.harness.saved.last)
+      #expect(published.id == record.transcriptID)
+      #expect(record.committedTranscriptAttemptID != nil)
+      #expect(published.meetingTranscriptGeneration == record.committedTranscriptGeneration)
+      #expect(rig.harness.recorders.isEmpty)
+      #expect(rig.harness.jobs.count == (providedTranscript ? 0 : 1))
+      #expect(correctionCount == (providedTranscript ? 0 : 1))
+      if providedTranscript {
+        #expect(published.text == "Grüße 🤝\nHello")
+        #expect(published.turns?.map(\.startMs) == [0, 90])
+        #expect(published.turns?.map(\.endMs) == [120, 180])
+        #expect(published.turns?.first?.originalTextRange == (0..<"Grüße 🤝".utf16.count))
+        #expect(Set(published.speakerNames?.values.map { $0 } ?? []) == Set(["Ada", "Ben"]))
+      }
+    }
+
+    private static func writeFixtureWAV(to url: URL) throws {
+      let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+      let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 3_200))
+      buffer.frameLength = 3_200
+      try #require(buffer.floatChannelData).pointee.update(repeating: 0, count: 3_200)
+      let file = try AVAudioFile(forWriting: url, settings: format.settings)
+      try file.write(from: buffer)
+    }
+
+    @Test("a missing fixture WAV leaves no meeting or staging directory")
+    func missingFixtureAudio() async throws {
+      let rig = try Rig()
+      let id = UUID()
+      let missing = rig.harness.root.appendingPathComponent("missing.wav")
+      let fixture = try DevControlMeetingFixture(["audio": missing.path])
+      do {
+        _ = try await rig.harness.coordinator.importFixture(fixture, meetingID: id)
+        Issue.record("the missing WAV was imported")
+      } catch DevControlMeetingFixture.InputError.audio {
+        #expect(rig.harness.coordinator.record(id: id) == nil)
+        #expect(rig.harness.saved.isEmpty)
+        let stage = rig.harness.root.appendingPathComponent(".fixture-\(id.uuidString)")
+        #expect(!FileManager.default.fileExists(atPath: stage.path))
+      }
+    }
+
+    @Test("failed fixture publication protects the durable receipt against a new pass")
+    func fixturePublicationFailure() async throws {
+      let rig = try Rig()
+      let audio = rig.harness.root.appendingPathComponent("sample.wav")
+      try Self.writeFixtureWAV(to: audio)
+      let id = UUID()
+      let fixture = try DevControlMeetingFixture(["audio": audio.path])
+      rig.harness.saveError = CocoaError(.fileWriteNoPermission)
+      do {
+        _ = try await rig.harness.coordinator.importFixture(fixture, meetingID: id)
+        Issue.record("a failed History save was reported as ready")
+      } catch DevControlMeetingFixture.InputError.storage {
+        #expect(!rig.harness.coordinator.canTranscribeAgain(id))
+        if case .receipt(let receipt) = rig.harness.store.loadTranscriptReplacement(meeting: id) {
+          #expect(receipt.meetingID == id)
+        } else {
+          Issue.record("the fixture's recoverable History receipt is missing")
+        }
+      }
+    }
+
+    @Test("fixture cleanup removes an abandoned stage and keeps a leased stage")
+    func fixtureStagingRecovery() throws {
+      let rig = try Rig()
+      var abandoned = try Optional(rig.harness.store.fixtureStagingStore(for: UUID()))
+      let abandonedRoot = try #require(abandoned?.store.root)
+      abandoned = nil
+      let active = try rig.harness.store.fixtureStagingStore(for: UUID())
+      try rig.harness.store.removeAbandonedFixtureStaging()
+      #expect(!FileManager.default.fileExists(atPath: abandonedRoot.path))
+      #expect(FileManager.default.fileExists(atPath: active.store.root.path))
+      try active.remove()
+    }
+
+    @Test("a fixture retry retains its ID and surfaces failed speech pieces")
+    func fixtureRetryWithGaps() async throws {
+      let rig = try Rig()
+      let audio = rig.harness.root.appendingPathComponent("sample.wav")
+      try Self.writeFixtureWAV(to: audio)
+      let id = UUID()
+      let arguments = ["meetingID": id.uuidString, "audio": audio.path]
+      rig.harness.jobBehavior = { _ in MeetingCoordinatorTests.result(failedPieces: 1) }
+      #expect(Self.ok(rig.meetings.startImport(arguments))?["meetingID"] as? String == id.uuidString)
+      #expect(Self.ok(rig.meetings.startImport(arguments))?["meetingID"] as? String == id.uuidString)
+      #expect(Self.code(rig.meetings.startImport(
+        ["meetingID": id.uuidString, "audio": audio.path, "title": "Different request"])) == "badArgs")
+      await MeetingCoordinatorTests.eventually("fixture with gaps reached its stored outcome") {
+        rig.harness.coordinator.record(id: id)?.failureCode == "pieces_failed"
+          && !rig.harness.coordinator.isWorkInFlight
+      }
+      #expect(rig.harness.jobs.count == 1)
+      #expect(rig.harness.coordinator.record(id: id)?.failureCode == "pieces_failed")
     }
 
     @Test("start, status, stop: the reply names the meeting the owner actually started")
