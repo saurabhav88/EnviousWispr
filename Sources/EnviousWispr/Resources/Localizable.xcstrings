@@ -20369,6 +20369,29 @@
         }
       }
     },
+    "Dictate" : {
+      "comment" : "Main window toolbar button that starts a dictation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dicter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictar"
+          }
+        }
+      }
+    },
     "Dictation" : {
       "comment" : "History detail title for a row made by dictating. Also starts the default file name when saving it and the app is unknown.",
       "localizations" : {
@@ -54181,6 +54204,29 @@
         }
       }
     },
+    "Start dictation" : {
+      "comment" : "Help for the main window toolbar dictation button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktat starten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer la dictée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar el dictado"
+          }
+        }
+      }
+    },
     "Start dictation again" : {
       "comment" : "Setup Getting ready title: warm-up failed.",
       "localizations" : {
@@ -54737,6 +54783,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detener grabación"
+          }
+        }
+      }
+    },
+    "Stop dictation" : {
+      "comment" : "Help for the main window toolbar while dictating.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktat beenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la dictée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener el dictado"
           }
         }
       }

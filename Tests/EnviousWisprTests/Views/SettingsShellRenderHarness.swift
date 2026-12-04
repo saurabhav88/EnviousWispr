@@ -205,7 +205,7 @@ struct SettingsShellRenderHarness {
               appName: "EnviousWispr",
               giftCaption: german ? LocalizedStringResource("Neuigkeiten & Updates") : "What's New & Updates",
               statusTextOverride: german ? "Modell wird geladen..." : nil,
-              recordTitleOverride: german ? "Aufnehmen" : nil)
+              recordTitleOverride: german ? "Diktieren" : nil)
           }
         }
         .environment(settings).environment(holder).environment(recording).environment(runtime)

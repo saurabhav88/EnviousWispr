@@ -112,8 +112,10 @@ struct RecordButton: View {
         Group {
           if let titleOverride {
             Text(verbatim: titleOverride)
+          } else if recording {
+            Text("Stop")
           } else {
-            Text(recording ? "Stop" : "Record")
+            Text("Dictate", comment: "Main window toolbar button that starts a dictation.")
           }
         }
         .font(.system(size: 13, weight: .semibold))
@@ -153,6 +155,10 @@ struct RecordButton: View {
     }
     .buttonStyle(.plain)
     .disabled(state.isActive && !recording)
-    .help(recording ? "Stop recording" : "Start recording")
+    .help(
+      recording
+        ? Text("Stop dictation", comment: "Help for the main window toolbar while dictating.")
+        : Text("Start dictation", comment: "Help for the main window toolbar dictation button.")
+    )
   }
 }
