@@ -34,6 +34,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import app_log  # noqa: E402
 import uat_catalog as cat  # noqa: E402
 import preflight as pf  # noqa: E402
 import log_verdict as lv  # noqa: E402
@@ -627,10 +628,8 @@ def _parse_verdict_mark(raw):
 
 
 def cmd_verdict(args):
-    import wispr_eyes as w
-
     if args.mark:
-        start, seen = w._take_start()
+        start, seen = app_log.take_start(app_log.APP_LOG_PATH)
         snapshot = {"start": start.isoformat(),
                     "entries": [[dev, inode, index] for (dev, inode), index in seen]}
         fd, tmp = tempfile.mkstemp(prefix=".ew-uat-mark-", dir=os.path.dirname(MARK))
@@ -654,7 +653,7 @@ def cmd_verdict(args):
             raise SystemExit("no usable mark; run `uat.py verdict --mark` BEFORE the dictations, or pass --since <ISO-8601>")
     if start.tzinfo is None:
         start = start.astimezone()
-    recs = lv.collect_dictations(w.log_entries_since(start, seen))
+    recs = lv.collect_dictations(app_log.log_entries_since(app_log.APP_LOG_PATH, start, seen))
     if not recs:
         print(f"FAIL-CLOSED: no completed dictation since {start.isoformat()}. Either none ran, or the running app is "
               "not a debug build with Debug Mode on, or another process overwrote the log. An empty report is NOT a pass.")
