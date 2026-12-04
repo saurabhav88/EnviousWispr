@@ -77,6 +77,9 @@
       /// Explicitly supplied only by independent call-state stories; defaults invent no continuity.
       let snapshotAnswer = OSAllocatedUnfairLock<CallEvidenceReader.Snapshot?>(initialState: nil)
       var blocked = false
+      /// #4893: runs inside a switch Yes's disk-space read.
+      var capacityRead: (@MainActor () async -> Void)?
+      var capacityReads = 0
       var dictation = false
       var polls = 0
       var polledHolders: [CallMicrophoneWatcher.Holder] = []
@@ -147,6 +150,10 @@
               return self.nextOutcome ?? .notIdle
             },
             detectedStartIsBlocked: { [weak self] in self?.blocked ?? true },
+            refreshStartCapacity: { [weak self] in
+              self?.capacityReads += 1
+              await self?.capacityRead?()
+            },
             dictationActive: { [weak self] in self?.dictation ?? false },
             showMeetingPage: { [weak self] in self?.pageShown += 1 },
             showMeetingModels: { [weak self] in self?.modelsPageShown += 1 },
@@ -2267,18 +2274,25 @@
       #expect(rig.panel.content.testName != "countdown:10")
     }
 
-    @Test("a switch Yes that a new Start could not finish keeps the meeting recording")
+    @Test("a switch Yes whose held disk read answers low keeps the meeting recording (#4893)")
     func blockedSwitchKeepsRecording() async throws {
       let rig = try Rig()
+      let disk = heldReadGate()
+      defer { disk.continuation.yield(()); disk.continuation.finish() }
       rig.phase = .recording(meetingID: UUID(), startedAt: rig.clock)
       rig.zoomReady()
       #expect(rig.panel.content.testName == "switchMeeting:Zoom")
-      rig.blocked = true
+      rig.capacityRead = { [unowned rig] in
+        for await _ in disk.stream { break }
+        rig.blocked = true
+      }
       #expect(rig.press("yes"))
-      await settleStarts()
+      #expect(await settleUntilObserved { rig.capacityReads == 1 })
+      #expect(rig.stops == 0)
+      disk.continuation.yield(())
+      #expect(await settleUntilObserved { rig.panel.content == .needsAttention })
       #expect(rig.stops == 0)
       #expect(rig.starts.isEmpty)
-      #expect(rig.panel.content == .needsAttention)
     }
 
     @Test("Yes after the app was switched off starts nothing")

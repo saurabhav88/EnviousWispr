@@ -1554,6 +1554,9 @@ final class MeetingCoordinator {
     return callSoundStatus == .captured
   }
 
+  /// #4893: refreshes the disk-space value `startWouldBeRefused` reads, off the main thread.
+  func refreshStartCapacity() async { _ = await deps.freeDiskBytes() }
+
   func startWouldBeRefused() -> Bool {
     if !deps.microphoneAuthorized() { return true }
     if let free = deps.cachedFreeDiskBytes(), free < Self.diskFloorBytes { return true }
