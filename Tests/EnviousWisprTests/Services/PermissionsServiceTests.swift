@@ -78,9 +78,9 @@ import Testing
       _ = pressed.requestAccessibilityAccess()  // the Grant press answers trusted
       #expect(edges == 11)
 
-      #expect(box.events.count == 2)
-      #expect(box.events.first?.stringProps["status"] == "granted")
-      #expect(box.events.first?.stringProps["context"] == "changed")
+      // #4532: the press reads live first (a `changed` flip), then reports its `request`.
+      #expect(box.events.map { $0.stringProps["context"] } == ["changed", "changed", "request"])
+      #expect(box.events.allSatisfy { $0.stringProps["status"] == "granted" })
     }
 
     @MainActor
@@ -332,8 +332,11 @@ import Testing
       svc.dismissAccessibilityWarning()  // the saved not-allowed dismissal from an earlier outage
       defer { svc.resetAccessibilityWarningDismissal() }
       #expect(svc.accessibilityWarningDismissed)
+      var menuRedraws = 0
+      svc.onPermissionChange = { menuRedraws += 1 }
       h.trusted = false  // switched off; no poll has read it yet
       _ = svc.requestAccessibilityAccess()  // Smart Grant reads the denial first
+      #expect(menuRedraws >= 1)  // the menu bar icon learns of it too
       #expect(!svc.accessibilityWarningDismissed)
       #expect(svc.accessibilityWarning == .notAllowed)
       #expect(await h.wait({ h.paneOpens }, reaches: 1))

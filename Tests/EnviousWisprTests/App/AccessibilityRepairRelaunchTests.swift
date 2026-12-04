@@ -17,7 +17,7 @@ import Testing
     /// Records each restart request with its commit (AppKit quits) and refusal actions.
     @MainActor
     final class Relauncher {
-      var commits: [() -> Void] = [], refusals: [() -> Void] = [], stillWanted: [() -> Bool] = []
+      var commits: [() -> Void] = [], refusals: [(Bool) -> Void] = [], stillWanted: [() -> Bool] = []
       init(_ svc: PermissionsService) {
         svc.requestRepairRelaunch = { [unowned self] commit, refused, wanted in
           commits.append(commit)
@@ -49,7 +49,7 @@ import Testing
       _ = svc.requestAccessibilityAccess()  // a repeat click shares the first request
       #expect(relauncher.commits.count == 1)
       #expect(h.resets.isEmpty && h.prompts == 0 && h.paneOpens == 0)
-      relauncher.refusals[0]()  // busy, helper failed or quit refused
+      relauncher.refusals[0](false)  // helper failed or quit refused
       _ = svc.requestAccessibilityAccess()
       #expect(relauncher.commits.count == 2)
       #expect(h.flags.object(forKey: key) == nil)  // nothing written before AppKit commits
@@ -79,7 +79,8 @@ import Testing
       #expect(!relauncher.stillWanted[0]())
       svc.refreshAccessibilityStatus()  // once the denial is read, every surface says not allowed
       #expect(svc.accessibilityProblem == .notAllowed)
-      relauncher.refusals[0]()
+      relauncher.refusals[0](true)  // no longer wanted: cancelled
+      #expect(h.reports.last?.status == "relaunch_cancelled")
       _ = svc.requestAccessibilityAccess()  // read live at the click: Smart Grant, not a restart
       #expect(await h.wait({ h.paneOpens }, reaches: 1))  // the Smart Grant repair ran
       #expect(relauncher.commits.count == 1)

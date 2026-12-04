@@ -148,6 +148,7 @@ struct AppLanguagePreferenceTests {
     @MainActor final class Box {
       var busyChecks = 0, waits = 0, relaunches = 0, notRelaunched = 0, ends = 0
       var wanted = true
+      var reason: AppRelauncher.NotRelaunched?
       private var waiters = CountWaiters("relaunch-when-idle")
       /// The request ended: a restart was asked for, or "not relaunched" was reported.
       func end() {
@@ -175,7 +176,8 @@ struct AppLanguagePreferenceTests {
         return idle.busyChecks <= 2
       },
       stillWanted: { idle.wanted }, onTerminationCommit: {},
-      onNotRelaunched: {
+      onNotRelaunched: { reason in
+        idle.reason = reason
         idle.notRelaunched += 1
         idle.end()
       },
@@ -200,7 +202,8 @@ struct AppLanguagePreferenceTests {
     let recovered = Box()
     AppRelauncher.relaunchWhenIdle(
       isBusy: { true }, stillWanted: { recovered.wanted }, onTerminationCommit: {},
-      onNotRelaunched: {
+      onNotRelaunched: { reason in
+        recovered.reason = reason
         recovered.notRelaunched += 1
         recovered.end()
       },
@@ -213,12 +216,14 @@ struct AppLanguagePreferenceTests {
       relaunch: { _, _, _ in recovered.relaunches += 1 })
     #expect(await recovered.ended())
     #expect(recovered.waits == 3 && recovered.relaunches == 0 && recovered.notRelaunched == 1)
+    #expect(recovered.reason == .notWanted)
 
     // Another failure (helper or quit refused) ends the request once, without waiting again.
     let failed = Box()
     AppRelauncher.relaunchWhenIdle(
       isBusy: { false }, stillWanted: { true }, onTerminationCommit: {},
-      onNotRelaunched: {
+      onNotRelaunched: { reason in
+        failed.reason = reason
         failed.notRelaunched += 1
         failed.end()
       },
@@ -233,6 +238,7 @@ struct AppLanguagePreferenceTests {
       })
     #expect(await failed.ended())
     #expect(failed.waits == 0 && failed.relaunches == 1 && failed.notRelaunched == 1)
+    #expect(failed.reason == .helperFailed)
   }
 
   /// #4532 W2'': when this fails, a repair restart is lost, acted on after a refused quit (the

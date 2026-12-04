@@ -844,11 +844,11 @@ struct KeyboardListenerRecoveryTests {
     await rig.failedRetry(4, failure: .enableConfirmationFailed)  // another cause: 0
     await rig.failedRetry(5)  // 1
     await rig.failedRetry(6)  // 2: stuck
-    rig.service.suspend()
-    rig.service.resume()  // 1
-    await rig.failedRetry(7)  // 2: stuck
+    rig.service.suspend()  // the shortcut box: the streak survives, still stuck
+    rig.service.resume()  // 3: still stuck
+    await rig.failedRetry(7)  // 4
     rig.service.stop()
-    #expect(stuck == [true, false, true, false, true, false])
+    #expect(stuck == [true, false, true, false])
   }
 
   /// #4532: a key-combo record shortcut is a Carbon chord that starts dictation without the tap,

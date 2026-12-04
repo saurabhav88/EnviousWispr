@@ -695,7 +695,7 @@ public final class HotkeyService {
     unregisterAppShortcuts()
     unregisterToggleHotkey()
     removeKeyboardListener(reason: "suspend")
-    noteTapResult(trustedTapFailure: false)
+    // #4532: the stuck streak survives the shortcut box; the install on resume decides it.
     isSuspended = true
   }
 
@@ -1649,8 +1649,8 @@ public final class HotkeyService {
     armOrphanedHoldCheck()
   }
 
-  /// #4532 W1'': one listener result for the stuck streak. A success, any other failure, a stop
-  /// or a suspend ends the streak.
+  /// #4532 W1'': one listener result for the stuck streak. A success, any other failure or a stop
+  /// ends the streak.
   private func noteTapResult(trustedTapFailure: Bool) {
     trustedTapFailureStreak = trustedTapFailure ? trustedTapFailureStreak + 1 : 0
     publishAccessibilityStuck()

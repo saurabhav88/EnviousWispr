@@ -140,6 +140,8 @@ enum AppRelauncher {
     case helperFailed
     /// AppKit returned control to the running app.
     case quitRefused
+    /// #4532: a waiting repair restart was no longer wanted (the shortcut recovered).
+    case notWanted
   }
 
   /// The two OS effects of a relaunch. Live: the helper shell and `NSApp.terminate`.
@@ -207,7 +209,7 @@ enum AppRelauncher {
     isBusy: @escaping @MainActor () -> Bool,
     stillWanted: @escaping @MainActor () -> Bool,
     onTerminationCommit: @escaping @MainActor () -> Void,
-    onNotRelaunched: @escaping @MainActor () -> Void,
+    onNotRelaunched: @escaping @MainActor (NotRelaunched) -> Void,
     sharedBusy: @escaping @MainActor () -> Bool = {
       relaunchPending || ClipboardCleanup.hasPending || backgroundWorkInFlight()
     },
@@ -234,12 +236,12 @@ enum AppRelauncher {
               onNotRelaunched: onNotRelaunched, sharedBusy: sharedBusy, wait: wait,
               relaunch: relaunch)
           } else {
-            onNotRelaunched()
+            onNotRelaunched(reason == .busy ? .notWanted : reason)
           }
         }
         return
       }
-      onNotRelaunched()
+      onNotRelaunched(.notWanted)
     }
   }
 

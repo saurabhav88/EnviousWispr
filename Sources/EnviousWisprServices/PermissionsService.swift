@@ -126,7 +126,10 @@ public final class PermissionsService {
       stuckHealID = healID
       selfHeal.report("stuck", healID)
       resolveRelaunchOutcome(fixed: false)
-    } else if !stuck {
+    }
+    if stuck {
+      restartMonitoringIfNeeded()  // keeps the cached read live while stuck
+    } else {
       stuckHealID = nil  // the episode ended; a later one gets its own id
       // Stuck also clears when a retry finds Accessibility switched off; read it now (polling may
       // be stopped) so the not-allowed warning takes over and monitoring watches for the grant.
@@ -142,7 +145,7 @@ public final class PermissionsService {
     (
       @MainActor (
         _ commit: @escaping @MainActor () -> Void,
-        _ notRelaunched: @escaping @MainActor () -> Void,
+        _ notRelaunched: @escaping @MainActor (_ cancelled: Bool) -> Void,
         _ stillWanted: @escaping @MainActor () -> Bool
       ) -> Void
     )?
@@ -481,22 +484,22 @@ public final class PermissionsService {
       accessibilityGranted = readAccessibility()
       return accessibilityGranted
     }
-    // Read live at the click: if Accessibility was switched off since the stuck warning, the
-    // ordinary not-allowed repair runs instead of a restart.
-    if accessibilityStuck, let selfHeal, readAccessibility() {
+    // #4532: read live first, then act on the same projection the warnings show, so the click
+    // always does what the (now refreshed) wording says. A denial first seen here is a real
+    // revocation: the read re-arms the warning and reports the flip.
+    refreshAccessibilityStatus()
+    if let selfHeal, let problem = accessibilityProblem, problem != .notAllowed {
       repairStuck(selfHeal)
       return false
     }
-    if !selfHealInFlight, let selfHeal, !readAccessibility(),
+    if !selfHealInFlight, let selfHeal, !accessibilityGranted,
       accessibilityEverGranted || onboardingEverCompleted()
     {
-      // A denial first seen here is a real revocation: re-arm the warning and report the flip.
-      applyAccessibilityRead(false)
       runSelfHeal(selfHeal)
       return false
     }
     let trusted = accessibilityPrompter()
-    accessibilityGranted = trusted
+    applyAccessibilityRead(trusted)
     TelemetryService.shared.permissionStatus(
       permission: "accessibility", status: trusted ? "granted" : "denied", context: "request")
     return trusted
@@ -514,9 +517,10 @@ public final class PermissionsService {
     stuckHealID = healID
     requestRepairRelaunch(
       { [weak self] in self?.commitRepairRelaunch(healID) },
-      { [weak self] in
+      { [weak self] cancelled in
         self?.repairRelaunchPending = false
-        selfHeal.report("relaunch_refused", healID)
+        // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
+        selfHeal.report(cancelled ? "relaunch_cancelled" : "relaunch_refused", healID)
       },
       // Read right before the quit: the episode that asked must still be stuck, and Accessibility
       // must still read allowed (switched off, the ordinary repair applies instead).
@@ -628,6 +632,8 @@ public final class PermissionsService {
     if wasGranted && !nowGranted {
       resetAccessibilityWarningDismissal()
     }
+    // #4532: the single writer tells the menu bar on every flip, whichever path read it.
+    onPermissionChange?()
 
     // Telemetry Bible Phase 3 (#1172): record the grant/revoke flip wherever the
     // app already re-checks (background poll / onboarding / launch / pre-record).
@@ -681,7 +687,12 @@ public final class PermissionsService {
   /// notices the transition into denied, and nothing notices a later grant
   /// via Open Settings either.
   private var permissionMonitoringStillNeeded: Bool {
-    !accessibilityGranted || readMicrophone() != .authorized
+    permissionMonitoringStillNeeded(microphoneAuthorized: readMicrophone() == .authorized)
+  }
+
+  /// #4532: also while the shortcut is stuck, so a switch-off is read within one poll.
+  private func permissionMonitoringStillNeeded(microphoneAuthorized: Bool) -> Bool {
+    !accessibilityGranted || !microphoneAuthorized || accessibilityStuck
   }
 
   /// Start smart polling for Accessibility AND Microphone permission (#2549:
@@ -694,7 +705,7 @@ public final class PermissionsService {
     }
     guard permissionMonitoringStillNeeded else { return }
 
-    var lastAccessibilityGranted = accessibilityGranted
+    // Accessibility flips notify from `applyAccessibilityRead`; only the microphone is compared here.
     var lastMicrophoneStatus = readMicrophone()
     let pollInterval = permissionPollIntervalNanoseconds
 
@@ -731,15 +742,12 @@ public final class PermissionsService {
         self.microphoneStatus = microphoneStatusNow
         let microphoneAuthorizedNow = microphoneStatusNow == .authorized
 
-        if self.accessibilityGranted != lastAccessibilityGranted
-          || microphoneStatusNow != lastMicrophoneStatus
-        {
-          lastAccessibilityGranted = self.accessibilityGranted
+        if microphoneStatusNow != lastMicrophoneStatus {
           lastMicrophoneStatus = microphoneStatusNow
           self.onPermissionChange?()
         }
 
-        if self.accessibilityGranted && microphoneAuthorizedNow {
+        if !self.permissionMonitoringStillNeeded(microphoneAuthorized: microphoneAuthorizedNow) {
           self.promptRetryPending = false
           self.permissionMonitorTask = nil
           return

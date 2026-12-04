@@ -4185,7 +4185,7 @@ package final class WisprBootstrapper {
     permissions.requestRepairRelaunch = { [weak self] commit, notRelaunched, stillWanted in
       AppRelauncher.relaunchWhenIdle(
         isBusy: { [weak self] in self?.repairRelaunchBusy ?? true }, stillWanted: stillWanted,
-        onTerminationCommit: commit, onNotRelaunched: notRelaunched)
+        onTerminationCommit: commit, onNotRelaunched: { notRelaunched($0 == .notWanted) })
     }
     AppLanguagePreference.live.forgetUnshippedOverride()
     // #1029: install the notification tap delegate eagerly at launch (decoupled
