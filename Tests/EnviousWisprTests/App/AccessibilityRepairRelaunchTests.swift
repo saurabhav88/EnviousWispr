@@ -51,15 +51,8 @@ import Testing
       #expect(relauncher.commits.count == 1)
       #expect(h.resets.isEmpty && h.prompts == 0 && h.paneOpens == 0)
       relauncher.refusals[0](false)  // helper failed or quit refused
-      // The warning stops promising a restart; Fix Now opens the Accessibility pane instead.
-      #expect(svc.accessibilityProblem == .stuckOpensSettings)
-      _ = svc.requestAccessibilityAccess()
-      #expect(relauncher.commits.count == 1)
+      // Nothing restarted: the pane opens as the other way out, and the restart can be retried.
       #expect(h.paneOpens == 1)
-      // A working listener re-arms the restart; the next stuck episode restarts again.
-      svc.noteListenerInstalled()
-      svc.setAccessibilityStuck(false)
-      svc.setAccessibilityStuck(true)
       #expect(svc.accessibilityProblem == .stuckWillRestart)
       _ = svc.requestAccessibilityAccess()
       #expect(relauncher.commits.count == 2)
@@ -69,6 +62,7 @@ import Testing
       let marker = h.flags.dictionary(forKey: key)
       let restarts = h.reports.map(\.status).filter { $0.hasPrefix("relaunch") }
       #expect(restarts == ["relaunch_refused", "relaunch"])
+      #expect(Set(h.reports.map(\.healID)).count == 1)
       #expect(marker?["id"] as? String == h.reports.last?.healID)
       #expect(marker?["t"] as? Double == h.clock.timeIntervalSince1970)
       // The shortcut recovers while the restart waits: the request is no longer wanted.

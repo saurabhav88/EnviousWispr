@@ -203,6 +203,9 @@ final class QuickAddWiring {
   /// made; a second press is "I am not sure that fired", and answering it by throwing away their
   /// word to read whatever is frontmost NOW — which is our own panel — is the defect this guard was
   /// added to prevent in the first place.
+  /// #4532: Quick Add is reading a selection or its panel is up (it may hold an unsaved word).
+  var isOpen: Bool { isAcquiring || activeModel != nil || panelHost.isVisible }
+
   private func notAlreadyOpen() -> Bool {
     guard
       Self.mayBeginCapture(

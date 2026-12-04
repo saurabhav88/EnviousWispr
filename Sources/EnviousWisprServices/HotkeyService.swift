@@ -446,6 +446,9 @@ public final class HotkeyService {
   private var listenerInstalls = 0
   /// Failed attempts since the last successful install; a success after any reports once.
   private var listenerFailuresSinceInstall = 0
+  /// #4532: the running listener was retired because its Accessibility entry went away, and no
+  /// install has succeeded since. Not an install failure (health telemetry counts those).
+  private var listenerRevokedSinceInstall = false
   /// #4532 W1'': consecutive trusted tap-creation failures (failed installs and revoked taps),
   /// across retry generations. Not a telemetry counter. Two in a row is "stuck".
   private var trustedTapFailureStreak = 0
@@ -1504,6 +1507,7 @@ public final class HotkeyService {
       // The new installation's own watchdog covers a hold it never saw down.
       cancelOrphanedHoldCheck()
       ingress.start()
+      listenerRevokedSinceInstall = false
       if listenerFailuresSinceInstall > 0 {
         listenerFailuresSinceInstall = 0
         reportListenerHealth(
@@ -1528,12 +1532,14 @@ public final class HotkeyService {
   }
 
   /// #4532 D3: Accessibility just became granted (a real edge from `PermissionsService`). When the
-  /// last install failed and no listener is installed, install now instead of waiting up to the
+  /// last install failed or the listener was retired for a removed Accessibility entry, and no
+  /// listener is installed, install now instead of waiting up to the
   /// 5 s retry. The install cancels the pending retry and moves the generation on, so a retry
   /// already queued for the old attempt does nothing. A storm cooldown (no failed install) and a
   /// stopped or suspended service are left alone.
   public func accessibilityDidReturn() {
-    guard isEnabled, !isSuspended, keyboardListenerToken == nil, listenerFailuresSinceInstall > 0
+    guard isEnabled, !isSuspended, keyboardListenerToken == nil,
+      listenerFailuresSinceInstall > 0 || listenerRevokedSinceInstall
     else { return }
     installKeyboardListener()
   }
@@ -1647,8 +1653,8 @@ public final class HotkeyService {
   private func listenerAccessRevoked(installation: UInt64) {
     guard installation == listenerGeneration, keyboardListenerToken != nil else { return }
     removeKeyboardListener(reason: "access_revoked")
-    // A failed attempt like any other, so a returning grant retries at once (D3), not after 5 s.
-    listenerFailuresSinceInstall += 1
+    // A returning grant retries at once (D3), not after 5 s.
+    listenerRevokedSinceInstall = true
     scheduleListenerRetry(listenerGeneration)
     armOrphanedHoldCheck()
     noteTapResult(trustedTapFailure: true)  // last: see the install failure path

@@ -849,6 +849,8 @@ struct KeyboardListenerRecoveryTests {
     rig.service.accessibilityDidReturn()  // no timer fires
     #expect(rig.effects.keyboardListenerInstalls == installs + 1)
     #expect(rig.effects.keyboardListenerToken != nil)
+    // A retired running tap is not a failed install: no `installed_after_failures` row.
+    #expect(rig.health.map(\.reason) == ["access_revoked"])
   }
 
   /// #4532: when this fails, the stuck flip starts a newer install whose retry the older failed

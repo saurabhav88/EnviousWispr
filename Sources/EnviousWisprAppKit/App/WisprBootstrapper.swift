@@ -4335,7 +4335,10 @@ package final class WisprBootstrapper {
   }
 
   /// #4532 W2'': a repair restart now would lose work: dictation, a file transcription, Setup, the
-  /// shortcut box, or an open sheet or modal.
+  /// shortcut box, an open sheet or modal, or Quick Add. Not detected: half-typed text in an inline
+  /// field or popover (title rename, summary editor, Feedback); an ordinary quit loses it the same
+  /// way. A focused text field is not a busy signal: a search field keeps focus and would block
+  /// the restart the user just asked for. Listed in the #4532 PR's Known limits.
   private var repairRelaunchBusy: Bool {
     AppRelauncher.workInFlight(
       dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
@@ -4348,6 +4351,8 @@ package final class WisprBootstrapper {
       // that fires after the work above ends must not discard it.
       || NSApp.modalWindow != nil
       || NSApp.windows.contains { $0.attachedSheet != nil }
+      // Quick Add is a nonactivating panel, not a sheet: its draft word lives in its model.
+      || quickAdd.isOpen
   }
 
   package func applicationWillTerminate() {
