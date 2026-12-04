@@ -346,8 +346,14 @@ public final class PermissionsService {
     }
   }
 
-  private var initialSnapshotWaiters: [UUID: @MainActor () -> Void] = [:]
+  private struct SnapshotWaiter {
+    let id: UUID
+    let deadline: ContinuousClock.Instant
+    let emit: @MainActor () -> Void
+  }
+  private var initialSnapshotWaiters: [UUID: SnapshotWaiter] = [:]
   private let initialSnapshotTimers = SnapshotTimerBox()
+  private var pendingPromptMicGrant = false
 
   /// Whether the user has explicitly dismissed the accessibility warning banner.
   /// Stored property so @Observable tracks changes and SwiftUI re-renders.
@@ -392,6 +398,7 @@ public final class PermissionsService {
   private let accessibilityPrompter: @MainActor () -> Bool
   private let calendarReader: @Sendable () -> CalendarAccess.Status
   private let calendarRequester: @Sendable () async -> Void
+  private let emitTelemetry: @MainActor (String, String, String) -> Void
   private let permissionPollIntervalNanoseconds: UInt64
 
   private let accessibilityLane: PermissionQueryLane<Bool>
@@ -413,6 +420,9 @@ public final class PermissionsService {
     },
     calendarReader: @escaping @Sendable () -> CalendarAccess.Status = { CalendarAccess.status() },
     calendarRequester: @escaping @Sendable () async -> Void = { await CalendarAccess.request() },
+    emitTelemetry: @escaping @MainActor (String, String, String) -> Void = {
+      TelemetryService.shared.permissionStatus(permission: $0, status: $1, context: $2)
+    },
     permissionPollIntervalNanoseconds: UInt64 = UInt64(
       TimingConstants.accessibilityPollIntervalSec * 1_000_000_000),
     initialSnapshot: Snapshot? = nil
@@ -424,6 +434,7 @@ public final class PermissionsService {
     self.accessibilityPrompter = accessibilityPrompter
     self.calendarReader = calendarReader
     self.calendarRequester = calendarRequester
+    self.emitTelemetry = emitTelemetry
     self.permissionPollIntervalNanoseconds = permissionPollIntervalNanoseconds
 
     if let initialSnapshot {
@@ -538,6 +549,7 @@ public final class PermissionsService {
     let hadPriorResolved = hasResolvedAccessibility
     let wasRealGranted = realAccessibilityGranted
     let previousPublished = accessibilityGranted
+    let previousShowWarning = shouldShowAccessibilityWarning
 
     realAccessibilityGranted = nowGranted
     hasResolvedAccessibility = true
@@ -556,14 +568,11 @@ public final class PermissionsService {
         resetAccessibilityWarningDismissal()
       }
       if !isSimulated {
-        TelemetryService.shared.permissionStatus(
-          permission: "accessibility",
-          status: nowGranted ? "granted" : "denied",
-          context: "changed")
+        emitTelemetry("accessibility", nowGranted ? "granted" : "denied", "changed")
       }
     }
 
-    if previousPublished != publishedNow {
+    if previousPublished != publishedNow || previousShowWarning != shouldShowAccessibilityWarning {
       onPermissionChange?()
     }
     restartMonitoringIfNeeded()
@@ -571,10 +580,18 @@ public final class PermissionsService {
   }
 
   private func applyMicrophoneResult(_ nowStatus: AVAuthorizationStatus) {
+    var effectiveReal = nowStatus
+    if pendingPromptMicGrant {
+      if nowStatus == .notDetermined {
+        effectiveReal = .authorized
+      } else {
+        pendingPromptMicGrant = false
+      }
+    }
     let previousPublished = microphoneStatus
-    realMicrophoneStatus = nowStatus
+    realMicrophoneStatus = effectiveReal
     hasResolvedMicrophone = true
-    let publishedNow = effectiveMicrophone(nowStatus)
+    let publishedNow = effectiveMicrophone(effectiveReal)
     microphoneStatus = publishedNow
 
     if previousPublished != publishedNow {
@@ -659,7 +676,7 @@ public final class PermissionsService {
   }
 
   /// Cached microphone-denied posture for menu bar and non-blocking `@MainActor` readers (#4974).
-  public var microphonePermissionIsDenied: Bool {
+  public var cachedMicrophonePermissionIsDenied: Bool {
     switch microphoneStatus {
     case .denied, .restricted: return true
     default: return false
@@ -667,6 +684,14 @@ public final class PermissionsService {
   }
 
   // MARK: Temporary sync bridges (removed in PR 2 once dictation/meeting/History/Onboarding migrate)
+
+  /// Live synchronous read kept temporarily for un-migrated PR 2 dictation/kernel callers.
+  public var microphonePermissionIsDenied: Bool {
+    switch microphoneStatusLive {
+    case .denied, .restricted: return true
+    default: return false
+    }
+  }
 
   /// Live synchronous read kept temporarily for un-migrated PR 2 callers.
   public var microphoneStatusLive: AVAuthorizationStatus {
@@ -710,6 +735,7 @@ public final class PermissionsService {
     }
     let previousPublished = microphoneStatus
     let fallbackStatus: AVAuthorizationStatus = granted ? .authorized : .denied
+    pendingPromptMicGrant = granted
     realMicrophoneStatus = fallbackStatus
     hasResolvedMicrophone = true
     microphoneStatus = fallbackStatus
@@ -718,8 +744,7 @@ public final class PermissionsService {
     }
     microphoneLane.invalidate()
     microphoneLane.trigger()
-    TelemetryService.shared.permissionStatus(
-      permission: "microphone", status: granted ? "granted" : "denied", context: "request")
+    emitTelemetry("microphone", granted ? "granted" : "denied", "request")
     return granted
   }
 
@@ -822,8 +847,7 @@ public final class PermissionsService {
     accessibilityGranted = trusted
     accessibilityLane.invalidate()
     accessibilityLane.trigger()
-    TelemetryService.shared.permissionStatus(
-      permission: "accessibility", status: trusted ? "granted" : "denied", context: "request")
+    emitTelemetry("accessibility", trusted ? "granted" : "denied", "request")
     return trusted
   }
 
@@ -905,7 +929,7 @@ public final class PermissionsService {
 
     let id = UUID()
     let workItem = Self.makeSnapshotExpireWorkItem(service: WeakServiceBox(self), id: id)
-    initialSnapshotWaiters[id] = emit
+    initialSnapshotWaiters[id] = SnapshotWaiter(id: id, deadline: deadline, emit: emit)
     initialSnapshotTimers.insert(id, workItem: workItem)
 
     DispatchQueue.global(qos: .userInitiated).asyncAfter(
@@ -919,11 +943,12 @@ public final class PermissionsService {
       resolvedAccessibilityGranted != nil,
       !initialSnapshotWaiters.isEmpty
     else { return }
+    let now = ContinuousClock.now
     let waiters = initialSnapshotWaiters
     initialSnapshotWaiters.removeAll()
     initialSnapshotTimers.cancelAll()
-    for emit in waiters.values {
-      emit()
+    for waiter in waiters.values where now <= waiter.deadline {
+      waiter.emit()
     }
   }
 

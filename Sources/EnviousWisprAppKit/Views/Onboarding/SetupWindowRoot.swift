@@ -331,14 +331,10 @@ struct SetupScreenSources {
 
 /// The two permissions' owners for Setup's Permissions screen (#4528 D4b, plan M81).
 struct SetupPermissionsSources {
-  /// Cached `PermissionsService.microphoneStatus` (the DEBUG simulation answers here too).
+  /// `PermissionsService.microphoneStatusLive` (the DEBUG simulation answers here too).
   var microphone: @MainActor () -> AVAuthorizationStatus
-  /// Cached `PermissionsService.accessibilityGranted`.
+  /// `PermissionsService.accessibilityGrantedLive`.
   var accessibilityAllowed: @MainActor () -> Bool
-  /// Optional resolved status (`nil` while launch read is in flight, suppressing premature refusals).
-  var resolvedMicrophone: (@MainActor () -> AVAuthorizationStatus?)? = nil
-  /// Optional resolved grant (`nil` while launch read is in flight, suppressing premature refusals).
-  var resolvedAccessibilityAllowed: (@MainActor () -> Bool?)? = nil
   /// The dictation key's spoken name for the Accessibility card ("Right Option").
   var dictationKey: @MainActor () -> String
   var actions: SetupPermissionsActions

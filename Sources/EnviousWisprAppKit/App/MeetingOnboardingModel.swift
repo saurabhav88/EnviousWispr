@@ -110,7 +110,7 @@ final class MeetingOnboardingModel {
       Task { [weak self] in
         await refreshMic()
         guard let self, self.micRefreshGeneration == expectedGen,
-          self.visitStart == visit, !self.asking
+          self.visitStart == visit
         else { return }
         self.applyMicrophoneStatusFromDeps()
       }
@@ -123,7 +123,7 @@ final class MeetingOnboardingModel {
       Task { [weak self] in
         await refreshCalendar()
         guard let self, self.calendarRefreshGeneration == expectedGen,
-          self.visitStart == visit, !self.asking
+          self.visitStart == visit
         else { return }
         self.applyCalendarStatusFromDeps()
       }

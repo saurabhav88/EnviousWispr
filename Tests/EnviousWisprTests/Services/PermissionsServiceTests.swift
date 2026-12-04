@@ -66,80 +66,82 @@ import Testing
     @MainActor
     @Test("revoke flip emits accessibility/denied/changed and re-arms the warning")
     func revokeEmitsAndRearms() async throws {
+      struct TelemetryRecord: Equatable {
+        let permission: String
+        let status: String
+        let context: String
+      }
       let granted = BoolBox(true)
+      var telemetry: [TelemetryRecord] = []
+      let emitted = BoundedWait.Signal()
       let svc = PermissionsService(
         accessibilityReader: { granted.read() },
+        emitTelemetry: { permission, status, context in
+          telemetry.append(
+            TelemetryRecord(permission: permission, status: status, context: context))
+          emitted.fire()
+        },
         initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true))
       svc.dismissAccessibilityWarning()
       #expect(svc.accessibilityWarningDismissed == true)
-
-      let box = EventBox()
-      let emitted = BoundedWait.Signal()
-      TelemetryService.shared.testEventHook = { @Sendable event in
-        if event.name == "permission.status" {
-          box.add(event)
-          emitted.fire()
-        }
-      }
-      defer { TelemetryService.shared.testEventHook = nil }
 
       granted.set(false)
       svc.refreshAccessibilityStatus()
       try await BoundedWait.until(emitted)
 
-      #expect(box.events.count == 1)
-      let event = box.events.first
-      #expect(event?.stringProps["permission"] == "accessibility")
-      #expect(event?.stringProps["status"] == "denied")
-      #expect(event?.stringProps["context"] == "changed")
+      #expect(
+        telemetry
+          == [
+            TelemetryRecord(permission: "accessibility", status: "denied", context: "changed")
+          ])
       #expect(svc.accessibilityWarningDismissed == false)
     }
 
     @MainActor
     @Test("grant flip emits accessibility/granted/changed")
     func grantEmits() async throws {
+      struct TelemetryRecord: Equatable {
+        let permission: String
+        let status: String
+        let context: String
+      }
       let granted = BoolBox(false)
+      var telemetry: [TelemetryRecord] = []
+      let emitted = BoundedWait.Signal()
       let svc = PermissionsService(
         accessibilityReader: { granted.read() },
-        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false))
-
-      let box = EventBox()
-      let emitted = BoundedWait.Signal()
-      TelemetryService.shared.testEventHook = { @Sendable event in
-        if event.name == "permission.status" {
-          box.add(event)
+        emitTelemetry: { permission, status, context in
+          telemetry.append(
+            TelemetryRecord(permission: permission, status: status, context: context))
           emitted.fire()
-        }
-      }
-      defer { TelemetryService.shared.testEventHook = nil }
+        },
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false))
 
       granted.set(true)
       svc.refreshAccessibilityStatus()
       try await BoundedWait.until(emitted)
 
-      #expect(box.events.count == 1)
-      #expect(box.events.first?.stringProps["status"] == "granted")
-      #expect(box.events.first?.stringProps["context"] == "changed")
+      #expect(
+        telemetry
+          == [
+            TelemetryRecord(permission: "accessibility", status: "granted", context: "changed")
+          ])
     }
 
     @MainActor
     @Test("no state change emits nothing (idempotent)")
     func noChangeNoEmit() async {
+      var telemetryCount = 0
       let svc = PermissionsService(
         accessibilityReader: { true },
+        emitTelemetry: { _, _, _ in telemetryCount += 1 },
         initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true))
-
-      let box = EventBox()
-      TelemetryService.shared.testEventHook = { @Sendable event in
-        if event.name == "permission.status" { box.add(event) }
-      }
-      defer { TelemetryService.shared.testEventHook = nil }
 
       svc.refreshAccessibilityStatus()
       svc.refreshAccessibilityStatus()
       _ = await svc.refreshCalendarStatusAsync()
 
-      #expect(box.events.isEmpty)
+      #expect(telemetryCount == 0)
     }
 
     @MainActor
@@ -147,21 +149,17 @@ import Testing
       "accessibilityGrantedLive reflects a fresh grant the cache hasn't seen, with no side effect")
     func liveReadDivergesFromStaleCacheWithoutSideEffect() {
       let live = BoolBox(false)
+      var telemetryCount = 0
       let svc = PermissionsService(
         accessibilityReader: { live.read() },
+        emitTelemetry: { _, _, _ in telemetryCount += 1 },
         initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false))
       #expect(svc.accessibilityGranted == false)
-
-      let box = EventBox()
-      TelemetryService.shared.testEventHook = { @Sendable event in
-        if event.name == "permission.status" { box.add(event) }
-      }
-      defer { TelemetryService.shared.testEventHook = nil }
 
       live.set(true)
       #expect(svc.accessibilityGrantedLive == true)
       #expect(svc.accessibilityGranted == false)
-      #expect(box.events.isEmpty)
+      #expect(telemetryCount == 0)
     }
 
     @MainActor
@@ -316,7 +314,7 @@ import Testing
       let startedAt = ContinuousClock.now
       svc.refreshCalendarStatus()
       svc.refreshAccessibilityStatus()
-      _ = svc.microphonePermissionIsDenied
+      _ = svc.cachedMicrophonePermissionIsDenied
       let elapsed = ContinuousClock.now - startedAt
 
       #expect(!gate.didTimeOut)
@@ -360,8 +358,10 @@ import Testing
       #expect(svc.resolvedMicrophoneStatus == nil)
       #expect(svc.shouldShowAccessibilityWarning == false)
 
+      let notifyStart = ContinuousClock.now
       axSem.signal()
       try await BoundedWait.until(releaseSignal)
+      #expect(ContinuousClock.now - notifyStart < .milliseconds(500))
       #expect(svc.resolvedAccessibilityGranted == false)
       #expect(svc.shouldShowAccessibilityWarning == true)
     }
@@ -656,6 +656,68 @@ import Testing
       let elapsed = ContinuousClock.now - startedAt
 
       #expect(elapsed < .milliseconds(100))
+    }
+
+    @MainActor
+    @Test("requestMicrophoneAccess grant is not downgraded by a lagging .notDetermined OS read")
+    func micPromptGrantNotDowngradedByLaggingNotDeterminedRead() async {
+      let micBox = MicStatusBox(.notDetermined)
+      let svc = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: { micBox.read() },
+        microphoneRequester: { true },
+        emitTelemetry: { _, _, _ in },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true))
+
+      let granted = await svc.requestMicrophoneAccess()
+      #expect(granted == true)
+      #expect(svc.microphoneStatus == .authorized)
+
+      // Post-prompt OS status read still reports `.notDetermined` briefly: must stay `.authorized`.
+      await svc.refreshMicrophoneStatusAsync()
+      #expect(svc.microphoneStatus == .authorized)
+
+      // A later conclusive status (`.denied`) supersedes the prompt confirmation cleanly.
+      micBox.set(.denied)
+      await svc.refreshMicrophoneStatusAsync()
+      #expect(svc.microphoneStatus == .denied)
+    }
+
+    @MainActor
+    @Test("afterInitialDictationSnapshot enforces waiter deadline at resolution even before timer fires")
+    func afterInitialDictationSnapshotEnforcesDeadlineAtCompletion() async throws {
+      let axSem = DispatchSemaphore(value: 0)
+      let axEntered = BoundedWait.Signal()
+      let svc = PermissionsService(
+        accessibilityReader: {
+          axEntered.fire()
+          _ = axSem.wait(timeout: .now() + 2)
+          return true
+        },
+        microphoneReader: { .authorized },
+        calendarReader: { .notAsked })
+      defer { axSem.signal() }
+
+      try await BoundedWait.until(axEntered)
+      await svc.refreshMicrophoneStatusAsync()
+
+      var emitted = false
+      svc.afterInitialDictationSnapshot(deadline: .now + .milliseconds(10)) {
+        emitted = true
+      }
+
+      @MainActor
+      func blockMainActorSynchronously() {
+        Thread.sleep(forTimeInterval: 0.03)
+      }
+
+      // Hold @MainActor past the 10ms deadline so completion (if dispatched before the timer) still
+      // observes `ContinuousClock.now > waiter.deadline` and refuses to emit.
+      axSem.signal()
+      blockMainActorSynchronously()
+      try? await Task.sleep(for: .milliseconds(30))
+      #expect(emitted == false)
     }
   }
 

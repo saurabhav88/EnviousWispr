@@ -876,7 +876,7 @@ final class MenuBarController: NSObject {
       vadAutoStop: settings.vadAutoStop,
       vadSilenceTimeout: settings.vadSilenceTimeout,
       showAccessibilityWarning: permissions.shouldShowAccessibilityWarning,
-      showMicrophoneWarning: permissions.microphonePermissionIsDenied,
+      showMicrophoneWarning: permissions.cachedMicrophonePermissionIsDenied,
       hasUpdater: sparkleUpdateController.hasUpdater,
       updateAvailable: pending != nil,
       showUpdateAlert: settings.showMenuBarUpdateAlert,

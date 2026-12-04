@@ -14,9 +14,6 @@ struct PermissionOffMainCallSiteTests {
     "Sources/EnviousWisprAppKit/App/AppLifecycleCoordinator.swift",
     "Sources/EnviousWisprAppKit/App/MenuBarController.swift",
     "Sources/EnviousWisprAppKit/Views/Settings/PermissionsSettingsView.swift",
-    "Sources/EnviousWisprAppKit/Views/Onboarding/SetupPracticeRoute.swift",
-    "Sources/EnviousWisprAppKit/Views/Onboarding/SetupWindowRoot.swift",
-    "Sources/EnviousWisprAppKit/App/Onboarding/SetupSession+Live.swift",
     "Sources/EnviousWisprAppKit/App/MeetingOnboardingModel.swift",
     "Sources/EnviousWisprAppKit/Views/Settings/MeetingControls.swift",
     "Sources/EnviousWisprAppKit/App/Overlay/OverlayWindowHost.swift",
@@ -41,6 +38,7 @@ struct PermissionOffMainCallSiteTests {
     "microphoneStatusLive",
     "microphoneNeedsAsking",
     "accessibilityGrantedLive",
+    "microphonePermissionIsDenied",
   ]
 
   private static func strip(_ s: String) -> String {
@@ -222,12 +220,13 @@ struct PermissionOffMainCallSiteTests {
           _ = p.microphoneStatusLive
           _ = p.microphoneNeedsAsking
           _ = p.accessibilityGrantedLive
+          _ = p.microphonePermissionIsDenied
         }
         func good(_ p: PermissionsService) {
           _ = p.microphoneStatus
           _ = p.calendarStatus
           _ = p.accessibilityGranted
-          _ = p.microphonePermissionIsDenied
+          _ = p.cachedMicrophonePermissionIsDenied
         }
       }
       """
@@ -245,6 +244,7 @@ struct PermissionOffMainCallSiteTests {
           "microphoneStatusLive",
           "microphoneNeedsAsking",
           "accessibilityGrantedLive",
+          "microphonePermissionIsDenied",
         ])
   }
 }

@@ -426,4 +426,53 @@ struct MeetingOnboardingModelTests {
     #expect(model.calendar == .notAsked)
     heldCalendarRefresh?.resume()
   }
+
+  @Test("independent microphone refresh still updates during an active calendar prompt")
+  func micRefreshLandingDuringCalendarPromptUpdatesRow() async throws {
+    let micAnswered = BoundedWait.Signal()
+    var releaseMicRefresh: CheckedContinuation<Void, Never>?
+    var releaseCalendarPrompt: CheckedContinuation<Void, Never>?
+    let settings = SettingsManager(
+      defaults: try #require(TestDefaults.suite("ew.tests.4973.micduringcal.\(UUID().uuidString)")))
+    var micStatus: AVAuthorizationStatus = .notDetermined
+
+    let model = MeetingOnboardingModel(
+      dependencies: .init(
+        microphoneStatus: { micStatus },
+        requestMicrophone: {},
+        callSoundStatus: { .granted },
+        requestCallSound: { .granted },
+        calendarStatus: { .notAsked },
+        requestCalendar: {
+          await withCheckedContinuation { releaseCalendarPrompt = $0 }
+          return .value(.granted)
+        },
+        refreshMicrophoneStatus: {
+          await withCheckedContinuation { releaseMicRefresh = $0 }
+          micStatus = .authorized
+          micAnswered.fire()
+        },
+        refreshCalendarStatus: nil,
+        openCallSoundSettings: {}, openCalendarSettings: {},
+        callSoundSupported: { true },
+        settings: settings,
+        emit: { _ in },
+        requestSpeakerLabelsModel: {}))
+
+    model.begin()
+    let calendarTask = Task { @MainActor in
+      await model.allowCalendar()
+    }
+    await Task.yield()
+    #expect(model.asking == true)
+
+    releaseMicRefresh?.resume()
+    try await BoundedWait.until(micAnswered)
+    await Task.yield()
+    #expect(model.microphone == .granted)
+
+    releaseCalendarPrompt?.resume()
+    await calendarTask.value
+    #expect(model.calendar == .granted)
+  }
 }
