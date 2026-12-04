@@ -18,9 +18,9 @@ enum AccessibilityWarningCopy {
           "History banner and Permissions settings: Accessibility reads allowed but the dictation shortcut cannot listen; Fix Now restarts the app once.")
     case .stuckOpensSettings:
       LocalizedStringResource(
-        "Your dictation shortcut still isn't responding. Open Accessibility settings and turn EnviousWispr on.",
+        "Your dictation shortcut still isn't responding. Open Accessibility settings, turn EnviousWispr off, then turn it on again.",
         comment:
-          "History banner and Permissions settings: the shortcut is still stuck after the repair restart; Fix Now opens the Accessibility pane.")
+          "History banner and Permissions settings: the shortcut is still stuck after the repair restart, although the EnviousWispr switch may already show on; Fix Now opens the Accessibility pane.")
     }
   }
 

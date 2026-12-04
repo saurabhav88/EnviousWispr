@@ -68937,25 +68937,25 @@
         }
       }
     },
-    "Your dictation shortcut still isn't responding. Open Accessibility settings and turn EnviousWispr on." : {
-      "comment" : "History banner and Permissions settings: the shortcut is still stuck after the repair restart; Fix Now opens the Accessibility pane.",
+    "Your dictation shortcut still isn't responding. Open Accessibility settings, turn EnviousWispr off, then turn it on again." : {
+      "comment" : "History banner and Permissions settings: the shortcut is still stuck after the repair restart, although the EnviousWispr switch may already show on; Fix Now opens the Accessibility pane.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Diktier-Tastenkürzel reagiert immer noch nicht. Öffne die Einstellungen für Bedienungshilfen und schalte EnviousWispr ein."
+            "value" : "Dein Diktier-Tastenkürzel reagiert immer noch nicht. Öffne die Einstellungen für Bedienungshilfen, schalte EnviousWispr aus und dann wieder ein."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre raccourci de dictée ne répond toujours pas. Ouvrez les réglages Accessibilité et activez EnviousWispr."
+            "value" : "Votre raccourci de dictée ne répond toujours pas. Ouvrez les réglages Accessibilité, désactivez EnviousWispr, puis réactivez-le."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu atajo de dictado sigue sin responder. Abre los ajustes de Accesibilidad y activa EnviousWispr."
+            "value" : "Tu atajo de dictado sigue sin responder. Abre los ajustes de Accesibilidad, desactiva EnviousWispr y vuelve a activarlo."
           }
         }
       }
