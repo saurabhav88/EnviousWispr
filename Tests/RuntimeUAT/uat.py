@@ -614,23 +614,47 @@ def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head):
 
 # ----------------------------------------------------------------- verdict --
 
+def _parse_verdict_mark(raw):
+    snapshot = json.loads(raw)
+    start = dt.datetime.fromisoformat(snapshot["start"])
+    entries = snapshot["entries"]
+    if start.tzinfo is None or not isinstance(entries, list):
+        raise ValueError("invalid verdict mark")
+    if any(not isinstance(row, list) or len(row) != 3
+           or any(type(value) is not int or value < 0 for value in row) for row in entries):
+        raise ValueError("invalid log entry identity")
+    return start, frozenset(((dev, inode), index) for dev, inode, index in entries)
+
+
 def cmd_verdict(args):
+    import wispr_eyes as w
+
     if args.mark:
-        with open(MARK, "w") as fh:
-            fh.write(now_iso() + "\n")
-        print(f"marked {now_iso()} -> {MARK}. Do the dictations, then: python3 Tests/RuntimeUAT/uat.py verdict")
+        start, seen = w._take_start()
+        snapshot = {"start": start.isoformat(),
+                    "entries": [[dev, inode, index] for (dev, inode), index in seen]}
+        fd, tmp = tempfile.mkstemp(prefix=".ew-uat-mark-", dir=os.path.dirname(MARK))
+        try:
+            with os.fdopen(fd, "w") as fh:
+                json.dump(snapshot, fh)
+            os.replace(tmp, MARK)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        print(f"marked {start.isoformat()} -> {MARK}. Do the dictations, then: python3 Tests/RuntimeUAT/uat.py verdict")
         return 0
     if args.since:
         start = dt.datetime.fromisoformat(args.since)
+        seen = frozenset()
     else:
         try:
-            start = dt.datetime.fromisoformat(open(MARK).read().strip())
-        except (OSError, ValueError):
-            raise SystemExit("no mark; run `uat.py verdict --mark` BEFORE the dictations, or pass --since <ISO-8601>")
+            with open(MARK) as fh:
+                start, seen = _parse_verdict_mark(fh.read())
+        except (OSError, ValueError, TypeError, KeyError):
+            raise SystemExit("no usable mark; run `uat.py verdict --mark` BEFORE the dictations, or pass --since <ISO-8601>")
     if start.tzinfo is None:
         start = start.astimezone()
-    import wispr_eyes as w
-    recs = lv.collect_dictations(w.log_entries_since(start))
+    recs = lv.collect_dictations(w.log_entries_since(start, seen))
     if not recs:
         print(f"FAIL-CLOSED: no completed dictation since {start.isoformat()}. Either none ran, or the running app is "
               "not a debug build with Debug Mode on, or another process overwrote the log. An empty report is NOT a pass.")
@@ -693,6 +717,12 @@ def _self_test():
     # #4133: real gate, fake OS reads. This group imports no PyObjC or running app.
     import take_gate
     check("loopback output mute admission", take_gate._output_mute_self_test())
+
+    mark_start, mark_entries = _parse_verdict_mark(
+        '{"start":"2026-12-03T23:00:00.900-05:00","entries":[[7,42,3],[7,42,4]]}')
+    check("verdict mark preserves the original instant and both same-file log entries",
+          mark_start.isoformat() == "2026-12-03T23:00:00.900000-05:00"
+          and mark_entries == frozenset({((7, 42), 3), ((7, 42), 4)}))
 
     # --- classify_transcription ---
     ec, obs, _t, _n = classify_transcription([rec(steps={"LLM Polish": "the quick brown fox"})], "fox")
