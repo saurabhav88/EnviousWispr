@@ -552,6 +552,38 @@ finally:
     else:
         sys.modules["paste_landing_uat"] = _saved_pl
 
+print("\n#4460 TextEdit cleanup after an early refusal")
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+with TemporaryDirectory() as folder:
+    parent = pathlib.Path(folder)
+    user_doc = parent / "unowned.txt"
+    user_doc.touch()
+
+    def open_owned(name, *, owned):
+        path = parent / name
+        path.touch()
+        owned.append(str(path))
+        return str(path)
+
+    def refuse(open_doc):
+        open_doc("field-a.txt")
+        open_doc("field-b.txt")
+        return 2
+
+    with patch.object(uat, "_run", refuse), patch.object(uat, "new_textedit_doc", open_owned):
+        with patch.object(uat, "close_textedit_doc", return_value=True) as close:
+            rc = uat.main()
+            paths = [call.args[0] for call in close.call_args_list]
+            ok("early refusal closes only its own windows and removes their files",
+               rc == 2 and paths == [str(parent / "field-b.txt"), str(parent / "field-a.txt")]
+               and set(parent.iterdir()) == {user_doc})
+        with patch.object(uat, "close_textedit_doc", side_effect=(False, True)) as close:
+            rc = uat.main()
+            ok("a failed close preserves that file, cleans up the other, and fails the run",
+               rc == 3 and close.call_count == 2 and set(parent.iterdir()) == {user_doc, parent / "field-b.txt"})
+
 print("\n" + "=" * 56)
 print(f"control rows executed: {ROWS[0]}")
 print(f"{len(fails)} failed" if fails else "all rows passed")

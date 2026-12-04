@@ -5,7 +5,7 @@
 
 Run it with the screen UNLOCKED. It configures the app, drives a real recording
 through a real cancel, reads the result out of the app log and out of the target
-document, then puts every setting back.
+document, then puts every setting back and closes the documents this run opened.
 
 WHY THIS EXISTS RATHER THAN A CHECKLIST
 ---------------------------------------
@@ -65,6 +65,7 @@ import plistlib
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -518,7 +519,7 @@ def focus(path):
     time.sleep(1.5)  # settle: window focus; macOS exposes no observable ack for it
 
 
-def new_textedit_doc(name):
+def new_textedit_doc(name, *, owned=None):
     """A real foreign text field, which is the only honest paste target.
 
     The path carries this run's pid, so a run never truncates a file a previous (aborted) run left
@@ -526,10 +527,50 @@ def new_textedit_doc(name):
     blocks the closed-document phase's close (live run 2026-10-04 14:55)."""
     # The REAL path: TextEdit reports `/private/tmp/...`, so a `/tmp/...` path never matches a
     # `whose path is` query, and the closed-document phase's close silently closed nothing.
-    path = os.path.realpath(f"/tmp/ew-uat-{name}-{os.getpid()}.txt")
-    open(path, "w").close()
+    if owned is None:
+        path = os.path.realpath(f"/tmp/ew-uat-{name}-{os.getpid()}.txt")
+        open(path, "w").close()
+    else:
+        fd, path = tempfile.mkstemp(prefix=f"ew-uat-{name}-", suffix=".txt", dir="/tmp")
+        path = os.path.realpath(path)
+        owned.append(path)
+        os.close(fd)
     focus(path)
     return path
+
+
+def close_textedit_doc(path):
+    """Close this exact document without saving and verify it is gone."""
+    result = subprocess.run(
+        ["osascript", "-e", """
+on run argv
+    set targetPath to item 1 of argv
+    if application "TextEdit" is not running then return 0
+    tell application "TextEdit"
+        if (count of (documents whose path is targetPath)) > 0 then
+            close (every document whose path is targetPath) saving no
+        end if
+        return count of (documents whose path is targetPath)
+    end tell
+end run
+""", path], capture_output=True, text=True, check=True, timeout=10)
+    return result.stdout.strip() == "0"
+
+
+def close_run_documents(paths):
+    closed = True
+    for path in reversed(paths):
+        try:
+            if not close_textedit_doc(path):
+                raise Aborted("TextEdit still has the document open")
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
+        except (Aborted, OSError, subprocess.SubprocessError) as error:
+            print(f"    TEST DOCUMENT NOT CLEANED UP: {path}: {error}")
+            closed = False
+    return closed
 
 
 def readable(path, label):
@@ -842,7 +883,7 @@ def clear_doc(path):
     w.press_key("delete")
 
 
-def phase_launcher(field, restore_on):
+def phase_launcher(field, restore_on, open_doc=None):
     """The launcher panel over TextEdit (#3423 fixture): field A takes a direct write, field B
     only a key paste. The fixture's drivers are reused from the paste landing harness."""
     import paste_landing_uat as pl  # noqa: E402 - live only; it imports this module back
@@ -850,7 +891,7 @@ def phase_launcher(field, restore_on):
     print(f"\n[4] {label}")
     apply_settings([("restoreClipboardAfterPaste", int(restore_on), "-bool")], label)
     route = "ax_direct" if field == "A" else "cgevent"
-    host = new_textedit_doc(f"3437-launcher-host-{field}-{int(restore_on)}")
+    host = (open_doc or new_textedit_doc)(f"3437-launcher-host-{field}-{int(restore_on)}")
     try:
         pl.launch_panel(field)
         set_clipboard(SENTINEL)
@@ -887,24 +928,17 @@ def phase_launcher(field, restore_on):
         pl.close_panel()
 
 
-def phase_gone_field():
+def phase_gone_field(open_doc=None):
     label = "undo into a closed document"
     print(f"\n[5] {label}")
-    doc = new_textedit_doc("3437-gone")
+    doc = (open_doc or new_textedit_doc)("3437-gone")
     set_clipboard(SENTINEL)
     base = log_length()
     held = hold_take(doc, base)
-    subprocess.run(["osascript", "-e",
-                    f'tell application "TextEdit" to close (every document whose path is "{doc}") '
-                    'saving no'], check=True)
     # Undo must find the field GONE. A close a sheet refused leaves it open, and Undo would then
     # paste into it and fail this phase for the harness's reason, not the product's.
-    still_open = subprocess.run(
-        ["osascript", "-e",
-         f'tell application "TextEdit" to count (every document whose path is "{doc}")'],
-        capture_output=True, text=True, check=True).stdout.strip()
-    if still_open != "0":
-        raise Aborted(f"{label}: TextEdit did not close {doc} ({still_open} open); Undo not tested")
+    if not close_textedit_doc(doc):
+        raise Aborted(f"{label}: TextEdit did not close {doc}; Undo not tested")
     tapped = press_undo(base)
     copied_seen = wait_for("the Copied notice in the overlay", lambda: overlay_shows(COPIED),
                            deadline=3.0)
@@ -918,14 +952,14 @@ def phase_gone_field():
         bundle="com.apple.TextEdit", route="clipboard_only", notice_expected=True)
 
 
-def phase_edited_field(restore_on):
+def phase_edited_field(restore_on, open_doc=None):
     """Plan §11.1 phase 5: the field changes after the cancel. The offer expires after a few
     seconds unless hovered (PillCatalog's hover-pausing dwell), so the pointer rests on the pill
     while the field is edited and the delay runs."""
     label = f"undo into a field edited after the cancel (restore {'on' if restore_on else 'off'})"
     print(f"\n[6] {label}")
     apply_settings([("restoreClipboardAfterPaste", int(restore_on), "-bool")], label)
-    doc = new_textedit_doc(f"3437-edited-{int(restore_on)}")
+    doc = (open_doc or new_textedit_doc)(f"3437-edited-{int(restore_on)}")
     set_clipboard(SENTINEL)
     base = log_length()
     held = hold_take(doc, base)
@@ -994,6 +1028,15 @@ def select_range(path, location, length):
 
 
 def main():
+    owned = []
+    try:
+        status = _run(lambda name: new_textedit_doc(name, owned=owned))
+    finally:
+        documents_closed = close_run_documents(owned)
+    return status if documents_closed else 3
+
+
+def _run(open_doc):
     print("=== Escape Recovery Live UAT (#2087) ===\n")
 
     if screen_is_locked():
@@ -1054,8 +1097,8 @@ def main():
         sys.exit(f"ABORTED: {refused}")
     print(f"prior settings: {before}")
 
-    field_a = new_textedit_doc("field-a")
-    field_b = new_textedit_doc("field-b")
+    field_a = open_doc("field-a")
+    field_b = open_doc("field-b")
     print(f"targets: A={field_a}  B={field_b}")
 
     # The AX connection has to exist before the oracle control, not only before
@@ -1151,10 +1194,10 @@ def main():
                 phase_background_window(field_a, field_b, restore_on)
             for field in ("A", "B"):
                 for restore_on in (True, False):
-                    phase_launcher(field, restore_on)
-            phase_gone_field()
+                    phase_launcher(field, restore_on, open_doc)
+            phase_gone_field(open_doc)
             for restore_on in (True, False):
-                phase_edited_field(restore_on)
+                phase_edited_field(restore_on, open_doc)
             # Plan §11.1 phase 4 (two fields in one window): SKIP by design. Founder Gate 2,
             # 2026-10-04: Undo behaves exactly as a dictation finishing at the press, so a key paste
             # lands at the caret and a direct write in the captured field; nothing Undo-only to test.
