@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tik_eligibility import (  # noqa: E402
-    decide, decide_create, decide_freeze, FREEZE_VERDICT_FAMILY,
+    decide, decide_create, decide_freeze, FREEZE_VERDICT_FAMILY, _out_freeze,
     normalize_version, is_development, main,
 )
 
@@ -763,7 +763,7 @@ FREEZE_FRAMES = [_sys("start"), ENTRY_MAIN, ENTRY_DOLLAR_MAIN, _sys("App.main"),
 
 def fev(frames=None, *, mech=None, release="com.enviouswispr.app@2.6.1",
         env="production", build="release", level_tag="error", level=None,
-        values=None, tags=None):
+        values=None, tags=None, user="u1"):
     """A production AppHang event shaped like Sentry's full event JSON (#4892)."""
     mech = mech if mech is not None else {"type": "AppHang"}
     if values is None:
@@ -776,7 +776,14 @@ def fev(frames=None, *, mech=None, release="com.enviouswispr.app@2.6.1",
          "release": {"version": release}}
     if level is not None:
         e["level"] = level
+    if user is not None:
+        e["user"] = {"id": user}
     return e
+
+
+def many(n=3, **kw):
+    """n events of the same shape from n distinct production users."""
+    return [fev(user=f"u{i}", **kw) for i in range(n)]
 
 
 def df(events, **kw):
@@ -799,13 +806,14 @@ def test_freeze_truncated_sample_still_routes():
 
 def test_freeze_named_app_frame_without_filename_scores_as_today():
     # pins inApp-over-filename: ENVIOUSWISPR-A6's real app frames carry no filename
-    out = df([fev(FREEZE_FRAMES + [A6_APP_FRAME])])
+    out = df(many(3, frames=FREEZE_FRAMES + [A6_APP_FRAME]))
     assert out["family"] == "score" and out["severity_cap"] is None
 
 
 def test_freeze_one_app_frame_event_among_100_scores_as_today():
     # qualified run, then one real in-app hang in the sample on the next run -> score
-    events = [fev() for _ in range(99)] + [fev(FREEZE_FRAMES + [A6_APP_FRAME])]
+    events = ([fev(user=f"u{i % 3}") for i in range(99)]
+              + [fev(FREEZE_FRAMES + [A6_APP_FRAME], user="u0")])
     assert df(events[:99])["family"] == "route-freeze"
     assert df(events)["family"] == "score"
     # the existing create gate then decides whether a ticket is filed (not a comment)
@@ -819,20 +827,81 @@ def test_freeze_one_app_frame_event_among_100_scores_as_today():
 
 def test_freeze_unsymbolicated_app_frames_in_production_score_as_today():
     # the 9F frames (inApp, no function), with production/release tags substituted
-    out = df([fev(FREEZE_FRAMES + [UNSYMBOLICATED_APP_FRAME])])
+    out = df(many(3, frames=FREEZE_FRAMES + [UNSYMBOLICATED_APP_FRAME]))
     assert out["family"] == "score"
 
 
-def test_freeze_9f_dev_build_fixture_scores_as_today():
+def test_freeze_9f_dev_build_fixture_is_digest_only():
+    # one-freeze-issue rule: a freeze seen only on our own development builds is
+    # never filed and never commented on #4604 (#5219/#5221 on 2026-12-04)
     out = df([fev(FREEZE_FRAMES + [UNSYMBOLICATED_APP_FRAME], env="development",
                   build="debug", release="com.enviouswispr.app@2.6.1-3-gabc123-dev")])
-    assert out["family"] == "score"
+    assert out["family"] == "digest-freeze" and out["verdict"] == "freeze-dev-only"
+    assert out["severity_cap"] is None
+    # a production-tagged event with a -dev release string is development too
+    assert df([fev(release="com.enviouswispr.app@2.6.1-3-gabc123-dev")])["family"] == "digest-freeze"
 
 
-def test_freeze_dev_only_and_mixed_sets_score_as_today():
+def test_freeze_dev_events_never_count_as_production_users():
+    dev = [fev(FREEZE_FRAMES + [A6_APP_FRAME], env="development", build="debug",
+               user=f"d{i}") for i in range(5)]
+    assert df(dev)["family"] == "digest-freeze"
+    # 5 dev users + 1 production user with an app frame -> few users, routed
+    out = df(dev + [fev(FREEZE_FRAMES + [A6_APP_FRAME], user="p1")])
+    assert out["verdict"] == "freeze-few-users" and out["prod_users"] == 1
+    # a crash among dev freezes still scores
+    assert df(dev + [fev(mech={"type": "nsexception"})])["family"] == "score"
+
+
+def test_freeze_app_frame_under_three_production_users_is_routed():
+    # #5050-#5058, #5163-#5166, #5189-#5193, #5222/#5223: one user each, own issues
+    for n in (1, 2):
+        out = df(many(n, frames=FREEZE_FRAMES + [A6_APP_FRAME]))
+        assert out["verdict"] == "freeze-few-users", n
+        assert out["family"] == "route-freeze" and out["severity_cap"] == "P3"
+        assert out["prod_users"] == n
+    # the same user many times is still one user
+    out = df([fev(FREEZE_FRAMES + [A6_APP_FRAME], user="same") for _ in range(50)])
+    assert out["verdict"] == "freeze-few-users" and out["prod_users"] == 1
+    # three users -> its own issue (#5031: 6 users, fixed)
+    assert df(many(3, frames=FREEZE_FRAMES + [A6_APP_FRAME]))["family"] == "score"
+
+
+def test_freeze_user_identity_prefers_join_tag_and_overcounts_anonymous():
+    base = fev(FREEZE_FRAMES + [A6_APP_FRAME], user=None)
+    # three events without any identity count as three users -> own issue
+    assert df([base, base, base])["family"] == "score"
+    # the PostHog join tag joins events whose Sentry user.id differs
+    tagged = []
+    for i in range(3):
+        e = fev(FREEZE_FRAMES + [A6_APP_FRAME], user=f"launch{i}")
+        e["tags"] = e["tags"] + [{"key": "analytics.distinct_id", "value": "ph1"}]
+        tagged.append(e)
+    out = df(tagged)
+    assert out["verdict"] == "freeze-few-users" and out["prod_users"] == 1
+    # malformed ids are anonymous (over-count), never a shared id
+    odd = [fev(FREEZE_FRAMES + [A6_APP_FRAME], user=None) for _ in range(3)]
+    for e, u in zip(odd, ({"id": ""}, {"id": True}, "x")):
+        e["user"] = u
+    assert df(odd)["family"] == "score"
+
+
+def test_freeze_truncated_sample_uses_the_aggregate_user_count():
+    one = [fev(FREEZE_FRAMES + [A6_APP_FRAME])]
+    # not truncated: the sample decides
+    assert df(one, issue_user_count=40)["verdict"] == "freeze-few-users"
+    # truncated: the larger aggregate wins; a missing or bad aggregate files
+    assert df(one, events_truncated=True, issue_user_count=2)["verdict"] == "freeze-few-users"
+    assert df(one, events_truncated=True, issue_user_count=3)["family"] == "score"
+    for bad in (None, "5", -1, True, 2.5):
+        assert df(one, events_truncated=True, issue_user_count=bad)["family"] == "score", bad
+    # no app frame still routes at any user count (#4908)
+    assert df([fev()], events_truncated=True, issue_user_count=500)["verdict"] == "freeze-no-app-frame"
+
+
+def test_freeze_mixed_production_and_dev_without_app_frame_routes():
     dev = fev(env="development", build="debug")
-    assert df([dev])["family"] == "score"
-    assert df([fev(), dev])["family"] == "score"
+    assert df([fev(), dev])["verdict"] == "freeze-no-app-frame"
 
 
 def test_freeze_unrecognised_environment_with_ordinary_release_scores_as_today():
@@ -841,6 +910,8 @@ def test_freeze_unrecognised_environment_with_ordinary_release_scores_as_today()
     assert out["family"] == "score"
     assert df([fev(env="production", build="")])["family"] == "score"
     assert df([fev(tags=[{"key": "release", "value": "com.enviouswispr.app@2.6.1"}])])["family"] == "score"
+    # one unrecognised event among production freezes scores the whole set
+    assert df([fev(), fev(env="staging", build="beta")])["family"] == "score"
 
 
 def test_freeze_object_shaped_or_missing_release_scores_as_today():
@@ -848,6 +919,9 @@ def test_freeze_object_shaped_or_missing_release_scores_as_today():
             {"key": "environment", "value": "production"},
             {"key": "app.build_type", "value": "release"}]
     assert df([fev(tags=tags)])["family"] == "score"
+    dev_tags = [{"key": "environment", "value": "development"},
+                {"key": "app.build_type", "value": "debug"}]
+    assert df([fev(tags=dev_tags)])["family"] == "score"   # dev, but no release
 
 
 def test_freeze_entry_frames_only_but_fatal_crash_scores_as_today():
@@ -855,6 +929,8 @@ def test_freeze_entry_frames_only_but_fatal_crash_scores_as_today():
     crash = fev(mech={"type": "nsexception", "handled": False,
                       "meta": {"signal": {"name": "SIGABRT"}}}, level_tag="fatal")
     assert df([crash])["family"] == "score"
+    # a development crash is not a dev freeze
+    assert df([fev(mech={"type": "nsexception"}, env="development", build="debug")])["family"] == "score"
 
 
 def test_freeze_mach_crash_scores_as_today():
@@ -889,14 +965,14 @@ def test_freeze_entry_exemption_is_exact():
     other_fn = {**ENTRY_MAIN, "function": "EnviousWisprApp.body.getter"}
     other_file = {"filename": "Other.swift", "absPath": "/x/Sources/EnviousWispr/Other.swift",
                   "function": "main", "inApp": True}
-    assert df([fev(FREEZE_FRAMES + [other_fn])])["family"] == "score"
-    assert df([fev(FREEZE_FRAMES + [other_file])])["family"] == "score"
+    assert df(many(3, frames=FREEZE_FRAMES + [other_fn]))["family"] == "score"
+    assert df(many(3, frames=FREEZE_FRAMES + [other_file]))["family"] == "score"
 
 
 def test_freeze_sources_path_with_inapp_false_scores_as_today():
     f = {"filename": "Thing.swift", "absPath": "/x/Sources/EnviousWisprPipeline/Thing.swift",
          "function": "Thing.run", "inApp": False}
-    assert df([fev(FREEZE_FRAMES + [f])])["family"] == "score"
+    assert df(many(3, frames=FREEZE_FRAMES + [f]))["family"] == "score"
 
 
 def test_freeze_handled_error_without_exception_entry_scores_as_today():
@@ -918,9 +994,11 @@ def test_freeze_unreadable_or_malformed_input_scores_as_today():
         assert out["family"] == "score" and out["severity_cap"] is None, data
     # shapes inside one event
     assert df([fev(values=[])])["family"] == "score"
-    assert df([fev(frames=[])])["family"] == "score"
-    assert df([fev([{"function": "x"}])])["family"] == "score"            # no inApp
-    assert df([fev([{"function": "x", "inApp": "no"}])])["family"] == "score"  # non-bool
+    # an unreadable stack on a provable freeze counts as an app frame: it routes
+    # under three production users and files at three
+    for frames in ([], [{"function": "x"}], [{"function": "x", "inApp": "no"}], ["x"]):
+        assert df([fev(frames)])["verdict"] == "freeze-few-users", frames
+        assert df(many(3, frames=frames))["family"] == "score", frames
     two = good["entries"] + good["entries"]
     assert df([{**good, "entries": two}])["family"] == "score"            # two exceptions
     assert df([{**good, "entries": [{"type": "exception", "data": {"values": ["x"]}}]}])["family"] == "score"
@@ -930,9 +1008,13 @@ def test_freeze_omitted_frames_score_as_today():
     # Sentry trimmed part of the stack: absence of app frames is not proven
     e = fev()
     e["entries"][0]["data"]["values"][0]["stacktrace"]["framesOmitted"] = [3, 9]
-    assert df([e])["family"] == "score"
+    assert df([e])["verdict"] == "freeze-few-users"
+    trimmed = many(3)
+    for t in trimmed:
+        t["entries"][0]["data"]["values"][0]["stacktrace"]["framesOmitted"] = [3, 9]
+    assert df(trimmed)["family"] == "score"
     e["entries"][0]["data"]["values"][0]["stacktrace"]["framesOmitted"] = None  # real 93 shape
-    assert df([e])["family"] == "route-freeze"
+    assert df([e])["verdict"] == "freeze-no-app-frame"
 
 
 def test_freeze_prompt_requires_duplicate_check_none_found_and_cheap_first_look():
@@ -946,13 +1028,19 @@ def test_freeze_one_value_with_app_frame_among_two_scores_as_today():
           "stacktrace": {"frames": FREEZE_FRAMES}}
     bad = {"type": "App Hanging", "mechanism": {"type": "AppHang"},
            "stacktrace": {"frames": FREEZE_FRAMES + [A6_APP_FRAME]}}
-    assert df([fev(values=[ok, bad])])["family"] == "score"
+    assert df([fev(values=[ok, bad], user=f"u{i}") for i in range(3)])["family"] == "score"
+    assert df([fev(values=[ok, bad])])["verdict"] == "freeze-few-users"
 
 
-def test_freeze_output_family_is_always_score_or_route_freeze():
-    assert set(FREEZE_VERDICT_FAMILY.values()) == {"score", "route-freeze"}
-    for data in (None, {}, {"events": [fev()]}, {"events": [fev(), None]}):
-        assert decide_freeze(data)["family"] in {"score", "route-freeze"}
+def test_freeze_output_family_is_always_a_known_family():
+    assert set(FREEZE_VERDICT_FAMILY.values()) == {"score", "route-freeze", "digest-freeze"}
+    for data in (None, {}, {"events": [fev()]}, {"events": [fev(), None]},
+                 {"events": [fev(env="development", build="debug")]}):
+        assert decide_freeze(data)["family"] in {"score", "route-freeze", "digest-freeze"}
+    # only route-freeze carries a cap
+    for v, fam in FREEZE_VERDICT_FAMILY.items():
+        out = _out_freeze(v, "x")
+        assert (out["severity_cap"] == "P3") == (fam == "route-freeze")
 
 
 def _cli_freeze(payload: str):
@@ -981,7 +1069,9 @@ def test_freeze_prompt_treats_an_invalid_family_as_score():
     # the invalid-family recovery is routine prose; bind the prompt to it so the
     # sentence cannot be dropped without this test failing
     prompt = (Path(__file__).resolve().parent / "routine-prompt-tik-sentry.md").read_text()
-    assert "whose `family` is not `score` or `route-freeze`" in prompt
+    assert "whose `family` is not `score`, `route-freeze` or `digest-freeze`" in prompt
+    assert '"issue_user_count"' in prompt   # the truncated-sample guard needs the aggregate
+    assert "dev-build freeze {shortId}" in prompt
     assert "freeze check failed for {shortId}" in prompt
     assert "decide this BEFORE reading #4604" in prompt   # unknown duplicate check never reads #4604
     assert "all pages up to 10 (1000 comments" in prompt   # newest comments must be seen

@@ -24,10 +24,11 @@ Two pure decision functions for the TIK Sentry-triage routine, sharing the
     routine's duplicate-check outcome as a REQUIRED input and can refuse (an open issue
     already tracks the fingerprint) or report that it could not decide (check absent or
     errored) -- neither of which is the fail-open `create` default. See its docstring.
-  - `decide_freeze()` (#4908, `--freeze`) -- the FREEZE severity gate. Given the latest
-    events of a new fingerprint, proves "every event is a production AppHang with no
-    in-app frame" (-> `route-freeze`, severity never above P3, comment on #4604) or
-    returns `score-as-today`; any doubt scores as today.
+  - `decide_freeze()` (#4908, `--freeze`; one-freeze-issue rule 2026-12-04) -- the
+    FREEZE gate. Given the latest events of a new fingerprint that are ALL freezes:
+    development builds only -> `digest-freeze` (no issue); production with no in-app
+    frame, or with fewer than 3 production users -> `route-freeze` (comment on #4604,
+    never above P3); otherwise, and on any doubt, `score` (its own issue).
 
 DESIGN INVARIANTS (council 2026-06-21, 2 rounds; Codex grounded review 3 rounds;
 family semantics revised #1431, 2026-07-15):
@@ -663,20 +664,35 @@ def _out_create(verdict, reason, dev_count=0, event_count=0):
     }
 
 
-# ---- freeze (AppHang) severity gate (issue #4908) --------------------------
+# ---- freeze (AppHang) gate (issue #4908; one-freeze-issue rule 2026-12-04) ----
 #
 # Path A scored severity from Sentry `userCount` alone, so a freeze report with no
 # EnviousWispr code in it (#4892: 31 users) became a P0 and a new issue although the
-# freeze volume is already owned by #4604. `decide_freeze` answers one question over
-# the latest events of a NEW fingerprint: is EVERY event a production AppHang whose
-# stack has no in-app frame other than the app entry point? Yes -> `route-freeze`
-# (severity never above P3; the routine comments on #4604 instead of filing). Any
-# doubt -> `score-as-today`: a crash, a hang with an app frame, a dev build, an
-# unreadable or partial event, a failed page all keep today's scoring, so a real
-# crash can never hide behind this rule. Plan: docs/feature-requests/issue-4908-*.md.
+# freeze volume is already owned by #4604 (#4908). Founder rule 2026-12-04: freezes
+# live on ONE issue (#4604). A new fingerprint whose events are ALL freezes (AppHang,
+# no crash) gets its own issue only when real customers keep hitting it:
+#   - no production event at all (our own development builds) -> `freeze-dev-only`
+#     (family `digest-freeze`: no issue, no #4604 comment, one run-digest line);
+#   - production, no in-app frame anywhere -> `freeze-no-app-frame` (route-freeze,
+#     any user count, as #4908 shipped);
+#   - production, in-app frame, fewer than FREEZE_OWN_ISSUE_MIN_PROD_USERS distinct
+#     production users -> `freeze-few-users` (route-freeze);
+#   - production, in-app frame (or a stack we cannot read), at least that many
+#     production users -> `score-as-today` (its own issue, today's scoring).
+# Anything that is not provably a freeze (a crash, fatal level, a non-AppHang
+# event, an unrecognised environment, an unreadable event or page) scores as today,
+# so a real crash can never hide behind this rule. User counting over-counts on
+# doubt (an event with no identity is its own user; a truncated sample also takes
+# the Sentry aggregate), so doubt files rather than hides.
+# Plans: docs/feature-requests/issue-4908-*.md; this change: PR body of the
+# one-freeze-issue change (2026-12-04).
+
+FREEZE_OWN_ISSUE_MIN_PROD_USERS = 3
 
 FREEZE_VERDICT_FAMILY = {
     "freeze-no-app-frame": "route-freeze",
+    "freeze-few-users": "route-freeze",
+    "freeze-dev-only": "digest-freeze",
     "score-as-today": "score",
 }
 
@@ -719,71 +735,103 @@ def _has_app_evidence(frame: dict) -> bool:
     return False
 
 
-def _freeze_event_reason(event, issue_level) -> str | None:
-    """None when this ONE event qualifies as a production AppHang with no app frame;
-    otherwise a short reason it does not (the whole set then scores as today)."""
-    if not isinstance(event, dict):
-        return "event is not an object"
-    # production only: positive tags, with is_development() as a backstop
+def _freeze_build(event) -> str | None:
+    """'production', 'development', or None (unrecognised: scores as today)."""
     release = _tag(event, "release")
     if not (isinstance(release, str) and release.strip()):
-        return "release tag missing or not a string"
-    if _tag(event, "environment") != "production":
-        return "environment tag is not production"
-    if _tag(event, "app.build_type") != "release":
-        return "app.build_type tag is not release"
-    if is_development({"release": release, "environment": "production",
-                       "build_type": "release"}):
-        return "development release string"
+        return None
+    env = _tag(event, "environment")
+    build = _tag(event, "app.build_type")
+    if env == "production" and build == "release":
+        if is_development({"release": release, "environment": "production",
+                           "build_type": "release"}):
+            return "development"
+        return "production"
+    if env == "development" or build == "debug":
+        return "development"
+    return None
+
+
+def _freeze_user_key(event):
+    """A stable identity for one production event, or None (counted as its own user).
+
+    Prefers the PostHog join tag, then Sentry's `user.id`."""
+    v = _tag(event, "analytics.distinct_id")
+    if isinstance(v, str) and v.strip():
+        return "a:" + v.strip()
+    user = event.get("user")
+    if isinstance(user, dict):
+        uid = user.get("id")
+        if isinstance(uid, (str, int)) and not isinstance(uid, bool) and str(uid).strip():
+            return "u:" + str(uid).strip()
+    return None
+
+
+def _freeze_event(event, issue_level):
+    """Classify ONE event. Returns (reason, build, app_frame): `reason` is None when the
+    event is provably a freeze (AppHang, no crash signal) from a recognised build;
+    otherwise a short reason and the whole set scores as today. `app_frame` is True
+    when an in-app frame is present OR the stack cannot prove its absence."""
+    if not isinstance(event, dict):
+        return "event is not an object", None, True
+    build = _freeze_build(event)
+    if build is None:
+        return "build is neither a recognised production nor development build", None, True
     # fatal anywhere means crash territory
     for lvl in (event.get("level"), _tag(event, "level"), issue_level):
         if isinstance(lvl, str) and lvl.strip().lower() == "fatal":
-            return "fatal level"
+            return "fatal level", build, True
     entries = event.get("entries")
     if not isinstance(entries, list):
-        return "no entries"
+        return "no entries", build, True
     exc = [e for e in entries if isinstance(e, dict) and e.get("type") == "exception"]
     if len(exc) != 1:
-        return "not exactly one exception entry"
+        return "not exactly one exception entry", build, True
     data = exc[0].get("data")
     values = data.get("values") if isinstance(data, dict) else None
     if not isinstance(values, list) or not values:
-        return "no exception values"
+        return "no exception values", build, True
+    app_frame = False
     for v in values:
         if not isinstance(v, dict):
-            return "exception value is not an object"
+            return "exception value is not an object", build, True
         mech = v.get("mechanism")
         if not isinstance(mech, dict) or mech.get("type") != "AppHang":
-            return "not an AppHang"
+            return "not an AppHang", build, True
         meta = mech.get("meta")
         if meta is not None:
             # crash metadata is judged by KEY PRESENCE; an unreadable `meta` cannot
             # prove the absence of a signal or Mach exception
             if not isinstance(meta, dict):
-                return "mechanism meta is not an object"
+                return "mechanism meta is not an object", build, True
             if "signal" in meta or "mach_exception" in meta:
-                return "crash metadata present"
+                return "crash metadata present", build, True
+        # From here the value is a freeze. The stack only decides app_frame; a stack
+        # we cannot read counts as an app frame (the visible part proves nothing).
         st = v.get("stacktrace")
         frames = st.get("frames") if isinstance(st, dict) else None
-        if not isinstance(frames, list) or not frames:
-            return "no frames"
-        if st.get("framesOmitted"):
-            # Sentry trimmed frames: the visible stack cannot prove "no app code"
-            return "frames omitted (incomplete stack)"
+        if not isinstance(frames, list) or not frames or st.get("framesOmitted"):
+            app_frame = True
+            continue
         for f in frames:
             if not isinstance(f, dict) or not isinstance(f.get("inApp"), bool):
-                return "frame shape unknown"
-            if _has_app_evidence(f):
-                return "in-app frame present"
-    return None
+                app_frame = True
+            elif _has_app_evidence(f):
+                app_frame = True
+    return None, build, app_frame
+
+
+def _valid_count(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
 def decide_freeze(data: dict) -> dict:
-    """Freeze severity gate (#4908). Input (JSON): {events: [<full Sentry event>...],
-    events_truncated, events_unreadable, issue_level}. Output: {verdict, family,
-    severity_cap, reason, event_count}. A truncated set does NOT block the cap (the
-    latest-100 sample is the decision set; the routine states `latest N of M`); every
-    other doubt does."""
+    """Freeze gate (#4908; one-freeze-issue rule 2026-12-04). Input (JSON):
+    {events: [<full Sentry event>...], events_truncated, events_unreadable,
+    issue_level, issue_user_count}. Output: {verdict, family, severity_cap, reason,
+    event_count, prod_users}. `issue_user_count` is the Sentry aggregate `userCount`
+    (lifetime, includes development); it is used only when the sample is truncated,
+    and then only to raise the count."""
     if not isinstance(data, dict):
         return _out_freeze("score-as-today", "input is not an object")
     if _as_bool(data.get("events_unreadable", False)):
@@ -792,22 +840,53 @@ def decide_freeze(data: dict) -> dict:
     if not isinstance(events, list) or not events:
         return _out_freeze("score-as-today", "no events to classify")
     issue_level = data.get("issue_level")
+    prod_keys, prod_anon, prod_events, any_app = set(), 0, 0, False
     for i, e in enumerate(events):
-        why = _freeze_event_reason(e, issue_level)
+        why, build, app_frame = _freeze_event(e, issue_level)
         if why is not None:
             return _out_freeze("score-as-today", f"event {i}: {why}", len(events))
-    return _out_freeze("freeze-no-app-frame",
-                       "every event is a production AppHang with no in-app frame "
-                       "beyond the app entry point", len(events))
+        if build == "production":
+            prod_events += 1
+            any_app = any_app or app_frame
+            key = _freeze_user_key(e)
+            if key is None:
+                prod_anon += 1
+            else:
+                prod_keys.add(key)
+    n = len(events)
+    if prod_events == 0:
+        return _out_freeze("freeze-dev-only",
+                           "every event is a freeze from a development build", n)
+    users = len(prod_keys) + prod_anon
+    truncated = _as_bool(data.get("events_truncated", False))
+    if truncated:
+        agg = _valid_count(data.get("issue_user_count"))
+        if agg is None:
+            # more events exist and their users are unknown: assume enough users
+            users = max(users, FREEZE_OWN_ISSUE_MIN_PROD_USERS)
+        else:
+            users = max(users, agg)
+    if not any_app:
+        return _out_freeze("freeze-no-app-frame",
+                           "every production event is a freeze with no in-app frame "
+                           "beyond the app entry point", n, users)
+    if users < FREEZE_OWN_ISSUE_MIN_PROD_USERS:
+        return _out_freeze("freeze-few-users",
+                           f"every event is a freeze; {users} production user(s), under "
+                           f"{FREEZE_OWN_ISSUE_MIN_PROD_USERS}", n, users)
+    return _out_freeze("score-as-today",
+                       f"freeze with an in-app frame from {users} production users", n,
+                       users)
 
 
-def _out_freeze(verdict, reason, event_count=0):
+def _out_freeze(verdict, reason, event_count=0, prod_users=0):
     return {
         "verdict": verdict,
         "family": FREEZE_VERDICT_FAMILY[verdict],
-        "severity_cap": "P3" if verdict == "freeze-no-app-frame" else None,
+        "severity_cap": "P3" if FREEZE_VERDICT_FAMILY[verdict] == "route-freeze" else None,
         "reason": reason,
         "event_count": event_count,
+        "prod_users": prod_users,
     }
 
 
