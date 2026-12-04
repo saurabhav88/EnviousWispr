@@ -1898,7 +1898,7 @@ final class MeetingCoordinator {
       // failed pass never adds one (#4008).
       attempted.subtract(retriedDuringDrain)
       retriedDuringDrain = []
-      guard let next = meetings.last(where: { isQueueEligible($0.id) && !attempted.contains($0.id) })
+      guard let next = meetings.last(where: { isQueueEligible($0) && !attempted.contains($0.id) })
       else { break }
       attempted.insert(next.id)
       let free = await deps.freeDiskBytes()
@@ -1918,7 +1918,11 @@ final class MeetingCoordinator {
 
   /// Whether the queue may run `id` now, from the current shown and live records.
   private func isQueueEligible(_ id: UUID) -> Bool {
-    guard let shown = meetings.first(where: { $0.id == id }) else { return false }
+    meetings.first(where: { $0.id == id }).map(isQueueEligible) ?? false
+  }
+
+  private func isQueueEligible(_ shown: MeetingRecord) -> Bool {
+    let id = shown.id
     return shown.state == .queued && !shown.deletionRequested && !deleting.contains(id)
       && !closeOwned.contains(id)
       // The live copy decides (#3994): a Delete audio whose save is still on its way has

@@ -233,6 +233,9 @@ enum MeetingWiring {
 
   static func make(_ inputs: Inputs) -> MeetingCoordinator {
     let store = inputs.store
+    // #4893: the meetings' own disk worker, so a slow meeting read never delays dictation
+    // recovery or Setup on `VolumeSpaceCache.shared`.
+    let meetingDisk = VolumeSpaceCache()
     let lane = MeetingLocalModelLane()
     let correctionAdmission = admission(lane: lane, dictationIdle: inputs.isDictationIdle)
     let coordinator = MeetingCoordinator(
@@ -273,8 +276,8 @@ enum MeetingWiring {
         settleDictationHold: { [otherAudioHold = inputs.otherAudioHold] in
           await otherAudioHold.meetingRecordingWillStart()
         },
-        freeDiskBytes: { await VolumeSpaceCache.shared.importantBytesAwaitingRefresh(at: store.root.path) },
-        cachedFreeDiskBytes: { VolumeSpaceCache.shared.importantBytes(at: store.root.path) },
+        freeDiskBytes: { await meetingDisk.importantBytesAwaitingRefresh(at: store.root.path) },
+        cachedFreeDiskBytes: { meetingDisk.importantBytes(at: store.root.path) },
         meetingCalendarAtStart: { [settings = inputs.settings] startedAt in
           guard settings.meetingUseCalendarForNames else { return nil }
           return await MeetingCalendarLookup.lookup(at: startedAt, bound: .seconds(1))
