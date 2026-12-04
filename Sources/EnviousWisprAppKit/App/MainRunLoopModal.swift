@@ -34,6 +34,7 @@ enum MainRunLoopModal {
   private static var stateWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
   static var isActive: Bool { !reservations.isEmpty }
+  static var isPresentedActive: Bool { reservations.contains(where: \.isPresented) }
   static var hasWaiter: Bool { !stateWaiters.isEmpty }
 
   /// Non-nil only while a `.relocationOffer` reservation is actively presented onscreen.
@@ -118,7 +119,7 @@ enum MainRunLoopModal {
     }
   }
 
-  /// Presents an `NSPanel` via `NSApp.runModal(for:)` off `_dispatch_main_q`.
+  /// Presents an `NSPanel` via `NSApp.runModal(for:)` off the main-queue job.
   @discardableResult
   static func runWindowModal<T: Sendable>(
     queued: Bool = false,

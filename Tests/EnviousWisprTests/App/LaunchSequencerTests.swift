@@ -275,6 +275,23 @@ struct LaunchSequencerTests {
     #expect(sequencer.phase == .started)
   }
 
+  @Test("onStart fires once when startNormally finishes and stays silent after handOff")
+  func onStartFiresOnceOnStartNormallyAndNeverAfterHandOff() {
+    let log = SequencerEventLog()
+    let sequencer = makeSequencer(startImmediately: false, log: log)
+    var startedCount = 0
+    sequencer.onStart { _ in startedCount += 1 }
+    #expect(startedCount == 0)
+    #expect(sequencer.startNormally() == true)
+    #expect(startedCount == 1)
+
+    let handedOff = makeSequencer(startImmediately: false, log: SequencerEventLog())
+    var handedOffStarted = false
+    handedOff.onStart { _ in handedOffStarted = true }
+    handedOff.handOff()
+    #expect(handedOffStarted == false)
+  }
+
   // MARK: No target yet
 
   @Test("An absent target is never forwarded to, and reopen returns true")

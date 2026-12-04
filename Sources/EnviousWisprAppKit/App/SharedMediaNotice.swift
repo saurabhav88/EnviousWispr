@@ -1,7 +1,7 @@
 import AppKit
 
 /// The receiver owns failures after macOS has delivered the share.
-package enum SharedMediaNotice: Sendable {
+package enum SharedMediaNotice: Equatable, Sendable {
   case unavailable
   case finishSetup
   case moveToApplications
@@ -63,6 +63,7 @@ package final class PreflightShareNoticeGate {
 
   private var pendingNotice: SharedMediaNotice?
   private var drainTask: Task<Void, Never>?
+  private var drainToken: UUID?
   private let presentAlert: @MainActor (MainRunLoopModal.AlertPlacement, SharedMediaNotice) async -> Bool
 
   package convenience init() {
@@ -79,29 +80,45 @@ package final class PreflightShareNoticeGate {
 
   package func enqueue(
     _ notice: SharedMediaNotice,
-    eligibility: @escaping @MainActor () -> Eligibility
+    eligibility: @escaping @MainActor (SharedMediaNotice) -> Eligibility
   ) {
-    guard eligibility() != .ineligible else { return }
+    guard eligibility(notice) != .ineligible else { return }
     pendingNotice = notice
     guard drainTask == nil else { return }
+    let token = UUID()
+    drainToken = token
     drainTask = Task { @MainActor [weak self] in
-      await self?.drain(eligibility: eligibility)
+      await self?.drain(token: token, eligibility: eligibility)
     }
   }
 
   package func cancel() {
     pendingNotice = nil
+    drainToken = nil
     drainTask?.cancel()
     drainTask = nil
   }
 
-  private func drain(eligibility: @escaping @MainActor () -> Eligibility) async {
+  /// Cancels only when the queued (not-yet-presented) notice matches `notice`.
+  package func cancelPending(_ notice: SharedMediaNotice) {
+    guard pendingNotice == notice else { return }
+    cancel()
+  }
+
+  private func drain(
+    token: UUID,
+    eligibility: @escaping @MainActor (SharedMediaNotice) -> Eligibility
+  ) async {
     defer {
-      drainTask = nil
-      pendingNotice = nil
+      if drainToken == token {
+        drainToken = nil
+        drainTask = nil
+        pendingNotice = nil
+      }
     }
     while !Task.isCancelled {
-      switch eligibility() {
+      guard let current = pendingNotice else { return }
+      switch eligibility(current) {
       case .ineligible:
         return
       case .awaitOfferOrProgress:
@@ -114,11 +131,11 @@ package final class PreflightShareNoticeGate {
         let shown = await presentAlert(
           .nestedOverRelocationOffer(
             offerID: offerID,
-            isEligible: { eligibility() == .awaitOfferOrProgress }
+            isEligible: { eligibility(notice) == .awaitOfferOrProgress }
           ),
           notice
         )
-        if !shown, pendingNotice == nil, eligibility() != .ineligible {
+        if !shown, pendingNotice == nil, eligibility(notice) != .ineligible {
           pendingNotice = notice
           await MainRunLoopModal.waitForStateChange()
         }
@@ -134,11 +151,11 @@ package final class PreflightShareNoticeGate {
         let shown = await presentAlert(
           .queued(
             reason: "preflightShareNotice",
-            isEligible: { eligibility() == .eligibleStandalone }
+            isEligible: { eligibility(notice) == .eligibleStandalone }
           ),
           notice
         )
-        if !shown, pendingNotice == nil, eligibility() != .ineligible {
+        if !shown, pendingNotice == nil, eligibility(notice) != .ineligible {
           pendingNotice = notice
           await MainRunLoopModal.waitForStateChange()
         }

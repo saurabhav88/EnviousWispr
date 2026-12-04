@@ -71,6 +71,7 @@ package final class LaunchSequencer<Target: LaunchTarget> {
   @ObservationIgnored private var terminationRequestedWhileStarting = false
   @ObservationIgnored private let drainTelemetryWithoutTarget: @MainActor () -> Void
   @ObservationIgnored private var drainedWithoutTarget = false
+  @ObservationIgnored private var onDidStart: (@MainActor (Target) -> Void)?
 
   /// `drainTelemetryWithoutTarget` runs when the app quits before a target was ever built (the
   /// first-launch Move offer, including a successful move's hand-off): no `AppLifecycleCoordinator`
@@ -195,8 +196,21 @@ package final class LaunchSequencer<Target: LaunchTarget> {
 
     phase = .started
     MainRunLoopModal.notifyStateWaiters()
+    let didStartHandler = onDidStart
+    onDidStart = nil
+    didStartHandler?(built)
     replayMissedActivationIfDue()
     return phase == .started
+  }
+
+  /// Registers a one-shot callback invoked when a deferred launch transitions to `.started`.
+  /// Calls immediately if already `.started`.
+  package func onStart(_ handler: @escaping @MainActor (Target) -> Void) {
+    if phase == .started, let target {
+      handler(target)
+    } else if phase == .waiting || phase == .starting {
+      onDidStart = handler
+    }
   }
 
   /// A termination reported while `.starting` (construction or a held callback was running) is
