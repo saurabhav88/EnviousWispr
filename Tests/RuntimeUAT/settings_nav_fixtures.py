@@ -733,7 +733,7 @@ def valued_cases():
                     f.named("AXButton", sn.GIFT_CAPTION, value=f.t(unread["value"]), press=toggle),
                     f.named("AXButton", "Send feedback")])
                 return el("AXWindow", children=[toolbar] + ([pop_el] if showing["open"] else []))
-            pop = sn.open_gift(f.ax(), root)
+            pop = sn.open_gift(f.ax(), root, skip_unread=True)
             rows.append((f"gift dropdown observed, German={german}", pop["AXRole"], "AXPopover"))
             again = sn.open_gift(f.ax(), root)
             rows.append((f"an open dropdown is reused, not toggled shut, German={german}",
@@ -746,6 +746,17 @@ def valued_cases():
             except sn.NavigationError:
                 got = "refused"
             rows.append((f"an unread gift is never opened (it would mark notes read), German={german}",
+                         (got, showing["presses"]), ("refused", 0)))
+            pop = sn.open_gift(f.ax(), root, skip_unread=True)
+            rows.append((f"an accepted unread gift stays unopened, German={german}",
+                         (pop, showing["presses"], showing["open"]), (None, 0, False)))
+            unread["value"] = "Unexpected release note state"
+            try:
+                sn.open_gift(f.ax(), root, skip_unread=True)
+                got = "accepted"
+            except sn.NavigationError:
+                got = "refused"
+            rows.append((f"an unknown gift state is refused, German={german}",
                          (got, showing["presses"]), ("refused", 0)))
     blocks.append(("Gift dropdown", gift_menu))
 

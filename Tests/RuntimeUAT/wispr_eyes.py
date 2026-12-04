@@ -764,13 +764,20 @@ def nav(page, tab=None, leave_answer=None):
     return True
 
 
-def gift(opened=True):
+def gift(opened=True, *, details=None):
     """Reach What's New & Updates by its toolbar caption; observe the dropdown.
     Closing uses the popover's AXCancel and observes disappearance. Never checks for updates.
     """
     _ensure_connected()
     try:
-        popover = _sn.open_gift(_ax(), lambda: _app)
+        popover = _sn.open_gift(_ax(), lambda: _app, skip_unread=not opened)
+        if popover is None:
+            message = "Unread release notes: popover left unopened"
+            if details is None:
+                print(message)
+            else:
+                details.append(message)
+            return True
         if not opened:
             perform_action(popover, "AXCancel")
             _sn.wait_until(_ax(), lambda: not any(
@@ -1805,9 +1812,10 @@ def scan(toggle=False):
             results.append(("App Settings (remembered tab)", "OK" if ok else "BLOCKED",
                             time.time() - t0, []))
             t0 = time.time()
-            ok = gift(opened=False)
+            details = []
+            ok = gift(opened=False, details=details)
             results.append(("What's New & Updates", "OK" if ok else "BLOCKED",
-                            time.time() - t0, []))
+                            time.time() - t0, details))
     finally:
         total = time.time() - t_total
         close_window()

@@ -615,9 +615,10 @@ def _gift_heading(ax, el):
             and _labelled(ax, el, "What's New", role=None))
 
 
-def open_gift(ax, root_of, timeout=3.0):
+def open_gift(ax, root_of, timeout=3.0, *, skip_unread=False):
     """Open the toolbar gift and require its OWN popover heading and both footer actions.
-    Never checks for updates or follows the release link. Returns the presented popover.
+    Returns the presented popover, or None if unread notes are allowed to stay unopened.
+    Never checks for updates or follows the release link.
     """
     root = root_of()
     toolbars = [e for e in ax.walk(root) if ax.role(e) == "AXToolbar"
@@ -640,10 +641,15 @@ def open_gift(ax, root_of, timeout=3.0):
     if not existing:
         # Opening marks the notes read in the app's real saved settings, and nothing
         # here can put the unread state back, so an unread gift is never opened.
-        if ax.text(opener, "AXValue") not in ax.terms("No new release notes"):
+        value = ax.text(opener, "AXValue")
+        if value in ax.terms("New release notes"):
+            if skip_unread:
+                return None
             raise NavigationError(
                 "the gift has unread release notes; opening it would mark them read. "
                 "Open it by hand first, or run with isolated settings")
+        if value not in ax.terms("No new release notes"):
+            raise NavigationError("could not determine whether the gift has unread release notes")
         ax.press(opener)
     found = {}
 
