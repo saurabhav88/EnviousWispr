@@ -53,6 +53,7 @@ struct LLMPolishStepTelemetryTests {
           self.limbFailureCalls.append((limb, op, result, cat, dur))
         },
         breadcrumbStarted: { message, data in
+          expectNoScrubbedNumericBreadcrumbKeys(data, breadcrumb: message)
           self.startedCalls.append((message, data))
         },
         captureProviderInitError: { error in
@@ -62,6 +63,7 @@ struct LLMPolishStepTelemetryTests {
           self.afmPolishErrorCalls.append(error)
         },
         breadcrumbCompleted: { message, data in
+          expectNoScrubbedNumericBreadcrumbKeys(data, breadcrumb: message)
           self.completedCalls.append((message, data))
         },
         recordPolishSkipped: { provider, reason, takeID, modelSize in
