@@ -99,6 +99,8 @@ struct InverseTextNormalizerDigitStringDecimalTests {
     ("items ,5", "items,5"),
     ("items period 5 more", "items. 5 more"),
     ("twenty.5 more", "20.5 more"),
+    ("Use version 1 .2 .3.", "Use version 1.2.3."),
+    ("It costs $ .50 now", "It costs $.50 now"),
   ]
 
   @Test("a leading-dot decimal keeps its space; stray spaces before punctuation still close up (#2049)", arguments: leadingDotRows)
