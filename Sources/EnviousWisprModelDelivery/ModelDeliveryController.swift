@@ -479,9 +479,20 @@ public actor ModelDeliveryController {
     guard var entry = entries[identity], let task = entry.activeTask else {
       return .nothingToCancel
     }
+    // Snapshot the phase THIS press cancelled: a newer attempt can take the entry
+    // during the drain below, and its phase is not this press's (#4911).
+    let cancelledPhase = phaseAtCancel(identity: identity)
+    // #4911: the drain reads what the cancelled attempt left in staging, for every
+    // outcome but admitted, before any retry queued behind it can touch staging
+    // (contract §3 point 2).
+    let drain = Task { () -> DeliveryOutcome in
+      let outcome = await task.value
+      if case .admitted = outcome { return outcome }
+      return .cancelled(resumable: self.hasStagedPartials(identity: identity))
+    }
     entry.generation += 1
     entry.cancelLatched = true
-    entry.drainingTask = task
+    entry.drainingTask = drain
     entry.activeTask = nil
     entries[identity] = entry
     // The move to draining has LANDED here, so this is the only honest place to
@@ -493,7 +504,7 @@ public actor ModelDeliveryController {
     // Drain barrier: the attempt task finishes only after its URLSession
     // delegate delivered terminal completion and file handles closed —
     // signal-based, no timer (EG-1 #1287).
-    let outcome = await task.value
+    let outcome = await drain.value
     // The generation bump above orphaned the attempt's own clearTask, so
     // release the ledger here — a cancelled download must not keep blocking
     // other identities' disk preflight (code-diff r5 P2).
@@ -506,25 +517,35 @@ public actor ModelDeliveryController {
     // abandoned downloads it exists to reclaim — a no-op for the feature's
     // primary population.
     //
-    // Safe here and not earlier: the `await task.value` above IS the drain
+    // Safe here and not earlier: the `await drain.value` above IS the drain
     // barrier, so by this line there is nothing left for a later
     // `startAttempt` to wait on. Generation-guarded so a NEW attempt that
     // started during the await keeps its own draining task.
-    if entries[identity]?.generation == entry.generation {
+    let ownsEntry = entries[identity]?.generation == entry.generation
+    if ownsEntry {
       entries[identity]?.drainingTask = nil
+      entries[identity]?.reservedBytes = 0
     }
-    entries[identity]?.reservedBytes = 0
     if case .admitted = outcome {
       // Completion won the race (its terminal slice ran before our bump was
       // observed): the cache IS admitted — no cancel event, no cancelled
-      // state (exhaustive r7 P1: one terminal event per attempt).
-      entries[identity]?.cancelLatched = false
-      setState(identity, .admitted)
+      // state (exhaustive r7 P1: one terminal event per attempt). Never
+      // overwrite a newer owner.
+      if ownsEntry {
+        entries[identity]?.cancelLatched = false
+        setState(identity, .admitted)
+      }
       return .nothingToCancel
     }
-    let resumable = hasStagedPartials(identity: identity)
-    setState(identity, .cancelled(resumable: resumable))
-    emit(identity, .cancel(phaseAtCancel: phaseAtCancel(identity: identity), resumable: resumable))
+    // The drain read staging when the cancelled attempt ended, before any newer attempt ran.
+    let resumable: Bool
+    if case .cancelled(let drained) = outcome {
+      resumable = drained
+    } else {
+      resumable = hasStagedPartials(identity: identity)
+    }
+    if ownsEntry { setState(identity, .cancelled(resumable: resumable)) }
+    emit(identity, .cancel(phaseAtCancel: cancelledPhase, resumable: resumable))
     return .cancelled(resumable: resumable)
   }
 
@@ -817,7 +838,10 @@ public actor ModelDeliveryController {
     entries[identity] = entry
 
     let task = Task<DeliveryOutcome, Never> { [weak self] in
-      if let drain { _ = await drain.value }
+      if let drain {
+        _ = await drain.value
+        await self?.releaseInheritedReservation(identity, generation: generation)
+      }
       guard let self else { return .failed(DeliveryFailure(reason: .unknown, detail: "gone")) }
       return await self.runAttempt(
         registration, generation: generation, trigger: trigger, fetchIfMissing: fetchIfMissing)
@@ -826,6 +850,13 @@ public actor ModelDeliveryController {
     let outcome = await task.value
     clearTask(identity: identity, generation: generation)
     return outcome
+  }
+
+  /// #4911: the drained predecessor's reservation is released at the handoff;
+  /// this attempt reserves its own bytes later in preflight.
+  private func releaseInheritedReservation(_ identity: ModelIdentity, generation: Int) {
+    guard entries[identity]?.generation == generation else { return }
+    entries[identity]?.reservedBytes = 0
   }
 
   private func clearTask(identity: ModelIdentity, generation: Int) {
@@ -1271,9 +1302,7 @@ public actor ModelDeliveryController {
     // or a superseding startAttempt() bumped the generation, so that winner
     // owns the terminal event — a stale attempt must not emit or log a
     // second one (attempt_failed + cancel for one attempt). It only reports
-    // its outcome; deliberately NOT finishCancelled(), whose latch-reset
-    // branch could emit a spurious cancel when a new attempt already reset
-    // `cancelLatched`.
+    // the stale outcome, without publishing state or an event.
     guard entries[identity]?.generation == generation else {
       return .cancelled(resumable: hasStagedPartials(identity: identity))
     }
@@ -1288,15 +1317,15 @@ public actor ModelDeliveryController {
     return .failed(failure)
   }
 
-  /// Cancel exit: the cancel EVENT is owned by `cancel()` (first-wins latch);
-  /// the attempt task only reports its outcome — never a paired
-  /// attempt_failed(cancelled) (D3 sequencing invariant).
+  /// Cancel exit: an explicit `cancel()` owns its event, and a stale generation's
+  /// terminal belongs to whoever bumped it. A still-current, unlatched attempt
+  /// reports its own cancellation, never a paired attempt_failed(cancelled)
+  /// (D3 sequencing invariant; #4911).
   private func finishCancelled(_ identity: ModelIdentity, generation: Int) -> DeliveryOutcome {
     let resumable = hasStagedPartials(identity: identity)
-    if entries[identity]?.cancelLatched != true {
-      // Cancellation arrived through task-tree cancellation without a
-      // cancel() call (e.g. controller torn down): still one cancel event.
-      setState(identity, .cancelled(resumable: resumable), ifGeneration: generation)
+    if entries[identity]?.generation == generation, entries[identity]?.cancelLatched != true {
+      // Task cancellation without a cancel() call: still one cancel event.
+      setState(identity, .cancelled(resumable: resumable))
       emit(identity, .cancel(phaseAtCancel: "downloading", resumable: resumable))
     }
     return .cancelled(resumable: resumable)
