@@ -1,3 +1,4 @@
+import Darwin
 import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import Foundation
@@ -289,17 +290,25 @@ struct HistoryCatalogSessionTests {
 
   @Test(
     "An outside notice for a dictation that did not change never shows the label",
-    .timeLimit(.minutes(1)))
-  func unchangedNoticeStaysQuiet() async throws {
+    .timeLimit(.minutes(1)), arguments: [false, true])
+  func unchangedNoticeStaysQuiet(throughSymlinkedParent: Bool) async throws {
     let created = root()
-    defer { try? FileManager.default.removeItem(at: created) }
+    var sessionClosed = true
+    defer { if sessionClosed { try? FileManager.default.removeItem(at: created) } }
     // Resolve the temporary folder's symlinked /var first: a scoped refresh names a file by the
     // path the notice carries, and its saved proof is keyed by the path the scan found.
     try FileManager.default.createDirectory(at: created, withIntermediateDirectories: true)
     // `resolvingSymlinksInPath` maps /private/var back to /var, so ask the system for the real path.
     let resolved = try #require(realpath(created.path, nil))
     defer { free(resolved) }
-    let root = URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
+    var root = URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
+    if throughSymlinkedParent {
+      // #4689: the same store reached through a symlinked parent. Enumeration returns the real
+      // path while a scoped refresh keeps the alias, so one file must still have one path.
+      let alias = created.appendingPathComponent("alias", isDirectory: true)
+      try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: root)
+      root = alias
+    }
     let (changes, store, meetings) = sources(root)
     try save(5, into: store)
     let known = Transcript(
@@ -314,8 +323,16 @@ struct HistoryCatalogSessionTests {
       try FileManager.default.setAttributes(
         [.modificationDate: Date(timeIntervalSinceNow: -86_400)], ofItemAtPath: file.path)
     }
+    let catalogSources = store.historyCatalogSources(meetings: meetings)
+    let scanned = try catalogSources.paths(requireMeetings: false).map(\.path)
+    let scoped = try #require(catalogSources.path(for: .transcript(known.id))).path
+    #expect(scanned.contains(scoped), "scan and scoped refresh name one file differently: \(scoped)")
+    if !throughSymlinkedParent {
+      let old = try #require(files.first { $0.lastPathComponent == "\(known.id.uuidString).json" })
+      #expect(scanned.contains { $0.utf8.elementsEqual(old.path.utf8) }, "a plain root keeps its path bytes")
+    }
     let session = HistoryCatalogSession(
-      changes: changes, sources: store.historyCatalogSources(meetings: meetings),
+      changes: changes, sources: catalogSources,
       directory: root.appendingPathComponent("catalog"))
     let coordinator = TranscriptCoordinator(store: store)
     coordinator.catalogSession = session
@@ -332,9 +349,15 @@ struct HistoryCatalogSessionTests {
     while session.noticeCount == notices, !Task.isCancelled {
       await session.waitForChange(revision: session.revision, notices: notices)
     }
-    try #require(!Task.isCancelled, "the notice did not reach the session")
+    let reached = !Task.isCancelled
     await session.waitForIndexingForTesting()
-    #expect(session.status == .ready)
+    let status = session.status
+    // Close the catalog handle before the fixture folder and its symlink are removed (#5023).
+    let closed = await session.closeForTesting()
+    sessionClosed = closed
+    try #require(closed, "the session did not close; the fixture is left in place")
+    try #require(reached, "the notice did not reach the session")
+    #expect(status == .ready)
     #expect(trace.isEmpty == false, "the scoped refresh ran and reported")
     #expect(trace.allSatisfy { $0.shows == false }, "the label never showed: \(trace.map(\.shows))")
   }
@@ -468,6 +491,48 @@ struct HistoryCatalogSessionTests {
     #expect(launch.trace.first.map { $0.status == .updating && $0.shows } == true, "\(launch.trace.map(\.shows))")
     #expect(Self.shownUntilCertified(launch.trace), "shown until certified: \(launch.trace.map(\.shows))")
     #expect(launch.trace.last.map { $0.status == .ready && $0.shows == false } == true)
+  }
+
+  @Test("An aliased catalog replaces its legacy scan key without losing the card (#4689)")
+  func aliasedCatalogUpgrade() async throws {
+    let fixture = root()
+    defer { try? FileManager.default.removeItem(at: fixture) }
+    let physical = fixture.appendingPathComponent("physical", isDirectory: true)
+    try FileManager.default.createDirectory(at: physical, withIntermediateDirectories: true)
+    let alias = fixture.appendingPathComponent("alias", isDirectory: true)
+    try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: physical)
+    let (_, store, meetings) = sources(alias)
+    let row = Transcript(text: "saved card", processingTime: 0, backendType: .parakeet)
+    try store.save(row)
+    let input = store.historyCatalogSources(meetings: meetings)
+    let path = try #require(input.path(for: .transcript(row.id)))
+    let real = try #require(realpath(path.path, nil))
+    defer { free(real) }
+    let legacy = String(cString: real)
+    try #require(legacy != path.path)
+    let catalog = try HistoryCatalog(
+      directory: fixture.appendingPathComponent("catalog"), projectionContext: "test")
+    let project: @Sendable (HistoryCatalogSources.Saved) -> HistoryCatalog.Projection? = { saved in
+      saved.transcript.map { row in
+        HistoryCatalog.Projection(
+          summary: .init(
+            key: .init(tab: .dictations, id: row.id), date: row.createdAt, preview: row.text,
+            sources: saved.versions),
+          searchableFields: [row.text])
+      }
+    }
+    let seed = try #require(input.snapshot(of: path, at: Date()).saved.flatMap(project))
+    // A pre-fix catalog: only the resolved key exists; the embedded proofs name the configured path.
+    try await catalog.apply(
+      [seed], removing: [],
+      recording: [.init(path: legacy, versions: seed.summary.sources, key: seed.summary.key)])
+    let before = try await catalog.page(.init(tab: .dictations)) { try $0.sourcesStillMatch() }
+    try #require(before.summaries.map(\.key.id) == [row.id])
+    _ = try await HistoryCatalogReconciliation(catalog: catalog, sources: input, project: project)
+      .reconcile()
+    let after = try await catalog.page(.init(tab: .dictations)) { try $0.sourcesStillMatch() }
+    #expect(after.summaries.map(\.key.id) == [row.id])
+    #expect(try await catalog.sourceProgress().keys.sorted() == [path.path])
   }
   #endif
 }

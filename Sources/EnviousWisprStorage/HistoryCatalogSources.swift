@@ -125,16 +125,26 @@ package struct HistoryCatalogSources: Sendable {
 
   func path(for scope: HistorySourceChanges.Scope) -> URL? {
     switch scope {
-    case .transcript(let id): transcriptDirectory.appendingPathComponent("\(id.uuidString).json")
+    case .transcript(let id): transcriptDirectory.appendingPathComponent("\(id.uuidString).json", isDirectory: false)
     case .meeting(let id): meetings.recordURL(for: id)
     case .all: nil
     }
   }
 
   func paths(requireMeetings: Bool) throws -> [URL] {
-    try scanTranscriptFiles(in: transcriptDirectory, allowMissing: false)
+    // #4689: one spelling per file. Enumeration returns the resolved folder under a symlinked
+    // parent; scoped refreshes name it from the configured folder. Decide once per scan: when the
+    // configured spelling matches what enumeration returns (the app's own root does), the
+    // enumerated URLs are kept with no per-file work; any other spelling (a symlink, a `..` part)
+    // rebuilds them.
+    let scanned = try scanTranscriptFiles(in: transcriptDirectory, allowMissing: false)
+    let sameSpelling = scanned.first.map { $0.deletingLastPathComponent().path == transcriptDirectory.path } ?? true
+    let transcripts = sameSpelling ? scanned : scanned.map {
+      transcriptDirectory.appendingPathComponent($0.lastPathComponent, isDirectory: false)
+    }
+    return try transcripts
       + scanTranscriptFiles(in: pendingDirectory, allowMissing: true).map {
-        transcriptDirectory.appendingPathComponent($0.lastPathComponent)
+        transcriptDirectory.appendingPathComponent($0.lastPathComponent, isDirectory: false)
       }
       + files(in: meetings.root, allowMissing: !requireMeetings).compactMap { folder in
         UUID(uuidString: folder.lastPathComponent).map { meetings.recordURL(for: $0) }
