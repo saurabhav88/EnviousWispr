@@ -954,20 +954,37 @@ struct PasteServiceClipboardContractTests {
 
     // Verify held snapshot decoding still succeeds even when `sharedClipboardReadLane` is occupied (.busy).
     let laneOccupied = OSAllocatedUnfairLock(initialState: false)
+    let holdEnded = OSAllocatedUnfairLock(initialState: false)
     let releaseOccupied = DispatchSemaphore(value: 0)
+    defer { releaseOccupied.signal() }
     let holdTask = Task {
-      _ = await PasteService.sharedClipboardReadLane.bounded(bound: .seconds(2.0)) { _, _ in
+      let res = await PasteService.sharedClipboardReadLane.bounded(bound: .seconds(2.0)) { _, _ in
         laneOccupied.withLock { $0 = true }
         _ = releaseOccupied.wait(timeout: .now() + 2.0)
         return "held"
       }
+      holdEnded.withLock { $0 = true }
+      return res
     }
-    while !laneOccupied.withLock({ $0 }) {
+    let occupyDeadline = ContinuousClock.now + .seconds(2.0)
+    while !laneOccupied.withLock({ $0 }) && !holdEnded.withLock({ $0 })
+      && ContinuousClock.now < occupyDeadline
+    {
       try await Task.sleep(for: .milliseconds(5))
     }
+    try #require(
+      laneOccupied.withLock { $0 }, "sharedClipboardReadLane did not admit hold task within 2s")
     let heldDecodedWhileReadLaneBusy = await ClipboardCleanup.userPlainText(from: board)
+    #expect(
+      !holdEnded.withLock { $0 },
+      "Hold on sharedClipboardReadLane must remain active through held decoding")
     releaseOccupied.signal()
-    _ = await holdTask.value
+    let holdOutcome = await holdTask.value
+    if case .value("held") = holdOutcome {
+      // Expected
+    } else {
+      Issue.record("Expected hold on sharedClipboardReadLane to finish cleanly, got \(holdOutcome)")
+    }
     #expect(heldDecodedWhileReadLaneBusy == "Inherited\nRTF")
 
     // Verify `boundedPlainText` drops an over-budget late decode cleanly without touching @MainActor.
