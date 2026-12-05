@@ -167,16 +167,24 @@ enum TranscribeFileExport {
     )
   }
 
-  /// Runs the save panel, suggesting the recording's name without its extension. `text` is
-  /// read only after the user confirms, as the view method read it (local review, #2938).
+  /// Runs the save panel off Swift concurrency's main-queue job, suggesting the
+  /// recording's name without its extension. `text` is read only after the user confirms
+  /// and `isEligible()` remains true.
   @MainActor static func save(
-    _ text: @autoclosure @MainActor () -> String, suggestedName: String?
-  ) -> SaveOutcome? {
-    let panel = NSSavePanel()
-    panel.allowedContentTypes = [.plainText]
-    panel.nameFieldStringValue =
-      (suggestedName as NSString?)?.deletingPathExtension ?? defaultName
-    guard panel.runModal() == .OK, let url = panel.url else { return nil }
+    suggestedName: String?,
+    isEligible: @escaping @MainActor () -> Bool = { true },
+    text: @escaping @MainActor () -> String
+  ) async -> SaveOutcome? {
+    let url = await MainRunLoopModal.runPanel(isEligible: isEligible) {
+      let panel = NSSavePanel()
+      panel.allowedContentTypes = [.plainText]
+      panel.nameFieldStringValue =
+        (suggestedName as NSString?)?.deletingPathExtension ?? defaultName
+      return (panel, { response in
+        response == .OK ? panel.url : nil
+      })
+    }
+    guard let url, !Task.isCancelled, isEligible() else { return nil }
     do {
       try text().write(to: url, atomically: true, encoding: .utf8)
       return .saved(fileName: url.lastPathComponent)

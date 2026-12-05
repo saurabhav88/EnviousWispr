@@ -1,5 +1,7 @@
 import AppKit
 import EnviousWisprAppKitTestSupport
+import EnviousWisprCore
+import EnviousWisprPostProcessing
 import Foundation
 import Testing
 
@@ -267,6 +269,67 @@ struct MainRunLoopModalRealBoundaryTests {
     } else {
       Issue.record("expected .queued retry after Move offer closed, got \(placements)")
     }
+    #expect(MainRunLoopModal.isActive == false)
+  }
+
+  @Test(
+    "PR 1B file panels refuse open overlaps without blocking or evaluating post-OK work",
+    .enabled(if: appKitAvailable))
+  func allPR1BPanelEntryPointsRefuseOpenOverlapWithoutBlocking() async {
+    let fallbackTimer = Timer(timeInterval: 3.0, repeats: false) { _ in
+      MainActor.assumeIsolated { NSApp.stopModal() }
+    }
+    RunLoop.main.add(fallbackTimer, forMode: .modalPanel)
+    RunLoop.main.add(fallbackTimer, forMode: .default)
+    defer { fallbackTimer.invalidate() }
+
+    var snippetsRefreshed = false
+    var transcribeTextEvaluated = false
+    var snippetsOutcome: SnippetsExportAction.Outcome?
+    var wordsSelection: (URL, CustomWordsExportFormat)?
+    var wordsImportURL: URL?
+    var snippetImportURL: URL?
+    var transcribeOutcome: TranscribeFileExport.SaveOutcome?
+
+    let vocabulary = SnippetVocabulary(
+      snippets: [Snippet(trigger: "t", expansion: "e")], keyword: "hey", generation: 1)
+
+    let modalResult: Int? = await MainRunLoopModal.runWindowModal {
+      let panel = ModalTestPanel(
+        contentRect: NSRect(x: 0, y: 0, width: 40, height: 40),
+        styleMask: [.borderless], backing: .buffered, defer: true)
+      Task { @MainActor in
+        snippetsOutcome = await SnippetsExportAction.run(
+          vocabulary: vocabulary,
+          currentVocabulary: {
+            snippetsRefreshed = true
+            return .notVerified(vocabulary)
+          }
+        )
+        wordsSelection = await CustomWordsExportPanel.chooseDestination(
+          exportableCount: 1, formats: [.json, .csv])
+        wordsImportURL = await CustomWordsImportFilePanel.chooseFile()
+        snippetImportURL = await SnippetImportFilePanel.chooseFile()
+        transcribeOutcome = await TranscribeFileExport.save(
+          suggestedName: "Sample",
+          text: {
+            transcribeTextEvaluated = true
+            return "Transcript"
+          }
+        )
+        NSApp.stopModal()
+      }
+      return (panel, { _ in 99 })
+    }
+
+    #expect(modalResult == 99)
+    #expect(snippetsOutcome == .cancelled)
+    #expect(snippetsRefreshed == false)
+    #expect(wordsSelection == nil)
+    #expect(wordsImportURL == nil)
+    #expect(snippetImportURL == nil)
+    #expect(transcribeOutcome == nil)
+    #expect(transcribeTextEvaluated == false)
     #expect(MainRunLoopModal.isActive == false)
   }
 

@@ -31,33 +31,27 @@ enum CustomWordsImportFilePanel {
     )
   }
 
-  static func chooseFile(registry: ImportFileRegistry = .v1) -> URL? {
-    let panel = NSOpenPanel()
-    panel.title = titleText
-    panel.prompt = promptText
-    panel.message = messageText
-    panel.allowedContentTypes = registry.acceptedContentTypes
-    panel.allowsMultipleSelection = false
-    panel.canChooseDirectories = false
-    panel.canChooseFiles = true
+  static func chooseFile(registry: ImportFileRegistry = .v1) async -> URL? {
+    await MainRunLoopModal.runPanel {
+      let panel = NSOpenPanel()
+      panel.title = titleText
+      panel.prompt = promptText
+      panel.message = messageText
+      panel.allowedContentTypes = registry.acceptedContentTypes
+      panel.allowsMultipleSelection = false
+      panel.canChooseDirectories = false
+      panel.canChooseFiles = true
 
-    // `allowedContentTypes` filters by CONFORMANCE, but the registry parses by
-    // EXACT extension — so on its own the panel would offer a `.csv` (which
-    // conforms to plain text) and the import would then refuse it. The user
-    // would have picked a file the app had just told them was acceptable
-    // (cloud review, #1683).
-    //
-    // The delegate closes that gap by asking the registry the SAME question
-    // the import will ask. Selectability is therefore defined in one place: a
-    // format is offered exactly when a parser claims it, so the two can never
-    // drift apart as formats are added.
-    let delegate = RegistryFilter(registry: registry)
-    panel.delegate = delegate
+      let delegate = RegistryFilter(registry: registry)
+      panel.delegate = delegate
 
-    let choice = panel.runModal() == .OK ? panel.url : nil
-    // The panel holds its delegate weakly; keep it alive until the modal ends.
-    withExtendedLifetime(delegate) {}
-    return choice
+      // Keep the delegate alive through the modal panel since NSOpenPanel holds delegate weakly.
+      return (panel, { response in
+        withExtendedLifetime(delegate) {
+          response == .OK ? panel.url : nil
+        }
+      })
+    }
   }
 
   /// Enables only the files the import can actually read.

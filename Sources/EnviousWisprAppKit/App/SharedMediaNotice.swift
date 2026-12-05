@@ -65,18 +65,38 @@ package final class PreflightShareNoticeGate {
   private var inFlightNotice: SharedMediaNotice?
   private var drainTask: Task<Void, Never>?
   private var drainToken: UUID?
+  private var onWillPresent: (@MainActor (SharedMediaNotice) -> Void)?
   private let presentAlert: @MainActor (MainRunLoopModal.AlertPlacement, SharedMediaNotice) async -> Bool
 
   package convenience init() {
-    self.init { placement, notice in
-      await MainRunLoopModal.runAlert(placement: placement) { notice.makeAlert() }
-    }
+    self.init(presentAlert: nil)
   }
 
   init(
-    presentAlert: @escaping @MainActor (MainRunLoopModal.AlertPlacement, SharedMediaNotice) async -> Bool
+    presentAlert: (@MainActor (MainRunLoopModal.AlertPlacement, SharedMediaNotice) async -> Bool)?
   ) {
-    self.presentAlert = presentAlert
+    if let presentAlert {
+      self.presentAlert = presentAlert
+    } else {
+      var weakSelfBox: WeakGateRef?
+      let box = WeakGateRef()
+      weakSelfBox = box
+      self.presentAlert = { placement, notice in
+        await MainRunLoopModal.runAlert(placement: placement) {
+          weakSelfBox?.gate?.onWillPresent?(notice)
+          return notice.makeAlert()
+        }
+      }
+      box.gate = self
+    }
+  }
+
+  private final class WeakGateRef {
+    weak var gate: PreflightShareNoticeGate?
+  }
+
+  package func setWillPresent(_ handler: @escaping @MainActor (SharedMediaNotice) -> Void) {
+    onWillPresent = handler
   }
 
   package func enqueue(

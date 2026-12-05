@@ -71,4 +71,11 @@ enum CustomWordsExportNotice: Equatable {
       return .failure(message)
     }
   }
+
+  /// Updates `current` with `outcome`, preserving any existing notice on `.cancelled` so
+  /// an overlap-refused panel tap never silently wipes a prior error banner (#4898).
+  static func apply(_ outcome: CustomWordsExportAction.Outcome, to current: inout Self?) {
+    guard outcome != .cancelled else { return }
+    current = forOutcome(outcome)
+  }
 }

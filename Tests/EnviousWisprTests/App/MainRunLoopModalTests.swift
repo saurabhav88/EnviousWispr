@@ -148,6 +148,8 @@ struct MainRunLoopModalTests {
     await Self.waitUntil { unavailableStarted && resumeUnavailable != nil }
     gate.enqueue(.moveToApplications) { _ in .eligibleStandalone }
 
+    // Cancelling the queued .moveToApplications notice while .unavailable is awaiting turn
+    // must keep .unavailable's drain task alive.
     gate.cancelPending(.moveToApplications)
     await Task.yield()
     resumeUnavailable?.resume()

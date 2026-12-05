@@ -67,6 +67,7 @@ struct TranscribeFileView: View {
 
   @State private var copiedAt: Date?
   @State private var cachedSubtitleCaps: SubtitleCapCache?
+  @State private var activePickerTask: Task<Void, Never>?
 
   var body: some View {
     // #3482 §3.4: the step bar is a fixed search target; the window's page owner arrives there.
@@ -100,7 +101,11 @@ struct TranscribeFileView: View {
     // EG-1. Attached to the whole page rather than the Polish step, because the editor's
     // state must survive stepping forward to Review and back.
     .modifier(ProviderSetupLifecycle(model: setupModel, surface: .fileImport))
-    .onDisappear { coordinator.noteWizardDismissed() }
+    .onDisappear {
+      activePickerTask?.cancel()
+      activePickerTask = nil
+      coordinator.noteWizardDismissed()
+    }
   }
 
   /// The five steps that scroll as one page. Done is not among them (#2817 item 7): its
@@ -1949,10 +1954,28 @@ struct TranscribeFileView: View {
         }
         .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
         let savePlainText = {
-          switch TranscribeFileExport.save(coordinator.exportText, suggestedName: coordinator.file?.name) {
-          case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
-          case .failed(let error): coordinator.noteSaveFailed(error)
-          case nil: break
+          guard activePickerTask == nil else { return }
+          let originatingGeneration = coordinator.generation
+          let originatingPresentation = coordinator.wizardPresentationGeneration
+          activePickerTask = Task { @MainActor in
+            defer { activePickerTask = nil }
+            let outcome = await TranscribeFileExport.save(
+              suggestedName: coordinator.file?.name,
+              isEligible: {
+                coordinator.generation == originatingGeneration
+                  && coordinator.wizardPresentationGeneration == originatingPresentation
+              },
+              text: { coordinator.exportText }
+            )
+            guard !Task.isCancelled,
+              coordinator.generation == originatingGeneration,
+              coordinator.wizardPresentationGeneration == originatingPresentation
+            else { return }
+            switch outcome {
+            case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
+            case .failed(let error): coordinator.noteSaveFailed(error)
+            case nil: break
+            }
           }
         }
         let subtitleCapKey = coordinator.subtitleCapabilitiesCacheKey
@@ -2478,12 +2501,32 @@ struct TranscribeFileView: View {
   // MARK: - Actions
 
   private func chooseFile() {
-    let panel = NSOpenPanel()
-    panel.allowsMultipleSelection = false
-    panel.canChooseDirectories = false
-    panel.allowedContentTypes = [.audio, .movie, .mpeg4Movie, .mp3, .wav, .aiff]
-    guard panel.runModal() == .OK, let url = panel.url else { return }
-    coordinator.choose(url: url)
+    guard activePickerTask == nil else { return }
+    let originatingGeneration = coordinator.generation
+    let originatingPresentation = coordinator.wizardPresentationGeneration
+    activePickerTask = Task { @MainActor in
+      defer { activePickerTask = nil }
+      let url = await MainRunLoopModal.runPanel(
+        isEligible: {
+          coordinator.generation == originatingGeneration
+            && coordinator.wizardPresentationGeneration == originatingPresentation
+        }
+      ) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.audio, .movie, .mpeg4Movie, .mp3, .wav, .aiff]
+        return (panel, { response in
+          response == .OK ? panel.url : nil
+        })
+      }
+      guard !Task.isCancelled,
+        let url,
+        coordinator.generation == originatingGeneration,
+        coordinator.wizardPresentationGeneration == originatingPresentation
+      else { return }
+      coordinator.choose(url: url)
+    }
   }
 
   /// Hands the document to whatever the user has: Messages, Mail, AirDrop, Notes.
