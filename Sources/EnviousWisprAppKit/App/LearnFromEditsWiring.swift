@@ -506,7 +506,7 @@ final class LearnFromEditsWiring {
 
   /// Load the admitted folder in its own generation and publish through the
   /// selection authority. A load that ends after a newer generation began
-  /// (removal, re-admission, retry) closes and discards itself inside the load task.
+  /// (removal, re-admission, retry) shuts down and discards itself inside the load task.
   private func loadDeliveredJudge(reason: String) {
     // Single-flight: a duplicate `.admitted` never starts a second compile
     // whose handle nobody retains (round 17). Reload stays blocked throughout
@@ -544,7 +544,7 @@ final class LearnFromEditsWiring {
         guard let self, self.loadGeneration == generation, !Task.isCancelled,
           self.isLearningEnabled(), !self.isRemovalInProgress
         else {
-          await judge.close()
+          await judge.shutDown()
           if let self, self.activeLoadTaskID == taskID {
             self.loadTask = nil
             if self.loadGeneration != generation, !self.isRemovalInProgress {
@@ -688,7 +688,7 @@ final class LearnFromEditsWiring {
       loadTask = Task { [weak self] in
         _ = await previousTask?.value
         if let judge {
-          await judge.close()
+          await judge.shutDown()
         }
         guard let self, self.activeLoadTaskID == taskID else { return }
         self.loadTask = nil

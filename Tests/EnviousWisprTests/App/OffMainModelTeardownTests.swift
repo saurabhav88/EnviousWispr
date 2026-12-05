@@ -214,7 +214,7 @@ struct OffMainModelTeardownTests {
       DispatchQueue.global().asyncAfter(deadline: .now() + 60) {
         _exit(1)
       }
-      let childDir = FileManager.default.temporaryDirectory
+      let childDir = TestTemporaryDirectory.url
         .appendingPathComponent("ew-kev-preadmit-\(UUID().uuidString)", isDirectory: true)
       try? FileManager.default.createDirectory(at: childDir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: childDir) }

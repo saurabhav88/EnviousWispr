@@ -129,7 +129,7 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
   nonisolated(unsafe) private var model: MLModel?
   nonisolated(unsafe) private var adapter: PairEncodingAdapter?
   private var isClosed = false
-  private var closeTask: Task<Void, Never>?
+  private var shutDownTask: Task<Void, Never>?
   private let malformedObserver: (@Sendable (MalformedCause) -> Void)?
 
   /// Synchronous Core ML inference on the actor's executor: non-async on
@@ -459,12 +459,12 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
   /// One prediction per candidate, in id order; the first failure of any kind
   /// answers for the whole request as a typed bypass. Never throws, never
   /// retries, never touches the text.
-  /// Closes the judge, refuses subsequent scoring/encoding/verdicts, detaches model and
-  /// adapter before suspending, and awaits off-main destruction. Concurrent closes join the same
+  /// Shuts down the judge, refuses subsequent scoring/encoding/verdicts, detaches model and
+  /// adapter before suspending, and awaits off-main destruction. Concurrent calls join the same
   /// release.
-  package func close() async {
-    if let closeTask {
-      await closeTask.value
+  package func shutDown() async {
+    if let shutDownTask {
+      await shutDownTask.value
       return
     }
     isClosed = true
@@ -476,7 +476,7 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
     let task = Task<Void, Never> {
       await handle.wait()
     }
-    closeTask = task
+    shutDownTask = task
     await task.value
   }
 
