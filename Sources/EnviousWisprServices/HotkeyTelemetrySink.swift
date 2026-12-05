@@ -174,6 +174,9 @@ public struct HotkeyTelemetrySink: Sendable {
 /// reading removed a key the events still held; and `reason` `secure_input_notice`, when the
 /// Secure Input notice was shown (at most once per observed Secure Input period). They are sent
 /// when they happen, not at teardown: a capture queued at quit is not guaranteed to leave.
+/// #5234 adds one more event-time row of that shape, `reason` `unseen_key_ignored`, for the
+/// listener's `KeyboardListenerIngress.Observation.unseenKeyIgnored` (at most once per
+/// installation).
 /// `installAttempts`, `installFailures` and `installs` are this launch's totals so far: adapter
 /// install calls, the ones that returned no listener, and the ones that did. Counts and closed
 /// strings only; never a key.

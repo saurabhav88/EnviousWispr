@@ -85,15 +85,36 @@ package struct KeyStateTracker: Equatable, Sendable {
   package private(set) var held: [UInt16: Hold] = [:]
   /// Held keys whose release could not be proven from aggregate-only evidence.
   package private(set) var ambiguous: Set<UInt16> = []
-  /// Ordinary (non-modifier) keys seen down and not yet up, in event order (#3544 P4). Local state
-  /// only: never logged, never sent. Age never releases one; only its keyUp or a reading does.
-  package private(set) var ordinaryDown: Set<UInt16> = []
-  /// Ordinary keys a reading (not a keyUp) removed, and when that reading was taken. A reading is
-  /// the present: an event that OCCURRED before it may have happened while the key was still down
-  /// (its keyUp then queued behind that event), so for such an event the key still counts as held.
-  private var ordinaryReadUpAt: [UInt16: TimeInterval] = [:]
-  /// How long a read-up key is remembered for that comparison; events are handled well inside it.
+  /// Ordinary (non-modifier) keys seen down and not yet up (#3544 P4), each with when its latest
+  /// keyDown (a press or an autorepeat) happened. Local state only: never logged, never sent. Only
+  /// an event adds a key (#5234): macOS's key-state reading can keep reporting a key that another
+  /// program posted down without a keyUp (seen for F20), so a reading may remove a key but never
+  /// add one. Age never removes a key; it only stops the key refusing a start
+  /// (`isOrdinaryKeyHeld`).
+  package private(set) var ordinaryDown: [UInt16: TimeInterval] = [:]
+  /// Timestamps for a key removed by a reading. `isOrdinaryKeyHeld` owns when this history counts.
+  private struct ReadUp: Equatable, Sendable {
+    let readAt: TimeInterval
+    let lastDown: TimeInterval
+  }
+  private var ordinaryReadUpAt: [UInt16: ReadUp] = [:]
+  /// Held keys a reading read up but kept under `ordinaryReadUpGuard`, each with when that guard
+  /// ends (`guardEnd(after:)` of its latest keyDown time) (#5234). An applied reading that asks about the
+  /// key at or after that time settles it, and removes the key if it reads up; the key's own
+  /// keyDown or keyUp clears it. Only held-map keys have one. The ingress reads the held keys
+  /// again at the earliest (`OrdinaryResync.guardEndsAt`, `KeyboardListenerIngress.armGuardRetry`).
+  package private(set) var ordinaryGuardEnds: [UInt16: TimeInterval] = [:]
+  /// How long `isOrdinaryKeyHeld` keeps a removed key's read-up history.
   package static let ordinaryReadUpMemory: TimeInterval = 2
+  /// The freshness window `isOrdinaryKeyHeld` applies (#5234): a key whose latest keyDown is more
+  /// than this before a record press does not count as held for it. A key held with key repeat on
+  /// refreshes its keyDown time at every autorepeat; a key whose keyUp was lost stops blocking
+  /// within this window. Wispr Flow re-confirms an extra key quiet for over 2500 ms before
+  /// honoring it.
+  package static let ordinaryHoldWindow: TimeInterval = 2.5
+  /// A reading never removes a key whose latest keyDown was this recent (#5234; Wispr Flow's helper
+  /// uses the same 0.25 s cutoff before it calls a key stale).
+  package static let ordinaryReadUpGuard: TimeInterval = 0.25
 
   package init() {}
 
@@ -137,62 +158,109 @@ package struct KeyStateTracker: Equatable, Sendable {
 
   // MARK: - Input
 
-  /// One ordinary keyDown or keyUp (#3544 P4). Returns whether it is a fresh press: a keyDown that
-  /// is not autorepeat. Modifier keys, our own events and every other kind change nothing.
-  package mutating func ingestOrdinary(_ event: KeyEventValue) -> Bool {
+  /// Apply one ordinary keyDown or keyUp handled at `handled` (#3544 P4) and return whether it is a
+  /// non-autorepeat keyDown. Only an unmarked event for an eligible key is admitted. An admitted
+  /// keyDown, autorepeat included, stores its accepted event time
+  /// (`RecordGesture.InputTime.accepting`) or else `handled` (#5234); any admitted event clears
+  /// that key's read-up history.
+  package mutating func ingestOrdinary(_ event: KeyEventValue, handled: TimeInterval) -> Bool {
     guard !event.isOurs, ModifierKeyCodes.isHeldOrdinaryKey(event.keyCode) else { return false }
     switch event.kind {
     case .keyDown:
-      ordinaryDown.insert(event.keyCode)
+      ordinaryDown[event.keyCode] =
+        RecordGesture.InputTime.accepting(stamp: event.timestamp, handled: handled).occurred
+        ?? handled
       ordinaryReadUpAt[event.keyCode] = nil
+      ordinaryGuardEnds[event.keyCode] = nil
       return !event.isAutorepeat
     case .keyUp:
-      ordinaryDown.remove(event.keyCode)
+      ordinaryDown[event.keyCode] = nil
       ordinaryReadUpAt[event.keyCode] = nil
+      ordinaryGuardEnds[event.keyCode] = nil
       return false
     case .flagsChanged, .tapReenabled, .secureInputChanged, .stormStopped:
       return false
     }
   }
 
-  /// Whether an ordinary key was held when an event that occurred at `occurred` (handled at
-  /// `handled`) happened: one the events say is down, or one a reading removed after that moment.
-  /// An event with no usable occurrence time is compared from `ordinaryReadUpMemory` / 2 before it
-  /// was handled.
+  /// Whether an ordinary key counts as held for a record press that occurred at `occurred` (handled
+  /// at `handled`): one the events say is down, or one a reading removed after that moment, and in
+  /// either case with its latest keyDown at most `ordinaryHoldWindow` before the press, or after it
+  /// (#5234). Read-up history at least `ordinaryReadUpMemory` old by `handled` is dropped first.
+  /// The window uses the press's plausible occurrence time, else `handled`. The read-up comparison
+  /// treats a press with no occurrence time as `ordinaryReadUpMemory` / 2 before it was handled.
   package mutating func isOrdinaryKeyHeld(occurred: TimeInterval?, handled: TimeInterval) -> Bool {
-    ordinaryReadUpAt = ordinaryReadUpAt.filter { handled - $0.value < Self.ordinaryReadUpMemory }
-    if !ordinaryDown.isEmpty { return true }
+    ordinaryReadUpAt = ordinaryReadUpAt.filter {
+      handled - $0.value.readAt < Self.ordinaryReadUpMemory
+    }
+    let pressAt =
+      RecordGesture.InputTime.accepting(stamp: occurred, handled: handled).occurred ?? handled
+    func recent(_ lastDown: TimeInterval) -> Bool { pressAt - lastDown <= Self.ordinaryHoldWindow }
+    if ordinaryDown.values.contains(where: recent) { return true }
     let moment = occurred ?? handled - Self.ordinaryReadUpMemory / 2
-    return ordinaryReadUpAt.values.contains { $0 > moment }
+    return ordinaryReadUpAt.values.contains { $0.readAt > moment && recent($0.lastDown) }
   }
 
-  /// Apply a present-time reading taken at `readAt`: at a recovery boundary (an installation's
-  /// first event, a tap re-enable, Secure Input changing) for every ordinary key, and on the sweep
-  /// for the keys still held. A key read up is removed but remembered with `readAt`, so an event
-  /// that occurred before the reading still sees it held (`isOrdinaryKeyHeld`). `except` keeps the
-  /// key of the event being handled, which its own event then applies. Unknown changes nothing.
-  /// Returns how many held keys the reading removed.
+  /// What one reading did (#5234).
+  package struct OrdinaryResync: Equatable, Sendable {
+    /// Held keys the reading removed.
+    package var removed = 0
+    /// Eligible keys read down while absent from the held map, excluding `except`: never added.
+    package var unseen = 0
+    /// After the reading, the earliest `ordinaryGuardEnds` time still waiting for a reading; nil
+    /// when none is. The ingress reads the held keys again then
+    /// (`KeyboardListenerIngress.armGuardRetry`).
+    package var guardEndsAt: TimeInterval?
+  }
+
+  /// Apply the answers supplied by the ingress's recovery scan or sweep at `readAt` for the keys
+  /// it `asked` about. `isOrdinaryKeyHeld` decides when a removed key's history counts. A key read
+  /// up before its guard end (`guardEnd(after:)`) is kept and waits in `ordinaryGuardEnds`; a reading asking about a waiting key at or after its guard end settles it
+  /// whatever the answer. A key read down is never added (#5234): if it is not in the held map it
+  /// is counted as unseen. `except` keeps the key of the event being handled, which its own event
+  /// then applies. Unknown changes nothing else.
   @discardableResult
   package mutating func resyncOrdinary(
-    _ answers: [UInt16: Reading], at readAt: TimeInterval, except: UInt16? = nil
-  ) -> Int {
-    var removed = 0
-    // The event applies its own key after this resync. Ordinary-event freshness comes
+    _ answers: [UInt16: Reading], asked: Set<UInt16>, at readAt: TimeInterval,
+    except: UInt16? = nil
+  ) -> OrdinaryResync {
+    var result = OrdinaryResync()
+    for key in asked where key != except {
+      if let ends = ordinaryGuardEnds[key], readAt >= ends { ordinaryGuardEnds[key] = nil }
+    }
+    // The event applies its own key after this resync. Dismissal freshness comes
     // from isAutorepeat, not ordinaryDown insertion, so excluding the key does not
     // independently protect fresh-key dismissal. Keep the exclusion to avoid counting
     // the event's own key as a reading-driven recovery.
     for (key, answer) in answers where key != except && ModifierKeyCodes.isHeldOrdinaryKey(key) {
       switch answer {
-      case .down: ordinaryDown.insert(key)
+      case .down:
+        if ordinaryDown[key] == nil { result.unseen += 1 }
       case .up:
-        if ordinaryDown.remove(key) != nil {
-          ordinaryReadUpAt[key] = readAt
-          removed += 1
+        guard let lastDown = ordinaryDown[key] else { continue }
+        let ends = Self.guardEnd(after: lastDown)
+        guard readAt >= ends else {
+          ordinaryGuardEnds[key] = ends
+          continue
         }
+        ordinaryDown[key] = nil
+        ordinaryReadUpAt[key] = ReadUp(readAt: readAt, lastDown: lastDown)
+        ordinaryGuardEnds[key] = nil
+        result.removed += 1
       case .unknown: break
       }
     }
-    return removed
+    result.guardEndsAt = ordinaryGuardEnds.values.min()
+    return result
+  }
+
+  /// When the guard for a key whose latest keyDown was at `lastDown` ends: the sum, moved up one
+  /// step if rounding put it less than `ordinaryReadUpGuard` after `lastDown` (#5234). The keep
+  /// decision, the settlement and the ingress's retry deadline all compare against this one value,
+  /// so a reading at that deadline always settles the key and never keeps it again.
+  private static func guardEnd(after lastDown: TimeInterval) -> TimeInterval {
+    let ends = lastDown + ordinaryReadUpGuard
+    return ends - lastDown < ordinaryReadUpGuard ? ends.nextUp : ends
   }
 
   /// Apply one listener event. Ignores everything but an unmarked `flagsChanged` from a standalone
