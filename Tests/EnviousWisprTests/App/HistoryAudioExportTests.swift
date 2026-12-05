@@ -38,7 +38,9 @@ struct HistoryAudioExportTests {
     func effects() -> HistoryAudioExport.Effects {
       let staging = root.appendingPathComponent("staging", isDirectory: true)
       return HistoryAudioExport.Effects(
-        chooseURL: { [self] _ in destination },
+        chooseURL: { [self] _ in
+          destination.map { (url: $0, approved: DictationRecordings.FileStamp.read($0)) }
+        },
         reveal: { [self] in revealed.append($0) },
         notify: { [self] notice, _ in notices.append(notice) },
         makeStagingDirectory: { _ in
@@ -394,7 +396,7 @@ struct HistoryAudioExportTests {
     var effects = recorder.effects()
     effects.chooseURL = { _ in
       panels += 1
-      return destination
+      return (url: destination, approved: DictationRecordings.FileStamp.read(destination))
     }
 
     // Started, then the quit lands before the task first runs: no panel.
@@ -573,5 +575,36 @@ struct HistoryAudioExportTests {
     }
     #expect(FileManager.default.fileExists(atPath: destination.path) == false)
     #expect(recorder.leftoverStaging.isEmpty)
+  }
+
+  @Test("two overlapping saves approved against the same file version never both replace that version")
+  func overlappingApprovedSavesNeverBothReplaceSameVersion() async throws {
+    let dir = try folder()
+    let source1 = dir.appendingPathComponent("src1.m4a")
+    let source2 = dir.appendingPathComponent("src2.m4a")
+    try Self.privateFile("recording-one", at: source1)
+    try Self.privateFile("recording-two", at: source2)
+
+    let destination = dir.appendingPathComponent("Shared.m4a")
+    try Data("original-version".utf8).write(to: destination)
+    let sharedStamp = DictationRecordings.FileStamp.read(destination)
+
+    let recorder1 = Recorder(root: dir)
+    let recorder2 = Recorder(root: dir)
+    var effects1 = recorder1.effects()
+    var effects2 = recorder2.effects()
+    effects1.chooseURL = { _ in (url: destination, approved: sharedStamp) }
+    effects2.chooseURL = { _ in (url: destination, approved: sharedStamp) }
+
+    let export1 = HistoryAudioExport(effects: effects1)
+    let export2 = HistoryAudioExport(effects: effects2)
+
+    let outcome1 = await export1.save(Self.dictationRequest(source1))?.value
+    let outcome2 = await export2.save(Self.dictationRequest(source2))?.value
+
+    #expect(outcome1 == .saved(destination))
+    #expect(outcome2 == .notSaved(.targetChanged))
+    #expect(try Data(contentsOf: destination) == Data("recording-one".utf8))
+    #expect(recorder2.notices == [.targetChanged])
   }
 }

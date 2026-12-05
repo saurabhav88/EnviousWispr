@@ -2,6 +2,7 @@ import AppKit
 import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprPostProcessing
+import EnviousWisprStorage
 import Foundation
 import Testing
 
@@ -290,6 +291,8 @@ struct MainRunLoopModalRealBoundaryTests {
     var wordsImportURL: URL?
     var snippetImportURL: URL?
     var transcribeOutcome: TranscribeFileExport.SaveOutcome?
+    var historySaveURL: URL?
+    var historyDest: (url: URL, approved: DictationRecordings.FileStamp?)?
 
     let vocabulary = SnippetVocabulary(
       snippets: [Snippet(trigger: "t", expansion: "e")], keyword: "hey", generation: 1)
@@ -317,6 +320,9 @@ struct MainRunLoopModalRealBoundaryTests {
             return "Transcript"
           }
         )
+        historySaveURL = await HistoryDelivery.chooseSaveURL(
+          defaultName: "Transcript", types: [.plainText])
+        historyDest = await HistoryAudioExport.Effects.live.chooseURL("Recording")
         NSApp.stopModal()
       }
       return (panel, { _ in 99 })
@@ -330,6 +336,8 @@ struct MainRunLoopModalRealBoundaryTests {
     #expect(snippetImportURL == nil)
     #expect(transcribeOutcome == nil)
     #expect(transcribeTextEvaluated == false)
+    #expect(historySaveURL == nil)
+    #expect(historyDest == nil)
     #expect(MainRunLoopModal.isActive == false)
   }
 

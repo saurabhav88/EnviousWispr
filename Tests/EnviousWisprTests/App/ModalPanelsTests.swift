@@ -1,4 +1,5 @@
 import EnviousWisprCore
+@testable import EnviousWisprPostProcessing
 import Foundation
 import Testing
 
@@ -54,5 +55,37 @@ struct ModalPanelsTests {
     let selection = await CustomWordsExportPanel.chooseDestination(
       exportableCount: 3, formats: [])
     #expect(selection == nil)
+  }
+
+  @Test("stageAndPublishSubtitle refuses replace when destination changes after stamp capture")
+  func stageAndPublishSubtitleRefusesChangedStamp() async throws {
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("ew-subtitle-stamp-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let destination = dir.appendingPathComponent("Transcript.srt")
+    try Data("existing".utf8).write(to: destination)
+    let approved = try #require(HistoryDelivery.SubtitleDestinationStamp.read(destination))
+
+    let outcome = await HistoryDelivery.stageAndPublishSubtitle(
+      destination: destination,
+      approvedStamp: approved,
+      build: {
+        // Simulate another save or external writer replacing the file while staging runs off-main.
+        try? Data("newer-content-written-meanwhile".utf8).write(to: destination)
+        return .success(
+          SubtitleExportResult(
+            format: .srt, cues: [], text: "stale", data: Data("stale".utf8),
+            includesSpeakerNames: false, hasMultipleSpeakers: false))
+      },
+      checkPublish: { .allow }
+    )
+
+    guard case .failedMessage = outcome else {
+      Issue.record("expected failedMessage for changed destination stamp, got \(outcome)")
+      return
+    }
+    #expect(try Data(contentsOf: destination) == Data("newer-content-written-meanwhile".utf8))
   }
 }

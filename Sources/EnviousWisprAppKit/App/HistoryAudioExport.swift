@@ -76,7 +76,10 @@ final class HistoryAudioExport {
   /// The side effects a save has outside the app, replaced in tests (no panel, no Finder, no
   /// alert window on the desktop).
   struct Effects {
-    var chooseURL: @MainActor (_ defaultName: String) -> URL?
+    var chooseURL:
+      @MainActor (_ defaultName: String) async -> (
+        url: URL, approved: DictationRecordings.FileStamp?
+      )?
     var reveal: @MainActor (_ url: URL) -> Void
     var notify: @MainActor (_ notice: Notice, _ window: NSWindow?) -> Void
     /// A new, empty staging folder on the destination's volume; called off the main actor.
@@ -85,7 +88,13 @@ final class HistoryAudioExport {
     var replace: @MainActor (_ destination: URL, _ staged: URL) throws -> URL = Effects.replaceFile
 
     static let live = Effects(
-      chooseURL: { HistoryDelivery.chooseSaveURL(defaultName: $0, types: [HistoryAudioExport.m4aType]) },
+      chooseURL: {
+        await HistoryDelivery.chooseSaveDestination(
+          defaultName: $0, types: [HistoryAudioExport.m4aType]
+        ) { url in
+          DictationRecordings.FileStamp.read(url)
+        }.map { (url: $0.url, approved: $0.stamp) }
+      },
       reveal: { NSWorkspace.shared.activateFileViewerSelecting([$0]) },
       notify: { HistoryAudioExport.presentAlert($0, on: $1) })
 
@@ -149,6 +158,11 @@ final class HistoryAudioExport {
 
   private func run(_ request: Request) async -> Outcome {
     let feedback = await prepareAndPublish(request)
+    if case .silent(let outcome) = feedback {
+      return outcome
+    }
+    await MainRunLoopModal.waitUntilClosed(reason: "historyAudioFeedback")
+    guard !Task.isCancelled else { return .abandoned }
     // Staging is gone before the user hears anything (`prepareAndPublish` removes it).
     switch feedback {
     case .saved(let url, let partlySilent):
@@ -181,7 +195,7 @@ final class HistoryAudioExport {
     // A quit can land at any await: checked before the panel, after it and after admission,
     // so a stopped save never opens a panel or speaks.
     if Task.isCancelled { return .silent(.abandoned) }
-    guard let destination = effects.chooseURL(request.defaultName) else {
+    guard let (destination, approved) = await effects.chooseURL(request.defaultName) else {
       return .silent(Task.isCancelled ? .abandoned : .cancelled)
     }
     if Task.isCancelled { return .silent(.abandoned) }
@@ -189,8 +203,6 @@ final class HistoryAudioExport {
     guard destination.pathExtension.lowercased() == "m4a" else {
       return .notSaved(.failed(detail: nil))
     }
-    // The file the user agreed to replace, if any: only that file may be replaced.
-    let approved = DictationRecordings.FileStamp.read(destination)
     let admitted = await request.admit()
     if Task.isCancelled { return .silent(.abandoned) }
     guard let source = admitted else { return .notSaved(.unavailable) }
@@ -221,9 +233,12 @@ final class HistoryAudioExport {
       }
     }
 
-    // From here to the publish there is no suspension: a deletion cannot land in between.
+    // Wait for any open modal reservation to close before final checks and placement so two
+    // overlapping saves approved against the same file version serialize here with zero
+    // further suspension before publish.
     var keepStaging = false
     defer { if !keepStaging { try? FileManager.default.removeItem(at: staged.directory) } }
+    await MainRunLoopModal.waitUntilClosed(reason: "historyAudioPublish")
     if Task.isCancelled { return .silent(.abandoned) }
     switch request.check() {
     case .deliverable: break
@@ -400,14 +415,22 @@ final class HistoryAudioExport {
   /// it never depends on the row that started the save still being there.
   static func presentAlert(_ notice: Notice, on window: NSWindow?) {
     let text = message(notice)
-    let alert = NSAlert()
-    alert.alertStyle = notice == .partlySilent ? .informational : .warning
-    alert.messageText = text.title
-    if let detail = text.detail { alert.informativeText = detail }
     if let host = [window, NSApp.mainWindow].compactMap({ $0 }).first(where: \.isVisible) {
+      let alert = NSAlert()
+      alert.alertStyle = notice == .partlySilent ? .informational : .warning
+      alert.messageText = text.title
+      if let detail = text.detail { alert.informativeText = detail }
       alert.beginSheetModal(for: host)
     } else {
-      alert.runModal()
+      Task { @MainActor in
+        await MainRunLoopModal.runAlert(placement: .queued(reason: "historyAudioNotice")) {
+          let alert = NSAlert()
+          alert.alertStyle = notice == .partlySilent ? .informational : .warning
+          alert.messageText = text.title
+          if let detail = text.detail { alert.informativeText = detail }
+          return alert
+        }
+      }
     }
   }
 }
