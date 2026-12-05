@@ -2,6 +2,30 @@ import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 import EnviousWisprCore
+import UniformTypeIdentifiers
+
+/// Receipt returned by pasteboard copy/publish operations so callers can verify both write
+/// completion and resulting `changeCount` ownership without synchronous content readbacks (#2705).
+public struct ClipboardWriteReceipt: Equatable, Sendable {
+  public let wrote: Bool
+  public let changeCount: Int
+  /// True when another writer interleaved before `publish` finished (`after != clearCount`), so
+  /// a newer foreign copy may already be on the board and callers must treat ownership as lost
+  /// rather than rolling back or falling back to Tier 3.
+  public let lostOwnership: Bool
+
+  public init(wrote: Bool, changeCount: Int, lostOwnership: Bool = false) {
+    self.wrote = wrote
+    self.changeCount = changeCount
+    self.lostOwnership = lostOwnership
+  }
+
+  /// True when the write succeeded, did not lose ownership mid-publish, advanced `changeCount`
+  /// past `previousCount`, and still owns the current pasteboard generation.
+  public func ownsBoard(on pasteboard: NSPasteboard, previousCount: Int) -> Bool {
+    wrote && !lostOwnership && changeCount != previousCount && pasteboard.changeCount == changeCount
+  }
+}
 
 /// Immutable snapshot of all pasteboard contents at a point in time.
 public struct ClipboardSnapshot: Sendable {
@@ -203,98 +227,510 @@ public enum PasteService {
   /// Marked writes publish text and marker as ONE item in ONE `writeObjects`, so no
   /// manager can see the text without its marker.
   @discardableResult
-  private static func publish(_ text: String, to pasteboard: NSPasteboard, kind: WriteKind) -> (
-    wrote: Bool, changeCount: Int
-  ) {
+  private static func publish(_ text: String, to pasteboard: NSPasteboard, kind: WriteKind)
+    -> ClipboardWriteReceipt
+  {
+    let before = pasteboard.changeCount
     switch kind {
     case .kept:
-      let count = pasteboard.clearContents()
-      let wrote = pasteboard.setString(text, forType: .string)
-      return (wrote, count)
+      let clearCount = pasteboard.clearContents()
+      let didSet = pasteboard.setString(text, forType: .string)
+      let after = pasteboard.changeCount
+      let wrote = didSet && clearCount != before && after == clearCount
+      let lostOwnership = after != clearCount
+      return ClipboardWriteReceipt(
+        wrote: wrote,
+        changeCount: lostOwnership ? (clearCount != before ? clearCount : before) : after,
+        lostOwnership: lostOwnership)
     case .temporary, .keptHidden:
       let item = NSPasteboardItem()
       item.setString(text, forType: .string)
       // A refused marker leaves the text unmarked, which is today's behaviour (#3528 plan Q7).
       _ = item.setData(Data(), forType: transientMarkerType)
-      let count = pasteboard.clearContents()
-      let wrote = pasteboard.writeObjects([item])
-      return (wrote, count)
+      let clearCount = pasteboard.clearContents()
+      let didWrite = pasteboard.writeObjects([item])
+      let after = pasteboard.changeCount
+      let wrote = didWrite && clearCount != before && after == clearCount
+      let lostOwnership = after != clearCount
+      return ClipboardWriteReceipt(
+        wrote: wrote,
+        changeCount: lostOwnership ? (clearCount != before ? clearCount : before) : after,
+        lostOwnership: lostOwnership)
     }
   }
 
   /// Copy text to the supplied pasteboard.
+  @discardableResult
   public static func copyToClipboard(
     _ text: String,
     to pasteboard: NSPasteboard = .general,
     kind: WriteKind
-  ) {
-    _ = publish(text, to: pasteboard, kind: kind)
+  ) -> ClipboardWriteReceipt {
+    publish(text, to: pasteboard, kind: kind)
   }
 
-  /// Copy text to the supplied pasteboard and return its resulting change count.
+  /// Copy text to the supplied pasteboard and return its write receipt (write status + change count).
   public static func copyToClipboardReturningChangeCount(
     _ text: String,
     to pasteboard: NSPasteboard = .general,
     kind: WriteKind
-  ) -> Int {
-    publish(text, to: pasteboard, kind: kind).changeCount
+  ) -> ClipboardWriteReceipt {
+    publish(text, to: pasteboard, kind: kind)
   }
 
   /// Whether `pasteboard`'s string equals `text` in UTF-16 code units.
-  /// Shared between `PasteService` and `ClipboardCleanup` so `clearContents()` alone advancing
-  /// `changeCount` is never mistaken for a verified write (#1070).
+  /// Retained for existing unit-test assertions and compatibility helpers.
   public static func boardHolds(_ text: String, _ pasteboard: NSPasteboard) -> Bool {
     pasteboard.string(forType: .string).map { $0.utf16.elementsEqual(text.utf16) } ?? false
   }
 
-  /// Capture the supplied pasteboard's contents for later restoration.
-  public static func saveClipboard(from pasteboard: NSPasteboard = .general) -> ClipboardSnapshot {
-    // Unbounded by contract, which is correct for a delivery: whatever the user had, they get back.
-    // A caller that must bound its memory asks for the budgeted variant below and handles the nil.
-    boundedSaveClipboard(from: pasteboard, maximumBytes: nil)
-      ?? ClipboardSnapshot(
-        items: [], changeCount: pasteboard.changeCount)
+  /// Wall-clock time budget for off-main clipboard materialization and plain-text decoding (#4899).
+  package static let clipboardSnapshotBudgetSeconds: Double = axMessagingTimeoutSeconds
+
+  /// Shared off-main serial lane for pasteboard reads.
+  package static let sharedClipboardReadLane = ClipboardReadLane()
+
+  /// Separate off-main serial lane for decoding already-captured in-memory snapshots (`RTF`/text)
+  /// so a wedged external pasteboard provider on `sharedClipboardReadLane` cannot starve held-text
+  /// `{{clipboard}}` snippet expansion (#4899).
+  package static let sharedSnapshotDecodeLane = ClipboardReadLane(
+    label: "com.enviouswispr.clipboard.decode")
+
+  /// Outcome of a bounded off-main pasteboard snapshot capture.
+  package enum ClipboardSnapshotReadResult: Sendable {
+    case captured(ClipboardSnapshot)
+    case unreadable
+    case changedDuringRead
+    case exceededBytes
+    case timedOut
+    case busy
+    case cancelled
   }
 
-  /// Capture the pasteboard, giving up as soon as the cumulative bytes exceed `maximumBytes`.
-  ///
-  /// **The budget has to be enforced WHILE materializing, not after (#2465).** An earlier caller
-  /// snapshotted everything and then measured it, so a clipboard holding a large image allocated
-  /// every byte of it on the main actor before the safety budget got a say — the budget bounded
-  /// what we KEPT and not what we TOUCHED, which is the opposite of what it was for.
-  ///
-  /// **Known residue, stated because it cannot be removed with public APIs:** `NSPasteboardItem`
-  /// exposes no size before its data is materialized, so a SINGLE representation larger than the
-  /// budget is still read once. What this bounds is everything after it. The real ceiling is
-  /// therefore `maximumBytes` plus one representation, not `maximumBytes`.
-  ///
-  /// - Returns: nil when the budget was exceeded. Nil means "we did not get a usable picture of
-  ///   your clipboard", which for the only caller means declining to touch it at all.
-  public static func boundedSaveClipboard(
-    from pasteboard: NSPasteboard = .general,
-    maximumBytes: Int?
-  ) -> ClipboardSnapshot? {
-    var items: [[NSPasteboard.PasteboardType: Data]] = []
-    var total = 0
+  /// Outcome of a bounded plain-text pasteboard read.
+  package enum PlainTextReadResult: Sendable, Equatable {
+    case text(String)
+    case absent
+    case unreadable
+    case changedDuringRead
+    case timedOut
+    case busy
+    case cancelled
+  }
 
-    for item in pasteboard.pasteboardItems ?? [] {
-      var dict: [NSPasteboard.PasteboardType: Data] = [:]
-      for type in item.types {
-        guard let data = item.data(forType: type) else { continue }
-        if let maximumBytes {
-          total += data.count
-          // Checked AFTER adding this representation's own count, so the guard fires on the
-          // representation that crossed the line rather than on the one after it.
-          guard total <= maximumBytes else { return nil }
+  package enum WorkerSnapshotOutcome: Sendable {
+    case captured(items: [[NSPasteboard.PasteboardType: Data]])
+    case exceededBytes
+    case changedDuringRead
+    case unreadable
+    case timedOut
+  }
+
+  package enum WorkerPlainTextOutcome: Sendable {
+    case text(String)
+    case absent
+    case changedDuringRead
+    case unreadable
+    case timedOut
+  }
+
+  package typealias SnapshotWorkerReader =
+    @Sendable (
+      _ boardName: String,
+      _ maximumBytes: Int?,
+      _ deadline: ContinuousClock.Instant,
+      _ now: @escaping @Sendable () -> ContinuousClock.Instant
+    ) -> WorkerSnapshotOutcome
+
+  package typealias PlainTextWorkerReader =
+    @Sendable (
+      _ boardName: String,
+      _ deadline: ContinuousClock.Instant,
+      _ now: @escaping @Sendable () -> ContinuousClock.Instant
+    ) -> WorkerPlainTextOutcome
+
+  /// Capture the supplied pasteboard's contents for later restoration.
+  ///
+  /// Runs enumeration and materialization off `@MainActor` on `ClipboardReadLane` under
+  /// `clipboardSnapshotBudgetSeconds`. Returns `nil` on timeout, busy lane, mid-read mutation,
+  /// unreadable flavor, or task cancellation — NEVER collapses failures into an empty snapshot
+  /// (`ClipboardSnapshot(items: [], ...)`), which `restoreClipboard` treats as "clear board".
+  ///
+  /// Writers that must refuse `.changedDuringRead` / `.cancelled` even if AppKit `changeCount`
+  /// appears unchanged must call `boundedSaveClipboard` rather than this convenience wrapper.
+  @MainActor
+  public static func saveClipboard(
+    from pasteboard: NSPasteboard = .general
+  ) async -> ClipboardSnapshot? {
+    guard case .captured(let snapshot) = await boundedSaveClipboard(from: pasteboard, maximumBytes: nil)
+    else { return nil }
+    return snapshot
+  }
+
+  /// Capture the supplied pasteboard's contents off `@MainActor`, bounding both cumulative time and
+  /// total materialized bytes (#2465, #4899).
+  @MainActor
+  package static func boundedSaveClipboard(
+    from pasteboard: NSPasteboard = .general,
+    maximumBytes: Int?,
+    timeoutSeconds: Double = clipboardSnapshotBudgetSeconds,
+    deadline: ContinuousClock.Instant? = nil,
+    expectedChangeCount: Int? = nil,
+    lane: ClipboardReadLane = sharedClipboardReadLane,
+    reader: SnapshotWorkerReader? = nil
+  ) async -> ClipboardSnapshotReadResult {
+    guard !Task.isCancelled else { return .cancelled }
+    let initialChangeCount = pasteboard.changeCount
+    if let expectedChangeCount, initialChangeCount != expectedChangeCount {
+      return .changedDuringRead
+    }
+    let declaredTypesPerItem: [[String]]? =
+      if reader == nil {
+        pasteboard.pasteboardItems?.map { $0.types.map(\.rawValue) }
+      } else {
+        nil
+      }
+    if pasteboard.changeCount != initialChangeCount {
+      return .changedDuringRead
+    }
+    let workerReader =
+      reader ?? Self.makeDefaultSnapshotWorkerReader(declaredTypesPerItem: declaredTypesPerItem)
+    let boardName = pasteboard.name.rawValue
+    let bound = remainingReadDuration(timeoutSeconds: timeoutSeconds, deadline: deadline)
+    guard bound > .zero else { return .timedOut }
+
+    let laneOutcome = await lane.bounded(bound: bound) { workerDeadline, clock in
+      workerReader(boardName, maximumBytes, workerDeadline, clock)
+    }
+
+    guard !Task.isCancelled else { return .cancelled }
+    let finalChangeCount = pasteboard.changeCount
+    let boardMoved =
+      finalChangeCount != initialChangeCount
+      || (expectedChangeCount != nil && finalChangeCount != expectedChangeCount)
+
+    switch laneOutcome {
+    case .busy:
+      return boardMoved ? .changedDuringRead : .busy
+    case .timedOut:
+      return boardMoved ? .changedDuringRead : .timedOut
+    case .value(let outcome):
+      switch outcome {
+      case .changedDuringRead:
+        return .changedDuringRead
+      case .exceededBytes:
+        return boardMoved ? .changedDuringRead : .exceededBytes
+      case .timedOut:
+        return boardMoved ? .changedDuringRead : .timedOut
+      case .unreadable:
+        return boardMoved ? .changedDuringRead : .unreadable
+      case .captured(let items):
+        guard !boardMoved else { return .changedDuringRead }
+        return .captured(ClipboardSnapshot(items: items, changeCount: initialChangeCount))
+      }
+    }
+  }
+
+  /// Read plain text from `board` off `@MainActor` under a monotonic time budget (#3018, #4899).
+  ///
+  /// Requires an explicit `board:` with no `.general` default (`ClipboardIsolationFreezeTests`).
+  /// Reads only supported text candidates in priority order per item (stopping on the first
+  /// decoded representation per item so an unrelated promised image cannot stall text reads),
+  /// sharing the same conversion rules used for inherited `ClipboardSnapshot`s and strictly
+  /// excluding the `NSAttributedString` HTML importer.
+  @MainActor
+  package static func boundedReadPlainText(
+    from board: NSPasteboard,
+    expectedChangeCount: Int? = nil,
+    timeoutSeconds: Double = clipboardSnapshotBudgetSeconds,
+    deadline: ContinuousClock.Instant? = nil,
+    lane: ClipboardReadLane = sharedClipboardReadLane,
+    reader: @escaping PlainTextWorkerReader = PasteService.defaultPlainTextWorkerReader
+  ) async -> PlainTextReadResult {
+    guard !Task.isCancelled else { return .cancelled }
+    let initialChangeCount = board.changeCount
+    if let expectedChangeCount, initialChangeCount != expectedChangeCount {
+      return .changedDuringRead
+    }
+    let boardName = board.name.rawValue
+    let bound = remainingReadDuration(timeoutSeconds: timeoutSeconds, deadline: deadline)
+    guard bound > .zero else { return .timedOut }
+
+    let laneOutcome = await lane.bounded(bound: bound) { workerDeadline, clock in
+      reader(boardName, workerDeadline, clock)
+    }
+
+    guard !Task.isCancelled else { return .cancelled }
+    let finalChangeCount = board.changeCount
+    let boardMoved =
+      finalChangeCount != initialChangeCount
+      || (expectedChangeCount != nil && finalChangeCount != expectedChangeCount)
+
+    switch laneOutcome {
+    case .busy:
+      return boardMoved ? .changedDuringRead : .busy
+    case .timedOut:
+      return boardMoved ? .changedDuringRead : .timedOut
+    case .value(let outcome):
+      switch outcome {
+      case .changedDuringRead:
+        return .changedDuringRead
+      case .timedOut:
+        return boardMoved ? .changedDuringRead : .timedOut
+      case .unreadable:
+        return boardMoved ? .changedDuringRead : .unreadable
+      case .absent:
+        return boardMoved ? .changedDuringRead : .absent
+      case .text(let value):
+        return boardMoved ? .changedDuringRead : .text(value)
+      }
+    }
+  }
+
+  private static func remainingReadDuration(
+    timeoutSeconds: Double,
+    deadline: ContinuousClock.Instant?
+  ) -> Duration {
+    let defaultBound = Duration.seconds(timeoutSeconds)
+    guard let deadline else { return defaultBound }
+    let remaining = deadline - ContinuousClock.now
+    if remaining <= .zero { return .zero }
+    return min(defaultBound, remaining)
+  }
+
+  /// Supported plain-text pasteboard flavor identifiers in AppKit extraction priority order.
+  private static let plainTextCandidateFlavors: [String] = [
+    UTType.utf8PlainText.identifier,
+    UTType.utf16ExternalPlainText.identifier,
+    UTType.utf16PlainText.identifier,
+    "com.apple.traditional-mac-plain-text",
+    UTType.rtf.identifier,
+  ]
+
+  /// Decode plain text from already-captured `ClipboardSnapshot` items off `@MainActor` under
+  /// `ClipboardReadLane`'s monotonic deadline (#4899), so slow RTF parsing never freezes the UI.
+  @MainActor
+  package static func boundedPlainText(
+    fromItems items: [[NSPasteboard.PasteboardType: Data]],
+    timeoutSeconds: Double = clipboardSnapshotBudgetSeconds,
+    lane: ClipboardReadLane = sharedSnapshotDecodeLane
+  ) async -> PlainTextReadResult {
+    guard !Task.isCancelled else { return .cancelled }
+    let bound = Duration.seconds(timeoutSeconds)
+    guard bound > .zero else { return .timedOut }
+    let laneOutcome = await lane.bounded(bound: bound) { workerDeadline, clock in
+      plainText(fromItems: items, deadline: workerDeadline, now: clock)
+    }
+    guard !Task.isCancelled else { return .cancelled }
+    switch laneOutcome {
+    case .busy:
+      return .busy
+    case .timedOut:
+      return .timedOut
+    case .value(let result):
+      return result
+    }
+  }
+
+  /// Shared plain-text extraction for both live HIServices reads and inherited `ClipboardSnapshot`s
+  /// so both take identical precedence, multi-item newline-joining, and RTF-only decoding without
+  /// ever invoking `NSAttributedString`'s HTML importer.
+  package static func plainText(
+    fromItems items: [[NSPasteboard.PasteboardType: Data]],
+    deadline: ContinuousClock.Instant? = nil,
+    now: @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+  ) -> PlainTextReadResult {
+    var parts: [String] = []
+    for item in items {
+      if let deadline, now() >= deadline { return .timedOut }
+      for flavor in plainTextCandidateFlavors {
+        if let deadline, now() >= deadline { return .timedOut }
+        guard let data = item[NSPasteboard.PasteboardType(rawValue: flavor)] else { continue }
+        if let decoded = decodePlainText(flavor: flavor, data: data) {
+          parts.append(decoded)
+          break
         }
-        dict[type] = data
+      }
+    }
+    guard !parts.isEmpty else { return .absent }
+    return .text(parts.joined(separator: "\n"))
+  }
+
+  private static func decodePlainText(flavor: String, data: Data) -> String? {
+    if flavor == UTType.utf8PlainText.identifier {
+      return String(data: data, encoding: .utf8)
+    }
+    if flavor == UTType.utf16ExternalPlainText.identifier {
+      return String(data: data, encoding: .utf16)
+    }
+    if flavor == UTType.utf16PlainText.identifier {
+      return String(data: data, encoding: .utf16LittleEndian)
+    }
+    if flavor == "com.apple.traditional-mac-plain-text" {
+      return String(data: data, encoding: .macOSRoman)
+    }
+    if flavor == UTType.rtf.identifier {
+      // Pure synchronous RTF parser; NEVER HTML importer.
+      return NSAttributedString(rtf: data, documentAttributes: nil)?.string
+    }
+    return nil
+  }
+
+  /// Default live HIServices snapshot reader executed inside `ClipboardReadLane`'s serial worker.
+  package static let defaultSnapshotWorkerReader: SnapshotWorkerReader =
+    makeDefaultSnapshotWorkerReader(declaredTypesPerItem: nil)
+
+  private static func makeDefaultSnapshotWorkerReader(
+    declaredTypesPerItem: [[String]]?
+  ) -> SnapshotWorkerReader {
+    { boardName, maximumBytes, deadline, now in
+      readSnapshotWithHIServices(
+        boardName: boardName,
+        maximumBytes: maximumBytes,
+        deadline: deadline,
+        now: now,
+        declaredTypesPerItem: declaredTypesPerItem)
+    }
+  }
+
+  private static func readSnapshotWithHIServices(
+    boardName: String,
+    maximumBytes: Int?,
+    deadline: ContinuousClock.Instant,
+    now: @escaping @Sendable () -> ContinuousClock.Instant,
+    declaredTypesPerItem: [[String]]?
+  ) -> WorkerSnapshotOutcome {
+    guard now() < deadline else { return .timedOut }
+    var pasteboardRef: Pasteboard?
+    let createStatus = PasteboardCreate(boardName as CFString, &pasteboardRef)
+    guard createStatus == noErr, let pasteboardRef else { return .unreadable }
+    _ = PasteboardSynchronize(pasteboardRef)
+    guard now() < deadline else { return .timedOut }
+
+    var itemCount = 0
+    let countStatus = PasteboardGetItemCount(pasteboardRef, &itemCount)
+    if countStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+    guard countStatus == noErr else { return .unreadable }
+
+    if let declaredTypesPerItem, declaredTypesPerItem.count != itemCount {
+      return .changedDuringRead
+    }
+
+    if itemCount == 0 {
+      guard now() < deadline else { return .timedOut }
+      if PasteboardSynchronize(pasteboardRef).contains(.modified) { return .changedDuringRead }
+      return .captured(items: [])
+    }
+
+    var items: [[NSPasteboard.PasteboardType: Data]] = []
+    var totalBytes = 0
+    for index in 1...itemCount {
+      guard now() < deadline else { return .timedOut }
+      var itemID: PasteboardItemID?
+      let idStatus = PasteboardGetItemIdentifier(pasteboardRef, index, &itemID)
+      if idStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+      guard idStatus == noErr, let itemID else { return .unreadable }
+
+      guard now() < deadline else { return .timedOut }
+      var flavorsCF: CFArray?
+      let flavorsStatus = PasteboardCopyItemFlavors(pasteboardRef, itemID, &flavorsCF)
+      if flavorsStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+      guard flavorsStatus == noErr, let flavors = flavorsCF as? [String] else { return .unreadable }
+
+      let allowedFlavors = declaredTypesPerItem.map { Set($0[index - 1]) }
+      var dict: [NSPasteboard.PasteboardType: Data] = [:]
+      for flavor in flavors {
+        guard now() < deadline else { return .timedOut }
+        var flags: PasteboardFlavorFlags = []
+        let flagsStatus = PasteboardGetItemFlavorFlags(
+          pasteboardRef, itemID, flavor as CFString, &flags)
+        if flagsStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+        if flagsStatus == noErr, flags.contains(.systemTranslated) { continue }
+        if let allowedFlavors, !allowedFlavors.contains(flavor) { continue }
+
+        var dataCF: CFData?
+        let dataStatus = PasteboardCopyItemFlavorData(pasteboardRef, itemID, flavor as CFString, &dataCF)
+        if dataStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+        guard dataStatus == noErr, let data = dataCF as Data? else {
+          if PasteboardSynchronize(pasteboardRef).contains(.modified) { return .changedDuringRead }
+          return .unreadable
+        }
+        if let maximumBytes {
+          totalBytes += data.count
+          // Checked AFTER adding this representation's own count, so the guard fires on the
+          // representation that crossed the line rather than on the one after it (#2465).
+          guard totalBytes <= maximumBytes else { return .exceededBytes }
+        }
+        dict[NSPasteboard.PasteboardType(rawValue: flavor)] = data
       }
       if !dict.isEmpty {
         items.append(dict)
       }
     }
 
-    return ClipboardSnapshot(items: items, changeCount: pasteboard.changeCount)
+    guard now() < deadline else { return .timedOut }
+    if PasteboardSynchronize(pasteboardRef).contains(.modified) { return .changedDuringRead }
+    return .captured(items: items)
+  }
+
+  /// Default live HIServices plain-text reader executed inside `ClipboardReadLane`'s serial worker.
+  package static let defaultPlainTextWorkerReader: PlainTextWorkerReader = {
+    boardName, deadline, now in
+    guard now() < deadline else { return .timedOut }
+    var pasteboardRef: Pasteboard?
+    let createStatus = PasteboardCreate(boardName as CFString, &pasteboardRef)
+    guard createStatus == noErr, let pasteboardRef else { return .unreadable }
+    _ = PasteboardSynchronize(pasteboardRef)
+    guard now() < deadline else { return .timedOut }
+
+    var itemCount = 0
+    let countStatus = PasteboardGetItemCount(pasteboardRef, &itemCount)
+    if countStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+    guard countStatus == noErr else { return .unreadable }
+
+    if itemCount == 0 {
+      guard now() < deadline else { return .timedOut }
+      if PasteboardSynchronize(pasteboardRef).contains(.modified) { return .changedDuringRead }
+      return .absent
+    }
+
+    var parts: [String] = []
+    for index in 1...itemCount {
+      guard now() < deadline else { return .timedOut }
+      var itemID: PasteboardItemID?
+      let idStatus = PasteboardGetItemIdentifier(pasteboardRef, index, &itemID)
+      if idStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+      guard idStatus == noErr, let itemID else { return .unreadable }
+
+      guard now() < deadline else { return .timedOut }
+      var flavorsCF: CFArray?
+      let flavorsStatus = PasteboardCopyItemFlavors(pasteboardRef, itemID, &flavorsCF)
+      if flavorsStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+      guard flavorsStatus == noErr, let flavors = flavorsCF as? [String] else { return .unreadable }
+
+      let flavorSet = Set(flavors)
+      for candidate in plainTextCandidateFlavors {
+        guard flavorSet.contains(candidate) else { continue }
+        guard now() < deadline else { return .timedOut }
+        var dataCF: CFData?
+        let dataStatus = PasteboardCopyItemFlavorData(pasteboardRef, itemID, candidate as CFString, &dataCF)
+        if dataStatus == OSStatus(badPasteboardSyncErr) { return .changedDuringRead }
+        guard dataStatus == noErr, let data = dataCF as Data? else {
+          if PasteboardSynchronize(pasteboardRef).contains(.modified) { return .changedDuringRead }
+          return .unreadable
+        }
+        guard now() < deadline else { return .timedOut }
+        if let decoded = decodePlainText(flavor: candidate, data: data) {
+          parts.append(decoded)
+          break
+        }
+      }
+    }
+
+    guard now() < deadline else { return .timedOut }
+    if PasteboardSynchronize(pasteboardRef).contains(.modified) { return .changedDuringRead }
+    guard !parts.isEmpty else { return .absent }
+    return .text(parts.joined(separator: "\n"))
   }
 
   /// Restore a previously saved clipboard snapshot.
@@ -2645,8 +3081,7 @@ public enum PasteService {
     let write = publish(text, to: pasteboard, kind: kind)
     let changeCountAfterWrite = write.changeCount
     let boardChanged = changeCountAfterWrite != previousChangeCount
-    let readBackMatches = boardHolds(text, pasteboard)
-    let clipboardWriteSuccess = write.wrote && boardChanged && readBackMatches
+    let clipboardWriteSuccess = write.ownsBoard(on: pasteboard, previousCount: previousChangeCount)
 
     guard pasteboard === NSPasteboard.general else {
       Task {
@@ -2666,7 +3101,7 @@ public enum PasteService {
       // Distinguish a concurrent newer write arriving after `clearContents()` (even if `setString`
       // or `writeObjects` returned false because ownership changed) from a genuine write failure:
       // never let Tier 3 overwrite a newer copy.
-      if boardChanged && pasteboard.changeCount != changeCountAfterWrite {
+      if write.lostOwnership || (boardChanged && pasteboard.changeCount != changeCountAfterWrite) {
         return .beforeKeystrokeAborted(
           changeCount: changeCountAfterWrite, clipboardStillOurs: false)
       }

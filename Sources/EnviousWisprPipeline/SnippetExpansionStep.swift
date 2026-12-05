@@ -8,7 +8,7 @@ import OSLog
 ///
 /// `@MainActor` because the only real implementation asks `ClipboardCleanup`, which owns clipboard
 /// state on the main actor.
-package typealias ClipboardTextReader = @MainActor () -> String?
+package typealias ClipboardTextReader = @MainActor () async -> String?
 
 /// Substitutes each fired snippet for a sentinel, FIRST in the post-ASR chain (#628).
 ///
@@ -97,7 +97,7 @@ public final class SnippetExpansionStep: TextProcessingStep {
         MacProfile.macLanguageLocale(
           macLanguages: MacProfile.systemLanguages, current: .current, preferences: .live)
       },
-      clipboardText: { ClipboardCleanup.userPlainText(from: .general) })
+      clipboardText: { await ClipboardCleanup.userPlainText(from: .general) })
   }
 
   /// Fully injected. `package` so the test module reaches it on a plain import, and so no seam
@@ -136,7 +136,8 @@ public final class SnippetExpansionStep: TextProcessingStep {
     // candidate source. What is true, and is what this needs, is narrower — nothing the user or
     // the pipeline can observe changes, because only the SELECTED outcome updates the context,
     // appends records and emits the log.
-    let dry = expander.expand(context.text, using: snippetVocabulary, values: base(clipboard: nil))
+    let vocabulary = snippetVocabulary
+    let dry = expander.expand(context.text, using: vocabulary, values: base(clipboard: nil))
     guard dry.didFire else {
       // The NEGATIVE that Live UAT has to be able to see. Without it a take where a clipboard
       // snippet is saved but not spoken emits nothing at all, and "no read happened" would be
@@ -149,11 +150,15 @@ public final class SnippetExpansionStep: TextProcessingStep {
     }
 
     let needsClipboard = dry.usedPlaceholders.contains(.clipboard)
-    let outcome =
-      needsClipboard
-      ? expander.expand(
-        context.text, using: snippetVocabulary, values: base(clipboard: clipboardText()))
-      : dry
+    let outcome: SnippetExpansionOutcome
+    if needsClipboard {
+      let resolvedClipboard = await clipboardText()
+      try Task.checkCancellation()
+      outcome = expander.expand(
+        context.text, using: vocabulary, values: base(clipboard: resolvedClipboard))
+    } else {
+      outcome = dry
+    }
 
     var updated = context
     updated.text = outcome.text

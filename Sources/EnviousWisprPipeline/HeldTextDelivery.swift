@@ -110,16 +110,17 @@ package enum HeldTextDelivery {
       ClipboardCleanup.deliveryClaimsBoard()
       let hideCopy = settings.copyOnlyByPreference && settings.restoreClipboardAfterPaste
         && settings.keepDictationsOutOfClipboardHistory
+      let preWriteCount = pasteboard.changeCount
       let receipt = PasteService.copyToClipboardReturningChangeCount(
         text, to: pasteboard, kind: hideCopy ? .keptHidden : .kept)
-      guard ClipboardCleanup.boardHolds(text, pasteboard) else {
+      guard receipt.ownsBoard(on: pasteboard, previousCount: preWriteCount) else {
         return HeldTextDeliveryResult(outcome: .copyFailed, fallbackClipboardChangeCount: nil)
       }
       let fallbackReason: ClipboardFallbackReason =
         SelectionAcquisition.isKeystrokeForwarding(targetApp?.bundleIdentifier)
         ? .remoteCopied : .standard
       return HeldTextDeliveryResult(
-        outcome: .clipboardOnly, fallbackClipboardChangeCount: receipt,
+        outcome: .clipboardOnly, fallbackClipboardChangeCount: receipt.changeCount,
         clipboardFallbackReason: fallbackReason)
     }
 

@@ -136,13 +136,13 @@ struct RemoteDesktopPastePolicyTests {
   }
 
   @Test("Manual paste pre-post refusal rewrites temporary write to kept and returns .copied (#1070)")
-  func manualPasteRefusalReturnsCopiedAndUnmarksTransient() {
+  func manualPasteRefusalReturnsCopiedAndUnmarksTransient() async {
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
     board.clearContents()
     board.setString("prior", forType: .string)
 
-    let result = ClipboardCleanup.manualPasteWithResult(
+    let result = await ClipboardCleanup.manualPasteWithResult(
       text: "dictated text", restore: true, markTransient: true, on: board,
       beforeDispatch: { false },
       dispatch: { Issue.record("dispatch must not run after beforeDispatch refused"); return .posted })
@@ -154,7 +154,7 @@ struct RemoteDesktopPastePolicyTests {
     #expect(!hasTransient)
 
     // Held modifiers also return .copied (not .dispatchFailed)
-    let heldResult = ClipboardCleanup.manualPasteWithResult(
+    let heldResult = await ClipboardCleanup.manualPasteWithResult(
       text: "held text", restore: false, markTransient: false, on: board,
       dispatch: { .modifiersHeld })
     #expect(heldResult == .copied)
@@ -208,14 +208,14 @@ struct RemoteDesktopPastePolicyTests {
   }
 
   @Test("Refused manual paste never overwrites a newer user copy, kept or temporary write (#1070)")
-  func manualPasteRefusalPreservesNewerCopy() {
+  func manualPasteRefusalPreservesNewerCopy() async {
     for (restore, markTransient) in [(true, true), (false, false)] {
       let board = NSPasteboard.withUniqueName()
       defer { board.releaseGlobally() }
       board.clearContents()
       board.setString("prior", forType: .string)
 
-      let result = ClipboardCleanup.manualPasteWithResult(
+      let result = await ClipboardCleanup.manualPasteWithResult(
         text: "dictated text", restore: restore, markTransient: markTransient, on: board,
         beforeDispatch: {
           board.clearContents()

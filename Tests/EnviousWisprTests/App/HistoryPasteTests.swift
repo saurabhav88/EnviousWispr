@@ -104,7 +104,7 @@ struct HistoryPasteTests {
           now: { desk.clock }),
         restoreClipboard: { true },
         markTransient: { false },
-        manualPaste: { text, _, _ in
+        manualPaste: { text, _, _, _, _ in
           desk.pastes.append(text)
           return desk.pasteResult
         }))
@@ -411,7 +411,7 @@ struct HistoryPasteTests {
           now: { desk.clock }),
         restoreClipboard: { true },
         markTransient: { false },
-        manualPaste: { text, _, _ in
+        manualPaste: { text, _, _, _, _ in
           desk.pastes.append(text)
           return .dispatched
         },
@@ -419,6 +419,43 @@ struct HistoryPasteTests {
           desk.frontmost = otherApp
           return (.nativePaste(restoreClipboard: true, markTransient: false), snapshot)
         }))
+    await press(paste, desk, to: remoteApp)?.value
+    #expect(desk.pastes.isEmpty)
+    #expect(desk.dispatched == 0)
+    #expect(desk.notices == [HistoryPaste.couldNotPaste])
+  }
+
+  @Test("remote native field losing focus during snapshot capture refuses in beforeWrite without writing")
+  func remoteNativeFocusLossDuringSnapshotCaptureRefusesBeforeWrite() async throws {
+    let (remoteApp, _) = try Self.twoOtherApps()
+    let desk = Desk()
+    desk.frontmost = remoteApp
+    let snapshot = ManualPasteFocusSnapshot(
+      element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
+      windowIdentifier: .unreadable)
+    var remoteVerified = true
+    let paste = HistoryPaste(
+      effects: .init(
+        hide: { desk.hides += 1 },
+        accessibilityGrantedLive: { true },
+        confirmation: .init(
+          frontmost: { desk.frontmost },
+          isTerminated: { _ in false },
+          activate: { _ in true },
+          sleep: { _ in },
+          now: { desk.clock }),
+        restoreClipboard: { true },
+        markTransient: { false },
+        manualPaste: { text, _, _, beforeWrite, _ in
+          remoteVerified = false
+          guard beforeWrite() else { return .callerAborted }
+          desk.pastes.append(text)
+          return .dispatched
+        },
+        resolveManualDelivery: { _ in
+          (.nativePaste(restoreClipboard: true, markTransient: false), snapshot)
+        },
+        verifyNativeInRemoteFocus: { _, _ in remoteVerified }))
     await press(paste, desk, to: remoteApp)?.value
     #expect(desk.pastes.isEmpty)
     #expect(desk.dispatched == 0)
