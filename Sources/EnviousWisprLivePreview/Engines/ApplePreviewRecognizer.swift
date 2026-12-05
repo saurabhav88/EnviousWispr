@@ -142,6 +142,8 @@ actor ApplePreviewRecognizer: LivePreviewEngine {
     // is present. Registering protects it; the single `do/catch` below is what keeps the balance
     // honest, because `prepare()` has five exits and an earlier version that registered here
     // leaked one per prepared language.
+    // #5167 destination: warm-up takes a use lease instead of a claim; the every-exit balance reason
+    // above moves to that lease's end.
     try await LocaleClaims.shared.claim(locale, purpose: "prepare")
     do {
       try await performPrepare()
@@ -298,6 +300,9 @@ actor ApplePreviewRecognizer: LivePreviewEngine {
     // that nothing disturbed it, which covers every way a claim can be lost rather than only the
     // one we found.
     //
+    // #5167 destination: sessions stop claiming (an installed language transcribes with no claim,
+    // measured 2026-12-05 on macOS 27.0 and 27.3). The #1988 lesson above moves to re-checking the
+    // installed list right before opening, so a missing language still fails loudly here.
     // Cheap: claiming returns immediately when the claim is already held (0.2 ms measured), so the
     // steady state is one inventory read per recording and no eviction.
     // Claiming also REGISTERS this session's use, atomically, so the claim cannot be evicted
@@ -799,6 +804,7 @@ struct ApplePreviewSessionHandle: LivePreviewEngineSession {
     await recognizer.endSession(session)
     // After the analyzer is finished, never before: until then this locale's assets are still
     // being read and evicting the claim would break the recording in flight.
+    // #5167 destination: the same order holds for ending the use lease.
     await LocaleClaims.shared.finish(claimedLocale)
   }
 }

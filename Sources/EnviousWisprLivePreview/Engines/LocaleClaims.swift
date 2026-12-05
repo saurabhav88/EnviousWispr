@@ -16,6 +16,9 @@ import Foundation
 package struct LocaleInventory: Sendable {
   /// Every claim macOS currently holds. **Machine-wide** — measured for #2145: other processes'
   /// claims appear here, and a claim outlives the process that took it, even under `SIGKILL`.
+  // #5167 base history: "Machine-wide" came from #2145's command-line probes. Signed apps measured
+  // later (live-preview.md FACT: apple-api-semantics-measured) each see only their own bundle ID's
+  // claims; the correction lands with the #5167 rewrite. "Outlives the process" still holds.
   package var reserved: @Sendable () async -> [Locale]
 
   /// True when this call NEWLY claimed the locale. False means "did not newly claim", which covers
@@ -159,6 +162,12 @@ package enum KeptStatus: String, Sendable {
 ///
 /// **The lock protects this process only.** Nothing here can serialise against another app, which is
 /// why the recovery path below refuses to release rather than racing it.
+///
+/// #5167 destinations for the reasons above, pending the rewrite: #2145's "never release a live
+/// holder's claim" moves to `sweep`'s protection (a live lease, the running download, a release in
+/// flight, another copy of the app running); the FIFO lock and actor-reentrancy reasons stay with the
+/// inventory transaction `sweep` and the download run under; #5123's keep and removal-proof reasons
+/// move to `sweep` and `reconcileAtLaunch`; #5140's revision reason stays at download completion.
 package actor LocaleClaims {
   package static let shared = LocaleClaims(
     keptStore: .live,
@@ -177,6 +186,8 @@ package actor LocaleClaims {
 
   /// Tags THIS process claimed itself. Never contains a claim we merely found already held — riding
   /// on somebody else's claim must not end with us releasing it.
+  // #5167 replacement: `sweep` decides from the saved record plus in-process protection instead of
+  // this in-memory set, which a forced stop empties while macOS keeps the claims.
   private var owned: Set<String> = []
 
   /// #5123: what the user asked for per downloaded language, persisted. A `.kept` language's claim
@@ -260,10 +271,14 @@ package actor LocaleClaims {
     // process does NOT show this app's claims (measured — 18 samples across a live recording, all
     // empty, while the app was mid-session), so an external prober cannot verify this and the app
     // has to say so itself.
+    // #5167 destination: the same every-path, closed-vocabulary receipt moves to `sweep`'s log line.
     await log("claim finish tag=\(tag) outcome=\(outcome) remaining=\(remaining)")
   }
 
   // MARK: - Languages the user keeps (#5123)
+
+  // #5167: previews stop claiming, so the spare slot then serves the one download in flight; the
+  // limit itself (cap minus one, four on measured Macs) is unchanged.
 
   /// How many languages may be kept: Apple's live cap minus one slot left free for a preview in a
   /// language that is not kept. Read live, because Apple documents that the cap varies by device and
@@ -386,6 +401,9 @@ package actor LocaleClaims {
     return result
   }
 
+  // #5167 replacement: `reconcileAtLaunch`, which always sweeps (even with an empty record) and keeps
+  // the "a stale or empty reading must not erase what the user asked for" rule below.
+
   /// Once at launch (macOS 26+, the caller guards it): finish removals a quit interrupted, and
   /// re-take kept claims that are missing, only while a slot stays free for a live preview.
   ///
@@ -505,6 +523,9 @@ package actor LocaleClaims {
     }
   }
 
+  // #5167 replacement: `sweep` runs before every download reserve and frees every releasable place,
+  // so eviction at reserve time is deleted. Its reason (never break another live holder) moves to
+  // `sweep`'s protection.
   /// Free one slot, or leave the table alone and let macOS's own refusal surface.
   ///
   /// A refused download is a bad outcome; silently breaking another app's live dictation is a worse
@@ -524,6 +545,7 @@ package actor LocaleClaims {
     }
   }
 
+  // #5167 replacement: `sweep` becomes the one release decision for every caller.
   /// **The one release decision (#5123)**, shared by `finish`, eviction, Remove and launch replay.
   ///
   /// Nobody is using it, the user has not asked to keep it, and it is ours to give back: either this

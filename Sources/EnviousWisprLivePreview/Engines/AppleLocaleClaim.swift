@@ -34,6 +34,8 @@ package enum AppleLocaleClaim {
       ?? Locale(identifier: Locale(identifier: tag).identifier(.icu))
   }
 
+  // #5167: previews stop reserving, so only the keep download and launch re-take reach this
+  // decision; the never-release reason in `recover` stays with them.
   /// What to do after `AssetInventory.reserve` has answered.
   ///
   /// `reserve` returning false is NOT a failure: it means "did not newly claim", which covers the
