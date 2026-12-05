@@ -8,6 +8,8 @@ struct PermissionsSettingsView: View {
   var body: some View {
     let resolvedMicrophone = permissions.resolvedMicrophoneStatus
     let resolvedAccessibility = permissions.resolvedAccessibilityGranted
+    let accessibilityControl = PermissionsPageControls.accessibility(
+      resolved: resolvedAccessibility, problem: permissions.accessibilityProblem)
 
     SettingsContentView {
       VStack(alignment: .leading, spacing: 10) {
@@ -18,7 +20,7 @@ struct PermissionsSettingsView: View {
               map: .id(.permissionMicrophone),
               icon: "mic", help: "Allow microphone access so EnviousWispr can record your voice. If access was denied, Request Access opens System Settings."
             ) {
-              if resolvedMicrophone == .authorized {
+              if !PermissionsPageControls.microphoneRequestShown(resolvedMicrophone) {
                 grantedStatus(
                   LocalizedStringResource(
                     "Microphone access granted", comment: "Permissions settings: status when granted."))
@@ -48,8 +50,7 @@ struct PermissionsSettingsView: View {
               icon: "hand.raised",
               help: "Allow Accessibility access so a modifier key used on its own works as a keybind and EnviousWispr can paste your dictation into other apps."
             ) {
-              // #4532 W1'': stuck reads allowed, but Grant stays offered so the repair is reachable.
-              if resolvedAccessibility == true, permissions.accessibilityProblem == nil {
+              if accessibilityControl == .granted {
                 grantedStatus(
                   LocalizedStringResource(
                     "Accessibility access granted", comment: "Permissions settings: status when granted."))
@@ -61,16 +62,15 @@ struct PermissionsSettingsView: View {
                     _ = permissions.requestAccessibilityAccess()
                   }
                 } label: {
-                  if let problem = permissions.accessibilityProblem, problem != .notAllowed {
+                  if accessibilityControl == .fixNow {
                     EnviousButtonLabel("Fix Now")
                   } else {
                     EnviousButtonLabel(SettingsItemCopy.AppSettings.openSystemSettings)
                   }
                 }
                 .settingsButton(isEnabled: true)
-                // While stuck this button reads "Fix Now" but keeps this map identity: search
-                // lists the entry in every permission state today, because `.permissionState`
-                // visibility is never evaluated (#5230 owns showing it only with its button).
+                // While stuck this button reads "Fix Now" but keeps this map identity; search
+                // lists the entry only while it reads "Open System Settings" (#5230).
                 .settingsMapRegistration(.permissionAccessibilityOpenSettings)
               }
             }

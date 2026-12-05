@@ -49,6 +49,7 @@ struct UnifiedWindowView: View {
   /// #4843: delivered dictations, so a search holding dictated text never sends its words.
   @Environment(\.pasteCompletionRegistry) private var pasteCompletionRegistry
   @Environment(LiveRecordingState.self) private var liveRecordingState: LiveRecordingState?
+  @Environment(PermissionsService.self) private var permissions: PermissionsService?
 
   /// Owned HERE so a language download survives the user navigating to another section: this view
   /// is retained, the pages inside `detailContent` are not. See
@@ -94,9 +95,14 @@ struct UnifiedWindowView: View {
         search.dictationInFlight = { [liveRecordingState] in
           liveRecordingState?.isDictationActive ?? false
         }
+        // #5230: a permission action is a result only while its button is on the page.
+        search.hiddenEntries = { [permissions] in
+          permissions.map { PermissionsPageControls.hiddenSearchEntries($0) } ?? []
+        }
         // #4772: build the title-only index now, off the main actor, so typing never waits.
         search.prepareIndex()
       }
+      .background(SearchPermissionVisibility(search: search))
       .onChange(of: settings.shareUsageMetrics) { _, isOn in search.usageMetricsChanged(isOn: isOn) }
       // #4772: a dropdown still waiting for its index closes when focus leaves the search.
       .onChange(of: searchFocused) { _, focused in if !focused { search.searchFocusLeft() } }
@@ -841,4 +847,18 @@ struct SettingsWindowToolbar: ToolbarContent {
     .fixedSize()
   }
 
+}
+
+/// #5230: tells an open search when a permission changes, so its permission actions follow the
+/// page. A separate view, so permission reads never re-render the whole window.
+private struct SearchPermissionVisibility: View {
+  let search: SettingsSearchModel
+  @Environment(PermissionsService.self) private var permissions: PermissionsService?
+
+  var body: some View {
+    Color.clear
+      .onChange(of: permissions.map { PermissionsPageControls.hiddenSearchEntries($0) } ?? []) {
+        _, _ in search.permissionVisibilityChanged()
+      }
+  }
 }

@@ -77,6 +77,9 @@ final class SettingsSearchModel {
 
   private(set) var query = ""
   private(set) var results: [SettingsSearchResult] = []
+  /// #5230: the latest ranked answer before `hiddenEntries` applies, so a permission change can
+  /// show or hide a result again without rescoring or moving it.
+  @ObservationIgnored private var rankedResults: [SettingsSearchResult] = []
   /// Follows the top result until the person moves it; then stays on that entry by id while it
   /// is still a result.
   private(set) var selectedEntryID: String?
@@ -120,6 +123,9 @@ final class SettingsSearchModel {
   /// Consulted before revealing a previously hidden pending panel (#4928), so delayed FocusState
   /// updates or focus/modal changes outside SwiftUI cannot expose a panel over another control.
   @ObservationIgnored var canPresentPendingPanel: @MainActor () -> Bool = { true }
+  /// #5230: entries whose control the page does not draw right now, left out of every result
+  /// list. The catalog never reads live state, so the window sets this.
+  @ObservationIgnored var hiddenEntries: @MainActor () -> Set<SettingsMapID> = { [] }
   /// The meaning pass (plan §3.7a): nil means words only. Skipped for the rest of the window
   /// session after any skip the worker reports.
   private let meaningWorker: SettingsSearchMeaningWorker?
@@ -287,6 +293,7 @@ final class SettingsSearchModel {
     generation &+= 1
     selectionMovedByUser = false
     results = []
+    rankedResults = []
     selectedEntryID = nil
     completedWordResults = nil
     meaningElapsedMilliseconds = nil
@@ -460,12 +467,36 @@ final class SettingsSearchModel {
   ) {
     guard generation == self.generation else { return }
     let previouslyShowing = wasShowing ?? showsPanel
-    results = newResults
+    rankedResults = newResults
+    applyHiddenEntries()
+    guard reconcilePendingPanelPresentation(wasShowing: previouslyShowing) else { return }
+    recordSnapshot()
+    scheduleAnnouncement(for: generation)
+  }
+
+  /// `results` is the ranked answer minus the entries the page does not draw now (#5230).
+  /// Returns whether the visible list changed.
+  @discardableResult private func applyHiddenEntries() -> Bool {
+    let before = results.map(\.entryID)
+    let hidden = hiddenEntries()
+    results =
+      hidden.isEmpty
+      ? rankedResults
+      : rankedResults.filter { SettingsMapID(rawValue: $0.entryID).map { !hidden.contains($0) } ?? true }
     if !selectionMovedByUser || selectedResult == nil {
       selectionMovedByUser = false
-      selectedEntryID = newResults.first?.entryID
+      selectedEntryID = results.first?.entryID
     }
-    guard reconcilePendingPanelPresentation(wasShowing: previouslyShowing) else { return }
+    return results.map(\.entryID) != before
+  }
+
+  /// A permission changed under an open search: show or hide its actions without a new query.
+  /// Nothing is recorded or announced when the visible list stays the same.
+  func permissionVisibilityChanged() {
+    guard isPanelPresented else { return }
+    let previouslyShowing = showsPanel
+    guard applyHiddenEntries(), reconcilePendingPanelPresentation(wasShowing: previouslyShowing)
+    else { return }
     recordSnapshot()
     scheduleAnnouncement(for: generation)
   }
@@ -495,8 +526,8 @@ final class SettingsSearchModel {
   /// Return: the request for the selected visible result, or nil (a closed panel shows nothing,
   /// so Return never chooses a hidden result).
   func requestForSelection() -> SettingsSearchRequest? {
-    guard isPanelPresented, let entryID = selectedResult?.entryID else { return nil }
-    return SettingsSearchRequest(entryID: entryID)
+    guard let entryID = selectedResult?.entryID else { return nil }
+    return request(for: entryID)
   }
 
   /// Return in the field: only a result the person can see (a Return before results exist does
@@ -508,6 +539,8 @@ final class SettingsSearchModel {
   /// A result row clicked.
   func request(for entryID: String) -> SettingsSearchRequest? {
     guard isPanelPresented, results.contains(where: { $0.entryID == entryID }) else { return nil }
+    // A permission can change before the window's change callback runs (#5230).
+    if let id = SettingsMapID(rawValue: entryID), hiddenEntries().contains(id) { return nil }
     return SettingsSearchRequest(entryID: entryID)
   }
 
@@ -532,6 +565,7 @@ final class SettingsSearchModel {
   /// Typing or Cmd+F with a retained non-empty search shows it again.
   func reopenPanel() {
     guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    applyHiddenEntries()  // a permission may have changed while the panel was closed (#5230)
     isPanelPresented = true
     attempt?.frozen = false
     recordSnapshot()
@@ -913,6 +947,7 @@ final class SettingsSearchModel {
     if let endedBy { finish(endedBy: endedBy) }
     query = ""
     results = []
+    rankedResults = []
     selectedEntryID = nil
     completedWordResults = nil
     meaningElapsedMilliseconds = nil
