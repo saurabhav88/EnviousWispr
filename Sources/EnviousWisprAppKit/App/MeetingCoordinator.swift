@@ -670,9 +670,8 @@ final class MeetingCoordinator {
   /// scan ran; looked at again when it ends.
   private var wakesAfterLaunch: Set<UUID> = []
   /// #5232: meetings whose pass could not save its start. Only a start the user or the app's
-  /// lifecycle asked for (Stop, microphone loss, Transcribe again, launch or History storage
-  /// recovering) tries them again, so a disk that fails every write never makes the queue
-  /// retry on its own.
+  /// lifecycle asked for (Stop, microphone loss, Transcribe again, a new launch) tries them
+  /// again, so a disk that fails every write never makes the queue retry on its own.
   private var automaticRetryRefused: Set<UUID> = []
 
   /// #4013 chunk 12B: ready attempts closed at the ready barrier whose `meeting.ended` row waits
@@ -1149,9 +1148,10 @@ final class MeetingCoordinator {
         continue
       }
     }
-    // A launch, or History storage recovering (`discoverRestoredMeetings`), retries meetings
-    // whose pass could not save its start (#5232): an event outside the queue, never caused by it.
-    startQueueIfNeeded(resetRefusals: true)
+    // Keeps refusals (#5232): a failed meeting save can itself make History run the full scan
+    // that calls `discoverRestoredMeetings`, so resetting here could retry without end. A new
+    // app launch starts with none.
+    startQueueIfNeeded()
     if !quitting { audioCompaction?.start() }
   }
 
