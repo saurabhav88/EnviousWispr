@@ -479,6 +479,10 @@ public actor ModelDeliveryController {
     guard var entry = entries[identity], let task = entry.activeTask else {
       return .nothingToCancel
     }
+    // Snapshot what THIS press cancelled: a newer attempt can take the entry
+    // during the drain below, and its phase and staging are not this press's (#4911).
+    let cancelledPhase = phaseAtCancel(identity: identity)
+    let hadStagedPartials = hasStagedPartials(identity: identity)
     entry.generation += 1
     entry.cancelLatched = true
     entry.drainingTask = task
@@ -510,21 +514,26 @@ public actor ModelDeliveryController {
     // barrier, so by this line there is nothing left for a later
     // `startAttempt` to wait on. Generation-guarded so a NEW attempt that
     // started during the await keeps its own draining task.
-    if entries[identity]?.generation == entry.generation {
+    let ownsEntry = entries[identity]?.generation == entry.generation
+    if ownsEntry {
       entries[identity]?.drainingTask = nil
+      entries[identity]?.reservedBytes = 0
     }
-    entries[identity]?.reservedBytes = 0
     if case .admitted = outcome {
       // Completion won the race (its terminal slice ran before our bump was
       // observed): the cache IS admitted — no cancel event, no cancelled
-      // state (exhaustive r7 P1: one terminal event per attempt).
-      entries[identity]?.cancelLatched = false
-      setState(identity, .admitted)
+      // state (exhaustive r7 P1: one terminal event per attempt). Never
+      // overwrite a newer owner.
+      if ownsEntry {
+        entries[identity]?.cancelLatched = false
+        setState(identity, .admitted)
+      }
       return .nothingToCancel
     }
-    let resumable = hasStagedPartials(identity: identity)
-    setState(identity, .cancelled(resumable: resumable))
-    emit(identity, .cancel(phaseAtCancel: phaseAtCancel(identity: identity), resumable: resumable))
+    // A superseded Cancel reports the old press, not the replacement's staging.
+    let resumable = ownsEntry ? hasStagedPartials(identity: identity) : hadStagedPartials
+    if ownsEntry { setState(identity, .cancelled(resumable: resumable)) }
+    emit(identity, .cancel(phaseAtCancel: cancelledPhase, resumable: resumable))
     return .cancelled(resumable: resumable)
   }
 
@@ -1271,9 +1280,7 @@ public actor ModelDeliveryController {
     // or a superseding startAttempt() bumped the generation, so that winner
     // owns the terminal event — a stale attempt must not emit or log a
     // second one (attempt_failed + cancel for one attempt). It only reports
-    // its outcome; deliberately NOT finishCancelled(), whose latch-reset
-    // branch could emit a spurious cancel when a new attempt already reset
-    // `cancelLatched`.
+    // the stale outcome, without publishing state or an event.
     guard entries[identity]?.generation == generation else {
       return .cancelled(resumable: hasStagedPartials(identity: identity))
     }
@@ -1288,15 +1295,15 @@ public actor ModelDeliveryController {
     return .failed(failure)
   }
 
-  /// Cancel exit: the cancel EVENT is owned by `cancel()` (first-wins latch);
-  /// the attempt task only reports its outcome — never a paired
-  /// attempt_failed(cancelled) (D3 sequencing invariant).
+  /// Cancel exit: an explicit `cancel()` owns its event, and a stale generation's
+  /// terminal belongs to whoever bumped it. A still-current, unlatched attempt
+  /// reports its own cancellation, never a paired attempt_failed(cancelled)
+  /// (D3 sequencing invariant; #4911).
   private func finishCancelled(_ identity: ModelIdentity, generation: Int) -> DeliveryOutcome {
     let resumable = hasStagedPartials(identity: identity)
-    if entries[identity]?.cancelLatched != true {
-      // Cancellation arrived through task-tree cancellation without a
-      // cancel() call (e.g. controller torn down): still one cancel event.
-      setState(identity, .cancelled(resumable: resumable), ifGeneration: generation)
+    if entries[identity]?.generation == generation, entries[identity]?.cancelLatched != true {
+      // Task cancellation without a cancel() call: still one cancel event.
+      setState(identity, .cancelled(resumable: resumable))
       emit(identity, .cancel(phaseAtCancel: "downloading", resumable: resumable))
     }
     return .cancelled(resumable: resumable)

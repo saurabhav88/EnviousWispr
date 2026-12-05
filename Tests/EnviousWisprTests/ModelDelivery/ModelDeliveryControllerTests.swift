@@ -547,11 +547,15 @@ import EnviousWisprAppKitTestSupport
       "a cancel inside the existing-cache validation window must still see the staged partials")
   }
 
-  private func fired(_ signal: AsyncStream<Void>) async -> Bool {
-    await withDeadline(seconds: 5) {
+  private func fired(
+    _ signal: AsyncStream<Void>, releasingOnTimeout release: AsyncStream<Void>.Continuation
+  ) async -> Bool {
+    let received = await withDeadline(seconds: 5) {
       var iterator = signal.makeAsyncIterator()
       return await iterator.next() != nil
     } == true
+    if received == false { release.finish() }
+    return received
   }
 
   /// #4911: a Cancel still draining when a newer request starts must not publish "Cancelled" over
@@ -562,6 +566,10 @@ import EnviousWisprAppKitTestSupport
     let registration = try makeRegistration(files: ManifestFixture.smallFiles)
     try seedValidCache(registration)
     let identity = registration.manifest.identity
+    let staging = ModelDeliveryController.stagingDirectoryURL(for: registration)
+    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+    let partial = staging.appendingPathComponent("partial.bin")
+    try Data([0x01]).write(to: partial)
     let controller = ModelDeliveryController(
       defaults: testDefaults(), availableDiskBytes: { _ in .max })
     let log = EventLog()
@@ -584,15 +592,24 @@ import EnviousWisprAppKitTestSupport
     await controller.setAfterMovedToDrainingForTesting { draining.continuation.yield() }
 
     async let first = controller.ensureModelAvailable(registration)
-    try #require(await fired(entered.stream), "the old attempt never parked")
+    try #require(
+      await fired(entered.stream, releasingOnTimeout: release.continuation),
+      "the old attempt never parked")
     async let cancelled = controller.cancel(identity)
-    try #require(await fired(draining.stream), "the cancel never started draining")
+    try #require(
+      await fired(draining.stream, releasingOnTimeout: release.continuation),
+      "the cancel never started draining")
     async let second = controller.ensureModelAvailable(
       registration, onFetchDecision: { if $0 == .started { started.continuation.yield() } })
-    try #require(await fired(started.stream), "the newer request never started")
-    release.continuation.finish()
+    try #require(
+      await fired(started.stream, releasingOnTimeout: release.continuation),
+      "the newer request never started")
+    do {
+      defer { release.continuation.finish() }
+      try FileManager.default.removeItem(at: partial)  // gone before the drain ends
+    }
     _ = await first
-    _ = await cancelled
+    let cancelOutcome = await cancelled
 
     #expect(await second == .admitted)
     #expect(await controller.state(of: identity) == .admitted)
@@ -600,9 +617,10 @@ import EnviousWisprAppKitTestSupport
       if case .cancelled = $0 { return true }
       return false
     }
-    #expect(!sawCancelled, "the old Cancel published .cancelled over the newer attempt")
+    #expect(sawCancelled == false, "the old Cancel published .cancelled over the newer attempt")
+    #expect(cancelOutcome == .cancelled(resumable: true), "report staging at the Cancel press")
     #expect(log.names.filter { $0 == "cancel" }.count == 1, "one cancel event for the old attempt")
-    #expect(log.names.contains("admitted_no_fetch:adopted_in_place"), "the newer attempt adopts")
+    #expect(log.names.filter { $0 == "admitted_no_fetch:adopted_in_place" }.count == 1)
   }
 
   /// #3972 R26: Remove of a Parakeet model waits while an EnviousMeet pass uses the model, and
