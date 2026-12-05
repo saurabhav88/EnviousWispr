@@ -1238,8 +1238,11 @@ public final class PermissionsService {
         guard let self else { return false }
         // A debug simulation that started while it waited never turns into a real restart.
         // The cached read, never a live one: this runs every second while the restart waits and
-        // again right before the quit. Polling keeps the cache current while stuck.
-        return !isSimulated && accessibilityStuck && stuckHealID == healID && accessibilityGranted
+        // again right before the quit. Each check also asks for a fresh background read, so the
+        // cache a later check sees is about a second old at most.
+        guard !isSimulated, accessibilityStuck, stuckHealID == healID else { return false }
+        refreshAccessibilityStatus()
+        return accessibilityGranted
       })
   }
 

@@ -42,7 +42,7 @@ import Testing
     }
 
     @Test("Grant while stuck asks for one restart; a refusal reports once; the commit writes the marker")
-    func grantRequestsOneRestart() {
+    func grantRequestsOneRestart() async {
       let h = Harness()
       h.trusted = true
       let svc = h.service()
@@ -64,6 +64,11 @@ import Testing
       #expect(relauncher.stillWanted[1]())
       // Checked every second while the restart waits: the cached read, never a live one.
       #expect(h.ax.mainThreadReads == mainReads)
+      h.trusted = false  // switched off while the restart waits
+      _ = relauncher.stillWanted[1]()  // starts a background read
+      #expect(await h.wait(until: { !relauncher.stillWanted[1]() }))  // the next check sees it
+      h.trusted = true
+      #expect(await svc.refreshAccessibilityStatusAsync() == .value(true))
       relauncher.commits[1]()
       let marker = h.flags.dictionary(forKey: key)
       let restarts = h.reports.map(\.status).filter { $0.hasPrefix("relaunch") }
