@@ -53,11 +53,28 @@ struct KeyboardListenerRecoveryTests {
 
     /// The listener's own storm notice, from its thread, then the main turn it hops to.
     func storm(through sink: (@Sendable (KeyEventValue) -> Void)?) async {
+      await send(.stormStopped, through: sink)
+    }
+
+    /// A lifecycle notice of `kind` from the listener's thread, then the main turn it hops to.
+    func send(_ kind: KeyEventValue.Kind, through sink: (@Sendable (KeyEventValue) -> Void)?) async
+    {
       let sink = sink
       await Task.detached {
-        sink?(KeyEventValue(kind: .stormStopped, keyCode: 0, rawFlags: 0, timestamp: nil))
+        sink?(KeyEventValue(kind: kind, keyCode: 0, rawFlags: 0, timestamp: nil))
       }.value
       await Self.mainTurn()
+    }
+
+    /// Fire the next failed-install retry, with the trust read and failure reason it sees.
+    func failedRetry(
+      _ count: Int, trusted: Bool = true, failure: KeyboardListenerStartFailure = .tapCreationFailed
+    ) async {
+      effects.accessibilityTrusted = trusted
+      effects.keyboardListenerFailure = failure
+      clock.now += TimingConstants.accessibilityPollIntervalSec
+      timers.fireDue()
+      await retries.wait(until: count)
     }
 
     /// Wait for main to run everything queued on it before this call (FIFO).
@@ -251,6 +268,7 @@ struct KeyboardListenerRecoveryTests {
     defer { rig.service.stop() }
     rig.stormHealth()
     await rig.storm(through: rig.effects.keyboardListenerSink)
+    rig.service.accessibilityDidReturn()  // the storm cooldown stands
     rig.service.suspend()
     rig.clock.now = 560
     rig.timers.fireDue()
@@ -336,11 +354,16 @@ struct KeyboardListenerRecoveryTests {
     }
     #expect(rig.effects.keyboardListenerInstalls == 3)
     #expect(rig.health.isEmpty)
-    // Access granted: the next retry installs, with no key input at all.
+    // #4532 D3: access granted. The next retry fires and queues its hop to main, but the grant
+    // edge arrives first and installs at once; the queued retry then installs nothing.
     rig.effects.failKeyboardListenerInstall = false
     rig.clock.now += TimingConstants.accessibilityPollIntervalSec
     rig.timers.fireDue()
+    rig.service.accessibilityDidReturn()
+    #expect(rig.effects.keyboardListenerInstalls == 4)
     await rig.retries.wait(until: 3)
+    #expect(rig.effects.keyboardListenerInstalls == 4)
+    #expect(rig.timers.pendingCount == 0)
     #expect(
       rig.health == [
         HotkeyListenerHealthReport(
@@ -351,6 +374,8 @@ struct KeyboardListenerRecoveryTests {
     rig.service.suspend()
     rig.service.resume()
     #expect(rig.health.count == 1)
+    rig.service.accessibilityDidReturn()  // already listening: no second listener
+    #expect(rig.effects.keyboardListenerInstalls == 5)
   }
 
   @Test("installs that never succeed report once when shortcuts stop, and only once")
@@ -367,6 +392,9 @@ struct KeyboardListenerRecoveryTests {
     #expect(rig.health.isEmpty)
     rig.service.stop()
     rig.service.stop()
+    rig.effects.failKeyboardListenerInstall = false
+    rig.service.accessibilityDidReturn()  // stopped: a grant installs nothing
+    #expect(rig.effects.keyboardListenerInstalls == 3)
     #expect(
       rig.health == [
         HotkeyListenerHealthReport(
@@ -396,6 +424,9 @@ struct KeyboardListenerRecoveryTests {
     #expect(rig.health.last?.installAttempts == 3)
     #expect(rig.health.last?.installFailures == 2)
     #expect(rig.health.last?.installs == 1)
+    rig.effects.failKeyboardListenerInstall = false
+    rig.service.accessibilityDidReturn()  // suspended after failures: installs nothing
+    #expect(rig.effects.keyboardListenerInstalls == 3)
     rig.service.resume()
   }
 
@@ -617,7 +648,8 @@ struct KeyboardListenerRecoveryTests {
     #expect(n.rig.health.map(\.reason) == ["secure_input_notice"])
   }
 
-  @Test("Secure Input observed inside a take's first second notices it; later in the take it does not")
+  @Test(
+    "Secure Input observed inside a take's first second notices it; later in the take it does not")
   func secureInputEnteredDuringATake() async {
     let n = NoticeRig()
     defer { n.rig.service.stop() }
@@ -675,7 +707,8 @@ struct KeyboardListenerRecoveryTests {
     #expect(n.notices == ["fresh"], "the superseded start's session was noticed")
   }
 
-  @Test("no Secure Input notice where the other-key rule does not apply, or from a replaced listener")
+  @Test(
+    "no Secure Input notice where the other-key rule does not apply, or from a replaced listener")
   func secureInputNoticeOnlyWhereItMatters() async {
     // Toggle mode: the other-key rule is push-to-talk only.
     let toggle = NoticeRig(mode: .toggle)
@@ -783,5 +816,175 @@ struct KeyboardListenerRecoveryTests {
     #expect(pastes == 0, "the old key's release pasted before the chord was released")
     rig.service.handleCarbonHotkey(id: pasteLastID, isRelease: true)
     #expect(pastes == 1)
+  }
+
+  /// #4532 §17.6: when this fails, a tap whose Accessibility entry was removed is kept (input stays
+  /// frozen), waits out the storm cooldown, or never leads to the stuck warning.
+  @Test("a revoked tap is retired at once, retried at the normal cadence, and counts toward stuck")
+  func revokedTapIsRetiredAndRetried() async throws {
+    let rig = Rig()
+    var stuck: [Bool] = []
+    rig.service.onAccessibilityStuckChanged = { stuck.append($0) }
+    rig.service.start()
+    defer { rig.service.stop() }
+    let first = try #require(rig.effects.keyboardListenerToken)
+    let oldSink = rig.effects.keyboardListenerSink
+    rig.effects.keyboardListenerHealthAnswer = KeyboardListenerHealth(
+      terminal: .accessRevoked, disableEpisodes: 1, reenables: 0, cost: nil)
+    await rig.send(.accessRevoked, through: oldSink)
+    #expect(rig.effects.removed.contains(first))
+    #expect(rig.effects.keyboardListenerToken == nil)
+    #expect(rig.health.map(\.terminal) == ["access_revoked"])
+    #expect(rig.health.map(\.reason) == ["access_revoked"])
+    #expect(rig.timers.requestedDelays.last == TimingConstants.accessibilityPollIntervalSec)
+    #expect(stuck.isEmpty)
+    rig.effects.failKeyboardListenerInstall = true
+    await rig.failedRetry(1)  // the retry cannot make a tap either: stuck
+    #expect(stuck == [true])
+    #expect(rig.service.accessibilityStuck)
+    await rig.send(.accessRevoked, through: oldSink)  // late, from the retired installation
+    #expect(rig.effects.keyboardListenerInstalls == 2)
+    #expect(rig.health.count == 1)
+    rig.effects.failKeyboardListenerInstall = false
+    rig.clock.now += TimingConstants.accessibilityPollIntervalSec
+    rig.timers.fireDue()
+    await rig.retries.wait(until: 2)
+    #expect(stuck == [true, false])
+  }
+
+  /// #4532: when this fails, a user who turns Accessibility back on after the entry was removed
+  /// waits up to 5 s for the shortcut instead of getting it back at once.
+  @Test("a grant that returns after a revoked tap installs the listener at once")
+  func revokedTapReinstallsWhenAccessReturns() async throws {
+    let rig = Rig()
+    rig.service.start()
+    defer { rig.service.stop() }
+    rig.effects.keyboardListenerHealthAnswer = KeyboardListenerHealth(
+      terminal: .accessRevoked, disableEpisodes: 1, reenables: 0, cost: nil)
+    await rig.send(.accessRevoked, through: rig.effects.keyboardListenerSink)
+    #expect(rig.effects.keyboardListenerToken == nil)
+    let installs = rig.effects.keyboardListenerInstalls
+    rig.service.accessibilityDidReturn()  // no timer fires
+    #expect(rig.effects.keyboardListenerInstalls == installs + 1)
+    #expect(rig.effects.keyboardListenerToken != nil)
+    // A retired running tap is not a failed install: no `installed_after_failures` row.
+    #expect(rig.health.map(\.reason) == ["access_revoked"])
+  }
+
+  /// #4532: when this fails, the stuck flip starts a newer install whose retry the older failed
+  /// attempt then replaces with a dead one, and the shortcut is never retried again.
+  @Test("an install started by the stuck flip keeps its own retry")
+  func reentrantInstallKeepsItsRetry() async {
+    let rig = Rig()
+    var reentered = false
+    rig.service.onAccessibilityStuckChanged = { [weak rig] stuck in
+      guard stuck, !reentered else { return }
+      reentered = true
+      rig?.service.accessibilityDidReturn()  // what the permission refresh does on a grant edge
+    }
+    rig.effects.failKeyboardListenerInstall = true
+    rig.service.start()  // 1
+    defer { rig.service.stop() }
+    await rig.failedRetry(1)  // 2: stuck, and the flip installs again (it fails too)
+    #expect(reentered)
+    // Three retries asked for (start, the timed retry, the newer install), not a fourth from the
+    // older attempt over the newer one's.
+    let poll = TimingConstants.accessibilityPollIntervalSec
+    #expect(rig.timers.requestedDelays.filter { $0 == poll }.count == 3)
+    let installs = rig.effects.keyboardListenerInstalls
+    rig.effects.failKeyboardListenerInstall = false
+    rig.clock.now += poll
+    rig.timers.fireDue()
+    await rig.retries.wait(until: 2)
+    #expect(rig.effects.keyboardListenerInstalls == installs + 1)
+    #expect(rig.effects.keyboardListenerToken != nil)
+  }
+
+  /// #4532: when this fails, turning shortcuts off while the shortcut is stuck leaves a keyboard
+  /// listener running, because the stuck flip finds a returning grant and installs one.
+  @Test("stopping while stuck never reinstalls the listener from the stuck flip")
+  func stopWhileStuckInstallsNothing() async {
+    let rig = Rig()
+    rig.service.onAccessibilityStuckChanged = { [weak rig] stuck in
+      if !stuck { rig?.service.accessibilityDidReturn() }  // the grant edge a refresh can find
+    }
+    rig.service.start()
+    rig.effects.keyboardListenerHealthAnswer = KeyboardListenerHealth(
+      terminal: .accessRevoked, disableEpisodes: 1, reenables: 0, cost: nil)
+    await rig.send(.accessRevoked, through: rig.effects.keyboardListenerSink)  // 1
+    rig.effects.failKeyboardListenerInstall = true
+    await rig.failedRetry(1)  // 2: stuck
+    #expect(rig.service.accessibilityStuck)
+    rig.effects.failKeyboardListenerInstall = false
+    let installs = rig.effects.keyboardListenerInstalls
+    rig.service.stop()
+    #expect(!rig.service.accessibilityStuck)
+    #expect(rig.effects.keyboardListenerInstalls == installs)
+    #expect(rig.effects.keyboardListenerToken == nil)
+  }
+
+  /// #4532: when this fails, a denial the listener saw never reaches the permission cache while
+  /// polling is off, and a later manual re-grant is credited to a repair restart.
+  @Test("a failed install that reads Accessibility off tells the permission side, once per read")
+  func untrustedFailureIsForwarded() async {
+    let rig = Rig()
+    var denials = 0
+    rig.service.onListenerSawAccessibilityDenied = { denials += 1 }
+    rig.effects.failKeyboardListenerInstall = true
+    rig.service.start()  // trusted failure: nothing forwarded
+    #expect(denials == 0)
+    await rig.failedRetry(1, trusted: false)
+    #expect(denials == 1)
+    await rig.failedRetry(2)  // trusted again
+    #expect(denials == 1)
+    rig.service.stop()
+  }
+
+  @Test("stuck needs two trusted tap failures in a row, across retries; anything else ends it")
+  func stuckStreakBoundaries() async {
+    let rig = Rig()
+    var stuck: [Bool] = []
+    rig.service.onAccessibilityStuckChanged = { stuck.append($0) }
+    rig.effects.failKeyboardListenerInstall = true
+    rig.service.start()  // 1
+    await rig.failedRetry(1)  // 2: stuck
+    await rig.failedRetry(2, trusted: false)  // a missing grant is not "stuck"
+    await rig.failedRetry(3)  // 1
+    await rig.failedRetry(4, failure: .enableConfirmationFailed)  // another cause: 0
+    await rig.failedRetry(5)  // 1
+    await rig.failedRetry(6)  // 2: stuck
+    rig.service.suspend()  // the shortcut box: the streak survives, still stuck
+    rig.service.resume()  // 3: still stuck
+    await rig.failedRetry(7)  // 4
+    rig.service.stop()
+    #expect(stuck == [true, false, true, false])
+  }
+
+  /// #4532: a key-combo record shortcut is a Carbon chord that starts dictation without the tap,
+  /// so a failing tap is not reported as a stuck dictation shortcut, unless Record Without Polish
+  /// is a bare modifier. A change to either key recomputes it.
+  @Test("a key-combo record shortcut is never reported stuck; a key change recomputes it")
+  func chordRecordKeyIsNotStuck() async {
+    let rig = Rig()
+    var stuck: [Bool] = []
+    rig.service.onAccessibilityStuckChanged = { stuck.append($0) }
+    let bareKey = rig.service.toggleKeyCode
+    rig.service.toggleKeyCode = 49  // Space: a chord Carbon can register
+    rig.service.toggleModifiers = [.option]
+    rig.effects.failKeyboardListenerInstall = true
+    rig.service.start()  // 1
+    await rig.failedRetry(1)  // 2, but the chord still works
+    #expect(stuck.isEmpty && !rig.service.accessibilityStuck)
+    rig.service.toggleModifiers = []
+    rig.service.toggleKeyCode = bareKey  // back to a bare modifier: the tap is needed
+    #expect(stuck == [true])
+    rig.service.toggleKeyCode = 49
+    #expect(stuck == [true, false])
+    // A bare-modifier Record Without Polish key needs the tap too, even with a chord record key.
+    rig.service.recordUnpolishedBinding = .keyboard(keyCode: bareKey, modifiers: [])
+    #expect(stuck == [true, false, true])
+    rig.service.recordUnpolishedBinding = .unbound
+    #expect(stuck == [true, false, true, false])
+    rig.service.stop()
   }
 }

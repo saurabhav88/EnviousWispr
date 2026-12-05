@@ -168,7 +168,8 @@ struct SetupPermissionsScreenTests {
         MainActor.assumeIsolated { calls.prompts += 1 }
         return false
       },
-      calendarReader: { .notAsked })
+      calendarReader: { .notAsked },
+      flagStore: TestDefaults.permissionFlags())
   }
 
   @Test("the screen's actions reach the real owners: prompt, Microphone pane, Accessibility pane")

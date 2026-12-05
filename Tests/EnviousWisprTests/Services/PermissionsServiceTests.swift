@@ -81,13 +81,21 @@ import Testing
             TelemetryRecord(permission: permission, status: status, context: context))
           emitted.fire()
         },
-        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true))
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       svc.dismissAccessibilityWarning()
       #expect(svc.accessibilityWarningDismissed == true)
+      var edges = 0  // #4532 D3: the grant edge that installs the shortcut listener at once
+      svc.onAccessibilityGranted = { edges += 1 }
 
       granted.set(false)
       svc.refreshAccessibilityStatus()
       try await BoundedWait.until(emitted)
+      svc.simulated = .init(accessibility: true)  // a simulated grant is never a real edge
+      #expect(edges == 0)
+      svc.simulated = nil
+      await svc.refreshAccessibilityStatusAsync()  // the real value (still denied) returns
+      #expect(edges == 0)
 
       #expect(
         telemetry
@@ -115,11 +123,16 @@ import Testing
             TelemetryRecord(permission: permission, status: status, context: context))
           emitted.fire()
         },
-        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false))
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false),
+        flagStore: TestDefaults.permissionFlags())
+      var edges = 0
+      svc.onAccessibilityGranted = { edges += 1 }
 
       granted.set(true)
       svc.refreshAccessibilityStatus()
       try await BoundedWait.until(emitted)
+      await svc.refreshAccessibilityStatusAsync()  // a repeated granted read is no second edge
+      #expect(edges == 1)
 
       #expect(
         telemetry
@@ -129,16 +142,53 @@ import Testing
     }
 
     @MainActor
+    @Test("#4532: a Grant prompt that answers trusted is one grant edge and one request event")
+    func grantPressAnsweredTrusted() {
+      let trusted = BoolBox(false)
+      var telemetry: [String] = []
+      var edges = 0
+      let svc = PermissionsService(
+        accessibilityReader: { trusted.read() },
+        accessibilityPrompter: {
+          trusted.set(true)
+          return true
+        },
+        emitTelemetry: { _, status, context in telemetry.append("\(status)/\(context)") },
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false),
+        selfHeal: nil,
+        flagStore: TestDefaults.permissionFlags())
+      svc.onAccessibilityGranted = { edges += 1 }
+      // The press reads live first (still untrusted), then the prompt's answer is applied.
+      #expect(svc.requestAccessibilityAccess())
+      #expect(svc.accessibilityGranted)
+      #expect(edges == 1)
+      #expect(telemetry == ["granted/request"])
+    }
+
+    @MainActor
+    @Test("#4532: the first resolved Accessibility read is the launch state, not a grant edge")
+    func firstResolvedReadIsNoEdge() async {
+      let svc = PermissionsService(
+        accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags())
+      svc.onAccessibilityGranted = { Issue.record("the initial granted read is not an edge") }
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityGranted)
+    }
+
+    @MainActor
     @Test("no state change emits nothing (idempotent)")
     func noChangeNoEmit() async {
       var telemetryCount = 0
       let svc = PermissionsService(
         accessibilityReader: { true },
         emitTelemetry: { _, _, _ in telemetryCount += 1 },
-        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true))
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
 
       svc.refreshAccessibilityStatus()
       svc.refreshAccessibilityStatus()
+      // A real read after both triggers: a timed-out read would leave the count at zero too.
+      #expect(await svc.refreshAccessibilityStatusAsync() == .value(true))
       _ = await svc.refreshCalendarStatusAsync()
 
       #expect(telemetryCount == 0)
@@ -153,7 +203,8 @@ import Testing
       let svc = PermissionsService(
         accessibilityReader: { live.read() },
         emitTelemetry: { _, _, _ in telemetryCount += 1 },
-        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false))
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false),
+        flagStore: TestDefaults.permissionFlags())
       #expect(svc.accessibilityGranted == false)
 
       live.set(true)
@@ -170,7 +221,8 @@ import Testing
         accessibilityReader: { true },
         microphoneReader: { live.read() },
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .denied, accessibilityGranted: true))
+          microphoneStatus: .denied, accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       live.set(.authorized)
       #expect(svc.microphoneStatus == .denied)
       #expect(svc.microphoneStatusLive == .authorized)
@@ -184,7 +236,8 @@ import Testing
         accessibilityReader: { true },
         calendarReader: { live.read() },
         initialSnapshot: PermissionsService.Snapshot(
-          calendarStatus: .notAsked, accessibilityGranted: true))
+          calendarStatus: .notAsked, accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       #expect(svc.calendarStatus == .notAsked)
       live.set(.denied)
       #expect(svc.calendarStatus == .notAsked)
@@ -206,7 +259,8 @@ import Testing
         accessibilityReader: { true },
         microphoneReader: { .denied },
         openMicrophoneSettings: { box.set($0) },
-        calendarReader: { .notAsked })
+        calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
 
       await svc.requestMicrophoneAccessOrOpenSettings()
 
@@ -227,7 +281,8 @@ import Testing
         calendarReader: { .granted },
         permissionPollIntervalNanoseconds: 5_000_000,
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .notDetermined, calendarStatus: .granted, accessibilityGranted: true))
+          microphoneStatus: .notDetermined, calendarStatus: .granted, accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       svc.onPermissionChange = {
         observed.append(svc.microphoneStatus)
         waiters.notify(reached: observed.count)
@@ -302,7 +357,8 @@ import Testing
         calendarReader: {
           gate.blockIfArmed()
           return .granted
-        })
+        },
+        flagStore: TestDefaults.permissionFlags())
       defer { gate.disarmAndRelease() }
 
       gate.arm()
@@ -341,7 +397,8 @@ import Testing
           _ = micSem.wait(timeout: .now() + 2)
           return .denied
         },
-        calendarReader: { .notAsked })
+        calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
       defer {
         axSem.signal()
         micSem.signal()
@@ -397,7 +454,8 @@ import Testing
           return box.read()
         },
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       defer { for _ in 0..<4 { releaseSem.signal() } }
 
       svc.refreshCalendarStatus()
@@ -432,7 +490,8 @@ import Testing
           return false
         },
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       defer { for _ in 0..<4 { releaseSem.signal() } }
 
       let outcome = await blockedSvc.requestCalendarAccess(bound: .milliseconds(50))
@@ -461,7 +520,8 @@ import Testing
         openMicrophoneSettings: { _ in opened.set(true) },
         calendarReader: { .notAsked },
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true))
+          microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       defer {
         releaseSem.signal()
         releaseSem.signal()
@@ -493,7 +553,8 @@ import Testing
         microphoneReader: { micBox.read() },
         calendarReader: { .notAsked },
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .denied, calendarStatus: .notAsked, accessibilityGranted: false))
+          microphoneStatus: .denied, calendarStatus: .notAsked, accessibilityGranted: false),
+        flagStore: TestDefaults.permissionFlags())
 
       // Override only microphone; accessibility stays real/un-overridden.
       svc.simulated = PermissionsService.SimulatedPermissions(microphone: .authorized, accessibility: nil)
@@ -528,7 +589,8 @@ import Testing
           _ = releaseSem.wait(timeout: .now() + 2)
           return .authorized
         },
-        calendarReader: { .notAsked })
+        calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
       defer {
         releaseSem.signal()
         releaseSem.signal()
@@ -556,7 +618,8 @@ import Testing
           return false
         },
         microphoneReader: { .authorized },
-        calendarReader: { .notAsked })
+        calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
       defer { axSem.signal() }
 
       svc.dismissAccessibilityWarning()
@@ -594,7 +657,8 @@ import Testing
           _ = sem.wait(timeout: .now() + 2)
           return .denied
         },
-        calendarReader: { .granted })
+        calendarReader: { .granted },
+        flagStore: TestDefaults.permissionFlags())
 
       let defaults = TestDefaults.suite("ew.tests.4974.menubar.\(UUID().uuidString)")!
       let settings = SettingsManager(defaults: defaults)
@@ -673,7 +737,8 @@ import Testing
         microphoneRequester: { true },
         emitTelemetry: { _, _, _ in },
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true))
+          microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
 
       let granted = await svc.requestMicrophoneAccess()
       #expect(granted == true)
@@ -701,7 +766,8 @@ import Testing
           return true
         },
         microphoneReader: { .authorized },
-        calendarReader: { .notAsked })
+        calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
       defer { axSem.signal() }
 
       try await BoundedWait.until(axEntered)
@@ -751,7 +817,8 @@ import Testing
         },
         calendarRequester: { true },
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       defer { releaseSem.signal() }
 
       let outcome = await svc.requestCalendarAccess(bound: .milliseconds(40))
@@ -783,7 +850,8 @@ import Testing
         accessibilityPrompter: { true },
         emitTelemetry: { _, _, _ in },
         initialSnapshot: PermissionsService.Snapshot(
-          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: false))
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: false),
+        flagStore: TestDefaults.permissionFlags())
       var notified = 0
       svc.onPermissionChange = { notified += 1 }
 
@@ -805,7 +873,8 @@ import Testing
           return .denied
         },
         openMicrophoneSettings: { openedURL = $0 },
-        calendarReader: { .notAsked })
+        calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
       defer { sem.signal() }
 
       #expect(svc.resolvedMicrophoneStatus == nil)
@@ -813,6 +882,151 @@ import Testing
       #expect(
         openedURL?.absoluteString
           == "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+    }
+  }
+
+  /// #4532 W1'': which Accessibility warning shows, and what Grant then does.
+  ///
+  /// Product Outcome: when this fails, a stuck dictation shortcut shows no warning, or the warning
+  /// promises a restart that Grant does not do, or a dismissed warning never comes back.
+  @Suite("Accessibility stuck warning (#4532)", .tags(.productOutcome), .serialized)
+  @MainActor
+  struct AccessibilityStuckWarningTests {
+    typealias Harness = AccessibilitySmartGrantTests.Harness
+    typealias Relauncher = AccessibilityRepairRelaunchTests.Relauncher
+
+    /// #4532: when this fails, a denial seen outside the monitor (a listener retry, Grant's first
+    /// read) leaves polling off, and a re-grant made in System Settings is never noticed.
+    @Test("an observed denial resumes polling, so a re-grant outside the app is seen")
+    func observedDenialResumesPolling() async {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service(poll: 2_000_000, microphone: .authorized)  // both granted: no polling
+      h.trusted = false
+      await svc.refreshAccessibilityStatusAsync()  // the denial, read once from outside the monitor
+      #expect(!svc.accessibilityGranted)
+      h.trusted = true  // turned back on in System Settings; only the resumed monitor reads
+      #expect(await h.wait(until: { svc.accessibilityGranted }))
+    }
+
+    @Test("stuck shows the restart warning; a dismissal hides that episode only")
+    func stuckWarningAndEpisodeDismissal() {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      let relauncher = Relauncher(svc)
+      let dismissedBefore = svc.accessibilityWarningDismissed
+      #expect(svc.accessibilityProblem == nil && svc.accessibilityWarning == nil)
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityWarning == .stuckWillRestart)
+      #expect(svc.shouldShowAccessibilityWarning && svc.hasAccessibilityPermission)
+      svc.dismissAccessibilityWarning()
+      #expect(svc.accessibilityWarning == nil)  // the History banner hides
+      #expect(svc.accessibilityProblem == .stuckWillRestart)  // Settings still offers Fix Now
+      #expect(svc.menuAccessibilityWarning == .stuckWillRestart)  // the menu keeps warning
+      #expect(svc.accessibilityWarningDismissed == dismissedBefore)  // the saved flag is untouched
+      svc.setAccessibilityStuck(false)
+      #expect(svc.accessibilityProblem == nil)
+      svc.setAccessibilityStuck(true)  // a later episode warns again
+      #expect(svc.accessibilityWarning == .stuckWillRestart)
+      _ = svc.requestAccessibilityAccess()  // the wording matches the action: a restart request
+      #expect(relauncher.commits.count == 1 && h.paneOpens == 0)
+    }
+
+    @Test("after the repair restart, or with no restart available, the warning says open settings")
+    func paneOnlyWording() async {
+      let h = Harness()
+      h.trusted = true
+      h.flags.set(
+        ["t": h.clock.timeIntervalSince1970, "id": UUID().uuidString],
+        forKey: PermissionsService.healAfterRelaunchKey)
+      let svc = h.service()
+      let relauncher = Relauncher(svc)
+      svc.refreshOnLaunch()
+      await svc.awaitRepairMarkerDecision()
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityWarning == .stuckOpensSettings)
+      _ = svc.requestAccessibilityAccess()  // the wording matches the action: the pane only
+      #expect(relauncher.commits.isEmpty && h.paneOpens == 1)
+      svc.noteListenerInstalled()  // a real install re-arms the restart
+      svc.setAccessibilityStuck(false)
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityWarning == .stuckWillRestart)
+
+      let unwired = Harness()
+      unwired.trusted = true
+      let bare = unwired.service()  // no restart wired: Grant opens the pane
+      bare.setAccessibilityStuck(true)
+      #expect(bare.accessibilityWarning == .stuckOpensSettings)
+      _ = bare.requestAccessibilityAccess()
+      #expect(unwired.paneOpens == 1)
+    }
+
+    @Test("not allowed keeps the ordinary warning and its saved dismissal")
+    func ordinaryPath() {
+      let h = Harness()
+      h.trusted = false
+      let svc = h.service()
+      #expect(svc.accessibilityProblem == .notAllowed)
+      let expected: PermissionsService.AccessibilityWarning? =
+        svc.accessibilityWarningDismissed ? nil : .notAllowed
+      #expect(svc.accessibilityWarning == expected)
+      #expect(svc.menuAccessibilityWarning == expected)
+      #expect(!svc.hasAccessibilityPermission)
+    }
+
+    @Test("stuck cleared by a retry that reads Accessibility off: the not-allowed warning takes over")
+    func stuckClearedByRevocationWarnsNotAllowed() async {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityProblem == .stuckOpensSettings)  // no restart wired here
+      h.trusted = false  // switched off; the next listener retry reads it and ends the streak
+      svc.setAccessibilityStuck(false)  // starts a background read of the switch
+      #expect(await h.wait(until: { !svc.accessibilityGranted }))
+      #expect(svc.accessibilityProblem == .notAllowed)
+      #expect(!svc.hasAccessibilityPermission)
+    }
+
+    @Test("a denial first seen by Grant re-arms a dismissed warning")
+    func grantSeenDenialRearmsWarning() async {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      svc.dismissAccessibilityWarning()  // the saved not-allowed dismissal from an earlier outage
+      defer { svc.resetAccessibilityWarningDismissal() }
+      #expect(svc.accessibilityWarningDismissed)
+      var menuRedraws = 0
+      svc.onPermissionChange = { menuRedraws += 1 }
+      h.trusted = false  // switched off; no poll has read it yet
+      _ = svc.requestAccessibilityAccess()  // Smart Grant reads the denial first
+      #expect(menuRedraws >= 1)  // the menu bar icon learns of it too
+      #expect(!svc.accessibilityWarningDismissed)
+      #expect(svc.accessibilityWarning == .notAllowed)
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+    }
+
+    @Test("stuck shows no stuck wording when Grant cannot repair it (no repair, or simulated)")
+    func stuckWordingFollowsGrantEligibility() {
+      var prompts = 0
+      let plain = PermissionsService(
+        accessibilityReader: { true }, accessibilityPrompter: { prompts += 1; return true },
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+        selfHeal: nil,
+        flagStore: TestDefaults.permissionFlags())
+      plain.setAccessibilityStuck(true)
+      #expect(plain.accessibilityProblem == nil && plain.menuAccessibilityWarning == nil)
+      _ = plain.requestAccessibilityAccess()  // the ordinary prompt path, as no wording promised
+      #expect(prompts == 1)
+
+      let h = Harness()
+      h.trusted = true
+      let simulated = h.service()
+      simulated.simulated = .init(accessibility: true)
+      simulated.setAccessibilityStuck(true)
+      #expect(simulated.accessibilityProblem == nil)
+      simulated.simulated = nil
     }
   }
 

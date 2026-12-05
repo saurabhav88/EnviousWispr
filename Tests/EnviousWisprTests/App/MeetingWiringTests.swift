@@ -258,7 +258,8 @@ struct MeetingWiringTests {
       inputs = MeetingWiring.Inputs(
         store: store,
         settings: SettingsManager(defaults: TestDefaults.suite("ew-meeting-\(UUID().uuidString)")!),
-        permissions: PermissionsService(microphoneReader: { .authorized }),
+        permissions: PermissionsService(
+          microphoneReader: { .authorized }, flagStore: TestDefaults.permissionFlags()),
         otherAudioHold: hold, transcriptCoordinator: transcripts,
         isDictationIdle: { true }, dictationWakes: wakes,
         sharedEngine: MeetingWiring.SharedEngine(

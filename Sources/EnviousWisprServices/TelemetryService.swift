@@ -1124,24 +1124,21 @@ public final class TelemetryService {
 
   // MARK: - Permissions
 
-  public func permissionStatus(permission: String, status: String, context: String) {
+  /// #4532: `healID` is a random, content-free id for one Accessibility repair attempt, so the
+  /// attempt's events (reset, restart, outcome) join across a relaunch. Omitted when nil.
+  public func permissionStatus(
+    permission: String, status: String, context: String, healID: String? = nil
+  ) {
+    var props: [String: String] = [
+      "permission": permission,
+      "status": status,
+      "context": context,
+    ]
+    if let healID { props["heal_id"] = healID }
     #if DEBUG
-      testEventHook?(
-        CapturedTelemetryEvent(
-          name: "permission.status",
-          stringProps: [
-            "permission": permission,
-            "status": status,
-            "context": context,
-          ]))
+      testEventHook?(CapturedTelemetryEvent(name: "permission.status", stringProps: props))
     #endif
-    postHogLane.capture(
-      "permission.status",
-      properties: [
-        "permission": permission,
-        "status": status,
-        "context": context,
-      ])
+    postHogLane.capture("permission.status", properties: props)
   }
 
   // MARK: - Dictation Lifecycle

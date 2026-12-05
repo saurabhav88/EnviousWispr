@@ -26,6 +26,13 @@ enum TestDefaults {
     return registry
   }()
 
+  /// A fresh private store for `PermissionsService(flagStore:)`. #4532: a trusted read saves
+  /// `ew.accessibility.everGranted`; in `.standard` it would cross parallel test workers and could
+  /// arm the live repair in a test that presses Grant.
+  static func permissionFlags() -> UserDefaults {
+    suite("ew-permissions-\(UUID().uuidString)")!
+  }
+
   /// Same contract as `UserDefaults(suiteName:)`, but the suite's plist is removed at process exit.
   /// Returns nil for a name that is not safe to delete a file for (see `isSafeSuiteName`), so a bad
   /// name fails the test loudly instead of removing somebody's preferences at exit.

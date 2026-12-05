@@ -772,7 +772,8 @@
         settings: settings,
         permissions: PermissionsService(
           accessibilityReader: { true }, microphoneReader: { .authorized },
-          openMicrophoneSettings: { _ in }),
+          openMicrophoneSettings: { _ in },
+          flagStore: TestDefaults.permissionFlags()),
         recordingOverlay: overlay, hotkeyService: hotkey, lastRecordingResult: last,
         languageSuggestionPresenter: nil, dictationLifecycleCoordinator: lifecycle,
         otherAudioHold: hold, recoveryCoordinator: recovery, recordingLockedAccess: lockAccess,

@@ -35,7 +35,8 @@ import Testing
       // field is deterministic; microphone status is the machine's real value.
       let permissions = PermissionsService(
         accessibilityReader: { true },
-        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true))
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       let builder = StandingSnapshotBuilder(
         settings: settings,
         keychainManager: KeychainManager(),
@@ -104,7 +105,8 @@ import Testing
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
           accessibilityReader: { true },
-          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true)),
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
       )
@@ -137,7 +139,8 @@ import Testing
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
           accessibilityReader: { true },
-          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true)),
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 7 }, snippetsKeywordIsDefault: { false }, afterSnippetStartup: { $0() }
       )
@@ -176,7 +179,8 @@ import Testing
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
           accessibilityReader: { true },
-          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true)),
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { coordinator.snippets.count },
         snippetsKeywordIsDefault: { coordinator.keyword == SnippetVocabulary.defaultKeyword },

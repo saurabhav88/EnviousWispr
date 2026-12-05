@@ -174,9 +174,11 @@ import Testing
     if let micPrompt {
       permissions = PermissionsService(
         microphoneReader: { micPrompt.status },
-        microphoneRequester: { await micPrompt.request() })
+        microphoneRequester: { await micPrompt.request() },
+        flagStore: TestDefaults.permissionFlags())
     } else {
-      permissions = PermissionsService(microphoneReader: { micStatus })
+      permissions = PermissionsService(
+        microphoneReader: { micStatus }, flagStore: TestDefaults.permissionFlags())
     }
     let lockBox = TestRecordingLockedBox()
     let lockAccess = DictationLifecycleCoordinator.RecordingLockedAccess(

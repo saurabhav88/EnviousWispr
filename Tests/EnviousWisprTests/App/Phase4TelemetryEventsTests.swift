@@ -113,7 +113,8 @@ import EnviousWisprAppKitTestSupport
       let settings = SettingsManager(defaults: suite)
       let permissions = PermissionsService(
         accessibilityReader: { true },
-        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true))
+        initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+        flagStore: TestDefaults.permissionFlags())
       let builder = StandingSnapshotBuilder(
         settings: settings,
         keychainManager: KeychainManager(),
@@ -149,7 +150,8 @@ import EnviousWisprAppKitTestSupport
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
           accessibilityReader: { true },
-          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true)),
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let snap = capture { builder.emit() }.named("settings.snapshot").first

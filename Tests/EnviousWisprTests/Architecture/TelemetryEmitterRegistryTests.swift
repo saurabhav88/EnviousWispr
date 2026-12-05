@@ -321,8 +321,15 @@ struct TelemetryEmitterRegistryTests {
   /// properties, no content or paths, `take_id` unchanged, zero new rows).
   /// #5140: two new single-site events, `live_preview.pack_install` (per_user_action) and
   /// `live_preview.pack_missing` (rare_failure, once per language per run), both `keep`.
+  /// #4532: `permissionStatus` gains `healID:` (property `heal_id`, a random id per Accessibility
+  /// repair, omitted when nil), which changes that one site's enclosing-function identity. Same
+  /// event, same single site. New `context` values ride it, all user-triggered and bounded: the
+  /// repair's `reset`/`reset_failed`, `stuck` once per stuck episode, and `relaunch`,
+  /// `relaunch_refused`, `relaunch_cancelled`, `relaunch_fixed`, `relaunch_still_stuck` at most
+  /// once per repair restart. No content. The row stays `ungraded`, unchanged. Reader: the #4532
+  /// repair funnel query (`posthog-events.md`).
   static let sitesFingerprint =
-    "b3e8bbab7be9be6f6180ce899f9a32a452a23ad96976183c12bf58749f9c4692"
+    "303113d80d5132155e8a5710fd196df1ff5eaffc0b9484013b81437583eec7f3"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

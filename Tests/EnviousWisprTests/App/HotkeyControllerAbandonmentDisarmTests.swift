@@ -103,7 +103,7 @@ struct HotkeyControllerAbandonmentDisarmTests {
         audioCapture: audio, store: store)
       let settings = SettingsManager()
       let overlay = OverlayTestDouble.headlessDirector()
-      let permissions = PermissionsService()
+      let permissions = PermissionsService(flagStore: TestDefaults.permissionFlags())
       let hotkey = HotkeyService(effects: RecordingDesktopHotkeyEffects())
       let lockBox = TestRecordingLockedBox()
       let lockAccess = DictationLifecycleCoordinator.RecordingLockedAccess(

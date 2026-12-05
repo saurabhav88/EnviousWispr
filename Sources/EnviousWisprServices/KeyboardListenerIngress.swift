@@ -286,7 +286,7 @@ package final class KeyboardListenerIngress: Sendable {
       resyncOrdinaryIfNeeded(except: nil)
     case .keyDown, .keyUp:
       return ingestOrdinary(event)
-    case .stormStopped:
+    case .stormStopped, .accessRevoked:
       forgetSpaceLocked()
     }
     return .pass

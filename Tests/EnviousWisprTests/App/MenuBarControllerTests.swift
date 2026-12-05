@@ -1069,6 +1069,22 @@ struct MenuBarControllerTests {
     #expect(warning?.target as AnyObject? === controller)
   }
 
+  @Test("renderMenu (d1): stuck shortcut → its own warning title, same Permissions action, red icon")
+  func renderMenuStuckShortcutWarning() {
+    // #4532 W1'': Accessibility reads allowed, but the dictation shortcut cannot listen.
+    let controller = makeController()
+    let menu = NSMenu()
+    var state = fixture(pipelineState: .idle, showAccessibilityWarning: true)
+    state.accessibilityShortcutStuck = true
+    controller.renderMenu(into: menu, state: state)
+
+    let warning = item(menu, id: MenuBarItemID.accessibilityWarning)
+    #expect(warning?.title == "Shortcut not responding: fix Accessibility")
+    #expect(warning?.action == NSSelectorFromString("openPermissionsAction"))
+    #expect(warning?.target as AnyObject? === controller)
+    #expect(MenuBarController.iconState(state) == .error)
+  }
+
   @Test("renderMenu (d2): microphone warning → Dictation disabled item")
   func renderMenuMicrophoneWarning() {
     // #2549
@@ -1930,7 +1946,7 @@ struct MenuBarControllerTests {
       backendMetadata: backendMetadata,
       sparkleUpdateController: sparkle,
       settings: settings,
-      permissions: PermissionsService(),
+      permissions: PermissionsService(flagStore: TestDefaults.permissionFlags()),
       actions: MenuBarActions(
         // Rendered per CASE rather than through a description, so a refusal reaching the panel is
         // visible in the assertion instead of collapsing into the same string as an empty read.

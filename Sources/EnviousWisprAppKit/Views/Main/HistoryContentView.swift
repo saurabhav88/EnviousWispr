@@ -24,8 +24,8 @@ struct HistoryContentView: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      if permissions.shouldShowAccessibilityWarning {
-        AccessibilityWarningBanner()
+      if let warning = permissions.accessibilityWarning {
+        AccessibilityWarningBanner(warning: warning)
       }
       // #3438: beside the Accessibility banner, outside the diary; both can show.
       PolishSetupBanner()

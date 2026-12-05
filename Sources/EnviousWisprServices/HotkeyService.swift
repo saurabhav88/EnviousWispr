@@ -311,6 +311,7 @@ public final class HotkeyService {
     didSet {
       if toggleKeyCode != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
+      publishAccessibilityStuck()
     }
   }
 
@@ -319,6 +320,7 @@ public final class HotkeyService {
     didSet {
       if toggleModifiers != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
+      publishAccessibilityStuck()
     }
   }
 
@@ -345,6 +347,7 @@ public final class HotkeyService {
     didSet {
       if recordUnpolishedBinding != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
+      publishAccessibilityStuck()
     }
   }
 
@@ -443,6 +446,23 @@ public final class HotkeyService {
   private var listenerInstalls = 0
   /// Failed attempts since the last successful install; a success after any reports once.
   private var listenerFailuresSinceInstall = 0
+  /// #4532: the running listener was retired because its Accessibility entry went away, and no
+  /// install has succeeded since. Not an install failure (health telemetry counts those).
+  private var listenerRevokedSinceInstall = false
+  /// #4532 W1'': consecutive trusted tap-creation failures (failed installs and revoked taps),
+  /// across retry generations. Not a telemetry counter. Two in a row is "stuck".
+  private var trustedTapFailureStreak = 0
+  /// Whether the dictation shortcut is stuck: Accessibility reads granted, yet no tap can be made,
+  /// and the record key needs the tap (a bare modifier). A Carbon chord still starts dictation
+  /// without the tap, so it is never reported stuck.
+  public private(set) var accessibilityStuck = false
+  /// Told on main when `accessibilityStuck` flips (wired to `PermissionsService`).
+  public var onAccessibilityStuckChanged: ((Bool) -> Void)?
+  /// #4532 W3'': told on each real listener install (a failure is confirmed by `accessibilityStuck`).
+  public var onListenerInstalled: (() -> Void)?
+  /// #4532: told on main when a failed install read Accessibility as not allowed, so the
+  /// permission cache (which may not be polling) learns the denial the listener already saw.
+  public var onListenerSawAccessibilityDenied: (() -> Void)?
   private var listenerRetry: RecordGestureEngine.TimerHandle?
   /// While no listener is installed (storm cooldown, failed installs), the check that ends a
   /// listener-owned record hold whose key came up unseen. Nil when none is pending. Install
@@ -657,7 +677,11 @@ public final class HotkeyService {
     unregisterToggleHotkey()
     removeCarbonEventHandler()
     removeKeyboardListener(reason: "stop")
+    // #4532: stopped before the stuck flip is published, which can refresh permissions and reach
+    // `accessibilityDidReturn()`; that must see a stopped service and install nothing.
     isEnabled = false
+    listenerRevokedSinceInstall = false
+    noteTapResult(trustedTapFailure: false)
     engine.forgetHeld()
     performCleanup()
   }
@@ -681,6 +705,7 @@ public final class HotkeyService {
     unregisterAppShortcuts()
     unregisterToggleHotkey()
     removeKeyboardListener(reason: "suspend")
+    // #4532: the stuck streak survives the shortcut box; the install on resume decides it.
     isSuspended = true
   }
 
@@ -1458,9 +1483,16 @@ public final class HotkeyService {
           MainActor.assumeIsolated { self?.reportListenerObservation(observation) }
         }
       })
+    // #4532: the entry was removed under this installation; main retires it and retries.
+    let revoked: @Sendable () -> Void = { [weak self] in
+      DispatchQueue.main.async { [weak self] in
+        MainActor.assumeIsolated { self?.listenerAccessRevoked(installation: generation) }
+      }
+    }
     let sink: @Sendable (KeyEventValue) -> KeyboardEventDisposition = { event in
       let disposition = ingress.receive(event)
       if event.kind == .stormStopped { stormed() }
+      if event.kind == .accessRevoked { revoked() }
       if let observation = event.secureInput { secureInputSeen(observation) }
       return disposition
     }
@@ -1475,10 +1507,13 @@ public final class HotkeyService {
       listenerAccessibilityWaitReported = false
       listenerLastFailureUntrusted = false
       listenerInstalls += 1
+      noteTapResult(trustedTapFailure: false)
+      onListenerInstalled?()
       keyboardListenerIngress = ingress
       // The new installation's own watchdog covers a hold it never saw down.
       cancelOrphanedHoldCheck()
       ingress.start()
+      listenerRevokedSinceInstall = false
       if listenerFailuresSinceInstall > 0 {
         listenerFailuresSinceInstall = 0
         reportListenerHealth(
@@ -1489,13 +1524,31 @@ public final class HotkeyService {
       ingress.close()
       listenerInstallFailures += 1
       listenerFailuresSinceInstall += 1
+      let trustedTapFailure = failure == .tapCreationFailed && effects.isAccessibilityTrusted
       reportListenerInstallFailure(
         kind: ShortcutRole.record.telemetryKind,
         keyShape: recordBinding.isBareModifier ? "modifier_only" : "chord",
         failure: failure)
       scheduleListenerRetry(generation)
       armOrphanedHoldCheck()
+      // #4532: last, because the stuck flip can synchronously refresh permissions and, through the
+      // grant edge, start a newer install; this attempt's retry is already scheduled by then.
+      noteTapResult(trustedTapFailure: trustedTapFailure)
+      if !effects.isAccessibilityTrusted { onListenerSawAccessibilityDenied?() }
     }
+  }
+
+  /// #4532 D3: Accessibility just became granted (a real edge from `PermissionsService`). When the
+  /// last install failed or the listener was retired for a removed Accessibility entry, and no
+  /// listener is installed, install now instead of waiting up to the
+  /// 5 s retry. The install cancels the pending retry and moves the generation on, so a retry
+  /// already queued for the old attempt does nothing. A storm cooldown (no failed install) and a
+  /// stopped or suspended service are left alone.
+  public func accessibilityDidReturn() {
+    guard isEnabled, !isSuspended, keyboardListenerToken == nil,
+      listenerFailuresSinceInstall > 0 || listenerRevokedSinceInstall
+    else { return }
+    installKeyboardListener()
   }
 
   /// Route one failed listener install (#3848). A missing Accessibility grant is an OS permission
@@ -1605,6 +1658,37 @@ public final class HotkeyService {
   /// The listener `installation` stopped itself after a disable storm. Remove it (its final health
   /// is accounted then) and install a fresh one after the cooldown. Ignored for an installation
   /// that is no longer current: a stop, suspend or reinstall already replaced it.
+  /// #4532 §17.6: the listener stopped because the Accessibility entry is gone. Retire it, count it
+  /// as a trusted tap-creation failure, and retry at the normal cadence (not the storm cooldown).
+  private func listenerAccessRevoked(installation: UInt64) {
+    guard installation == listenerGeneration, keyboardListenerToken != nil else { return }
+    removeKeyboardListener(reason: "access_revoked")
+    // A returning grant retries at once (D3), not after 5 s.
+    listenerRevokedSinceInstall = true
+    scheduleListenerRetry(listenerGeneration)
+    armOrphanedHoldCheck()
+    noteTapResult(trustedTapFailure: true)  // last: see the install failure path
+  }
+
+  /// #4532 W1'': one listener result for the stuck streak. A success, any other failure or a stop
+  /// ends the streak.
+  private func noteTapResult(trustedTapFailure: Bool) {
+    trustedTapFailureStreak = trustedTapFailure ? trustedTapFailureStreak + 1 : 0
+    publishAccessibilityStuck()
+  }
+
+  /// Recomputes `accessibilityStuck` from the streak and the recording keys (also on a key change).
+  /// Stuck only while a recording key needs the listener: a bare-modifier record key, or a
+  /// bare-modifier Record Without Polish key (a chord for either works through Carbon).
+  private func publishAccessibilityStuck() {
+    let needsListener =
+      !recordBinding.isCarbonRegistrable || recordUnpolishedBinding.isBareModifier
+    let stuck = trustedTapFailureStreak >= 2 && needsListener
+    guard stuck != accessibilityStuck else { return }
+    accessibilityStuck = stuck
+    onAccessibilityStuckChanged?(stuck)
+  }
+
   private func listenerStormed(installation: UInt64) {
     guard installation == listenerGeneration, keyboardListenerToken != nil else { return }
     removeKeyboardListener(reason: "storm")
@@ -1684,10 +1768,18 @@ public final class HotkeyService {
     // Rare failure only: a healthy installation reports nothing.
     if health.disableEpisodes > 0 || health.terminal == .disableStorm {
       reportListenerHealth(
-        terminal: health.terminal == .disableStorm ? "disable_storm" : "removed", reason: reason,
+        terminal: Self.terminalWireValue(health.terminal), reason: reason,
         disableEpisodes: health.disableEpisodes, reenables: health.reenables)
     }
     return health
+  }
+
+  private static func terminalWireValue(_ terminal: KeyboardListenerHealth.Terminal?) -> String {
+    switch terminal {
+    case .disableStorm: "disable_storm"
+    case .accessRevoked: "access_revoked"
+    case .removed, .startFailed, nil: "removed"
+    }
   }
 
   private func reportListenerHealth(
@@ -1706,6 +1798,9 @@ public final class HotkeyService {
   private func scheduleListenerRetry(
     _ generation: UInt64, after delay: TimeInterval = TimingConstants.accessibilityPollIntervalSec
   ) {
+    // #4532: an attempt a newer install has replaced never schedules (its timer would replace the
+    // newer attempt's and then do nothing).
+    guard generation == listenerGeneration else { return }
     // Weak at every level: a pending retry must not keep a released service alive.
     listenerRetry = listenerRetryScheduler(delay) {
       [weak self] in

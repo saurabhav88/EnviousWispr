@@ -47,7 +47,8 @@ import Testing
       audioCapture: audio, store: store)
     let overlay = OverlayTestDouble.headlessDirector()
     // #3973 C1: an answered microphone, so a start press is not turned into macOS's prompt.
-    let permissions = PermissionsService(microphoneReader: { .authorized })
+    let permissions = PermissionsService(
+      microphoneReader: { .authorized }, flagStore: TestDefaults.permissionFlags())
     let hotkey = HotkeyService(effects: RecordingDesktopHotkeyEffects())
     let settingsSync = PipelineSettingsSync(
       kernelDriver: pipeline,

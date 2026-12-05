@@ -48,7 +48,8 @@ struct PermissionsSettingsView: View {
               icon: "hand.raised",
               help: "Allow Accessibility access so a modifier key used on its own works as a keybind and EnviousWispr can paste your dictation into other apps."
             ) {
-              if resolvedAccessibility == true {
+              // #4532 W1'': stuck reads allowed, but Grant stays offered so the repair is reachable.
+              if resolvedAccessibility == true, permissions.accessibilityProblem == nil {
                 grantedStatus(
                   LocalizedStringResource(
                     "Accessibility access granted", comment: "Permissions settings: status when granted."))
@@ -60,14 +61,23 @@ struct PermissionsSettingsView: View {
                     _ = permissions.requestAccessibilityAccess()
                   }
                 } label: {
-                  EnviousButtonLabel(SettingsItemCopy.AppSettings.openSystemSettings)
+                  if let problem = permissions.accessibilityProblem, problem != .notAllowed {
+                    EnviousButtonLabel("Fix Now")
+                  } else {
+                    EnviousButtonLabel(SettingsItemCopy.AppSettings.openSystemSettings)
+                  }
                 }
                 .settingsButton(isEnabled: true)
+                // While stuck this button reads "Fix Now" but keeps this map identity: search
+                // lists the entry in every permission state today, because `.permissionState`
+                // visibility is never evaluated (#5230 owns showing it only with its button).
                 .settingsMapRegistration(.permissionAccessibilityOpenSettings)
               }
             }
             .rowStatus {
-              if resolvedAccessibility == false {
+              if let problem = permissions.accessibilityProblem, problem != .notAllowed {
+                Text(AccessibilityWarningCopy.banner(problem)).settingsHelperCopy()
+              } else if resolvedAccessibility == false {
                 Text("Accessibility needed for modifier keys used on their own and for pasting").settingsHelperCopy()
                 Text("After rebuilding the app you may need to re-grant this permission.")
                   .font(.stRowHelper)

@@ -514,7 +514,8 @@ struct MeetingOnboardingModelTests {
       },
       calendarReader: { .notAsked },
       initialSnapshot: PermissionsService.Snapshot(
-        microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true))
+        microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true),
+      flagStore: TestDefaults.permissionFlags())
     defer { micSem.signal() }
 
     let settings = SettingsManager(

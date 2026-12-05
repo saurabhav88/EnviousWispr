@@ -648,11 +648,14 @@ final class MenuBarController: NSObject {
     }
 
     // Accessibility warning — shown only when paste is unavailable and not dismissed.
+    // #4532 W1'': the stuck shortcut uses its own title; both open Permissions settings.
     if state.showAccessibilityWarning {
       let warningItem = NSMenuItem(
-        title: String(
-          localized: "Paste disabled — Accessibility required",
-          comment: "Menu bar menu: paste needs the Accessibility permission."),
+        title: state.accessibilityShortcutStuck
+          ? String(localized: AccessibilityWarningCopy.menuStuck)
+          : String(
+            localized: "Paste disabled — Accessibility required",
+            comment: "Menu bar menu: paste needs the Accessibility permission."),
         action: #selector(openPermissionsAction),
         keyEquivalent: ""
       )
@@ -875,7 +878,9 @@ final class MenuBarController: NSObject {
       onboardingComplete: settings.onboardingState == .completed,
       vadAutoStop: settings.vadAutoStop,
       vadSilenceTimeout: settings.vadSilenceTimeout,
-      showAccessibilityWarning: permissions.shouldShowAccessibilityWarning,
+      showAccessibilityWarning: permissions.menuAccessibilityWarning != nil,
+      accessibilityShortcutStuck: permissions.menuAccessibilityWarning.map { $0 != .notAllowed }
+        ?? false,
       showMicrophoneWarning: permissions.cachedMicrophonePermissionIsDenied,
       hasUpdater: sparkleUpdateController.hasUpdater,
       updateAvailable: pending != nil,
@@ -1519,6 +1524,8 @@ struct MenuBarViewState: Equatable {
   let vadAutoStop: Bool
   let vadSilenceTimeout: Double
   let showAccessibilityWarning: Bool
+  /// #4532 W1'': the Accessibility warning is the stuck shortcut, not a missing permission.
+  var accessibilityShortcutStuck: Bool = false
   /// #2549: no separate `PermissionsService` property — populated directly
   /// from `permissions.microphonePermissionIsDenied`, mirroring how
   /// `showAccessibilityWarning` above is populated from its own live/cached

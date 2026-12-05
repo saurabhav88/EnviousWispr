@@ -88,6 +88,12 @@ package struct KeyEventValue: Sendable, Equatable {
     /// stopped for good (#3544 P3). Sent once, from the listener's thread, before its cleanup;
     /// the owner removes it and installs a replacement after a cooldown. Same non-key payload.
     case stormStopped
+    /// #4532: the OS disabled the tap while this process still read Accessibility as granted, and
+    /// a fresh test tap could not be created: the Accessibility entry is gone under a working tap.
+    /// The installation stopped for good WITHOUT re-enabling (a re-enabled tap keeps all key input
+    /// frozen). Sent once, before cleanup; the owner removes it and retries at the normal cadence.
+    /// Same non-key payload.
+    case accessRevoked
   }
 
   package let kind: Kind
@@ -125,6 +131,8 @@ package struct KeyboardListenerHealth: Sendable, Equatable {
     case startFailed
     /// Disabled by the OS too often (the listener's storm rule); stopped for good.
     case disableStorm
+    /// #4532: stopped after a disable because the Accessibility entry was gone (`accessRevoked`).
+    case accessRevoked
   }
   package var terminal: Terminal?
   /// OS disables noticed, one per episode however often it was noticed.

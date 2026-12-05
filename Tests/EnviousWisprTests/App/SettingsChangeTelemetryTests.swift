@@ -330,7 +330,8 @@ import Testing
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
           accessibilityReader: { true },
-          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true)),
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let box = DeltaBox()
@@ -597,7 +598,8 @@ import Testing
           customWordsCoordinator: CustomWordsCoordinator(),
           permissions: PermissionsService(
           accessibilityReader: { true },
-          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true)),
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
           snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
         ).emit()

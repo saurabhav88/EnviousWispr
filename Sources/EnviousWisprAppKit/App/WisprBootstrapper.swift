@@ -301,7 +301,9 @@ package final class WisprBootstrapper {
     // #1047: apply the persisted appearance before any window is built so a
     // pinned Dark never flashes white. `.system` clears the override (follow OS).
     AppearanceController.apply(settings.appearancePreference)
-    let permissions = PermissionsService()
+    // #4532: a completed Setup marks a returning user, so Grant may repair a stale entry.
+    let permissions = PermissionsService(
+      onboardingEverCompleted: { [weak settings] in settings?.onboardingEverCompleted ?? false })
     // #1177 (Telemetry Bible Phase 8): inject the live LLM-module telemetry sink at the
     // composition root. This is the ONLY KeychainManager that gets `.live`; it carries
     // the sink for the legacy-key-cleanup (Q3.3) + cloud-prewarm (A6) quiet limbs.
@@ -1065,6 +1067,22 @@ package final class WisprBootstrapper {
     // #1175: the live telemetry sink is constructor-injected so it is in place
     // before `start()` runs any registration (heart path + bootstrap ordering).
     let hotkeyService = HotkeyService(effects: makeHotkeyEffects(), telemetry: .live)
+    // #4532 D3: a returning Accessibility grant installs the missing keyboard listener at once.
+    permissions.onAccessibilityGranted = { [weak hotkeyService] in
+      hotkeyService?.accessibilityDidReturn()
+    }
+    // #4532 W3'': real listener install results settle a repair restart's outcome.
+    hotkeyService.onListenerInstalled = { [weak permissions] in
+      permissions?.noteListenerInstalled()
+    }
+    // #4532 W1'': the listener's stuck streak feeds the one Accessibility warning state.
+    hotkeyService.onAccessibilityStuckChanged = { [weak permissions] stuck in
+      permissions?.setAccessibilityStuck(stuck)
+    }
+    // A listener retry that read Accessibility off refreshes the cached read (polling may be off).
+    hotkeyService.onListenerSawAccessibilityDenied = { [weak permissions] in
+      permissions?.refreshAccessibilityStatus()
+    }
 
     // 2c: the Remove drain's engine-unload seam — assignable only now that the
     // driver (and its adapter) exist; the wiring that built the coordinator ran
@@ -4184,6 +4202,14 @@ package final class WisprBootstrapper {
       isRecovering: { [weak self] in self?.recoveryCoordinator.isRecovering ?? false },
       isMinting: { [weak self] in self?.engineCoordinator.isMintingAnySession ?? false },
       meetings: meetingCoordinator)
+    // #4532 W2'': Grant while the shortcut is stuck restarts the app once, through the same safe
+    // relaunch. While a dictation, a file import or Setup is busy it waits and then restarts
+    // (founder 2026-12-04), unless the shortcut recovers first.
+    permissions.requestRepairRelaunch = { [weak self] commit, notRelaunched, stillWanted in
+      AppRelauncher.relaunchWhenIdle(
+        isBusy: { [weak self] in self?.repairRelaunchBusy ?? true }, stillWanted: stillWanted,
+        onTerminationCommit: commit, onNotRelaunched: { notRelaunched($0 == .notWanted) })
+    }
     AppLanguagePreference.live.forgetUnshippedOverride()
     // #1029: install the notification tap delegate eagerly at launch (decoupled
     // from posting) so a tap on an already-delivered "update ready" notification —
@@ -4333,7 +4359,40 @@ package final class WisprBootstrapper {
       reply: reply)
   }
 
+  /// #4532 W2'': a repair restart now would lose work. Enumerated from what quitting stops
+  /// (`applicationWillTerminate`) and what holds a draft only in memory: dictation, a meeting, a
+  /// file import from choosing the file until its words are saved (`externalImportBlock`, which
+  /// includes a finished transcript History did not save), a History audio export, Setup, the
+  /// shortcut box, an open sheet or modal, and Quick Add. Not detected: half-typed text in an
+  /// inline field or popover (title rename, summary editor, Feedback), which an ordinary quit loses
+  /// the same way, and a model download, which the user resumes after the restart. A focused text
+  /// field is not a busy signal: a search field keeps focus and would block the restart the user
+  /// just asked for. Founder 2026-12-04: Fix Now while busy is already rare, so this list is the
+  /// accepted coverage; the waiting restart shows no waiting state and has no cancel, and other
+  /// work is not tracked (subtitle and text exports, History Transcribe again and Polish again).
+  /// Listed in the #4532 PR's Known limits.
+  private var repairRelaunchBusy: Bool {
+    AppRelauncher.workInFlight(
+      dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
+      || meetingCoordinator.isMeetingActive
+      || fileImportCoordinator.externalImportBlock != nil
+      || !historyAudioExport.inFlight.isEmpty
+      || NSApp.windows.contains {
+        OnboardingWindowIdentity.matches($0) && ($0.isVisible || $0.isMiniaturized)
+      }
+      // The shortcut box is recording a new binding (it suspends hotkeys while open).
+      || hotkeyService.isSuspended
+      // A sheet or modal holds a draft until Save (custom word edit, for one); a queued restart
+      // that fires after the work above ends must not discard it.
+      || NSApp.modalWindow != nil
+      || NSApp.windows.contains { $0.attachedSheet != nil }
+      // Quick Add is a nonactivating panel, not a sheet: its draft word lives in its model.
+      || quickAdd.isOpen
+  }
+
   package func applicationWillTerminate() {
+    // #4532 W2'': AppKit committed the quit; persist a requested repair restart before teardown.
+    AppRelauncher.runTerminationCommit()
     #if DEBUG
       // #2885: stop answering, and stop watching, before anything below tears down.
       debugImportDoor.uninstall()
