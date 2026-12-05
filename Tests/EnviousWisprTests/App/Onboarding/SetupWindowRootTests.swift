@@ -692,12 +692,14 @@ struct SetupWindowRootTests {
     }
 
     // 2. Known cache (`initialSnapshot` set -> 0 startup reads): close read itself blocks until
-    //    app_quit preempts it, then releasing the close read + draining produces 0 late duplicates.
+    //    app_quit preempts it, proving quit synchronously flushes cached "denied" before the live
+    //    reader (`true` = "granted") is released, with zero late duplicate after draining.
     let closeSem = DispatchSemaphore(value: 0)
     let closeEntered = SignalLatch()
     let closeExited = SignalLatch()
+    let closeTimedOut = OSAllocatedUnfairLock(initialState: false)
     let axReads = OSAllocatedUnfairLock(initialState: 0)
-    let axReturn = OSAllocatedUnfairLock(initialState: false)
+    let axReturn = OSAllocatedUnfairLock(initialState: true)
     defer {
       for _ in 0..<6 { closeSem.signal() }
     }
@@ -705,7 +707,9 @@ struct SetupWindowRootTests {
       accessibilityReader: {
         axReads.withLock { $0 += 1 }
         closeEntered.trigger()
-        _ = closeSem.wait(timeout: .now() + .milliseconds(450))
+        if closeSem.wait(timeout: .now() + .seconds(5)) == .timedOut {
+          closeTimedOut.withLock { $0 = true }
+        }
         let result = axReturn.withLock { $0 }
         closeExited.trigger()
         return result
@@ -724,17 +728,21 @@ struct SetupWindowRootTests {
     #expect(await closeEntered.wait())
     #expect(axReads.withLock { $0 } == 1)
     s2.stop(reason: "app_quit")
-    closeSem.signal()
-    #expect(await closeExited.wait())
-    await s2.settleAbandonTelemetry()
+    // Assert quit flush emitted cached "denied" BEFORE releasing the blocked ("granted") reader.
     #expect(emitted.count == 2)
     if emitted.count >= 2 {
       #expect(emitted[1].reason == "window_closed")
       #expect(emitted[1].ax == "denied")
     }
+    closeSem.signal()
+    #expect(await closeExited.wait())
+    await s2.settleAbandonTelemetry()
+    #expect(!closeTimedOut.withLock { $0 })
+    #expect(emitted.count == 2)
 
     // 3. Denied AX on non-quit close resolves off-main after close reader finishes, and direct
     //    app_quit emits synchronously without invoking accessibilityReader.
+    axReturn.withLock { $0 = false }
     closeExited.arm()
     let s3 = makeSession(permissions: closePermissions)
     _ = s3.begin()
@@ -743,6 +751,7 @@ struct SetupWindowRootTests {
     closeSem.signal()
     #expect(await closeExited.wait())
     await s3.settleAbandonTelemetry()
+    #expect(!closeTimedOut.withLock { $0 })
     #expect(emitted.count == 3)
     if emitted.count >= 3 {
       #expect(emitted[2].reason == "window_closed")

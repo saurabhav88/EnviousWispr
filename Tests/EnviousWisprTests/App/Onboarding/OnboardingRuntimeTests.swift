@@ -612,7 +612,36 @@ struct OnboardingRuntimeTests {
     @MainActor
     final class FreshProbe {
       var resume: CheckedContinuation<(microphone: Bool, accessibility: Bool)?, Never>?
-      var entered: CheckedContinuation<Void, Never>?
+      private var enteredCont: CheckedContinuation<Bool, Never>?
+      private var hasEntered = false
+
+      func markEntered(_ cont: CheckedContinuation<(microphone: Bool, accessibility: Bool)?, Never>) {
+        resume = cont
+        hasEntered = true
+        let pending = enteredCont
+        enteredCont = nil
+        pending?.resume(returning: true)
+      }
+
+      func waitEntered(timeoutMilliseconds: Int = 2_000) async -> Bool {
+        if hasEntered { return true }
+        return await withCheckedContinuation { cont in
+          if hasEntered {
+            cont.resume(returning: true)
+            return
+          }
+          enteredCont = cont
+          DispatchQueue.global(qos: .userInitiated).asyncAfter(
+            deadline: .now() + .milliseconds(timeoutMilliseconds)
+          ) { [weak self] in
+            Task { @MainActor [weak self] in
+              guard let self, let pending = self.enteredCont else { return }
+              self.enteredCont = nil
+              pending.resume(returning: false)
+            }
+          }
+        }
+      }
     }
     let probe = FreshProbe()
     let world = OnboardingCoordinatorTests.World()
@@ -620,9 +649,7 @@ struct OnboardingRuntimeTests {
     world.polishPhase[.egOne(.mini)] = .downloading(fraction: 0.3)
     world.freshPermissions = { _ in
       await withCheckedContinuation { cont in
-        probe.resume = cont
-        probe.entered?.resume()
-        probe.entered = nil
+        probe.markEntered(cont)
       }
     }
     let c = try OnboardingCoordinatorTests.atGettingReady(world)
@@ -634,22 +661,22 @@ struct OnboardingRuntimeTests {
     let r = Self.runtime(
       world, c, Facts(), clock: { Self.t0 }, snapshot: { .init(speech: Self.speechInstalled, polish: polish) },
       uptime: { world.uptime })
+    defer {
+      probe.resume?.resume(returning: nil)
+      probe.resume = nil
+      r.stop()
+    }
     r.start()
     r.beginOfferVisit()
     world.uptime = 60
     r.tick()
-    #expect(r.skipOffer == .card && rows == [.offered])
+    try #require(r.skipOffer == .card)
+    #expect(rows == [.offered])
 
     let pendingSkip = Task {
       await r.skipAhead(visit: r.offerVisit, pick: "eg1.mini")
     }
-    await withCheckedContinuation { cont in
-      if probe.resume != nil {
-        cont.resume()
-      } else {
-        probe.entered = cont
-      }
-    }
+    try #require(await probe.waitEntered())
 
     // Pressing Keep waiting while the permission check is slow must invalidate the pending skip.
     #expect(r.keepWaiting(visit: r.offerVisit, pick: "eg1.mini"))
@@ -661,6 +688,5 @@ struct OnboardingRuntimeTests {
     #expect(!skipResult)
     #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
     #expect(rows == [.offered, .keptWaiting])
-    r.stop()
   }
 }
