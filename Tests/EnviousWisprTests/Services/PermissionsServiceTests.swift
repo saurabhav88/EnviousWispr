@@ -187,6 +187,7 @@ import Testing
 
       svc.refreshAccessibilityStatus()
       svc.refreshAccessibilityStatus()
+      await svc.refreshAccessibilityStatusAsync()  // waits for a read after both triggers
       _ = await svc.refreshCalendarStatusAsync()
 
       #expect(telemetryCount == 0)
@@ -932,7 +933,7 @@ import Testing
     }
 
     @Test("after the repair restart, or with no restart available, the warning says open settings")
-    func paneOnlyWording() {
+    func paneOnlyWording() async {
       let h = Harness()
       h.trusted = true
       h.flags.set(
@@ -941,6 +942,7 @@ import Testing
       let svc = h.service()
       let relauncher = Relauncher(svc)
       svc.refreshOnLaunch()
+      await svc.awaitRepairMarkerDecision()
       svc.setAccessibilityStuck(true)
       #expect(svc.accessibilityWarning == .stuckOpensSettings)
       _ = svc.requestAccessibilityAccess()  // the wording matches the action: the pane only

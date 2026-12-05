@@ -29,12 +29,15 @@ import Testing
 
     /// A fresh launch: the marker (if any) is stored, an earlier listener result may arrive, then
     /// the launch refresh reads the marker.
-    func launch(_ h: Harness, marker: Any?, trusted: Bool, early: Bool? = nil) -> PermissionsService {
+    func launch(_ h: Harness, marker: Any?, trusted: Bool, early: Bool? = nil) async
+      -> PermissionsService
+    {
       h.trusted = trusted
       h.flags.set(marker, forKey: key)
       let svc = h.service()
       if early == true { svc.noteListenerInstalled() }
       svc.refreshOnLaunch()
+      await svc.awaitRepairMarkerDecision()  // the marker's background read decides
       return svc
     }
 
@@ -93,7 +96,7 @@ import Testing
     }
 
     @Test("a malformed, future or expired marker is deleted and never acted on")
-    func badMarkersAreIgnored() {
+    func badMarkersAreIgnored() async {
       let h = Harness()
       let now = h.clock.timeIntervalSince1970
       let id = UUID().uuidString
@@ -102,7 +105,7 @@ import Testing
         ["t": now - 121, "id": id],
       ]
       for marker in bad {
-        let svc = launch(h, marker: marker, trusted: true)
+        let svc = await launch(h, marker: marker, trusted: true)
         #expect(h.flags.object(forKey: key) == nil)
         svc.setAccessibilityStuck(true)
       }
@@ -111,18 +114,18 @@ import Testing
     }
 
     @Test("trusted after the restart: the first real listener result settles the outcome once")
-    func trustedOutcome() {
+    func trustedOutcome() async {
       let h = Harness()
       let id = UUID().uuidString
       let valid: [String: Any] = ["t": h.clock.timeIntervalSince1970 - 30, "id": id]
-      let first = launch(h, marker: valid, trusted: true, early: true)  // an install before the read
+      let first = await launch(h, marker: valid, trusted: true, early: true)  // an install before the read
       #expect(h.flags.object(forKey: key) == nil)  // read once, deleted before acting
       let firstRelauncher = Relauncher(first)
       first.setAccessibilityStuck(true)  // a later, separate failure may restart again
       _ = first.requestAccessibilityAccess()
       #expect(firstRelauncher.commits.count == 1)
-      _ = launch(h, marker: valid, trusted: true)  // hotkeys off: no result, no outcome
-      let svc = launch(h, marker: valid, trusted: true)
+      _ = await launch(h, marker: valid, trusted: true)  // hotkeys off: no result, no outcome
+      let svc = await launch(h, marker: valid, trusted: true)
       let relauncher = Relauncher(svc)
       svc.setAccessibilityStuck(true)  // two trusted tap failures: the restart did not fix it
       _ = svc.requestAccessibilityAccess()  // the restart is spent: the pane only
@@ -140,10 +143,10 @@ import Testing
     }
 
     @Test("a restart fixed by a later install is fixed, never first reported still stuck")
-    func oneFailureIsNotTheOutcome() {
+    func oneFailureIsNotTheOutcome() async {
       let h = Harness()
       let id = UUID().uuidString
-      let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
+      let svc = await launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
       svc.noteListenerInstalled()  // after one failed install, the retry worked
       svc.setAccessibilityStuck(true)  // a later failure is a new episode, not this outcome
       #expect(h.reports.map(\.status) == ["relaunch_fixed", "stuck"])
@@ -154,7 +157,7 @@ import Testing
     func laterRepairIsNotCreditedToTheRestart() async {
       let h = Harness()
       let id = UUID().uuidString
-      let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
+      let svc = await launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
       h.trusted = false  // switched off before any install settled the restart
       await svc.refreshAccessibilityStatusAsync()
       _ = svc.requestAccessibilityAccess()  // Grant: the Smart Grant repair
@@ -168,7 +171,7 @@ import Testing
     func manualRegrantIsNotCreditedToTheRestart() async {
       let h = Harness()
       let id = UUID().uuidString
-      let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
+      let svc = await launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
       h.trusted = false
       await svc.refreshAccessibilityStatusAsync()  // the switch-off is observed before any install
       h.trusted = true
@@ -178,11 +181,23 @@ import Testing
       #expect(h.reports.first?.healID == id)
     }
 
+    @Test("the launch after a repair restart never reads Accessibility on the main thread")
+    func markerLaunchReadsOffMain() async {
+      for trusted in [true, false] {
+        let h = Harness()
+        _ = await launch(
+          h, marker: ["t": h.clock.timeIntervalSince1970, "id": UUID().uuidString], trusted: trusted)
+        if !trusted { #expect(await h.wait({ h.paneOpens }, reaches: 1)) }  // the Smart Grant ran
+        #expect(h.reads >= 1)  // the decision came from a real read
+        #expect(h.ax.mainThreadReads == 0)
+      }
+    }
+
     @Test("not trusted after the restart: Smart Grant repairs under the same id")
     func untrustedRunsSmartGrant() async {
       let h = Harness()
       let id = UUID().uuidString
-      let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: false)
+      let svc = await launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: false)
       #expect(await h.wait({ h.paneOpens }, reaches: 1))
       #expect(svc.accessibilityGranted == false)
       #expect(h.resets.count == 1)

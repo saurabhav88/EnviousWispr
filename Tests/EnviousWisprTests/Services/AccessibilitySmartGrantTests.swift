@@ -17,14 +17,19 @@ import Testing
       private let lock = NSLock()
       private var storedTrusted = false
       private var storedReads = 0
+      private var storedMainThreadReads = 0
       var trusted: Bool {
         get { lock.withLock { storedTrusted } }
         set { lock.withLock { storedTrusted = newValue } }
       }
       var reads: Int { lock.withLock { storedReads } }
+      /// Reads made on the main thread, where a stalled Accessibility read freezes the app (#4973).
+      var mainThreadReads: Int { lock.withLock { storedMainThreadReads } }
       func read() -> Bool {
-        lock.withLock {
+        let onMain = Thread.isMainThread
+        return lock.withLock {
           storedReads += 1
+          if onMain { storedMainThreadReads += 1 }
           return storedTrusted
         }
       }
@@ -42,11 +47,12 @@ import Testing
       var grantOnPrompt = false
       var outcome: Outcome = .reset
       var prompts = 0, paneOpens = 0
+      /// Prompts whose main-actor turn has ended: below `prompts` while a prompt's turn still runs.
+      var promptTurnsEnded = 0
+      var onPaneOpen: (() -> Void)?
       var resets: [String] = []
       /// When set, prompt N answers `promptAnswers[N - 1]` (false past the end), fixed before Grant.
       var promptAnswers: [Bool]?
-      /// `reads` at each prompt, in order.
-      var readsAtPrompt: [Int] = []
       var reports: [(status: String, healID: String)] = []
       private var waiters = CountWaiters("smart-grant")
       private var watched: (() -> Int)?
@@ -73,11 +79,12 @@ import Testing
           },
           openMicrophoneSettings: { [unowned self] _ in
             paneOpens += 1
+            onPaneOpen?()
             tick()
           },
           accessibilityPrompter: { [unowned self] in
             prompts += 1
-            readsAtPrompt.append(reads)
+            Task { @MainActor [weak self] in self?.promptTurnsEnded += 1 }
             let grants =
               promptAnswers.map { prompts <= $0.count && $0[prompts - 1] } ?? grantOnPrompt
             if grants { trusted = true }
@@ -196,16 +203,22 @@ import Testing
       // Every answer and the edge observer are in place before Grant: the 2 ms retry tick can run
       // at any time after the pane opens.
       h.promptAnswers = [promptGrants, !promptGrants]  // the retry prompt itself restores trust
-      var edgeAt: Int?
       let svc = h.service(poll: 2_000_000)
+      var grantedAtPaneOpen: Bool?
+      h.onPaneOpen = { grantedAtPaneOpen = svc.accessibilityGranted }
+      // True when the grant edge runs inside the turn of the prompt that granted (a later poll's
+      // read would come after that turn ended).
+      var edgeInPromptTurn: Bool?
       svc.onAccessibilityGranted = {
-        edgeAt = h.reads
+        edgeInPromptTurn = h.promptTurnsEnded < h.prompts
         h.tick()
       }
       _ = svc.requestAccessibilityAccess()
       #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      // The repair prompt's own answer is applied before the pane opens, both ways.
+      #expect(grantedAtPaneOpen == promptGrants)
       if promptGrants {
-        #expect(svc.accessibilityGranted)  // the repair prompt's own answer, applied at once
+        #expect(edgeInPromptTurn == true)
         h.trusted = false  // a later revoke after the granted repair
         svc.refreshAccessibilityStatus()
         svc.restartMonitoringIfNeeded()
@@ -214,9 +227,8 @@ import Testing
         #expect(h.prompts == 1)
       } else {
         #expect(await h.wait({ h.prompts }, reaches: 2))
-        #expect(await h.wait({ edgeAt == nil ? 0 : 1 }, reaches: 1))
-        // Granted on the retry's own tick (its one refresh read), not on the next poll.
-        #expect(edgeAt == h.readsAtPrompt.last)
+        #expect(await h.wait(until: { edgeInPromptTurn != nil }))
+        #expect(edgeInPromptTurn == true)  // granted on the retry prompt's own turn, not a poll
         #expect(h.prompts == 2)
       }
     }

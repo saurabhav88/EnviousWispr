@@ -218,7 +218,15 @@ private final class PermissionQueryLane<Value: Sendable> {
   }
 
   private func completeCycle(value: Value, cycleGeneration: UInt64) {
-    inFlight = false
+    // The lane stays in flight until this cycle's waiters are resolved: a `trigger()`, `fetch` or
+    // `invalidate()` made from inside `onPublish` (a grant edge clearing a stuck state, #4532) then
+    // queues the next read instead of starting it now, so its waiters never get this cycle's value.
+    defer {
+      inFlight = false
+      if nextRequested || registry.snapshot().contains(where: { $0.1.disposition == .nextCycle }) {
+        startCycle()
+      }
+    }
     let now = ContinuousClock.now
 
     // First expire any waiters whose deadline has already elapsed even if their timer hasn't run.
@@ -239,10 +247,6 @@ private final class PermissionQueryLane<Value: Sendable> {
       if registry.snapshot().contains(where: { $0.1.disposition == .nextCycle }) {
         nextRequested = true
       }
-    }
-
-    if nextRequested || registry.snapshot().contains(where: { $0.1.disposition == .nextCycle }) {
-      startCycle()
     }
   }
 
@@ -1197,23 +1201,37 @@ public final class PermissionsService {
     let age = now().timeIntervalSince1970 - stamp
     guard age >= 0, age <= Self.healMarkerLifetime, !isSimulated else { return }
     repairRestartSpent = true
-    // One live read, only on the launch after a repair restart (a valid marker is rare).
-    if !accessibilityReader() {
-      // Not listed or switched off after the restart: Smart Grant, under the same id.
-      if let selfHeal, !selfHealInFlight {
-        applyAccessibilityResult(false, emitChangeTelemetry: false)
-        accessibilityLane.invalidate()
-        runSelfHeal(selfHeal, healID: healID)
+    // A fresh background read decides (never a read on the launch thread, #4973). A read that
+    // cannot finish in time decides nothing: the restart then reports no outcome.
+    repairMarkerDecision = Task { [weak self] in
+      guard let self else { return }
+      let outcome = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
+      guard !self.isSimulated, case .value(let trusted) = outcome else { return }
+      if !trusted {
+        // Not listed or switched off after the restart: Smart Grant, under the same id.
+        if let selfHeal = self.selfHeal, !self.selfHealInFlight {
+          self.runSelfHeal(selfHeal, healID: healID)
+        }
+        return
       }
-      return
-    }
-    awaitingRelaunchOutcome = healID
-    if listenerInstalledThisLaunch {
-      resolveRelaunchOutcome(fixed: true)
-    } else if accessibilityStuck {
-      resolveRelaunchOutcome(fixed: false)
+      self.awaitingRelaunchOutcome = healID
+      if self.listenerInstalledThisLaunch {
+        self.resolveRelaunchOutcome(fixed: true)
+      } else if self.accessibilityStuck {
+        self.resolveRelaunchOutcome(fixed: false)
+      }
     }
   }
+
+  /// The launch decision for a repair marker, while it waits for its background read.
+  private var repairMarkerDecision: Task<Void, Never>?
+
+  #if DEBUG
+    /// Tests only: returns once the launch decision for a repair marker (if any) is made.
+    public func awaitRepairMarkerDecision() async {
+      await repairMarkerDecision?.value
+    }
+  #endif
 
   /// #4532 W3'': a real keyboard listener install succeeded (from `HotkeyService`). Ends the stuck
   /// episode, re-arms the restart, and settles a pending restart as fixed.
@@ -1243,22 +1261,25 @@ public final class PermissionsService {
       // The press set the cached grant to false. If the user turned the switch on since then, a
       // reset would clear a working grant: skip it, send no outcome, and show the real state.
       guard !self.isSimulated else { return }
-      guard !self.accessibilityGrantedLive else { return self.refreshAccessibilityStatus() }
+      // A fresh background read (it publishes before it returns). A read that cannot finish in
+      // time goes on: the reset checks trust itself and answers `.skippedTrusted`.
+      let fresh = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
+      guard !self.isSimulated else { return }
+      if case .value(true) = fresh { return }
       let outcome = await selfHeal.reset(selfHeal.bundleID)
       // Simulation may have started while the reset ran: no prompt, pane or telemetry then.
       guard !self.isSimulated else { return }
       guard outcome != .skippedTrusted else { return self.refreshAccessibilityStatus() }
       selfHeal.report(outcome == .reset ? "reset" : "reset_failed", healID)
-      // A prompt that answers trusted is applied now (one `changed` flip), so the retry below is
-      // decided on its answer rather than on a background read that has not landed yet.
-      if self.accessibilityPrompter() {
-        self.applyAccessibilityResult(true)
-        self.accessibilityLane.invalidate()
-      }
+      // The prompt's answer is applied now, both ways, and decides the retry below. A background
+      // read from before the reset may still be landing; it is dropped.
+      let trusted = self.accessibilityPrompter()
+      self.applyAccessibilityResult(trusted)
+      self.accessibilityLane.invalidate()
       self.openAccessibilitySettings()
       self.refreshAccessibilityStatus()
       // One more prompt on the next poll, only while still untrusted; the monitor runs then.
-      if !self.accessibilityGranted {
+      if !trusted {
         self.promptRetryPending = true
         self.restartMonitoringIfNeeded()
       }
