@@ -260,11 +260,10 @@ final class OtherAudioHold {
 
   #if DEBUG
     var mediaSettleWaiterCountForTesting: Int { mediaSettleWaiters.count }
-    var isGateOpenForTesting: Bool { isHoldGateOpen }
   #endif
 
-  /// Read-only test seam: the delayed apply task, so a test can await its
-  /// completion instead of guessing with yields.
+  /// Read-only test seams kept available across Debug and Release test builds.
+  var isGateOpenForTesting: Bool { isHoldGateOpen }
   var pendingApplyForTesting: Task<Void, Never>? { live?.applyTask }
 
   // MARK: - Coordinator entry point
