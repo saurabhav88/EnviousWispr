@@ -71,6 +71,7 @@ public enum DeliveryState: Sendable, Equatable {
 /// no marker, session drained, exactly one cancel event).
 public enum CancelOutcome: Sendable, Equatable {
   /// A live attempt was cancelled and drained.
+  /// If superseded while draining, `resumable` describes what this attempt left in staging when it drained.
   case cancelled(resumable: Bool)
   /// Nothing was in flight for this identity.
   case nothingToCancel

@@ -547,6 +547,81 @@ import EnviousWisprAppKitTestSupport
       "a cancel inside the existing-cache validation window must still see the staged partials")
   }
 
+  private func fired(
+    _ signal: AsyncStream<Void>, releasingOnTimeout release: AsyncStream<Void>.Continuation
+  ) async -> Bool {
+    let received = await withDeadline(seconds: 5) {
+      var iterator = signal.makeAsyncIterator()
+      return await iterator.next() != nil
+    } == true
+    if received == false { release.finish() }
+    return received
+  }
+
+  /// #4911: a Cancel still draining when a newer request starts must not publish "Cancelled" over
+  /// the newer attempt. The old attempt gets its one cancel event; the new one is adopted.
+  @Test("a cancel that drains while a newer request starts leaves the newer attempt alone",
+    .timeLimit(.minutes(1)))
+  func cancelMeetingNewerAttemptLeavesItAlone() async throws {
+    let registration = try makeRegistration(files: ManifestFixture.smallFiles)
+    try seedValidCache(registration)
+    let identity = registration.manifest.identity
+    let staging = ModelDeliveryController.stagingDirectoryURL(for: registration)
+    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+    let partial = staging.appendingPathComponent("partial.bin")
+    let controller = ModelDeliveryController(
+      defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    let log = EventLog()
+    let states = ReplayedStates()
+    await controller.addEventObserver { _, event in log.append(event) }
+    await controller.addStateObserver { _, state in states.append(state) }
+    let entered = AsyncStream<Void>.makeStream()
+    let release = AsyncStream<Void>.makeStream()
+    let draining = AsyncStream<Void>.makeStream()
+    let started = AsyncStream<Void>.makeStream()
+    defer { release.continuation.finish() }  // never leave the parked attempt wedged
+    await controller.setBeforeExistingCacheValidationForTesting {
+      entered.continuation.yield()
+      // Detached so `cancel()` cancelling the attempt does not end the hold early.
+      await Task.detached {
+        var iterator = release.stream.makeAsyncIterator()
+        _ = await iterator.next()
+      }.value
+    }
+    await controller.setAfterMovedToDrainingForTesting { draining.continuation.yield() }
+
+    async let first = controller.ensureModelAvailable(registration)
+    try #require(
+      await fired(entered.stream, releasingOnTimeout: release.continuation),
+      "the old attempt never parked")
+    async let cancelled = controller.cancel(identity)
+    try #require(
+      await fired(draining.stream, releasingOnTimeout: release.continuation),
+      "the cancel never started draining")
+    async let second = controller.ensureModelAvailable(
+      registration, onFetchDecision: { if $0 == .started { started.continuation.yield() } })
+    try #require(
+      await fired(started.stream, releasingOnTimeout: release.continuation),
+      "the newer request never started")
+    do {
+      defer { release.continuation.finish() }
+      try Data([0x01]).write(to: partial)  // bytes that land while the old transfer stops
+    }
+    _ = await first
+    let cancelOutcome = await cancelled
+
+    #expect(await second == .admitted)
+    #expect(await controller.state(of: identity) == .admitted)
+    let sawCancelled = states.snapshot.contains {
+      if case .cancelled = $0 { return true }
+      return false
+    }
+    #expect(sawCancelled == false, "the old Cancel published .cancelled over the newer attempt")
+    #expect(cancelOutcome == .cancelled(resumable: true), "report what the old attempt left when it drained")
+    #expect(log.names.filter { $0 == "cancel" }.count == 1, "one cancel event for the old attempt")
+    #expect(log.names.filter { $0 == "admitted_no_fetch:adopted_in_place" }.count == 1)
+  }
+
   /// #3972 R26: Remove of a Parakeet model waits while an EnviousMeet pass uses the model, and
   /// deletes only after that use ends, so the meeting engine never reads a half-deleted model.
   @Test func removeWaitsForMeetingUse() async throws {
