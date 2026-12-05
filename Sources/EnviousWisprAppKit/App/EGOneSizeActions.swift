@@ -39,8 +39,11 @@ struct EGOneSizeActions {
   /// recording, import or summary that froze the size keeps it: the runtime defers the
   /// deletion until that work ends.
   func remove(_ size: EGOneSize, settings: SettingsManager, recommendation: EGOneSize) {
+    // #4911: a size with an outstanding Remove may still have files but is going away, so the
+    // selection never moves onto it.
+    let movable = installedSizes.filter { runtime($0)?.isRemovalOutstanding != true }
     let outcome = EGOneSizeRemoval.outcome(
-      removing: size, preference: settings.egOneSize, installed: installedSizes,
+      removing: size, preference: settings.egOneSize, installed: movable,
       recommendation: recommendation)
     runtime(size)?.removeModel()
     Self.apply(outcome, to: settings)
@@ -51,8 +54,10 @@ struct EGOneSizeActions {
     case .preferenceUnchanged: break
     case .moveTo(let size): settings.selectEGOneSize(size)
     case .leaveEGOne(let reset):
-      settings.selectEGOneSize(reset)
+      // #4911: surfaces leave EG-1 first. A reset while dictation is still on EG-1 re-selects
+      // that size, which cancels its pending Remove.
       BundledEngineRemoval.moveSurfaces(off: .egOne, in: settings)
+      settings.selectEGOneSize(reset)
     }
   }
 }

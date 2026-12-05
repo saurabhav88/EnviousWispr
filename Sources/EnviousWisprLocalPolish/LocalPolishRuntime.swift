@@ -237,6 +237,13 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// relaunch.
   public var isActiveProvider: (@MainActor () -> Bool)?
 
+  /// Live "does any surface's saved choice select THIS model?" read (#4911), set by the
+  /// composition root over dictation, Transcribe a File and meeting summaries. Remove Model's
+  /// deletion asks it instead of `isActiveProvider` (dictation only in production), so a
+  /// removal an import deferred does not delete a model the user picked again for imports
+  /// while dictation uses another engine. Unset falls back to `isActiveProvider`.
+  public var isSelectedOnAnySurface: (@MainActor () -> Bool)?
+
   /// Live "did an in-flight recording freeze .egOne?" read, set by the
   /// composition root (#1271 matrix gap 3; the authority is
   /// `PipelineSettingsSync.pinnedLocalProvider()`). Remove Model must not
@@ -294,6 +301,11 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// reads the SAME pressure, never a new sample (#3988).
   private var lastSampledOutsideStop: OutsideStopContext?
   private var removalPending = false
+  private var activeRemovalCount = 0
+  /// Whether a Remove is outstanding (#4911): deferred for in-flight work, or its task has
+  /// started and not finished. Such a model may still have files, but it is never a size to
+  /// move a selection to. `removalPending` alone clears when the task starts.
+  public var isRemovalOutstanding: Bool { removalPending || activeRemovalCount > 0 }
 
   public let manifest: LocalPolishManifestFacts?
   private let delivery: EGOneDeliveryAdapter?
@@ -770,18 +782,22 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// Defers while a recording froze `.egOne` in its session config — the
   /// terminal pipeline transition retries via `retryPendingRemoval()`
   /// (#1271 matrix gap 3; same defer shape as switch-away deactivation).
-  public func removeModel() {
-    guard let delivery else { return }
+  /// Returns the removal's task; nil when it deferred or had nothing to remove.
+  @discardableResult
+  public func removeModel() -> Task<Void, Never>? {
+    guard let delivery else { return nil }
     if isPinnedInFlight?() == true {
       removalPending = true
-      return
+      return nil
     }
     removalPending = false
     activationGeneration += 1
     clearDownloadNotice()
     // Keep the user's Remove in the same intent order as provider switches.
     let intent = server.claimIntent()
-    Task {
+    activeRemovalCount += 1
+    return Task {
+      defer { self.activeRemovalCount -= 1 }
       // The prior stop/delete split established why selection, rather than an
       // intent stamp, must still decide deletion after the awaited exclusion.
       // The stop can be superseded, and the two halves of this task do NOT
@@ -794,7 +810,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       // not the stamp check the stop uses: a newer intent about the OTHER
       // engine must not abandon this removal, or the model stays on disk with
       // nothing saying so. Selection is the question that decides whether
-      // deleting is right, so selection is what is asked.
+      // deleting is right, so selection is what is asked: every surface's saved
+      // choice, not only dictation's (#4911, `isStillSelectedForRemoval`).
       //
       // Unset reads as "not selected" and the deletion proceeds: the user
       // asked for this explicitly, and refusing on a missing closure would
@@ -803,12 +820,11 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       // A lease that appears after the old MainActor refusal waits here; a
       // take that arrives later sees changing before it freezes.
       let claimed = await self.server.beginRemoval(for: self.modelID, intent: intent) {
-        @MainActor [weak self] in self?.isActiveProvider?() != true
+        @MainActor [weak self] in self?.isStillSelectedForRemoval != true
       }
-      // Re-selected while the removal waited: the newer activation owns the
-      // running server and the bytes stay.
+      // A saved selection vetoed the claim. No server was stopped by this removal.
       guard claimed else { return }
-      if self.isActiveProvider?() != true {
+      if !self.isStillSelectedForRemoval {
         let base = await delivery.remove()
         // The adapter runs only on this base, so it goes with it, whether or
         // not the base's own deletion succeeded; each failure is its own line.
@@ -823,10 +839,12 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
               level: .info, category: "LLM")
           }
         }
-      } else {
+      } else if self.isActiveProvider?() == true {
         // Reselection while the removal waited on a lease keeps the bytes.
         // Re-issue activation because the exclusive stop may have won after
         // the earlier activation; the coordinator defers it until endRemoval.
+        // Only dictation's selection re-activates here: an import or a summary
+        // starts its own engine when its work starts (#4911).
         self.activateAndProbe()
       }
       await self.server.endRemoval()
@@ -834,10 +852,19 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   }
 
   /// Called on terminal pipeline states (alongside the deactivation retry).
-  /// Idempotent: no-op unless a removal is actually pending.
-  public func retryPendingRemoval() {
-    guard removalPending else { return }
-    removeModel()
+  /// Idempotent: no-op unless a removal is actually pending. Returns the
+  /// removal's task, if one started.
+  @discardableResult
+  public func retryPendingRemoval() -> Task<Void, Never>? {
+    guard removalPending else { return nil }
+    return removeModel()
+  }
+
+  /// #4911: the selection Remove Model's deletion asks, read before the claim and
+  /// again after it. Dictation's alone when the composition root has not wired
+  /// every surface (a closure that returns false is an answer, not unset).
+  private var isStillSelectedForRemoval: Bool {
+    isSelectedOnAnySurface?() ?? isActiveProvider?() ?? false
   }
 
   /// Monotonic activation token (#1271 Codex r5): ONLY `deactivate()` /

@@ -4,9 +4,11 @@ import EnviousWisprLlamaEngine
 import Foundation
 import Testing
 
+@testable import EnviousWisprAppKit
 @testable import EnviousWisprLLM
 @testable import EnviousWisprLocalPolish
 @testable import EnviousWisprModelDelivery
+@testable import EnviousWisprServices
 import EnviousWisprAppKitTestSupport
 
 /// The post-replacement activation trigger (#1386 PR-1 addendum r4, PR #1500
@@ -395,6 +397,63 @@ import EnviousWisprAppKitTestSupport
       !FileManager.default.fileExists(atPath: shard.path)
     }
     #expect(!deleted, "the model the user just re-selected must not be deleted")
+  }
+
+  @MainActor
+  private final class Answers {
+    var list: [Bool]
+    init(_ list: [Bool]) { self.list = list }
+    func next() -> Bool { list.count > 1 ? list.removeFirst() : list[0] }
+  }
+
+  /// #4911 item 3: a deferred removal keeps a model re-picked for imports; the control deletes.
+  @MainActor
+  @Test(
+    "#4911: a deferred removal keeps a model the import selects again",
+    arguments: [false, true])
+  func deferredRemovalKeepsAModelTheImportSelectsAgain(importSelectsIt: Bool) async throws {
+    let h = try makeHarness(egOneActive: false)
+    defer { h.cleanup() }
+    try stageValidShards(h.registration)
+    let settings = SettingsManager(defaults: h.store)
+    settings.llmProvider = .appleIntelligence
+    settings.selectEGOneSize(.full)
+    h.runtime.isSelectedOnAnySurface = { [model = h.runtime.modelID] in
+      PolishSettings.selectsLocalPolishModel(model, in: settings)
+    }
+    let pin = Answers([true])
+    h.runtime.isPinnedInFlight = { [pin] in pin.next() }
+    #expect(h.runtime.removeModel() == nil, "a removal during an import must defer")
+    #expect(h.runtime.isRemovalOutstanding)
+    settings.fileImportLLMProvider = importSelectsIt ? .egOne : .appleIntelligence
+    pin.list = [false]  // The import ends; its release retries the removal.
+    let removal = try #require(h.runtime.retryPendingRemoval(), "the retry must start")
+    await removal.value
+    let shard = h.registration.installDirectory.appendingPathComponent("eg-1-00001-of-00002.gguf")
+    #expect(FileManager.default.fileExists(atPath: shard.path) == importSelectsIt)
+  }
+
+  /// #4911: a selection between the claim and the delete keeps the files without activating.
+  @MainActor
+  @Test(
+    "#4911: a selection made after the removal claimed keeps the files",
+    arguments: [false, true])
+  func selectionAfterTheClaimKeepsTheFiles(selectedAfterClaim: Bool) async throws {
+    let h = try makeHarness(egOneActive: false)
+    defer { h.cleanup() }
+    try stageValidShards(h.registration)
+    let selection = Answers(selectedAfterClaim ? [false, true] : [false])
+    h.runtime.isSelectedOnAnySurface = { [selection] in selection.next() }
+    h.runtime.isBlockedByOtherPinnedSession = {
+      Issue.record("keeping an import-only model must not activate it for dictation")
+      return true
+    }
+    let removal = try #require(h.runtime.removeModel(), "an unpinned removal must start")
+    #expect(h.runtime.isRemovalOutstanding)
+    await removal.value
+    #expect(!h.runtime.isRemovalOutstanding)
+    let shard = h.registration.installDirectory.appendingPathComponent("eg-1-00001-of-00002.gguf")
+    #expect(FileManager.default.fileExists(atPath: shard.path) == selectedAfterClaim)
   }
 
   /// Bounded settle. Used only to let a fire-and-forget task run, never as the
