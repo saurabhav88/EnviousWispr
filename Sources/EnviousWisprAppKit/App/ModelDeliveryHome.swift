@@ -1030,6 +1030,7 @@ final class ModelDeliveryHome {
   var drainEditJudgeHoldersBeforeRemoval: (() async -> Bool)?
   package private(set) var editJudgeRemovalStepsForTests: [String] = []
   private var editJudgeRemovalTask: Task<EditJudgeRemovalOutcome, Never>?
+  var isRemovingEditJudge: Bool { editJudgeRemovalTask != nil }
   package var deleteEditJudgeOverrideForTests: (() async -> Bool)?
 
   /// Why a removal did not fully remove (round 18): each outcome renders as

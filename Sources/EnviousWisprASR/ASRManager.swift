@@ -583,7 +583,7 @@ public final class ASRManager: ASRManagerInterface {
     parakeetBackend = candidate
     isModelLoaded = ready
     if !(retiring === (candidate as AnyObject)) {
-      Task { await retiring.unload() }
+      Task.detached(priority: .utility) { await retiring.unload() }
     }
     // #3546: only a READY publish for the current generation (the superseded
     // case threw above) reports success, whoever asked for the load.

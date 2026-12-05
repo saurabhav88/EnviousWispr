@@ -60,12 +60,27 @@ struct MeetingParakeetEngineTests {
     let log: Log
     let prepareError: Error?
     let transcribeGate: Gate?
+    let unloadGate: Gate?
+    let onDeinit: (@Sendable (Bool) -> Void)?
 
-    init(id: Int, log: Log, prepareError: Error? = nil, transcribeGate: Gate? = nil) {
+    init(
+      id: Int,
+      log: Log,
+      prepareError: Error? = nil,
+      transcribeGate: Gate? = nil,
+      unloadGate: Gate? = nil,
+      onDeinit: (@Sendable (Bool) -> Void)? = nil
+    ) {
       self.id = id
       self.log = log
       self.prepareError = prepareError
       self.transcribeGate = transcribeGate
+      self.unloadGate = unloadGate
+      self.onDeinit = onDeinit
+    }
+
+    deinit {
+      onDeinit?(Thread.isMainThread)
     }
 
     func prepareMeeting(selection: ParakeetModelSelection) async throws {
@@ -81,7 +96,13 @@ struct MeetingParakeetEngineTests {
         text: "ok", language: nil, duration: 1, processingTime: 0, backendType: .parakeet)
     }
 
-    func unload() async { await record("unload\(id)") }
+    func unload() async {
+      if let unloadGate {
+        await record("unload\(id):start")
+        await unloadGate.pass()
+      }
+      await record("unload\(id)")
+    }
 
     @MainActor private func record(_ event: String) { log.events.append(event) }
   }
@@ -316,5 +337,92 @@ struct MeetingParakeetEngineTests {
     #expect(text.split(separator: " ").count >= 10, "too few words: \(text)")
     #expect(physicalLoads == 0)
     #expect(provider.current == nil)
+  }
+
+  private static func awaitBounded(
+    _ stream: AsyncStream<Bool>, named event: String, timeout: Duration = .seconds(5)
+  ) async -> Bool? {
+    await withTaskGroup(of: Bool?.self) { group in
+      group.addTask {
+        for await value in stream { return value }
+        return nil
+      }
+      group.addTask {
+        // deadline-fallback: fail loudly naming missing event instead of hanging on leak.
+        try? await Task.sleep(for: timeout)
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      if first == nil {
+        Issue.record("Timed out after \(timeout) waiting for \(event)")
+      }
+      return first
+    }
+  }
+
+  @Test("unload and failed prepare drop backend off-main and serialize subsequent load behind unload (#5165)")
+  func offMainUnloadAndSerializedReload() async throws {
+    let log = Log()
+    let unloadGate = Gate()
+    defer { unloadGate.open() }
+    let reloadQueued = AsyncStream<Bool>.makeStream()
+    defer { reloadQueued.continuation.finish() }
+    let provider = ParakeetSelectionProvider()
+    let manager = manager(provider)
+    let firstDroppedOffMain = AsyncStream<Bool>.makeStream()
+    let failedDroppedOffMain = AsyncStream<Bool>.makeStream()
+    var nextID = 0
+    let engine = MeetingParakeetEngine(
+      offlineModeAdmission: manager,
+      makeBackend: {
+        nextID += 1
+        switch nextID {
+        case 1:
+          return FakeBackend(
+            id: 1, log: log, unloadGate: unloadGate,
+            onDeinit: { isMain in
+              firstDroppedOffMain.continuation.yield(isMain)
+              firstDroppedOffMain.continuation.finish()
+            })
+        case 2:
+          return FakeBackend(id: 2, log: log)
+        default:
+          return FakeBackend(
+            id: 3, log: log, prepareError: CancellationError(),
+            onDeinit: { isMain in
+              failedDroppedOffMain.continuation.yield(isMain)
+              failedDroppedOffMain.continuation.finish()
+            })
+        }
+      },
+      isModelSourceUsable: { true })
+
+    try await engine.load(selection: selection(.v3))
+    let unloadTask = Task { await engine.unload() }
+    #expect(await unloadGate.waitUntilParked(), "first unload should park on unloadGate")
+    engine.onSerializedWaitForTests = {
+      reloadQueued.continuation.yield(true)
+      reloadQueued.continuation.finish()
+    }
+    let reloadTask = Task { try await engine.load(selection: selection(.ultra)) }
+    let enteredSerialized = await Self.awaitBounded(
+      reloadQueued.stream, named: "reload_serialized_entry")
+    #expect(enteredSerialized == true, "reload must reach serialized wait while unload is parked")
+    engine.onSerializedWaitForTests = nil
+    #expect(log.events == ["prepare1:v3", "unload1:start"], "load must wait behind incomplete unload")
+    unloadGate.open()
+    await unloadTask.value
+    try await reloadTask.value
+    let firstMain = await Self.awaitBounded(firstDroppedOffMain.stream, named: "first_backend_deinit")
+    #expect(firstMain == false, "retired backend deinit must run off-main")
+    #expect(log.events == ["prepare1:v3", "unload1:start", "unload1", "prepare2:ultra"])
+
+    await engine.unload()
+    await #expect(throws: CancellationError.self) {
+      try await engine.load(selection: selection(.v3))
+    }
+    let failedMain = await Self.awaitBounded(failedDroppedOffMain.stream, named: "failed_prepare_deinit")
+    #expect(failedMain == false, "failed prepare backend deinit must run off-main")
   }
 }

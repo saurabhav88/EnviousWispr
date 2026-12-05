@@ -1,4 +1,5 @@
 import CoreML
+import EnviousWisprCore
 import Foundation
 
 // periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
@@ -152,8 +153,27 @@ actor SettingsSearchMeaningWorker {
   private var preparation: Task<Readiness, Never>?
   /// Counts the loads started; the running or finished one is `preparationCount`.
   private var preparationCount = 0
-  private var encoder: (any SettingsSearchQueryEncoding)?
-  private var places: SettingsSearchPlaceVectors?
+  private struct HeavyResources {
+    let encoder: (any SettingsSearchQueryEncoding)?
+    let places: SettingsSearchPlaceVectors?
+  }
+
+  /// `nonisolated(unsafe)` solely for synchronous `deinit` extraction onto `OffMainModelTeardown`
+  /// when the Settings worker drops on `@MainActor`. All live reads/writes remain actor-confined.
+  nonisolated(unsafe) private var encoder: (any SettingsSearchQueryEncoding)?
+  nonisolated(unsafe) private var places: SettingsSearchPlaceVectors?
+
+  deinit {
+    guard encoder != nil || places != nil else { return }
+    var heavy: HeavyResources? = HeavyResources(encoder: encoder, places: places)
+    encoder = nil
+    places = nil
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&heavy)
+    } else {
+      heavy = nil
+    }
+  }
   /// The load that installed `places`; nil whenever `places` is nil.
   private var placesPreparation: Int?
   private var skipped: SkipReason?

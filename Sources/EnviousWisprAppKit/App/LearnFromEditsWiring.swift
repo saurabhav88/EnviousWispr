@@ -163,7 +163,7 @@ final class LearnFromEditsWiring {
   private let rulesJudge: RulesCorrectionJudge
   private let afmJudge: WordSuggestionService
   /// The delivered judge, once loaded and qualified. Released on removal.
-  private var deliveredJudge: CoreMLCorrectionJudge?
+  nonisolated(unsafe) private var deliveredJudge: CoreMLCorrectionJudge?
   /// Phase D collaborators, nil in a build whose manifest did not load (tests
   /// construct without them and behave as before).
   private let deliveryHome: ModelDeliveryHome?
@@ -178,7 +178,19 @@ final class LearnFromEditsWiring {
   /// newer admission compares its generation and publishes nothing.
   private var loadGeneration: UInt64 = 0
   private var loadTask: Task<Void, Never>?
+  private var activeLoadTaskID: UInt64 = 0
   private var removingDeliveredJudge = false
+  private var isRemovalInProgress: Bool {
+    removingDeliveredJudge || (deliveryHome?.isRemovingEditJudge ?? false)
+  }
+
+  deinit {
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&deliveredJudge)
+    } else {
+      deliveredJudge = nil
+    }
+  }
   /// The delivery-side phase the row shows while no classifier serves.
   private var judgePhase: LearnFromEditsSettingsPresentation.JudgePhase = .none
   private var lastDeliveryState: DeliveryState = .notReady
@@ -494,11 +506,12 @@ final class LearnFromEditsWiring {
 
   /// Load the admitted folder in its own generation and publish through the
   /// selection authority. A load that ends after a newer generation began
-  /// (removal, re-admission, retry) discards itself.
+  /// (removal, re-admission, retry) shuts down and discards itself inside the load task.
   private func loadDeliveredJudge(reason: String) {
     // Single-flight: a duplicate `.admitted` never starts a second compile
-    // whose handle nobody retains (round 17).
-    guard loadTask == nil, deliveredJudge == nil, !removingDeliveredJudge, isLearningEnabled(),
+    // whose handle nobody retains (round 17). Reload stays blocked throughout
+    // removal (including while file deletion in ModelDeliveryHome is pending).
+    guard loadTask == nil, deliveredJudge == nil, !isRemovalInProgress, isLearningEnabled(),
       case .admitted = lastDeliveryState
     else { return }
     guard let home = deliveryHome, let registration = home.editJudgeRegistration,
@@ -510,6 +523,8 @@ final class LearnFromEditsWiring {
     }
     loadGeneration &+= 1
     let generation = loadGeneration
+    activeLoadTaskID &+= 1
+    let taskID = activeLoadTaskID
     publishPhase(.loading)
     let folder = registration.installDirectory
     let cache = compiledCacheDirectory
@@ -518,32 +533,70 @@ final class LearnFromEditsWiring {
       let loaded: Result<CoreMLCorrectionJudge, Error>
       do {
         loaded = .success(
-          try await CoreMLCorrectionJudge.load(
+          try await Self.loadJudgeOffMain(
             exportDirectory: folder, compiledCacheDirectory: cache,
             malformedObserver: LearnJudgeFailureReporter.malformedObserver(judgeRevision: revision)))
       } catch {
         loaded = .failure(error)
       }
-      guard let self else { return }
-      defer {
-        self.loadTask = nil
-        if self.loadGeneration != generation { self.resumeAdmittedJudge() }
-      }
-      guard self.loadGeneration == generation, !Task.isCancelled, self.isLearningEnabled()
-      else { return }
       switch loaded {
+      case .success(let judge):
+        guard let self, self.loadGeneration == generation, !Task.isCancelled,
+          self.isLearningEnabled(), !self.isRemovalInProgress
+        else {
+          await judge.shutDown()
+          if let self, self.activeLoadTaskID == taskID {
+            self.loadTask = nil
+            if self.loadGeneration != generation, !self.isRemovalInProgress {
+              self.resumeAdmittedJudge()
+            }
+          }
+          return
+        }
+        if self.activeLoadTaskID == taskID {
+          self.loadTask = nil
+        }
+        self.deliveredJudge = judge
+        self.reselect()
       case .failure(let error):
+        guard let self else { return }
+        if self.activeLoadTaskID == taskID {
+          self.loadTask = nil
+        }
+        guard self.loadGeneration == generation, !Task.isCancelled, self.isLearningEnabled(),
+          !self.isRemovalInProgress
+        else {
+          if self.activeLoadTaskID == taskID, self.loadGeneration != generation,
+            !self.isRemovalInProgress
+          {
+            self.resumeAdmittedJudge()
+          }
+          return
+        }
         await AppLogger.shared.log(
           "learn-from-edits judge load (\(reason)) failed: \(error)", category: "LearnFromEdits")
-        guard self.loadGeneration == generation, !Task.isCancelled, self.isLearningEnabled()
+        guard self.loadGeneration == generation, !Task.isCancelled, self.isLearningEnabled(),
+          !self.isRemovalInProgress
         else { return }
         LearnJudgeFailureReporter.shared.reportLoadFailure(error, judgeRevision: revision)
         self.publishPhase(.loadFailed)
-      case .success(let judge):
-        self.deliveredJudge = judge
-        self.reselect()
       }
     }
+  }
+
+  @concurrent
+  private static func loadJudgeOffMain(
+    exportDirectory: URL, compiledCacheDirectory: URL,
+    malformedObserver: (@Sendable (CoreMLCorrectionJudge.MalformedCause) -> Void)?
+  ) async throws -> CoreMLCorrectionJudge {
+    try await CoreMLCorrectionJudge.load(
+      exportDirectory: exportDirectory, compiledCacheDirectory: compiledCacheDirectory,
+      malformedObserver: malformedObserver)
+  }
+
+  @concurrent
+  private static func removeCompiledModelsOffMain(cacheDirectory: URL) async throws {
+    try CoreMLCorrectionJudge.removeCompiledModels(cacheDirectory: cacheDirectory)
   }
 
   /// Re-run step 7 with the loaded classifier's identity and publish through
@@ -608,7 +661,7 @@ final class LearnFromEditsWiring {
     suspendDeliveredJudge()
     await loadTask?.value
     do {
-      try CoreMLCorrectionJudge.removeCompiledModels(cacheDirectory: compiledCacheDirectory)
+      try await Self.removeCompiledModelsOffMain(cacheDirectory: compiledCacheDirectory)
     } catch {
       await AppLogger.shared.log(
         "learn-from-edits compiled cache could not be deleted: \(error)", category: "LearnFromEdits")
@@ -621,23 +674,33 @@ final class LearnFromEditsWiring {
 
   private func suspendDeliveredJudge() {
     loadGeneration &+= 1
-    loadTask?.cancel()
+    let previousTask = loadTask
+    previousTask?.cancel()
     watcher.modelBecameUnavailable()
-    let judge = deliveredJudge
-    deliveredJudge = nil
+    var judge: CoreMLCorrectionJudge? = nil
+    swap(&judge, &deliveredJudge)
+    productionJudge = nil
     if case .admitted = lastDeliveryState { judgePhase = .downloadedNotLoaded }
     reselect()
-    if let judge {
+    if judge != nil || previousTask != nil {
+      activeLoadTaskID &+= 1
+      let taskID = activeLoadTaskID
       loadTask = Task { [weak self] in
-        await judge.drain()
-        self?.loadTask = nil
-        self?.resumeAdmittedJudge()
+        _ = await previousTask?.value
+        if let judge {
+          await judge.shutDown()
+        }
+        guard let self, self.activeLoadTaskID == taskID else { return }
+        self.loadTask = nil
+        if !self.isRemovalInProgress {
+          self.resumeAdmittedJudge()
+        }
       }
     }
   }
 
   private func resumeAdmittedJudge() {
-    guard judgePhase == .downloadedNotLoaded else { return }
+    guard judgePhase == .downloadedNotLoaded, !isRemovalInProgress else { return }
     loadDeliveredJudge(reason: "learning_enabled")
   }
 

@@ -23,12 +23,24 @@ public actor KevWordCheckModel {
     let model: Qwen35Model
     let head: (qWeight: MLXArray, qBias: MLXArray, kWeight: MLXArray, kBias: MLXArray)
   }
-  /// `nonisolated(unsafe)` only so `deinit` can drop it: a plain actor deinit is nonisolated, and
-  /// Swift 6 refuses a non-Sendable stored property there, while `isolated deinit` needs macOS 15.4
-  /// (the app supports 14). Safe because a deinit has the only reference; every other access is on
-  /// the actor.
+  private struct HeavyResources {
+    let weights: Weights?
+    let tokenizer: ArgmaxKevTokenizer?
+  }
+
+  private struct AdmittedResources {
+    let weights: Weights
+    let tokenizer: ArgmaxKevTokenizer
+    let temperature: Float
+    let padID: Int
+  }
+
+  /// `nonisolated(unsafe)` only so `deinit` can drop them off-main: a plain actor deinit is
+  /// nonisolated, and Swift 6 refuses a non-Sendable stored property there, while `isolated deinit`
+  /// needs macOS 15.4 (the app supports 14). Safe because a deinit has the only reference; every
+  /// other access is on the actor.
   nonisolated(unsafe) private var weights: Weights?
-  private let tokenizer: ArgmaxKevTokenizer
+  nonisolated(unsafe) private var tokenizer: ArgmaxKevTokenizer?
   private let temperature: Float
   private let padID: Int
   private var scoringFailed = false
@@ -53,12 +65,11 @@ public actor KevWordCheckModel {
 
   private static let gate = QuitDrainGate()
 
-  /// Reserve the whole quit cleanup before dispatching it, so a drain also counts pending work.
-  /// Deinit and cache clearing may enter the same gate again while this reservation stays open.
-  package static func beginQuitCleanup() { _ = gate.enter(duringQuit: true) }
-
-  /// Called by the cleanup task only after model destruction and cache clearing finish.
-  package static func endQuitCleanup() { gate.leave() }
+  /// Reserves a scoped quit cleanup ticket before `drainForTermination` starts. Returns nil once
+  /// a successful drain has sealed admission.
+  package static func reserveQuitCleanupTicket() -> QuitDrainGate.Ticket? {
+    gate.enterTicket(duringQuit: true)
+  }
 
   /// Quit (#3939): refuse every new MLX entry, then wait a bounded time for the ones running (a
   /// take's evaluation, a load's reads, a cache clear) so `exit()` does not finalize MLX under
@@ -96,13 +107,45 @@ public actor KevWordCheckModel {
     // (`"quantization": {"bits": 5, ..., "language_model.model.embed_tokens": {"bits": 4, ...}}`).
     // Reading only the top-level width would dequantize the embedding at the wrong width.
     guard
+      try JSONDecoder().decode(BaseConfiguration.self, from: configData).perLayerQuantization
+        != nil
+    else { throw LoadError.quantizationMissing }
+    // Admit the load before its first MLX call and release that load ticket as soon as init
+    // finishes so idle checker references never stall quit drain (#3939, #4927). On admitted init
+    // failure, unwind local MLX resources inside `loadAdmittedResources`, clear the cache once
+    // off-main, then release the ticket.
+    guard let ticket = Self.gate.enterTicket() else { throw LoadError.terminating }
+    Self.beginMLXUse()
+    do {
+      let loaded = try await Self.loadAdmittedResources(
+        folder: folder, contract: loadedContract, configuration: configuration, configData: configData
+      )
+      self.contract = loadedContract
+      self.weights = loaded.weights
+      self.tokenizer = loaded.tokenizer
+      self.temperature = loaded.temperature
+      self.padID = loaded.padID
+      self.onRelease = onRelease
+      ticket.finish()
+    } catch {
+      await OffMainModelTeardown.enqueue {
+        Memory.clearCache()
+      }.wait()
+      ticket.finish()
+      throw error
+    }
+  }
+
+  private static func loadAdmittedResources(
+    folder: URL,
+    contract loadedContract: KevContract,
+    configuration: Qwen35Configuration,
+    configData: Data
+  ) async throws -> sending AdmittedResources {
+    guard
       let quantization = try JSONDecoder().decode(BaseConfiguration.self, from: configData)
         .perLayerQuantization
     else { throw LoadError.quantizationMissing }
-    // Held to the end of the load: MLX's first use and every read after it count as one entry.
-    guard Self.gate.enter() else { throw LoadError.terminating }
-    defer { Self.gate.leave() }
-    Self.beginMLXUse()
     Memory.cacheLimit = Self.cacheLimitBytes
     let model = Qwen35Model(configuration)
     try await loadWeights(modelDirectory: folder, model: model, perLayerQuantization: quantization)
@@ -112,8 +155,10 @@ public actor KevWordCheckModel {
 
     let tensors = try loadArrays(url: folder.appendingPathComponent("head.safetensors"))
     let head = (
-      qWeight: try Self.tensor("q.weight", in: tensors), qBias: try Self.tensor("q.bias", in: tensors),
-      kWeight: try Self.tensor("k.weight", in: tensors), kBias: try Self.tensor("k.bias", in: tensors)
+      qWeight: try Self.tensor("q.weight", in: tensors),
+      qBias: try Self.tensor("q.bias", in: tensors),
+      kWeight: try Self.tensor("k.weight", in: tensors),
+      kBias: try Self.tensor("k.bias", in: tensors)
     )
     guard head.qWeight.dim(0) == loadedContract.headDim,
       head.kWeight.dim(0) == loadedContract.headDim
@@ -125,59 +170,92 @@ public actor KevWordCheckModel {
     guard let padID = tokenizer.id(ofToken: "<|endoftext|>") else {
       throw LoadError.padTokenMissing
     }
-    self.contract = loadedContract
-    self.weights = Weights(model: model, head: head)
-    self.tokenizer = tokenizer
-    self.temperature = temperature
-    self.padID = padID
-    self.onRelease = onRelease
+    return AdmittedResources(
+      weights: Weights(model: model, head: head), tokenizer: tokenizer, temperature: temperature,
+      padID: padID)
   }
 
   /// A plain deinit, not `isolated deinit`: the isolated form needs macOS 15.4 and the app supports
-  /// macOS 14 (#3289, found by the Release build). None is needed: a deinit runs only once the last
-  /// reference is gone, and every evaluation holds one, so this cannot overlap one of this model's
-  /// own evaluations (see `weights`). The weights go first, THEN the cache is cleared: in the other order their
-  /// buffers would land in the cache after it was emptied. `Memory.clearCache()` takes MLX's
-  /// `evalLock` in the pinned mlx-swift, so it cannot run inside another model's evaluation either.
-  /// Kev is the only MLX user in the app.
+  /// macOS 14 (#3289, found by the Release build). Extracts heavy fields off `@MainActor` via
+  /// `OffMainModelTeardown` when dropped on main, destroying weights BEFORE clearing the cache.
+  /// Reserves a `QuitDrainGate` cleanup ticket before dispatch and skips MLX calls if a
+  /// successful quit drain has already sealed admission.
   deinit {
-    _ = Self.gate.enter(duringQuit: true)
-    defer { Self.gate.leave() }
-    let before = Memory.snapshot()
+    let onRelease = self.onRelease
+    var heavy: HeavyResources? =
+      (weights != nil || tokenizer != nil)
+      ? HeavyResources(weights: weights, tokenizer: tokenizer)
+      : nil
     weights = nil
-    Memory.clearCache()
-    let after = Memory.snapshot()
-    onRelease?(before.activeMemory, after.activeMemory, after.cacheMemory)
-    #if DEBUG
-      let line =
-        "word check model released mlx_active_before=\(before.activeMemory) mlx_cache_before=\(before.cacheMemory) mlx_active_after=\(after.activeMemory) mlx_cache_after=\(after.cacheMemory)"
-      Task { await AppLogger.shared.log(line, category: "WordCheck") }
-    #endif
+    tokenizer = nil
+    guard let ticket = Self.gate.enterTicket(duringQuit: true) else {
+      if Thread.isMainThread {
+        OffMainModelTeardown.release(&heavy)
+      } else {
+        heavy = nil
+      }
+      return
+    }
+    let cleanup: @Sendable (_ drop: () -> Void) -> Void = { drop in
+      let before = Memory.snapshot()
+      drop()
+      Memory.clearCache()
+      let after = Memory.snapshot()
+      onRelease?(before.activeMemory, after.activeMemory, after.cacheMemory)
+      #if DEBUG
+        let line =
+          "word check model released mlx_active_before=\(before.activeMemory) mlx_cache_before=\(before.cacheMemory) mlx_active_after=\(after.activeMemory) mlx_cache_after=\(after.cacheMemory)"
+        Task { await AppLogger.shared.log(line, category: "WordCheck") }
+      #endif
+      ticket.finish()
+    }
+    if Thread.isMainThread {
+      if heavy != nil {
+        OffMainModelTeardown.release(&heavy, duringDrop: cleanup)
+      } else {
+        OffMainModelTeardown.enqueue { cleanup {} }
+      }
+    } else {
+      cleanup { heavy = nil }
+    }
   }
 
   /// A load that throws after reading weights never produces an instance, so no deinit runs; its
   /// arrays are freed as the initializer unwinds and their buffers wait in MLX's cache. The runtime
   /// calls this in its load failure path (#3289) and at quit (#3853).
   ///
-  /// Returns false, without calling MLX, while no MLX entry has begun in this process: there is
-  /// nothing to free, and the clear would be MLX's first use (#3987). Otherwise clears and returns
-  /// true.
+  /// Returns false, without calling MLX, while no MLX entry has begun in this process or when
+  /// quit drain has already sealed admission (#3987).
   @discardableResult
   public static func releaseCachedBuffers() -> Bool {
     guard mlxUsed.withLock({ $0 }) else { return false }
-    _ = gate.enter(duringQuit: true)
+    guard gate.enter(duringQuit: true) else { return false }
     defer { gate.leave() }
     Memory.clearCache()
     return true
   }
 
-  /// MLX's active and cached bytes, numbers only, for DEBUG log lines.
-  public static func memorySnapshotForLog() -> (active: Int, cache: Int) {
-    guard gate.enter() else { return (0, 0) }
+  /// Clears MLX's cache when running under an existing quit reservation ticket without opening
+  /// a second gate entry. Skips MLX if MLX has never been initialized in this process (#3987).
+  @discardableResult
+  package static func releaseCachedBuffersUnderExistingReservation() -> Bool {
+    guard mlxUsed.withLock({ $0 }) else { return false }
+    Memory.clearCache()
+    return true
+  }
+
+  /// MLX's active and cached bytes, or `nil` when quit admission is closed/sealed.
+  public static func memorySnapshotIfPermitted() -> (active: Int, cache: Int)? {
+    guard gate.enter() else { return nil }
     defer { gate.leave() }
     beginMLXUse()  // reading MLX's memory builds its allocator (#3987)
     let snapshot = Memory.snapshot()
     return (snapshot.activeMemory, snapshot.cacheMemory)
+  }
+
+  /// MLX's active and cached bytes, numbers only, for DEBUG log lines.
+  public static func memorySnapshotForLog() -> (active: Int, cache: Int) {
+    memorySnapshotIfPermitted() ?? (0, 0)
   }
 
   private static func tensor(_ name: String, in tensors: [String: MLXArray]) throws -> MLXArray {
@@ -217,7 +295,7 @@ public actor KevWordCheckModel {
     guard Self.gate.enter() else { throw LoadError.terminating }
     defer { Self.gate.leave() }
     guard !scoringFailed else { throw ScoringError.mlxEvaluation }
-    guard let weights else { throw LoadError.released }
+    guard let weights, let tokenizer else { throw LoadError.released }
     let model = weights.model
     let head = weights.head
     let encoded = try states.map {

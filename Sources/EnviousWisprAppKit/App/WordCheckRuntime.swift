@@ -55,9 +55,10 @@ final class WordCheckRuntime {
 
   private var deliveryState: DeliveryState = .notReady
   private var launchProbeFinished = false
-  private var loaded: (model: KevWordCheckModel, contract: KevContract)?
+  nonisolated(unsafe) private var loaded: (model: KevWordCheckModel, contract: KevContract)?
   private var loadTask: Task<Void, Never>?
   private var loadGeneration: UInt64 = 0
+  private var pendingRetirementHandle: OffMainModelTeardown.ReleaseHandle?
   /// Takes waiting on a load right now. A take asks with the provider it RECORDED (crash-recovery
   /// replay, a file import's frozen choice), which today's settings may no longer need; while one
   /// waits, the load is kept even though `wanted` says otherwise.
@@ -254,9 +255,12 @@ final class WordCheckRuntime {
     loadGeneration &+= 1
     let generation = loadGeneration
     let predecessors = Array(runningLoads.values)
+    let priorRetirement = pendingRetirementHandle
+    pendingRetirementHandle = nil
     loadAttemptsForTests += 1
     let task = Task { [weak self] in
       for predecessor in predecessors { await predecessor.value }
+      await priorRetirement?.wait()
       // This task runs on the main actor (created there), so the bookkeeping is ordered with it.
       defer { self?.runningLoads[generation] = nil }
       guard let current = self?.loadGeneration, current == generation,
@@ -266,31 +270,42 @@ final class WordCheckRuntime {
       let started = ContinuousClock.now
       self?.onLoadReadingForTests()
       do {
-        let model = try await KevWordCheckModel(folder: folder)
-        try await model.warmUp()
-        let contract = await model.contract
+        var candidate: KevWordCheckModel? = try await Self.loadAndWarm(folder: folder)
+        let contract = await candidate!.contract
         let elapsed = ContinuousClock.now - started
-        // Only the load of the CURRENT generation may publish anything.
-        guard let self, self.loadGeneration == generation else { return }
+        // Retire the initialized model off-main without retaining a second local alias if this
+        // load became stale or unwanted, so successors waiting on `runningLoads` see teardown
+        // finish first. Read `contract` before clearing `loadTask` so callers keep joining
+        // this load until publication.
+        guard let self, self.loadGeneration == generation else {
+          await Self.retireDiscardedModel(&candidate)
+          return
+        }
         self.loadTask = nil
-        guard self.isAdmitted, self.wanted || self.activeSelections > 0 else { return }
-        self.loaded = (model, contract)
+        guard self.isAdmitted, self.wanted || self.activeSelections > 0 else {
+          await Self.retireDiscardedModel(&candidate)
+          return
+        }
+        self.loaded = (candidate!, contract)
+        candidate = nil
         self.scheduleIdleUnload()
         self.onStatusChange()
         await AppLogger.shared.log(
           "word check loaded revision=\(contract.revision) ms=\(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)",
           category: "WordCheck")
       } catch {
-        // BEFORE the generation guard (#3289): a failed load never produced a model, so no deinit
-        // clears what its weights left in MLX's cache, and a cancelled or superseded failure leaves
-        // the same buffers as a current one.
-        KevWordCheckModel.releaseCachedBuffers()
+        // Admitted init failures clear MLX cache once inside `KevWordCheckModel.init`; warm-up
+        // failures retire the initialized model in `loadAndWarm`. Sample process-wide memory
+        // off-main when permitted and update runtime state.
         #if DEBUG
-          let memory = KevWordCheckModel.memorySnapshotForLog()
-          Task {
-            await AppLogger.shared.log(
-              "word check load failure cleanup mlx_active=\(memory.active) mlx_cache=\(memory.cache)",
-              category: "WordCheck")
+          OffMainModelTeardown.enqueue {
+            if let memory = KevWordCheckModel.memorySnapshotIfPermitted() {
+              Task {
+                await AppLogger.shared.log(
+                  "word check load failure cleanup process_mlx_active=\(memory.active) process_mlx_cache=\(memory.cache)",
+                  category: "WordCheck")
+              }
+            }
           }
         #endif
         if error is KevWordCheckModel.ScoringError {
@@ -309,6 +324,41 @@ final class WordCheckRuntime {
     runningLoads[generation] = task
   }
 
+  @concurrent
+  private static func loadAndWarm(folder: URL) async throws -> KevWordCheckModel {
+    var model: KevWordCheckModel? = try await KevWordCheckModel(folder: folder)
+    do {
+      try await model?.warmUp()
+      var ready: KevWordCheckModel? = nil
+      swap(&ready, &model)
+      return ready!
+    } catch {
+      await retireDiscardedModel(&model)
+      throw error
+    }
+  }
+
+  private static func retireDiscardedModel(_ slot: inout KevWordCheckModel?) async {
+    let ticket = KevWordCheckModel.reserveQuitCleanupTicket()
+    await OffMainModelTeardown.release(&slot) { drop in
+      drop()
+      ticket?.finish()
+    }.wait()
+  }
+
+  deinit {
+    guard loaded != nil else { return }
+    if Thread.isMainThread {
+      let ticket = KevWordCheckModel.reserveQuitCleanupTicket()
+      OffMainModelTeardown.release(&loaded) { drop in
+        drop()
+        ticket?.finish()
+      }
+    } else {
+      loaded = nil
+    }
+  }
+
   private func unload(reason: String) {
     loadGeneration &+= 1
     idleUnloadTask?.cancel()
@@ -316,16 +366,24 @@ final class WordCheckRuntime {
     loadTask?.cancel()
     loadTask = nil
     guard loaded != nil else { return }
-    loaded = nil
-    // The runtime's reference is gone; the model itself is freed (and MLX's cache cleared, in its
-    // deinit) only when its last holder lets go: a take, an import part or a late answer may still
-    // hold it.
+    // Clear the runtime slot synchronously and enqueue physical model/MLX teardown off-main.
+    // A successor `startLoadIfNeeded()` awaits this retirement handle before loading.
+    let ticket = KevWordCheckModel.reserveQuitCleanupTicket()
+    pendingRetirementHandle = OffMainModelTeardown.release(&loaded) { drop in
+      drop()
+      ticket?.finish()
+    }
     #if DEBUG
-      let memory = KevWordCheckModel.memorySnapshotForLog()
-      Task {
-        await AppLogger.shared.log(
-          "word check unloaded reason=\(reason) mlx_active=\(memory.active) mlx_cache=\(memory.cache)",
-          category: "WordCheck")
+      OffMainModelTeardown.enqueue {
+        if let memory = KevWordCheckModel.memorySnapshotIfPermitted() {
+          Task {
+            await AppLogger.shared.log(
+              "word check unloaded reason=\(reason) process_mlx_active=\(memory.active) process_mlx_cache=\(memory.cache)",
+              category: "WordCheck")
+          }
+        } else {
+          Task { await AppLogger.shared.log("word check unloaded reason=\(reason)", category: "WordCheck") }
+        }
       }
     #else
       Task {
@@ -338,9 +396,8 @@ final class WordCheckRuntime {
   /// most `quitDrainTimeout` (#3939). Called synchronously by `applicationWillTerminate`.
   ///
   /// The model's deinit and `releaseCachedBuffers()` take MLX's evaluation lock, so the main
-  /// thread must not run either directly. Reserve their entire cleanup before dispatching it;
-  /// the drain then counts it even before the task starts. A take or import part keeps its own
-  /// model hold. No load starts after this, and a load in flight publishes nothing.
+  /// thread must not run either directly. Reserve standalone quit cleanup before starting the
+  /// drain, and transfer `loaded` off-main before blocking in `drainForTermination`.
   func releaseForTermination() {
     terminated = true
     loadGeneration &+= 1
@@ -348,25 +405,27 @@ final class WordCheckRuntime {
     idleUnloadTask = nil
     loadTask?.cancel()
     loadTask = nil
-    // Moved into a box so the detached task, not this thread, drops what may be the last reference:
-    // the deinit (and its cache clear) then runs off the main thread.
-    let held = TerminationHold(model: loaded?.model)
-    loaded = nil
+    let modelTicket = loaded != nil ? KevWordCheckModel.reserveQuitCleanupTicket() : nil
+    let modelHandle = OffMainModelTeardown.release(&loaded) { drop in
+      drop()
+      modelTicket?.finish()
+    }
+    pendingRetirementHandle = modelHandle
+    let cleanupTicket = KevWordCheckModel.reserveQuitCleanupTicket()
     let logger = Self.quitLogger
     let completed = onTerminationCleanupForTests
-    KevWordCheckModel.beginQuitCleanup()
-    // Detached so cleanup can run while this main thread blocks in the drain. Task would inherit
-    // this actor; a task group or @concurrent call would require an await in this synchronous hook.
-    terminationCleanupForTests = Task.detached(priority: .utility) {
-      defer { KevWordCheckModel.endQuitCleanup() }
-      held.drop()
-      // A process that never used MLX has nothing to clear; cleanup must not start MLX (#3987).
-      // Log synchronously if cleanup reaches its outcome. A missing notice means outcome unobserved.
-      if KevWordCheckModel.releaseCachedBuffers() {
+    let cacheHandle = OffMainModelTeardown.enqueue {
+      defer { cleanupTicket?.finish() }
+      // Under its existing ticket (without opening a second gate entry), skip MLX if unused (#3987).
+      if cleanupTicket != nil, KevWordCheckModel.releaseCachedBuffersUnderExistingReservation() {
         logger.notice("word check cache cleared reason=app_quit")
       } else {
         logger.notice("word check cache clear skipped reason=mlx_unused")
       }
+    }
+    terminationCleanupForTests = Task.detached(priority: .utility) {
+      await modelHandle.wait()
+      await cacheHandle.wait()
       completed()
     }
     // os.Logger, not AppLogger: written synchronously, so the line survives the exit that follows.
@@ -382,13 +441,6 @@ final class WordCheckRuntime {
   static let quitDrainTimeout: TimeInterval = 0.5
 
   private static let quitLogger = Logger(subsystem: "com.enviouswispr.app", category: "WordCheck")
-
-  /// Carries the model to the detached cleanup. Only that task touches `model` after `init`.
-  private final class TerminationHold: @unchecked Sendable {
-    private var model: KevWordCheckModel?
-    init(model: KevWordCheckModel?) { self.model = model }
-    func drop() { model = nil }
-  }
 
   private func scheduleIdleUnload() {
     idleUnloadTask?.cancel()

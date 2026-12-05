@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// On-device safety classifier for Apple Intelligence polish output.
@@ -46,12 +47,27 @@ public final class OutputClassifierHolder {
     case loading
     case ready(OutputClassifierProtocol)
     case disabled(OutputClassifierDisabledReason)
+
+    mutating func takeReadyClassifier() -> (any OutputClassifierProtocol)? {
+      guard case .ready = self else { return nil }
+      var current: LoadState = .notStarted
+      swap(&self, &current)
+      if case .ready(let classifier) = current { return classifier }
+      return nil
+    }
   }
 
-  private var state: LoadState
+  nonisolated(unsafe) private var state: LoadState
   /// #3853: bumped by `release()`. A load compares it after its `await` and drops its result when
   /// it moved, so a classifier nobody needs any more is never published.
   private var generation: UInt64 = 0
+
+  deinit {
+    var retiring = state.takeReadyClassifier()
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&retiring)
+    }
+  }
 
   /// #3853: read synchronously when a load is REQUESTED and passed back as `requestedAt`, so a
   /// request still queued when `release()` runs is refused rather than loading for no consumer.
@@ -92,9 +108,13 @@ public final class OutputClassifierHolder {
     }
     let generationAtStart = generation
     do {
-      let classifier = try await loader()
-      guard generation == generationAtStart else { return .discardedAfterRelease }
-      state = .ready(classifier)
+      var loaded: (any OutputClassifierProtocol)? = try await loader()
+      guard generation == generationAtStart else {
+        OffMainModelTeardown.release(&loaded)
+        return .discardedAfterRelease
+      }
+      state = .ready(loaded!)
+      loaded = nil
       return .succeeded
     } catch let error as OutputClassifierError {
       guard generation == generationAtStart else { return .discardedAfterRelease }
@@ -120,8 +140,14 @@ public final class OutputClassifierHolder {
   /// Returns whether anything was released, for the caller's log line.
   @discardableResult
   public func release() -> Bool {
+    var retiring = state.takeReadyClassifier()
+    if retiring != nil {
+      generation &+= 1
+      OffMainModelTeardown.release(&retiring)
+      return true
+    }
     switch state {
-    case .ready, .loading:
+    case .loading:
       generation &+= 1
       state = .notStarted
       return true
@@ -129,6 +155,8 @@ public final class OutputClassifierHolder {
       generation &+= 1
       return false
     case .disabled:
+      return false
+    case .ready:
       return false
     }
   }

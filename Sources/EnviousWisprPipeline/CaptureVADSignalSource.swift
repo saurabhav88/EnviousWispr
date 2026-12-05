@@ -46,7 +46,15 @@ package final class CaptureVADSignalSource: VADSignalSource {
   private var nextWarningSubscriberID: Int = 0
   private weak var audioCapture: (any AudioCaptureInterface)?
   private var monitorTask: Task<Void, Never>?
-  private var silenceDetector: SilenceDetector?
+  nonisolated(unsafe) private var silenceDetector: SilenceDetector?
+
+  deinit {
+    if Thread.isMainThread {
+      OffMainModelTeardown.release(&silenceDetector)
+    } else {
+      silenceDetector = nil
+    }
+  }
   private var detectorSilenceTimeout: TimeInterval?
   private var directDetectorPrepared = false
 
@@ -227,8 +235,8 @@ package final class CaptureVADSignalSource: VADSignalSource {
     sessionConfig = config
     invalidateMonitor()
     if detectorSilenceTimeout != nil && detectorSilenceTimeout != config.vadSilenceTimeout {
-      silenceDetector = nil
       detectorSilenceTimeout = nil
+      OffMainModelTeardown.release(&silenceDetector)
     }
     directDetectorPrepared = false
     setEvidenceProvider { .unavailable }
@@ -269,22 +277,33 @@ package final class CaptureVADSignalSource: VADSignalSource {
         config.vadSensitivity,
         energyGate: config.vadEnergyGate
       )
-      let directDetector =
-        self.silenceDetector
-        ?? self.makeDetector(config.vadSilenceTimeout, vadConfig)
+      var createdDetector: SilenceDetector? =
+        self.silenceDetector == nil ? self.makeDetector(config.vadSilenceTimeout, vadConfig) : nil
       // #1780: `model_reused` MUST be read here, before any preparation. Read
       // afterwards it would be true for every successful preparation and carry
       // no information. `reset()` does not unload the model, so `true` means
       // this retained detector entered the run already loaded.
-      let modelReused = await directDetector.isReady
+      let modelReused: Bool
+      if let existing = self.silenceDetector {
+        modelReused = await existing.isReady
+      } else if createdDetector != nil {
+        modelReused = await createdDetector!.isReady
+      } else {
+        return
+      }
       // Invalidation can land during that actor await; re-check BEFORE taking
       // ownership of the retained detector, or a superseded run would rewrite
       // `silenceDetector`/`detectorSilenceTimeout` under the live run.
       guard self.monitorIsCurrent(
-        sessionID: runSessionID, generation: runGeneration, isRecording: isRecording) else {
+        sessionID: runSessionID, generation: runGeneration, isRecording: isRecording)
+      else {
+        OffMainModelTeardown.release(&createdDetector)
         return
       }
-      self.silenceDetector = directDetector
+      if self.silenceDetector == nil {
+        swap(&self.silenceDetector, &createdDetector)
+      }
+      guard let directDetector = self.silenceDetector else { return }
       self.detectorSilenceTimeout = config.vadSilenceTimeout
       await directDetector.reset()
       await directDetector.updateConfig(vadConfig)
