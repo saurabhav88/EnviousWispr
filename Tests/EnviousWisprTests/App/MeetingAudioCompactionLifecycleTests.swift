@@ -960,5 +960,66 @@ struct MeetingAudioCompactionLifecycleTests {
     releaseSilence.signal()
     #expect(await retirement.value == .removed(inventory.segments.count))
   }
+
+  @Test("compaction retirement refuses when a player reopens during driver silence wait (#4891)")
+  func retirementRefusesWhenPlayerReopensDuringSilenceWait() async throws {
+    nonisolated final class SlowGraph: MeetingPlaybackGraph, @unchecked Sendable {
+      let onSilence: @Sendable () -> Void
+      init(onSilence: @escaping @Sendable () -> Void) { self.onSilence = onSilence }
+      func setRate(_ rate: Float) {}
+      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+      func activate() throws {}
+      func transport(playing: Bool) throws {}
+      func silence() { onSilence() }
+      func close() {}
+    }
+
+    let harness = try Harness()
+    let record = try Self.readyMeeting(harness)
+    let coordinator = harness.coordinator
+    let arbiter = PlaybackArbiter()
+    coordinator.playbackArbiter = arbiter
+    await Self.launched(harness, record.id)
+    #expect(
+      await coordinator.compactAudio(meetingID: record.id, with: MeetingAudioCompactor())
+        == .committed)
+
+    let silenceEntered = MeetingPlaybackControllerTests.SignalLatch()
+    let releaseSilence = DispatchSemaphore(value: 0)
+    defer { releaseSilence.signal() }
+    let device = MeetingPlaybackDevice()
+
+    do {
+      let output = MeetingPlaybackEngineOutput(device: device) {
+        SlowGraph {
+          silenceEntered.fire()
+          releaseSilence.wait()
+        }
+      }
+      let player = MeetingPlaybackController(
+        media: .transcript(Silence()), durationMs: 3_000, output: output,
+        sourceID: .meeting(record.id), arbiter: arbiter)
+      player.play()
+      await MeetingCoordinatorTests.eventually("playing") { player.state == .playing }
+    }
+
+    try await silenceEntered.wait("implicit silence entered")
+    let retirement = Task { await coordinator.retireSupersededAudio(meetingID: record.id) }
+    await Task.yield()
+
+    // Reopening the meeting registers a new player while compaction is awaiting old driver silence.
+    let reopened = MeetingPlaybackController(
+      media: .transcript(Silence()), durationMs: 3_000,
+      output: MeetingPlaybackControllerTests.FakeOutput(), sourceID: .meeting(record.id),
+      arbiter: arbiter)
+    _ = reopened
+    #expect(arbiter.hasPlayer(.meeting(record.id)))
+
+    releaseSilence.signal()
+    #expect(await retirement.value == .refused)
+    for name in Self.originals(record) {
+      #expect(try Self.names(harness, record.id).contains(name))
+    }
+  }
 }
 #endif

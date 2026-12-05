@@ -641,7 +641,7 @@ final class MeetingCoordinator {
   /// deleting the meeting removes it whatever it holds).
   @ObservationIgnored private var unknownCommits: Set<UUID> = []
   private var deleting: Set<UUID> = []
-  private var inFlightPreSilenceDeletions: [UUID: Task<Bool, Never>] = [:]
+  private var inFlightPreCommitDeletions: [UUID: Task<Bool, Never>] = [:]
   /// Meetings whose Delete audio is under way, from its guard until its files are gone (#3994):
   /// claimed synchronously, so no pass can start on audio that is being removed.
   private var removingAudio: Set<UUID> = []
@@ -3504,7 +3504,7 @@ final class MeetingCoordinator {
   ) async -> Bool {
     // History can ask before the launch listing finished; the meeting is known after it.
     if live[meetingID] == nil, let launchTask { await launchTask.value }
-    if let active = inFlightPreSilenceDeletions[meetingID] {
+    if let active = inFlightPreCommitDeletions[meetingID] {
       existingHold?.release()
       return await active.value
     }
@@ -3516,22 +3516,31 @@ final class MeetingCoordinator {
       existingHold?.release()
       return await deleteOrphan(meetingID: meetingID)
     }
-    if existingHold == nil, let playbackArbiter {
+    if existingHold == nil {
       let task = Task<Bool, Never> { @MainActor in
-        let hold = await playbackArbiter.beginSilencePreflight(for: .meeting(meetingID))
-        inFlightPreSilenceDeletions.removeValue(forKey: meetingID)
-        guard let hold else { return false }
-        defer { hold.release() }
-        return await self.performMarkedDeletion(meetingID: meetingID)
+        defer { inFlightPreCommitDeletions.removeValue(forKey: meetingID) }
+        var hold: PlaybackArbiter.DeletionHoldToken?
+        if let playbackArbiter {
+          guard
+            let acquired = await playbackArbiter.beginSilencePreflight(for: .meeting(meetingID))
+          else { return false }
+          hold = acquired
+        }
+        defer { hold?.release() }
+        return await self.performMarkedDeletion(meetingID: meetingID) {
+          inFlightPreCommitDeletions.removeValue(forKey: meetingID)
+        }
       }
-      inFlightPreSilenceDeletions[meetingID] = task
+      inFlightPreCommitDeletions[meetingID] = task
       return await task.value
     }
     defer { existingHold?.release() }
-    return await performMarkedDeletion(meetingID: meetingID)
+    return await performMarkedDeletion(meetingID: meetingID, onMarkDurable: {})
   }
 
-  private func performMarkedDeletion(meetingID: UUID) async -> Bool {
+  private func performMarkedDeletion(
+    meetingID: UUID, onMarkDurable: @MainActor () -> Void
+  ) async -> Bool {
     guard !deleting.contains(meetingID), var record = live[meetingID] else { return true }
     deleting.insert(meetingID)
     // #3147 PR4B: publication authority is withdrawn before the first suspension.
@@ -3546,6 +3555,7 @@ final class MeetingCoordinator {
     deps.liveWords?.delete(meetingID: meetingID)
     record.deletionRequested = true
     guard await persist(record) else { return false }
+    onMarkDurable()
     // #4013: once the deletion is marked, the recording's speaker capture adds and saves
     // nothing more (the store also refuses). A mark that failed leaves it running, since the
     // recording goes on.
@@ -4030,6 +4040,7 @@ final class MeetingCoordinator {
         !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
         !hasUnresolvedTranscriptReceipt(meetingID), compactionClaims[meetingID] == nil,
         compactionWork[meetingID] == nil,
+        !playbackArbiter.hasPlayer(.meeting(meetingID)),
         !isExportingAudio(meetingID)
       else { return .refused }
     }

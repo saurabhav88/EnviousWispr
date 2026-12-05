@@ -4304,19 +4304,23 @@ struct MeetingCoordinatorTests {
     final class SleepGate: @unchecked Sendable {
       private let lock = NSLock()
       private var enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
-      private var continuation: CheckedContinuation<Void, Never>?
-      private var shouldResumeImmediately = false
+      private var continuations: [CheckedContinuation<Void, Never>] = []
+      private var unconsumedTriggers = 0
+      private var totalSleeps = 0
+
+      var sleepCount: Int { lock.withLock { totalSleeps } }
 
       func sleep() async {
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
           let (resumeImmediately, latch) = lock.withLock {
             () -> (Bool, MeetingPlaybackControllerTests.SignalLatch) in
+            totalSleeps += 1
             let currentLatch = enteredWaiter
-            if shouldResumeImmediately {
-              shouldResumeImmediately = false
+            if unconsumedTriggers > 0 {
+              unconsumedTriggers -= 1
               return (true, currentLatch)
             }
-            continuation = cont
+            continuations.append(cont)
             return (false, currentLatch)
           }
           latch.fire()
@@ -4330,20 +4334,31 @@ struct MeetingCoordinatorTests {
       }
 
       func triggerTimeout() {
-        let cont = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+        let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
           enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
-          if let existing = continuation {
-            continuation = nil
-            return existing
+          if continuations.isEmpty {
+            unconsumedTriggers += 1
+            return []
           }
-          shouldResumeImmediately = true
-          return nil
+          defer { continuations.removeAll() }
+          return continuations
         }
-        cont?.resume()
+        for cont in pending { cont.resume() }
+      }
+
+      func drainAll() {
+        let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+          enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
+          unconsumedTriggers = 0
+          defer { continuations.removeAll() }
+          return continuations
+        }
+        for cont in pending { cont.resume() }
       }
     }
 
     let sleepGate = SleepGate()
+    defer { sleepGate.drainAll() }
     let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
       await sleepGate.sleep()
     }
@@ -4375,6 +4390,7 @@ struct MeetingCoordinatorTests {
     try await secondJoined.wait("second concurrent delete joined")
     await Task.yield()
 
+    try #require(sleepGate.sleepCount == 1, "concurrent delete callers must share one preflight timer")
     sleepGate.triggerTimeout()
     #expect(await first.value == false)
     #expect(await second.value == false)
@@ -4382,23 +4398,33 @@ struct MeetingCoordinatorTests {
     #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
     #expect(try !harness.store.segmentFiles(meeting: meetingID).isEmpty)
 
-    // When a second caller joins preflight and silence succeeds, both callers share a post-silence
-    // persistence failure instead of returning true prematurely.
-    harness.writeGate.failNext(1)
+    // When a second caller joins during silence or mark persistence and the mark write fails,
+    // both callers receive false instead of the second returning true prematurely.
+    let gate = harness.writeGate
+    gate.arm()
+    gate.failNext(1)
+    defer { gate.release.signal() }
 
     let failingFirst = Task { await coordinator.delete(meetingID: meetingID) }
     try await sleepGate.waitUntilEntered()
+    wedgedOutput.pendingSilenced?()
+    wedgedOutput.pendingSilenced = nil
+    sleepGate.drainAll()
+    try #require(
+      await Task.detached { Self.waitBlocking(gate.entered) }.value == .success,
+      "the mark never started")
     let failingSecondJoined = MeetingPlaybackControllerTests.SignalLatch()
     let failingSecond = Task { @MainActor in
       failingSecondJoined.fire()
       return await coordinator.delete(meetingID: meetingID)
     }
-    try await failingSecondJoined.wait("second preflight caller joined")
+    try await failingSecondJoined.wait("second mark-write caller joined")
     await Task.yield()
-    wedgedOutput.pendingSilenced?()
-    wedgedOutput.pendingSilenced = nil
+
+    gate.release.signal()
     #expect(await failingFirst.value == false)
     #expect(await failingSecond.value == false)
+    #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
   }
 
   @Test("Delete All holds meeting playback across late mark and releases when it fails (#4891)")
