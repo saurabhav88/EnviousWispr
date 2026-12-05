@@ -575,4 +575,43 @@ struct HistoryPasteTests {
       #expect(desk.historyShown == expectedHistory)
     }
   }
+
+  @Test("Screen Sharing failed bounce checks Accessibility and restores instead of keeping text copied on revocation")
+  func screenSharingFailedBounceStillChecksAccessibility() async throws {
+    let (ssApp, _) = try Self.twoOtherApps()
+    let snapshot = ManualPasteFocusSnapshot(
+      element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
+      windowIdentifier: .unreadable)
+    let desk = Desk()
+    desk.frontmost = ssApp
+    var checks = 0
+    var gateReturned: ClipboardCleanup.AsyncManualDispatchGate?
+    let paste = HistoryPaste(
+      effects: .init(
+        hide: { desk.hides += 1 },
+        checkAccessibilityGranted: { _ in
+          checks += 1
+          return checks == 1 ? .value(true) : .unavailable
+        },
+        confirmation: .init(
+          frontmost: { desk.frontmost }, isTerminated: { _ in false },
+          activate: { _ in true }, sleep: { _ in }, now: { desk.clock }),
+        restoreClipboard: { true }, markTransient: { false },
+        manualPaste: { _, _, _ in .dispatched },
+        resolveManualDelivery: { _ in (.screenSharingPaste, snapshot) },
+        manualPasteScreenSharing: { _, _, _, checkAX, evaluateCaller in
+          let bounced = false
+          guard await checkAX() == .value(true) else {
+            gateReturned = .abortAndRestore
+            return (.copied, .remoteCopied)
+          }
+          if !bounced {
+            gateReturned = evaluateCaller() == .abortAndRestore ? .abortAndRestore : .keepCopied
+          }
+          return (.copied, .remoteCopied)
+        }))
+    await press(paste, desk, to: ssApp)?.value
+    #expect(gateReturned == .abortAndRestore)
+    #expect(desk.notices == [HistoryPaste.couldNotPaste])
+  }
 }

@@ -1727,7 +1727,7 @@ import os
     _ = await fx.starter.start()
 
     #expect(capturing, "capture began during the recovery arm")
-    #expect(reads == 1, "the meeting policy is read once, at the press")
+    #expect(reads == 2, "checked at entry and after permission wait, never after recovery arm")
     #expect(Self.showsRecoveryOffer(fx.overlay), "the press reached the post-arm re-check")
     #expect(Self.showsDictationOffDuringMeeting(fx.overlay) == false)
   }
@@ -1735,10 +1735,12 @@ import os
   @Test("PR 2A: blocked microphoneReader during start() does not wedge @MainActor")
   func startDoesNotBlockMainActorWhenMicrophoneReaderStalls() async {
     let readerSem = DispatchSemaphore(value: 0)
+    let readerEntered = AudioUnitLaneTests.Signal()
     let perms = PermissionsService(
       accessibilityReader: { true },
       microphoneReader: {
-        _ = readerSem.wait(timeout: .now() + .milliseconds(450))
+        readerEntered.fire()
+        _ = readerSem.wait(timeout: .now() + 2)
         return .authorized
       },
       calendarReader: { .notAsked },
@@ -1753,6 +1755,7 @@ import os
     let startTask = Task { @MainActor in
       _ = await fx.starter.start()
     }
+    #expect(await readerEntered.wait(), "microphoneReader entered before probing @MainActor")
     let mainActorProbeAt = await Task { @MainActor in
       ContinuousClock.now
     }.value
@@ -1760,6 +1763,76 @@ import os
     #expect(elapsed < .milliseconds(150), "@MainActor stalled for \(elapsed) on blocked micReader")
     readerSem.signal()
     _ = await startTask.value
+  }
+
+  @Test("PR 2A: meeting capture starting during permission wait blocks both PTT and toggle")
+  func meetingCaptureStartingDuringMicWaitBlocksPress() async {
+    for useToggle in [false, true] {
+      let sem = DispatchSemaphore(value: 0)
+      let entered = AudioUnitLaneTests.Signal()
+      let perms = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: {
+          entered.fire()
+          _ = sem.wait(timeout: DispatchTime.now() + 2)
+          return .authorized
+        },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+      defer { sem.signal() }
+      let fx = Self.makeFixture(permissionsOverride: perms)
+      fx.asr.activeBackendType = .parakeet
+      fx.asr.isModelLoaded = true
+      var offForMeeting = false
+      fx.starter.isDictationOffForMeeting = { offForMeeting }
+
+      let pressTask = Task { @MainActor in
+        if useToggle {
+          await fx.starter.toggle(source: .toggleHotkey)
+        } else {
+          _ = await fx.starter.start()
+        }
+      }
+      #expect(await entered.wait())
+      offForMeeting = true
+      sem.signal()
+      await pressTask.value
+
+      #expect(fx.kernelDriver.state == .idle)
+      #expect(Self.showsDictationOffDuringMeeting(fx.overlay))
+    }
+  }
+
+  @Test("PR 2A: prompt refusal still sets permissionDenied after preAdmitted lease release and engine switch")
+  func promptRefusalIndependentOfAttemptAndSwitch() async throws {
+    let prompt = MicPromptStub(status: .authorized)
+    let perms = PermissionsService(
+      microphoneReader: { prompt.status },
+      microphoneRequester: { await prompt.request() })
+    let fx = Self.makeFixture(permissionsOverride: perms)
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+
+    let parked = try #require(
+      await Self.parkPress(fx) {
+        let outcome = await fx.starter.start()
+        #expect(outcome == .noRecording)
+      })
+    // Now that the press holds `preAdmitted`, transition mic status to `.notDetermined` so the
+    // post-lease permission check triggers the OS prompt.
+    prompt.status = .notDetermined
+    #expect(fx.engineLease.release(parked.meeting))
+    await parked.task.value
+    #expect(fx.starter.microphoneAskTask != nil)
+
+    // Switch engine while the OS prompt is on screen, then refuse.
+    fx.asr.activeBackendType = .whisper
+    prompt.answer(allow: false)
+    await fx.starter.microphoneAskTask?.value
+
+    #expect(fx.whisperKernelDriver.state == .error(.permissionDenied))
+    #expect(fx.kernelDriver.state == .idle)
   }
 
   @Test("PR 2A: idle second toggle cancels pending toggle check; active toggle still stops")

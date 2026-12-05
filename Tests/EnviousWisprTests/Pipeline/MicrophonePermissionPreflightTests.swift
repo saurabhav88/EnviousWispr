@@ -73,15 +73,26 @@ struct MicrophonePermissionPreflightTests {
   @Test("post-await stop or cancel during preflight wins over permissionDenied")
   func stopOrCancelDuringPreflightWinsOverPermissionDenied() async {
     var continuation: CheckedContinuation<PermissionQueryOutcome<Bool>, Never>?
+    var signalReady: (() -> Void)?
+    let enteredTask = Task { @MainActor in
+      await withCheckedContinuation { ready in
+        signalReady = { ready.resume() }
+      }
+    }
     let (wrapper, capture) = makeSession(checkMicrophonePermissionDenied: { _ in
-      await withCheckedContinuation { continuation = $0 }
+      await withCheckedContinuation {
+        continuation = $0
+        signalReady?()
+        signalReady = nil
+      }
     })
 
     let startTask = Task { @MainActor in
       await wrapper.apply(.start)
       await wrapper.drainReadyWork()
     }
-    await Task.yield()
+    await enteredTask.value
+    #expect(continuation != nil)
     await wrapper.apply(.stop)
     continuation?.resume(returning: .value(true))
     await startTask.value

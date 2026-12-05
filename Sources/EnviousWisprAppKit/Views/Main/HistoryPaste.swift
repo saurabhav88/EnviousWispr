@@ -456,11 +456,12 @@ extension HistoryPaste {
             text: text, restore: false, markTransient: false, on: .general,
             beforeWrite: beforeWrite,
             beforeDispatch: { writtenChangeCount in
-              guard await PasteService.bounceFocusForScreenSharing(targetApp: target) else {
-                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
-              }
+              let bounced = await PasteService.bounceFocusForScreenSharing(targetApp: target)
               guard await checkAccessibility() == .value(true) else {
                 return .abortAndRestore
+              }
+              guard bounced else {
+                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
               }
               let state = PasteService.screenSharingSharedClipboardState(
                 pid: target.processIdentifier, bundleURL: target.bundleURL)

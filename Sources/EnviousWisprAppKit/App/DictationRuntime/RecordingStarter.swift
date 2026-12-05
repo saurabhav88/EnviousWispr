@@ -428,6 +428,11 @@ final class RecordingStarter {
       handleRecoveryPressRefused(backend: currentBackend)
       return true
     }
+    if isDictationOffForMeeting() {
+      releaseLeaseBeforePrompt()
+      handleDictationOffDuringMeeting()
+      return true
+    }
 
     switch needsAskingOutcome {
     case .cancelled:
@@ -446,12 +451,13 @@ final class RecordingStarter {
         let granted = await requestMicrophone()
         guard let self else { return }
         self.isAskingForMicrophone = false
+        // Microphone denial applies app-wide regardless of pre-admitted ticket consumption or
+        // mid-prompt engine switching; gate only on quit and no active recording session.
         guard !granted,
-          self.canPublishAttemptDiagnostic(
-            backend: currentBackend,
-            entryLifecycleGeneration: entryLifecycleGeneration,
-            startedAt: gateEntered,
-            preAdmitted: preAdmitted)
+          !Task.isCancelled,
+          !self.pendingRequests.isClosed,
+          !self.kernelDriver.state.isActive,
+          !self.whisperKernelDriver.state.isActive
         else { return }
         let selected: KernelDictationDriver =
           self.asrManager.activeBackendType == .whisper
