@@ -67,11 +67,14 @@ struct PasteCascadeLandingContractTests {
         if !chromiumOmniboxStillFocusedForAppleScript {
           fail()
         } else {
-          let appleScriptSucceeded = PasteService.pasteViaAppleScript(pid: app.processIdentifier)
-          if appleScriptSucceeded {
+          let appleScriptOutcome = PasteService.pasteViaAppleScript(pid: app.processIdentifier)
+          switch appleScriptOutcome {
+          case .succeeded:
             tier = .appleScript
             arrivalCapture?.commit()
             committedArrivalCapture = arrivalCapture
+          case .timedOut, .refused:
+            fail()
           }
         }
       }
@@ -82,10 +85,14 @@ struct PasteCascadeLandingContractTests {
         case .enabled:
           let arrivalCapture = prepareArrivalCapture(tier: .menuPaste, app: app, payloadText: payload.text, request: request)
           defer { arrivalCapture?.cancelUnlessCommitted() }
-          if PasteService.pressMenuItem(menuItem) {
+          let pressOutcome = PasteService.pressMenuItem(menuItem)
+          switch pressOutcome {
+          case .succeeded:
             tier = .menuPaste
             arrivalCapture?.commit()
             committedArrivalCapture = arrivalCapture
+          case .possiblyApplied, .refused:
+            fail()
           }
         }
       }
@@ -141,17 +148,17 @@ struct PasteCascadeLandingContractTests {
       "          let arrivalCapture = prepareArrivalCapture(tier: .menuPaste, app: app, payloadText: payload.text, request: request)\n"
     let moved = Self.good.replacingOccurrences(of: menuPrepare, with: "")
       .replacingOccurrences(
-        of: "            committedArrivalCapture = arrivalCapture\n          }\n        }\n      }\n      var result",
-        with: "            committedArrivalCapture = arrivalCapture\n          }\n" + menuPrepare
+        of: "            committedArrivalCapture = arrivalCapture\n          case .possiblyApplied, .refused:\n            fail()\n          }\n        }\n      }\n      var result",
+        with: "            committedArrivalCapture = arrivalCapture\n          case .possiblyApplied, .refused:\n            fail()\n          }\n" + menuPrepare
           + "        }\n      }\n      var result")
     #expect(try Self.problems(moved).contains { $0.contains("pressMenuItem: no prepare before") })
   }
 
   @Test("A missing deferred cancel, or one after the writer, is caught")
   func deferMisplacementIsCaught() throws {
-    let menuDefer = "          defer { arrivalCapture?.cancelUnlessCommitted() }\n          if PasteService.pressMenuItem"
+    let menuDefer = "          defer { arrivalCapture?.cancelUnlessCommitted() }\n          let pressOutcome = PasteService.pressMenuItem"
     #expect(
-      try Self.broken(menuDefer, "          if PasteService.pressMenuItem").contains {
+      try Self.broken(menuDefer, "          let pressOutcome = PasteService.pressMenuItem").contains {
         $0.contains("pressMenuItem: no deferred cancel")
       })
     #expect(
@@ -182,6 +189,16 @@ struct PasteCascadeLandingContractTests {
         "          case .cgEventCreationFailed: fail()",
         "          case .cgEventCreationFailed:\n            tier = .cgEvent\n            arrivalCapture?.commit()"
       ).contains { $0.contains("pasteToActiveApp: commit outside its success arm") })
+    #expect(
+      try Self.broken(
+        "          case .timedOut, .refused:\n            fail()",
+        "          case .timedOut:\n            tier = .appleScript\n            arrivalCapture?.commit()\n          case .refused:\n            fail()"
+      ).contains { $0.contains("pasteViaAppleScript: commit outside its success arm") })
+    #expect(
+      try Self.broken(
+        "          case .possiblyApplied, .refused:\n            fail()",
+        "          case .possiblyApplied:\n            tier = .menuPaste\n            arrivalCapture?.commit()\n          case .refused:\n            fail()"
+      ).contains { $0.contains("pressMenuItem: commit outside its success arm") })
   }
 
   @Test("A prepare given a different payload than the one written is caught")
@@ -393,15 +410,30 @@ struct PasteCascadeLandingContractTests {
   }
 
   /// The statement list that runs ONLY when the writer succeeded:
-  /// `switch <r> { case .dispatched: … }` for `let <r> = pasteToActiveApp(…)`,
-  /// `if <r> { … }` for `let <r> = pasteViaAppleScript(…)`, `if pressMenuItem(…) { … }`.
+  /// `switch <r> { case .dispatched: … }` for `pasteToActiveApp(…)`,
+  /// `switch <r> { case .succeeded: … }` for `pasteViaAppleScript(…)` / `pressMenuItem(…)`,
+  /// or `if <r> { … }` when returning a Bool.
   private static func successArm(of writer: FunctionCallExprSyntax, tier: String)
     -> CodeBlockItemListSyntax?
   {
+    let expectedSuccessLabel = tier == "cgEvent" ? "case .dispatched:" : "case .succeeded:"
     if let ifExpr = writer.parent?.parent?.parent?.as(IfExprSyntax.self),
       ifExpr.conditions.range.contains(writer.range)
     {
       return ifExpr.body.statements
+    }
+    if let switchExpr = writer.ancestor(SwitchExprSyntax.self),
+      switchExpr.subject.descendants(FunctionCallExprSyntax.self).contains(where: {
+        $0.id == writer.id
+      })
+    {
+      for case let switchCase in switchExpr.cases {
+        guard let caseSyntax = switchCase.as(SwitchCaseSyntax.self),
+          caseSyntax.label.trimmedDescription == expectedSuccessLabel
+        else { continue }
+        return caseSyntax.statements
+      }
+      return nil
     }
     guard
       let binding = writer.ancestor(PatternBindingSyntax.self),
@@ -418,7 +450,7 @@ struct PasteCascadeLandingContractTests {
       }) {
         for case let switchCase in switchExpr.cases {
           guard let caseSyntax = switchCase.as(SwitchCaseSyntax.self),
-            caseSyntax.label.trimmedDescription == "case .dispatched:"
+            caseSyntax.label.trimmedDescription == expectedSuccessLabel
           else { continue }
           return caseSyntax.statements
         }

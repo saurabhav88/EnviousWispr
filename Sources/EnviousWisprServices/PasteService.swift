@@ -1036,7 +1036,7 @@ public enum PasteService {
   /// Capture the system-wide focused UI element (the specific text field, not just the app) at
   /// record start, typed (#3423): a failed query is `.unreadable`, "nothing focused" is
   /// `.noElement`, and an element whose owner cannot be read is kept. Unbounded, as it has always
-  /// been. Sets a 1-second `AXTimeout` attribute on the element, as before.
+  /// been (#2652 keeps V0 capture handles unbound; V4 bounds in Tier 1).
   @MainActor
   package static func captureKeyboardFocus() -> KeyboardFocusRead {
     guard AXIsProcessTrusted() else {
@@ -1070,11 +1070,6 @@ public enum PasteService {
     case .noElement, .unreadable:
       return read
     }
-    AXUIElementSetAttributeValue(
-      element,
-      "AXTimeout" as CFString,
-      Float(1.0) as CFTypeRef
-    )
     logElementDiagnostics(element, ownerPID: owner)
     return read
   }
@@ -2613,14 +2608,20 @@ public enum PasteService {
   /// Read `AXSelectedTextRange` as a UTF-16 range. Nil when unreadable.
   /// Shared with `LivePastedRegionAXOperations` (#996 cursor-aware settling);
   /// the type checks below are the whole reason there is one reader.
-  internal static func selectedRange(of element: AXUIElement) -> CFRange? {
+  internal static func selectedRange(
+    of element: AXUIElement,
+    onError: ((AXError) -> Void)? = nil
+  ) -> CFRange? {
     var rangeRef: CFTypeRef?
     let err = AXUIElementCopyAttributeValue(
       element,
       kAXSelectedTextRangeAttribute as CFString,
       &rangeRef
     )
-    guard err == .success, let value = rangeRef else { return nil }
+    guard err == .success, let value = rangeRef else {
+      if err != .success { onError?(err) }
+      return nil
+    }
     // A successful read does NOT promise the value is an AXValue — this is a
     // foreign app's accessibility implementation. Check the CF type before
     // casting; the paste path must not be crashable by a misbehaving app.
@@ -3165,20 +3166,66 @@ public enum PasteService {
 
   // MARK: - Tier 2b: AppleScript Edit > Paste
 
-  /// Paste via AppleScript by clicking the Edit > Paste menu item via process ID.
-  /// Requires the target app to be frontmost. Returns true on success.
-  public static func pasteViaAppleScript(pid: pid_t) -> Bool {
-    let script = """
-      tell application "System Events"
-          tell (first process whose unix id is \(pid))
-              click menu item "Paste" of menu "Edit" of menu bar 1
-          end tell
-      end tell
-      """
+  /// Outcome of Tier 2b AppleScript Edit > Paste (#2705 Finding 4).
+  ///
+  /// `.timedOut` (`errAETimeout`, `-1712`) is kept distinct from `.refused`: AppleScript's
+  /// `with timeout` stops waiting on our reply, NOT System Events' in-flight action, so the paste
+  /// may still land late.
+  public enum AppleScriptPasteOutcome: Equatable, Sendable {
+    case succeeded
+    case timedOut
+    case refused
+  }
+
+  /// Whole-second `with timeout` ceiling for `pasteViaAppleScript`. AppleScript strictly requires
+  /// an integer; 1 second caps the reply wait below Apple's 120-second default.
+  package static let appleScriptTimeoutSeconds: Int = 1
+
+  private static let appleScriptCompileSentinel = -1
+
+  @MainActor
+  package static func defaultAppleScriptRunner(_ source: String) -> NSDictionary? {
     var error: NSDictionary?
-    let appleScript = NSAppleScript(source: script)
-    appleScript?.executeAndReturnError(&error)
-    return error == nil
+    guard let appleScript = NSAppleScript(source: source) else {
+      return [NSAppleScript.errorNumber: NSNumber(value: appleScriptCompileSentinel)]
+    }
+    _ = appleScript.executeAndReturnError(&error)
+    return error
+  }
+
+  /// Paste via AppleScript by clicking the Edit > Paste menu item via process ID.
+  /// Must run on the main thread (single-threaded `NSAppleScript` serialization matching
+  /// `LiveMediaPlaybackEffects`) and wraps the block in `with timeout of ... seconds`.
+  @MainActor
+  public static func pasteViaAppleScript(pid: pid_t) -> AppleScriptPasteOutcome {
+    pasteViaAppleScript(
+      pid: pid, timeoutSeconds: appleScriptTimeoutSeconds, runner: defaultAppleScriptRunner)
+  }
+
+  /// Seam-testable core of `pasteViaAppleScript(pid:)`.
+  @MainActor
+  package static func pasteViaAppleScript(
+    pid: pid_t,
+    timeoutSeconds: Int = appleScriptTimeoutSeconds,
+    runner: (String) -> NSDictionary?
+  ) -> AppleScriptPasteOutcome {
+    guard pid > 0, timeoutSeconds > 0 else { return .refused }
+    let script = """
+      with timeout of \(timeoutSeconds) seconds
+          tell application "System Events"
+              tell (first process whose unix id is \(pid))
+                  click menu item "Paste" of menu "Edit" of menu bar 1
+              end tell
+          end tell
+      end timeout
+      """
+    guard let error = runner(script) else { return .succeeded }
+    if let code = (error[NSAppleScript.errorNumber] as? NSNumber)?.intValue,
+      code == Int(errAETimeout)
+    {
+      return .timedOut
+    }
+    return .refused
   }
 
   /// Post Cmd+V to the frontmost app and report whether it was posted (#3106).
@@ -3232,17 +3279,78 @@ public enum PasteService {
   /// Per-element cap on accessibility messaging while probing a foreign app's
   /// menu bar. One second, unchanged from what the retired `"AXTimeout"` write
   /// intended; the difference is that this one takes effect.
-  private static let menuProbeAXTimeout: Float = 1.0
+  /// Cumulative wall-clock budget shared by `findPasteMenuItem` and `isMenuItemEnabled` (#5015
+  /// `ENVIOUSWISPR-B9`, #2705 Child G). Matches `PasteLandingPrepareBudget.defaultMs` (500 ms).
+  package static let menuProbeTotalBudgetSeconds: Double = axMessagingTimeoutSeconds
+
+  /// Maximum menu nodes inspected in one `findPasteMenuItem` walk (permits node 256, stops at 257).
+  package static let menuProbeMaxVisitedNodes: Int = 256
+
+  /// Explicit messaging timeout for `pressMenuItem` (runs after arrival capture & dispatch gate).
+  public static let menuPressMessagingTimeoutSeconds: Double = axMessagingTimeoutSeconds
+
+  /// Test seam for menu-bar probing (`findPasteMenuItem` and `isMenuItemEnabled`), matching
+  /// `KeyboardFocusOperations`. Production uses `.live`.
+  @MainActor
+  package struct MenuProbeOperations {
+    package var isTrusted: () -> Bool
+    package var applicationElement: (pid_t) -> AXUIElement
+    package var setMessagingTimeout: @MainActor @Sendable (AXUIElement, Double) -> Bool
+    package var copyAttribute: (AXUIElement, CFString) -> (AXError, CFTypeRef?)
+    package var nowMs: @MainActor @Sendable () -> Int
+
+    package init(
+      isTrusted: @escaping () -> Bool,
+      applicationElement: @escaping (pid_t) -> AXUIElement,
+      setMessagingTimeout: @escaping @MainActor @Sendable (AXUIElement, Double) -> Bool,
+      copyAttribute: @escaping (AXUIElement, CFString) -> (AXError, CFTypeRef?),
+      nowMs: @escaping @MainActor @Sendable () -> Int
+    ) {
+      self.isTrusted = isTrusted
+      self.applicationElement = applicationElement
+      self.setMessagingTimeout = setMessagingTimeout
+      self.copyAttribute = copyAttribute
+      self.nowMs = nowMs
+    }
+
+    private static let clockEpoch = ContinuousClock.now
+
+    package static var live: MenuProbeOperations {
+      MenuProbeOperations(
+        isTrusted: { AXIsProcessTrusted() },
+        applicationElement: { AXUIElementCreateApplication($0) },
+        setMessagingTimeout: { AXUIElementSetMessagingTimeout($0, Float($1)) == .success },
+        copyAttribute: { element, attribute in
+          var ref: CFTypeRef?
+          let error = AXUIElementCopyAttributeValue(element, attribute, &ref)
+          return (error, ref)
+        },
+        nowMs: {
+          let elapsed = ContinuousClock.now - clockEpoch
+          return Int(elapsed.components.seconds) * 1000
+            + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
+        })
+    }
+  }
+
+  /// Outcome of `pressMenuItem` (`AXUIElementPerformAction(..., kAXPressAction)`).
+  ///
+  /// Apple's documentation notes `AXError.cannotComplete` may be returned even when the action
+  /// actually took effect, so `.possiblyApplied` is kept distinct from `.refused`.
+  public enum MenuPressOutcome: Equatable, Sendable {
+    case succeeded
+    case possiblyApplied
+    case refused
+  }
 
   public enum MenuItemProbeResult {
     case found(AXUIElement)
     case confirmedAbsent
-    /// The bounded traversal reached its depth limit with children it never
-    /// opened. Distinct from `.unreadable` (an AX read FAILED) and from
-    /// `.confirmedAbsent` (we looked everywhere and there is no ⌘V item),
-    /// because this one is our own limit rather than the app's answer — and
-    /// because keeping it separate is what makes the alert-suppression
-    /// projection in #1332 measurable instead of assumed.
+    /// The bounded traversal reached its depth, time budget, or node limit with children
+    /// unopened. Distinct from `.unreadable` (an AX read or timeout install FAILED) and from
+    /// `.confirmedAbsent` (we looked everywhere and there is no ⌘V item), because this one is
+    /// our own limit rather than the app's answer — and because keeping it separate is what makes
+    /// the alert-suppression projection in #1332 measurable instead of assumed.
     case depthLimited
     case unreadable
   }
@@ -3254,71 +3362,85 @@ public enum PasteService {
     case unreadable
   }
 
-  /// Walk the app's menu bar to find the Edit > Paste item, identified by its
-  /// ⌘V shortcut rather than its (localized) title. Bounded traversal depth
-  /// (menu bar → top menus → items). Live-only (like `captureKeyboardFocus` /
-  /// `forceActivateApp`); the pure matching logic is covered by
-  /// `isPasteShortcut` unit tests.
+  /// Walk the app's menu bar to find the Edit > Paste item, identified by its ⌘V shortcut rather
+  /// than its (localized) title, bounded by one cumulative `PasteLandingPrepareBudget` (500 ms) and
+  /// `menuProbeMaxVisitedNodes` (256).
   @MainActor
   public static func findPasteMenuItem(pid: pid_t) -> MenuItemProbeResult {
-    let app = AXUIElementCreateApplication(pid)
-    // Cap AX round-trips so a misbehaving app can't hang the paste path.
-    //
-    // `AXUIElementSetMessagingTimeout` is the API for this. The retired line
-    // wrote a non-existent "AXTimeout" ATTRIBUTE and discarded the result, so
-    // the cap this comment promises has never actually been in force — found by
-    // the chunk-1a build review, #1332. The timeout binds ONE element, so every
-    // handle we message has to be bounded, not just this one.
-    _ = AXUIElementSetMessagingTimeout(app, menuProbeAXTimeout)
-    var menuBarRef: CFTypeRef?
-    guard
-      AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &menuBarRef) == .success,
-      let menuBar = menuBarRef
-    else { return .unreadable }
-    return firstPasteItem(in: menuBar as! AXUIElement, depth: 0)
+    findPasteMenuItem(pid: pid, budget: nil, maxNodes: menuProbeMaxVisitedNodes, operations: .live)
   }
 
-  /// Depth-bounded search for the first ⌘V menu item under `element`.
-  /// Propagates `.unreadable` from any AX read that fails for a reason OTHER
-  /// than "this attribute genuinely doesn't apply here"
-  /// (`.attributeUnsupported`/`.noValue`, the normal shape for a leaf item
-  /// with no children or no shortcut) — a deeper traversal failure is the same
-  /// bug this type exists to fix, one level down (#1435 grounded review r1).
-  ///
-  /// Returns `.depthLimited` when the bound is reached with children still
-  /// unopened. THREE kinds of not-found, deliberately not collapsed: the app
-  /// answered and there is none (`.confirmedAbsent`), a read failed
-  /// (`.unreadable`), or we stopped first (`.depthLimited`). Only the first is
-  /// evidence, and #1332's alert suppression is allowed to rely on it alone.
   @MainActor
-  private static func firstPasteItem(in element: AXUIElement, depth: Int) -> MenuItemProbeResult {
-    // Descendant handles do NOT inherit an ancestor's messaging timeout.
-    _ = AXUIElementSetMessagingTimeout(element, menuProbeAXTimeout)
+  package static func makeMenuProbeBudget(
+    totalSeconds: Double = menuProbeTotalBudgetSeconds,
+    operations: MenuProbeOperations = .live
+  ) -> PasteLandingPrepareBudget {
+    PasteLandingPrepareBudget(
+      totalMs: Int(totalSeconds * 1000),
+      nowMs: operations.nowMs,
+      setTimeout: operations.setMessagingTimeout)
+  }
 
-    var childrenRef: CFTypeRef?
-    let childrenRead = AXUIElementCopyAttributeValue(
-      element, kAXChildrenAttribute as CFString, &childrenRef)
+  @MainActor
+  package static func findPasteMenuItem(
+    pid: pid_t,
+    budget: PasteLandingPrepareBudget?,
+    maxNodes: Int = menuProbeMaxVisitedNodes,
+    operations: MenuProbeOperations = .live
+  ) -> MenuItemProbeResult {
+    guard operations.isTrusted(), pid > 0, maxNodes > 0 else { return .unreadable }
+    let activeBudget = budget ?? makeMenuProbeBudget(operations: operations)
+    let app = operations.applicationElement(pid)
+    guard activeBudget.admit(app) else {
+      return activeBudget.refusal == .timeoutNotInstalled ? .unreadable : .depthLimited
+    }
+    let (menuBarError, menuBarRef) = operations.copyAttribute(app, kAXMenuBarAttribute as CFString)
+    guard
+      menuBarError == .success,
+      let menuBarValue = menuBarRef,
+      CFGetTypeID(menuBarValue) == AXUIElementGetTypeID()
+    else { return .unreadable }
+    // swift-format-ignore: NeverForceUnwrap — guarded by the CFGetTypeID check above.
+    let menuBar = menuBarValue as! AXUIElement
+    var visitedNodes = 0
+    return firstPasteItem(
+      in: menuBar, depth: 0, budget: activeBudget, visitedNodes: &visitedNodes, maxNodes: maxNodes,
+      operations: operations)
+  }
+
+  /// Depth-, time-, and node-bounded search for the first ⌘V menu item under `element`.
+  @MainActor
+  private static func firstPasteItem(
+    in element: AXUIElement,
+    depth: Int,
+    budget: PasteLandingPrepareBudget,
+    visitedNodes: inout Int,
+    maxNodes: Int,
+    operations: MenuProbeOperations
+  ) -> MenuItemProbeResult {
+    guard budget.admit(element) else {
+      return budget.refusal == .timeoutNotInstalled ? .unreadable : .depthLimited
+    }
+
+    let (childrenRead, childrenRef) = operations.copyAttribute(
+      element, kAXChildrenAttribute as CFString)
     if childrenRead == .attributeUnsupported || childrenRead == .noValue {
-      // At depth 0, `element` IS the menu bar itself -- a working app's menu
-      // bar always exposes its top-level menus, so a read failure here means
-      // we couldn't traverse it at all, not that we confirmed no target
-      // (cloud Codex review, PR #1559). Deeper levels stay .confirmedAbsent:
-      // a terminal menu item genuinely having no submenu is the normal case.
+      // At depth 0, `element` IS the menu bar itself -- a working app's menu bar always exposes
+      // its top-level menus, so a read failure here means we couldn't traverse it at all (#1559).
+      // Deeper levels stay `.confirmedAbsent`: a terminal menu item genuinely has no submenu.
       return depth == 0 ? .unreadable : .confirmedAbsent
     }
-    guard childrenRead == .success, let children = childrenRef as? [AXUIElement] else {
+    guard
+      childrenRead == .success,
+      let rawArray = childrenRef as? [AnyObject],
+      rawArray.allSatisfy({ CFGetTypeID($0) == AXUIElementGetTypeID() })
+    else {
       return .unreadable
     }
+    // swift-format-ignore: NeverForceUnwrap — guarded by CFGetTypeID element check above.
+    let children = rawArray.map { $0 as! AXUIElement }
 
-    // menu bar(0) → menu-bar-item(1) → menu(2) → menu-item(3); allow a little
-    // slack for apps that nest an extra group, but stay bounded.
-    //
-    // The bound is read AFTER the children, because the two answers it has to
-    // separate are "nothing left to look at" and "more to look at, and I
-    // stopped". Returning `.confirmedAbsent` for both is a fail-OPEN in the one
-    // function whose job is to tell confirmed from unknown: an app nesting its
-    // Paste command deeper than this would be reported as having none
-    // (#1332, Codex grounded review r2).
+    // Allow node 256, refuse entry to node 257 and mark `.depthLimited`.
     guard depth <= 4 else {
       return children.isEmpty ? .confirmedAbsent : .depthLimited
     }
@@ -3326,10 +3448,23 @@ public enum PasteService {
     var encounteredUnreadableBranch = false
     var encounteredDepthLimit = false
     for child in children {
-      _ = AXUIElementSetMessagingTimeout(child, menuProbeAXTimeout)
-      var cmdCharRef: CFTypeRef?
-      let commandRead = AXUIElementCopyAttributeValue(
-        child, "AXMenuItemCmdChar" as CFString, &cmdCharRef)
+      guard visitedNodes < maxNodes else {
+        encounteredDepthLimit = true
+        break
+      }
+      visitedNodes += 1
+
+      guard budget.admit(child) else {
+        if budget.refusal == .timeoutNotInstalled {
+          encounteredUnreadableBranch = true
+          break
+        }
+        encounteredDepthLimit = true
+        break
+      }
+
+      let (commandRead, cmdCharRef) = operations.copyAttribute(
+        child, "AXMenuItemCmdChar" as CFString)
       switch commandRead {
       case .success:
         guard let command = cmdCharRef as? String else {
@@ -3337,9 +3472,16 @@ public enum PasteService {
           break
         }
         if command.lowercased() == "v" {
-          var modifiersRef: CFTypeRef?
-          let modifiersRead = AXUIElementCopyAttributeValue(
-            child, "AXMenuItemCmdModifiers" as CFString, &modifiersRef)
+          guard budget.admit(child) else {
+            if budget.refusal == .timeoutNotInstalled {
+              encounteredUnreadableBranch = true
+            } else {
+              encounteredDepthLimit = true
+            }
+            break
+          }
+          let (modifiersRead, modifiersRef) = operations.copyAttribute(
+            child, "AXMenuItemCmdModifiers" as CFString)
           guard modifiersRead == .success, let modifiers = modifiersRef as? Int else {
             encounteredUnreadableBranch = true
             break
@@ -3354,40 +3496,81 @@ public enum PasteService {
         encounteredUnreadableBranch = true
       }
 
-      switch firstPasteItem(in: child, depth: depth + 1) {
+      switch firstPasteItem(
+        in: child, depth: depth + 1, budget: budget, visitedNodes: &visitedNodes,
+        maxNodes: maxNodes, operations: operations)
+      {
       case .found(let item): return .found(item)
       case .confirmedAbsent: break
       case .depthLimited: encounteredDepthLimit = true
       case .unreadable: encounteredUnreadableBranch = true
       }
+      if budget.isExhaustedOrRefused {
+        if budget.refusal == .timeoutNotInstalled {
+          encounteredUnreadableBranch = true
+        } else {
+          encounteredDepthLimit = true
+        }
+        break
+      }
     }
-    // A failed READ outranks a self-imposed limit: if any branch was unreadable
-    // the whole answer is unknown for the stronger reason, and collapsing the
-    // two would lose that.
+    // A failed READ outranks a self-imposed limit: if any branch was unreadable the whole answer
+    // is unknown for the stronger reason, and collapsing the two would lose that.
     if encounteredUnreadableBranch { return .unreadable }
     return encounteredDepthLimit ? .depthLimited : .confirmedAbsent
   }
 
-  /// Whether an AX menu item is currently enabled. Apps disable Edit > Paste
-  /// when there is no paste target focused or the clipboard is empty — this is
-  /// the Scenario-A-vs-B discriminator, so it MUST be read AFTER our text is on
-  /// the clipboard. Distinguishes a genuinely-disabled item from an AX read
-  /// that failed or returned a non-Bool value (#1435).
+  /// Whether an AX menu item is currently enabled, sharing a cumulative budget when provided or
+  /// installing its own bounded `axMessagingTimeoutSeconds` cap when called standalone.
   @MainActor
   public static func isMenuItemEnabled(_ item: AXUIElement) -> MenuItemEnabledResult {
-    var ref: CFTypeRef?
-    guard
-      AXUIElementCopyAttributeValue(item, kAXEnabledAttribute as CFString, &ref) == .success,
-      let enabled = ref as? Bool
-    else { return .unreadable }
+    isMenuItemEnabled(item, budget: nil, operations: .live)
+  }
+
+  @MainActor
+  package static func isMenuItemEnabled(
+    _ item: AXUIElement,
+    budget: PasteLandingPrepareBudget?,
+    operations: MenuProbeOperations = .live
+  ) -> MenuItemEnabledResult {
+    guard operations.isTrusted() else { return .unreadable }
+    let activeBudget = budget ?? makeMenuProbeBudget(operations: operations)
+    guard activeBudget.admit(item) else { return .unreadable }
+    let (error, ref) = operations.copyAttribute(item, kAXEnabledAttribute as CFString)
+    guard error == .success, let enabled = ref as? Bool else { return .unreadable }
     return enabled ? .enabled : .disabled
   }
 
-  /// Trigger a menu item's default action (AXPress) — equivalent to the user
-  /// clicking it. Returns true on success.
+  /// Trigger a menu item's default action (AXPress) under an explicit bounded timeout.
   @MainActor
-  public static func pressMenuItem(_ item: AXUIElement) -> Bool {
-    AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+  public static func pressMenuItem(
+    _ item: AXUIElement,
+    messagingTimeout: Double = menuPressMessagingTimeoutSeconds
+  ) -> MenuPressOutcome {
+    pressMenuItem(
+      item,
+      messagingTimeout: messagingTimeout,
+      isTrusted: { AXIsProcessTrusted() },
+      setMessagingTimeout: { AXUIElementSetMessagingTimeout($0, Float($1)) == .success },
+      performAction: { AXUIElementPerformAction($0, kAXPressAction as CFString) })
+  }
+
+  @MainActor
+  package static func pressMenuItem(
+    _ item: AXUIElement,
+    messagingTimeout: Double = menuPressMessagingTimeoutSeconds,
+    isTrusted: () -> Bool,
+    setMessagingTimeout: (AXUIElement, Double) -> Bool,
+    performAction: (AXUIElement) -> AXError
+  ) -> MenuPressOutcome {
+    guard isTrusted(), messagingTimeout > 0, setMessagingTimeout(item, messagingTimeout) else {
+      return .refused
+    }
+    switch performAction(item) {
+    case .success: return .succeeded
+    case .cannotComplete: return .possiblyApplied
+    default: return .refused
+    }
   }
 
   // MARK: - App Activation via Accessibility

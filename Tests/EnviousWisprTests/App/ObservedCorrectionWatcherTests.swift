@@ -108,6 +108,12 @@ private final class CaptureAX: PastedRegionAXOperations {
   func focusedElement(pid: pid_t) -> PastedRegionFocus {
     .element(AXUIElementCreateApplication(pid + 10_000))
   }
+  func focusedElement(
+    pid: pid_t, application: AXUIElement, budget: PasteLandingPrepareBudget
+  ) -> PastedRegionFocus {
+    guard budget.admit(application) else { return .queryFailed(.cannotComplete) }
+    return focusedElement(pid: pid)
+  }
   func setMessagingTimeout(_ element: AXUIElement, seconds: Double) -> Bool { true }
   func keyboardFocusRead(budget: PasteLandingPrepareBudget?) -> KeyboardFocusRead {
     .unreadable

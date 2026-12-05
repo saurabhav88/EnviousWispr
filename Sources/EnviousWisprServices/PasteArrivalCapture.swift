@@ -31,29 +31,57 @@ package final class PasteLandingPrepareBudget {
 
   private let totalMs: Int
   private let startMs: Int
-  private let scheduler: any PastedRegionScheduling
-  private let ax: any PastedRegionAXOperations
+  private let nowMs: @MainActor () -> Int
+  private let setTimeout: @MainActor (AXUIElement, Double) -> Bool
   package private(set) var refusal: Refusal?
+  /// Recorded at AX adapters when a bounded read returns `.cannotComplete` while the overall
+  /// budget still had remaining time (for example, a 250 ms focus read inside a 500 ms budget).
+  package private(set) var timedOutCall = false
 
   package init(
     totalMs: Int = PasteLandingPrepareBudget.defaultMs,
-    scheduler: any PastedRegionScheduling, ax: any PastedRegionAXOperations
+    nowMs: @escaping @MainActor () -> Int,
+    setTimeout: @escaping @MainActor (AXUIElement, Double) -> Bool
   ) {
     self.totalMs = totalMs
-    self.scheduler = scheduler
-    self.ax = ax
-    self.startMs = scheduler.nowMs
+    self.nowMs = nowMs
+    self.setTimeout = setTimeout
+    self.startMs = nowMs()
+  }
+
+  package convenience init(
+    totalMs: Int = PasteLandingPrepareBudget.defaultMs,
+    scheduler: any PastedRegionScheduling, ax: any PastedRegionAXOperations
+  ) {
+    self.init(
+      totalMs: totalMs,
+      nowMs: { scheduler.nowMs },
+      setTimeout: { element, seconds in ax.setMessagingTimeout(element, seconds: seconds) })
   }
 
   /// Milliseconds spent since the budget was created: the log's `before_ms`.
-  package var elapsedMs: Int { scheduler.nowMs - startMs }
+  package var elapsedMs: Int { nowMs() - startMs }
+
+  /// Milliseconds still available in this budget (floored at 0).
+  package var remainingMs: Int { max(0, totalMs - elapsedMs) }
+
+  /// Record a raw `.cannotComplete` error from an AX adapter before any lossy conversion.
+  package func noteAXError(_ error: AXError) {
+    if error == .cannotComplete { timedOutCall = true }
+  }
+
+  /// Whether the budget has been refused, ran out on its last admitted call, or hit a
+  /// `.cannotComplete` timeout at the AX adapter.
+  package var isExhaustedOrRefused: Bool {
+    refusal != nil || timedOutCall || elapsedMs >= totalMs
+  }
 
   /// The preparation's final accounting, sampled ONCE after the last call. Exhausted also when
   /// the last admitted call used up the remaining time: no later admission would ever refuse it,
   /// so `refusal` alone would call a 500 ms preparation complete (final review, #3106).
   package func completedPreparation() -> (elapsedMs: Int, exhausted: Bool) {
     let elapsed = elapsedMs
-    return (elapsed, refusal == .exhausted || elapsed >= totalMs)
+    return (elapsed, refusal == .exhausted || timedOutCall || elapsed >= totalMs)
   }
 
   /// Whether the next Accessibility call on `handle` may run. Installs the remaining time on that
@@ -71,7 +99,7 @@ package final class PasteLandingPrepareBudget {
       refusal = .exhausted
       return false
     }
-    guard ax.setMessagingTimeout(handle, seconds: min(cap, Double(remainingMs) / 1000)) else {
+    guard setTimeout(handle, min(cap, Double(remainingMs) / 1000)) else {
       refusal = .timeoutNotInstalled
       return false
     }
@@ -517,9 +545,11 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     guard observedTiers.contains(context.tier) else { return nil }
     let budget = PasteLandingPrepareBudget(scheduler: scheduler, ax: ax)
     let application = ax.applicationElement(pid: context.pid)
-    let switchTokenBefore = ax.destinationSwitchToken(pid: context.pid, budget: budget)
+    let rawSwitchTokenBefore = ax.destinationSwitchToken(pid: context.pid, budget: budget)
+    let switchTokenBefore: DestinationSwitchToken? =
+      budget.isExhaustedOrRefused ? nil : rawSwitchTokenBefore
     let manualAX: Bool? =
-      budget.admit(application) ? ax.supportsManualAccessibility(application) : nil
+      budget.admit(application) ? ax.supportsManualAccessibility(application, budget: budget) : nil
 
     var element: AXUIElement?
     let baseline: Baseline
@@ -543,7 +573,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     session.arm(element: element, budget: budget)
     let finished = budget.completedPreparation()
     session.beforeMs = finished.elapsedMs
-    session.prepareBudgetExhausted = finished.exhausted
+    session.prepareBudgetExhausted = finished.exhausted || budget.isExhaustedOrRefused
     if let patience, let bundleID = context.bundleID,
       PasteLandingPolicy.markerWitnessApps.contains(bundleID)
     {
@@ -709,18 +739,21 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// a key paste whose preparation could not ask, asks the support question here. Success is
   /// recorded only when the write succeeds: a host too busy to answer is asked again at a later
   /// read, up to `maxManualAccessibilityAttempts` bounded attempts per session.
-  private func enableManualAccessibilityIfNeeded() {
+  private func enableManualAccessibilityIfNeeded(budget: PasteLandingPrepareBudget) {
     guard !manualAccessibilityEnabled, manualAX != false,
       manualAccessibilityAttempts < Self.maxManualAccessibilityAttempts,
       ax.isTrusted(), ax.isProcessRunning(context.pid),
       ax.destinationActivity(
-        pid: context.pid, capturedElement: nil, mode: .full, budget: nil) != .notActive,
-      ax.setMessagingTimeout(application, seconds: PasteService.axMessagingTimeoutSeconds)
+        pid: context.pid, capturedElement: nil, mode: .full, budget: budget) != .notActive,
+      !budget.isExhaustedOrRefused
     else { return }
     manualAccessibilityAttempts += 1
-    if manualAX == nil { manualAX = ax.supportsManualAccessibility(application) }
-    guard manualAX == true else { return }
-    manualAccessibilityEnabled = ax.enableManualAccessibility(application)
+    if manualAX == nil {
+      guard budget.admit(application) else { return }
+      manualAX = ax.supportsManualAccessibility(application, budget: budget)
+    }
+    guard manualAX == true, !budget.isExhaustedOrRefused, budget.admit(application) else { return }
+    manualAccessibilityEnabled = ax.enableManualAccessibility(application, budget: budget)
   }
 
   private func notified(
@@ -791,7 +824,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// with no new occurrence falls back to ordinary selection, whose reader then decides, exactly
   /// as before #4426. Failed, unstable and over-limit preferred reads keep their own disposition.
   /// #996's edit capture does not use this: it keeps ordinary selection.
-  private func arrivalAttempt() -> PastedRegionArrivalAttempt {
+  private func arrivalAttempt(budget: PasteLandingPrepareBudget) -> PastedRegionArrivalAttempt {
     let preference: PastedRegionReaderPreference?
     if case .field(let element, let baselineReader, _, _, _) = baseline, baselineReader != .value {
       preference = .init(element: element, reader: baselineReader)
@@ -800,20 +833,22 @@ package final class PasteArrivalCapture: PasteEditCapturing {
       preference = nil
     }
     let attempt = reader.attemptArrival(
-      pid: context.pid, pastedText: context.payload, preferredReader: preference)
-    guard let preference, case .readable(let field) = attempt,
+      pid: context.pid, pastedText: context.payload, preferredReader: preference, budget: budget)
+    guard !budget.isExhaustedOrRefused,
+      let preference, case .readable(let field) = attempt,
       CFEqual(field.element, preference.element), field.reader == preference.reader,
       newOccurrence(in: attempt) == nil
     else { return attempt }
-    return reader.attemptArrival(pid: context.pid, pastedText: context.payload)
+    return reader.attemptArrival(pid: context.pid, pastedText: context.payload, budget: budget)
   }
 
   /// One read. A new occurrence ends the watch at once (before the decision: `found`; during the
   /// shadow: a late hit). Anything else waits for the next wakeup.
   @discardableResult
   private func read() -> PastedRegionArrivalAttempt? {
-    enableManualAccessibilityIfNeeded()
-    let attempt = arrivalAttempt()
+    let budget = PasteLandingPrepareBudget(scheduler: scheduler, ax: ax)
+    enableManualAccessibilityIfNeeded(budget: budget)
+    let attempt = arrivalAttempt(budget: budget)
     markerWitness?.checkContinuity(attempt)
     guard let found = newOccurrence(in: attempt) else {
       if phase == .shadowing {
@@ -886,8 +921,9 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// The deadline passed without a new occurrence: one bounded final read, then the negative rules.
   private func decideAtDeadline() {
     guard phase == .watching else { return }
-    enableManualAccessibilityIfNeeded()
-    let attempt = arrivalAttempt()
+    let budget = PasteLandingPrepareBudget(scheduler: scheduler, ax: ax)
+    enableManualAccessibilityIfNeeded(budget: budget)
+    let attempt = arrivalAttempt(budget: budget)
     markerWitness?.checkContinuity(attempt)
     if let found = newOccurrence(in: attempt) {
       recordSighting()
@@ -895,7 +931,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
       complete()
       return
     }
-    let decision = negative(from: attempt)
+    let decision = negative(from: attempt, budget: budget)
     shadowObservable = stillObservable(attempt)
     if !shadowObservable { resolveRetention(nil) }
     publish(decision)
@@ -909,15 +945,20 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// What a final read with no new occurrence is worth. Only a comparison nothing invalidates may
   /// become `absent` or `noTarget`; every doubt is `inconclusive`, every unreadable answer
   /// `cannotRead`.
-  private func negative(from attempt: PastedRegionArrivalAttempt) -> PasteArrivalLanding {
+  private func negative(
+    from attempt: PastedRegionArrivalAttempt, budget: PasteLandingPrepareBudget
+  ) -> PasteArrivalLanding {
     // Whole-app causes first: every check below only asks whether a comparison can be trusted, and
     // must not hide that the app quit, lost the front, or took back our permission.
     if !ax.isProcessRunning(context.pid) { return .inconclusive(.appTerminated) }
-    if ax.destinationSwitchToken(pid: context.pid, budget: nil) != switchTokenBefore {
+    if case .permissionLost = attempt { return .cannotRead(.permissionLost) }
+    if prepareBudgetExhausted || budget.isExhaustedOrRefused { return .inconclusive(.budgetSpent) }
+    guard let switchTokenBefore else { return .inconclusive(.budgetSpent) }
+    let currentSwitchToken = ax.destinationSwitchToken(pid: context.pid, budget: budget)
+    if budget.isExhaustedOrRefused { return .inconclusive(.budgetSpent) }
+    if currentSwitchToken != switchTokenBefore {
       return .inconclusive(.appSwitched)
     }
-    if case .permissionLost = attempt { return .cannotRead(.permissionLost) }
-    if prepareBudgetExhausted { return .inconclusive(.budgetSpent) }
     switch baseline {
     case .unreadable:
       return .cannotRead(.baselineUnreadable)
@@ -1226,8 +1267,9 @@ extension PasteArrivalCapture {
   private func stepEditRequest(_ request: EditRequest) {
     guard request.result == nil else { return }
     // Before every attempt, like the landing reads: a failed opt-in is asked again (bounded).
-    enableManualAccessibilityIfNeeded()
-    let (outcome, retryable) = editAttempt(pastedAtMs: request.pastedAtMs)
+    let budget = PasteLandingPrepareBudget(scheduler: scheduler, ax: ax)
+    enableManualAccessibilityIfNeeded(budget: budget)
+    let (outcome, retryable) = editAttempt(pastedAtMs: request.pastedAtMs, budget: budget)
     onEditAttempt?()
     let elapsed = scheduler.nowMs - request.startedAtMs
     guard retryable, elapsed < PastedRegionTiming.arrivalShadowMs else {
@@ -1257,8 +1299,10 @@ extension PasteArrivalCapture {
   }
 
   /// One read projected onto the watcher's capture answers, and whether it may be retried.
-  private func editAttempt(pastedAtMs: Int) -> (PastedRegionCaptureOutcome, retryable: Bool) {
-    switch reader.attemptArrival(pid: context.pid, pastedText: context.payload) {
+  private func editAttempt(
+    pastedAtMs: Int, budget: PasteLandingPrepareBudget
+  ) -> (PastedRegionCaptureOutcome, retryable: Bool) {
+    switch reader.attemptArrival(pid: context.pid, pastedText: context.payload, budget: budget) {
     case .readable(let field):
       guard case .complete(let hits) = field.occurrences else {
         return (.ended(.captureUnsupported), false)

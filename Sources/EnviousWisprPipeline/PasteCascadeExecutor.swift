@@ -1001,6 +1001,7 @@ internal final class PasteCascadeExecutor {
     var expectedPrePostAbort = false
     var didScheduleRestore = false
     var lastSubmittedAlreadyUnmarkedLegacy = false
+    var unresolvedSubmission: UnresolvedClipboardSubmission? = nil
     let targetBundleID = request.targetApp?.bundleIdentifier
     let isRemoteDesktopTarget = SelectionAcquisition.isKeystrokeForwarding(targetBundleID)
     if !axTrusted {
@@ -1710,28 +1711,48 @@ internal final class PasteCascadeExecutor {
               let tier2bStart = CFAbsoluteTimeGetCurrent()
               logPasteTimingStart(
                 step: "tier2b_applescript", startedAt: tier2bStart, bundleId: bundleId)
-              let appleScriptSucceeded = PasteService.pasteViaAppleScript(pid: app.processIdentifier)
-              logPasteTiming(
-                step: "tier2b_applescript", startedAt: tier2bStart,
-                elapsedMs: (CFAbsoluteTimeGetCurrent() - tier2bStart) * 1000,
-                outcome: appleScriptSucceeded ? "succeeded" : "refused", bundleId: bundleId)
-              if appleScriptSucceeded {
+              let appleScriptOutcome = PasteService.pasteViaAppleScript(pid: app.processIdentifier)
+              let tier2bElapsedMs = (CFAbsoluteTimeGetCurrent() - tier2bStart) * 1000
+              switch appleScriptOutcome {
+              case .succeeded:
+                logPasteTiming(
+                  step: "tier2b_applescript", startedAt: tier2bStart, elapsedMs: tier2bElapsedMs,
+                  outcome: "succeeded", bundleId: bundleId)
                 tier = .appleScript
                 arrivalCapture?.commit()
                 committedArrivalCapture = arrivalCapture
-              } else {
+                if let snapshot {
+                  didScheduleRestore = true
+                  ClipboardCleanup.scheduleRestore(
+                    snapshot, changeCountAfterPaste: changeCount,
+                    markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
+                    on: self.pasteboard,
+                    landing: landingCheck(for: arrivalCapture, request: request))
+                }
+              case .timedOut:
+                logPasteTiming(
+                  step: "tier2b_applescript", startedAt: tier2bStart, elapsedMs: tier2bElapsedMs,
+                  outcome: "timed_out", bundleId: bundleId)
+                // #2705 Finding 4 / Comment 10: `with timeout` stops waiting on our reply, NOT System
+                // Events' in-flight click. Keep exact `payload.text` and never restore over it.
+                unresolvedSubmission = Self.unresolvedSubmissionForAttempt(
+                  outcome: .unresolved, text: payload.text, submittedKind: payload.kind,
+                  submittedChangeCount: changeCount,
+                  markedTransient: keyClipboard.kind == .temporary)
+                tierFailures["applescript"] = "timeout"
+                emitTierFailureBreadcrumb(
+                  stage: "applescript", reason: "timeout", bundleId: bundleId)
+              case .refused:
+                logPasteTiming(
+                  step: "tier2b_applescript", startedAt: tier2bStart, elapsedMs: tier2bElapsedMs,
+                  outcome: "refused", bundleId: bundleId)
+                unresolvedSubmission = Self.unresolvedSubmissionForAttempt(
+                  outcome: .refused, text: payload.text, submittedKind: payload.kind,
+                  submittedChangeCount: changeCount,
+                  markedTransient: keyClipboard.kind == .temporary)
                 tierFailures["applescript"] = "refused"
                 emitTierFailureBreadcrumb(
                   stage: "applescript", reason: "refused", bundleId: bundleId)
-              }
-              if let snapshot {
-                didScheduleRestore = true
-                ClipboardCleanup.scheduleRestore(
-                  snapshot, changeCountAfterPaste: changeCount,
-                  markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
-                  on: self.pasteboard,
-                  landing: tier == .appleScript
-                    ? landingCheck(for: arrivalCapture, request: request) : nil)
               }
             } else {
               if let snapshot, !writeReceipt.wrote, !writeReceipt.lostOwnership,
@@ -1897,9 +1918,12 @@ internal final class PasteCascadeExecutor {
               submissionLedger.append(submissionToken(tier: .menuPaste, text: payload.text))
             #endif
             submittedClipboardChangeCount = changeCount
-            switch PasteService.findPasteMenuItem(pid: app.processIdentifier) {
+            let menuProbeBudget = PasteService.makeMenuProbeBudget()
+            switch PasteService.findPasteMenuItem(
+              pid: app.processIdentifier, budget: menuProbeBudget)
+            {
             case .found(let menuItem):
-              switch PasteService.isMenuItemEnabled(menuItem) {
+              switch PasteService.isMenuItemEnabled(menuItem, budget: menuProbeBudget) {
               case .enabled:
                 // Scenario B: a real paste target. Enabled item found.
                 menuProbe = .targetEnabled
@@ -1925,9 +1949,18 @@ internal final class PasteCascadeExecutor {
                   emitTierFailureBreadcrumb(stage: "menu_paste", reason: reason, bundleId: bundleId)
                   logWindowRefusal(
                     stage: "menu_paste", reason: reason, bundleId: bundleId, origin: request.origin)
+                } else if self.pasteboard.changeCount != changeCount {
+                  // Clipboard changed between the write and AXPress (#2705): leave the newer copy alone.
+                  let reason = "clipboard_changed_before_press"
+                  tierFailures["menu_paste"] = reason
+                  emitTierFailureBreadcrumb(stage: "menu_paste", reason: reason, bundleId: bundleId)
+                  clipboardSuppressedByNewerWrite = true
+                  clipboardFallbackReason = .suppressedByNewerWrite
                 } else {
                   tiersAttempted.append(.menuPaste)
-                  if PasteService.pressMenuItem(menuItem) {
+                  let pressOutcome = PasteService.pressMenuItem(menuItem)
+                  switch pressOutcome {
+                  case .succeeded:
                     tier = .menuPaste
                     arrivalCapture?.commit()
                     committedArrivalCapture = arrivalCapture
@@ -1940,9 +1973,21 @@ internal final class PasteCascadeExecutor {
                         on: self.pasteboard,
                         landing: landingCheck(for: arrivalCapture, request: request))
                     }
-                  } else {
+                  case .possiblyApplied:
+                    unresolvedSubmission = Self.unresolvedSubmissionForAttempt(
+                      outcome: .unresolved, text: payload.text, submittedKind: payload.kind,
+                      submittedChangeCount: changeCount,
+                      markedTransient: request.pasteWriteKind == .temporary)
+                    tierFailures["menu_paste"] = "possibly_applied"
+                    emitTierFailureBreadcrumb(
+                      stage: "menu_paste", reason: "possibly_applied", bundleId: bundleId)
+                  case .refused:
                     // Enabled but AXPress failed. Leave the payload on the clipboard
                     // (do NOT restore) so the user's manual Cmd+V still works.
+                    unresolvedSubmission = Self.unresolvedSubmissionForAttempt(
+                      outcome: .refused, text: payload.text, submittedKind: payload.kind,
+                      submittedChangeCount: changeCount,
+                      markedTransient: request.pasteWriteKind == .temporary)
                     tierFailures["menu_paste"] = "press_failed"
                     emitTierFailureBreadcrumb(
                       stage: "menu_paste", reason: "press_failed", bundleId: bundleId)
@@ -1978,23 +2023,41 @@ internal final class PasteCascadeExecutor {
     // path). Nil-element paths reach Tier 2 and log their own tier=cgevent.
     if tier == .clipboardOnly {
       if !clipboardSuppressedByNewerWrite {
-        if clipboardAlreadyKeptByTier2 {
-          fallbackClipboardChangeCount = submittedClipboardChangeCount
+        let decisionBoardCount = self.pasteboard.changeCount
+        switch Self.tier3FallbackDecision(
+          unresolved: unresolvedSubmission,
+          legacyText: request.legacyText,
+          clipboardAlreadyKeptByTier2: clipboardAlreadyKeptByTier2,
+          submittedClipboardChangeCount: submittedClipboardChangeCount,
+          currentBoardChangeCount: decisionBoardCount)
+        {
+        case .suppressedByNewerWrite:
+          clipboardSuppressedByNewerWrite = true
+          clipboardFallbackReason = .suppressedByNewerWrite
+        case .retainInPlace(let receipt, let kind):
+          fallbackClipboardChangeCount = receipt
+          submittedKind = kind
+        case .keepExistingTier2(let receipt):
+          fallbackClipboardChangeCount = receipt
           submittedKind = .legacy
-        } else {
-          // #2465: Tier 3 WRITES the board and takes neither of the two routes that used to be the only
-          // ways to say so — it never snapshots and never restores. A Quick Add takeover in flight would
-          // have read this payload as the target app's Copy response and then restored over it.
-          ClipboardCleanup.deliveryClaimsBoard()
+        case .publishKept(let fallbackText, let kind):
+          // #2465: Tier 3 WRITES the board without snapshotting or restoring.
           let preWriteCount = pasteboard.changeCount
-          let receipt = PasteService.copyToClipboardReturningChangeCount(
-            request.legacyText, to: self.pasteboard, kind: .kept)
-          if receipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
-            fallbackClipboardChangeCount = receipt.changeCount
-            submittedKind = .legacy
-          } else if pasteboard.changeCount != receipt.changeCount {
+          if preWriteCount != decisionBoardCount {
             clipboardSuppressedByNewerWrite = true
             clipboardFallbackReason = .suppressedByNewerWrite
+          } else {
+            ClipboardCleanup.deliveryClaimsBoard()
+            let receipt = PasteService.copyToClipboardReturningChangeCount(
+              fallbackText, to: self.pasteboard, kind: .kept)
+            if receipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
+              fallbackClipboardChangeCount = receipt.changeCount
+              submittedKind = kind
+              lastSubmittedAlreadyUnmarkedLegacy = fallbackText == request.legacyText
+            } else if pasteboard.changeCount != receipt.changeCount {
+              clipboardSuppressedByNewerWrite = true
+              clipboardFallbackReason = .suppressedByNewerWrite
+            }
           }
         }
       }
@@ -2007,6 +2070,7 @@ internal final class PasteCascadeExecutor {
         }
       }
     } else if classification != .remoteSession, !didScheduleRestore,
+      Self.shouldRunLegacyRewrite(unresolved: unresolvedSubmission),
       let submitted = submittedClipboardChangeCount,
       let landing = landingCheck(for: committedArrivalCapture, request: request)
     {
@@ -2018,7 +2082,8 @@ internal final class PasteCascadeExecutor {
       submitted: submittedKind,
       routeWroteClipboard: tier != .axDirect,
       willRestoreUserClipboard: didScheduleRestore,
-      fellBackToClipboardOnly: false)
+      fellBackToClipboardOnly: false),
+      Self.shouldRunLegacyRewrite(unresolved: unresolvedSubmission)
     {
       if let submitted = submittedClipboardChangeCount {
         ClipboardCleanup.scheduleLegacyRewrite(
@@ -2168,6 +2233,112 @@ internal final class PasteCascadeExecutor {
       case .depthLimited: return "non_text_menu_depth_limit"
       }
     }
+  }
+
+  /// Captured clipboard payload submitted by an AppleScript or menu AXPress attempt whose
+  /// completion could not be verified (`.timedOut` / `.possiblyApplied`) (#2705 Finding 4).
+  package struct UnresolvedClipboardSubmission: Equatable, Sendable {
+    package let text: String
+    package let submittedKind: PasteService.PastePayloadKind
+    package let submittedChangeCount: Int
+    package let markedTransient: Bool
+  }
+
+  /// Decision for Tier 3 clipboard fallback handling, extracted for deterministic isolated-board
+  /// verification of `#2705` unresolved-submission safety.
+  package enum Tier3FallbackAction: Equatable, Sendable {
+    case suppressedByNewerWrite
+    case retainInPlace(changeCount: Int, submittedKind: PasteService.PastePayloadKind)
+    case keepExistingTier2(changeCount: Int)
+    case publishKept(text: String, submittedKind: PasteService.PastePayloadKind)
+  }
+
+  package enum UnresolvedPostOutcome: Equatable, Sendable {
+    case succeeded
+    case unresolved
+    case refused
+  }
+
+  /// Shared outcome mapper used by both `deliver` and `applyPostAttemptPolicy`.
+  package static func unresolvedSubmissionForAttempt(
+    outcome: UnresolvedPostOutcome,
+    text: String,
+    submittedKind: PasteService.PastePayloadKind,
+    submittedChangeCount: Int,
+    markedTransient: Bool
+  ) -> UnresolvedClipboardSubmission? {
+    guard outcome == .unresolved else { return nil }
+    return UnresolvedClipboardSubmission(
+      text: text,
+      submittedKind: submittedKind,
+      submittedChangeCount: submittedChangeCount,
+      markedTransient: markedTransient)
+  }
+
+  /// Resolves what post-delivery scheduling runs for an AppleScript or menu-press outcome.
+  /// Both `.unresolved` and `.refused` perform ZERO restore and ZERO legacy-rewrite scheduling.
+  @MainActor
+  package static func applyPostAttemptPolicy(
+    outcome: UnresolvedPostOutcome,
+    submission: UnresolvedClipboardSubmission,
+    board: NSPasteboard,
+    legacyText: String,
+    clipboardAlreadyKeptByTier2: Bool = false,
+    scheduleRestore: () -> Void,
+    scheduleLegacyRewrite: () -> Void
+  ) -> (fallback: Tier3FallbackAction?, unresolved: UnresolvedClipboardSubmission?) {
+    let unresolved = unresolvedSubmissionForAttempt(
+      outcome: outcome,
+      text: submission.text,
+      submittedKind: submission.submittedKind,
+      submittedChangeCount: submission.submittedChangeCount,
+      markedTransient: submission.markedTransient)
+    switch outcome {
+    case .succeeded:
+      scheduleRestore()
+      return (nil, nil)
+    case .unresolved, .refused:
+      let action = tier3FallbackDecision(
+        unresolved: unresolved,
+        legacyText: legacyText,
+        clipboardAlreadyKeptByTier2: clipboardAlreadyKeptByTier2,
+        submittedClipboardChangeCount: submission.submittedChangeCount,
+        currentBoardChangeCount: board.changeCount)
+      if outcome == .unresolved, shouldRunLegacyRewrite(unresolved: unresolved) {
+        scheduleLegacyRewrite()
+      }
+      return (action, unresolved)
+    }
+  }
+
+  package static func tier3FallbackDecision(
+    unresolved: UnresolvedClipboardSubmission?,
+    legacyText: String,
+    clipboardAlreadyKeptByTier2: Bool,
+    submittedClipboardChangeCount: Int?,
+    currentBoardChangeCount: Int
+  ) -> Tier3FallbackAction {
+    if let unresolved {
+      guard currentBoardChangeCount == unresolved.submittedChangeCount else {
+        return .suppressedByNewerWrite
+      }
+      // Always retain in place: re-writing via `clearContents()` + `setString` would momentarily
+      // empty the clipboard while a late AppleScript/AXPress paste may still be landing (#2705).
+      return .retainInPlace(
+        changeCount: unresolved.submittedChangeCount,
+        submittedKind: unresolved.submittedKind)
+    }
+    if let submittedClipboardChangeCount, currentBoardChangeCount != submittedClipboardChangeCount {
+      return .suppressedByNewerWrite
+    }
+    if clipboardAlreadyKeptByTier2, let submittedClipboardChangeCount {
+      return .keepExistingTier2(changeCount: submittedClipboardChangeCount)
+    }
+    return .publishKept(text: legacyText, submittedKind: .legacy)
+  }
+
+  package static func shouldRunLegacyRewrite(unresolved: UnresolvedClipboardSubmission?) -> Bool {
+    unresolved == nil
   }
 
   /// What the dispatch gate decided (#3121), and whether the destination passed as the confirmed
