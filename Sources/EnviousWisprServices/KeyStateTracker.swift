@@ -199,15 +199,15 @@ package struct KeyStateTracker: Equatable, Sendable {
     package var removed = 0
     /// Eligible keys read down while absent from the held map, excluding `except`: never added.
     package var unseen = 0
-    /// Seconds from the reading until the earliest held key it read up but kept under
-    /// `ordinaryReadUpGuard` may be removed; nil when the guard kept none. The ingress reads the
-    /// held keys again then (`KeyboardListenerIngress.armGuardRetry`).
-    package var guardEndsIn: TimeInterval?
+    /// The earliest time a held key this reading read up but kept under `ordinaryReadUpGuard` may
+    /// be removed (its latest keyDown time plus the guard); nil when the guard kept none. The
+    /// ingress reads the held keys again then (`KeyboardListenerIngress.armGuardRetry`).
+    package var guardEndsAt: TimeInterval?
   }
 
   /// Apply the answers supplied by the ingress's recovery scan or sweep at `readAt`.
   /// `isOrdinaryKeyHeld` decides when a removed key's history counts. A key whose latest keyDown
-  /// was less than `ordinaryReadUpGuard` before `readAt` is kept, and `guardEndsIn` says when the
+  /// was less than `ordinaryReadUpGuard` before `readAt` is kept, and `guardEndsAt` says when the
   /// first such key may be removed. A key read down is never added (#5234): if it is not in the
   /// held map it is counted as unseen.
   /// `except` keeps the key of the event being handled, which its own event then applies. Unknown
@@ -228,8 +228,8 @@ package struct KeyStateTracker: Equatable, Sendable {
       case .up:
         guard let lastDown = ordinaryDown[key] else { continue }
         guard readAt - lastDown >= Self.ordinaryReadUpGuard else {
-          let left = Self.ordinaryReadUpGuard - (readAt - lastDown)
-          result.guardEndsIn = min(result.guardEndsIn ?? left, left)
+          let ends = lastDown + Self.ordinaryReadUpGuard
+          result.guardEndsAt = min(result.guardEndsAt ?? ends, ends)
           continue
         }
         ordinaryDown[key] = nil

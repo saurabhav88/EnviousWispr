@@ -562,6 +562,54 @@ struct KeyboardListenerIngressTests {
     #expect(rig.effects == ["start"], "a key read up at the boundary refused a start after the guard")
   }
 
+  @Test(
+    "an earlier guard end replaces a later pending guard retry",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func earlierGuardEndReplacesALaterRetry() async {
+    let rig = Rig()
+    await rig.key(Self.command, held: [Self.command], at: 0)  // the installation's first event
+    await rig.key(Self.command, held: [], at: 0.1)
+    await ordinary(rig, .keyDown, Self.letterA, at: 0.85)
+    await ordinary(rig, .keyDown, Self.letterW, at: 0.95)
+    rig.readings.withLock {
+      $0[Self.letterA] = .down
+      $0[Self.letterW] = .up
+    }
+    await rig.notice(.tapReenabled, at: 1)  // keeps W until 1.2
+    await ordinary(rig, .keyUp, Self.letterW, at: 1.02)
+    rig.readings.withLock { $0[Self.letterA] = .up }
+    await rig.notice(.secureInputChanged, secureInputOn: false, at: 1.05)  // keeps A until 1.1
+    await rig.fireSweeps(at: 1.12)
+    await rig.key(Self.option, held: [Self.option], at: 1.15)
+    #expect(rig.effects == ["start"], "a later pending retry kept a key past its own guard end")
+  }
+
+  @Test(
+    "a guard retry whose reading an ordinary key event made stale reads again",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func staleGuardRetryReadsAgain() async {
+    let rig = Rig()
+    await rig.key(Self.command, held: [Self.command], at: 0)  // the installation's first event
+    await rig.key(Self.command, held: [], at: 0.1)
+    await ordinary(rig, .keyDown, Self.letterA, at: 0.9)
+    rig.readings.withLock { $0[Self.letterA] = .up }
+    await rig.notice(.tapReenabled, at: 1)  // keeps A until 1.15
+    let ingress = rig.ingress!
+    rig.duringRead.withLock {
+      $0 = {
+        _ = ingress.receive(KeyEventValue(kind: .keyUp, keyCode: 1, rawFlags: 0, timestamp: 501.19))
+      }
+    }
+    await rig.fireSweeps(at: 1.2)  // an unrelated keyUp arrives while the retry reads
+    await rig.fireSweeps(at: 1.3)
+    await rig.key(Self.option, held: [Self.option], at: 1.4)
+    #expect(rig.effects == ["start"], "a stale guard retry left the key refusing starts")
+  }
+
   // MARK: - Field health observations (#3544 P6)
 
   @Test("a start refused for a held key is observed once; an admitted start and its release never")
