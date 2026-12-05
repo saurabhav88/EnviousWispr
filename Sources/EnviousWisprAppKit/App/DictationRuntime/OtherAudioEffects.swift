@@ -196,7 +196,8 @@ package struct OutputRestoreRequest: Sendable {
     guard volumeActive || muteActive else {
       return OutputRestoreResult(
         volume: outVolume, mute: outMute, foundDevice: true,
-        wasAbandoned: phase.wasAbandoned, confirmedRestored: !phase.wasAbandoned)
+        wasAbandoned: phase.wasAbandoned,
+        confirmedRestored: !phase.wasAbandoned && outVolume != .unresolved && outMute != .unresolved)
     }
 
     guard let device = deviceForUID(original.deviceUID) else {
@@ -293,7 +294,8 @@ package struct OutputRestoreRequest: Sendable {
 
     guard pendingVolume != nil || pendingMute != nil else {
       let noUnresolved =
-        (!volumeActive || outVolume == .skippedUserChanged || outVolume == .skippedDeviceGone)
+        outVolume != .unresolved && outMute != .unresolved
+        && (!volumeActive || outVolume == .skippedUserChanged || outVolume == .skippedDeviceGone)
         && (!muteActive || outMute == .skippedUserChanged || outMute == .skippedDeviceGone)
       return OutputRestoreResult(
         volume: outVolume, mute: outMute, foundDevice: !uidMismatch,
@@ -309,11 +311,12 @@ package struct OutputRestoreRequest: Sendable {
     var allConfirmed = true
     if let targetVolume = pendingVolume {
       if setVolume(targetVolume, device) {
-        outVolume = .restored
         if case .value(let readBack) = readVolume(device), abs(readBack - targetVolume) <= tolerance
         {
-          // Immediate raw read-back confirmed hardware reflects original volume.
+          outVolume = .restored
         } else {
+          // Keep original recovery obligation when setter returns true without confirmed read-back (#4971).
+          outVolume = volume
           allConfirmed = false
         }
       } else {
@@ -324,10 +327,11 @@ package struct OutputRestoreRequest: Sendable {
 
     if let targetMute = pendingMute {
       if setMute(targetMute, device) {
-        outMute = .restored
         if case .value(let readBack) = readMute(device), readBack == targetMute {
-          // Immediate raw read-back confirmed hardware reflects original mute.
+          outMute = .restored
         } else {
+          // Keep original recovery obligation when setter returns true without confirmed read-back (#4971).
+          outMute = mute
           allConfirmed = false
         }
       } else {

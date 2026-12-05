@@ -157,6 +157,8 @@ final class OtherAudioHold {
   private var orphansPausedForMeeting = false
   private var pumpingOrphans = false
   private var unconfirmedSpeakerChangeHeld = false
+  private var needsOrphanRetry = false
+  private var currentGateCancelled = false
   private var deferredBegin: DeferredBegin?
   private var gate: OutputRestoreCueGate?
   private var quitting = false
@@ -289,6 +291,14 @@ final class OtherAudioHold {
           startCueSettled: startCueSettled, takeID: takeID)
         return
       }
+      if needsOrphanRetry {
+        needsOrphanRetry = false
+        deferredBegin = DeferredBegin(
+          backend: backend, mode: mode, startDelay: startDelay,
+          startCueSettled: startCueSettled, takeID: takeID)
+        adoptOrphans()
+        return
+      }
       begin(
         mode: mode, backend: backend, startDelay: startDelay, startCueSettled: startCueSettled,
         takeID: takeID)
@@ -309,7 +319,10 @@ final class OtherAudioHold {
     takeID: String?
   ) {
     if mode == .turnDown || mode == .mute {
-      if case .heldByOtherProcess = deps.store.tryAcquireSpeakerLease() {
+      switch deps.store.tryAcquireSpeakerLease() {
+      case .acquired:
+        break
+      case .heldByOtherProcess:
         deps.log("hold skipped mode=\(mode.rawValue) reason=cross_process_owned")
         deps.telemetry.breadcrumb(
           "other_audio skipped", data: ["mode": mode.rawValue, "reason": "cross_process_owned"])
@@ -317,6 +330,15 @@ final class OtherAudioHold {
           OtherAudioTakeSummary(
             mode: mode.rawValue, volume: .notApplied, mute: .notApplied, media: .nothingPaused,
             outputTransport: nil, failure: "cross_process_owned", takeID: takeID))
+        return
+      case .storeUnavailable:
+        deps.log("hold skipped mode=\(mode.rawValue) reason=record_failed")
+        deps.telemetry.breadcrumb(
+          "other_audio record_failed", data: ["mode": mode.rawValue, "error": "lease_open_failed"])
+        deps.telemetry.recordTakeSummary(
+          OtherAudioTakeSummary(
+            mode: mode.rawValue, volume: .notApplied, mute: .notApplied, media: .nothingPaused,
+            outputTransport: nil, failure: "record_failed", takeID: takeID))
         return
       }
     }
@@ -913,7 +935,7 @@ final class OtherAudioHold {
       })
   }
 
-  private func handleClaimedOrphans(_ claimed: [OtherAudioHoldRecord]) {
+  private func handleClaimedOrphans(_ claimResult: OtherAudioHoldStore.OrphansClaimResult) {
     adoptionClaiming = false
     let quitExpired =
       quitting
@@ -924,6 +946,16 @@ final class OtherAudioHold {
       releaseSpeakerLeaseIfIdleAndConfirmed()
       releaseSettleWaitersIfIdle()
       notifyQuitWaitersIfReady()
+      return
+    }
+    let claimed: [OtherAudioHoldRecord]
+    switch claimResult {
+    case .claimed(let records):
+      needsOrphanRetry = false
+      claimed = records
+    case .deferredForLeaseContention:
+      needsOrphanRetry = true
+      finishGateCycleIfIdle()
       return
     }
     var pendingProperties: [OtherAudioHoldRecord] = []
@@ -1148,14 +1180,17 @@ final class OtherAudioHold {
 
   private func openGateIfNeeded() -> OutputRestoreCueGate {
     if let gate { return gate }
+    currentGateCancelled = false
     let created = OutputRestoreCueGate()
     gate = created
     return created
   }
 
   private func cancelQueuedCuesKeepingHoldGate() {
+    currentGateCancelled = true
     gate?.cancelAll()
     if activeRestore != nil {
+      currentGateCancelled = false
       gate = OutputRestoreCueGate()
     } else {
       gate = nil
@@ -1163,11 +1198,12 @@ final class OtherAudioHold {
   }
 
   private func cleanupGateOnQuit(cancelled: Bool) {
-    if cancelled {
+    if cancelled || currentGateCancelled {
       gate?.cancelAll()
     } else {
       gate?.release()
     }
+    currentGateCancelled = false
     gate = nil
   }
 
@@ -1203,12 +1239,14 @@ final class OtherAudioHold {
   }
 
   private func finishGateCycleIfIdle(cancelled: Bool = false) {
+    if cancelled { currentGateCancelled = true }
     guard !adoptionClaiming, activeRestore == nil, queuedOrphans.isEmpty else { return }
-    if cancelled || unconfirmedSpeakerChangeHeld {
+    if currentGateCancelled {
       gate?.cancelAll()
     } else {
       gate?.release()
     }
+    currentGateCancelled = false
     gate = nil
     releaseSettleWaitersIfIdle()
     releaseSpeakerLeaseIfIdleAndConfirmed()

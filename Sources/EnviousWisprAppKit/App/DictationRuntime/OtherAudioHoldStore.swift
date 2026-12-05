@@ -227,6 +227,11 @@ final class OtherAudioHoldStore: @unchecked Sendable {
     return result.records
   }
 
+  enum OrphansClaimResult: Sendable {
+    case claimed([OtherAudioHoldRecord])
+    case deferredForLeaseContention
+  }
+
   /// #4971: Claims eligible dead-PID orphans off the main thread under `.claim.lock` +
   /// non-blocking `.speaker.lock`, atomically stamping the current PID before authorizing effects.
   func claimOrphans(
@@ -234,14 +239,14 @@ final class OtherAudioHoldStore: @unchecked Sendable {
     excluding alreadyOwned: Set<UUID>,
     isProcessAlive: @escaping @Sendable (Int32) -> Bool,
     rejected: @escaping @MainActor @Sendable (String) -> Void,
-    completion: @escaping @MainActor @Sendable ([OtherAudioHoldRecord]) -> Void
+    completion: @escaping @MainActor @Sendable (OrphansClaimResult) -> Void
   ) {
     storeQueue.async {
-      let (claimed, rejectedNames) = self.claimOrphansSync(
+      let (result, rejectedNames) = self.claimOrphansSync(
         forPID: pid, excluding: alreadyOwned, isProcessAlive: isProcessAlive)
       DispatchQueue.main.async {
         for name in rejectedNames { rejected(name) }
-        completion(claimed)
+        completion(result)
       }
     }
   }
@@ -250,17 +255,19 @@ final class OtherAudioHoldStore: @unchecked Sendable {
     forPID pid: Int32,
     excluding alreadyOwned: Set<UUID>,
     isProcessAlive: (Int32) -> Bool
-  ) -> ([OtherAudioHoldRecord], [String]) {
+  ) -> (OrphansClaimResult, [String]) {
     let claimFD = Foundation.open(claimLockURL.path, O_CREAT | O_RDWR, 0o600)
-    guard claimFD >= 0 else { return ([], []) }
+    guard claimFD >= 0 else { return (.deferredForLeaseContention, []) }
     defer {
       _ = flock(claimFD, LOCK_UN)
       _ = Darwin.close(claimFD)
     }
-    guard flock(claimFD, LOCK_EX) == 0 else { return ([], []) }
+    guard flock(claimFD, LOCK_EX) == 0 else { return (.deferredForLeaseContention, []) }
 
     return lock.withLock {
-      guard case .acquired = tryAcquireSpeakerLeaseUnlocked() else { return ([], []) }
+      guard case .acquired = tryAcquireSpeakerLeaseUnlocked() else {
+        return (.deferredForLeaseContention, [])
+      }
       let scanned = readAndCleanUnlocked()
       var claimed: [OtherAudioHoldRecord] = []
       for record in scanned.records {
@@ -275,7 +282,7 @@ final class OtherAudioHoldStore: @unchecked Sendable {
           // Stamp write failed: authorize zero effects for this record.
         }
       }
-      return (claimed, scanned.rejected)
+      return (.claimed(claimed), scanned.rejected)
     }
   }
 

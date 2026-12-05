@@ -187,12 +187,12 @@ struct OutputRestorationTests {
     #expect(mismatchHw.volumeWrites.isEmpty)
   }
 
-  @Test("Unconfirmed post-write read-back reports confirmedRestored == false even when setter returns true")
+  @Test("Unconfirmed post-write read-back preserves recovery disposition with confirmedRestored == false even when setter returns true")
   func unconfirmedReadBackReportsFalseConfirmation() {
     let hw = FakeHardware()
     hw.updatesHardwareOnWrite = false  // Hardware still reads 0.25 after setVolume returns true
     let res = hw.perform(makeRequest())
-    #expect(res.volume == .restored)
+    #expect(res.volume == .applied, "recovery record stays on disk when post-write read-back does not confirm original")
     #expect(!res.confirmedRestored)
     #expect(hw.volumeWrites == [0.5])
   }
