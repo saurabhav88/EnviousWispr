@@ -1500,13 +1500,20 @@ struct ObservedCorrectionWatcherTests {
     withExtendedLifetime(watcher) {}
   }
 
-  @Test("#5157: a judged correction kept just before the observation ended is learned at the end, unless forgotten", arguments: [false, true])
-  func keptJustBeforeEndIsLearned(forget: Bool) async throws {
+  enum EndReleaseForgetTiming: CaseIterable, Sendable {
+    case never, beforeEnd, queuedSave
+  }
+
+  @Test("#5157: a judged correction kept just before the observation ended is learned at the end, unless forgotten", arguments: EndReleaseForgetTiming.allCases)
+  func keptJustBeforeEndIsLearned(forget: EndReleaseForgetTiming) async throws {
     let hold = QueueHold()
+    let replayHold = QueueHold()
     library.holdNextAction = hold.wait
     let watcher = makeWatcher()
     defer {
+      watcher.learnFromEditsChanged(isOn: false)
       hold.open()
+      replayHold.open()
       judge.release()
       withExtendedLifetime(watcher) {}
     }
@@ -1521,14 +1528,25 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.last?.candidates.map(\.original) == ["sarah"])
     hold.open()
     try #require(await waitUntil { watcher.keptForNextSettle == 1 }, "S1's learn was rejected and kept")
-    if forget { #expect(await memory.admitForgetAll().result()) }
+    if forget == .beforeEnd { try #require(await memory.admitForgetAll().result()) }
+    if forget == .queuedSave { library.holdNextAction = replayHold.wait }
     observer.fire(.ended(.focusChanged))
-    if forget {
-      let replayed = await waitUntil(deadlineMs: 400) { library.performs > 1 }
-      #expect(!replayed && library.saves.isEmpty, "no release after a Forget")
-    } else {
+    if forget == .queuedSave {
+      // The replay's save waits at the start of its dictionary command when Forget arrives.
+      try #require(await waitUntil { replayHold.isWaiting })
+      try #require(await memory.admitForgetAll().result())
+      replayHold.open()
+    }
+    if forget == .never {
       #expect(await waitUntil { presenter.offers.count == 1 }, "the kept correction was learned at the end")
       #expect(library.saves.map(\.1) == ["senate"])
+    } else {
+      let expectedCommands = forget == .beforeEnd ? 1 : 2
+      let unexpected = await waitUntil(deadlineMs: 400) {
+        library.performs > expectedCommands || !library.saves.isEmpty
+      }
+      #expect(!unexpected, "nothing saved after a Forget")
+      #expect(library.performs == expectedCommands)
     }
   }
 
@@ -1557,6 +1575,7 @@ struct ObservedCorrectionWatcherTests {
   @Test("#5157: after the end a kept correction is released once; refused again, it is dropped (no loop)")
   func endReleaseRunsOncePerPair() async throws {
     let (watcher, hold) = try await endedWhileFirstLearnWaits()
+    defer { withExtendedLifetime(watcher) {} }
     library.refuseActions = true
     hold.open()
     #expect(await waitUntil { library.performs == 2 }, "S1's learn, then one release after the end")

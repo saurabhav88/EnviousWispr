@@ -203,7 +203,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// Takes the holds and refusals for a release and clears them. After the end, only holds not
     /// yet released after the end are taken, and they are marked released.
     func takeWeakRelease(afterEnd: Bool = false) -> WeakRelease {
-      let held = afterEnd ? weakHeld.filter { releasedAfterEnd.insert($0.pairKey).inserted } : weakHeld
+      let held =
+        afterEnd ? weakHeld.filter { releasedAfterEnd.insert($0.pairKey).inserted } : weakHeld
       let release = WeakRelease(held: held, refusedKeys: weakRefusedKeys)
       weakHeld = []
       weakRefusedKeys = [:]
@@ -906,7 +907,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// after the verified read a learn makes. Each pair is released at most once after the end.
   private func releaseKeptAfterEnd(generation gen: UInt64) async {
     guard let initial = endReleaseSnapshot(generation: gen),
-      initial.books.weakHeld.contains(where: { !initial.books.releasedAfterEnd.contains($0.pairKey) })
+      initial.books.weakHeld.contains(where: {
+        !initial.books.releasedAfterEnd.contains($0.pairKey)
+      })
     else { return }
     guard await deps.memory.wait(for: deps.memory.admitRefresh()) == true,
       deps.memory.isVerified, let last = endReleaseSnapshot(generation: gen),
