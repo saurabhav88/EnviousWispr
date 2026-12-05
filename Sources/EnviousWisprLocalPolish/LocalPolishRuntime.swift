@@ -301,9 +301,11 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// reads the SAME pressure, never a new sample (#3988).
   private var lastSampledOutsideStop: OutsideStopContext?
   private var removalPending = false
-  /// Whether a Remove waits for in-flight work to end (#4911). Such a model still has files,
-  /// but it is never a size to move a selection to.
-  public var isRemovalPending: Bool { removalPending }
+  private var activeRemovalCount = 0
+  /// Whether a Remove is outstanding (#4911): deferred for in-flight work, or its task has
+  /// started and not finished. Such a model may still have files, but it is never a size to
+  /// move a selection to. `removalPending` alone clears when the task starts.
+  public var isRemovalOutstanding: Bool { removalPending || activeRemovalCount > 0 }
 
   public let manifest: LocalPolishManifestFacts?
   private let delivery: EGOneDeliveryAdapter?
@@ -793,7 +795,9 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     clearDownloadNotice()
     // Keep the user's Remove in the same intent order as provider switches.
     let intent = server.claimIntent()
+    activeRemovalCount += 1
     return Task {
+      defer { self.activeRemovalCount -= 1 }
       // The prior stop/delete split established why selection, rather than an
       // intent stamp, must still decide deletion after the awaited exclusion.
       // The stop can be superseded, and the two halves of this task do NOT
@@ -818,8 +822,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       let claimed = await self.server.beginRemoval(for: self.modelID, intent: intent) {
         @MainActor [weak self] in self?.isStillSelectedForRemoval != true
       }
-      // Re-selected while the removal waited: the newer activation owns the
-      // running server and the bytes stay.
+      // A saved selection vetoed the claim. No server was stopped by this removal.
       guard claimed else { return }
       if !self.isStillSelectedForRemoval {
         let base = await delivery.remove()

@@ -43,6 +43,22 @@ struct MeetingSummarySurfaceRoutingTests {
     #expect(settings.fileImportLLMModel == importModel)
   }
 
+  /// #4911: Remove Model keeps the exact local model a saved summary choice selects. A summary
+  /// choice summaries refuse (S1-mini) keeps nothing, so a stale value cannot block a Remove.
+  @Test("a summary choice keeps its exact local model from Remove, unless summaries refuse it")
+  func summaryChoiceSelectsALocalModel() {
+    let s = Self.freshSettings()
+    s.llmProvider = .gemini
+    s.selectEGOneSize(.mini)
+    s.meetingSummaryLLMProvider = .egOne
+    #expect(PolishSettings.selectsLocalPolishModel(.egOne(.mini), in: s))
+    #expect(!PolishSettings.selectsLocalPolishModel(.egOne(.full), in: s))
+    s.meetingSummaryLLMProvider = .s1Mini
+    #expect(!PolishSettings.selectsLocalPolishModel(.singleModel(for: .s1Mini), in: s))
+    s.llmProvider = .s1Mini
+    #expect(PolishSettings.selectsLocalPolishModel(.singleModel(for: .s1Mini), in: s))
+  }
+
   @Test("an unmigrated summary choice reads as no engine, never dictation's")
   func unmigratedReadsAsNone() {
     let settings = Self.freshSettings()

@@ -39,9 +39,9 @@ struct EGOneSizeActions {
   /// recording, import or summary that froze the size keeps it: the runtime defers the
   /// deletion until that work ends.
   func remove(_ size: EGOneSize, settings: SettingsManager, recommendation: EGOneSize) {
-    // #4911: a size whose Remove still waits for in-flight work has files but is going away,
-    // so the selection never moves onto it.
-    let movable = installedSizes.filter { runtime($0)?.isRemovalPending != true }
+    // #4911: a size with an outstanding Remove may still have files but is going away, so the
+    // selection never moves onto it.
+    let movable = installedSizes.filter { runtime($0)?.isRemovalOutstanding != true }
     let outcome = EGOneSizeRemoval.outcome(
       removing: size, preference: settings.egOneSize, installed: movable,
       recommendation: recommendation)
