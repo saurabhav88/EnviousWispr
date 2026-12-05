@@ -1,8 +1,11 @@
 import AppKit
-import Foundation
-import Testing
-
+import Darwin
+import EnviousWisprAppKitTestSupport
+@testable import EnviousWisprPipeline
 @testable import EnviousWisprServices
+import Foundation
+import os
+import Testing
 
 /// Real-AppKit coverage for `PasteService`'s snapshot / restore / change-count
 /// guard, run against an ISOLATED pasteboard rather than the user's.
@@ -41,12 +44,21 @@ struct PasteServiceClipboardTests {
     try body(pasteboard)
   }
 
+  private func withPrivatePasteboard(_ body: (NSPasteboard) async throws -> Void) async rethrows {
+    let pasteboard = NSPasteboard.withUniqueName()
+    defer {
+      pasteboard.clearContents()
+      pasteboard.releaseGlobally()
+    }
+    try await body(pasteboard)
+  }
+
   @Test("copyToClipboardReturningChangeCount writes string and returns the new changeCount")
   func copyToClipboardReturningChangeCountWritesString() {
     withPrivatePasteboard { pasteboard in
       let text = "dictation-\(UUID().uuidString)"
       let returnedChangeCount = PasteService.copyToClipboardReturningChangeCount(
-        text, to: pasteboard, kind: .temporary)
+        text, to: pasteboard, kind: .temporary).changeCount
 
       #expect(pasteboard.string(forType: .string) == text)
       #expect(pasteboard.changeCount == returnedChangeCount)
@@ -54,15 +66,15 @@ struct PasteServiceClipboardTests {
   }
 
   @Test("restoreClipboard restores a saved snapshot when changeCount still matches our paste write")
-  func restoreClipboardRestoresSavedSnapshot() {
-    withPrivatePasteboard { pasteboard in
+  func restoreClipboardRestoresSavedSnapshot() async throws {
+    try await withPrivatePasteboard { pasteboard in
       let originalText = "before-\(UUID().uuidString)"
       Self.setClipboardString(originalText, on: pasteboard)
-      let snapshot = PasteService.saveClipboard(from: pasteboard)
+      let snapshot = try #require(await PasteService.saveClipboard(from: pasteboard))
 
       let pastedText = "after-\(UUID().uuidString)"
       let changeCountAfterPaste = PasteService.copyToClipboardReturningChangeCount(
-        pastedText, to: pasteboard, kind: .temporary)
+        pastedText, to: pasteboard, kind: .temporary).changeCount
       #expect(pasteboard.string(forType: .string) == pastedText)
 
       PasteService.restoreClipboard(
@@ -73,17 +85,17 @@ struct PasteServiceClipboardTests {
   }
 
   @Test("#729: restoreClipboard restores an empty prior clipboard to empty (clears our paste text)")
-  func restoreClipboardRestoresEmptyToEmpty() {
-    withPrivatePasteboard { pasteboard in
+  func restoreClipboardRestoresEmptyToEmpty() async throws {
+    try await withPrivatePasteboard { pasteboard in
       // Prior clipboard is empty.
       pasteboard.clearContents()
-      let emptySnapshot = PasteService.saveClipboard(from: pasteboard)
+      let emptySnapshot = try #require(await PasteService.saveClipboard(from: pasteboard))
       #expect(emptySnapshot.items.isEmpty)
 
       // Our paste writes text onto the board.
       let pastedText = "dictated-\(UUID().uuidString)"
       let changeCountAfterPaste = PasteService.copyToClipboardReturningChangeCount(
-        pastedText, to: pasteboard, kind: .temporary)
+        pastedText, to: pasteboard, kind: .temporary).changeCount
       #expect(pasteboard.string(forType: .string) == pastedText)
 
       PasteService.restoreClipboard(
@@ -95,15 +107,15 @@ struct PasteServiceClipboardTests {
   }
 
   @Test("restoreClipboard skips restore when clipboard changed after our paste write")
-  func restoreClipboardSkipsWhenClipboardAdvanced() {
-    withPrivatePasteboard { pasteboard in
+  func restoreClipboardSkipsWhenClipboardAdvanced() async throws {
+    try await withPrivatePasteboard { pasteboard in
       let originalText = "before-\(UUID().uuidString)"
       Self.setClipboardString(originalText, on: pasteboard)
-      let snapshot = PasteService.saveClipboard(from: pasteboard)
+      let snapshot = try #require(await PasteService.saveClipboard(from: pasteboard))
 
       let pastedText = "after-\(UUID().uuidString)"
       let changeCountAfterPaste = PasteService.copyToClipboardReturningChangeCount(
-        pastedText, to: pasteboard, kind: .temporary)
+        pastedText, to: pasteboard, kind: .temporary).changeCount
       #expect(pasteboard.string(forType: .string) == pastedText)
 
       let userClipboardText = "user-followup-\(UUID().uuidString)"
@@ -122,8 +134,8 @@ struct PasteServiceClipboardTests {
   /// text or a file and then dictating depends on this path, so a silent regression
   /// here would lose real clipboard content with no test going red.
   @Test("snapshot and restore preserve multiple items and representations")
-  func restoreClipboardPreservesMultipleItemsAndTypes() throws {
-    try withPrivatePasteboard { pasteboard in
+  func restoreClipboardPreservesMultipleItemsAndTypes() async throws {
+    try await withPrivatePasteboard { pasteboard in
       let first = NSPasteboardItem()
       first.setData(Data("plain".utf8), forType: .string)
       first.setData(Data(#"{\rtf1 rich}"#.utf8), forType: .rtf)
@@ -134,9 +146,9 @@ struct PasteServiceClipboardTests {
       pasteboard.clearContents()
       #expect(pasteboard.writeObjects([first, second]))
 
-      let snapshot = PasteService.saveClipboard(from: pasteboard)
+      let snapshot = try #require(await PasteService.saveClipboard(from: pasteboard))
       let changeCountAfterPaste = PasteService.copyToClipboardReturningChangeCount(
-        "replacement", to: pasteboard, kind: .temporary)
+        "replacement", to: pasteboard, kind: .temporary).changeCount
 
       PasteService.restoreClipboard(
         snapshot, changeCountAfterPaste: changeCountAfterPaste, markTransient: false, on: pasteboard)
@@ -183,22 +195,22 @@ struct PasteServiceClipboardTests {
     withPrivatePasteboard { pasteboard in
       let before = pasteboard.changeCount
       let returned = PasteService.copyToClipboardReturningChangeCount(
-        "dictated words", to: pasteboard, kind: .temporary)
+        "dictated words", to: pasteboard, kind: .temporary).changeCount
       #expect(returned == pasteboard.changeCount)
       #expect(returned != before)
     }
   }
 
   @Test("#3528: restoreClipboard marks the restored items and keeps every representation")
-  func restoreMarksItemsAndKeepsRepresentations() throws {
-    try withPrivatePasteboard { pasteboard in
+  func restoreMarksItemsAndKeepsRepresentations() async throws {
+    try await withPrivatePasteboard { pasteboard in
       let original = NSPasteboardItem()
       original.setData(Data("user text".utf8), forType: .string)
       original.setData(
         Data([0x01, 0x02, 0x03]), forType: NSPasteboard.PasteboardType("com.example.custom"))
       pasteboard.clearContents()
       #expect(pasteboard.writeObjects([original]))
-      let snapshot = PasteService.saveClipboard(from: pasteboard)
+      let snapshot = try #require(await PasteService.saveClipboard(from: pasteboard))
 
       // The plain AppKit write stands in for the paste, so this body also builds on the parent
       // commit and goes red there on the marker line alone.
@@ -223,7 +235,7 @@ struct PasteServiceClipboardTests {
   // clipboard isolation scan allows to call PasteService restore helpers.
   private func boardWithUserClipboard(
     _ pasteboard: NSPasteboard, markedItem: Bool
-  ) -> ClipboardSnapshot {
+  ) async -> ClipboardSnapshot? {
     let item = NSPasteboardItem()
     item.setString("user text", forType: .string)
     item.setData(Data([1, 2, 3]), forType: NSPasteboard.PasteboardType("com.example.custom"))
@@ -233,7 +245,7 @@ struct PasteServiceClipboardTests {
     }
     pasteboard.clearContents()
     pasteboard.writeObjects([item])
-    return PasteService.saveClipboard(from: pasteboard)
+    return await PasteService.saveClipboard(from: pasteboard)
   }
 
   private func typeNames(_ pasteboard: NSPasteboard) -> [String] {
@@ -241,9 +253,9 @@ struct PasteServiceClipboardTests {
   }
 
   @Test("#3672: restoring with the setting off adds no marker and changes no representation")
-  func restoreOffAddsNothing() {
-    withPrivatePasteboard { pasteboard in
-      let snapshot = boardWithUserClipboard(pasteboard, markedItem: false)
+  func restoreOffAddsNothing() async throws {
+    try await withPrivatePasteboard { pasteboard in
+      let snapshot = try #require(await boardWithUserClipboard(pasteboard, markedItem: false))
       let before = typeNames(pasteboard)
       Self.setClipboardString("dictated words", on: pasteboard)
 
@@ -257,9 +269,9 @@ struct PasteServiceClipboardTests {
   }
 
   @Test("#3672: restoring with the setting on adds the marker and keeps every representation")
-  func restoreOnAddsTheMarker() {
-    withPrivatePasteboard { pasteboard in
-      let snapshot = boardWithUserClipboard(pasteboard, markedItem: false)
+  func restoreOnAddsTheMarker() async throws {
+    try await withPrivatePasteboard { pasteboard in
+      let snapshot = try #require(await boardWithUserClipboard(pasteboard, markedItem: false))
       let before = typeNames(pasteboard)
       Self.setClipboardString("dictated words", on: pasteboard)
 
@@ -273,10 +285,10 @@ struct PasteServiceClipboardTests {
   }
 
   @Test("#3672: a marker the user's own clipboard carried comes back as it was, in both states")
-  func existingMarkerSurvivesRestore() {
+  func existingMarkerSurvivesRestore() async throws {
     for setting in [false, true] {
-      withPrivatePasteboard { pasteboard in
-        let snapshot = boardWithUserClipboard(pasteboard, markedItem: true)
+      try await withPrivatePasteboard { pasteboard in
+        let snapshot = try #require(await boardWithUserClipboard(pasteboard, markedItem: true))
         let before = typeNames(pasteboard)
         Self.setClipboardString("dictated words", on: pasteboard)
 
@@ -290,12 +302,12 @@ struct PasteServiceClipboardTests {
   }
 
   @Test("#3528: restoring an empty prior clipboard leaves an empty, unmarked board")
-  func restoreEmptySnapshotLeavesEmptyBoard() {
-    withPrivatePasteboard { pasteboard in
+  func restoreEmptySnapshotLeavesEmptyBoard() async throws {
+    try await withPrivatePasteboard { pasteboard in
       pasteboard.clearContents()
-      let empty = PasteService.saveClipboard(from: pasteboard)
+      let empty = try #require(await PasteService.saveClipboard(from: pasteboard))
       let count = PasteService.copyToClipboardReturningChangeCount(
-        "dictated words", to: pasteboard, kind: .temporary)
+        "dictated words", to: pasteboard, kind: .temporary).changeCount
 
       #expect(
         PasteService.restoreClipboard(empty, changeCountAfterPaste: count, markTransient: false, on: pasteboard) == true)
@@ -340,13 +352,14 @@ struct PasteServiceClipboardTests {
 /// Observability Contract: `restoreClipboard`'s return value is what the cleanup
 /// log line reports. When it lies, a diagnosis reads the wrong outcome.
 @Suite("restoreClipboard reports whether it applied (#2197)", .tags(.observabilityContract))
+@MainActor
 struct RestoreClipboardResultTests {
 
   @Test("True when the board was ours to write")
-  func trueWhenApplied() {
+  func trueWhenApplied() async throws {
     let pb = NSPasteboard.withUniqueName()
     PasteService.copyToClipboard("user clipboard", to: pb, kind: .kept)
-    let snapshot = PasteService.saveClipboard(from: pb)
+    let snapshot = try #require(await PasteService.saveClipboard(from: pb))
     PasteService.copyToClipboard("our payload", to: pb, kind: .temporary)
     #expect(
       PasteService.restoreClipboard(snapshot, changeCountAfterPaste: pb.changeCount, markTransient: false, on: pb)
@@ -354,10 +367,10 @@ struct RestoreClipboardResultTests {
   }
 
   @Test("False when the guard declined")
-  func falseWhenDeclined() {
+  func falseWhenDeclined() async throws {
     let pb = NSPasteboard.withUniqueName()
     PasteService.copyToClipboard("user clipboard", to: pb, kind: .kept)
-    let snapshot = PasteService.saveClipboard(from: pb)
+    let snapshot = try #require(await PasteService.saveClipboard(from: pb))
     PasteService.copyToClipboard("our payload", to: pb, kind: .temporary)
     let stale = pb.changeCount
     PasteService.copyToClipboard("someone else", to: pb, kind: .kept)
@@ -392,13 +405,689 @@ struct RestoreClipboardResultTests {
   }
 
   @Test("True for an empty prior clipboard, which is restored by clearing")
-  func trueWhenPriorWasEmpty() {
+  func trueWhenPriorWasEmpty() async throws {
     let pb = NSPasteboard.withUniqueName()
-    let snapshot = PasteService.saveClipboard(from: pb)
+    let snapshot = try #require(await PasteService.saveClipboard(from: pb))
     PasteService.copyToClipboard("our payload", to: pb, kind: .temporary)
     #expect(
       PasteService.restoreClipboard(snapshot, changeCountAfterPaste: pb.changeCount, markTransient: false, on: pb)
         == true)
     #expect(pb.string(forType: .string) == nil)
+  }
+}
+
+/// Product-outcome & real-boundary coverage for `#2705` (PR 7A / `#4899`):
+/// proves `@MainActor` never stalls >= 2,000 ms on a slow/frozen pasteboard provider,
+/// never collapses a timed-out snapshot into an empty restore, and enforces single-lane
+/// `.busy` containment.
+@Suite(
+  "PasteService clipboard budget & non-blocking read (#2705, #4899)", .serialized,
+  .tags(.productOutcome, .realBoundary), .realBoundaryRun)
+struct PasteServiceClipboardBudgetTests {
+
+  @MainActor
+  @Test("saveClipboard, .busy containment, and lane recovery on SIGSTOP'd external provider")
+  func saveClipboardDoesNotFreezeOnStoppedProvider() async throws {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let initialCount = board.changeCount
+    let child = try StoppedPasteboardProviderProcess.spawn(
+      boardName: board.name.rawValue, text: "promised")
+    defer { child.cleanup() }
+
+    try await child.waitForReady(on: board, initialChangeCount: initialCount)
+    child.stop()
+
+    let watchdog = MainActorHeartbeatWatchdog(killPidOnTimeout: child.pid, timeoutSeconds: 2.0)
+    defer { watchdog.cancel() }
+    watchdog.start()
+
+    let start = ContinuousClock.now
+    let snapshot = await PasteService.saveClipboard(from: board)
+    let elapsed = ContinuousClock.now - start
+
+    // While child is still stopped and the worker stays wedged, a second read must fail fast as .busy.
+    let busyStart = ContinuousClock.now
+    let secondResult = await PasteService.boundedSaveClipboard(from: board, maximumBytes: nil)
+    let busyElapsed = ContinuousClock.now - busyStart
+
+    let snapshotState = watchdog.stopAndCollect()
+    child.resume()
+    let reachedPromise = await child.waitForPromised(timeoutSeconds: 2.0)
+
+    #expect(!snapshotState.watchdogFired, "MainActor wedged until watchdog rescued the stopped child")
+    #expect(elapsed < .seconds(1.2), "Expected bounded read (<1.2s), got \(elapsed)")
+    #expect(snapshotState.heartbeats >= 3, "MainActor did not stay responsive while provider stalled")
+    #expect(snapshot == nil, "Timed-out saveClipboard must return nil rather than fake empty snapshot")
+    if case .busy = secondResult {
+      // Expected single-lane .busy containment
+    } else {
+      Issue.record("Expected .busy while stopped provider held lane, got \(secondResult)")
+    }
+    #expect(busyElapsed < .seconds(0.1), "Expected instant .busy return, got \(busyElapsed)")
+    #expect(reachedPromise, "Admitted read never reached promised flavor on stopped provider")
+
+    // After child resumes and finishes providing, the serial lane clears and recovers cleanly.
+    var recovered: ClipboardSnapshot?
+    let recoveryDeadline = ContinuousClock.now + .seconds(2.0)
+    while ContinuousClock.now < recoveryDeadline {
+      if let candidate = await PasteService.saveClipboard(from: board) {
+        recovered = candidate
+        break
+      }
+      try await Task.sleep(for: .milliseconds(30))
+    }
+    let recoveredSnapshot = try #require(recovered, "ClipboardReadLane did not recover after child resumed")
+    #expect(
+      PasteService.plainText(fromItems: recoveredSnapshot.items) == .text("promised"))
+  }
+
+  @MainActor
+  @Test("beginTakeover refuses without touching board when external provider is SIGSTOP'd")
+  func beginTakeoverRefusesWithoutStallOnStoppedProvider() async throws {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let initialCount = board.changeCount
+    let child = try StoppedPasteboardProviderProcess.spawn(
+      boardName: board.name.rawValue, text: "promised")
+    defer { child.cleanup() }
+
+    try await child.waitForReady(on: board, initialChangeCount: initialCount)
+    let countBefore = board.changeCount
+    child.stop()
+
+    let watchdog = MainActorHeartbeatWatchdog(killPidOnTimeout: child.pid, timeoutSeconds: 2.0)
+    defer { watchdog.cancel() }
+    watchdog.start()
+
+    let start = ContinuousClock.now
+    let takeover = await ClipboardCleanup.beginTakeover(maximumBytes: 1024 * 1024, from: board)
+    let elapsed = ContinuousClock.now - start
+
+    let state = watchdog.stopAndCollect()
+    child.resume()
+    let reachedPromise = await child.waitForPromised(timeoutSeconds: 2.0)
+
+    #expect(!state.watchdogFired, "Quick Add takeover stalled @MainActor on frozen provider")
+    #expect(elapsed < .seconds(1.2), "Expected bounded takeover refusal, got \(elapsed)")
+    #expect(state.heartbeats >= 3, "MainActor did not stay responsive during takeover")
+    #expect(board.changeCount == countBefore, "Refused takeover must leave board untouched")
+    if case .boardTooBusy = takeover {
+      // Expected refusal
+    } else {
+      Issue.record("Expected .boardTooBusy, got \(takeover)")
+    }
+    #expect(reachedPromise, "Admitted read never reached promised flavor on stopped provider")
+
+    // Drain lane before next test exits.
+    try? await drainSharedLane(on: board)
+  }
+
+  @MainActor
+  @Test("manualPasteWithResult degrades to kept write without stall when external provider is SIGSTOP'd")
+  func manualPasteWritesKeptWithoutStallOnStoppedProvider() async throws {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let initialCount = board.changeCount
+    let child = try StoppedPasteboardProviderProcess.spawn(
+      boardName: board.name.rawValue, text: "promised")
+    defer { child.cleanup() }
+
+    try await child.waitForReady(on: board, initialChangeCount: initialCount)
+    child.stop()
+
+    let watchdog = MainActorHeartbeatWatchdog(killPidOnTimeout: child.pid, timeoutSeconds: 2.0)
+    defer { watchdog.cancel() }
+    watchdog.start()
+
+    var wroteKinds: [PasteService.WriteKind] = []
+    let start = ContinuousClock.now
+    let result = await ClipboardCleanup.manualPasteWithResult(
+      text: "dictated text",
+      restore: true,
+      markTransient: true,
+      on: board,
+      write: { text, targetBoard, kind in
+        wroteKinds.append(kind)
+        return ClipboardCleanup.defaultManualWrite(text, targetBoard, kind)
+      },
+      dispatch: { .posted }
+    )
+    let elapsed = ContinuousClock.now - start
+
+    let state = watchdog.stopAndCollect()
+    child.resume()
+    let reachedPromise = await child.waitForPromised(timeoutSeconds: 2.0)
+
+    #expect(!state.watchdogFired, "Manual paste stalled @MainActor on frozen provider")
+    #expect(elapsed < .seconds(1.2), "Expected bounded manual paste, got \(elapsed)")
+    #expect(state.heartbeats >= 3, "MainActor did not stay responsive during manual paste")
+    #expect(result == .dispatched)
+    #expect(wroteKinds == [.kept], "Unavailable snapshot with restore=true must fall back to .kept")
+    #expect(board.string(forType: .string) == "dictated text")
+    #expect(!ClipboardCleanup.hasPending, "Unavailable snapshot must not schedule an empty restore")
+    #expect(reachedPromise, "Admitted read never reached promised flavor on stopped provider")
+
+    try? await drainSharedLane(on: board)
+  }
+
+  @MainActor
+  private func drainSharedLane(on board: NSPasteboard) async throws {
+    let deadline = ContinuousClock.now + .seconds(2.0)
+    while ContinuousClock.now < deadline {
+      let res = await PasteService.boundedSaveClipboard(from: board, maximumBytes: nil)
+      if case .busy = res {
+        try await Task.sleep(for: .milliseconds(25))
+      } else {
+        return
+      }
+    }
+  }
+}
+
+/// Deterministic fast unit coverage for lane timeout/late rejection, `.changedDuringRead` refusal
+/// with unchanged AppKit `changeCount`, RTF/file-URL fidelity, post-capture destination revalidation,
+/// and concurrent main-actor writes alongside HIServices worker reads.
+@Suite(
+  "PasteService clipboard race, format, and ownership contracts (#2705, #4899)", .serialized,
+  .tags(.productOutcome))
+struct PasteServiceClipboardContractTests {
+
+  @Test("ClipboardReadLane rejects a result arriving past deadline, enforces .busy, and recovers")
+  func laneRejectsLateCompletionAndClearsBusyOnExit() async {
+    let clockLock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+    let startInstant = clockLock.withLock { $0 }
+    let lane = ClipboardReadLane(
+      scheduleDeadline: { _, _ in nil },
+      now: { clockLock.withLock { $0 } })
+
+    let lateResult = await lane.bounded(bound: .milliseconds(500)) { _, _ in
+      clockLock.withLock { $0 = startInstant + .milliseconds(600) }
+      return "late-value"
+    }
+    if case .timedOut = lateResult {
+      // Late worker result arrived after absolute deadline even without timer firing -> must timeout.
+    } else {
+      Issue.record("Expected .timedOut for late worker result, got \(lateResult)")
+    }
+
+    // Worker has exited, so lane must be clean and serve the next read normally.
+    clockLock.withLock { $0 = startInstant + .milliseconds(1000) }
+    let recovered = await lane.bounded(bound: .milliseconds(500)) { _, _ in "ok" }
+    if case .value("ok") = recovered {
+      // Expected
+    } else {
+      Issue.record("Expected recovered .value(\"ok\"), got \(recovered)")
+    }
+  }
+
+  @MainActor
+  @Test("Worker .changedDuringRead with unchanged AppKit count refuses manualCopy and manualPaste without touching board")
+  func changedDuringReadRefusesManualWritersEvenWithUnchangedAppKitCount() async {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("user prior clipboard", forType: .string)
+    let countBefore = board.changeCount
+
+    let changedReader: PasteService.SnapshotWorkerReader = { _, _, _, _ in .changedDuringRead }
+    var writes = 0
+
+    let copyResult = await ClipboardCleanup.manualCopy(
+      text: "dictation copy",
+      on: board,
+      write: { text, b, kind in
+        writes += 1
+        return ClipboardCleanup.defaultManualWrite(text, b, kind)
+      },
+      snapshotReader: changedReader)
+    #expect(copyResult == .clipboardBusy)
+    #expect(writes == 0)
+    #expect(board.changeCount == countBefore)
+    #expect(board.string(forType: .string) == "user prior clipboard")
+
+    var dispatches = 0
+    let pasteResult = await ClipboardCleanup.manualPasteWithResult(
+      text: "dictation paste",
+      restore: true,
+      markTransient: true,
+      on: board,
+      write: { text, b, kind in
+        writes += 1
+        return ClipboardCleanup.defaultManualWrite(text, b, kind)
+      },
+      snapshotReader: changedReader,
+      dispatch: {
+        dispatches += 1
+        return .posted
+      })
+    #expect(pasteResult == .clipboardBusy)
+    #expect(writes == 0)
+    #expect(dispatches == 0)
+    #expect(board.changeCount == countBefore)
+    #expect(board.string(forType: .string) == "user prior clipboard")
+  }
+
+  @MainActor
+  @Test("Genuine empty board vs .unreadable flavor never collapses failure into clearContents()")
+  func genuineEmptyVsUnreadableDoesNotClobber() async throws {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+
+    board.clearContents()
+    let emptyRes = await PasteService.boundedSaveClipboard(from: board, maximumBytes: nil)
+    if case .captured(let snap) = emptyRes {
+      #expect(snap.items.isEmpty)
+    } else {
+      Issue.record("Expected .captured(items: []) for cleared board")
+    }
+
+    board.clearContents()
+    board.setString("keep me safe", forType: .string)
+    let unreadableReader: PasteService.SnapshotWorkerReader = { _, _, _, _ in .unreadable }
+    let badRes = await PasteService.boundedSaveClipboard(
+      from: board, maximumBytes: nil, reader: unreadableReader)
+    if case .unreadable = badRes {
+      // Expected distinct .unreadable outcome
+    } else {
+      Issue.record("Expected .unreadable, got \(badRes)")
+    }
+    #expect(await PasteService.saveClipboard(from: board) != nil)
+    #expect(board.string(forType: .string) == "keep me safe")
+  }
+
+  @MainActor
+  @Test("RTF-only and multi-item file URLs round-trip and decode identically across live and held reads")
+  func rtfOnlyAndMultiItemFilesRoundTripAndDecode() async throws {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+
+    let rtf = try NSAttributedString(string: "Formatted\nSnippet").data(
+      from: NSRange(location: 0, length: 17),
+      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+    board.clearContents()
+    #expect(board.setData(rtf, forType: .rtf))
+
+    let livePlain = await PasteService.boundedReadPlainText(from: board)
+    #expect(livePlain == .text("Formatted\nSnippet"))
+
+    let rtfSnapshot = try #require(await PasteService.saveClipboard(from: board))
+    #expect(PasteService.plainText(fromItems: rtfSnapshot.items) == .text("Formatted\nSnippet"))
+
+    // Inherited pending snapshot must agree with live read even when board holds temporary dictation.
+    let pasteCount = PasteService.copyToClipboardReturningChangeCount(
+      "temporary dictation", to: board, kind: .temporary).changeCount
+    ClipboardCleanup.scheduleRestore(
+      rtfSnapshot, changeCountAfterPaste: pasteCount, markTransient: true, tier: .cgEvent, on: board)
+    #expect(await ClipboardCleanup.userPlainText(from: board) == "Formatted\nSnippet")
+    ClipboardCleanup.resetPendingForTests()
+
+    // Multi-item file URLs round-trip cleanly.
+    let urls = [
+      TestTemporaryDirectory.url.appendingPathComponent("ew-file-a") as NSURL,
+      TestTemporaryDirectory.url.appendingPathComponent("ew-file-b") as NSURL,
+    ]
+    board.clearContents()
+    #expect(board.writeObjects(urls))
+    let filesSnapshot = try #require(await PasteService.saveClipboard(from: board))
+    #expect(filesSnapshot.items.count == 2)
+
+    let afterWrite = PasteService.copyToClipboardReturningChangeCount(
+      "temp overwrite", to: board, kind: .temporary).changeCount
+    #expect(
+      PasteService.restoreClipboard(
+        filesSnapshot, changeCountAfterPaste: afterWrite, markTransient: false, on: board))
+    #expect(board.pasteboardItems?.count == 2)
+  }
+
+  @MainActor
+  @Test("Post-capture destination revalidation blocks window switch and suppresses newer clipboard copies")
+  func postCaptureRevalidationBlocksWindowSwitchAndNewerCopy() {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("initial", forType: .string)
+
+    let ax = PastedRegionFakeAX()
+    let scheduler = PastedRegionFakeScheduler()
+    let app = NSRunningApplication.current
+    let pid = app.processIdentifier
+    let expectedWindow = AXUIElementCreateApplication(pid + 20_000)
+    let switchedWindow = AXUIElementCreateApplication(pid + 20_001)
+    ax.runningPIDs = [pid]
+    ax.frontmost = pid
+    ax.focusedWindows[pid] = .window(expectedWindow)
+
+    let executor = PasteCascadeExecutor(
+      pasteboard: board, policy: .baseline, revealPatience: nil,
+      landingAX: ax, landingScheduler: scheduler)
+    let request = PasteDeliveryRequest(
+      legacyText: "dictation", repairedText: nil, caretContext: nil,
+      candidateDeletesDictatedText: false, targetApp: app, targetElement: nil,
+      targetElementIsRetried: false, restoreClipboardAfterPaste: true,
+      keepDictationsOutOfClipboardHistory: false, terminalBudget: nil)
+    let payload: (text: String, kind: PasteService.PastePayloadKind) = ("dictation", .legacy)
+
+    // 1. User switches windows during capture suspension -> refused cleanly before write.
+    let count1 = board.changeCount
+    let gen1 = ClipboardCleanup.deliveryGeneration
+    ax.focusedWindows[pid] = .window(switchedWindow)
+    let switchedResult = executor.revalidateDestinationAfterSnapshotCapture(
+      capture: .unavailableOnStableBoard,
+      captureSuspended: true,
+      tier: .cgEvent,
+      stage: "cgevent",
+      app: app,
+      target: .window(expectedWindow),
+      request: request,
+      tier1BoundTheTarget: false,
+      bundleId: app.bundleIdentifier ?? "test",
+      requireCapturedFocus: false,
+      checkOmnibox: false,
+      preSnapshotBoardCount: count1,
+      preSnapshotGeneration: gen1,
+      preSnapshotBoardID: ObjectIdentifier(board),
+      initialPayload: payload)
+    if case .refused(_, let isWindowRefusal) = switchedResult {
+      #expect(isWindowRefusal)
+    } else {
+      Issue.record("Expected window switch refusal, got \(switchedResult)")
+    }
+
+    // 2. Window stays valid, but user copies newer text during capture suspension -> suppressed.
+    ax.focusedWindows[pid] = .window(expectedWindow)
+    let count2 = board.changeCount
+    let gen2 = ClipboardCleanup.deliveryGeneration
+    board.clearContents()
+    board.setString("user copied during read", forType: .string)
+    let newerCopyResult = executor.revalidateDestinationAfterSnapshotCapture(
+      capture: .unavailableOnStableBoard,
+      captureSuspended: true,
+      tier: .appleScript,
+      stage: "applescript",
+      app: app,
+      target: .window(expectedWindow),
+      request: request,
+      tier1BoundTheTarget: false,
+      bundleId: app.bundleIdentifier ?? "test",
+      requireCapturedFocus: false,
+      checkOmnibox: false,
+      preSnapshotBoardCount: count2,
+      preSnapshotGeneration: gen2,
+      preSnapshotBoardID: ObjectIdentifier(board),
+      initialPayload: payload)
+    if case .suppressed = newerCopyResult {
+      // Expected newer-copy suppression
+    } else {
+      Issue.record("Expected newer copy suppression, got \(newerCopyResult)")
+    }
+  }
+
+  @MainActor
+  @Test("Concurrent main-actor NSPasteboard writes alongside off-main HIServices reads produce zero torn snapshots")
+  func concurrentMainActorWritesAndOffMainReadsRemainCoherent() async throws {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+
+    for iteration in 0..<25 {
+      let textA = "coherent-A-\(iteration)"
+      let textB = "coherent-B-\(iteration)"
+      PasteService.copyToClipboard(textA, to: board, kind: .kept)
+
+      let readTask = Task { @MainActor in
+        await PasteService.boundedSaveClipboard(from: board, maximumBytes: nil)
+      }
+      if iteration.isMultiple(of: 2) {
+        await Task.yield()
+      }
+      // Mutate immediately on MainActor while the off-main HIServices reader is running.
+      PasteService.copyToClipboard(textB, to: board, kind: .kept)
+      let outcome = await readTask.value
+
+      switch outcome {
+      case .captured(let snapshot):
+        if case .text(let value) = PasteService.plainText(fromItems: snapshot.items) {
+          #expect(value == textA || value == textB)
+        } else {
+          Issue.record("Torn non-text snapshot on iteration \(iteration)")
+        }
+      case .changedDuringRead:
+        // Expected when @MainActor overwrite raced mid-read.
+        break
+      case .unreadable, .timedOut, .busy, .exceededBytes, .cancelled:
+        Issue.record("Unexpected read outcome on local concurrent write: \(outcome)")
+      }
+    }
+  }
+}
+
+// MARK: - Helpers
+
+private final class MainActorHeartbeatWatchdog: @unchecked Sendable {
+  private let queue = DispatchQueue(label: "com.enviouswispr.test.watchdog")
+  private let lock = NSLock()
+  private let killPidOnTimeout: pid_t
+  private let timeoutSeconds: Double
+  private var heartbeats = 0
+  private var watchdogFired = false
+  private var cancelled = false
+  private var timer: DispatchSourceTimer?
+
+  init(killPidOnTimeout: pid_t, timeoutSeconds: Double) {
+    self.killPidOnTimeout = killPidOnTimeout
+    self.timeoutSeconds = timeoutSeconds
+  }
+
+  func start() {
+    let deadlineTimer = DispatchSource.makeTimerSource(queue: queue)
+    deadlineTimer.schedule(deadline: .now() + .milliseconds(40), repeating: .milliseconds(40))
+    let started = ContinuousClock.now
+    deadlineTimer.setEventHandler { [weak self] in
+      guard let self else { return }
+      let isCancelled = self.lock.withLock { self.cancelled }
+      if isCancelled {
+        deadlineTimer.cancel()
+        return
+      }
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        self.lock.withLock {
+          if !self.cancelled { self.heartbeats += 1 }
+        }
+      }
+      if ContinuousClock.now - started >= .seconds(self.timeoutSeconds) {
+        let shouldFire = self.lock.withLock { () -> Bool in
+          guard !self.cancelled && !self.watchdogFired else { return false }
+          self.watchdogFired = true
+          return true
+        }
+        if shouldFire {
+          kill(self.killPidOnTimeout, SIGCONT)
+          kill(self.killPidOnTimeout, SIGKILL)
+        }
+        deadlineTimer.cancel()
+      }
+    }
+    lock.withLock { self.timer = deadlineTimer }
+    deadlineTimer.resume()
+  }
+
+  func stopAndCollect() -> (heartbeats: Int, watchdogFired: Bool) {
+    lock.withLock {
+      cancelled = true
+      timer?.cancel()
+      timer = nil
+      return (heartbeats, watchdogFired)
+    }
+  }
+
+  func cancel() {
+    _ = stopAndCollect()
+  }
+}
+
+private final class StoppedPasteboardProviderProcess: @unchecked Sendable {
+  private static let cachedBinaryURL = OSAllocatedUnfairLock<URL?>(initialState: nil)
+
+  let process: Process
+  var pid: pid_t { process.processIdentifier }
+  private let stdoutHandle: FileHandle
+  private let lineLock = NSLock()
+  private var lines: [String] = []
+  private var stopped = false
+
+  private init(process: Process, stdoutHandle: FileHandle) {
+    self.process = process
+    self.stdoutHandle = stdoutHandle
+    stdoutHandle.readabilityHandler = { [weak self] handle in
+      let data = handle.availableData
+      guard !data.isEmpty, let chunk = String(data: data, encoding: .utf8) else { return }
+      self?.appendLines(chunk)
+    }
+  }
+
+  private func appendLines(_ chunk: String) {
+    lineLock.withLock {
+      for part in chunk.split(separator: "\n", omittingEmptySubsequences: true) {
+        lines.append(String(part))
+      }
+    }
+  }
+
+  private func hasLine(_ prefix: String) -> Bool {
+    lineLock.withLock { lines.contains { $0.hasPrefix(prefix) } }
+  }
+
+  static func spawn(boardName: String, text: String) throws -> StoppedPasteboardProviderProcess {
+    let binary = try helperBinaryURL()
+    let process = Process()
+    process.executableURL = binary
+    process.arguments = [boardName, text]
+    let pipe = Pipe()
+    process.standardOutput = pipe
+    process.standardError = FileHandle.nullDevice
+    try process.run()
+    return StoppedPasteboardProviderProcess(process: process, stdoutHandle: pipe.fileHandleForReading)
+  }
+
+  @MainActor
+  func waitForReady(
+    on board: NSPasteboard, initialChangeCount: Int, timeoutSeconds: Double = 5.0
+  ) async throws {
+    let deadline = ContinuousClock.now + .seconds(timeoutSeconds)
+    while ContinuousClock.now < deadline {
+      if hasLine("READY") && board.changeCount != initialChangeCount { return }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    throw NSError(domain: "StoppedPasteboardProviderProcess", code: 1, userInfo: [
+      NSLocalizedDescriptionKey: "Child provider did not publish promise within \(timeoutSeconds)s",
+    ])
+  }
+
+  func waitForPromised(timeoutSeconds: Double) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(timeoutSeconds)
+    while ContinuousClock.now < deadline {
+      if hasLine("PROMISED") { return true }
+      try? await Task.sleep(for: .milliseconds(20))
+    }
+    return hasLine("PROMISED")
+  }
+
+  func stop() {
+    stopped = true
+    kill(pid, SIGSTOP)
+  }
+
+  func resume() {
+    if stopped {
+      kill(pid, SIGCONT)
+      stopped = false
+    }
+  }
+
+  func cleanup() {
+    resume()
+    stdoutHandle.readabilityHandler = nil
+    if process.isRunning {
+      kill(pid, SIGKILL)
+    }
+    process.waitUntilExit()
+  }
+
+  private static func helperBinaryURL() throws -> URL {
+    if let cached = cachedBinaryURL.withLock({ $0 }),
+      FileManager.default.isExecutableFile(atPath: cached.path)
+    {
+      return cached
+    }
+    let dir = TestTemporaryDirectory.url
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let sourceURL = dir.appendingPathComponent("ew_pasteboard_provider_\(ProcessInfo.processInfo.processIdentifier).swift")
+    let binURL = dir.appendingPathComponent("ew_pasteboard_provider_\(ProcessInfo.processInfo.processIdentifier)")
+    let source = """
+      import AppKit
+      import Foundation
+
+      final class Provider: NSObject, NSPasteboardItemDataProvider {
+        let text: String
+        init(text: String) { self.text = text }
+        func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+          print("PROMISED \\(type.rawValue)")
+          fflush(stdout)
+          item.setString(text, forType: type)
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { exit(0) }
+        }
+        func pasteboardFinishedWithDataProvider(_ pasteboard: NSPasteboard) {}
+      }
+
+      let args = CommandLine.arguments
+      guard args.count >= 3 else { exit(2) }
+      let board = NSPasteboard(name: .init(args[1]))
+      let provider = Provider(text: args[2])
+      let item = NSPasteboardItem()
+      item.setDataProvider(provider, forTypes: [.string])
+      board.clearContents()
+      guard board.writeObjects([item]) else { exit(3) }
+      DispatchQueue.main.async {
+        print("READY")
+        fflush(stdout)
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 10.0) { exit(0) }
+      RunLoop.main.run()
+      """
+    try source.write(to: sourceURL, atomically: true, encoding: .utf8)
+    let compiler = Process()
+    compiler.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+    compiler.arguments = ["swiftc", "-O", sourceURL.path, "-o", binURL.path]
+    let errPipe = Pipe()
+    compiler.standardError = errPipe
+    try compiler.run()
+    compiler.waitUntilExit()
+    guard compiler.terminationStatus == 0 else {
+      let msg = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+      throw NSError(domain: "StoppedPasteboardProviderProcess", code: 4, userInfo: [
+        NSLocalizedDescriptionKey: "swiftc failed: \(msg)",
+      ])
+    }
+    cachedBinaryURL.withLock { $0 = binURL }
+    return binURL
   }
 }

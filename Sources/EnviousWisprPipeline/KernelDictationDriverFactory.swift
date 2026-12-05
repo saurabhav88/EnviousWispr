@@ -784,8 +784,9 @@ public enum KernelDictationDriverFactory {
       // omission; this is the production wiring, so here it is passed explicitly.
       copyToClipboard: { text, kind in
         let board = NSPasteboard.general
-        PasteService.copyToClipboard(text, to: board, kind: kind)
-        return ClipboardCleanup.boardHolds(text, board)
+        let previous = board.changeCount
+        let receipt = PasteService.copyToClipboard(text, to: board, kind: kind)
+        return receipt.ownsBoard(on: board, previousCount: previous)
       }
     )
 

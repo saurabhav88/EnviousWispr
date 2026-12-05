@@ -101,8 +101,8 @@ public enum ClipboardCleanup {
     /// because `mustRewriteClipboardToLegacy` requires `!willRestoreUserClipboard`.
     /// Since #3106 PR B it is also pending for a checked paste whose payload was
     /// already legacy, so the one task can wait for the landing decision; its
-    /// rewrite is then a no-op.
-    case legacyRewrite(String)
+    /// rewrite is then a no-op (`alreadyUnmarkedLegacy` skips any board readback).
+    case legacyRewrite(String, alreadyUnmarkedLegacy: Bool)
 
     var label: String {
       switch self {
@@ -189,7 +189,7 @@ public enum ClipboardCleanup {
     pending?.task.cancel()
     pending = nil
     activeTakeover = nil
-    activeAsyncHold = nil
+    activeAsyncHolds.removeAll()
     supersededTakeovers.removeAll()
   }
 
@@ -221,22 +221,34 @@ public enum ClipboardCleanup {
   /// down while the user's clipboard is held in memory by a caller that has already written to the
   /// board, which loses it exactly the way the 200 ms window this property was created for does.
   public static var hasPending: Bool {
-    pending != nil || activeTakeover != nil || activeAsyncHold != nil
+    pending != nil || activeTakeover != nil || !activeAsyncHolds.isEmpty
   }
 
-  /// Active async board transaction (e.g. Apple Screen Sharing's cooperative focus bounce across
-  /// an `await`) so `isBoardHeldForManualWrite`, `beginTakeover`, and `hasPending` see the in-flight
-  /// clipboard ownership (#1070).
-  private static var activeAsyncHold: UUID?
+  /// Active async board transactions (e.g. Apple Screen Sharing's cooperative focus bounce or
+  /// manual off-main snapshot capture across an `await`) so `isBoardHeldForManualWrite`,
+  /// `beginTakeover`, and `hasPending` see every in-flight clipboard owner (#1070, #4899).
+  private static var activeAsyncHolds: Set<UUID> = []
+
+  /// Monotonically incremented every time a dictation delivery claims or mutates the board
+  /// (including restore-off and Tier 3 / Escape Recovery fallback paths even when no takeover exists)
+  /// so suspended manual or Quick Add captures can detect interleaved claims (#4899).
+  package private(set) static var deliveryGeneration: UInt64 = 0
 
   static func beginAsyncBoardHold() -> UUID {
     let id = UUID()
-    activeAsyncHold = id
+    activeAsyncHolds.insert(id)
+    return id
+  }
+
+  private static func tryBeginAsyncBoardHold() -> UUID? {
+    guard activeAsyncHolds.isEmpty else { return nil }
+    let id = UUID()
+    activeAsyncHolds.insert(id)
     return id
   }
 
   static func endAsyncBoardHold(_ id: UUID) {
-    if activeAsyncHold == id { activeAsyncHold = nil }
+    activeAsyncHolds.remove(id)
   }
 
   // MARK: - The takeover, and why it has to be visible to delivery (#2465)
@@ -287,6 +299,7 @@ public enum ClipboardCleanup {
   /// rather than the layer, which is what stops the one writer outside this module from being the
   /// one that is invisible.
   public static func deliveryClaimsBoard() {
+    deliveryGeneration &+= 1
     guard let takeover = activeTakeover else { return }
     supersededTakeovers.insert(takeover.id)
     activeTakeover = nil
@@ -298,52 +311,97 @@ public enum ClipboardCleanup {
     supersededTakeovers.remove(token)
   }
 
+  /// Outcome of capturing the logical clipboard for a delivery or manual write (#4899).
+  ///
+  /// Distinguishes a stable unavailable read (`.unavailableOnStableBoard`, where Heart Path / manual
+  /// reuse may fall back to a `.kept` write) from `.changedDuringRead` / `.cancelled` (which must
+  /// refuse stale writes even when AppKit `changeCount` appears unchanged).
+  enum DeliverySnapshotCapture: Sendable {
+    case captured(ClipboardSnapshot)
+    case capturedSynchronously(ClipboardSnapshot)
+    case unavailableOnStableBoard
+    case changedDuringRead
+    case cancelled
+
+    var snapshot: ClipboardSnapshot? {
+      switch self {
+      case .captured(let snapshot), .capturedSynchronously(let snapshot): return snapshot
+      case .unavailableOnStableBoard, .changedDuringRead, .cancelled: return nil
+      }
+    }
+
+    var didSuspend: Bool {
+      if case .capturedSynchronously = self { return false }
+      return true
+    }
+  }
+
   /// The user's clipboard as it stood before OUR payloads began landing on it.
   ///
   /// Routes call this instead of `PasteService.saveClipboard()` so a delivery
   /// beginning while cleanup is outstanding cannot photograph our own previous
   /// payload and mistake it for the user's clipboard.
-  static func snapshotForDelivery(from board: NSPasteboard = .general) -> ClipboardSnapshot {
-    // **A NON-DELIVERY transaction is in flight, and the heart does not wait for a limb (#2465).**
-    // Quick Add's clipboard fallback holds the board across awaits, so a dictation can reach its
-    // paste in the middle of one. The board right now may hold the target app's Copy response or
-    // nothing meaningful, and photographing it would hand the user that instead of their clipboard.
-    //
-    // So delivery INHERITS the user's clipboard from the takeover, exactly as it inherits from a
-    // pending restore, and the takeover is marked superseded: it will abandon rather than restore
-    // over the payload this delivery is about to write. Checked FIRST because a takeover has
-    // already cancelled any `pending`, so there is nothing below to find.
+  ///
+  /// Separates capture from commit when an off-main foreign read suspends: active takeovers and
+  /// fresh pending ops inherit synchronously (0 awaits); only an un-held foreign read awaits
+  /// `PasteService.boundedSaveClipboard`, leaving `activeAsyncHold` untouched and leaving any
+  /// newly arrived takeover/pending un-superseded until the caller commits.
+  static func snapshotForDelivery(from board: NSPasteboard = .general) async -> DeliverySnapshotCapture
+  {
     if let payload = activeTakeover?.payload {
       deliveryClaimsBoard()
-      return payload
+      return .capturedSynchronously(payload)
     }
 
-    guard let current = pending else { return PasteService.saveClipboard(from: board) }
-
-    guard board.changeCount == current.changeCountAfterPaste else {
-      // The board moved: someone else owns it now, the pending value is stale,
-      // and its cleanup must not fire either — it would overwrite whatever the
-      // user just copied.
+    if let current = pending {
+      if board.changeCount == current.changeCountAfterPaste {
+        switch current.operation {
+        case .restore(let snapshot, markTransient: _):
+          return .capturedSynchronously(snapshot)
+        case .legacyRewrite(let legacyText, alreadyUnmarkedLegacy: _):
+          return .capturedSynchronously(
+            ClipboardSnapshot(
+              items: [[.string: Data(legacyText.utf8)]],
+              changeCount: board.changeCount))
+        }
+      }
+      // Stale pending: its board has moved on, so cancel it now without disturbing any fresh work.
       current.task.cancel()
       pending = nil
-      return PasteService.saveClipboard(from: board)
     }
 
-    switch current.operation {
-    case .restore(let snapshot, markTransient: _):
-      // Our payload is still on the board and a real user clipboard is being
-      // held for it. THAT is the user's clipboard, not what the board shows.
-      return snapshot
+    return await captureForeignSnapshot(from: board)
+  }
 
-    case .legacyRewrite(let legacyText):
-      // No user clipboard is held here — restore was off for that delivery. But
-      // the board holds the REPAIRED payload and this delivery is about to
-      // supersede the rewrite that would have replaced it, so photographing the
-      // board would preserve exactly the text the rewrite exists to remove.
-      // Inherit what the board WOULD have held had the rewrite run.
-      return ClipboardSnapshot(
-        items: [[.string: Data(legacyText.utf8)]],
-        changeCount: board.changeCount)
+  /// Pure off-main capture without mutating `pending` or `activeTakeover` (`manualPaste*`, `manualCopy`).
+  private static func captureSnapshotForManualWrite(
+    from board: NSPasteboard,
+    reader: @escaping PasteService.SnapshotWorkerReader = PasteService.defaultSnapshotWorkerReader
+  ) async -> DeliverySnapshotCapture {
+    guard activeTakeover == nil else { return .unavailableOnStableBoard }
+    if let current = pending {
+      guard board.changeCount != current.changeCountAfterPaste else {
+        return .unavailableOnStableBoard
+      }
+    }
+    return await captureForeignSnapshot(from: board, reader: reader)
+  }
+
+  private static func captureForeignSnapshot(
+    from board: NSPasteboard,
+    reader: @escaping PasteService.SnapshotWorkerReader = PasteService.defaultSnapshotWorkerReader
+  ) async -> DeliverySnapshotCapture {
+    switch await PasteService.boundedSaveClipboard(
+      from: board, maximumBytes: nil, reader: reader)
+    {
+    case .captured(let snapshot):
+      return .captured(snapshot)
+    case .changedDuringRead:
+      return .changedDuringRead
+    case .cancelled:
+      return .cancelled
+    case .timedOut, .busy, .unreadable, .exceededBytes:
+      return .unavailableOnStableBoard
     }
   }
 
@@ -386,8 +444,8 @@ public enum ClipboardCleanup {
   /// (`ClipboardIsolationFreezeTests`, whose first layer is a required seam rather than a scan).
   ///
   /// It promises nothing atomic against writes by other processes, and nothing here needs it to.
-  static func userPlainText(from board: NSPasteboard) -> String? {
-    guard var text = logicalPlainText(from: board) else { return nil }
+  static func userPlainText(from board: NSPasteboard) async -> String? {
+    guard var text = await logicalPlainText(from: board) else { return nil }
     // **Made contiguous here, once, and the reason is measured.** A string still bridged from
     // `NSString` has no UTF-8 buffer to hand `memmem`, so the snippet matcher's search would fall
     // back to `String.contains` at 126 ms per 10 MiB instead of 4 ms (#3018 §16b). The copy is
@@ -396,15 +454,18 @@ public enum ClipboardCleanup {
     return text
   }
 
-  private static func logicalPlainText(from board: NSPasteboard) -> String? {
+  private static func logicalPlainText(from board: NSPasteboard) async -> String? {
     // Checked FIRST, exactly as `snapshotForDelivery` checks it: a takeover has already cancelled
     // any `pending`, so there is nothing below to find.
     if let payload = activeTakeover?.payload { return plainText(in: payload) }
 
     guard let current = pending, board.changeCount == current.changeCountAfterPaste else {
       // Nothing pending, or the board moved on and the pending value is stale. Either way what is
-      // on the board now IS the user's clipboard.
-      return board.string(forType: .string)
+      // on the board now IS the user's clipboard — read off-main under budget.
+      guard case .text(let value) = await PasteService.boundedReadPlainText(from: board) else {
+        return nil
+      }
+      return value
     }
 
     switch current.operation {
@@ -412,22 +473,19 @@ public enum ClipboardCleanup {
       // Our payload is still on the board and the real clipboard is held for it.
       return plainText(in: snapshot)
 
-    case .legacyRewrite(let legacyText):
+    case .legacyRewrite(let legacyText, alreadyUnmarkedLegacy: _):
       // The board holds the repaired payload; the legacy text is what it will hold.
       return legacyText
     }
   }
 
-  /// The first plain-text representation in a held snapshot, or nil for a snapshot holding none.
-  ///
-  /// Decoded from the snapshot rather than read off the board, because in every branch that uses
-  /// it the board does NOT hold the text in question — that is the whole reason the snapshot is
-  /// being held.
+  /// The first/joined plain-text representation in a held snapshot using the exact same rules
+  /// as live `boundedReadPlainText` reads (#4899).
   private static func plainText(in snapshot: ClipboardSnapshot) -> String? {
-    for item in snapshot.items {
-      if let data = item[.string] { return String(decoding: data, as: UTF8.self) }
-    }
-    return nil
+    let deadline = ContinuousClock.now + .seconds(PasteService.clipboardSnapshotBudgetSeconds)
+    guard case .text(let value) = PasteService.plainText(fromItems: snapshot.items, deadline: deadline)
+    else { return nil }
+    return value
   }
 
   // MARK: - Taking the board over for a non-delivery write (#2465)
@@ -506,136 +564,84 @@ public enum ClipboardCleanup {
   ///   the wider reading, and a test used to depend on it.
   static func beginTakeover(
     maximumBytes: Int,
-    from board: NSPasteboard = .general
-  ) -> Takeover {
-    // **A second takeover REFUSES rather than replacing the first.** Overwriting `activeTakeover`
-    // would leave the first token unmarked, so its owner would pass `wasSuperseded`, fail to clear
-    // the newer takeover because the ids differ, and restore over work it does not own.
-    //
-    // Production cannot reach this today — both doors sit behind one `isAcquiring` flag in
-    // `QuickAddWiring` — and that is exactly why the primitive has to say no rather than rely on it.
-    // A guard one layer up in another module is a convention; this is the contract. Refusing rather
-    // than choosing is what `tools-and-apps.md` asks of anything that ACTS on a shared resource.
+    from board: NSPasteboard = .general,
+    budgetSeconds: Double = PasteService.clipboardSnapshotBudgetSeconds
+  ) async -> Takeover {
     guard activeTakeover == nil else { return .alreadyInFlight }
-    if activeAsyncHold != nil { return .deliveryInFlight }
+    if !activeAsyncHolds.isEmpty { return .deliveryInFlight }
 
-    // **The payload and the baseline must describe the SAME MOMENT, and an earlier version sampled
-    // them at two.** It read the payload, then took `board.changeCount` afterwards as the baseline.
-    // A write landing between those two reads produced a stale payload paired with a baseline
-    // saying nothing had changed since — so the caller would later restore that stale payload over
-    // the interloper's write, believing it still owned the board. `saveClipboard` also iterates the
-    // items, so a concurrent write can tear the payload itself.
-    //
-    // Fixed by bracketing: read the count, build the payload, read the count again, and accept only
-    // when it did not move. That makes "the payload and the baseline agree" a checked fact rather
-    // than an assumption about how fast two adjacent lines run.
-    //
-    // Bounded rather than looped forever: a board being written continuously is a board we should
-    // not be taking over at all, and `clipboardTooLarge` is the honest answer for "we could not get
-    // a clean picture of your clipboard, so we left it alone" — it is the refusal that promises the
-    // caller nothing was touched, which is exactly what happened.
-    //
-    // Found by a refutation run against this file's class enumeration, on the CORRELATED-VALUE
-    // ATOMICITY axis, which that enumeration did not have.
-    // **REFUSE while a FRESH cleanup is pending, because the board is not ours to take.**
-    //
-    // A fresh pending operation means a dictation just wrote the board and the target application is
-    // still reading it — asynchronously, on its own schedule. That 200 ms window is the entire
-    // reason `clipboardRestoreDelayMs` exists. A checked cleanup (#3106 PR B) holds the slot through
-    // its landing decision, so Quick Add refuses for that longer window too. An earlier version CANCELLED that cleanup and granted
-    // the takeover, and the caller then posted a Copy that replaced the board content before the
-    // target had read the paste we already sent it. That is the wrong-text failure, reached from the
-    // other direction: not restoring too late, but overwriting too early.
-    //
-    // Heart and limbs again, and the limb yields again: Quick Add's fallback simply does not run
-    // during that window. The cost is a refusal while cleanup remains pending: 200 ms for an
-    // unchecked paste, or through the landing decision for a checked paste; the alternative is
-    // corrupting the paste itself. Found by cloud review on PR #2472.
-    //
-    // A STALE pending operation is a different thing — its board has already moved on, so nothing is
-    // mid-read and `intendedPayload` correctly snapshots the user's current clipboard.
     if let current = pending, board.changeCount == current.changeCountAfterPaste {
       return .deliveryInFlight
     }
 
+    let deadline = ContinuousClock.now + .seconds(budgetSeconds)
+    let initialGeneration = deliveryGeneration
     var payload: ClipboardSnapshot?
     var baseline = 0
     for _ in 0..<Self.takeoverSnapshotAttempts {
+      guard !Task.isCancelled else { return .boardTooBusy }
+      guard ContinuousClock.now < deadline else { return .boardTooBusy }
       let before = board.changeCount
-      // The budget is passed DOWN so it bounds what we touch, not just what we keep. Nil here means
-      // the clipboard exceeded it and nothing usable was captured.
-      guard let candidate = intendedPayload(from: board, maximumBytes: maximumBytes) else {
-        // This one IS the budget: the snapshot refused because the bytes exceeded it.
-        return .clipboardTooLarge
+      if let current = pending, before == current.changeCountAfterPaste {
+        return .deliveryInFlight
       }
-      guard board.changeCount == before else { continue }
-      payload = candidate
-      baseline = before
+      switch await intendedPayload(from: board, maximumBytes: maximumBytes, deadline: deadline) {
+      case .captured(let candidate):
+        // Re-check all holds, cancellation, delivery claims, and baseline after suspension.
+        guard !Task.isCancelled else { return .boardTooBusy }
+        if activeTakeover != nil { return .alreadyInFlight }
+        if !activeAsyncHolds.isEmpty || deliveryGeneration != initialGeneration {
+          return .deliveryInFlight
+        }
+        if let current = pending, board.changeCount == current.changeCountAfterPaste {
+          return .deliveryInFlight
+        }
+        guard board.changeCount == before else { continue }
+        payload = candidate
+        baseline = before
+      case .exceededBytes:
+        return .clipboardTooLarge
+      case .changedDuringRead:
+        continue
+      case .timedOut, .busy, .unreadable, .cancelled:
+        return .boardTooBusy
+      }
       break
     }
-    // Distinct from the budget refusal: the attempts ran out because the board kept MOVING, which
-    // says nothing about its size.
     guard let payload else { return .boardTooBusy }
 
-    // Commit. Any pending operation is abandoned whether or not it was stale: a fresh one would fire
-    // on top of our restore, a stale one would overwrite whatever the user copied, and the caller is
-    // about to write to the board either way.
+    // Commit: cancel any stale pending operation only once the takeover actually grants.
     if let current = pending {
       pending = nil
       current.task.cancel()
     }
 
-    // Registered BEFORE returning, so a delivery starting one line later can already see it. The
-    // window between granting and registering would otherwise be the very race this closes.
     let token = UUID()
     activeTakeover = ActiveTakeover(id: token, payload: payload)
-
-    // The baseline is the count that was VERIFIED to describe this payload, never a fresh read
-    // taken here — a fresh read would reintroduce the gap this method just closed.
     return .granted(payload: payload, baseline: baseline, token: token)
   }
 
-  /// How many times to try for a payload and a change count that describe the same moment.
-  ///
-  /// Three rather than one because an ordinary clipboard manager writing once should not cost the
-  /// user the feature, and rather than unbounded because a board being written continuously is a
-  /// board we should not be taking over.
   private static let takeoverSnapshotAttempts = 3
 
-  /// What the user's clipboard IS right now, for a caller about to overwrite it.
-  ///
-  /// **Pure: it reads `pending` and the board and mutates neither.** That is the whole difference
-  /// from `snapshotForDelivery`, which cancels a stale pending operation as a side effect of being
-  /// asked. The three cases are the same three, and they are deliberately NOT shared with that
-  /// method: one is a query and the other is a step in a transaction, and collapsing them is how a
-  /// refusal comes to have side effects.
-  ///
-  /// **Takes the budget rather than being measured afterwards.** Only the board-reading branch can
-  /// exceed it: the other two return values we are already holding in memory, so there is nothing
-  /// to bound and nothing to refuse.
   private static func intendedPayload(
     from board: NSPasteboard,
-    maximumBytes: Int
-  ) -> ClipboardSnapshot? {
+    maximumBytes: Int,
+    deadline: ContinuousClock.Instant
+  ) async -> PasteService.ClipboardSnapshotReadResult {
     guard let current = pending, board.changeCount == current.changeCountAfterPaste else {
-      // Either nothing is pending, or the board has moved on and the pending value is stale. In
-      // both cases what is on the board now IS the user's clipboard — and it is the one branch that
-      // materializes anything, so it is the one the budget applies to.
-      return PasteService.boundedSaveClipboard(from: board, maximumBytes: maximumBytes)
+      return await PasteService.boundedSaveClipboard(
+        from: board, maximumBytes: maximumBytes, deadline: deadline)
     }
 
     switch current.operation {
     case .restore(let snapshot, markTransient: _):
-      // Our own payload is still on the board and the real user clipboard is being held for it.
-      // Photographing the board here is the loss this whole method exists to prevent.
-      return snapshot
+      return .captured(snapshot)
 
-    case .legacyRewrite(let legacyText):
-      // No user clipboard is held, but the board holds the CONTEXTUAL payload that the pending
-      // rewrite exists to replace. Inherit what the board would have held had the rewrite run.
-      return ClipboardSnapshot(
-        items: [[.string: Data(legacyText.utf8)]],
-        changeCount: board.changeCount)
+    case .legacyRewrite(let legacyText, alreadyUnmarkedLegacy: _):
+      return .captured(
+        ClipboardSnapshot(
+          items: [[.string: Data(legacyText.utf8)]],
+          changeCount: board.changeCount))
     }
   }
 
@@ -679,10 +685,11 @@ public enum ClipboardCleanup {
     submittedChangeCount: Int,
     tier: PasteTier,
     on board: NSPasteboard = .general,
+    alreadyUnmarkedLegacy: Bool = false,
     landing: LandingCheck? = nil
   ) {
     schedule(
-      operation: .legacyRewrite(legacyText),
+      operation: .legacyRewrite(legacyText, alreadyUnmarkedLegacy: alreadyUnmarkedLegacy),
       changeCountAfterPaste: submittedChangeCount,
       tier: tier,
       board: board,
@@ -694,10 +701,12 @@ public enum ClipboardCleanup {
       guard
         clipboardUntouchedSinceSubmit(
           submitted: submittedChangeCount,
-          current: board.changeCount)
+          current: board.changeCount),
+        !alreadyUnmarkedLegacy,
+        !boardHolds(legacyText, board)
       else { return false }
-      PasteService.copyToClipboard(legacyText, to: board, kind: .kept)
-      return true
+      let receipt = PasteService.copyToClipboard(legacyText, to: board, kind: .kept)
+      return receipt.ownsBoard(on: board, previousCount: submittedChangeCount)
     }
   }
 
@@ -754,67 +763,120 @@ public enum ClipboardCleanup {
     /// The board was not ours to take, and nothing was touched: a dictation's paste is still being
     /// read, or Quick Add is mid-transaction. The text stays in History.
     case clipboardBusy
-    /// The write did not take: reading the board back did not return the text. Nothing was pasted,
+    /// Caller's post-await `beforeWrite` / cancellation recheck declined before writing.
+    case callerAborted
+    /// The write did not take: write receipt failed or ownership moved. Nothing was pasted,
     /// and the prior clipboard was put back where it could be. The text stays in History.
     case writeFailed
   }
 
   /// Paste `text` into the frontmost app because the user asked for it again (#3106).
-  ///
-  /// **Synchronous on purpose: no `await` between deciding and writing.** The caller does all of its
-  /// waiting (activating the target, re-checking the row) BEFORE calling this, so a dictation or a
-  /// Quick Add transaction cannot start between the busy check and the write.
-  ///
-  /// Obeys the same restore setting as a dictation. With restore on, the user's clipboard comes back
-  /// after the usual delay under the usual change-count guard; with it off, the text stays.
-  /// `markTransient` is the "keep dictations out of clipboard history" setting (#3672); it marks the
-  /// write and the restore only while `restore` is on, because only then are they undone.
-  ///
-  /// - Parameter dispatch: posts Cmd+V and returns whether it was posted. Never writes the board.
-  /// - Parameter write: puts `text` on `board` as the given kind and returns the change count after
-  ///   the write. Tests pass a write that does not take; production uses the default.
   public static func manualPaste(
     text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
-    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int = defaultManualWrite,
-    beforeDispatch: (() -> Bool)? = nil,
-    dispatch: () -> Bool
-  ) -> ManualClipboardResult {
-    manualPasteWithResult(
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt =
+      defaultManualWrite,
+    beforeWrite: (@MainActor () -> Bool)? = nil,
+    beforeDispatch: (@MainActor () -> Bool)? = nil,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
+    dispatch: @MainActor () -> Bool
+  ) async -> ManualClipboardResult {
+    await manualPasteWithResult(
       text: text, restore: restore, markTransient: markTransient, on: board, write: write,
-      beforeDispatch: beforeDispatch,
+      beforeWrite: beforeWrite, beforeDispatch: beforeDispatch, onWrite: onWrite,
       dispatch: { dispatch() ? .posted : .eventCreationFailed })
   }
 
-  /// Typed-result sibling of `manualPaste` (#1070): separates pre-post / held-modifier refusals
-  /// (returning `.copied` after rewriting any `.temporary` write to `.kept`, or `.clipboardBusy` if
-  /// a newer copy took the board) from genuine CGEvent creation failure (`.dispatchFailed`).
+  /// Typed-result sibling of `manualPaste` (#1070, #4899): runs bounded off-main snapshot capture
+  /// under an owner-checked `activeAsyncHold`, checks `beforeWrite` / `deliveryGeneration` /
+  /// `changeCount` immediately before writing, refuses `.changedDuringRead` / `.cancelled`, and
+  /// permits `.unavailableOnStableBoard` as an ordinary `.kept` write.
   public static func manualPasteWithResult(
     text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
-    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int = defaultManualWrite,
-    beforeDispatch: (() -> Bool)? = nil,
-    dispatch: () -> PasteService.PasteKeystrokeResult
-  ) -> ManualClipboardResult {
-    guard claimBoardForManualWrite(board) else { return .clipboardBusy }
-    let snapshot = snapshotForDelivery(from: board)
-    let marked = restore && markTransient
-    let changeCountAfterWrite = write(text, board, marked ? .temporary : .kept)
-    guard boardHolds(text, board) else {
-      PasteService.restoreClipboard(
-        snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked, on: board)
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt =
+      defaultManualWrite,
+    beforeWrite: (@MainActor () -> Bool)? = nil,
+    beforeDispatch: (@MainActor () -> Bool)? = nil,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
+    dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
+  ) async -> ManualClipboardResult {
+    await performManualPasteWithResult(
+      text: text, restore: restore, markTransient: markTransient, on: board, write: write,
+      beforeWrite: beforeWrite, beforeDispatch: beforeDispatch, onWrite: onWrite,
+      snapshotReader: PasteService.defaultSnapshotWorkerReader, dispatch: dispatch)
+  }
+
+  package static func manualPasteWithResult(
+    text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt =
+      defaultManualWrite,
+    beforeWrite: (@MainActor () -> Bool)? = nil,
+    beforeDispatch: (@MainActor () -> Bool)? = nil,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
+    snapshotReader: @escaping PasteService.SnapshotWorkerReader,
+    dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
+  ) async -> ManualClipboardResult {
+    await performManualPasteWithResult(
+      text: text, restore: restore, markTransient: markTransient, on: board, write: write,
+      beforeWrite: beforeWrite, beforeDispatch: beforeDispatch, onWrite: onWrite,
+      snapshotReader: snapshotReader, dispatch: dispatch)
+  }
+
+  private static func performManualPasteWithResult(
+    text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt,
+    beforeWrite: (@MainActor () -> Bool)?,
+    beforeDispatch: (@MainActor () -> Bool)?,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)?,
+    snapshotReader: @escaping PasteService.SnapshotWorkerReader,
+    dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
+  ) async -> ManualClipboardResult {
+    guard claimBoardForManualWrite(board), let holdID = tryBeginAsyncBoardHold() else {
+      return .clipboardBusy
+    }
+    defer { endAsyncBoardHold(holdID) }
+    let initialGeneration = deliveryGeneration
+    let initialCount = board.changeCount
+    let boardID = ObjectIdentifier(board)
+
+    let capture = await captureSnapshotForManualWrite(from: board, reader: snapshotReader)
+    if case .cancelled = capture { return .callerAborted }
+    guard !Task.isCancelled else { return .callerAborted }
+    if let beforeWrite, !beforeWrite() { return .callerAborted }
+    guard activeAsyncHolds == [holdID],
+      deliveryGeneration == initialGeneration,
+      activeTakeover == nil,
+      ObjectIdentifier(board) == boardID,
+      board.changeCount == initialCount,
+      !(pending != nil && board.changeCount == pending?.changeCountAfterPaste)
+    else { return .clipboardBusy }
+    if case .changedDuringRead = capture { return .clipboardBusy }
+
+    commitManualWriteTakeover(board: board)
+    let snapshot = capture.snapshot
+    let marked = (snapshot != nil) && restore && markTransient
+    let receipt = write(text, board, marked ? .temporary : .kept)
+    guard receipt.ownsBoard(on: board, previousCount: initialCount) else {
+      if let snapshot, !receipt.wrote, receipt.changeCount != initialCount,
+        board.changeCount == receipt.changeCount
+      {
+        PasteService.restoreClipboard(
+          snapshot, changeCountAfterPaste: receipt.changeCount, markTransient: marked, on: board)
+      }
       return .writeFailed
     }
+    onWrite?(receipt)
+    let changeCountAfterWrite = receipt.changeCount
     if let beforeDispatch {
       guard beforeDispatch() else {
         return finalizeRefusedManualWrite(
           text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
-          marked: marked, on: board, write: write, resultWhenKept: .copied)
+          marked: marked, on: board, write: write, onWrite: onWrite, resultWhenKept: .copied)
       }
     }
-    // Check clipboard receipt unconditionally immediately before posting (#1070).
     guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
     switch dispatch() {
     case .posted:
-      if restore {
+      if restore, let snapshot {
         scheduleRestore(
           snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked,
           tier: .cgEvent, on: board)
@@ -823,58 +885,79 @@ public enum ClipboardCleanup {
     case .modifiersHeld:
       return finalizeRefusedManualWrite(
         text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
-        marked: marked, on: board, write: write, resultWhenKept: .copied)
+        marked: marked, on: board, write: write, onWrite: onWrite, resultWhenKept: .copied)
     case .eventCreationFailed:
       return finalizeRefusedManualWrite(
         text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
-        marked: marked, on: board, write: write, resultWhenKept: .dispatchFailed)
+        marked: marked, on: board, write: write, onWrite: onWrite, resultWhenKept: .dispatchFailed)
     }
   }
 
   /// Outcome of an async pre-dispatch gate (e.g. Apple Screen Sharing focus bounce) (#1070).
   public enum AsyncManualDispatchGate: Equatable, Sendable {
-    /// Proceed to post the keystroke if clipboard ownership still holds.
     case proceed
-    /// Target / bounce / Shared Clipboard refused: keep the text copied on the board.
     case keepCopied
-    /// Caller invalidated mid-await (dictation started, task cancelled, row deleted/edited, newer
-    /// Copy Last, target quit, AX revoked): restore the prior clipboard under the change-count
-    /// guard and do not report `.copied`.
     case abortAndRestore
   }
 
   /// Async sibling of `manualPasteWithResult` for Apple Screen Sharing's cooperative focus bounce
-  /// (#1070). Registers board ownership across the `await`, distinguishes fallback `.keepCopied`
-  /// from caller invalidation `.abortAndRestore`, and verifies clipboard ownership unconditionally
-  /// before posting.
+  /// (#1070, #4899). Requires `.captured` rollback data before writing.
   public static func manualPasteAsync(
     text: String, restore: Bool, markTransient: Bool, on board: NSPasteboard,
-    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int = defaultManualWrite,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt =
+      defaultManualWrite,
+    beforeWrite: (@MainActor () -> Bool)? = nil,
     beforeDispatch: @MainActor (_ writtenChangeCount: Int) async -> AsyncManualDispatchGate,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
     dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
   ) async -> ManualClipboardResult {
-    guard claimBoardForManualWrite(board) else { return .clipboardBusy }
-    let holdID = beginAsyncBoardHold()
+    let snapshotReader = PasteService.defaultSnapshotWorkerReader
+    guard claimBoardForManualWrite(board), let holdID = tryBeginAsyncBoardHold() else {
+      return .clipboardBusy
+    }
     defer { endAsyncBoardHold(holdID) }
-    let snapshot = snapshotForDelivery(from: board)
+    let initialGeneration = deliveryGeneration
+    let initialCount = board.changeCount
+    let boardID = ObjectIdentifier(board)
+
+    let capture = await captureSnapshotForManualWrite(from: board, reader: snapshotReader)
+    if case .cancelled = capture { return .callerAborted }
+    guard !Task.isCancelled else { return .callerAborted }
+    if let beforeWrite, !beforeWrite() { return .callerAborted }
+    guard activeAsyncHolds == [holdID],
+      deliveryGeneration == initialGeneration,
+      activeTakeover == nil,
+      ObjectIdentifier(board) == boardID,
+      board.changeCount == initialCount,
+      !(pending != nil && board.changeCount == pending?.changeCountAfterPaste)
+    else { return .clipboardBusy }
+    guard case .captured(let snapshot) = capture else {
+      // Screen Sharing needs rollback data before writing so `.abortAndRestore` can restore cleanly.
+      return .clipboardBusy
+    }
+
+    commitManualWriteTakeover(board: board)
     let marked = restore && markTransient
-    let changeCountAfterWrite = write(text, board, marked ? .temporary : .kept)
-    guard boardHolds(text, board) else {
-      PasteService.restoreClipboard(
-        snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked, on: board)
+    let receipt = write(text, board, marked ? .temporary : .kept)
+    guard receipt.ownsBoard(on: board, previousCount: initialCount) else {
+      if !receipt.wrote, receipt.changeCount != initialCount,
+        board.changeCount == receipt.changeCount
+      {
+        PasteService.restoreClipboard(
+          snapshot, changeCountAfterPaste: receipt.changeCount, markTransient: marked, on: board)
+      }
       return .writeFailed
     }
+    onWrite?(receipt)
+    let changeCountAfterWrite = receipt.changeCount
     switch await beforeDispatch(changeCountAfterWrite) {
     case .proceed:
       break
     case .keepCopied:
       return finalizeRefusedManualWrite(
         text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
-        marked: marked, on: board, write: write, resultWhenKept: .copied)
+        marked: marked, on: board, write: write, onWrite: onWrite, resultWhenKept: .copied)
     case .abortAndRestore:
-      // Two guards protect a newer user copy here: this check and the same change-count check
-      // inside `PasteService.restoreClipboard`. Neither is the only guard on any path, so a
-      // mutation battery removing this one alone reads as a survivor (#5063).
       if board.changeCount == changeCountAfterWrite {
         PasteService.restoreClipboard(
           snapshot, changeCountAfterPaste: changeCountAfterWrite, markTransient: marked, on: board)
@@ -893,63 +976,129 @@ public enum ClipboardCleanup {
     case .modifiersHeld:
       return finalizeRefusedManualWrite(
         text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
-        marked: marked, on: board, write: write, resultWhenKept: .copied)
+        marked: marked, on: board, write: write, onWrite: onWrite, resultWhenKept: .copied)
     case .eventCreationFailed:
       return finalizeRefusedManualWrite(
         text: text, snapshot: snapshot, changeCountAfterWrite: changeCountAfterWrite,
-        marked: marked, on: board, write: write, resultWhenKept: .dispatchFailed)
+        marked: marked, on: board, write: write, onWrite: onWrite, resultWhenKept: .dispatchFailed)
     }
   }
 
+  /// Cancel any stale pending task and record the manual commit generation right before mutation.
+  private static func commitManualWriteTakeover(board: NSPasteboard) {
+    if let current = pending {
+      pending = nil
+      current.task.cancel()
+    }
+    deliveryGeneration &+= 1
+  }
+
   /// Shared cleanup when a manual paste wrote `text` but did not post a keystroke (#1070).
-  /// Preserves any newer clipboard write (returning `.clipboardBusy`), rewrites any `.temporary`
-  /// write to `.kept` under the change-count guard, and returns `resultWhenKept`.
+  /// Uses write receipt + count ownership (never synchronous foreign-capable `boardHolds` /
+  /// `boardCarriesTransientMarker` readbacks).
   private static func finalizeRefusedManualWrite(
     text: String,
-    snapshot: ClipboardSnapshot,
+    snapshot: ClipboardSnapshot?,
     changeCountAfterWrite: Int,
     marked: Bool,
     on board: NSPasteboard,
-    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
     resultWhenKept: ManualClipboardResult
   ) -> ManualClipboardResult {
     guard board.changeCount == changeCountAfterWrite else { return .clipboardBusy }
     if marked {
-      let changeCountAfterRewrite = write(text, board, .kept)
-      guard boardHolds(text, board), !boardCarriesTransientMarker(board) else {
-        guard board.changeCount == changeCountAfterRewrite else { return .clipboardBusy }
-        PasteService.restoreClipboard(
-          snapshot, changeCountAfterPaste: changeCountAfterRewrite, markTransient: marked,
-          on: board)
+      let rewriteReceipt = write(text, board, .kept)
+      guard rewriteReceipt.ownsBoard(on: board, previousCount: changeCountAfterWrite) else {
+        guard board.changeCount == rewriteReceipt.changeCount else { return .clipboardBusy }
+        if let snapshot, !rewriteReceipt.wrote, rewriteReceipt.changeCount != changeCountAfterWrite {
+          PasteService.restoreClipboard(
+            snapshot, changeCountAfterPaste: rewriteReceipt.changeCount, markTransient: marked,
+            on: board)
+        }
         return .writeFailed
       }
+      onWrite?(rewriteReceipt)
     }
     return resultWhenKept
   }
 
-  /// Put `text` on the clipboard for the user to paste themselves (#3106). No restore: the text on
-  /// the clipboard is the whole point.
+  /// Put `text` on the clipboard for the user to paste themselves (#3106, #4899).
+  /// Retains `DeliverySnapshotCapture` through the pre-write decision so `.changedDuringRead`
+  /// refuses even when AppKit `changeCount` appears unchanged.
   public static func manualCopy(
     text: String, on board: NSPasteboard,
-    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> Int = defaultManualWrite
-  ) -> ManualClipboardResult {
-    guard claimBoardForManualWrite(board) else { return .clipboardBusy }
-    // Kept only to put the user's clipboard back if the write does not take.
-    let prior = PasteService.saveClipboard(from: board)
-    let changeCountAfterWrite = write(text, board, .kept)
-    guard boardHolds(text, board) else {
-      // Not a dictation, so released behavior: the user's own items go back with no marker added.
-      PasteService.restoreClipboard(
-        prior, changeCountAfterPaste: changeCountAfterWrite, markTransient: false, on: board)
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt =
+      defaultManualWrite,
+    beforeWrite: (@MainActor () -> Bool)? = nil,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil
+  ) async -> ManualClipboardResult {
+    await performManualCopy(
+      text: text, on: board, write: write, beforeWrite: beforeWrite, onWrite: onWrite,
+      snapshotReader: PasteService.defaultSnapshotWorkerReader)
+  }
+
+  package static func manualCopy(
+    text: String, on board: NSPasteboard,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt =
+      defaultManualWrite,
+    beforeWrite: (@MainActor () -> Bool)? = nil,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
+    snapshotReader: @escaping PasteService.SnapshotWorkerReader
+  ) async -> ManualClipboardResult {
+    await performManualCopy(
+      text: text, on: board, write: write, beforeWrite: beforeWrite, onWrite: onWrite,
+      snapshotReader: snapshotReader)
+  }
+
+  private static func performManualCopy(
+    text: String, on board: NSPasteboard,
+    write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt,
+    beforeWrite: (@MainActor () -> Bool)?,
+    onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)?,
+    snapshotReader: @escaping PasteService.SnapshotWorkerReader
+  ) async -> ManualClipboardResult {
+    guard claimBoardForManualWrite(board), let holdID = tryBeginAsyncBoardHold() else {
+      return .clipboardBusy
+    }
+    defer { endAsyncBoardHold(holdID) }
+    let initialGeneration = deliveryGeneration
+    let initialCount = board.changeCount
+    let boardID = ObjectIdentifier(board)
+
+    let capture = await captureSnapshotForManualWrite(from: board, reader: snapshotReader)
+    if case .cancelled = capture { return .callerAborted }
+    guard !Task.isCancelled else { return .callerAborted }
+    if let beforeWrite, !beforeWrite() { return .callerAborted }
+    guard activeAsyncHolds == [holdID],
+      deliveryGeneration == initialGeneration,
+      activeTakeover == nil,
+      ObjectIdentifier(board) == boardID,
+      board.changeCount == initialCount,
+      !(pending != nil && board.changeCount == pending?.changeCountAfterPaste)
+    else { return .clipboardBusy }
+    if case .changedDuringRead = capture { return .clipboardBusy }
+
+    commitManualWriteTakeover(board: board)
+    let prior = capture.snapshot
+    let receipt = write(text, board, .kept)
+    guard receipt.ownsBoard(on: board, previousCount: initialCount) else {
+      if let prior, !receipt.wrote, receipt.changeCount != initialCount,
+        board.changeCount == receipt.changeCount
+      {
+        PasteService.restoreClipboard(
+          prior, changeCountAfterPaste: receipt.changeCount, markTransient: false, on: board)
+      }
       return .writeFailed
     }
+    onWrite?(receipt)
     return .copied
   }
 
   /// The real write behind `manualPaste` and `manualCopy`.
   public static func defaultManualWrite(
     _ text: String, _ board: NSPasteboard, _ kind: PasteService.WriteKind
-  ) -> Int {
+  ) -> ClipboardWriteReceipt {
     PasteService.copyToClipboardReturningChangeCount(text, to: board, kind: kind)
   }
 
@@ -964,24 +1113,10 @@ public enum ClipboardCleanup {
   }
 
   /// Take the board for a manual write, or refuse without touching anything.
-  ///
-  /// Refuses exactly where `beginTakeover` refuses, for the same reasons:
-  /// - a FRESH pending restore or legacy rewrite means a dictation just wrote the board and the target
-  ///   app may still be reading it; writing now would replace the paste mid-read (the wrong-text
-  ///   failure `beginTakeover` documents);
-  /// - an active Quick Add takeover is holding the user's clipboard across awaits, and this write
-  ///   would be restored over or mistaken for the target app's Copy response.
-  ///
-  /// A reuse request is a limb, like Quick Add, so it yields rather than taking the board from
-  /// either. A STALE pending operation is cancelled: its board has already moved on, and left armed
-  /// it would fire on top of this write.
+  /// Leaves `pending` intact until `commitManualWriteTakeover` so a refused/aborted async capture
+  /// never cancels an existing pending restore.
   private static func claimBoardForManualWrite(_ board: NSPasteboard) -> Bool {
-    guard !isBoardHeldForManualWrite(board) else { return false }
-    if let current = pending {
-      pending = nil
-      current.task.cancel()
-    }
-    return true
+    !isBoardHeldForManualWrite(board)
   }
 
   /// Whether `manualPaste` / `manualCopy` would refuse with `.clipboardBusy` right now (#3135): a
@@ -989,7 +1124,7 @@ public enum ClipboardCleanup {
   /// predicate `claimBoardForManualWrite` refuses on, so a caller waiting on it waits for exactly
   /// that. A stale pending (the board has moved on) is not a hold; the claim cancels it.
   public static func isBoardHeldForManualWrite(_ board: NSPasteboard) -> Bool {
-    if activeTakeover != nil || activeAsyncHold != nil { return true }
+    if activeTakeover != nil || !activeAsyncHolds.isEmpty { return true }
     if let current = pending, board.changeCount == current.changeCountAfterPaste { return true }
     return false
   }
@@ -1088,29 +1223,28 @@ public enum ClipboardCleanup {
   ) async {
     var owned = changeCountAfterPaste
     var applied = false
-    if case .legacyRewrite = operation {
-      // Restore OFF: today's rewrite runs at today's moment and does not wait for the decision. A
-      // board that already holds the legacy text needs no write.
-      if !boardHolds(landing.legacyText, board) {
+    let alreadyUnmarkedLegacy: Bool
+    if case .legacyRewrite(_, let alreadyUnmarked) = operation {
+      let alreadySatisfied =
+        alreadyUnmarked || (board.changeCount == owned && boardHolds(landing.legacyText, board))
+      alreadyUnmarkedLegacy = alreadySatisfied
+      // Check pending ownership BEFORE any clipboard write (#4899: never touch a foreign board).
+      if board.changeCount == owned, !alreadySatisfied {
         applied = body()
         if applied {
           owned = board.changeCount
           rebasePending(id, to: owned)
         }
       }
+    } else {
+      alreadyUnmarkedLegacy = false
     }
 
-    // Bounded, although a committed session always decides (its deadline is scheduled at commit and
-    // a cancellation publishes): a decision that never came would hold the slot, and with it the
-    // user's clipboard and every manual request, forever. Timing out is "not a miss".
     let decision = landing.decision
     let bounded: PasteArrivalLanding?? =
       await withDeadline(seconds: landing.decisionBoundSeconds) { await decision() }
-    // Timed out: end the session too, so an abandoned one neither keeps reading nor keeps a waiter.
     if bounded == nil { landing.onDecisionTimeout() }
     let decided: PasteArrivalLanding? = bounded ?? nil
-    // Superseded or cancelled while waiting: a newer delivery owns the board and the slot, and this
-    // task may neither write nor report.
     guard !Task.isCancelled, pending?.id == id else { return }
 
     var label = operation.label
@@ -1118,7 +1252,6 @@ public enum ClipboardCleanup {
     var keepWriteFailed = false
     var afterFailedWrite = 0
     if let decided, landing.mayRetain(decided) {
-      // The paste write was marked exactly when its pending restore carries the flag (#3672).
       let pasteWriteWasMarked: Bool
       if case .restore(_, markTransient: let marked) = operation {
         pasteWriteWasMarked = marked
@@ -1126,7 +1259,9 @@ public enum ClipboardCleanup {
         pasteWriteWasMarked = false
       }
       switch keepDictation(
-        landing.legacyText, owned: owned, on: board, rewriteUnconditionally: pasteWriteWasMarked)
+        landing.legacyText, owned: owned, on: board,
+        rewriteUnconditionally: pasteWriteWasMarked,
+        alreadyUnmarkedLegacy: alreadyUnmarkedLegacy || applied)
       {
       case .kept(let kept): outcome = kept
       case .writeFailed(let afterAttempt):
@@ -1184,23 +1319,29 @@ public enum ClipboardCleanup {
   ///   `.restore` operation). The text may already be on the board, but with the marker, so it is
   ///   written again unmarked or the kept dictation stays out of the user's clipboard history (#3528).
   private static func keepDictation(
-    _ legacyText: String, owned: Int, on board: NSPasteboard, rewriteUnconditionally: Bool
+    _ legacyText: String, owned: Int, on board: NSPasteboard,
+    rewriteUnconditionally: Bool, alreadyUnmarkedLegacy: Bool = false
   ) -> KeepResult {
     guard board.changeCount == owned else { return .kept(.yielded) }
-    if rewriteUnconditionally || !boardHolds(legacyText, board) {
+    if rewriteUnconditionally || (!alreadyUnmarkedLegacy && !boardHolds(legacyText, board)) {
       if let write = testKeepWriteOverride {
         write(legacyText, board)
+        let afterAttempt = board.changeCount
+        guard boardHolds(legacyText, board),
+          !rewriteUnconditionally || !boardCarriesTransientMarker(board)
+        else {
+          return .writeFailed(changeCountAfterAttempt: afterAttempt)
+        }
+        return .kept(.retained(changeCount: afterAttempt))
       } else {
-        PasteService.copyToClipboard(legacyText, to: board, kind: .kept)
+        let receipt = PasteService.copyToClipboard(legacyText, to: board, kind: .kept)
+        guard receipt.ownsBoard(on: board, previousCount: owned) else {
+          return .writeFailed(changeCountAfterAttempt: receipt.changeCount)
+        }
+        return .kept(.retained(changeCount: receipt.changeCount))
       }
     }
-    let afterAttempt = board.changeCount
-    guard boardHolds(legacyText, board),
-      !rewriteUnconditionally || !boardCarriesTransientMarker(board)
-    else {
-      return .writeFailed(changeCountAfterAttempt: afterAttempt)
-    }
-    return .kept(.retained(changeCount: board.changeCount))
+    return .kept(.retained(changeCount: owned))
   }
 
   /// This task wrote the board mid-wait: the slot's ownership count follows, so a delivery or a

@@ -141,16 +141,16 @@ struct LastDictationActionTests {
           return true
         },
         clipboardWaited: { fake.clipboardWaits.append($0) },
-        manualPaste: { text, restore, markTransient in
+        manualPaste: { text, restore, markTransient, _, _ in
           fake.pastes.append((text, restore))
           fake.pasteMarks.append(markTransient)
           return fake.pasteResult
         },
-        manualPasteAtProcess: { text, restore, markTransient, pid in
+        manualPasteAtProcess: { text, restore, markTransient, pid, _, _ in
           fake.processPastes.append((text, restore, markTransient, pid))
           return fake.pasteResult
         },
-        manualCopy: { text in
+        manualCopy: { text, _, _ in
           fake.copies.append(text)
           return fake.copyResult
         },
@@ -868,21 +868,21 @@ struct LastDictationActionTests {
         markTransient: { true },
         clipboardHeld: { false },
         clipboardWaited: { _ in },
-        manualPaste: { text, restore, _ in
+        manualPaste: { text, restore, _, _, _ in
           fake.pastes.append((text, restore))
           return .dispatched
         },
-        manualPasteAtProcess: { _, _, _, _ in .dispatched },
+        manualPasteAtProcess: { _, _, _, _, _, _ in .dispatched },
         resolveManualDelivery: { _, _ in
           if switchFrontDuringResolve { fake.frontmost = otherApp }
           return (plan, snapshot)
         },
-        manualPasteRemote: { text, modifier, _, _ in
+        manualPasteRemote: { text, modifier, _, _, _, _ in
           remotePastes.append((text, modifier))
           return remoteResult
         },
-        presentCopiedNotice: { notices.append($0) },
-        manualCopy: { text in
+        presentCopiedNotice: { notice, _ in notices.append(notice) },
+        manualCopy: { text, _, _ in
           fake.copies.append(text)
           return .copied
         },

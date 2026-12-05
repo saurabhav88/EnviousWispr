@@ -111,13 +111,19 @@ final class LastDictationAction {
     var clipboardWaited: @MainActor (Duration) -> Void
     /// `ClipboardCleanup.manualPaste` on the general board with the real Cmd+V, in production.
     var manualPaste:
-      @MainActor (_ text: String, _ restore: Bool, _ markTransient: Bool) ->
-        ClipboardCleanup.ManualClipboardResult
+      @MainActor (
+        _ text: String, _ restore: Bool, _ markTransient: Bool,
+        _ beforeWrite: @escaping @MainActor () -> Bool,
+        _ onWrite: @escaping @MainActor (ClipboardWriteReceipt) -> Void
+      ) async -> ClipboardCleanup.ManualClipboardResult
     /// `manualPaste` with Cmd+V posted at one process (#3437), for a keyboard owner that is not
     /// front; the same clipboard transaction, restore and transient-marker contracts.
     var manualPasteAtProcess:
-      @MainActor (_ text: String, _ restore: Bool, _ markTransient: Bool, _ pid: pid_t) ->
-        ClipboardCleanup.ManualClipboardResult
+      @MainActor (
+        _ text: String, _ restore: Bool, _ markTransient: Bool, _ pid: pid_t,
+        _ beforeWrite: @escaping @MainActor () -> Bool,
+        _ onWrite: @escaping @MainActor (ClipboardWriteReceipt) -> Void
+      ) async -> ClipboardCleanup.ManualClipboardResult
     /// #1070 / #4792: resolve remote-desktop vs native delivery from the pinned target's live
     /// focus. Defaults to native paste so existing unit tests without remote fixtures stay unchanged.
     var resolveManualDelivery:
@@ -135,21 +141,31 @@ final class LastDictationAction {
     var manualPasteRemote:
       @MainActor (
         _ text: String, _ modifier: PasteService.PasteKeyModifier,
-        _ snapshot: ManualPasteFocusSnapshot?, _ target: NSRunningApplication
-      ) -> ClipboardCleanup.ManualClipboardResult = { _, _, _, _ in .copied }
+        _ snapshot: ManualPasteFocusSnapshot?, _ target: NSRunningApplication,
+        _ beforeWrite: @escaping @MainActor () -> Bool,
+        _ onWrite: @escaping @MainActor (ClipboardWriteReceipt) -> Void
+      ) async -> ClipboardCleanup.ManualClipboardResult = { _, _, _, _, _, _ in .copied }
     /// #1070: async Apple Screen Sharing paste (keep on clipboard, cooperative bounce, ordered
     /// re-verification + caller recheck, framed Cmd+V). Returns the clipboard result plus any
     /// updated fallback reason observed after the bounce.
     var manualPasteScreenSharing:
       @MainActor (
         _ text: String, _ snapshot: ManualPasteFocusSnapshot?, _ target: NSRunningApplication,
+        _ beforeWrite: @escaping @MainActor () -> Bool,
+        _ onWrite: @escaping @MainActor (ClipboardWriteReceipt) -> Void,
         _ evaluateCallerState: @escaping @MainActor () -> ClipboardCleanup.AsyncManualDispatchGate
       ) async -> (result: ClipboardCleanup.ManualClipboardResult, reason: ClipboardFallbackReason) =
-      { _, _, _, _ in (.copied, .remoteCopied) }
+      { _, _, _, _, _, _ in (.copied, .remoteCopied) }
     /// #1070: present the Copied / Screen Sharing pill when Paste Last kept the text on the
-    /// clipboard instead of posting a keystroke.
-    var presentCopiedNotice: @MainActor (_ reason: ClipboardFallbackReason) -> Void = { _ in }
-    var manualCopy: @MainActor (_ text: String) -> ClipboardCleanup.ManualClipboardResult
+    /// clipboard instead of posting a keystroke, anchored by the actual `ClipboardWriteReceipt`.
+    var presentCopiedNotice:
+      @MainActor (_ reason: ClipboardFallbackReason, _ writtenChangeCount: Int?) -> Void = { _, _ in }
+    var manualCopy:
+      @MainActor (
+        _ text: String,
+        _ beforeWrite: @escaping @MainActor () -> Bool,
+        _ onWrite: @escaping @MainActor (ClipboardWriteReceipt) -> Void
+      ) async -> ClipboardCleanup.ManualClipboardResult
     var openPermissions: @MainActor () -> Void
     /// The route is the paste's own (nil for Copy), captured when its gesture began.
     var report: @MainActor (Action, Source, Outcome, Route?) -> Void
@@ -255,9 +271,27 @@ final class LastDictationAction {
     // Every await is followed by the re-checks: the row is read again by id, never from the press.
     guard !environment.isDictationActive() else { return .recording }
     guard let text = environment.textForReuse(rowID) else { return .noDictation }
-    switch environment.manualCopy(text) {
+    var preWriteRefusal: Outcome?
+    let result = await environment.manualCopy(text, {
+      if Task.isCancelled {
+        preWriteRefusal = .cancelled
+        return false
+      }
+      if self.environment.isDictationActive() {
+        preWriteRefusal = .recording
+        return false
+      }
+      guard self.environment.textForReuse(rowID) == text else {
+        preWriteRefusal = .noDictation
+        return false
+      }
+      return true
+    }, { _ in })
+    if let preWriteRefusal { return preWriteRefusal }
+    switch result {
     case .copied: return .copied
     case .clipboardBusy: return .clipboardBusy
+    case .callerAborted: return .cancelled
     case .writeFailed: return .writeFailed
     // `manualCopy` produces neither; mapped rather than trapped so a future change surfaces as a
     // wrong-looking outcome in telemetry instead of a crash on the user's keypress.
@@ -358,12 +392,43 @@ final class LastDictationAction {
     let result: ClipboardCleanup.ManualClipboardResult
     var copiedNoticeReason: ClipboardFallbackReason = .standard
     var screenSharingInvalidation: Outcome?
+    var preWriteRefusal: Outcome?
+    var writtenChangeCount: Int?
+    let checkBeforeWrite: @MainActor () -> Bool = { [self] in
+      if Task.isCancelled {
+        preWriteRefusal = .cancelled
+        return false
+      }
+      if let refusal = self.recheck(rowID: rowID, target: target, source: source) {
+        preWriteRefusal = refusal
+        return false
+      }
+      guard self.environment.textForReuse(rowID) == text else {
+        preWriteRefusal = .noDictation
+        return false
+      }
+      guard self.copyPresses == copiesAtPress else {
+        preWriteRefusal = .cancelled
+        return false
+      }
+      if case .nativePaste = deliveryPlan {
+        guard !self.environment.modifiersHeld() else {
+          preWriteRefusal = .keysHeld
+          return false
+        }
+        if case .front = chordTarget, !frontConfirmation.isFrontmost(target) {
+          preWriteRefusal = .focusLost
+          return false
+        }
+      }
+      return true
+    }
+    let recordWrite: @MainActor (ClipboardWriteReceipt) -> Void = { receipt in
+      writtenChangeCount = receipt.changeCount
+    }
 
     switch deliveryPlan {
     case .nativePaste:
-      // #1070: if `resolveManualDelivery` queried a remote client's AX tree (slow cross-process
-      // read), run the slow AX field+window revalidation FIRST, then run all fast local checks
-      // (frontmost PID, caller state, held modifiers) immediately before writing/posting.
       if let snapshot = focusSnapshot {
         switch chordTarget {
         case .front:
@@ -384,19 +449,21 @@ final class LastDictationAction {
       }
       switch chordTarget {
       case .front:
-        result = environment.manualPaste(
-          text, environment.restoreClipboard(), environment.markTransient())
-      case .focusOwner:
-        result = environment.manualPasteAtProcess(
+        result = await environment.manualPaste(
           text, environment.restoreClipboard(), environment.markTransient(),
-          target.processIdentifier)
+          checkBeforeWrite, recordWrite)
+      case .focusOwner:
+        result = await environment.manualPasteAtProcess(
+          text, environment.restoreClipboard(), environment.markTransient(),
+          target.processIdentifier, checkBeforeWrite, recordWrite)
       }
     case .remotePaste(let modifier):
       copiedNoticeReason = .remoteCopied
-      result = environment.manualPasteRemote(text, modifier, focusSnapshot, target)
+      result = await environment.manualPasteRemote(
+        text, modifier, focusSnapshot, target, checkBeforeWrite, recordWrite)
     case .screenSharingPaste:
       let (ssResult, ssReason) = await environment.manualPasteScreenSharing(
-        text, focusSnapshot, target
+        text, focusSnapshot, target, checkBeforeWrite, recordWrite
       ) { [self] in
         if Task.isCancelled {
           screenSharingInvalidation = .cancelled
@@ -421,9 +488,12 @@ final class LastDictationAction {
       copiedNoticeReason = ssReason
     case .copyOnly(let reason):
       copiedNoticeReason = reason
-      result = environment.manualCopy(text)
+      result = await environment.manualCopy(text, checkBeforeWrite, recordWrite)
     }
 
+    if let preWriteRefusal {
+      return preWriteRefusal
+    }
     if let invalidation = screenSharingInvalidation {
       return invalidation
     }
@@ -432,11 +502,12 @@ final class LastDictationAction {
     case .dispatched: return .dispatched
     case .copied:
       if copiedNoticeReason != .suppressedByNewerWrite {
-        environment.presentCopiedNotice(copiedNoticeReason)
+        environment.presentCopiedNotice(copiedNoticeReason, writtenChangeCount)
       }
       return .copied
     case .dispatchFailed: return .dispatchFailed
     case .clipboardBusy: return .clipboardBusy
+    case .callerAborted: return .cancelled
     case .writeFailed: return .writeFailed
     }
   }
@@ -566,17 +637,19 @@ extension LastDictationAction {
               level: .info, category: "LastDictation")
           }
         },
-        manualPaste: { text, restore, markTransient in
-          ClipboardCleanup.manualPasteWithResult(
+        manualPaste: { text, restore, markTransient, beforeWrite, onWrite in
+          await ClipboardCleanup.manualPasteWithResult(
             text: text, restore: restore, markTransient: markTransient, on: .general,
+            beforeWrite: beforeWrite, onWrite: onWrite,
             dispatch: {
               PasteService.postPasteKeystrokeResult(
                 keyCode: SyntheticCopyChord.commandVKeyCode())
             })
         },
-        manualPasteAtProcess: { text, restore, markTransient, pid in
-          ClipboardCleanup.manualPasteWithResult(
+        manualPasteAtProcess: { text, restore, markTransient, pid, beforeWrite, onWrite in
+          await ClipboardCleanup.manualPasteWithResult(
             text: text, restore: restore, markTransient: markTransient, on: .general,
+            beforeWrite: beforeWrite, onWrite: onWrite,
             dispatch: { SyntheticCopyChord.postPasteResult(at: pid) })
         },
         resolveManualDelivery: { [weak settings] target, overrideElement in
@@ -593,9 +666,10 @@ extension LastDictationAction {
             expectedElement: snapshot.element,
             expectedWindow: snapshot.window)
         },
-        manualPasteRemote: { text, modifier, snapshot, target in
-          ClipboardCleanup.manualPasteWithResult(
+        manualPasteRemote: { text, modifier, snapshot, target, beforeWrite, onWrite in
+          await ClipboardCleanup.manualPasteWithResult(
             text: text, restore: false, markTransient: false, on: .general,
+            beforeWrite: beforeWrite,
             beforeDispatch: {
               // #1070: run the slow cross-process AX check FIRST, then confirm frontmost PID and
               // held modifiers immediately before posting so an app switch during AX never gets
@@ -612,16 +686,18 @@ extension LastDictationAction {
               else { return false }
               return !PasteService.userModifiersHeld()
             },
+            onWrite: onWrite,
             dispatch: {
               PasteService.postPasteKeystrokeResult(
                 keyCode: SyntheticCopyChord.pasteKeyCode(for: modifier),
                 modifier: modifier)
             })
         },
-        manualPasteScreenSharing: { text, snapshot, target, evaluateCallerState in
+        manualPasteScreenSharing: { text, snapshot, target, beforeWrite, onWrite, evaluateCallerState in
           var finalReason: ClipboardFallbackReason = .remoteCopied
           let result = await ClipboardCleanup.manualPasteAsync(
             text: text, restore: false, markTransient: false, on: .general,
+            beforeWrite: beforeWrite,
             beforeDispatch: { writtenChangeCount in
               guard await PasteService.bounceFocusForScreenSharing(targetApp: target) else {
                 return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
@@ -651,21 +727,25 @@ extension LastDictationAction {
               else { return .keepCopied }
               return .proceed
             },
+            onWrite: onWrite,
             dispatch: {
               PasteService.postPasteKeystrokeResult(
                 keyCode: SyntheticCopyChord.commandVKeyCode(), modifier: .command)
             })
           return (result, finalReason)
         },
-        presentCopiedNotice: { [weak overlay] reason in
+        presentCopiedNotice: { [weak overlay] reason, writtenChangeCount in
           guard let overlay else { return }
-          let receipt = NSPasteboard.general.changeCount
+          let receipt = writtenChangeCount ?? NSPasteboard.general.changeCount
           overlay.present(
             .retainedClipboardFallback(
               takeID: "paste-last-\(receipt)", reason: reason,
               isStillWanted: { NSPasteboard.general.changeCount == receipt })) { _ in }
         },
-        manualCopy: { ClipboardCleanup.manualCopy(text: $0, on: .general) },
+        manualCopy: { text, beforeWrite, onWrite in
+          await ClipboardCleanup.manualCopy(
+            text: text, on: .general, beforeWrite: beforeWrite, onWrite: onWrite)
+        },
         openPermissions: openPermissions,
         report: { action, source, outcome, route in
           TelemetryService.shared.lastDictationReused(

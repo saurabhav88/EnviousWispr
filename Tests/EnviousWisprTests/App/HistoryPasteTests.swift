@@ -104,7 +104,7 @@ struct HistoryPasteTests {
           now: { desk.clock }),
         restoreClipboard: { true },
         markTransient: { false },
-        manualPaste: { text, _, _ in
+        manualPaste: { text, _, _, _, _ in
           desk.pastes.append(text)
           return desk.pasteResult
         }))
@@ -411,7 +411,7 @@ struct HistoryPasteTests {
           now: { desk.clock }),
         restoreClipboard: { true },
         markTransient: { false },
-        manualPaste: { text, _, _ in
+        manualPaste: { text, _, _, _, _ in
           desk.pastes.append(text)
           return .dispatched
         },

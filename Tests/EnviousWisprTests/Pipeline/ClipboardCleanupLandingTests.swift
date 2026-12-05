@@ -358,7 +358,7 @@ struct ClipboardCleanupLandingTests {
       let oldTask = try #require(ClipboardCleanup.pendingTaskForTests())
 
       // The next dictation's delivery inherits the user's clipboard and schedules its own cleanup.
-      let inherited = ClipboardCleanup.snapshotForDelivery(from: pb)
+      let inherited = try #require(await ClipboardCleanup.snapshotForDelivery(from: pb).snapshot)
       put("the next dictation", on: pb)
       let newFake = FakeLanding()
       ClipboardCleanup.scheduleRestore(
@@ -392,7 +392,7 @@ struct ClipboardCleanupLandingTests {
       let undoFake = FakeLanding()
       let outcomes = Outcomes()
       let pb = board(holding: Self.user)
-      let undoSnapshot = ClipboardCleanup.snapshotForDelivery(from: pb)
+      let undoSnapshot = try #require(await ClipboardCleanup.snapshotForDelivery(from: pb).snapshot)
       put("the held words ", on: pb)
       #expect(
         pb.string(forType: .string) == "the held words ", "the board holds the submitted payload")
@@ -403,7 +403,7 @@ struct ClipboardCleanupLandingTests {
       try await undoFake.waitUntilAsked()
       let undoTask = try #require(ClipboardCleanup.pendingTaskForTests())
 
-      let inherited = ClipboardCleanup.snapshotForDelivery(from: pb)
+      let inherited = try #require(await ClipboardCleanup.snapshotForDelivery(from: pb).snapshot)
       put("the new dictation ", on: pb)
       #expect(
         pb.string(forType: .string) == "the new dictation ", "the board holds the submitted payload"

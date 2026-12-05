@@ -414,11 +414,11 @@ struct SnippetChainPlacementTests {
     for bytes in [1024, 1 << 20, 10 << 20] {
       let pb = board(holding: payload(bytes: bytes, carryingCandidate: false))
       var samples: [Duration] = []
-      let first = ContinuousClock().measure { _ = ClipboardCleanup.userPlainText(from: pb) }
+      let first = await ContinuousClock().measure { _ = await ClipboardCleanup.userPlainText(from: pb) }
       for _ in 0..<30 {
         var answer: String?
         samples.append(
-          ContinuousClock().measure { answer = ClipboardCleanup.userPlainText(from: pb) })
+          await ContinuousClock().measure { answer = await ClipboardCleanup.userPlainText(from: pb) })
         #expect(answer?.count == bytes)
       }
       summarise("reader bytes=\(bytes)", samples, first: first)
@@ -579,7 +579,7 @@ struct SnippetChainPlacementTests {
       clipboardText: {
         // Counts the reads AND performs the real one, so the count and the cost are the same run.
         _ = probe.read()
-        return ClipboardCleanup.userPlainText(from: board)
+        return await ClipboardCleanup.userPlainText(from: board)
       })
     step.snippetVocabulary = vocabulary
     let context = TextProcessingContext(text: text, language: "en")

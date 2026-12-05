@@ -670,7 +670,7 @@ public enum SelectionAcquisition {
     // Each takeover outcome gets the refusal that is TRUE of it. Collapsing them would put "your
     // clipboard is too large to be kept safe" in front of a user whose clipboard is nothing of the
     // kind — a confident sentence about a state the code never checked.
-    let takeover = ClipboardCleanup.beginTakeover(
+    let takeover = await ClipboardCleanup.beginTakeover(
       maximumBytes: maximumPreservedClipboardBytes, from: board)
     guard
       case .granted(let payload, let baseline, let token) = takeover
@@ -796,7 +796,9 @@ public enum SelectionAcquisition {
       await logStep("3c", refusal: .copyRefused)
       return await concluding(.refused(.copyRefused), acquired: .nothing)
     }
-    if Task.isCancelled || environment.frontmostPID() != pid {
+    if Task.isCancelled || environment.frontmostPID() != pid
+      || ClipboardCleanup.wasSuperseded(token) || board.changeCount != baseline
+    {
       await logStep("3c", refusal: .copyRefused)
       return await concluding(.refused(.copyRefused), acquired: .nothing)
     }
@@ -871,13 +873,28 @@ public enum SelectionAcquisition {
     // board may belong to a dictation, and the next statement READS it. Without this the panel can
     // offer the user their own dictated text as the word they highlighted. Losing the restore was
     // the loud half of round 5's finding; this is the quiet half.
-    guard !ClipboardCleanup.wasSuperseded(token) else {
+    guard !Task.isCancelled, !ClipboardCleanup.wasSuperseded(token), board.changeCount == settled
+    else {
       return await concluding(.refused(.copyRefused), acquired: .nothing)
     }
 
     // STEP 6 — classify through the reader's own function, so the doors cannot disagree about
     // trimming or the store's ceiling. There is no second copy of either.
-    let copied = board.string(forType: .string) ?? ""
+    let readResult = await PasteService.boundedReadPlainText(
+      from: board, expectedChangeCount: settled)
+    guard !Task.isCancelled, !ClipboardCleanup.wasSuperseded(token), board.changeCount == settled
+    else {
+      return await concluding(.refused(.copyRefused), acquired: .nothing)
+    }
+    let copied: String
+    switch readResult {
+    case .text(let value):
+      copied = value
+    case .absent:
+      copied = ""
+    case .unreadable, .timedOut, .busy, .changedDuringRead, .cancelled:
+      return await concluding(.refused(.unreadable), acquired: .nothing)
+    }
     let classified = SelectionReader.classify(copied)
     let acquired: Acquired = {
       if case .text = classified { return .clipboardCopy }
