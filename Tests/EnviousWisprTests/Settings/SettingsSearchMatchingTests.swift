@@ -215,6 +215,43 @@ struct SettingsSearchMatchingTests {
     #expect(try Self.search("parxkxxt", "en").isEmpty)
   }
 
+  @Test("bounded edit distance matches full OSA matrix recurrence within limit and above-limit accept/reject (#4928)")
+  func editDistanceMatchesMatrixRecurrence() {
+    func matrixOSA(_ a: String, _ b: String) -> Int {
+      let x = Array(a)
+      let y = Array(b)
+      if x.isEmpty || y.isEmpty { return max(x.count, y.count) }
+      var d = Array(repeating: Array(repeating: 0, count: y.count + 1), count: x.count + 1)
+      for i in 0...x.count { d[i][0] = i }
+      for j in 0...y.count { d[0][j] = j }
+      for i in 1...x.count {
+        for j in 1...y.count {
+          let cost = x[i - 1] == y[j - 1] ? 0 : 1
+          d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+          if i > 1, j > 1, x[i - 1] == y[j - 2], x[i - 2] == y[j - 1] {
+            d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+          }
+        }
+      }
+      return d[x.count][y.count]
+    }
+    let pairs = [
+      ("", ""), ("", "a"), ("ab", ""), ("ab", "ba"), ("abcd", "badc"), ("xxxx", "yyyy"),
+      ("micorphone", "microphone"), ("parakeat", "parakeet"), ("ca", "abc"), ("abcdef", "azced"),
+    ]
+    for limit in 0...2 {
+      for (a, b) in pairs {
+        let exact = matrixOSA(a, b)
+        let got = SearchText.editDistance(a, b, limit: limit)
+        if exact <= limit {
+          #expect(got == exact, "\(a) vs \(b) limit \(limit): got \(got), exact \(exact)")
+        } else {
+          #expect(got > limit, "\(a) vs \(b) limit \(limit): got \(got), expected > \(limit)")
+        }
+      }
+    }
+  }
+
   @Test("filler is dropped but intent words stay, and a repeated word counts once")
   func fillerAndIntent() throws {
     let index = try Self.english.get()

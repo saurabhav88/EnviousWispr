@@ -28,6 +28,9 @@ enum SettingsSearchCatalog {
   /// The vocabulary's join keys: the stable raw map ids of the searchable places.
   static let searchableIDs: Set<String> = Set(entries.map(\.id))
 
+  static let kindsByID: [String: SettingsMapItemKind] = Dictionary(
+    entries.map { ($0.id, $0.kind) }, uniquingKeysWith: { first, _ in first })
+
   /// Joins a validated vocabulary to the catalog. Fails, naming every gap, when an id is on one
   /// side only or an entry lacks a declared language; it never drops or invents an entry.
   static func join(_ vocabulary: SettingsSearchVocabulary)

@@ -36,10 +36,12 @@ final class SettingsSearchModel {
     }
   }
 
-  /// The dropdown and its outside-click surface show: the panel is open and an index answers, so
-  /// it shows rows or "No settings match". While the title-only index is still being built the
-  /// panel stays hidden, so an invisible surface never swallows clicks on the window (#4772).
-  var showsPanel: Bool { isPanelPresented && answeringIndex != nil }
+  /// The dropdown and its outside-click surface show: the panel is open, an index answers, and
+  /// there is visible content (results or "No settings match"), so an invisible surface never
+  /// swallows clicks on the window (#4772, #4928).
+  var showsPanel: Bool {
+    isPanelPresented && answeringIndex != nil && (!results.isEmpty || showsNoResults)
+  }
 
   /// The meaning pass (plan §3.7 item 8): word results show at once; a final "no results" waits
   /// until the pass completes, is skipped or is abandoned at its deadline (#3545).
@@ -62,6 +64,17 @@ final class SettingsSearchModel {
   /// stalls; after it, meaning stays off for that window session. The 8 GB M1 floor is unmeasured.
   static let meaningDeadline: Duration = .milliseconds(714)
 
+  struct WordSearchOutput: Equatable, Sendable {
+    let results: [SettingsSearchResult]
+    let wordCount: Int
+  }
+
+  typealias WordSearchExecutor = @Sendable (
+    _ query: String,
+    _ index: SettingsSearchIndex,
+    _ isCancelled: @escaping @Sendable () -> Bool
+  ) async -> WordSearchOutput?
+
   private(set) var query = ""
   private(set) var results: [SettingsSearchResult] = []
   /// Follows the top result until the person moves it; then stays on that entry by id while it
@@ -70,6 +83,8 @@ final class SettingsSearchModel {
   private(set) var isPanelPresented = false
   private(set) var indexState: IndexState = .notLoaded
   private(set) var meaningPass: MeaningPass = .skipped
+  /// True while off-main word scoring is in flight for the current query request (#4928).
+  private(set) var isWordSearchPending = false
 
   /// The meaning model's load (founder 2026-10-09, #3545): a search never waits for it. While it
   /// loads, searches answer by words alone; when it is ready, the search on screen runs again
@@ -94,6 +109,17 @@ final class SettingsSearchModel {
   /// Builds the title-only index, before the full index exists. Always called off the main
   /// actor (`buildTitles`, #4772).
   private let titleIndex: @Sendable () -> SettingsSearchIndex
+  /// Runs word scoring off the main actor (#4928).
+  private let wordSearch: WordSearchExecutor
+  private var wordSearchID = 0
+  private var wordSearchTask: Task<Void, Never>?
+  private var indexVersion = 0
+  private var completedWordResults:
+    (generation: Int, indexVersion: Int, query: String, output: WordSearchOutput)?
+  @ObservationIgnored var wordSearchReturned: (@MainActor (_ used: Bool) -> Void)?
+  /// Consulted before revealing a previously hidden pending panel (#4928), so delayed FocusState
+  /// updates or focus/modal changes outside SwiftUI cannot expose a panel over another control.
+  @ObservationIgnored var canPresentPendingPanel: @MainActor () -> Bool = { true }
   /// The meaning pass (plan §3.7a): nil means words only. Skipped for the rest of the window
   /// session after any skip the worker reports.
   private let meaningWorker: SettingsSearchMeaningWorker?
@@ -131,6 +157,8 @@ final class SettingsSearchModel {
     var meaningPending = false
     var meaningElapsedMilliseconds: Double?
     var frozen = false
+    /// Pre-deduplication folded word count from the word search for this snapshot (#4928).
+    var wordCount: Int?
     /// #4843: some of this search's text came from an EnviousWispr dictation into our own app.
     /// Sticky until the attempt ends; a dictated search sends counts only, never its words.
     var dictated = false
@@ -159,6 +187,7 @@ final class SettingsSearchModel {
     loadIndex: @escaping @Sendable () async -> SettingsSearchIndex?,
     titleIndex: @escaping @Sendable () -> SettingsSearchIndex = SettingsSearchModel
       .windowTitleIndex,
+    wordSearch: @escaping WordSearchExecutor = SettingsSearchModel.defaultWordSearch,
     meaningWorker: SettingsSearchMeaningWorker? = nil,
     meaningDeadlineElapses: @escaping @Sendable () async -> Void = {
       try? await Task.sleep(for: SettingsSearchModel.meaningDeadline)
@@ -170,6 +199,7 @@ final class SettingsSearchModel {
   ) {
     self.loadIndex = loadIndex
     self.titleIndex = titleIndex
+    self.wordSearch = wordSearch
     self.usageMetricsOn = usageMetricsOn
     self.emitFinished = emitFinished
     self.meaningWorker = meaningWorker
@@ -177,6 +207,15 @@ final class SettingsSearchModel {
     meaningPass = meaningWorker == nil ? .skipped : .completed
     self.announce = announce
     self.announcementDelay = announcementDelay
+  }
+
+  nonisolated static func defaultWordSearch(
+    query: String, index: SettingsSearchIndex, isCancelled: @escaping @Sendable () -> Bool
+  ) -> WordSearchOutput? {
+    guard let found = index.resultsAndWordCount(for: query, isCancelled: isCancelled) else {
+      return nil
+    }
+    return WordSearchOutput(results: found.results, wordCount: found.wordCount)
   }
 
   /// The title-only index for this app's languages: the same inputs as the full index.
@@ -232,10 +271,10 @@ final class SettingsSearchModel {
     results.first { $0.entryID == selectedEntryID }
   }
 
-  /// "No settings match" shows for an empty answer from any index once the meaning pass, if
-  /// running, has finished: never a blank panel while the full index loads (#3545).
+  /// "No settings match" shows for an empty answer from any index once word scoring and the
+  /// meaning pass, if running, have finished: never a blank panel while work runs (#3545, #4928).
   var showsNoResults: Bool {
-    guard !query.isEmpty, answeringIndex != nil else { return false }
+    guard !query.isEmpty, answeringIndex != nil, !isWordSearchPending else { return false }
     return results.isEmpty && meaningPass != .pending
   }
 
@@ -247,12 +286,15 @@ final class SettingsSearchModel {
     query = text
     generation &+= 1
     selectionMovedByUser = false
+    results = []
+    selectedEntryID = nil
+    completedWordResults = nil
+    meaningElapsedMilliseconds = nil
     cancelAnnouncement()
     cancelMeaning()
+    cancelWordSearch()
     if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
       finish(endedBy: .queryEmpty)
-      results = []
-      selectedEntryID = nil
       isPanelPresented = false
       return
     }
@@ -285,12 +327,23 @@ final class SettingsSearchModel {
     build()
   }
 
+  /// Runs full-index loading explicitly on the concurrent pool (#4928).
+  @concurrent
+  private static func buildFullIndex(
+    _ load: @Sendable () async -> SettingsSearchIndex?
+  ) async -> SettingsSearchIndex? {
+    await load()
+  }
+
   /// The title-only index exists: it answers the query on screen now (the live query and
   /// generation, not the one typed when the build started).
   private func titlesBuilt(_ titles: SettingsSearchIndex) {
     guard case .preparingTitles = indexState else { return }
     indexState = .loading(titleOnly: titles)
+    indexVersion &+= 1
+    completedWordResults = nil
     refresh()
+    recordSnapshot()
   }
 
   /// The full index loads once, off the main actor, and only when someone searches: it repeats
@@ -306,11 +359,11 @@ final class SettingsSearchModel {
       fullIndexRequested = true
       let load = loadIndex
       Task { [weak self] in
-        let index = await load()
+        let index = await Self.buildFullIndex(load)
         self?.indexLoaded(index)
       }
     }
-    deliver(index.results(for: query), for: generation)
+    startWordSearch(index: index)
   }
 
   /// The full index arrived (or could not be built): it replaces the title-only answers by running
@@ -324,29 +377,108 @@ final class SettingsSearchModel {
       return
     }
     indexState = .ready(index)
-    guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    indexVersion &+= 1
+    guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      completedWordResults = nil
+      return
+    }
     cancelMeaning()
-    deliver(index.results(for: query), for: generation)
+    startWordSearch(index: index)
+    recordSnapshot()
+  }
+
+  private func startWordSearch(index: SettingsSearchIndex) {
+    cancelAnnouncement()
+    wordSearchTask?.cancel()
+    wordSearchID &+= 1
+    let searchID = wordSearchID
+    let queryGeneration = generation
+    let targetIndexVersion = indexVersion
+    let text = query
+    let executor = wordSearch
+    isWordSearchPending = true
+    wordSearchTask = Task { [weak self] in
+      guard !Task.isCancelled else {
+        self?.wordSearchReturned?(false)
+        return
+      }
+      let output = await Self.runWordSearch(executor, query: text, index: index)
+      self?.wordSearchFinished(
+        output, searchID: searchID, generation: queryGeneration, indexVersion: targetIndexVersion)
+    }
+  }
+
+  @concurrent
+  private static func runWordSearch(
+    _ executor: WordSearchExecutor,
+    query: String,
+    index: SettingsSearchIndex
+  ) async -> WordSearchOutput? {
+    guard !Task.isCancelled else { return nil }
+    return await executor(query, index) { Task.isCancelled }
+  }
+
+  private func cancelWordSearch() {
+    wordSearchID &+= 1
+    wordSearchTask?.cancel()
+    wordSearchTask = nil
+    isWordSearchPending = false
+  }
+
+  private func wordSearchFinished(
+    _ output: WordSearchOutput?, searchID: Int, generation: Int, indexVersion: Int
+  ) {
+    let isCurrentRequest =
+      searchID == wordSearchID && generation == self.generation && indexVersion == self.indexVersion
+    guard isCurrentRequest, let output else {
+      wordSearchReturned?(false)
+      return
+    }
+    let wasShowing = showsPanel
+    wordSearchReturned?(true)
+    wordSearchTask = nil
+    isWordSearchPending = false
+    completedWordResults = (
+      generation: generation, indexVersion: indexVersion, query: query, output: output
+    )
+    deliver(output.results, for: generation, wasShowing: wasShowing)
   }
 
   /// Word results for `generation`: shown at once, then the meaning pass may re-order them.
-  private func deliver(_ wordResults: [SettingsSearchResult], for generation: Int) {
+  private func deliver(
+    _ wordResults: [SettingsSearchResult], for generation: Int, wasShowing: Bool
+  ) {
     guard generation == self.generation else { return }
     // Pending first, so the snapshot shows never record an unfinished search as finished.
     startMeaning(wordResults, for: generation)
-    show(wordResults, for: generation)
+    show(wordResults, for: generation, wasShowing: wasShowing)
   }
 
   /// Results for `generation`; a stale generation is dropped. Delivery never opens the panel.
-  private func show(_ newResults: [SettingsSearchResult], for generation: Int) {
+  private func show(
+    _ newResults: [SettingsSearchResult], for generation: Int, wasShowing: Bool? = nil
+  ) {
     guard generation == self.generation else { return }
+    let previouslyShowing = wasShowing ?? showsPanel
     results = newResults
     if !selectionMovedByUser || selectedResult == nil {
       selectionMovedByUser = false
       selectedEntryID = newResults.first?.entryID
     }
+    guard reconcilePendingPanelPresentation(wasShowing: previouslyShowing) else { return }
     recordSnapshot()
     scheduleAnnouncement(for: generation)
+  }
+
+  /// If a previously hidden pending panel would just now become visible while search focus or
+  /// key/modal window state is gone, dismiss it instead of appearing over another control (#4928).
+  private func reconcilePendingPanelPresentation(wasShowing: Bool) -> Bool {
+    guard isPanelPresented, !wasShowing, showsPanel, !canPresentPendingPanel() else {
+      return true
+    }
+    dismissPanel()
+    recordSnapshot()
+    return false
   }
 
   // MARK: - Keyboard
@@ -388,11 +520,12 @@ final class SettingsSearchModel {
     cancelAnnouncement()
   }
 
-  /// Keyboard focus left the search field. A dropdown still waiting for the title-only index is
-  /// closed, keeping the search for Cmd+F, so it never appears later over the control the person
-  /// moved to (#4772). A dropdown that is showing keeps its own rule: focus stays in it (§3.4).
+  /// Keyboard focus left the search field. A dropdown that has not shown any visible content
+  /// (waiting for the title-only index or first word results) closes, keeping the search for Cmd+F,
+  /// so it never appears later over the control the person moved to (#4772, #4928). A dropdown
+  /// that is showing keeps its own rule: focus stays in it (§3.4).
   func searchFocusLeft() {
-    guard isPanelPresented, answeringIndex == nil else { return }
+    guard isPanelPresented, !showsPanel else { return }
     dismissPanel()
   }
 
@@ -414,14 +547,23 @@ final class SettingsSearchModel {
   /// The panel's current query/result snapshot, kept while it is presented.
   private func recordSnapshot() {
     guard var current = attempt, !current.frozen, isPanelPresented, !query.isEmpty else { return }
+    if let cached = completedWordResults,
+      cached.generation == generation,
+      cached.indexVersion == indexVersion,
+      cached.query == query
+    {
+      current.wordCount = cached.output.wordCount
+    } else if current.query != query {
+      current.wordCount = nil
+    }
     current.query = query
     current.resultCount = results.count
-    // Results still coming (the index loading, or the meaning pass running) or not available at
-    // all: the attempt can only end as abandoned, never as "found nothing" with its text.
-    // While the full index loads, title-only answers can still change, so the attempt is not yet
-    // final either way: it is recorded as pending, as before.
+    // Results still coming (index loading, word search running, or meaning pass running) or not
+    // available at all: the attempt can only end as abandoned, never as "found nothing" with its
+    // text. While the full index loads, title-only answers can still change, so the attempt is not
+    // yet final either way: it is recorded as pending, as before.
     switch indexState {
-    case .ready, .titleOnly: current.meaningPending = meaningPass == .pending
+    case .ready, .titleOnly: current.meaningPending = isWordSearchPending || meaningPass == .pending
     case .notLoaded, .preparingTitles, .loading: current.meaningPending = true
     }
     current.meaningElapsedMilliseconds =
@@ -444,7 +586,7 @@ final class SettingsSearchModel {
         appLanguage: appLanguageCode, meaningElapsedMilliseconds: ended.meaningElapsedMilliseconds,
         sidebarPage: sidebarPage, sidebarTab: sidebarTab,
         typedQuery: ended.dictated ? nil : ended.query,
-        typedQueryWordCount: SearchText.words(ended.query).count))
+        typedQueryWordCount: ended.wordCount ?? Int.max))
   }
 
   static func outcome(
@@ -546,11 +688,8 @@ final class SettingsSearchModel {
             return
           }
           let places = source.vectors
-          view = await Task.detached {
-            places.view(
-              entryIDs: SettingsSearchCatalog.entries.map(\.id), appLanguage: appLanguage,
-              vocabularyLanguages: languages)
-          }.value
+          view = await Self.buildMeaningView(
+            places: places, appLanguage: appLanguage, vocabularyLanguages: languages)
           if view != nil { sourcePreparation = source.preparation }
         }
         guard let view else {
@@ -564,24 +703,57 @@ final class SettingsSearchModel {
         let hits = wordResults.map {
           SettingsSearchWordHit(entryID: $0.entryID, coverage: $0.coverage, score: $0.score)
         }
-        // Scoring and fusion off the main actor; the pass is checked again on return.
-        let scoreStart = ContinuousClock.now
-        let scored = await Task.detached { () -> [SettingsSearchFusedResult]?? in
-          guard let similarities = view.similarities(query: values) else { return .none }
-          return .some(SettingsSearchMeaningFusion.rank(wordHits: hits, similarities: similarities))
-        }.value
-        let elapsed = encodeTime + scoreStart.duration(to: .now)
+        // Scoring, fusion, and catalog-row mapping off the main actor; pass is checked on return.
+        let outcome = await Self.scoreAndMapMeaning(
+          view: view, values: values, hits: hits, wordResults: wordResults)
         if let before = self?.beforeMeaningCompletionForTesting { await before() }
-        guard let fused = scored else {
+        switch outcome {
+        case .invalidVector:
           // A bad vector: words only for this window.
           self?.meaningFinished(nil, skipped: true, pass: pass)
-          return
+        case .keptWordOrder(let scoreDuration):
+          self?.meaningFinished(
+            nil, skipped: false, view: view, sourcePreparation: sourcePreparation,
+            elapsed: encodeTime + scoreDuration, pass: pass)
+        case .reranked(let mapped, let scoreDuration):
+          self?.meaningFinished(
+            mapped, skipped: false, view: view, sourcePreparation: sourcePreparation,
+            elapsed: encodeTime + scoreDuration, pass: pass)
         }
-        self?.meaningFinished(
-          fused.map { Self.results(from: $0, words: wordResults) }, skipped: false, view: view,
-          sourcePreparation: sourcePreparation, elapsed: elapsed, pass: pass)
       }
     }
+  }
+
+  private enum MeaningScoreOutcome: Sendable {
+    case invalidVector
+    case keptWordOrder(scoreDuration: Duration)
+    case reranked([SettingsSearchResult], scoreDuration: Duration)
+  }
+
+  @concurrent
+  private static func buildMeaningView(
+    places: SettingsSearchPlaceVectors,
+    appLanguage: String,
+    vocabularyLanguages: [String]
+  ) async -> SettingsSearchPlaceVectors.View? {
+    places.view(
+      entryIDs: SettingsSearchCatalog.entries.map(\.id), appLanguage: appLanguage,
+      vocabularyLanguages: vocabularyLanguages)
+  }
+
+  @concurrent
+  private static func scoreAndMapMeaning(
+    view: SettingsSearchPlaceVectors.View,
+    values: [Float],
+    hits: [SettingsSearchWordHit],
+    wordResults: [SettingsSearchResult]
+  ) async -> MeaningScoreOutcome {
+    let scoreStart = ContinuousClock.now
+    guard let similarities = view.similarities(query: values) else { return .invalidVector }
+    let ranked = SettingsSearchMeaningFusion.rank(wordHits: hits, similarities: similarities)
+    let scoreDuration = scoreStart.duration(to: .now)
+    guard let ranked else { return .keptWordOrder(scoreDuration: scoreDuration) }
+    return .reranked(results(from: ranked, words: wordResults), scoreDuration: scoreDuration)
   }
 
   /// Starts the meaning model's load once per window session; a load already running is shared.
@@ -613,8 +785,27 @@ final class SettingsSearchModel {
       guard case .ready(let index) = indexState,
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       else { return }
+      if isWordSearchPending {
+        // The in-flight word search will start meaning upon delivery.
+        return
+      }
+      if let cached = completedWordResults,
+        cached.generation == generation,
+        cached.indexVersion == indexVersion,
+        cached.query == query
+      {
+        cancelAnnouncement()
+        cancelMeaning()
+        startMeaning(cached.output.results, for: generation)
+        recordSnapshot()
+        if meaningPass != .pending {
+          scheduleAnnouncement(for: generation)
+        }
+        return
+      }
       cancelMeaning()
-      deliver(index.results(for: query), for: generation)
+      startWordSearch(index: index)
+      recordSnapshot()
     case .skipped:
       meaningModel = .notLoaded
       meaningSkipped = true
@@ -645,10 +836,11 @@ final class SettingsSearchModel {
     meaningElapsedMilliseconds = elapsed.map {
       Double($0.components.seconds) * 1_000 + Double($0.components.attoseconds) / 1e15
     }
+    let wasShowing = showsPanel
     meaningPass = skipped ? .skipped : .completed
     if let fused {
-      show(fused, for: generation)
-    } else {
+      show(fused, for: generation, wasShowing: wasShowing)
+    } else if reconcilePendingPanelPresentation(wasShowing: wasShowing) {
       recordSnapshot()
       // The pass ended without new results: the word results are final, so say how many.
       scheduleAnnouncement(for: generation)
@@ -671,12 +863,14 @@ final class SettingsSearchModel {
   /// The work stops at its next check, and nothing it returns is used.
   private func meaningExpired(_ pass: Int) {
     guard isCurrent(pass) else { return }
+    let wasShowing = showsPanel
     meaningSkipped = true
     meaningDeadlineTask = nil
     meaningTask?.cancel()
     meaningTask = nil
     meaningPass = .abandoned
     meaningElapsedMilliseconds = nil
+    guard reconcilePendingPanelPresentation(wasShowing: wasShowing) else { return }
     recordSnapshot()
     scheduleAnnouncement(for: generation)
   }
@@ -700,13 +894,11 @@ final class SettingsSearchModel {
 
   /// Fused order back to result rows: word results keep their scores and hints; a place only the
   /// meaning model found has no hint (it matched no authored word).
-  static func results(
+  nonisolated static func results(
     from fused: [SettingsSearchFusedResult], words: [SettingsSearchResult]
   ) -> [SettingsSearchResult] {
     let byID = Dictionary(words.map { ($0.entryID, $0) }, uniquingKeysWith: { first, _ in first })
-    let kinds = Dictionary(
-      SettingsSearchCatalog.entries.map { ($0.id, $0.kind) },
-      uniquingKeysWith: { first, _ in first })
+    let kinds = SettingsSearchCatalog.kindsByID
     return fused.compactMap { item in
       if let word = byID[item.entryID] { return word }
       guard let kind = kinds[item.entryID] else { return nil }
@@ -722,11 +914,14 @@ final class SettingsSearchModel {
     query = ""
     results = []
     selectedEntryID = nil
+    completedWordResults = nil
+    meaningElapsedMilliseconds = nil
     selectionMovedByUser = false
     isPanelPresented = false
     generation &+= 1
     cancelAnnouncement()
     cancelMeaning()
+    cancelWordSearch()
     if endedBy == .windowClose {
       // #4843: the remembered dictation texts live only while the window is open.
       recentDictations.removeAll()
@@ -760,6 +955,7 @@ final class SettingsSearchModel {
     announcement = Task { [weak self] in
       try? await Task.sleep(for: delay)
       guard !Task.isCancelled, let self, generation == self.generation,
+        !self.isWordSearchPending,
         self.isPanelPresented, !self.results.isEmpty || self.meaningPass != .pending
       else { return }
       self.announce(SettingsSearchCopy.resultCount(self.results.count))
