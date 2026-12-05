@@ -78,6 +78,8 @@ enum MeetingWiring {
     /// #4012: whether a detected Start is still wanted (`CallDetectionCoordinator`), asked
     /// before the meeting is created. Late-bound: call detection is built after the meetings.
     var detectedStartWanted: @MainActor () async -> Bool = { true }
+    /// Notifies call detection when `MeetingCoordinator.phase` changes (clock-demand arming only).
+    var onPhaseChange: @MainActor () -> Void = {}
     /// #4013 13B: call-source discovery, which every recording's speaker session reads.
     var callSources: (any CallSpeakerSources)?
     /// #4013 chunk 13A: starts the day's rules downloads without waiting for them
@@ -357,7 +359,8 @@ enum MeetingWiring {
         // #4350: Zoom's own words, parsed on the store's worker queue, cached per Zoom install.
         zoomLabels: { await ZoomLabelsStore.shared.current() },
         // #4248: "Leave my voice out when I'm muted"; changes reach `muteFollowingChanged()`.
-        muteFollowingEnabled: { [settings = inputs.settings] in settings.meetingFollowsCallMute }))
+        muteFollowingEnabled: { [settings = inputs.settings] in settings.meetingFollowsCallMute },
+        onPhaseChange: inputs.onPhaseChange))
     // #4079 / #3147 PR2: the owner's real outcome; History's caller reports a failure.
     inputs.transcriptCoordinator.deleteMeeting = { [weak coordinator] meetingID in
       await coordinator?.delete(meetingID: meetingID) ?? false

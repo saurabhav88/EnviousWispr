@@ -91,4 +91,22 @@ struct CallDetectionDiagnosticLineTests {
       #expect(!line.contains(forbidden), "\(forbidden) must not appear: \(line)")
     }
   }
+
+  @Test("#5034: diagnosticKey matches diagnosticLine with age_ms removed across idle, active, and multi-episode")
+  func diagnosticKeyMatchesAgeStrippedLine() {
+    let stripAge: (String) -> String = { line in
+      line.split(separator: " ").filter { !$0.hasPrefix("age_ms=") }.joined(separator: " ")
+    }
+    let idle = CallDetectionPolicyTests.Story()
+    #expect(idle.policy.diagnosticKey(idle.context) == stripAge(idle.policy.diagnosticLine(idle.context)))
+
+    let active = fixture.recordingZoom()
+    #expect(active.policy.diagnosticKey(active.context) == stripAge(active.policy.diagnosticLine(active.context)))
+
+    var multi = fixture.recordingZoom()
+    multi.ongoing(
+      CallDetectionPolicyTests.teams(
+        .active, evidence: .call(family: .teams, room: "teams-room")))
+    #expect(multi.policy.diagnosticKey(multi.context) == stripAge(multi.policy.diagnosticLine(multi.context)))
+  }
 }
