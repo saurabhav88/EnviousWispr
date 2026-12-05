@@ -133,8 +133,10 @@ package struct HistoryCatalogSources: Sendable {
 
   func paths(requireMeetings: Bool) throws -> [URL] {
     // #4689: one spelling per file. Enumeration returns the resolved folder under a symlinked
-    // parent; scoped refreshes name it from the configured folder. Decide once per scan, so an
-    // ordinary folder keeps the enumerated URLs with no per-file work.
+    // parent; scoped refreshes name it from the configured folder. Decide once per scan: when the
+    // configured spelling matches what enumeration returns (the app's own root does), the
+    // enumerated URLs are kept with no per-file work; any other spelling (a symlink, a `..` part)
+    // rebuilds them.
     let scanned = try scanTranscriptFiles(in: transcriptDirectory, allowMissing: false)
     let sameSpelling = scanned.first.map { $0.deletingLastPathComponent().path == transcriptDirectory.path } ?? true
     let transcripts = sameSpelling ? scanned : scanned.map {

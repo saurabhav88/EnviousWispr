@@ -293,7 +293,8 @@ struct HistoryCatalogSessionTests {
     .timeLimit(.minutes(1)), arguments: [false, true])
   func unchangedNoticeStaysQuiet(throughSymlinkedParent: Bool) async throws {
     let created = root()
-    defer { try? FileManager.default.removeItem(at: created) }
+    var sessionClosed = true
+    defer { if sessionClosed { try? FileManager.default.removeItem(at: created) } }
     // Resolve the temporary folder's symlinked /var first: a scoped refresh names a file by the
     // path the notice carries, and its saved proof is keyed by the path the scan found.
     try FileManager.default.createDirectory(at: created, withIntermediateDirectories: true)
@@ -304,7 +305,7 @@ struct HistoryCatalogSessionTests {
     if throughSymlinkedParent {
       // #4689: the same store reached through a symlinked parent. Enumeration returns the real
       // path while a scoped refresh keeps the alias, so one file must still have one path.
-      let alias = TestTemporaryDirectory.url.appendingPathComponent(UUID().uuidString)
+      let alias = created.appendingPathComponent("alias", isDirectory: true)
       try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: root)
       root = alias
     }
@@ -352,7 +353,9 @@ struct HistoryCatalogSessionTests {
     await session.waitForIndexingForTesting()
     let status = session.status
     // Close the catalog handle before the fixture folder and its symlink are removed (#5023).
-    await session.closeForTesting()
+    let closed = await session.closeForTesting()
+    sessionClosed = closed
+    try #require(closed, "the session did not close; the fixture is left in place")
     try #require(reached, "the notice did not reach the session")
     #expect(status == .ready)
     #expect(trace.isEmpty == false, "the scoped refresh ran and reported")
