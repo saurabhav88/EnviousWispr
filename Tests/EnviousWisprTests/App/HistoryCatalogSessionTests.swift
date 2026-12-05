@@ -348,9 +348,13 @@ struct HistoryCatalogSessionTests {
     while session.noticeCount == notices, !Task.isCancelled {
       await session.waitForChange(revision: session.revision, notices: notices)
     }
-    try #require(!Task.isCancelled, "the notice did not reach the session")
+    let reached = !Task.isCancelled
     await session.waitForIndexingForTesting()
-    #expect(session.status == .ready)
+    let status = session.status
+    // Close the catalog handle before the fixture folder and its symlink are removed (#5023).
+    await session.closeForTesting()
+    try #require(reached, "the notice did not reach the session")
+    #expect(status == .ready)
     #expect(trace.isEmpty == false, "the scoped refresh ran and reported")
     #expect(trace.allSatisfy { $0.shows == false }, "the label never showed: \(trace.map(\.shows))")
   }
