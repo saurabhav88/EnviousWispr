@@ -262,6 +262,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private(set) var staleResults = 0
   /// Diagnostics: watches cut short because the toggle went off mid-watch.
   private(set) var toggledOffMidWatch = 0
+  /// Diagnostics: decided corrections kept for the next strong settle (#5157).
+  private(set) var keptForNextSettle = 0
   /// `learn_skipped{model_unavailable}` is reported ONCE per launch. The arm
   /// selection is fixed for the process (production has no judge on every
   /// macOS today), so a row per paste would add one contentless event to
@@ -848,6 +850,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       !w.books.weakHeld.contains(where: { $0.pairKey == held.pairKey })
     else { return }
     w.books.weakHeld.append(held)
+    keptForNextSettle += 1
   }
 
   /// A judge request that was not asked or whose answer was dropped: its pairs may be judged

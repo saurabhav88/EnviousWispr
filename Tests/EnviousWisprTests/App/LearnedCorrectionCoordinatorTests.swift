@@ -98,6 +98,8 @@ final class LearnedLibraryFake {
   var holdNextAction: (@MainActor () async -> Void)?
   /// Refuses every dictionary command, the way Quit does once it has started (#4086).
   var refuseActions = false
+  /// Dictionary commands started (held or refused ones included).
+  private(set) var performs = 0
   private var reads = 0
   private(set) var saves: [(CustomWord, String)] = []
   private(set) var removes: [UUID] = []
@@ -198,6 +200,7 @@ final class LearnedLibraryFake {
       },
       classify: { _ in .person },
       perform: { [unowned self] action in
+        self.performs += 1
         let hold = self.holdNextAction
         self.holdNextAction = nil
         await hold?()
