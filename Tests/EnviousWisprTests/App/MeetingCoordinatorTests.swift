@@ -1,3 +1,4 @@
+import AVFoundation
 import Darwin
 import CoreAudio
 import Foundation
@@ -11,6 +12,7 @@ import os
 @testable import EnviousWisprLivePreview
 @testable import EnviousWisprPipeline
 @testable import EnviousWisprPostProcessing
+@testable import EnviousWisprServices
 @testable import EnviousWisprStorage
 import EnviousWisprAppKitTestSupport
 
@@ -426,6 +428,9 @@ struct MeetingCoordinatorTests {
     var transcriptEngine: MeetingEngineChoice = .parakeet
     /// #4578: what the engine resolution answers; nil keeps the requested engine.
     var resolveEngine: (@MainActor (MeetingAttemptConfiguration) async -> MeetingEngineResolution?)?
+    var isSetUp = true
+    var checkMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)?
+    var micChecks = 0
     @ObservationIgnored lazy var coordinator = MeetingCoordinator(dependencies: dependencies())
 
     init() throws {
@@ -459,6 +464,14 @@ struct MeetingCoordinatorTests {
       dependencies.resolveEngine = { [self] attempt in
         if let resolveEngine { return await resolveEngine(attempt) }
         return await requestedOnly(attempt)
+      }
+      dependencies.isSetUp = { [self] in isSetUp }
+      if checkMicrophone != nil {
+        dependencies.checkMicrophone = { [self] in
+          micChecks += 1
+          guard let checkMicrophone else { return .value(.authorized) }
+          return await checkMicrophone()
+        }
       }
       dependencies.meetingTranscriptEngine = { [self] in transcriptEngine }
       dependencies.liveVocabulary = { [self] in
@@ -4626,5 +4639,105 @@ struct MeetingCoordinatorTests {
     #expect(output.stops >= 1)
     #expect(player.state == .unavailable)
     #expect(try harness.store.segmentFiles(meeting: meetingID).isEmpty)
+  }
+
+  @Test("off-main mic check reserves .starting, cleans up on deny/unavailable/setupReset/stop, and honors supplied outcome")
+  func offMainMicCheckAndPhaseCleanup() async throws {
+    // 1. Held check reserves .starting, rejects concurrent start as .notIdle, and .unavailable recovers to .idle.
+    let unavailableHarness = try Harness()
+    let entered = Gate()
+    let release = Gate()
+    var outcomeToReturn: PermissionQueryOutcome<AVAuthorizationStatus> = .unavailable
+    unavailableHarness.checkMicrophone = {
+      entered.open()
+      await release.wait()
+      return outcomeToReturn
+    }
+    let pending = Task { await unavailableHarness.coordinator.start(from: .menu) }
+    await entered.wait()
+    #expect(unavailableHarness.coordinator.phase == .starting)
+    #expect(await unavailableHarness.coordinator.start(from: .menu) == .notIdle)
+    #expect(unavailableHarness.micChecks == 1)
+
+    release.open()
+    let unavailableOutcome = await pending.value
+    #expect(unavailableOutcome == .refused(.microphoneUnavailable))
+    #expect(unavailableHarness.coordinator.phase == .idle)
+    #expect(unavailableHarness.coordinator.notice == .microphoneUnavailable)
+    #expect(
+      unavailableHarness.ended == [
+        .startFailed(entryPoint: .menu, microphone: .failed, callSound: .off)
+      ])
+    #expect(unavailableHarness.recorders.isEmpty)
+
+    outcomeToReturn = .value(.authorized)
+    if case .recording = await unavailableHarness.coordinator.start(from: .menu) {
+      await unavailableHarness.coordinator.stop(reason: .user)
+    } else {
+      Issue.record("expected start after .unavailable recovery to begin recording")
+    }
+
+    // 2. Denied off-main check emits startFailed and cleans up .starting -> .idle.
+    let deniedHarness = try Harness()
+    deniedHarness.checkMicrophone = { .value(.denied) }
+    #expect(await deniedHarness.coordinator.start(from: .menu) == .refused(.microphoneDenied))
+    #expect(deniedHarness.coordinator.phase == .idle)
+    #expect(deniedHarness.coordinator.notice == .microphoneDenied)
+    #expect(
+      deniedHarness.ended == [
+        .startFailed(entryPoint: .menu, microphone: .denied, callSound: .off)
+      ])
+
+    // 3. Setup reset during the await releases .starting -> .idle as .superseded.
+    let resetHarness = try Harness()
+    resetHarness.checkMicrophone = {
+      resetHarness.isSetUp = false
+      return .value(.authorized)
+    }
+    #expect(await resetHarness.coordinator.start(from: .menu) == .superseded(meetingID: nil))
+    #expect(resetHarness.coordinator.phase == .idle)
+    #expect(resetHarness.coordinator.notice == nil)
+    #expect(resetHarness.ended.isEmpty)
+    #expect(resetHarness.recorders.isEmpty)
+
+    // 4. Stop during .starting supersedes the in-flight mic check via startGeneration ownership.
+    let stopHarness = try Harness()
+    let stopEntered = Gate()
+    let stopRelease = Gate()
+    stopHarness.checkMicrophone = {
+      stopEntered.open()
+      await stopRelease.wait()
+      return .value(.authorized)
+    }
+    let stoppedStart = Task { await stopHarness.coordinator.start(from: .menu) }
+    await stopEntered.wait()
+    #expect(stopHarness.coordinator.phase == .starting)
+    await stopHarness.coordinator.stop(reason: .user)
+    #expect(stopHarness.coordinator.phase == .idle)
+    stopRelease.open()
+    #expect(await stoppedStart.value == .superseded(meetingID: nil))
+    #expect(stopHarness.coordinator.phase == .idle)
+    #expect(stopHarness.coordinator.notice == nil)
+    #expect(stopHarness.recorders.isEmpty)
+
+    // 5. Supplied .authorized outcome skips checkMicrophone.
+    let precheckedHarness = try Harness()
+    precheckedHarness.checkMicrophone = { .value(.denied) }
+    if case .recording = await precheckedHarness.coordinator.start(
+      from: .menu, microphone: .value(.authorized))
+    {
+      #expect(precheckedHarness.micChecks == 0)
+      await precheckedHarness.coordinator.stop(reason: .user)
+    } else {
+      Issue.record("expected supplied .authorized outcome to bypass checkMicrophone")
+    }
+
+    // 6. startWouldBeRefused(includingMicrophone: false) ignores mic refusal.
+    let refuseHarness = try Harness()
+    var deniedDeps = refuseHarness.dependencies()
+    deniedDeps.microphoneAuthorized = { false }
+    let refuseCoordinator = MeetingCoordinator(dependencies: deniedDeps)
+    #expect(refuseCoordinator.startWouldBeRefused() == true)
+    #expect(refuseCoordinator.startWouldBeRefused(includingMicrophone: false) == false)
   }
 }

@@ -1030,16 +1030,11 @@ public final class PermissionsService {
   }
 
   /// Coalesced non-blocking microphone status refresh off `@MainActor`.
+  @discardableResult
   public func refreshMicrophoneStatusAsync(
     deadline: ContinuousClock.Instant = .now + .seconds(2)
-  ) async {
-    #if DEBUG
-      if let simMic = simulated?.microphone {
-        microphoneStatus = simMic
-        return
-      }
-    #endif
-    _ = await microphoneLane.fetch(deadline: deadline)
+  ) async -> PermissionQueryOutcome<AVAuthorizationStatus> {
+    await queryMicrophoneStatus(deadline: deadline, publish: true)
   }
 
   /// Bounded off-main calendar status refresh.
@@ -1078,27 +1073,51 @@ public final class PermissionsService {
     }
   }
 
+  /// Cached unasked microphone posture without invoking synchronous OS permission checks (#4973).
+  public var cachedMicrophoneNeedsAsking: Bool {
+    resolvedMicrophoneStatus == .notDetermined
+  }
+
+  /// Cached authorized microphone posture without invoking synchronous OS permission checks (#4973).
+  public var cachedMicrophoneAuthorized: Bool {
+    microphoneStatus == .authorized
+  }
+
   /// Bounded off-main live microphone status query without mutating refresh caches/telemetry.
   public func liveMicrophoneStatus(
     deadline: ContinuousClock.Instant = .now + .seconds(2)
+  ) async -> PermissionQueryOutcome<AVAuthorizationStatus> {
+    await queryMicrophoneStatus(deadline: deadline, publish: false)
+  }
+
+  private func queryMicrophoneStatus(
+    deadline: ContinuousClock.Instant,
+    publish: Bool
   ) async -> PermissionQueryOutcome<AVAuthorizationStatus> {
     if Task.isCancelled { return .cancelled }
     if ContinuousClock.now > deadline { return .unavailable }
     #if DEBUG
       if let simMic = simulated?.microphone {
+        if publish { microphoneStatus = simMic }
         return .value(simMic)
       }
     #endif
 
     let simGen = simulationGeneration
-    let outcome = await microphoneLane.fetchLive(deadline: deadline)
+    let outcome =
+      publish
+      ? await microphoneLane.fetch(deadline: deadline)
+      : await microphoneLane.fetchLive(deadline: deadline)
     if Task.isCancelled { return .cancelled }
     if case .cancelled = outcome { return .cancelled }
     if case .unavailable = outcome { return .unavailable }
     guard ContinuousClock.now <= deadline else { return .unavailable }
     if simulationGeneration != simGen {
       #if DEBUG
-        if let simMic = simulated?.microphone { return .value(simMic) }
+        if let simMic = simulated?.microphone {
+          if publish { microphoneStatus = simMic }
+          return .value(simMic)
+        }
       #endif
       return .unavailable
     }
@@ -1161,29 +1180,6 @@ public final class PermissionsService {
     }
     guard case .value(let granted) = outcome else { return .unavailable }
     return .value(granted)
-  }
-
-  // MARK: Temporary sync bridges (removed in PR 2C once Meeting migrates)
-
-  /// Live synchronous read kept temporarily for un-migrated PR 2C meeting callers.
-  public var microphonePermissionIsDenied: Bool {
-    switch microphoneStatusLive {
-    case .denied, .restricted: return true
-    default: return false
-    }
-  }
-
-  /// Live synchronous read kept temporarily for un-migrated PR 2C callers.
-  public var microphoneStatusLive: AVAuthorizationStatus {
-    #if DEBUG
-      if let microphone = simulated?.microphone { return microphone }
-    #endif
-    return microphoneReader()
-  }
-
-  /// Live synchronous read kept temporarily for un-migrated PR 2C callers.
-  public var microphoneNeedsAsking: Bool {
-    microphoneStatusLive == .notDetermined
   }
 
   /// Request microphone access. Returns true if granted.

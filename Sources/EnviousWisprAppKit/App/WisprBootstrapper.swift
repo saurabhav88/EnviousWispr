@@ -3699,7 +3699,7 @@ package final class WisprBootstrapper {
           return await meetingCoordinator.start(
             from: entryPoint, captureCallSound: captureCallSound, callApp: callApp)
         },
-        microphoneNeedsAsking: { [permissions] in permissions.microphoneNeedsAsking },
+        microphoneNeedsAsking: { [permissions] in permissions.cachedMicrophoneNeedsAsking },
         requestMicrophone: { [permissions] in
           await permissions.requestMicrophoneAccessOrOpenSettings()
         },
@@ -3729,6 +3729,18 @@ package final class WisprBootstrapper {
           if meetingBox?.callDetection?.showNoTranscriptionEngine() == true { return }
           navigationCoordinator.request(.meetings(.models))
           appWindowCoordinator.showWindow()
+        },
+        checkMicrophone: { [permissions] in
+          await permissions.refreshMicrophoneStatusAsync(deadline: .now + .seconds(2))
+        },
+        promptMicrophone: { [permissions] in
+          await permissions.requestMicrophoneAccess()
+        },
+        startChecked: { [weak meetingCoordinator] entryPoint, captureCallSound, callApp, micOutcome in
+          guard let meetingCoordinator else { return .notIdle }
+          return await meetingCoordinator.start(
+            from: entryPoint, captureCallSound: captureCallSound, callApp: callApp,
+            microphone: micOutcome)
         }))
     meetingBox.startFlow = meetingStartFlow
     self.meetingStartFlow = meetingStartFlow
@@ -3823,6 +3835,17 @@ package final class WisprBootstrapper {
           meetingCoordinator?.noteCallFacts(
             meetingID: meetingID, link: facts.link, endTrigger: facts.endTrigger,
             keepCount: facts.keepCount)
+        },
+        checkSwitchMicrophone: { [permissions] in
+          await permissions.refreshMicrophoneStatusAsync(deadline: .now + .seconds(2))
+        },
+        switchStartIsBlockedIgnoringMicrophone: { [weak meetingStartFlow, weak meetingCoordinator] in
+          (meetingStartFlow?.detectedStartIsBlocked(includingMicrophone: false) ?? true)
+            || (meetingCoordinator?.startWouldBeRefused(includingMicrophone: false) ?? true)
+        },
+        requestConfirmedStart: { [weak meetingStartFlow] family, micOutcome in
+          await meetingStartFlow?.requestStart(
+            from: .detected, callApp: family, microphone: micOutcome) ?? .notIdle
         }),
       discovery: callSources)
     meetingBox.callDetection = callDetection

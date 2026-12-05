@@ -1,4 +1,5 @@
 import ApplicationServices
+import AVFoundation
 import CoreAudio
 import EnviousWisprAudio
 import EnviousWisprCore
@@ -496,6 +497,10 @@ final class MeetingCoordinator {
     var notesDebounce: @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
     /// Notifies call detection when `phase` transitions so its presentation clock can arm or park.
     var onPhaseChange: @MainActor () -> Void = {}
+    /// Bounded off-main microphone authorization check; nil falls back to cached `microphoneAuthorized`.
+    var checkMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? = nil
+    /// Whether EnviousMeet setup is currently complete; checked after `checkMicrophone` awaits.
+    var isSetUp: (@MainActor () -> Bool)? = nil
   }
 
   // MARK: - Observable state
@@ -1312,7 +1317,8 @@ final class MeetingCoordinator {
   @discardableResult
   func start(
     from entryPoint: MeetingEntryPoint, captureCallSound: Bool? = nil,
-    callApp: CallAppFamily? = nil
+    callApp: CallAppFamily? = nil,
+    microphone suppliedMicrophone: PermissionQueryOutcome<AVAuthorizationStatus>? = nil
   ) async
     -> StartOutcome
   {
@@ -1326,17 +1332,76 @@ final class MeetingCoordinator {
     let transcriptLanguage = deps.meetingLanguage()
     let transcriptEngine = deps.meetingTranscriptEngine()
     notice = nil
-    guard deps.microphoneAuthorized() else {
-      notice = .microphoneDenied
-      emitStartFailed(entryPoint, microphone: .denied)
-      return .refused(.microphoneDenied)
-    }
     let liveVocabulary = deps.liveVocabulary()
-    startGeneration += 1
-    let generation = startGeneration
-    phase = .starting
-    callSoundFailedWhileStarting = false
-    workChanged()
+    let generation: Int
+    if let suppliedMicrophone {
+      if Task.isCancelled { return .superseded(meetingID: nil) }
+      switch suppliedMicrophone {
+      case .value(.authorized):
+        break
+      case .value:
+        notice = .microphoneDenied
+        emitStartFailed(entryPoint, microphone: .denied)
+        return .refused(.microphoneDenied)
+      case .unavailable:
+        notice = .microphoneUnavailable
+        emitStartFailed(entryPoint, microphone: .failed)
+        return .refused(.microphoneUnavailable)
+      case .cancelled:
+        return .superseded(meetingID: nil)
+      }
+      startGeneration += 1
+      generation = startGeneration
+      phase = .starting
+      callSoundFailedWhileStarting = false
+      workChanged()
+    } else if let checkMicrophone = deps.checkMicrophone {
+      startGeneration += 1
+      generation = startGeneration
+      phase = .starting
+      callSoundFailedWhileStarting = false
+      workChanged()
+      let outcome = await checkMicrophone()
+      // Check ownership first: only the current `.starting` owner may write or release state.
+      guard isCurrentStart(generation) else { return .superseded(meetingID: nil) }
+      if Task.isCancelled || outcome == .cancelled || !(deps.isSetUp?() ?? true) {
+        phase = .idle
+        workChanged()
+        return .superseded(meetingID: nil)
+      }
+      switch outcome {
+      case .value(.authorized):
+        break
+      case .value:
+        phase = .idle
+        notice = .microphoneDenied
+        emitStartFailed(entryPoint, microphone: .denied)
+        workChanged()
+        return .refused(.microphoneDenied)
+      case .unavailable:
+        phase = .idle
+        notice = .microphoneUnavailable
+        emitStartFailed(entryPoint, microphone: .failed)
+        workChanged()
+        return .refused(.microphoneUnavailable)
+      case .cancelled:
+        phase = .idle
+        workChanged()
+        return .superseded(meetingID: nil)
+      }
+    } else {
+      if Task.isCancelled { return .superseded(meetingID: nil) }
+      guard deps.microphoneAuthorized() else {
+        notice = .microphoneDenied
+        emitStartFailed(entryPoint, microphone: .denied)
+        return .refused(.microphoneDenied)
+      }
+      startGeneration += 1
+      generation = startGeneration
+      phase = .starting
+      callSoundFailedWhileStarting = false
+      workChanged()
+    }
     // #4893: the disk read waits off the main thread, with this Start already `.starting` so no
     // second Start gets in meanwhile.
     let free = await deps.freeDiskBytes()
@@ -1587,8 +1652,8 @@ final class MeetingCoordinator {
   /// #4893: refreshes the disk-space value `startWouldBeRefused` reads, off the main thread.
   func refreshStartCapacity() async { _ = await deps.freeDiskBytes() }
 
-  func startWouldBeRefused() -> Bool {
-    if !deps.microphoneAuthorized() { return true }
+  func startWouldBeRefused(includingMicrophone: Bool = true) -> Bool {
+    if includingMicrophone && !deps.microphoneAuthorized() { return true }
     if let free = deps.cachedFreeDiskBytes(), free < Self.diskFloorBytes { return true }
     return false
   }

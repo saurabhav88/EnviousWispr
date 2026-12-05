@@ -264,7 +264,7 @@ import Testing
 
     @MainActor
     @Test("#4017: the live microphone read sees a grant the polled copy has not")
-    func microphoneLiveRead() {
+    func microphoneLiveRead() async {
       let live = MicStatusBox(.denied)
       let svc = PermissionsService(
         accessibilityReader: { true },
@@ -274,7 +274,12 @@ import Testing
         flagStore: TestDefaults.permissionFlags())
       live.set(.authorized)
       #expect(svc.microphoneStatus == .denied)
-      #expect(svc.microphoneStatusLive == .authorized)
+      #expect(svc.cachedMicrophoneAuthorized == false)
+      #expect(await svc.liveMicrophoneStatus() == .value(.authorized))
+      #expect(svc.cachedMicrophoneAuthorized == false)
+      #expect(await svc.refreshMicrophoneStatusAsync() == .value(.authorized))
+      #expect(svc.cachedMicrophoneAuthorized == true)
+      #expect(svc.cachedMicrophoneNeedsAsking == false)
     }
 
     @MainActor
@@ -364,7 +369,7 @@ import Testing
     }
 
     // #4973 / #4974: activation refresh (`refreshCalendarStatus` / `refreshAccessibilityStatus`)
-    // and menu-bar status (`microphonePermissionIsDenied`) must never block `@MainActor` when
+    // and menu-bar status (`cachedMicrophonePermissionIsDenied`) must never block `@MainActor` when
     // EventKit / TCC / AVCapture readers stall. Fails on pre-fix `origin/main` because all three
     // paths execute the reader closure synchronously on `@MainActor`.
     @MainActor
@@ -980,6 +985,10 @@ import Testing
       #expect(await svc.liveMicrophoneStatus() == .value(.authorized))
       #expect(await svc.liveMicrophoneNeedsAsking() == .value(false))
       #expect(await svc.liveMicrophonePermissionIsDenied() == .value(false))
+      #expect(await svc.refreshMicrophoneStatusAsync() == .value(.authorized))
+      #expect(svc.microphoneStatus == .authorized)
+      #expect(svc.cachedMicrophoneAuthorized == true)
+      #expect(svc.cachedMicrophoneNeedsAsking == false)
     }
 
     @MainActor
@@ -1038,6 +1047,9 @@ import Testing
       #expect(await svc.liveMicrophonePermissionIsDenied() == .value(true))
       #expect(await svc.liveAccessibilityGranted() == .value(true))
       #expect(await svc.liveMicrophoneStatus(deadline: .now - .milliseconds(10)) == .unavailable)
+      svc.simulated = nil
+      #expect(await svc.refreshMicrophoneStatusAsync(deadline: .now - .milliseconds(10)) == .unavailable)
+      #expect(svc.microphoneStatus == .authorized, ".unavailable must never overwrite cached status")
 
       let preCancelled = Task { @MainActor in
         await Task.yield()
@@ -1045,6 +1057,13 @@ import Testing
       }
       preCancelled.cancel()
       #expect(await preCancelled.value == .cancelled)
+
+      let preCancelledRefresh = Task { @MainActor in
+        await Task.yield()
+        return await svc.refreshMicrophoneStatusAsync()
+      }
+      preCancelledRefresh.cancel()
+      #expect(await preCancelledRefresh.value == .cancelled)
 
       // Separate un-simulated instance so switching `simulated` during an in-flight read does not
       // contend with a prior `simulated = nil` -> `refreshAllStatuses()` cycle.

@@ -1,3 +1,5 @@
+import AVFoundation
+import EnviousWisprAppKitTestSupport
 import Foundation
 import Testing
 
@@ -38,38 +40,70 @@ struct MeetingStartFlowTests {
     var engineDownloaded = true
     var onEngineCheck: @MainActor () async -> Void = {}
     var noEngineCards = 0
-    lazy var flow = MeetingStartFlow(
-      dependencies: .init(
-        isSetUp: { [unowned self] in setUp },
-        captureCallSound: { [unowned self] in settings?.meetingCaptureCallSound ?? callSound },
-        isExplained: { [unowned self] in settings?.meetingCallSoundExplained ?? explained },
-        markExplained: { [unowned self] in
-          if let settings { settings.meetingCallSoundExplained = true } else { explained = true }
-        },
-        canStart: { [unowned self] in idle },
-        start: { [unowned self] entry, callSound, callApp in
-          starts.append(entry)
-          startedApps.append(callApp)
-          startedWithCallSound.append(callSound)
-          idle = false
-          if let outcome = await onStart() { return outcome }
-          return .recording(meetingID: startedMeetingID)
-        },
-        microphoneNeedsAsking: { [unowned self] in microphoneUnasked },
-        requestMicrophone: { [unowned self] in
-          microphoneRequests += 1
-          await onMicrophoneRequest()
-          microphoneUnasked = false
-        },
-        showMeetingPage: { [unowned self] in pageShown += 1 },
-        acceptedStartNow: { [unowned self] in clock },
-        acceptedStart: { [unowned self] in accepted.append($0) },
-        settledStart: { [unowned self] in settlements.append(($0, $1)) },
-        hasTranscriptionEngine: { [unowned self] in
-          await onEngineCheck()
-          return engineDownloaded
-        },
-        showNoTranscriptionEngine: { [unowned self] in noEngineCards += 1 }))
+    var micCheck: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)?
+    var micCheckCalls = 0
+    var micPromptResult: Bool?
+    var micPromptCalls = 0
+    var startCheckedCalls: [PermissionQueryOutcome<AVAuthorizationStatus>] = []
+    lazy var flow: MeetingStartFlow = {
+      let promptMic: (@MainActor () async -> Bool)? =
+        if micPromptResult == nil {
+          nil
+        } else {
+          { [unowned self] in
+            micPromptCalls += 1
+            await onMicrophoneRequest()
+            return micPromptResult ?? false
+          }
+        }
+      return MeetingStartFlow(
+        dependencies: .init(
+          isSetUp: { [unowned self] in setUp },
+          captureCallSound: { [unowned self] in settings?.meetingCaptureCallSound ?? callSound },
+          isExplained: { [unowned self] in settings?.meetingCallSoundExplained ?? explained },
+          markExplained: { [unowned self] in
+            if let settings { settings.meetingCallSoundExplained = true } else { explained = true }
+          },
+          canStart: { [unowned self] in idle },
+          start: { [unowned self] entry, callSound, callApp in
+            starts.append(entry)
+            startedApps.append(callApp)
+            startedWithCallSound.append(callSound)
+            idle = false
+            if let outcome = await onStart() { return outcome }
+            return .recording(meetingID: startedMeetingID)
+          },
+          microphoneNeedsAsking: { [unowned self] in microphoneUnasked },
+          requestMicrophone: { [unowned self] in
+            microphoneRequests += 1
+            await onMicrophoneRequest()
+            microphoneUnasked = false
+          },
+          showMeetingPage: { [unowned self] in pageShown += 1 },
+          acceptedStartNow: { [unowned self] in clock },
+          acceptedStart: { [unowned self] in accepted.append($0) },
+          settledStart: { [unowned self] in settlements.append(($0, $1)) },
+          hasTranscriptionEngine: { [unowned self] in
+            await onEngineCheck()
+            return engineDownloaded
+          },
+          showNoTranscriptionEngine: { [unowned self] in noEngineCards += 1 },
+          checkMicrophone: { [unowned self] in
+            micCheckCalls += 1
+            if let micCheck { return await micCheck() }
+            return .value(microphoneUnasked ? .notDetermined : .authorized)
+          },
+          promptMicrophone: promptMic,
+          startChecked: { [unowned self] entry, callSound, callApp, micOutcome in
+            startCheckedCalls.append(micOutcome)
+            starts.append(entry)
+            startedApps.append(callApp)
+            startedWithCallSound.append(callSound)
+            idle = false
+            if let outcome = await onStart() { return outcome }
+            return .recording(meetingID: startedMeetingID)
+          }))
+    }()
   }
 
   /// #4578: no speech engine, no meeting. When this fails, a meeting records audio nothing can
@@ -499,5 +533,104 @@ struct MeetingStartFlowTests {
     let outcome = await rig.flow.requestStart(from: .menu)
     #expect(outcome == .started(.recording(meetingID: rig.startedMeetingID)))
     #expect(rig.starts == [.menu])
+  }
+
+  @Test("bounded mic check: detected vs user unavailable, prompt-only grant carry, cancel/setup resets, supplied bypass")
+  func offMainMicCheckAndRevalidation() async throws {
+    // 1. Detected .unavailable -> .needsAttention with zero prompt/start.
+    let detectedUnavailable = Rig()
+    detectedUnavailable.callSound = false
+    detectedUnavailable.micCheck = { .unavailable }
+    #expect(await detectedUnavailable.flow.requestStart(from: .detected) == .needsAttention)
+    #expect(detectedUnavailable.starts.isEmpty && detectedUnavailable.microphoneRequests == 0)
+
+    // 2. User .unavailable -> skips prompt & explainer without clearing any existing explainer waiting on Continue.
+    let userUnavailable = Rig()
+    userUnavailable.explained = false
+    userUnavailable.callSound = true
+    userUnavailable.micCheck = { .value(.authorized) }
+    #expect(await userUnavailable.flow.requestStart(from: .menu) == .waitingForExplainer)
+    #expect(userUnavailable.flow.pendingExplainer == .menu)
+
+    userUnavailable.micCheck = { .unavailable }
+    userUnavailable.onStart = { .refused(.microphoneUnavailable) }
+    #expect(await userUnavailable.flow.requestStart(from: .menu) == .started(.refused(.microphoneUnavailable)))
+    #expect(userUnavailable.flow.pendingExplainer == .menu)
+    #expect(userUnavailable.microphoneRequests == 0 && userUnavailable.micPromptCalls == 0)
+    #expect(userUnavailable.startCheckedCalls == [.unavailable])
+
+    userUnavailable.idle = true
+    userUnavailable.onStart = { nil }
+    #expect(
+      await userUnavailable.flow.continueAfterExplainer()
+        == .started(.recording(meetingID: userUnavailable.startedMeetingID)))
+    #expect(userUnavailable.flow.pendingExplainer == nil)
+
+    // 3a. Held mic check keeps @MainActor responsive and setup reset during check cancels cleanly (bounded entry).
+    let resetDuringMic = Rig()
+    resetDuringMic.callSound = false
+    let enteredReset = BoundedWait.Signal()
+    var resumeReset: CheckedContinuation<PermissionQueryOutcome<AVAuthorizationStatus>, Never>?
+    resetDuringMic.micCheck = {
+      await withCheckedContinuation { cont in
+        resumeReset = cont
+        enteredReset.fire()
+      }
+    }
+    let pendingReset = Task { await resetDuringMic.flow.requestStart(from: .menu) }
+    try await BoundedWait.until(enteredReset)
+    resetDuringMic.setUp = false
+    resumeReset?.resume(returning: .value(.authorized))
+    #expect(await pendingReset.value == .setupRequired)
+    #expect(resetDuringMic.starts.isEmpty)
+
+    // 3b. Task cancellation while mic check is held returns .cancelled without prompting or starting.
+    let cancelDuringMic = Rig()
+    cancelDuringMic.callSound = false
+    let enteredCancel = BoundedWait.Signal()
+    var resumeCancel: CheckedContinuation<PermissionQueryOutcome<AVAuthorizationStatus>, Never>?
+    cancelDuringMic.micCheck = {
+      await withCheckedContinuation { cont in
+        resumeCancel = cont
+        enteredCancel.fire()
+      }
+    }
+    let cancelledTask = Task { await cancelDuringMic.flow.requestStart(from: .menu) }
+    try await BoundedWait.until(enteredCancel)
+    cancelledTask.cancel()
+    resumeCancel?.resume(returning: .value(.authorized))
+    #expect(await cancelledTask.value == .cancelled)
+    #expect(cancelDuringMic.starts.isEmpty && cancelDuringMic.microphoneRequests == 0)
+
+    // 4. Setup reset during startAccepted's second engine read cancels with no coordinator call.
+    let resetDuringSecondEngine = Rig()
+    resetDuringSecondEngine.callSound = false
+    resetDuringSecondEngine.micCheck = { .value(.authorized) }
+    var engineChecks = 0
+    resetDuringSecondEngine.onEngineCheck = {
+      engineChecks += 1
+      if engineChecks == 2 { resetDuringSecondEngine.setUp = false }
+    }
+    #expect(await resetDuringSecondEngine.flow.requestStart(from: .menu) == .setupRequired)
+    #expect(engineChecks == 2 && resetDuringSecondEngine.starts.isEmpty)
+
+    // 5. Supplied .authorized outcome skips checkMicrophone completely, and unasked uses prompt-only.
+    let supplied = Rig()
+    supplied.callSound = false
+    supplied.micCheck = { Issue.record("supplied outcome must skip checkMicrophone"); return .unavailable }
+    #expect(
+      await supplied.flow.requestStart(from: .detected, microphone: .value(.authorized))
+        == .started(.recording(meetingID: supplied.startedMeetingID)))
+    #expect(supplied.micCheckCalls == 0 && supplied.startCheckedCalls == [.value(.authorized)])
+
+    let prompted = Rig()
+    prompted.callSound = false
+    prompted.micCheck = { .value(.notDetermined) }
+    prompted.micPromptResult = true
+    #expect(
+      await prompted.flow.requestStart(from: .menu)
+        == .started(.recording(meetingID: prompted.startedMeetingID)))
+    #expect(prompted.micPromptCalls == 1 && prompted.microphoneRequests == 0)
+    #expect(prompted.startCheckedCalls == [.value(.authorized)])
   }
 }
