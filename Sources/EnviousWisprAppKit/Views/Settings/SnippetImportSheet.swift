@@ -570,6 +570,8 @@ private struct SnippetImportPasteScreen: View {
 /// Never says "restore": an import ADDS snippets you don't have and SKIPS ones you do.
 private struct SnippetImportFileScreen: View {
   let model: SnippetImportFlowModel
+  @State private var chooseTask: Task<Void, Never>?
+  @State private var chooseRequestID: UUID?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -583,15 +585,36 @@ private struct SnippetImportFileScreen: View {
         .foregroundStyle(.stTextSecondary)
 
       Button {
-        // The panel is opened first and the file read only after a choice, so cancelling
-        // reads nothing and starts no work.
-        if let url = SnippetImportFilePanel.chooseFile() {
-          model.begin(with: SnippetFileImportSource(url: url))
+        guard chooseTask == nil else { return }
+        let requestID = UUID()
+        let expectedModel = model
+        chooseRequestID = requestID
+        chooseTask = Task { @MainActor in
+          defer {
+            if chooseRequestID == requestID {
+              chooseRequestID = nil
+              chooseTask = nil
+            }
+          }
+          // The panel is opened first and the file read only after a choice, so cancelling
+          // reads nothing and starts no work.
+          guard let url = await SnippetImportFilePanel.chooseFile() else { return }
+          guard !Task.isCancelled,
+            chooseRequestID == requestID,
+            expectedModel === model,
+            expectedModel.step == .file
+          else { return }
+          expectedModel.begin(with: SnippetFileImportSource(url: url))
         }
       } label: {
         EnviousButtonLabel("Choose a file", systemImage: "folder")
       }
       .settingsButton(.filled, isEnabled: true)
+    }
+    .onDisappear {
+      chooseRequestID = nil
+      chooseTask?.cancel()
+      chooseTask = nil
     }
   }
 }

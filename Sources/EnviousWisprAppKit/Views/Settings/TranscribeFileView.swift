@@ -1949,10 +1949,21 @@ struct TranscribeFileView: View {
         }
         .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
         let savePlainText = {
-          switch TranscribeFileExport.save(coordinator.exportText, suggestedName: coordinator.file?.name) {
-          case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
-          case .failed(let error): coordinator.noteSaveFailed(error)
-          case nil: break
+          let originatingGeneration = coordinator.generation
+          Task { @MainActor in
+            let outcome = await TranscribeFileExport.save(
+              suggestedName: coordinator.file?.name,
+              isEligible: { coordinator.generation == originatingGeneration },
+              text: { coordinator.exportText }
+            )
+            guard !Task.isCancelled, coordinator.generation == originatingGeneration else {
+              return
+            }
+            switch outcome {
+            case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
+            case .failed(let error): coordinator.noteSaveFailed(error)
+            case nil: break
+            }
           }
         }
         let subtitleCapKey = coordinator.subtitleCapabilitiesCacheKey
@@ -2478,12 +2489,24 @@ struct TranscribeFileView: View {
   // MARK: - Actions
 
   private func chooseFile() {
-    let panel = NSOpenPanel()
-    panel.allowsMultipleSelection = false
-    panel.canChooseDirectories = false
-    panel.allowedContentTypes = [.audio, .movie, .mpeg4Movie, .mp3, .wav, .aiff]
-    guard panel.runModal() == .OK, let url = panel.url else { return }
-    coordinator.choose(url: url)
+    let originatingGeneration = coordinator.generation
+    Task { @MainActor in
+      let url = await MainRunLoopModal.runPanel(
+        isEligible: { coordinator.generation == originatingGeneration }
+      ) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.audio, .movie, .mpeg4Movie, .mp3, .wav, .aiff]
+        return (panel, { response in
+          response == .OK ? panel.url : nil
+        })
+      }
+      guard let url, !Task.isCancelled, coordinator.generation == originatingGeneration else {
+        return
+      }
+      coordinator.choose(url: url)
+    }
   }
 
   /// Hands the document to whatever the user has: Messages, Mail, AirDrop, Notes.
