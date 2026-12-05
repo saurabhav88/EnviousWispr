@@ -284,7 +284,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private(set) var staleResults = 0
   /// Diagnostics: watches cut short because the toggle went off mid-watch.
   private(set) var toggledOffMidWatch = 0
-  /// Diagnostics: decided corrections kept for the next strong settle (#5157).
+  /// Diagnostics: decided corrections kept for the next strong settle or the end release (#5157).
   private(set) var keptForNextSettle = 0
   /// `learn_skipped{model_unavailable}` is reported ONCE per launch. The arm
   /// selection is fixed for the process (production has no judge on every
@@ -872,7 +872,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   // keeps the Forget epoch it was decided with. A judge request given back around the end is not
   // judged again, as a release-only settle on the same text would not judge it.
 
-  /// A decided-but-unsaved correction stays held for the next strong settle (its reservation stands).
+  /// A decided-but-unsaved correction stays held for the next strong settle, or for the release
+  /// after the end (its reservation stands).
   private func keepForNextSettle(_ held: HeldCorrection, generation gen: UInt64) {
     guard let w = watch, w.generation == gen, !w.cancelled, !w.books.cancelled,
       !w.books.releasedAfterEnd.contains(held.pairKey),
@@ -957,7 +958,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       let pairKey = CorrectionPairKey.make(original: original, corrected: corrected)
       switch outcome {
       case .blocked: countBlocked(pairKey, generation: gen)
-      // Rejected without a decision (text moved, unverified read, Quit): keep it for next time.
+      // Rejected without a decision (text moved, unverified read, Quit): an ordinary save is kept
+      // for another release. A rejected after-end replay is dropped.
       case .noLongerWanted:
         keepForNextSettle(
           HeldCorrection(pairKey: pairKey, expectedTarget: expectedTarget, via: via),
