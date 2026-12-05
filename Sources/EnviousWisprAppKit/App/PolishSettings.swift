@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprServices
 
 /// One surface's polish provider and models, read and written: the AI Polish screen (both
@@ -14,6 +15,26 @@ enum PolishSettings {
     case .fileImport: return settings.effectiveFileImportLLMProvider
     // #4287: no engine until migrated or chosen; never dictation's.
     case .meetingSummary: return settings.effectiveMeetingSummaryLLMProvider
+    }
+  }
+
+  /// #4911: whether any surface's saved choice is this local polish model now. Remove Model
+  /// asks it before deleting files, so a model the user picked again for Transcribe a File or
+  /// meeting summaries is kept, not only one dictation uses. Saved choices only: work in flight
+  /// is the pin's question (`isPinnedInFlight`). A summary choice that summaries refuse
+  /// (S1-mini, `MeetingSummary.capability`) selects nothing.
+  static func selectsLocalPolishModel(_ model: LocalPolishModelID, in settings: SettingsManager)
+    -> Bool
+  {
+    ProviderSetupSurface.allCases.contains { surface in
+      let chosen = provider(on: surface, in: settings)
+      if surface == .meetingSummary,
+        MeetingSummary.capability(chosen, model: "", ollamaModelIsRemote: nil)
+          == .notForSummaries
+      {
+        return false
+      }
+      return settings.polishModelID(for: chosen) == model
     }
   }
 

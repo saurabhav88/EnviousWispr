@@ -97,4 +97,24 @@ struct PolishSettingsTests {
     #expect(s.fileImportLLMProvider == nil)
     #expect(PolishSettings.provider(on: .fileImport, in: s) == .openAI)
   }
+
+  /// #4911: Remove Model keeps a local model any surface selects. When this fails, a model the
+  /// user picked again for imports or summaries is deleted, or a model nothing uses stays.
+  @Test("any surface's saved choice selects a local model, by exact size")
+  func anySurfaceSelectsALocalModel() {
+    let s = Self.settings()
+    s.selectEGOneSize(.mini)
+    let mini = LocalPolishModelID.egOne(.mini)
+    #expect(!PolishSettings.selectsLocalPolishModel(mini, in: s))
+    s.fileImportLLMProvider = .egOne
+    #expect(PolishSettings.selectsLocalPolishModel(mini, in: s))
+    #expect(!PolishSettings.selectsLocalPolishModel(.egOne(.full), in: s))
+    s.fileImportLLMProvider = .gemini
+    s.meetingSummaryLLMProvider = .egOne
+    #expect(PolishSettings.selectsLocalPolishModel(mini, in: s))
+    s.meetingSummaryLLMProvider = .s1Mini
+    #expect(!PolishSettings.selectsLocalPolishModel(.singleModel(for: .s1Mini), in: s))
+    s.llmProvider = .s1Mini
+    #expect(PolishSettings.selectsLocalPolishModel(.singleModel(for: .s1Mini), in: s))
+  }
 }

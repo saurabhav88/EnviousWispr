@@ -839,6 +839,16 @@ package final class WisprBootstrapper {
     let localPolishRuntimes = LocalPolishRuntimeSet(
       egOne: egOneRuntime, s1Mini: s1MiniRuntime,
       additional: egOneOtherSizes.map(\.wiring.runtime))
+    // #4911: Remove Model deletes only a model no surface selects (dictation, Transcribe a
+    // File, meeting summaries). One loop over every runtime, by exact model, so no size or
+    // engine can miss it.
+    for runtime in localPolishRuntimes.all {
+      let model = runtime.modelID
+      runtime.isSelectedOnAnySurface = { [weak settings] in
+        guard let settings else { return false }
+        return PolishSettings.selectsLocalPolishModel(model, in: settings)
+      }
+    }
     // #4473: the per-size download controls, shared by the size cards and the DEBUG door.
     let egOneSizeActions = EGOneSizeActions(runtimes: localPolishRuntimes)
     let egOneWirings: [EGOneSize: EGOneSizeWiring] = [

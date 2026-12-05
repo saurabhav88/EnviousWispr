@@ -110,7 +110,7 @@ enum ProviderSetupSummaryCopy {
 /// values — provider, cloud model, Ollama model — and each surface resolves them together.
 /// Three bindings would let a caller pass a provider from one surface beside a model from
 /// the other, which is exactly the defect chunk 2's review found in the seeding path.
-enum ProviderSetupSurface {
+enum ProviderSetupSurface: CaseIterable {
   case dictation
   case fileImport
   /// #4287: EnviousMeet's summary engine, chosen on the Summaries tab independently of the

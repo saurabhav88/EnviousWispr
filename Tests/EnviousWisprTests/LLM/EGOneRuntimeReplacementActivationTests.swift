@@ -4,6 +4,7 @@ import EnviousWisprLlamaEngine
 import Foundation
 import Testing
 
+@testable import EnviousWisprAppKit
 @testable import EnviousWisprLLM
 @testable import EnviousWisprLocalPolish
 @testable import EnviousWisprModelDelivery
@@ -408,9 +409,9 @@ import EnviousWisprAppKitTestSupport
   /// Dictation stays on another engine throughout, so `isActiveProvider` (dictation's
   /// selection) is false in both cases; only the import's selection differs.
   ///
-  /// The control case (nothing selects the model again) must see the deletion within the
-  /// same wait, or the subject's "still there" would also pass against a removal that
-  /// never ran.
+  /// The control case (nothing selects the model again) must see the deletion, or the
+  /// subject's "still there" would also pass against a removal that never ran. Both cases
+  /// await the removal's own task, wired to the production selection question.
   @MainActor
   @Test(
     "#4911: a deferred removal keeps a model the import selects again",
@@ -430,26 +431,61 @@ import EnviousWisprAppKitTestSupport
     settings.selectEGOneSize(.full)
     #expect(settings.polishModelID(for: .egOne) == h.runtime.modelID, "fixture size mismatch")
 
+    h.runtime.isSelectedOnAnySurface = { [model = h.runtime.modelID] in
+      PolishSettings.selectsLocalPolishModel(model, in: settings)
+    }
+
     // An import froze this model: Remove defers.
     let pin = PinBox()
     h.runtime.isPinnedInFlight = { [pin] in pin.pinned }
-    h.runtime.removeModel()
+    #expect(h.runtime.removeModel() == nil, "a pinned removal must defer")
+    #expect(h.runtime.isRemovalPending)
 
     // The user picks the model again for Transcribe a File (or not, in the control).
     settings.fileImportLLMProvider = importSelectsIt ? .egOne : .appleIntelligence
 
     // The import ends: the release path retries the deferred removal.
     pin.pinned = false
-    h.runtime.retryPendingRemoval()
+    let removal = try #require(h.runtime.retryPendingRemoval(), "the retry must start")
+    await removal.value
+    #expect(!h.runtime.isRemovalPending)
 
-    let deleted = await Self.settle {
-      !FileManager.default.fileExists(atPath: shard.path)
-    }
+    let deleted = !FileManager.default.fileExists(atPath: shard.path)
     if importSelectsIt {
       #expect(!deleted, "the model the import selects again must not be deleted")
     } else {
       #expect(deleted, "control: a model nothing selects must really be deleted")
     }
+  }
+
+  @MainActor
+  private final class SelectionScript {
+    var answers: [Bool]
+    init(_ answers: [Bool]) { self.answers = answers }
+    func next() -> Bool { answers.count > 1 ? answers.removeFirst() : answers[0] }
+  }
+
+  /// #4911: the selection is read twice, before the claim and again before the delete. A
+  /// surface that selects the model between the two reads keeps the files. The control (no
+  /// selection at either read) must delete them through the same awaited task.
+  @MainActor
+  @Test(
+    "#4911: a selection made after the removal claimed keeps the files",
+    arguments: [false, true])
+  func selectionAfterTheClaimKeepsTheFiles(selectedAfterClaim: Bool) async throws {
+    let h = try makeHarness(egOneActive: false)
+    defer { h.cleanup() }
+    try stageValidShards(h.registration)
+    let shard = h.registration.installDirectory
+      .appendingPathComponent("eg-1-00001-of-00002.gguf")
+    let script = SelectionScript(selectedAfterClaim ? [false, true] : [false])
+    h.runtime.isSelectedOnAnySurface = { [script] in script.next() }
+
+    let removal = try #require(h.runtime.removeModel(), "an unpinned removal must start")
+    await removal.value
+
+    let kept = FileManager.default.fileExists(atPath: shard.path)
+    #expect(kept == selectedAfterClaim, "kept \(kept), selected after the claim \(selectedAfterClaim)")
   }
 
   /// Bounded settle. Used only to let a fire-and-forget task run, never as the
