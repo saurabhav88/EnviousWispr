@@ -271,23 +271,18 @@ final class WordCheckRuntime {
       self?.onLoadReadingForTests()
       do {
         var candidate: KevWordCheckModel? = try await Self.loadAndWarm(folder: folder)
+        let contract = await candidate!.contract
         let elapsed = ContinuousClock.now - started
         // Retire the initialized model off-main without retaining a second local alias if this
         // load became stale or unwanted, so successors waiting on `runningLoads` see teardown
-        // finish first.
+        // finish first. Read `contract` before clearing `loadTask` so callers keep joining
+        // this load until publication.
         guard let self, self.loadGeneration == generation else {
           await Self.retireDiscardedModel(&candidate)
           return
         }
         self.loadTask = nil
         guard self.isAdmitted, self.wanted || self.activeSelections > 0 else {
-          await Self.retireDiscardedModel(&candidate)
-          return
-        }
-        let contract = await candidate!.contract
-        guard self.loadGeneration == generation, self.isAdmitted,
-          self.wanted || self.activeSelections > 0
-        else {
           await Self.retireDiscardedModel(&candidate)
           return
         }

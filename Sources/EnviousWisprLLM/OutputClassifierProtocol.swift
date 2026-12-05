@@ -49,6 +49,7 @@ public final class OutputClassifierHolder {
     case disabled(OutputClassifierDisabledReason)
 
     mutating func takeReadyClassifier() -> (any OutputClassifierProtocol)? {
+      guard case .ready = self else { return nil }
       var current: LoadState = .notStarted
       swap(&self, &current)
       if case .ready(let classifier) = current { return classifier }
@@ -139,12 +140,13 @@ public final class OutputClassifierHolder {
   /// Returns whether anything was released, for the caller's log line.
   @discardableResult
   public func release() -> Bool {
-    switch state {
-    case .ready:
+    var retiring = state.takeReadyClassifier()
+    if retiring != nil {
       generation &+= 1
-      var retiring = state.takeReadyClassifier()
       OffMainModelTeardown.release(&retiring)
       return true
+    }
+    switch state {
     case .loading:
       generation &+= 1
       state = .notStarted
@@ -153,6 +155,8 @@ public final class OutputClassifierHolder {
       generation &+= 1
       return false
     case .disabled:
+      return false
+    case .ready:
       return false
     }
   }

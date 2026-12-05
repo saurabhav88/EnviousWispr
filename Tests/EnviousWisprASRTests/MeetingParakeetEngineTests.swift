@@ -366,8 +366,8 @@ struct MeetingParakeetEngineTests {
     let log = Log()
     let unloadGate = Gate()
     defer { unloadGate.open() }
-    let reloadQueuedGate = Gate()
-    defer { reloadQueuedGate.open() }
+    let reloadQueued = AsyncStream<Bool>.makeStream()
+    defer { reloadQueued.continuation.finish() }
     let provider = ParakeetSelectionProvider()
     let manager = manager(provider)
     let firstDroppedOffMain = AsyncStream<Bool>.makeStream()
@@ -401,9 +401,14 @@ struct MeetingParakeetEngineTests {
     try await engine.load(selection: selection(.v3))
     let unloadTask = Task { await engine.unload() }
     #expect(await unloadGate.waitUntilParked(), "first unload should park on unloadGate")
-    engine.onSerializedWaitForTests = { reloadQueuedGate.open() }
+    engine.onSerializedWaitForTests = {
+      reloadQueued.continuation.yield(true)
+      reloadQueued.continuation.finish()
+    }
     let reloadTask = Task { try await engine.load(selection: selection(.ultra)) }
-    await reloadQueuedGate.pass()
+    let enteredSerialized = await Self.awaitBounded(
+      reloadQueued.stream, named: "reload_serialized_entry")
+    #expect(enteredSerialized == true, "reload must reach serialized wait while unload is parked")
     engine.onSerializedWaitForTests = nil
     #expect(log.events == ["prepare1:v3", "unload1:start"], "load must wait behind incomplete unload")
     unloadGate.open()
