@@ -40,10 +40,10 @@
       let service = Self.service(Calls())
       service.simulated = .init(microphone: .authorized, accessibility: true)
       #expect(service.microphoneStatus == .authorized && service.accessibilityGranted)
-      #expect(service.microphoneStatusLive == .authorized && service.accessibilityGrantedLive)
+      #expect(service.microphoneStatusLive == .authorized && service.resolvedAccessibilityGranted == true)
       #expect(service.microphonePermissionIsDenied == false)
       service.simulated = .init(accessibility: true)  // microphone stays real
-      #expect(service.microphoneStatusLive == .denied && service.accessibilityGrantedLive)
+      #expect(service.microphoneStatusLive == .denied && service.resolvedAccessibilityGranted == true)
       service.simulated = nil
       #expect(service.microphoneStatus == .denied && service.accessibilityGranted == false)
     }

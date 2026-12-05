@@ -581,4 +581,29 @@ struct OnboardingRuntimeTests {
     #expect(r.skipOffer == .hidden, "a button that cannot work stayed on screen")
     r.stop()
   }
+
+  @Test("tick refreshes mic and Accessibility caches via injected non-blocking hook")
+  func tickRefreshesPermissionsHook() {
+    let world = OnboardingCoordinatorTests.World()
+    let c = world.coordinator()
+    var refreshes = 0
+    let r = OnboardingRuntime(
+      coordinator: c, facts: OnboardingLiveFacts(),
+      inputs: .init(
+        readObservedFacts: { AnyHashable(0) },
+        downloadSnapshot: { nil },
+        downloadsFinished: { false },
+        sampleAppleIntelligence: { .available },
+        recheckAppleIntelligence: {},
+        now: { Self.t0 },
+        sleep: { _ in try? await Task.sleep(for: .seconds(3600)) },
+        pollInterval: .seconds(3600),
+        refreshPermissions: { refreshes += 1 }))
+    c.begin()
+    r.start()
+    r.tick()
+    r.tick()
+    #expect(refreshes == 2)
+    r.stop()
+  }
 }

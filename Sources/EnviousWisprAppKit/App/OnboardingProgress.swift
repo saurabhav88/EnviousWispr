@@ -18,6 +18,15 @@ final class OnboardingProgress {
   private(set) var step: String = "welcome"
   private var source: String = "first_run"
   private var terminalEmitted: Bool = false
+  var onAbandonEmit: (@MainActor (_ reason: String, _ micStatus: String, _ accessibilityStatus: String) -> Void)?
+
+  /// Consumed visit facts snapshotted at abandon time so off-main AX queries never race a later open.
+  struct AbandonSnapshot: Equatable, Sendable {
+    let screen: String
+    let step: String
+    let elapsedSeconds: TimeInterval
+    let source: String
+  }
 
   /// The current session's start (nil when no session is in flight). The view uses
   /// this as a FLOOR for per-step durations: a reused-window reopen keeps a stale
@@ -73,6 +82,33 @@ final class OnboardingProgress {
   /// visit and reopening a window only to close it again.
   var isInFlight: Bool { sessionStartedAt != nil && !terminalEmitted }
 
+  func takeAbandonIfInFlight() -> AbandonSnapshot? {
+    guard let started = sessionStartedAt, !terminalEmitted else { return nil }
+    terminalEmitted = true
+    return AbandonSnapshot(
+      screen: screen, step: step,
+      elapsedSeconds: Date().timeIntervalSince(started),
+      source: source)
+  }
+
+  func emitAbandonSnapshot(
+    _ snapshot: AbandonSnapshot,
+    reason: String,
+    micStatus: String,
+    accessibilityStatus: String,
+    skipAhead: OnboardingTelemetry.SkipAheadVisitSummary? = nil
+  ) {
+    if let onAbandonEmit {
+      onAbandonEmit(reason, micStatus, accessibilityStatus)
+      return
+    }
+    TelemetryService.shared.onboardingAbandoned(
+      screen: snapshot.screen, step: snapshot.step,
+      elapsedSeconds: snapshot.elapsedSeconds,
+      micStatus: micStatus, accessibilityStatus: accessibilityStatus,
+      abandonReason: reason, source: snapshot.source, skipAhead: skipAhead)
+  }
+
   /// The single guarded abandon emit — both the window-close closure and the
   /// app-quit terminate path call this. Emits at most once per session; a clean
   /// finish (`markCompleted`) or a prior abandon suppresses it. Posture is passed
@@ -81,12 +117,9 @@ final class OnboardingProgress {
     reason: String, micStatus: String, accessibilityStatus: String,
     skipAhead: OnboardingTelemetry.SkipAheadVisitSummary? = nil
   ) {
-    guard let started = sessionStartedAt, !terminalEmitted else { return }
-    terminalEmitted = true
-    TelemetryService.shared.onboardingAbandoned(
-      screen: screen, step: step,
-      elapsedSeconds: Date().timeIntervalSince(started),
-      micStatus: micStatus, accessibilityStatus: accessibilityStatus,
-      abandonReason: reason, source: source, skipAhead: skipAhead)
+    guard let snapshot = takeAbandonIfInFlight() else { return }
+    emitAbandonSnapshot(
+      snapshot, reason: reason, micStatus: micStatus, accessibilityStatus: accessibilityStatus,
+      skipAhead: skipAhead)
   }
 }

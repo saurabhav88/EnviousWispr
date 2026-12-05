@@ -10,7 +10,7 @@ import Testing
 /// (`AXIsProcessTrusted`, `AVCaptureDevice.authorizationStatus`, `EKEventStore.authorizationStatus`,
 /// `CalendarAccess.status`, `CalendarAccess.request`) or temporary `*Live` / `microphoneNeedsAsking`
 /// / `microphonePermissionIsDenied` bridges on `@MainActor`.
-@Suite("PR 1 + PR 2A off-main permission call sites — #4973 / #4974", .tags(.driftGuard))
+@Suite("PR 1 + PR 2A + PR 2B off-main permission call sites — #4973 / #4974", .tags(.driftGuard))
 struct PermissionOffMainCallSiteTests {
   static let guardedAppKitFiles = [
     "Sources/EnviousWisprAppKit/App/AppLifecycleCoordinator.swift",
@@ -22,6 +22,14 @@ struct PermissionOffMainCallSiteTests {
     "Sources/EnviousWisprAppKit/App/StandingSnapshotBuilder.swift",
     "Sources/EnviousWisprAppKit/App/DictationRuntime/RecordingStarter.swift",
     "Sources/EnviousWisprAppKit/Views/Main/HistoryPaste.swift",
+    "Sources/EnviousWisprAppKit/App/OnboardingProgress.swift",
+    "Sources/EnviousWisprAppKit/App/Onboarding/OnboardingCoordinator+Live.swift",
+    "Sources/EnviousWisprAppKit/App/Onboarding/OnboardingRuntime.swift",
+    "Sources/EnviousWisprAppKit/App/Onboarding/SetupSession+Live.swift",
+    "Sources/EnviousWisprAppKit/App/Onboarding/SetupSession.swift",
+    "Sources/EnviousWisprAppKit/Views/Onboarding/SetupWindowRoot.swift",
+    "Sources/EnviousWisprAppKit/Views/Onboarding/SetupPracticeRoute.swift",
+    "Sources/EnviousWisprAppKit/Views/Onboarding/SetupPermissions.swift",
     "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",
     "Sources/EnviousWisprPipeline/KernelDictationDriverFactory.swift",
   ]

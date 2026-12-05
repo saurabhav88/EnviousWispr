@@ -2,8 +2,10 @@ import AppKit
 import EnviousWisprCore
 import SwiftUI
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprServices
 
 /// #4528 chunk D0: the new Setup shell's screen model and step strip.
 ///
@@ -563,5 +565,111 @@ struct SetupWindowRootTests {
     #expect(calls.last == true)
     model.detach()
     #expect(calls.last == false, "detaching left the countdown armed")
+  }
+
+  @Test("SetupSession.endVisit consumes synchronously off-main and emits granted/denied/unknown safely")
+  func setupSessionEndVisitDoesNotBlockMainActor() async throws {
+    let readerSem = DispatchSemaphore(value: 0)
+    let axReads = OSAllocatedUnfairLock(initialState: 0)
+    defer {
+      readerSem.signal()
+      readerSem.signal()
+    }
+    let permissions = PermissionsService(
+      accessibilityReader: {
+        axReads.withLock { $0 += 1 }
+        _ = readerSem.wait(timeout: .now() + .milliseconds(350))
+        return true
+      },
+      initialSnapshot: .authorized)
+    let progress = OnboardingProgress()
+    var emitted: [(reason: String, mic: String, ax: String)] = []
+    progress.onAbandonEmit = { reason, mic, ax in
+      emitted.append((reason, mic, ax))
+    }
+    let world = OnboardingCoordinatorTests.World()
+    func makeSession() -> SetupSession {
+      SetupSession(progress: progress, permissions: permissions) { _ in
+        let coordinator = world.coordinator()
+        let runtime = OnboardingRuntime(
+          coordinator: coordinator, facts: OnboardingLiveFacts(),
+          inputs: .init(
+            readObservedFacts: { AnyHashable(0) }, downloadSnapshot: { nil },
+            downloadsFinished: { false }, sampleAppleIntelligence: { .available },
+            recheckAppleIntelligence: {}, now: { .now },
+            sleep: { _ in try? await Task.sleep(for: .seconds(3600)) },
+            pollInterval: .seconds(3600)))
+        return .init(coordinator: coordinator, runtime: runtime)
+      }
+    }
+    let session = makeSession()
+    _ = session.begin()
+    session.present()
+    #expect(progress.isInFlight)
+    let start = ContinuousClock.now
+    session.stop(reason: "window_closed")
+    let elapsed = ContinuousClock.now - start
+    #expect(!progress.isInFlight)
+    #expect(
+      elapsed < .milliseconds(150),
+      "@MainActor stalled for \(elapsed) on blocked accessibilityReader")
+    readerSem.signal()
+    await session.settleAbandonTelemetry()
+    #expect(emitted.count == 1)
+    if let first = emitted.first {
+      #expect(first.reason == "window_closed")
+      #expect(first.ax == "granted")
+    }
+
+    // app_quit abandons must stay strictly synchronous and never issue an OS AX read.
+    let beforeQuitReads = axReads.withLock { $0 }
+    let session2 = makeSession()
+    _ = session2.begin()
+    session2.present()
+    #expect(progress.isInFlight)
+    session2.stop(reason: "app_quit")
+    #expect(!progress.isInFlight)
+    #expect(axReads.withLock { $0 } == beforeQuitReads)
+    #expect(emitted.count == 2)
+    if emitted.count >= 2 {
+      #expect(emitted[1].reason == "app_quit")
+      #expect(emitted[1].ax == "granted")
+    }
+  }
+
+  @Test("SetupPracticeRoute suppresses microphoneOff and accessibilityOff while unresolved")
+  func setupPracticeSuppressesOffStatesWhileUnresolved() {
+    let readerSem = DispatchSemaphore(value: 0)
+    defer {
+      readerSem.signal()
+      readerSem.signal()
+    }
+    let permissions = PermissionsService(
+      accessibilityReader: {
+        _ = readerSem.wait(timeout: .now() + .milliseconds(350))
+        return true
+      },
+      microphoneReader: {
+        _ = readerSem.wait(timeout: .now() + .milliseconds(350))
+        return .authorized
+      },
+      initialSnapshot: nil)
+    #expect(permissions.resolvedMicrophoneStatus == nil)
+    #expect(permissions.resolvedAccessibilityGranted == nil)
+    let sources = SetupPermissionsSources(
+      microphone: { permissions.resolvedMicrophoneStatus },
+      accessibilityAllowed: { permissions.resolvedAccessibilityGranted },
+      dictationKey: { "Right ⌥" },
+      actions: .live(permissions))
+    let micOff = sources.microphone().map { $0 != .authorized } ?? false
+    let axOff = sources.accessibilityAllowed().map { !$0 } ?? false
+    let shown = SetupPracticeRoute.displayed(
+      SetupPracticeTake(id: "t1", phase: .idle, locked: false, terminal: nil),
+      microphoneOff: micOff,
+      accessibilityOff: axOff,
+      usable: false,
+      attempt: SetupPracticeAttempt(),
+      polishOn: false)
+    #expect(shown == .preparing)
   }
 }

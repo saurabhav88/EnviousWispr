@@ -77,8 +77,8 @@ extension OnboardingCoordinator.Dependencies {
         },
         permissions: {
           (
-            owners.permissions.microphoneStatusLive == .authorized,
-            owners.permissions.accessibilityGrantedLive
+            owners.permissions.resolvedMicrophoneStatus == .authorized,
+            owners.permissions.resolvedAccessibilityGranted == true
           )
         })),
       legacyState: { settings.onboardingState },
@@ -187,6 +187,9 @@ extension OnboardingRuntime.Inputs {
       now: { Date() },
       readOfferStage: { [weak coordinator] in
         OnboardingLiveMapping.offerStage(owners, choices: coordinator?.state.choices ?? .init())
+      },
+      refreshPermissions: {
+        owners.permissions.refreshAllStatuses(domains: [.microphone, .accessibility])
       })
   }
 }
@@ -400,7 +403,7 @@ enum OnboardingLiveMapping {
       }
     }
     facts.append(
-      "perm:\(owners.permissions.microphoneStatus.rawValue):\(owners.permissions.accessibilityGranted)"
+      "perm:\(owners.permissions.resolvedMicrophoneStatus?.rawValue ?? -1):\(owners.permissions.resolvedAccessibilityGranted.map { $0 ? "1" : "0" } ?? "?")"
     )
     return AnyHashable(facts)
   }

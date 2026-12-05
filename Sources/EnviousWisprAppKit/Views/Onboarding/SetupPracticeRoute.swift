@@ -191,9 +191,11 @@ struct SetupPracticeRoute: View {
 
   private func displayed(_ take: SetupPracticeTake) -> SetupPracticeState {
     let permissions = model.sources.permissions
+    let microphoneOff = permissions?.microphone().map { $0 != .authorized } ?? false
+    let accessibilityOff = permissions?.accessibilityAllowed().map { !$0 } ?? false
     return Self.displayed(
-      take, microphoneOff: permissions.map { $0.microphone() != .authorized } ?? false,
-      accessibilityOff: permissions.map { !$0.accessibilityAllowed() } ?? false,
+      take, microphoneOff: microphoneOff,
+      accessibilityOff: accessibilityOff,
       usable: model.isPracticeUsable, attempt: attempt, polishOn: polishIsOn)
   }
 

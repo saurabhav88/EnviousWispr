@@ -380,6 +380,8 @@ final class OnboardingRuntime {
     /// observation. A change re-decides the Skip ahead offer at once (downloading turning into
     /// verifying, paused or failed) without clearing readiness, which it does not affect.
     var readOfferStage: () -> AnyHashable = { AnyHashable(0) }
+    /// Non-blocking mic + AX cache refresh triggered alongside readiness checks.
+    var refreshPermissions: () -> Void = {}
   }
 
   private let coordinator: OnboardingCoordinator
@@ -642,6 +644,7 @@ final class OnboardingRuntime {
       advanceTask = nil
       advanceScheduled = false
     }
+    inputs.refreshPermissions()
     coordinator.refreshReadiness()
   }
 

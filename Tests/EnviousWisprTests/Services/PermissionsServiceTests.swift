@@ -197,21 +197,38 @@ import Testing
 
     @MainActor
     @Test(
-      "accessibilityGrantedLive reflects a fresh grant the cache hasn't seen, with no side effect")
-    func liveReadDivergesFromStaleCacheWithoutSideEffect() {
+      "resolvedAccessibilityGranted stays nil while unresolved and liveAccessibilityGranted has no telemetry side effect"
+    )
+    func resolvedAccessibilityUpdatesOffMainWithoutTelemetry() async {
       let live = BoolBox(false)
       var telemetryCount = 0
       let svc = PermissionsService(
         accessibilityReader: { live.read() },
+        microphoneReader: { .authorized },
+        calendarReader: { .granted },
         emitTelemetry: { _, _, _ in telemetryCount += 1 },
         initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false),
         flagStore: TestDefaults.permissionFlags())
       #expect(svc.accessibilityGranted == false)
+      #expect(svc.resolvedAccessibilityGranted == false)
 
       live.set(true)
-      #expect(svc.accessibilityGrantedLive == true)
       #expect(svc.accessibilityGranted == false)
+      let outcome = await svc.liveAccessibilityGranted(deadline: .now + .seconds(2))
+      #expect(outcome == .value(true))
+      // Non-publishing live query leaves cached snapshot and telemetry unchanged; refresh publishes it.
+      #expect(svc.accessibilityGranted == false)
+      #expect(svc.resolvedAccessibilityGranted == false)
       #expect(telemetryCount == 0)
+
+      svc.refreshAccessibilityStatus()
+      let deadline = ContinuousClock.now + .seconds(2)
+      while !svc.accessibilityGranted && ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(10))
+      }
+      #expect(svc.accessibilityGranted == true)
+      #expect(svc.resolvedAccessibilityGranted == true)
+      #expect(telemetryCount == 1)
     }
 
     @MainActor
