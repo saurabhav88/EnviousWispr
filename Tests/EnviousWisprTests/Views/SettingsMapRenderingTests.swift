@@ -759,7 +759,8 @@ struct SettingsMapRenderingTests {
     let granted = state != "denied"
     let permissions = PermissionsService(
       accessibilityReader: { granted }, microphoneReader: { granted ? .authorized : .denied },
-      openMicrophoneSettings: { _ in })
+      openMicrophoneSettings: { _ in },
+      flagStore: TestDefaults.permissionFlags())
     var page: AnyView
     switch state {
     case "restartNeeded":
@@ -900,7 +901,9 @@ struct SettingsMapRenderingTests {
       { view in
         home.polish(
           view.environment(harness.coordinator).environment(flow).environment(transcripts)
-            .environment(PermissionsService()).environment(NavigationCoordinator())
+            .environment(PermissionsService(
+              flagStore: TestDefaults.permissionFlags())
+            ).environment(NavigationCoordinator())
             .environment(row).environment(engineRow).environment(speakerLabels))
       }
     )

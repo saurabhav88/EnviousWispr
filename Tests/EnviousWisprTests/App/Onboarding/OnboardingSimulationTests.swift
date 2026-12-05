@@ -29,7 +29,8 @@
           await MainActor.run { calls.requests += 1 }
           return false
         },
-        openMicrophoneSettings: { calls.opened.append($0) }, calendarReader: { .notAsked })
+        openMicrophoneSettings: { calls.opened.append($0) }, calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
     }
 
     @Test("simulated grants answer every read and the real values return when cleared")
@@ -81,7 +82,8 @@
           prompts += 1
           return false
         },
-        calendarReader: { .notAsked })
+        calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
       let actions = SetupPermissionsActions.live(service)
       service.simulated = .init(microphone: .authorized, accessibility: false)
       actions.accessibility(false)  // Setup's first press: the macOS alert
@@ -221,7 +223,8 @@
           _ = await it.next()
           return false  // the real answer
         },
-        openMicrophoneSettings: { _ in }, calendarReader: { .notAsked })
+        openMicrophoneSettings: { _ in }, calendarReader: { .notAsked },
+        flagStore: TestDefaults.permissionFlags())
       let request = Task { await service.requestMicrophoneAccess() }
       let net = Task {
         // deadline-fallback: hang guard only; the signal is the requester's entry yield.

@@ -25,7 +25,8 @@ import Testing
     @Test("revoke flip emits accessibility/denied/changed and re-arms the warning")
     func revokeEmitsAndRearms() {
       var granted = true
-      let svc = PermissionsService(accessibilityReader: { granted })
+      let svc = PermissionsService(
+        accessibilityReader: { granted }, flagStore: TestDefaults.permissionFlags())
       svc.dismissAccessibilityWarning()
       #expect(svc.accessibilityWarningDismissed == true)
 
@@ -57,7 +58,8 @@ import Testing
     @Test("grant flip emits accessibility/granted/changed")
     func grantEmits() {
       var granted = false
-      let svc = PermissionsService(accessibilityReader: { granted })
+      let svc = PermissionsService(
+        accessibilityReader: { granted }, flagStore: TestDefaults.permissionFlags())
 
       let box = EventBox()
       TelemetryService.shared.testEventHook = { @Sendable event in
@@ -73,7 +75,8 @@ import Testing
         accessibilityPrompter: {
           pressedTrusted = true
           return true
-        }, selfHeal: nil)
+        }, selfHeal: nil,
+        flagStore: TestDefaults.permissionFlags())
       var edges = 0
       svc.onAccessibilityGranted = { edges += 1 }
       pressed.onAccessibilityGranted = { edges += 10 }
@@ -93,7 +96,8 @@ import Testing
     @MainActor
     @Test("no state change emits nothing (idempotent)")
     func noChangeNoEmit() {
-      let svc = PermissionsService(accessibilityReader: { true })
+      let svc = PermissionsService(
+        accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags())
       svc.onAccessibilityGranted = { Issue.record("the initial granted read is not an edge") }
 
       let box = EventBox()
@@ -116,7 +120,8 @@ import Testing
       // #1176 cloud Codex review r3: the onboarding-abandon posture must observe the
       // RESOLVED accessibility value, not the lagging cache.
       var live = false
-      let svc = PermissionsService(accessibilityReader: { live })
+      let svc = PermissionsService(
+        accessibilityReader: { live }, flagStore: TestDefaults.permissionFlags())
       #expect(svc.accessibilityGranted == false)  // cached at init
 
       let box = EventBox()
@@ -135,7 +140,8 @@ import Testing
     @Test("#4017: the live microphone read sees a grant the polled copy has not")
     func microphoneLiveRead() {
       var live: AVAuthorizationStatus = .denied
-      let svc = PermissionsService(accessibilityReader: { true }, microphoneReader: { live })
+      let svc = PermissionsService(
+        accessibilityReader: { true }, microphoneReader: { live }, flagStore: TestDefaults.permissionFlags())
       live = .authorized
       #expect(svc.microphoneStatus == .denied)
       #expect(svc.microphoneStatusLive == .authorized)
@@ -147,7 +153,8 @@ import Testing
       // The EnviousMeet page's Calendar row reads this property; a refusal from the
       // page's switch must show there, with the System Settings button.
       var live: CalendarAccess.Status = .notAsked
-      let svc = PermissionsService(accessibilityReader: { true }, calendarReader: { live })
+      let svc = PermissionsService(
+        accessibilityReader: { true }, calendarReader: { live }, flagStore: TestDefaults.permissionFlags())
       #expect(svc.calendarStatus == .notAsked)
       live = .denied
       #expect(svc.calendarStatus == .notAsked)
@@ -172,7 +179,8 @@ import Testing
       let box = OpenedURLBox()
       let svc = PermissionsService(
         microphoneReader: { .denied },
-        openMicrophoneSettings: { box.set($0) }
+        openMicrophoneSettings: { box.set($0) },
+        flagStore: TestDefaults.permissionFlags()
       )
 
       await svc.requestMicrophoneAccessOrOpenSettings()
@@ -209,7 +217,8 @@ import Testing
       let svc = PermissionsService(
         accessibilityReader: { true },
         microphoneReader: { micStatus.current },
-        permissionPollIntervalNanoseconds: 5_000_000  // 5ms: fast, deterministic ticks
+        permissionPollIntervalNanoseconds: 5_000_000,  // 5ms: fast, deterministic ticks
+        flagStore: TestDefaults.permissionFlags()
       )
       svc.onPermissionChange = {
         observed.append(svc.microphoneStatus)
@@ -370,7 +379,8 @@ import Testing
       var prompts = 0
       let plain = PermissionsService(
         accessibilityReader: { true }, accessibilityPrompter: { prompts += 1; return true },
-        selfHeal: nil)
+        selfHeal: nil,
+        flagStore: TestDefaults.permissionFlags())
       plain.setAccessibilityStuck(true)
       #expect(plain.accessibilityProblem == nil && plain.menuAccessibilityWarning == nil)
       _ = plain.requestAccessibilityAccess()  // the ordinary prompt path, as no wording promised

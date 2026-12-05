@@ -328,7 +328,9 @@ import Testing
         settings: settings,
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
-        permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
+        permissions: PermissionsService(
+          accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags()),
+        cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let box = DeltaBox()
       TelemetryService.shared.testEventHook = { @Sendable event in
@@ -592,7 +594,9 @@ import Testing
           settings: settings,
           keychainManager: KeychainManager(),
           customWordsCoordinator: CustomWordsCoordinator(),
-          permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
+          permissions: PermissionsService(
+            accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags()),
+          cloudModelList: { CloudModelListSeed.current },
           snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
         ).emit()
         return box.value

@@ -33,7 +33,8 @@ import Testing
       let customWords = CustomWordsCoordinator()
       // Phase 3 (#1172): inject a granted Accessibility reader so the posture
       // field is deterministic; microphone status is the machine's real value.
-      let permissions = PermissionsService(accessibilityReader: { true })
+      let permissions = PermissionsService(
+        accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags())
       let builder = StandingSnapshotBuilder(
         settings: settings,
         keychainManager: KeychainManager(),
@@ -100,7 +101,9 @@ import Testing
         settings: settings,
         keychainManager: keychain,
         customWordsCoordinator: CustomWordsCoordinator(),
-        permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
+        permissions: PermissionsService(
+          accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags()),
+        cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
       )
 
@@ -130,7 +133,9 @@ import Testing
         settings: SettingsManager(defaults: suite),
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
-        permissions: PermissionsService(accessibilityReader: { true }), cloudModelList: { CloudModelListSeed.current },
+        permissions: PermissionsService(
+          accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags()),
+        cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 7 }, snippetsKeywordIsDefault: { false }, afterSnippetStartup: { $0() }
       )
 
@@ -166,7 +171,8 @@ import Testing
         settings: SettingsManager(defaults: suite),
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
-        permissions: PermissionsService(accessibilityReader: { true }),
+        permissions: PermissionsService(
+          accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { coordinator.snippets.count },
         snippetsKeywordIsDefault: { coordinator.keyword == SnippetVocabulary.defaultKeyword },

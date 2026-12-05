@@ -176,7 +176,8 @@ struct DesignRenderHarness {
       }
     let permissions = PermissionsService(
       accessibilityReader: { false }, microphoneReader: { .denied },
-      openMicrophoneSettings: { _ in })
+      openMicrophoneSettings: { _ in },
+      flagStore: TestDefaults.permissionFlags())
     let root =
       content
       .environment(\.enviousButtonShape, .roundedRect)

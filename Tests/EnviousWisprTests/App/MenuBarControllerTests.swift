@@ -1946,7 +1946,7 @@ struct MenuBarControllerTests {
       backendMetadata: backendMetadata,
       sparkleUpdateController: sparkle,
       settings: settings,
-      permissions: PermissionsService(),
+      permissions: PermissionsService(flagStore: TestDefaults.permissionFlags()),
       actions: MenuBarActions(
         // Rendered per CASE rather than through a description, so a refusal reaching the panel is
         // visible in the assertion instead of collapsing into the same string as an empty read.
