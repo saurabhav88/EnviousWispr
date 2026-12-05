@@ -482,11 +482,12 @@ public actor ModelDeliveryController {
     // Snapshot the phase THIS press cancelled: a newer attempt can take the entry
     // during the drain below, and its phase is not this press's (#4911).
     let cancelledPhase = phaseAtCancel(identity: identity)
-    // #4911: the drain reads what the cancelled attempt left in staging before any
-    // retry queued behind it can touch staging (contract §3 point 2).
+    // #4911: the drain reads what the cancelled attempt left in staging, for every
+    // outcome but admitted, before any retry queued behind it can touch staging
+    // (contract §3 point 2).
     let drain = Task { () -> DeliveryOutcome in
       let outcome = await task.value
-      guard case .cancelled = outcome else { return outcome }
+      if case .admitted = outcome { return outcome }
       return .cancelled(resumable: self.hasStagedPartials(identity: identity))
     }
     entry.generation += 1
