@@ -7,6 +7,7 @@ import Testing
 @testable import EnviousWisprLLM
 @testable import EnviousWisprLocalPolish
 @testable import EnviousWisprModelDelivery
+@testable import EnviousWisprServices
 import EnviousWisprAppKitTestSupport
 
 /// The post-replacement activation trigger (#1386 PR-1 addendum r4, PR #1500
@@ -395,6 +396,60 @@ import EnviousWisprAppKitTestSupport
       !FileManager.default.fileExists(atPath: shard.path)
     }
     #expect(!deleted, "the model the user just re-selected must not be deleted")
+  }
+
+  @MainActor
+  private final class PinBox {
+    var pinned = true
+  }
+
+  /// #4911 item 3: a removal deferred while an import held the model must not delete it
+  /// once the import ends if the user picked that model again for Transcribe a File.
+  /// Dictation stays on another engine throughout, so `isActiveProvider` (dictation's
+  /// selection) is false in both cases; only the import's selection differs.
+  ///
+  /// The control case (nothing selects the model again) must see the deletion within the
+  /// same wait, or the subject's "still there" would also pass against a removal that
+  /// never ran.
+  @MainActor
+  @Test(
+    "#4911: a deferred removal keeps a model the import selects again",
+    arguments: [false, true])
+  func deferredRemovalKeepsAModelTheImportSelectsAgain(importSelectsIt: Bool) async throws {
+    let h = try makeHarness(egOneActive: false)
+    defer { h.cleanup() }
+    try stageValidShards(h.registration)
+    let shard = h.registration.installDirectory
+      .appendingPathComponent("eg-1-00001-of-00002.gguf")
+    #expect(FileManager.default.fileExists(atPath: shard.path), "fixture did not stage")
+
+    let suite = "eg1-reselect-\(UUID().uuidString)"
+    let settings = SettingsManager(defaults: try #require(TestDefaults.suite(suite)))
+    defer { TestDefaults.suite(suite)?.removePersistentDomain(forName: suite) }
+    settings.llmProvider = .appleIntelligence
+    settings.selectEGOneSize(.full)
+    #expect(settings.polishModelID(for: .egOne) == h.runtime.modelID, "fixture size mismatch")
+
+    // An import froze this model: Remove defers.
+    let pin = PinBox()
+    h.runtime.isPinnedInFlight = { [pin] in pin.pinned }
+    h.runtime.removeModel()
+
+    // The user picks the model again for Transcribe a File (or not, in the control).
+    settings.fileImportLLMProvider = importSelectsIt ? .egOne : .appleIntelligence
+
+    // The import ends: the release path retries the deferred removal.
+    pin.pinned = false
+    h.runtime.retryPendingRemoval()
+
+    let deleted = await Self.settle {
+      !FileManager.default.fileExists(atPath: shard.path)
+    }
+    if importSelectsIt {
+      #expect(!deleted, "the model the import selects again must not be deleted")
+    } else {
+      #expect(deleted, "control: a model nothing selects must really be deleted")
+    }
   }
 
   /// Bounded settle. Used only to let a fire-and-forget task run, never as the
