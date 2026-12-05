@@ -180,6 +180,7 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
   /// and string answers are consumed in order like `reads`, the last one repeating. An empty
   /// `markerRanges` means the host has no marker support.
   var role: String?
+  var roleError: AXError?
   var roleReads = 0
   var markerRanges: [PastedRegionMarkerRangeRead] = []
   var markerRangeCalls = 0
@@ -190,8 +191,15 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
   private(set) var markerRangesPassed: [CFTypeRef] = []
   func role(of element: AXUIElement) -> String? {
     roleReads += 1
+    if roleError != nil { return nil }
     if let scripted = rolesByElement[Self.handlePID(element)] { return scripted }
     return role
+  }
+  func roleRead(of element: AXUIElement) -> PastedRegionRoleRead {
+    roleReads += 1
+    if let roleError { return .failed(roleError) }
+    if let scripted = rolesByElement[Self.handlePID(element)] { return .role(scripted) }
+    return .role(role)
   }
   func textMarkerRange(of element: AXUIElement) -> PastedRegionMarkerRangeRead {
     markerRangeCalls += 1
@@ -3304,6 +3312,10 @@ struct PastedRegionCumulativeBudgetTests {
         hits.append("budgeted:role")
         return nil
       }
+      func roleRead(of element: AXUIElement) -> PastedRegionRoleRead {
+        hits.append("budgeted:roleRead")
+        return .role(nil)
+      }
       func title(of element: AXUIElement) -> String? {
         hits.append("unbudgeted:title")
         return nil
@@ -3371,6 +3383,7 @@ struct PastedRegionCumulativeBudgetTests {
     _ = proto.subrole(of: field, budget: budget)
     _ = proto.selectedRange(of: field, budget: budget)
     _ = proto.role(of: field, budget: budget)
+    _ = proto.roleRead(of: field)
     _ = proto.title(of: app, budget: budget)
     _ = proto.placeholderAttribute(
       of: field, attribute: kAXPlaceholderValueAttribute as CFString, budget: budget)
@@ -3385,11 +3398,51 @@ struct PastedRegionCumulativeBudgetTests {
         "budgeted:subrole",
         "budgeted:selectedRange",
         "budgeted:role",
+        "budgeted:roleRead",
         "budgeted:title",
         "budgeted:placeholderAttribute",
         "budgeted:window",
         "budgeted:register",
       ])
     #expect(!spy.hits.contains { $0.hasPrefix("unbudgeted:") })
+  }
+
+  @Test(
+    "empty AXValue with failed AXRole preserves .failed instead of masquerading as non-WebArea empty string (#5015)"
+  )
+  func emptyValueWithFailedRolePreservesAXError() {
+    let ax = PastedRegionFakeAX()
+    let scheduler = PastedRegionFakeScheduler()
+    let observer = PastedRegionObserver(ax: ax, scheduler: scheduler)
+    ax.focused[42] = .element(PastedRegionFakeAX.field(42))
+    ax.reads = [.text("")]
+    ax.roleError = .cannotComplete
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("hello world")]
+
+    switch observer.attemptArrival(pid: 42, pastedText: "hello world") {
+    case .queryFailed(let error):
+      #expect(error == .cannotComplete)
+    default:
+      Issue.record("expected .queryFailed(.cannotComplete) when AXRole fails on empty AXValue")
+    }
+
+    switch observer.capture(pid: 42, pastedText: "hello world", pastedAtMs: 0) {
+    case .ended(.captureUnsupported):
+      break
+    default:
+      Issue.record("expected .ended(.captureUnsupported) when AXRole fails on empty AXValue")
+    }
+
+    // Confirmed non-WebArea role still returns empty .value text cleanly.
+    ax.roleError = nil
+    ax.role = "AXTextField"
+    switch observer.attemptArrival(pid: 42, pastedText: "hello world") {
+    case .readable(let field):
+      #expect(field.reader == .value)
+      #expect(field.value == "")
+    default:
+      Issue.record("expected empty .value read for confirmed non-WebArea AXTextField")
+    }
   }
 }

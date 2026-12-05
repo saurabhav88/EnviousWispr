@@ -188,16 +188,17 @@ struct PasteMenuProbeTests {
   func enabledCheckSharesWalkBudget() {
     let fake = FakeMenuOps()
     // Build 3 dummy top-level menus + Edit (204) -> Paste (205, ⌘V).
-    // At 40 ms per copyAttribute: menuBar(40), children(80), cmd(201)(120), sub(201)(160),
-    // cmd(202)(200), sub(202)(240), cmd(203)(280), sub(203)(320), cmd(204)(360), sub(204)(400),
-    // cmd(205)(440), mod(205)(480) = 480 ms spent inside findPasteMenuItem!
+    // At 20 ms per copyAttribute: 12 copies = 240 ms spent inside findPasteMenuItem!
     fake.children[100] = [Self.handle(201), Self.handle(202), Self.handle(203), Self.handle(204)]
     fake.children[204] = [Self.handle(205)]
     fake.cmdChars[205] = (.success, "v")
     fake.enabledStates[205] = (.success, true)
-    fake.advanceOnCopyMs = 40
+    fake.advanceOnCopyMs = 20
 
+    // Create budget at t=0, THEN advance fake.now to 240ms BEFORE calling findPasteMenuItem:
+    // if findPasteMenuItem created a fresh 500ms budget inside, it would leave ~260ms instead of 20ms.
     let budget = PasteService.makeMenuProbeBudget(operations: fake.operations)
+    fake.now = 240
     let probe = PasteService.findPasteMenuItem(
       pid: 42, budget: budget, maxNodes: 256, operations: fake.operations)
     switch probe {
@@ -211,14 +212,34 @@ struct PasteMenuProbeTests {
       Self.handle(205), budget: budget, operations: fake.operations)
     #expect(firstEnabled == .enabled)
     let enabledTimeouts = fake.timeoutsRecorded.filter { $0.0 == 205 }.map(\.1)
-    #expect(enabledTimeouts.last == 0.02, "enabled check must admit only remaining 0.02s, got \(enabledTimeouts)")
+    #expect(
+      enabledTimeouts.last == 0.02, "enabled check must admit only remaining 0.02s, got \(enabledTimeouts)")
 
-    // Now 520 ms >= 500 ms has elapsed: another shared-budget enabled read refuses without AX copy.
+    // Now 500 ms >= 500 ms has elapsed: another shared-budget enabled read refuses without AX copy.
     let copiesBeforeRefusal = fake.copyCount
     let secondEnabled = PasteService.isMenuItemEnabled(
       Self.handle(205), budget: budget, operations: fake.operations)
     #expect(secondEnabled == .unreadable)
     #expect(fake.copyCount == copiesBeforeRefusal)
+
+    // Also prove findPasteMenuItem itself honors prior elapsed budget time before walking:
+    // starting at 300ms leaves 200ms (10 copies < 12 needed), so the walk stops as .depthLimited.
+    let fakeShort = FakeMenuOps()
+    fakeShort.children[100] = [
+      Self.handle(201), Self.handle(202), Self.handle(203), Self.handle(204),
+    ]
+    fakeShort.children[204] = [Self.handle(205)]
+    fakeShort.cmdChars[205] = (.success, "v")
+    fakeShort.advanceOnCopyMs = 20
+    let shortBudget = PasteService.makeMenuProbeBudget(operations: fakeShort.operations)
+    fakeShort.now = 300
+    let shortProbe = PasteService.findPasteMenuItem(
+      pid: 42, budget: shortBudget, maxNodes: 256, operations: fakeShort.operations)
+    switch shortProbe {
+    case .depthLimited: break
+    default:
+      Issue.record("expected .depthLimited when caller budget only had 200ms left, got \(shortProbe)")
+    }
   }
 
   @MainActor

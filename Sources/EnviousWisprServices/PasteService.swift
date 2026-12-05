@@ -3189,12 +3189,8 @@ public enum PasteService {
     guard let appleScript = NSAppleScript(source: source) else {
       return [NSAppleScript.errorNumber: NSNumber(value: appleScriptCompileSentinel)]
     }
-    let descriptor = appleScript.executeAndReturnError(&error)
-    if let error { return error }
-    if descriptor == nil {
-      return [NSAppleScript.errorNumber: NSNumber(value: appleScriptCompileSentinel)]
-    }
-    return nil
+    _ = appleScript.executeAndReturnError(&error)
+    return error
   }
 
   /// Paste via AppleScript by clicking the Edit > Paste menu item via process ID.

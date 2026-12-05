@@ -478,6 +478,13 @@ package enum PastedRegionFocus {
   case queryFailed(AXError)
 }
 
+/// One read of `AXRole` (#2705 / #5015), preserving AX errors so unreadable roles are not
+/// collapsed to confirmed non-`AXWebArea`.
+package enum PastedRegionRoleRead: Sendable, Equatable {
+  case role(String?)
+  case failed(AXError)
+}
+
 /// One read of a window attribute (`AXWindow` of an element, `AXFocusedWindow` of an application),
 /// typed so an absent attribute, an answer that is not an element and a failed call stay three
 /// different facts (#3106).
@@ -751,6 +758,7 @@ package protocol PastedRegionAXOperations: AnyObject {
   func selectedRange(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
     -> PastedRegionSelectedRange
   func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String?
+  func roleRead(of element: AXUIElement) -> PastedRegionRoleRead
   func title(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String?
   func placeholderAttribute(
     of element: AXUIElement, attribute: CFString, budget: PasteLandingPrepareBudget?
@@ -799,6 +807,10 @@ extension PastedRegionAXOperations {
 
   package func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
     role(of: element)
+  }
+
+  package func roleRead(of element: AXUIElement) -> PastedRegionRoleRead {
+    .role(role(of: element))
   }
 
   package func title(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
@@ -1917,16 +1929,23 @@ package final class PastedRegionObserver: PastedRegionObserving {
       return (.range, ranged)
     case .text(let value) where value.isEmpty:
       guard admit(element) else { return nil }
-      guard ax.role(of: element) == "AXWebArea" else { return (.value, read) }
-      guard
-        let marked = readText(
-          of: element, using: .textMarkers, ax: ax, admit: admit, onError: onError)
-      else {
-        return nil
-      }
-      switch marked {
-      case .absent, .notText: return (.value, read)
-      case .text, .tooLong, .failed, .unstable: return (.textMarkers, marked)
+      switch ax.roleRead(of: element) {
+      case .failed(let error):
+        onError?(error)
+        return (.value, .failed(error))
+      case .role("AXWebArea"):
+        guard
+          let marked = readText(
+            of: element, using: .textMarkers, ax: ax, admit: admit, onError: onError)
+        else {
+          return nil
+        }
+        switch marked {
+        case .absent, .notText: return (.value, read)
+        case .text, .tooLong, .failed, .unstable: return (.textMarkers, marked)
+        }
+      case .role:
+        return (.value, read)
       }
     case .text, .failed, .tooLong, .unstable:
       return (.value, read)
@@ -3002,12 +3021,29 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
   }
 
   package func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
+    switch roleRead(of: element) {
+    case .role(let value):
+      return value
+    case .failed(let error):
+      if error == .cannotComplete { budget?.noteAXError(error) }
+      return nil
+    }
+  }
+
+  package func roleRead(of element: AXUIElement) -> PastedRegionRoleRead {
     var ref: CFTypeRef?
     let error = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &ref)
-    if error == .cannotComplete { budget?.noteAXError(error) }
-    guard error == .success, let value = ref, CFGetTypeID(value) == CFStringGetTypeID()
-    else { return nil }
-    return value as? String
+    switch error {
+    case .success:
+      guard let value = ref, CFGetTypeID(value) == CFStringGetTypeID() else {
+        return .role(nil)
+      }
+      return .role(value as? String)
+    case .noValue, .attributeUnsupported, .notImplemented:
+      return .role(nil)
+    default:
+      return .failed(error)
+    }
   }
 
   static let textMarkerRangeForElementAttribute = "AXTextMarkerRangeForUIElement" as CFString

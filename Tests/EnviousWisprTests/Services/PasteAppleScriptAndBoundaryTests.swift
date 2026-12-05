@@ -82,8 +82,8 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
       action == .retainInPlace(changeCount: priorCount, submittedKind: .repaired),
       "unmarked exact contextual payload must stay in place with current receipt")
 
-    // When the initial write carried the transient marker, Tier 3 republishes exact `submission.text`
-    // as `.kept` instead of downgrading to `request.legacyText`.
+    // Even when the initial write carried the transient marker, Tier 3 retains in place without
+    // calling `clearContents()` or downgrading to `request.legacyText` (#2705).
     let transientCount = Self.writeBoard("repaired contextual text", to: board, transient: true)
     let transientSubmission = PasteCascadeExecutor.UnresolvedClipboardSubmission(
       text: "repaired contextual text",
@@ -101,7 +101,11 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
       scheduleLegacyRewrite: { transientRewriteCalls += 1 })
     #expect(transientRestoreCalls == 0)
     #expect(transientRewriteCalls == 0)
-    #expect(transientAction == .publishKept(text: "repaired contextual text", submittedKind: .repaired))
+    #expect(
+      transientAction == .retainInPlace(changeCount: transientCount, submittedKind: .repaired),
+      "unresolved transient submission must retain in place without clearContents/re-write")
+    #expect(board.changeCount == transientCount, "board must not be cleared or re-written")
+    #expect(board.string(forType: .string) == "repaired contextual text")
   }
 
   @Test("newer user clipboard write during an unresolved attempt is left completely untouched")
@@ -160,6 +164,19 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
         submittedChangeCount: 77,
         markedTransient: false))
     #expect(!shouldRewrite)
+
+    #expect(
+      PasteCascadeExecutor.tier3FallbackDecision(
+        unresolved: PasteCascadeExecutor.UnresolvedClipboardSubmission(
+          text: "repaired contextual text",
+          submittedKind: .repaired,
+          submittedChangeCount: 88,
+          markedTransient: true),
+        legacyText: "legacy raw text",
+        clipboardAlreadyKeptByTier2: false,
+        submittedClipboardChangeCount: 88,
+        currentBoardChangeCount: 88)
+        == .retainInPlace(changeCount: 88, submittedKind: .repaired))
   }
 
   @Test("live PasteCascadeExecutor.deliver routes AppleScript/AXPress outcomes and Tier 3/legacy rewrite through the tested policy (#2705)")
@@ -167,6 +184,7 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
     final class Visitor: SyntaxVisitor {
       var deliver: FunctionDeclSyntax?
       var switches: [SwitchExprSyntax] = []
+      var labeledBlocks: [String: LabeledStmtSyntax] = [:]
       override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         if node.name.text == "deliver" {
           deliver = node
@@ -176,6 +194,10 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
       }
       override func visit(_ node: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
         switches.append(node)
+        return .visitChildren
+      }
+      override func visit(_ node: LabeledStmtSyntax) -> SyntaxVisitorContinueKind {
+        labeledBlocks[node.label.text] = node
         return .visitChildren
       }
     }
@@ -194,6 +216,8 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
       switches.first(where: { $0.subject.trimmedDescription == "appleScriptOutcome" }))
     let pressSwitch = try #require(
       switches.first(where: { $0.subject.trimmedDescription == "pressOutcome" }))
+    let tier2bBlock = try #require(deliverVisitor.labeledBlocks["tier2bCommit"])
+    let tier2cBlock = try #require(deliverVisitor.labeledBlocks["tier2cCommit"])
 
     func cases(in sw: SwitchExprSyntax) -> [(label: String, body: String)] {
       sw.cases.compactMap { elem in
@@ -201,16 +225,29 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
         return (sc.label.trimmedDescription, sc.statements.trimmedDescription)
       }
     }
+    func occurrences(of needle: String, in haystack: String) -> Int {
+      haystack.components(separatedBy: needle).count - 1
+    }
 
     let asCases = cases(in: appleScriptSwitch)
+    let asSucceeded = try #require(asCases.first(where: { $0.label.contains(".succeeded") }))
     let asTimedOut = try #require(asCases.first(where: { $0.label.contains(".timedOut") }))
     let asRefused = try #require(asCases.first(where: { $0.label.contains(".refused") }))
     #expect(!asTimedOut.body.contains("scheduleRestore"))
     #expect(!asRefused.body.contains("scheduleRestore"))
     #expect(asTimedOut.body.contains("unresolvedSubmissionForAttempt"))
     #expect(asRefused.body.contains("unresolvedSubmissionForAttempt"))
+    #expect(asSucceeded.body.contains("ClipboardCleanup.scheduleRestore"))
+    #expect(asSucceeded.body.contains("didScheduleRestore = true"))
+    #expect(
+      occurrences(of: "ClipboardCleanup.scheduleRestore", in: tier2bBlock.trimmedDescription) == 1,
+      "tier2bCommit must never schedule restore outside case .succeeded")
+    #expect(
+      occurrences(of: "didScheduleRestore = true", in: tier2bBlock.trimmedDescription) == 1,
+      "tier2bCommit must never set didScheduleRestore = true outside case .succeeded")
 
     let pressCases = cases(in: pressSwitch)
+    let pressSucceeded = try #require(pressCases.first(where: { $0.label.contains(".succeeded") }))
     let pressPossiblyApplied = try #require(
       pressCases.first(where: { $0.label.contains(".possiblyApplied") }))
     let pressRefused = try #require(pressCases.first(where: { $0.label.contains(".refused") }))
@@ -218,11 +255,20 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
     #expect(!pressRefused.body.contains("scheduleRestore"))
     #expect(pressPossiblyApplied.body.contains("unresolvedSubmissionForAttempt"))
     #expect(pressRefused.body.contains("unresolvedSubmissionForAttempt"))
+    #expect(pressSucceeded.body.contains("ClipboardCleanup.scheduleRestore"))
+    #expect(pressSucceeded.body.contains("didScheduleRestore = true"))
+    #expect(
+      occurrences(of: "ClipboardCleanup.scheduleRestore", in: tier2cBlock.trimmedDescription) == 1,
+      "tier2cCommit must never schedule restore outside case .succeeded")
+    #expect(
+      occurrences(of: "didScheduleRestore = true", in: tier2cBlock.trimmedDescription) == 1,
+      "tier2cCommit must never set didScheduleRestore = true outside case .succeeded")
 
     let deliverText = deliver.trimmedDescription
     #expect(deliverText.contains("Self.tier3FallbackDecision("))
     #expect(deliverText.contains("unresolved: unresolvedSubmission"))
     #expect(deliverText.contains("Self.shouldRunLegacyRewrite(unresolved: unresolvedSubmission)"))
+    #expect(deliverText.contains("if preWriteCount != decisionBoardCount"))
   }
 }
 

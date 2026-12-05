@@ -2023,12 +2023,13 @@ internal final class PasteCascadeExecutor {
     // path). Nil-element paths reach Tier 2 and log their own tier=cgevent.
     if tier == .clipboardOnly {
       if !clipboardSuppressedByNewerWrite {
+        let decisionBoardCount = self.pasteboard.changeCount
         switch Self.tier3FallbackDecision(
           unresolved: unresolvedSubmission,
           legacyText: request.legacyText,
           clipboardAlreadyKeptByTier2: clipboardAlreadyKeptByTier2,
           submittedClipboardChangeCount: submittedClipboardChangeCount,
-          currentBoardChangeCount: self.pasteboard.changeCount)
+          currentBoardChangeCount: decisionBoardCount)
         {
         case .suppressedByNewerWrite:
           clipboardSuppressedByNewerWrite = true
@@ -2041,17 +2042,22 @@ internal final class PasteCascadeExecutor {
           submittedKind = .legacy
         case .publishKept(let fallbackText, let kind):
           // #2465: Tier 3 WRITES the board without snapshotting or restoring.
-          ClipboardCleanup.deliveryClaimsBoard()
           let preWriteCount = pasteboard.changeCount
-          let receipt = PasteService.copyToClipboardReturningChangeCount(
-            fallbackText, to: self.pasteboard, kind: .kept)
-          if receipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
-            fallbackClipboardChangeCount = receipt.changeCount
-            submittedKind = kind
-            lastSubmittedAlreadyUnmarkedLegacy = fallbackText == request.legacyText
-          } else if pasteboard.changeCount != receipt.changeCount {
+          if preWriteCount != decisionBoardCount {
             clipboardSuppressedByNewerWrite = true
             clipboardFallbackReason = .suppressedByNewerWrite
+          } else {
+            ClipboardCleanup.deliveryClaimsBoard()
+            let receipt = PasteService.copyToClipboardReturningChangeCount(
+              fallbackText, to: self.pasteboard, kind: .kept)
+            if receipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
+              fallbackClipboardChangeCount = receipt.changeCount
+              submittedKind = kind
+              lastSubmittedAlreadyUnmarkedLegacy = fallbackText == request.legacyText
+            } else if pasteboard.changeCount != receipt.changeCount {
+              clipboardSuppressedByNewerWrite = true
+              clipboardFallbackReason = .suppressedByNewerWrite
+            }
           }
         }
       }
@@ -2316,12 +2322,11 @@ internal final class PasteCascadeExecutor {
       guard currentBoardChangeCount == unresolved.submittedChangeCount else {
         return .suppressedByNewerWrite
       }
-      if !unresolved.markedTransient {
-        return .retainInPlace(
-          changeCount: unresolved.submittedChangeCount,
-          submittedKind: unresolved.submittedKind)
-      }
-      return .publishKept(text: unresolved.text, submittedKind: unresolved.submittedKind)
+      // Always retain in place: re-writing via `clearContents()` + `setString` would momentarily
+      // empty the clipboard while a late AppleScript/AXPress paste may still be landing (#2705).
+      return .retainInPlace(
+        changeCount: unresolved.submittedChangeCount,
+        submittedKind: unresolved.submittedKind)
     }
     if clipboardAlreadyKeptByTier2, let submittedClipboardChangeCount {
       return .keepExistingTier2(changeCount: submittedClipboardChangeCount)
