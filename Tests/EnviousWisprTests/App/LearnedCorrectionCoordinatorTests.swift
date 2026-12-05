@@ -100,6 +100,8 @@ final class LearnedLibraryFake {
   var refuseActions = false
   /// Dictionary commands started (held or refused ones included).
   private(set) var performs = 0
+  /// Dictionary commands finished (refused ones included).
+  private(set) var finishedPerforms = 0
   private var reads = 0
   private(set) var saves: [(CustomWord, String)] = []
   private(set) var removes: [UUID] = []
@@ -201,6 +203,7 @@ final class LearnedLibraryFake {
       classify: { _ in .person },
       perform: { [unowned self] action in
         self.performs += 1
+        defer { self.finishedPerforms += 1 }
         let hold = self.holdNextAction
         self.holdNextAction = nil
         await hold?()

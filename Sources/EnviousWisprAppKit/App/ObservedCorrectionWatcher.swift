@@ -243,7 +243,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// the release after the end.
     let bookedForgetEpoch: Int
     /// #5157: the last settle accepted with strong evidence, the region of the last event, and
-    /// whether the end could still read the box (`PastedRegionEndReason.flushesPendingEdit`).
+    /// whether the observer's end reason permits replay
+    /// (`PastedRegionEndReason.flushesPendingEdit`).
     var lastStrong: Settle?
     var latestRegion: String?
     var releasesAfterEnd = false
@@ -866,10 +867,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   //
   // After the end no settle follows (#5157). A correction kept just before or after `.ended` is
   // released once by replaying the watch's own last strong settle (`releaseKeptAfterEnd`), only
-  // while that settle's revision and region are still the final text, the end could read the box
-  // and no Forget was admitted since the paste. The replay asks no judge; each refusal keeps the
-  // Forget epoch it was decided with. A judge request given back around the end is not judged
-  // again, as a release-only settle on the same text would not judge it.
+  // while that settle's revision and region are still the final text, the end reason permits
+  // replay and no Forget was admitted since the paste. The replay asks no judge; each refusal
+  // keeps the Forget epoch it was decided with. A judge request given back around the end is not
+  // judged again, as a release-only settle on the same text would not judge it.
 
   /// A decided-but-unsaved correction stays held for the next strong settle (its reservation stands).
   private func keepForNextSettle(_ held: HeldCorrection, generation gen: UInt64) {
@@ -888,8 +889,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   }
 
   /// #5157: the watch's last strong settle while a release after the end may act for `gen`: the
-  /// same paste, ended on a readable box, not cancelled, no Forget since the paste, and that
-  /// settle's text still the final text. Otherwise nil.
+  /// same paste, ended for a reason that permits replay, not cancelled, no Forget since the paste,
+  /// and that settle's text still the final text. Otherwise nil.
   private func endReleaseSnapshot(generation gen: UInt64) -> Settle? {
     guard deps.isLearnFromEditsOn() else {
       cancelForToggleOff(generation: gen)

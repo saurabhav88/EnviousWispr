@@ -1482,12 +1482,17 @@ struct ObservedCorrectionWatcherTests {
     library.holdNextAction = hold.wait
     let watcher = makeWatcher()
     await watchedPaste(watcher, starts: 1)
-    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
-    #expect(await waitUntil { hold.isWaiting })
-    observer.fire(.changed(region: "Ask  CENIT today"))
-    observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
-    observer.fire(.ended(.focusChanged))
-    #expect(await waitUntil { endedRows == 1 }, "both settles were handled")
+    do {
+      observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+      try #require(await waitUntil { hold.isWaiting })
+      observer.fire(.changed(region: "Ask  CENIT today"))
+      observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
+      observer.fire(.ended(.focusChanged))
+      try #require(await waitUntil { endedRows == 1 }, "both settles were handled")
+    } catch {
+      hold.open()
+      throw error
+    }
     return (watcher, hold)
   }
 
@@ -1536,6 +1541,7 @@ struct ObservedCorrectionWatcherTests {
       try #require(await waitUntil { replayHold.isWaiting })
       try #require(await memory.admitForgetAll().result())
       replayHold.open()
+      try #require(await waitUntil { library.finishedPerforms == 2 }, "the replay's command finished")
     }
     if forget == .never {
       #expect(await waitUntil { presenter.offers.count == 1 }, "the kept correction was learned at the end")
@@ -1556,18 +1562,21 @@ struct ObservedCorrectionWatcherTests {
     let hold = QueueHold()
     library.holdNextAction = hold.wait
     let watcher = makeWatcher()
-    defer { withExtendedLifetime(watcher) {} }
+    defer {
+      hold.open()
+      withExtendedLifetime(watcher) {}
+    }
     await watchedPaste(watcher, starts: 1)
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
-    #expect(await waitUntil { hold.isWaiting })
+    try #require(await waitUntil { hold.isWaiting })
     observer.fire(.changed(region: "Ask  CENIT today"))
     observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
     // The user undoes the fix and leaves before that edit settles; or the box stops answering.
     if !unreadableEnd { observer.fire(.changed(region: "Ask  senate today")) }
     observer.fire(.ended(unreadableEnd ? .permissionLost : .focusChanged))
-    #expect(await waitUntil { endedRows == 1 })
+    try #require(await waitUntil { endedRows == 1 })
     hold.open()
-    #expect(await waitUntil { watcher.keptForNextSettle == 1 })
+    try #require(await waitUntil { watcher.keptForNextSettle == 1 })
     let learned = await waitUntil(deadlineMs: 400) { presenter.offers.count > 0 }
     #expect(!learned && library.saves.isEmpty)
   }
