@@ -69,6 +69,9 @@ public final class PermissionsService {
       self.report = report
     }
 
+    /// `tccutil` answers in well under a second; a stalled one is ended after this.
+    static let resetDeadline: Duration = .seconds(5)
+
     /// The running app's own id with the real reset.
     public static var live: AccessibilitySelfHeal? {
       AccessibilitySelfHeal(bundleID: Bundle.main.bundleIdentifier, reset: liveReset)
@@ -78,6 +81,8 @@ public final class PermissionsService {
     /// (no admin). It clears only this app's Accessibility entry, so the switch shows off and
     /// the user turns it on once. `.reset` only for a clean exit 0. Trust is read once more
     /// right before the launch; what remains is the OS race between that read and the launch.
+    /// A reset that has not exited after `resetDeadline` is ended and counts as `.failed`, so a
+    /// stalled `tccutil` still reaches the failure path (the pane opens) and frees the repair.
     @Sendable static func liveReset(_ bundleID: String) async -> Outcome {
       await Task.detached(priority: .userInitiated) {
         if AXIsProcessTrusted() { return .skippedTrusted }
@@ -87,7 +92,14 @@ public final class PermissionsService {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return .failed }
-        process.waitUntilExit()
+        let deadline = ContinuousClock.now + resetDeadline
+        while process.isRunning {
+          guard ContinuousClock.now < deadline else {
+            process.terminate()
+            return .failed
+          }
+          try? await Task.sleep(for: .milliseconds(50))
+        }
         return process.terminationReason == .exit && process.terminationStatus == 0
           ? .reset : .failed
       }.value
@@ -587,6 +599,9 @@ public final class PermissionsService {
 
   private func runSelfHeal(_ selfHeal: AccessibilitySelfHeal, healID: String = UUID().uuidString) {
     selfHealInFlight = true
+    // A restart still waiting for its outcome did not fix the shortcut on its own: settle it now,
+    // so a later install is not credited to that restart.
+    resolveRelaunchOutcome(fixed: false)
     Task { [weak self] in
       guard let self else { return }
       defer { self.selfHealInFlight = false }

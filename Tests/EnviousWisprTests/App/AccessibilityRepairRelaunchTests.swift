@@ -150,6 +150,20 @@ import Testing
       #expect(h.reports.last?.healID != id)
     }
 
+    @Test("a separate repair after the restart settles it still stuck; its install is not credited")
+    func laterRepairIsNotCreditedToTheRestart() async {
+      let h = Harness()
+      let id = UUID().uuidString
+      let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
+      h.trusted = false  // switched off before any install settled the restart
+      svc.refreshAccessibilityStatus()
+      _ = svc.requestAccessibilityAccess()  // Grant: the Smart Grant repair
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      svc.noteListenerInstalled()  // the install after the new repair
+      #expect(h.reports.map(\.status) == ["relaunch_still_stuck", "reset"])
+      #expect(h.reports.first?.healID == id)
+    }
+
     @Test("not trusted after the restart: Smart Grant repairs under the same id")
     func untrustedRunsSmartGrant() async {
       let h = Harness()
