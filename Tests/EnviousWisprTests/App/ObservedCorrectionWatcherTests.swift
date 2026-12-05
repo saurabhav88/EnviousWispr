@@ -1469,6 +1469,148 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.count == 2)
   }
 
+  // MARK: A kept correction when no settle follows the end (#5157)
+
+  /// S1 (a strong repeat) has its learn held at the start of its dictionary command; the user
+  /// edits, S2 (strong) settles the final text and skips the pair S1 still reserves, and
+  /// observation ends with no settle left to follow.
+  private func endedWhileFirstLearnWaits() async throws -> (
+    watcher: ObservedCorrectionWatcher, hold: QueueHold
+  ) {
+    await memory.recordJudgeRefusal(Self.cenitKey)
+    let hold = QueueHold()
+    library.holdNextAction = hold.wait
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1)
+    do {
+      observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+      try #require(await waitUntil { hold.isWaiting })
+      observer.fire(.changed(region: "Ask  CENIT today"))
+      observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
+      observer.fire(.ended(.focusChanged))
+      try #require(await waitUntil { endedRows == 1 }, "both settles were handled")
+    } catch {
+      hold.open()
+      throw error
+    }
+    return (watcher, hold)
+  }
+
+  @Test("#5157: a correction kept after the observation ended is learned once from the last strong settle")
+  func keptAfterEndIsLearnedOnce() async throws {
+    let (watcher, hold) = try await endedWhileFirstLearnWaits()
+    hold.open()
+    #expect(await waitUntil { presenter.offers.count == 1 }, "the kept correction was learned")
+    #expect(library.saves.count == 1 && judge.requests.isEmpty)
+    withExtendedLifetime(watcher) {}
+  }
+
+  enum EndReleaseForgetTiming: CaseIterable, Sendable {
+    case never, beforeEnd, queuedSave
+  }
+
+  @Test("#5157: a judged correction kept just before the observation ended is learned at the end, unless forgotten", arguments: EndReleaseForgetTiming.allCases)
+  func keptJustBeforeEndIsLearned(forget: EndReleaseForgetTiming) async throws {
+    let hold = QueueHold()
+    let replayHold = QueueHold()
+    library.holdNextAction = hold.wait
+    let watcher = makeWatcher()
+    defer {
+      watcher.learnFromEditsChanged(isOn: false)
+      hold.open()
+      replayHold.open()
+      judge.release()
+      withExtendedLifetime(watcher) {}
+    }
+    await watchedPaste(watcher, starts: 1, pasted: "Ask senate and sarah today")
+    observer.fire(.settled(region: "Ask CENIT and sarah today", evidence: .strong))
+    try #require(await waitUntil { hold.isWaiting })
+    // S2's judge request (the Saira fix) shows S2 ran its release before it.
+    judge.holdAnswers = true
+    observer.fire(.changed(region: "Ask CENIT and Saira today"))
+    observer.fire(.settled(region: "Ask CENIT and Saira today", evidence: .strong))
+    try #require(await waitUntil { judge.requests.count == 2 })
+    #expect(judge.requests.last?.candidates.map(\.original) == ["sarah"])
+    hold.open()
+    try #require(await waitUntil { watcher.keptForNextSettle == 1 }, "S1's learn was rejected and kept")
+    if forget == .beforeEnd { try #require(await memory.admitForgetAll().result()) }
+    if forget == .queuedSave { library.holdNextAction = replayHold.wait }
+    observer.fire(.ended(.focusChanged))
+    if forget == .queuedSave {
+      // The replay's save waits at the start of its dictionary command when Forget arrives.
+      try #require(await waitUntil { replayHold.isWaiting })
+      try #require(await memory.admitForgetAll().result())
+      replayHold.open()
+      try #require(await waitUntil { library.finishedPerforms == 2 }, "the replay's command finished")
+    }
+    if forget == .never {
+      #expect(await waitUntil { presenter.offers.count == 1 }, "the kept correction was learned at the end")
+      #expect(library.saves.map(\.1) == ["senate"])
+    } else {
+      let expectedCommands = forget == .beforeEnd ? 1 : 2
+      let unexpected = await waitUntil(deadlineMs: 400) {
+        library.performs > expectedCommands || !library.saves.isEmpty
+      }
+      #expect(!unexpected, "nothing saved after a Forget")
+      #expect(library.performs == expectedCommands)
+    }
+  }
+
+  @Test("#5157: an edit after the last strong settle, or an end that could not read the box, blocks the release", arguments: [false, true])
+  func endReleaseNeedsTheSettledTextToBeFinal(unreadableEnd: Bool) async throws {
+    await memory.recordJudgeRefusal(Self.cenitKey)
+    let hold = QueueHold()
+    library.holdNextAction = hold.wait
+    let watcher = makeWatcher()
+    defer {
+      hold.open()
+      withExtendedLifetime(watcher) {}
+    }
+    await watchedPaste(watcher, starts: 1)
+    observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
+    try #require(await waitUntil { hold.isWaiting })
+    observer.fire(.changed(region: "Ask  CENIT today"))
+    observer.fire(.settled(region: "Ask  CENIT today", evidence: .strong))
+    // The user undoes the fix and leaves before that edit settles; or the box stops answering.
+    if !unreadableEnd { observer.fire(.changed(region: "Ask  senate today")) }
+    observer.fire(.ended(unreadableEnd ? .permissionLost : .focusChanged))
+    try #require(await waitUntil { endedRows == 1 })
+    hold.open()
+    try #require(await waitUntil { watcher.keptForNextSettle == 1 })
+    let learned = await waitUntil(deadlineMs: 400) { presenter.offers.count > 0 }
+    #expect(!learned && library.saves.isEmpty)
+  }
+
+  @Test("#5157: after the end a kept correction is released once; refused again, it is dropped (no loop)")
+  func endReleaseRunsOncePerPair() async throws {
+    let (watcher, hold) = try await endedWhileFirstLearnWaits()
+    defer { withExtendedLifetime(watcher) {} }
+    library.refuseActions = true
+    hold.open()
+    #expect(await waitUntil { library.performs == 2 }, "S1's learn, then one release after the end")
+    let more = await waitUntil(deadlineMs: 400) { library.performs > 2 }
+    #expect(!more && watcher.keptForNextSettle == 1 && presenter.offers.isEmpty)
+  }
+
+  @Test("#5157: turning learning off cancels an already queued after-end save")
+  func endReleaseAfterCancellationLearnsNothing() async throws {
+    let (watcher, hold) = try await endedWhileFirstLearnWaits()
+    let replayHold = QueueHold()
+    defer {
+      replayHold.open()
+      withExtendedLifetime(watcher) {}
+    }
+    library.holdNextAction = replayHold.wait
+    hold.open()
+    try #require(await waitUntil { replayHold.isWaiting })
+    knobs.toggle = false
+    watcher.learnFromEditsChanged(isOn: false)
+    knobs.toggle = true
+    replayHold.open()
+    try #require(await waitUntil { library.finishedPerforms == 2 })
+    #expect(library.saves.isEmpty && presenter.offers.isEmpty)
+  }
+
   @Test("a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)")
   func cancellationStaysWithTheSettlesWatch() async throws {
     let (watcher, hold) = try await heldStrongSettle()
