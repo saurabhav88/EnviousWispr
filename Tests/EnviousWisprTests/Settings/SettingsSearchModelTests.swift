@@ -137,6 +137,61 @@ struct SettingsSearchModelTests {
     #expect(model.request(for: "notAResult") == nil)
   }
 
+  @Test("#5230: a permission action is offered only while its button is on the Permissions page")
+  func permissionActionsFollowTheirButtons() {
+    typealias Page = PermissionsPageControls
+    #expect(Page.accessibility(resolved: true, problem: nil) == .granted)
+    #expect(Page.accessibility(resolved: true, problem: .stuckWillRestart) == .fixNow)
+    #expect(Page.accessibility(resolved: true, problem: .stuckOpensSettings) == .fixNow)
+    #expect(Page.accessibility(resolved: false, problem: .notAllowed) == .openSystemSettings)
+    #expect(Page.accessibility(resolved: nil, problem: nil) == .openSystemSettings)
+    #expect(!Page.microphoneRequestShown(.authorized))
+    #expect(Page.microphoneRequestShown(.denied) && Page.microphoneRequestShown(.notDetermined))
+    #expect(Page.microphoneRequestShown(nil))
+    #expect(Page.hiddenSearchEntries(accessibility: .openSystemSettings, microphoneRequestShown: true).isEmpty)
+    #expect(
+      Page.hiddenSearchEntries(accessibility: .granted, microphoneRequestShown: false)
+        == [.permissionAccessibilityOpenSettings, .permissionMicrophoneRequest])
+    // A new permission-gated map entry must get a projection here, or this fails.
+    #expect(
+      Page.hiddenSearchEntries(accessibility: .granted, microphoneRequestShown: false)
+        == Set(SettingsMap.nodes.filter { $0.visibility == .permissionState }.map(\.id)))
+    #expect(
+      Page.hiddenSearchEntries(accessibility: .fixNow, microphoneRequestShown: true)
+        == [.permissionAccessibilityOpenSettings])
+  }
+
+  @Test("#5230: a hidden entry is never listed, and Return cannot choose it")
+  func hiddenEntriesAreLeftOut() async throws {
+    let id = SettingsMapID.permissionAccessibilityOpenSettings.rawValue
+    let shown = try Self.model()
+    shown.setQuery("open system settings")
+    #expect(await Self.ready(shown))
+    #expect(shown.requestForSelection()?.entryID == id, "control: the entry leads this query")
+    let hidden = try Self.model()
+    hidden.hiddenEntries = { [.permissionAccessibilityOpenSettings] }
+    hidden.setQuery("open system settings")
+    #expect(await Self.ready(hidden))
+    #expect(!hidden.results.contains { $0.entryID == id })
+    #expect(hidden.requestForSelection()?.entryID != id)
+    #expect(hidden.request(for: id) == nil)
+    // A permission change under the open search, then one while the panel is closed.
+    hidden.hiddenEntries = { [] }
+    hidden.permissionVisibilityChanged()
+    #expect(hidden.submit()?.entryID == id)
+    // Hidden again before the window's change callback runs: still listed, never chosen.
+    hidden.hiddenEntries = { [.permissionAccessibilityOpenSettings] }
+    #expect(hidden.results.contains { $0.entryID == id })
+    #expect(hidden.request(for: id) == nil)
+    #expect(hidden.submit() == nil)
+    hidden.hiddenEntries = { [] }
+    hidden.dismissPanel()
+    hidden.hiddenEntries = { [.permissionAccessibilityOpenSettings] }
+    hidden.reopenPanel()
+    #expect(!hidden.results.contains { $0.entryID == id })
+    #expect(hidden.submit()?.entryID != id)
+  }
+
   @Test("an outside click closes the panel but keeps the search; reset clears everything")
   func dismissKeepsResetClears() async throws {
     let model = try Self.model()
