@@ -117,6 +117,17 @@ struct FileImportPolishGateTests {
     }
   }
 
+  @Test("History drops an embedder from its choices while the inventory keeps it (#2884)")
+  @MainActor
+  func historyOllamaGenerationChoices() {
+    let models = OllamaSetupService.parseDownloadedModels(fromTagsModels: [
+      ["name": "bge-m3:latest", "capabilities": ["embedding"]],
+      ["name": "qwen3:8b", "capabilities": ["completion"]],
+    ])
+    #expect(models.map(\.exactName) == ["bge-m3:latest", "qwen3:8b"])
+    #expect(HistoryPolishChoices.ollamaChoiceNames(from: models) == ["qwen3:8b"])
+  }
+
   // A user who chose Mini would be told EG-1 is ready from the full size's files, then get no polish.
   @Test("setup facts read the chosen EG-1 size's own install state")
   @MainActor

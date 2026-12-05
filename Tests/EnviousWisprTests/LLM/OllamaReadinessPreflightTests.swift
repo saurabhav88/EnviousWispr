@@ -281,10 +281,10 @@ struct OllamaReadinessPreflightTests {
     func f(_ model: String) -> OllamaModelFacts? {
       facts(OllamaConnector.classifyReadiness(data: body, response: http(200), model: model))
     }
-    #expect(f("local-plain") == OllamaModelFacts(isRemote: false, thinks: false))
-    #expect(f("local-thinks") == OllamaModelFacts(isRemote: false, thinks: true))
-    #expect(f("remote-plain") == OllamaModelFacts(isRemote: true, thinks: false))
-    #expect(f("remote-thinks") == OllamaModelFacts(isRemote: true, thinks: true))
+    #expect(f("local-plain") == OllamaModelFacts(isRemote: false, thinks: false, generates: true))
+    #expect(f("local-thinks") == OllamaModelFacts(isRemote: false, thinks: true, generates: false))
+    #expect(f("remote-plain") == OllamaModelFacts(isRemote: true, thinks: false, generates: true))
+    #expect(f("remote-thinks") == OllamaModelFacts(isRemote: true, thinks: true, generates: true))
   }
 
   @Test("facts come from the MATCHED row, not from any row in the payload")
@@ -302,7 +302,7 @@ struct OllamaReadinessPreflightTests {
     ])
     let armed = facts(
       OllamaConnector.classifyReadiness(data: body, response: http(200), model: "llama3.2"))
-    #expect(armed == OllamaModelFacts(isRemote: false, thinks: false))
+    #expect(armed == OllamaModelFacts(isRemote: false, thinks: false, generates: true))
   }
 
   @Test("canonical :latest matching still supplies the matched row's facts")
@@ -314,7 +314,7 @@ struct OllamaReadinessPreflightTests {
     ])
     let armed = facts(
       OllamaConnector.classifyReadiness(data: body, response: http(200), model: "gemma4"))
-    #expect(armed == OllamaModelFacts(isRemote: true, thinks: true))
+    #expect(armed == OllamaModelFacts(isRemote: true, thinks: true, generates: false))
   }
 
   @Test("the probe carries facts end to end through the transport")
@@ -328,7 +328,7 @@ struct OllamaReadinessPreflightTests {
     ])
     let readiness = await connector.preflightReadiness(
       model: "gpt-oss:20b-cloud", executor: { _ in (body, self.http(200)) })
-    #expect(facts(readiness) == OllamaModelFacts(isRemote: true, thinks: true))
+    #expect(facts(readiness) == OllamaModelFacts(isRemote: true, thinks: true, generates: false))
   }
 
   // MARK: - Probe wrapper

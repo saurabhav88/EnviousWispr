@@ -126,12 +126,14 @@ struct LLMDiscoveryAttributionTests {
 @MainActor
 @Suite("Cached catalog pruning and repair (#2884)", .tags(.productOutcome))
 struct LLMDiscoveryCachePruneTests {
-  private static func fixture() -> (LLMModelDiscoveryCoordinator, UserDefaults, SettingsManager) {
+  private static func fixture(discovered: [LLMModelInfo] = []) -> (
+    LLMModelDiscoveryCoordinator, UserDefaults, SettingsManager
+  ) {
     let cache = TestDefaults.suite("ew.tests.2884.cache.\(UUID().uuidString)")!
     let settings = SettingsManager(
       defaults: TestDefaults.suite("ew.tests.2884.settings.\(UUID().uuidString)")!)
     return (
-      LLMModelDiscoveryCoordinator(keychainManager: KeychainManager(), cacheDefaults: cache, discoverModels: { _, _ in [] }),
+      LLMModelDiscoveryCoordinator(keychainManager: KeychainManager(), cacheDefaults: cache, discoverModels: { _, _ in discovered }),
       cache, settings
     )
   }
@@ -230,14 +232,24 @@ struct LLMDiscoveryCachePruneTests {
     #expect(settings.llmModel == "gemini-3.7-pro")
   }
 
-  @Test("an Ollama cache is never pruned: discovery does not filter it either")
-  func ollamaCacheIsNotPruned() {
-    let (c, cache, settings) = Self.fixture()
-    Self.cache(["whisper-audio-tts:latest"], provider: .ollama, in: cache)
-
+  /// #2884: a cached Ollama row carries no capability, so the first load drops the legacy
+  /// cache once; a list discovery wrote first is already filtered and must survive.
+  @Test("a legacy Ollama cache is dropped once, a fresh list survives", arguments: [false, true])
+  func ollamaCacheUpgrade(discoverFirst: Bool) async {
+    let fresh = LLMModelInfo(
+      id: "qwen3:8b", displayName: "Qwen", provider: .ollama, availability: .available,
+      isRemote: false)
+    let (c, cache, settings) = Self.fixture(discovered: [fresh])
+    Self.cache(["bge-m3:latest"], provider: .ollama, in: cache)
+    if !discoverFirst {
+      c.loadCachedModels(for: .ollama)
+      #expect(c.discoveredModels.isEmpty)
+      #expect(cache.data(forKey: "cachedModels_ollama") == nil)
+    }
+    await c.validateKeyAndDiscoverModels(provider: .ollama, settings: settings)
     c.loadCachedModels(for: .ollama)
-
-    #expect(c.discoveredModels.map(\.id) == ["whisper-audio-tts:latest"])
+    #expect(c.discoveredModels.map(\.id) == ["qwen3:8b"])
+    #expect(Self.cachedIDs(.ollama, in: cache) == ["qwen3:8b"])
   }
 
   /// #3142: a cache written by an older build can hold an Apple Intelligence row whose status or

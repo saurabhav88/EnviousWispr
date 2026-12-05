@@ -14,6 +14,12 @@ struct HistoryPolishChoices {
   let savedKeys: SavedKeyPresence
   let ollamaRemoteness: @MainActor (String) -> Bool?
 
+  /// #2884: History offers only models the daemon says can generate; the inventory
+  /// (Manage Models, Browse) keeps every installed model.
+  static func ollamaChoiceNames(from models: [OllamaDownloadedModel]) -> [String] {
+    models.filter(\.facts.isGenerationChoice).map(\.exactName)
+  }
+
   func available(for surface: HistoryRepolishRunner.Surface) -> [HistoryPolishChoice] {
     let memory: CloudModelMemory
     let active: LLMProvider
@@ -46,7 +52,7 @@ struct HistoryPolishChoices {
       }
       let models: [String]
       if provider == .ollama {
-        models = setup.ollamaSetup.downloadedModels.map(\.exactName)
+        models = Self.ollamaChoiceNames(from: setup.ollamaSetup.downloadedModels)
       } else {
         let model = provider == active ? currentModel
           : LLMProvider.localModel(for: provider, ollamaModel: "") ?? memory.model(for: provider) ?? ""

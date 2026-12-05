@@ -19,16 +19,17 @@ public struct OllamaEvictOutcome: Sendable {
   }
 }
 
-/// #1914: the two per-model facts the daemon reports about the armed model, read
+/// #1914: the per-model facts the daemon reports about a model, read
 /// from its own `/api/tags` row rather than guessed from its name.
 ///
-/// The two are INDEPENDENT and govern different decisions — where a model runs
+/// They are INDEPENDENT and govern different decisions — where a model runs
 /// does not tell you whether it reasons before answering, which is why a single
 /// flag could not serve both. Ownership table: plan §3d.
 /// - `isRemote` → Manage Models presentation, warm-up skip, eviction skip, completed telemetry.
 /// - `thinks` → output-token budget and the thinking level sent on the request.
+/// - `generates` → eligibility in the discovery and History pickers (#2884).
 ///
-/// Deliberately CLOSED at two fields. Add a third only when the daemon reports
+/// Deliberately CLOSED at three fields. Add another only when the daemon reports
 /// an observed fact with a named consumer; this is not a metadata bag.
 public struct OllamaModelFacts: Sendable, Equatable {
   /// True iff the daemon reported a non-empty `remote_host` for this model,
@@ -71,9 +72,19 @@ public struct OllamaModelFacts: Sendable, Equatable {
   /// and absent-means-local is correct rather than a guess.
   public let thinks: Bool?
 
-  public init(isRemote: Bool, thinks: Bool?) {
+  /// #2884: whether the daemon listed `completion`. Nil means it did not report a
+  /// usable list (absent, null or malformed), which is not the same as an answer
+  /// that omits `completion`; an embedding-only model reports `["embedding"]`.
+  public let generates: Bool?
+
+  /// THE picker rule: hide a model only when the daemon reported capabilities and
+  /// none of them is `completion`. Discovery and History both read this.
+  public var isGenerationChoice: Bool { generates != false }
+
+  public init(isRemote: Bool, thinks: Bool?, generates: Bool? = nil) {
     self.isRemote = isRemote
     self.thinks = thinks
+    self.generates = generates
   }
 }
 
@@ -532,7 +543,7 @@ public struct OllamaConnector: TranscriptPolisher {
     return .ready(facts: modelFacts(fromTagsRow: matched))
   }
 
-  /// #1914: the SOLE derivation site for both daemon-reported facts. One pure
+  /// #1914: the SOLE derivation site for daemon-reported facts. One pure
   /// function over one parsed `/api/tags` row, with exactly two production
   /// consumers: the runtime readiness path below, and
   /// `OllamaSetupService.parseDownloadedModels` for the Manage Models catalog.
@@ -550,7 +561,7 @@ public struct OllamaConnector: TranscriptPolisher {
     let remoteHost = row["remote_host"] as? String
     let isRemote = !(remoteHost ?? "").isEmpty
 
-    // `capabilities` is an array of strings; `thinking` is one of them.
+    // `capabilities` is an array of strings, including `thinking` and `completion`.
     //
     // A missing key, a null, or a non-array shape mean the daemon told us
     // NOTHING about capability, and that is `nil`, not `false` — see the
@@ -562,11 +573,12 @@ public struct OllamaConnector: TranscriptPolisher {
     // omits the field. Cloud review caught it (PR #1949).
     //
     // An EMPTY array is different again: the daemon answered, and its answer
-    // lists no thinking. That is a reported `false`.
+    // lists no thinking. That is a reported `false`, and likewise no completion.
     let capabilities = row["capabilities"] as? [String]
     let thinks = capabilities.map { $0.contains("thinking") }
+    let generates = capabilities.map { $0.contains("completion") }
 
-    return OllamaModelFacts(isRemote: isRemote, thinks: thinks)
+    return OllamaModelFacts(isRemote: isRemote, thinks: thinks, generates: generates)
   }
 
   // MARK: - Eviction (#295)

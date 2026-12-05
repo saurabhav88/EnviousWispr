@@ -2669,7 +2669,9 @@ public final class SettingsManager {
     case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: break
     }
     if models.isEmpty {
-      // #1305: for Ollama, empty discovery means NOTHING is installed — arming
+      // #1305: for Ollama, empty discovery means NOTHING is installed (or, since #2884,
+      // only models that cannot generate, so a remembered embedder can still pass the
+      // runtime's installed-model probe) — arming
       // the remembered `ollamaModel` name here was the root cause of the
       // phantom-model bug (a picker selection and dictation model no /api/tags
       // list contains). "" is the explicit "nothing armed" state the picker
@@ -2677,7 +2679,7 @@ public final class SettingsManager {
       // preference) DELIBERATELY stays untouched — it powers the
       // Download-suggestion copy, and although `effectiveLLMModel` keeps
       // returning it for dictation configs, every polish attempt is guarded by
-      // the readiness preflight in `LLMPolishStep` (the stale name probes as
+      // the readiness preflight in `LLMPolishStep` (a stale name probes as
       // model-missing and skips instantly); dictation-time truth is owned by
       // that gate, not by clearing this field. The bundled engines keep their fixed name.
       return DiscoveredModelRepair(
@@ -2810,8 +2812,8 @@ public final class SettingsManager {
     // This is the one place the remembered preference is deliberately
     // discarded. The empty-catalog branch above keeps it on purpose (it
     // powers the Download-suggestion copy and nothing is installed to
-    // contradict it); here models DO exist and every one of them is a model
-    // we must not choose, so a remembered name would resurrect the exact
+    // contradict it); here models DO exist and every one offered is hosted,
+    // a model we must not choose, so a remembered name would resurrect the exact
     // silent arming this refuses.
     return DiscoveredModelRepair(cloudModel: "", ollamaModel: "")
   }

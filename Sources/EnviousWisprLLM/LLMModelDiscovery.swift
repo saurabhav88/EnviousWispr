@@ -149,6 +149,7 @@ public struct LLMModelDiscovery: Sendable {
   /// would fail no test at all.
   static func ollamaCandidates(fromTagsModels models: [[String: Any]]) -> [DiscoveryCandidate] {
     OllamaSetupService.parseDownloadedModels(fromTagsModels: models)
+      .filter(\.facts.isGenerationChoice)  // #2884: picker candidates only, never the inventory
       .map {
         DiscoveryCandidate(
           id: $0.exactName,
