@@ -2533,7 +2533,8 @@ struct MeetingCoordinatorTests {
           coordinator.processing?.meetingID == other
         }
       } else {
-        await coordinator.waitForQueueIdleForTesting()
+        // Bounded, and the write is released either way.
+        await Self.eventually("queue idle", drainFiles: false) { !coordinator.hasFinalPassWork }
       }
       gate.release.signal()
       #expect(entered == .success)
