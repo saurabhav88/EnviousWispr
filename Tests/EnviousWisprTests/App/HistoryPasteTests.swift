@@ -576,7 +576,9 @@ struct HistoryPasteTests {
     }
   }
 
-  @Test("Screen Sharing failed bounce checks Accessibility and restores instead of keeping text copied on revocation")
+  @Test(
+    "Screen Sharing failed bounce checks Accessibility and restores instead of keeping text copied on revocation",
+    .clipboardCleanupExclusive)
   func screenSharingFailedBounceStillChecksAccessibility() async throws {
     let (ssApp, _) = try Self.twoOtherApps()
     let snapshot = ManualPasteFocusSnapshot(
@@ -590,15 +592,12 @@ struct HistoryPasteTests {
     restoreBoard.setString("prior clipboard", forType: .string)
     let desk1 = Desk()
     desk1.frontmost = ssApp
-    var checks1 = 0
+    desk1.axOutcome = .value(true)
     var dispatchCount1 = 0
     let paste1 = HistoryPaste(
       effects: .init(
         hide: { desk1.hides += 1 },
-        checkAccessibilityGranted: { _ in
-          checks1 += 1
-          return checks1 == 1 ? .value(true) : .unavailable
-        },
+        checkAccessibilityGranted: { _ in desk1.axOutcome },
         confirmation: .init(
           frontmost: { desk1.frontmost }, isTerminated: { _ in false },
           activate: { _ in true }, sleep: { _ in }, now: { desk1.clock }),
@@ -610,7 +609,10 @@ struct HistoryPasteTests {
             text: text, snapshot: snap, target: target,
             checkAccessibility: checkAX, evaluateCallerState: evaluateCaller,
             pasteboard: restoreBoard,
-            bounceFocus: { _ in false },
+            bounceFocus: { _ in
+              desk1.axOutcome = .unavailable
+              return false
+            },
             dispatch: {
               dispatchCount1 += 1
               return .posted
