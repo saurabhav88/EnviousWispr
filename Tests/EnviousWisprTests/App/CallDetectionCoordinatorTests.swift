@@ -1,5 +1,6 @@
 #if DEBUG
   import AppKit
+  import AVFoundation
   import Foundation
   import Testing
   import os
@@ -94,6 +95,12 @@
       /// Runs inside a detected Start, before it returns (detection changed meanwhile).
       var duringStart: (@MainActor () async -> Void)?
       var duringManualStart: (@MainActor () async -> Void)?
+      var switchMicCheck: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)?
+      var switchMicChecks = 0
+      var finishedSwitchMicChecks = 0
+      var nonMicSwitchBlocked: Bool?
+      var onPendingAttempt: (@MainActor () -> Void)?
+      var confirmedStarts: [(CallAppFamily?, PermissionQueryOutcome<AVAuthorizationStatus>)] = []
       private(set) var coordinator: CallDetectionCoordinator!
       let manualMeetingID = UUID()
       /// The actual admission flow with fake recording effects, used by manual-fallback stories.
@@ -180,7 +187,10 @@
               self.polls += 1
               self.coordinator.deliverWatcherReading(self.polledHolders, ambiguous: self.pollAmbiguous)
             },
-            pendingAttemptID: { [weak self] in self?.attempts[$0] },
+            pendingAttemptID: { [weak self] meetingID in
+              self?.onPendingAttempt?()
+              return self?.attempts[meetingID]
+            },
             notesFollowUp: { [weak self] meetingID, attempt in
               guard let self else { return .ended }
               self.followedAttempts.append(attempt)
@@ -194,7 +204,30 @@
             },
             liveTranscript: { [weak self] in self?.transcript },
             wallNow: { [weak self] in self?.clock ?? Date() },
-            noteCallFacts: { [weak self] in self?.reportedFacts.append(($0, $1)) }))
+            noteCallFacts: { [weak self] in self?.reportedFacts.append(($0, $1)) },
+            checkSwitchMicrophone: { [weak self] in
+              guard let self else { return .cancelled }
+              self.switchMicChecks += 1
+              defer { self.finishedSwitchMicChecks += 1 }
+              if let switchMicCheck = self.switchMicCheck {
+                return await switchMicCheck()
+              }
+              return .value(.authorized)
+            },
+            switchStartIsBlockedIgnoringMicrophone: { [weak self] in
+              self?.nonMicSwitchBlocked ?? self?.blocked ?? true
+            },
+            requestConfirmedStart: { [weak self] family, microphone in
+              guard let self else { return .notIdle }
+              self.confirmedStarts.append((family, microphone))
+              self.starts.append(family)
+              await self.duringStart?()
+              if let outcome = self.nextOutcome { return outcome }
+              let id = UUID()
+              self.attempts[id] = UUID()
+              self.phase = .recording(meetingID: id, startedAt: self.clock)
+              return .started(.recording(meetingID: id))
+            }))
       }
 
       /// One faked Zoom process with its meeting window open, the microphone `input`.
@@ -3100,6 +3133,193 @@
       #expect(rig2.press("yes"))
       #expect(await settleUntilObserved { rig2.starts == [.zoom] })
       #expect(loggedBatches.contains { $0.contains("command start app=zoom") })
+    }
+
+    @Test("switch Yes runs off-main mic check without stopping on unavailable, bypasses stale mic cache, and binds grant per operation")
+    func switchOffMainMicCheckAndOperationGrant() async throws {
+      // 1. Press mic check returning .unavailable keeps existing recording running even if optimistic cache says unblocked.
+      let unavailableRig = try Rig()
+      unavailableRig.phase = .recording(meetingID: UUID(), startedAt: unavailableRig.clock)
+      unavailableRig.blocked = false
+      unavailableRig.nonMicSwitchBlocked = false
+      unavailableRig.switchMicCheck = { .unavailable }
+      unavailableRig.zoomReady()
+      #expect(unavailableRig.panel.content.testName == "switchMeeting:Zoom")
+      #expect(unavailableRig.press("yes"))
+      #expect(await settleUntilObserved { unavailableRig.panel.content == .needsAttention })
+      #expect(unavailableRig.switchMicChecks == 1)
+      #expect(unavailableRig.stops == 0)
+      #expect(unavailableRig.confirmedStarts.isEmpty)
+      #expect(unavailableRig.phase != .idle)
+
+      // 2. Valid .authorized press grant is NOT vetoed by stale negative mic cache (`blocked = true`) and triggers zero post-Stop mic reads.
+      let validRig = try Rig()
+      validRig.phase = .recording(meetingID: UUID(), startedAt: validRig.clock)
+      validRig.blocked = true
+      validRig.nonMicSwitchBlocked = false
+      validRig.switchMicCheck = { .value(.authorized) }
+      validRig.zoomReady()
+      #expect(validRig.panel.content.testName == "switchMeeting:Zoom")
+      #expect(validRig.press("yes"))
+      #expect(
+        await settleUntilObserved {
+          validRig.stops == 1 && validRig.confirmedStarts.count == 1
+        })
+      #expect(validRig.switchMicChecks == 1)
+      #expect(validRig.confirmedStarts.first?.0 == .zoom)
+      #expect(validRig.confirmedStarts.first?.1 == .value(.authorized))
+
+      // 3. Abandoned switch (target lost during Stop) clears its grant at .stopFinished so a later Start never consumes it.
+      let abandonedRig = try Rig()
+      abandonedRig.phase = .recording(meetingID: UUID(), startedAt: abandonedRig.clock)
+      abandonedRig.nonMicSwitchBlocked = false
+      abandonedRig.switchMicCheck = { .value(.authorized) }
+      abandonedRig.zoomReady()
+      abandonedRig.onStop = { abandonedRig.zoom(.unknown) }
+      #expect(abandonedRig.press("yes"))
+      #expect(
+        await settleUntilObserved {
+          abandonedRig.stops == 1 && abandonedRig.panel.content.testName == "switchNotConfirmed"
+        })
+      #expect(abandonedRig.confirmedStarts.isEmpty)
+      #expect(abandonedRig.press("startNewRecording"))
+      #expect(await settleUntilObserved { abandonedRig.userStarts == [.zoom] })
+      #expect(abandonedRig.confirmedStarts.isEmpty)
+
+      // 4a. Skipped Stop (recording already idle right before Stop Task executes): Stop skips, clears
+      // confirmedSwitchGrants BEFORE .stopFinished, and the follow-up Start uses requestStart (not requestConfirmedStart).
+      let skippedStopToIdleRig = try Rig()
+      skippedStopToIdleRig.phase = .recording(
+        meetingID: UUID(), startedAt: skippedStopToIdleRig.clock)
+      skippedStopToIdleRig.nonMicSwitchBlocked = false
+      skippedStopToIdleRig.switchMicCheck = { .value(.authorized) }
+      skippedStopToIdleRig.onPendingAttempt = {
+        skippedStopToIdleRig.phase = .idle
+      }
+      skippedStopToIdleRig.zoomReady()
+      #expect(skippedStopToIdleRig.press("yes"))
+      #expect(
+        await settleUntilObserved {
+          skippedStopToIdleRig.starts == [.zoom]
+            && !skippedStopToIdleRig.coordinator.refreshPendingForTesting
+        })
+      #expect(skippedStopToIdleRig.stops == 0)
+      #expect(skippedStopToIdleRig.confirmedStarts.isEmpty)
+
+      // 4b. Skipped Stop when setup invalidates: after Stop task drains, restoring setup and switching runs a fresh check.
+      let skippedSetupRig = try Rig()
+      skippedSetupRig.phase = .recording(meetingID: UUID(), startedAt: skippedSetupRig.clock)
+      skippedSetupRig.nonMicSwitchBlocked = false
+      skippedSetupRig.switchMicCheck = { .value(.authorized) }
+      var readsAtStopCommand = Int.max
+      skippedSetupRig.onPendingAttempt = {
+        readsAtStopCommand = skippedSetupRig.evidenceReads.withLock { $0 }
+        skippedSetupRig.settings.meetingOnboardingComplete = false
+      }
+      await skippedSetupRig.ongoingZoom()
+      #expect(skippedSetupRig.press("yes"))
+      #expect(
+        await settleUntilObserved {
+          skippedSetupRig.evidenceReads.withLock { $0 } > readsAtStopCommand
+            && !skippedSetupRig.coordinator.refreshPendingForTesting
+            && skippedSetupRig.panel.content == nil
+        })
+      #expect(skippedSetupRig.stops == 0)
+      #expect(skippedSetupRig.confirmedStarts.isEmpty)
+
+      skippedSetupRig.onPendingAttempt = nil
+      skippedSetupRig.settings.meetingOnboardingComplete = true
+      skippedSetupRig.advance(CallDetectionPolicy.questionInterval)
+      await skippedSetupRig.ongoingZoom()
+      #expect(skippedSetupRig.press("yes"))
+      #expect(
+        await settleUntilObserved {
+          skippedSetupRig.stops == 1 && skippedSetupRig.confirmedStarts.count == 1
+        })
+      #expect(skippedSetupRig.switchMicChecks == 2)
+
+      // 5a. Explicit .cancelled mic check outcome cleans up press claim, finishes coordinator task, and allows subsequent press on the same rig.
+      let cancelledOutcomeRig = try Rig()
+      cancelledOutcomeRig.phase = .recording(meetingID: UUID(), startedAt: cancelledOutcomeRig.clock)
+      cancelledOutcomeRig.nonMicSwitchBlocked = false
+      cancelledOutcomeRig.switchMicCheck = { .cancelled }
+      cancelledOutcomeRig.zoomReady()
+      #expect(cancelledOutcomeRig.press("yes"))
+      #expect(
+        await settleUntilObserved {
+          cancelledOutcomeRig.finishedSwitchMicChecks == 1
+            && !cancelledOutcomeRig.coordinator.refreshPendingForTesting
+            && cancelledOutcomeRig.panel.content == nil
+        })
+      #expect(cancelledOutcomeRig.stops == 0)
+      #expect(cancelledOutcomeRig.confirmedStarts.isEmpty)
+
+      cancelledOutcomeRig.switchMicCheck = { .value(.authorized) }
+      cancelledOutcomeRig.advance(CallDetectionPolicy.questionInterval)
+      cancelledOutcomeRig.coordinator.simulate([
+        .init(
+          holder: .init(pid: 900_012, bundleID: "com.microsoft.teams2", input: .active),
+          evidence: .call(family: .teams, room: "teams-cancelled"))
+      ])
+      cancelledOutcomeRig.advance(CallDetectionPolicy.questionReadiness)
+      cancelledOutcomeRig.coordinator.simulate([
+        .init(
+          holder: .init(pid: 900_012, bundleID: "com.microsoft.teams2", input: .active),
+          evidence: .call(family: .teams, room: "teams-cancelled"))
+      ])
+      #expect(cancelledOutcomeRig.press("yes"))
+      #expect(
+        await settleUntilObserved {
+          cancelledOutcomeRig.stops == 1 && cancelledOutcomeRig.confirmedStarts.count == 1
+        })
+      #expect(cancelledOutcomeRig.confirmedStarts.first?.0 == .teams)
+      #expect(cancelledOutcomeRig.switchMicChecks == 2)
+
+      // 5b. Closing while in-flight mic check awaits releases press claim cleanly without stopping.
+      let cancelRig = try Rig()
+      cancelRig.phase = .recording(meetingID: UUID(), startedAt: cancelRig.clock)
+      cancelRig.nonMicSwitchBlocked = false
+      var entered = false
+      var continuations: [CheckedContinuation<PermissionQueryOutcome<AVAuthorizationStatus>, Never>] = []
+      cancelRig.switchMicCheck = {
+        await withCheckedContinuation { cont in
+          entered = true
+          continuations.append(cont)
+        }
+      }
+      cancelRig.zoomReady()
+      #expect(cancelRig.panel.content.testName == "switchMeeting:Zoom")
+      #expect(cancelRig.press("yes"))
+      #expect(await settleUntilObserved { entered })
+      #expect(cancelRig.press("close"))
+      continuations.removeFirst().resume(returning: .value(.authorized))
+      #expect(
+        await settleUntilObserved {
+          cancelRig.finishedSwitchMicChecks == 1
+            && !cancelRig.coordinator.refreshPendingForTesting
+            && cancelRig.panel.content == nil
+        })
+      #expect(cancelRig.stops == 0)
+      #expect(cancelRig.confirmedStarts.isEmpty)
+
+      // Subsequent Teams switch prompt is not stuck behind the abandoned claim and runs a fresh mic check.
+      cancelRig.switchMicCheck = { .value(.authorized) }
+      cancelRig.advance(CallDetectionPolicy.questionInterval)
+      cancelRig.coordinator.simulate([
+        .init(
+          holder: .init(pid: 900_011, bundleID: "com.microsoft.teams2", input: .active),
+          evidence: .call(family: .teams, room: "teams-1"))
+      ])
+      cancelRig.advance(CallDetectionPolicy.questionReadiness)
+      cancelRig.coordinator.simulate([
+        .init(
+          holder: .init(pid: 900_011, bundleID: "com.microsoft.teams2", input: .active),
+          evidence: .call(family: .teams, room: "teams-1"))
+      ])
+      #expect(cancelRig.press("yes"))
+      #expect(await settleUntilObserved { cancelRig.stops == 1 && cancelRig.confirmedStarts.count == 1 })
+      #expect(cancelRig.confirmedStarts.first?.0 == .teams)
+      #expect(cancelRig.switchMicChecks == 2)
     }
   }
   extension CallPromptContent {

@@ -1,3 +1,4 @@
+import AVFoundation
 import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
@@ -48,6 +49,16 @@ final class MeetingStartFlow {
     /// #4578: shows the "No speech engine downloaded" card for a hand-started meeting (the
     /// call panel shows it itself for detected starts and its own Start recording).
     var showNoTranscriptionEngine: @MainActor () -> Void = {}
+    /// Bounded off-main microphone authorization check; nil derives from cached `microphoneNeedsAsking`.
+    var checkMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? = nil
+    /// Prompt-only microphone request (never opens Settings on timeout); nil delegates to `requestMicrophone`.
+    var promptMicrophone: (@MainActor () async -> Bool)? = nil
+    /// Starts the meeting carrying a resolved microphone outcome so the coordinator skips a second read.
+    var startChecked:
+      (@MainActor (
+        MeetingEntryPoint, _ captureCallSound: Bool, _ callApp: CallAppFamily?,
+        _ microphone: PermissionQueryOutcome<AVAuthorizationStatus>
+      ) async -> MeetingCoordinator.StartOutcome)? = nil
   }
 
   /// A Start waiting on the explainer, and where it was asked from: the page shows the
@@ -106,7 +117,8 @@ final class MeetingStartFlow {
   @discardableResult
   func requestStart(
     from entryPoint: MeetingEntryPoint, captureCallSound override: Bool? = nil,
-    callApp: CallAppFamily? = nil, fromCallPanel: Bool = false
+    callApp: CallAppFamily? = nil, fromCallPanel: Bool = false,
+    microphone suppliedMicrophone: PermissionQueryOutcome<AVAuthorizationStatus>? = nil
   ) async -> Outcome
   {
     // Setup first (#4017 R4): before any prompt, pending state or recording.
@@ -116,35 +128,75 @@ final class MeetingStartFlow {
     // below runs after this await, so a change meanwhile is seen.
     let checkGeneration = startGeneration
     let hasEngine = await deps.hasTranscriptionEngine()
-    guard checkGeneration == startGeneration else { return .cancelled }
+    guard !Task.isCancelled, checkGeneration == startGeneration else { return .cancelled }
+    guard admitSetup() else { return .setupRequired }
     guard hasEngine else { return refuseNoEngine(entryPoint, fromCallPanel: fromCallPanel) }
+
+    var resolvedMicrophone: PermissionQueryOutcome<AVAuthorizationStatus>
+    if let suppliedMicrophone {
+      resolvedMicrophone = suppliedMicrophone
+    } else if let checkMicrophone = deps.checkMicrophone {
+      let micGeneration = startGeneration
+      let checked = await checkMicrophone()
+      guard !Task.isCancelled, micGeneration == startGeneration else { return .cancelled }
+      guard admitSetup() else { return .setupRequired }
+      resolvedMicrophone = checked
+    } else {
+      resolvedMicrophone = .value(deps.microphoneNeedsAsking() ? .notDetermined : .authorized)
+    }
+    if case .cancelled = resolvedMicrophone { return .cancelled }
+
     // A detected call never opens a macOS prompt or the explainer by itself (#4012 R5).
     if entryPoint == .detected {
       guard deps.canStart() else { return .notIdle }
       let wouldExplain = (override ?? deps.captureCallSound()) && !deps.isExplained()
-      guard !deps.microphoneNeedsAsking(), !wouldExplain else { return .needsAttention }
+      guard case .value(let status) = resolvedMicrophone, status != .notDetermined, !wouldExplain
+      else {
+        return .needsAttention
+      }
     }
     // A Start already waiting on the microphone prompt owns this request: the first entry
     // point is kept and macOS is asked once.
     guard waitingForMicrophone == nil else { return .joinedMicrophonePrompt }
     guard deps.canStart() else { return .notIdle }
     var entryPoint = entryPoint
+    var carriedMicrophone: PermissionQueryOutcome<AVAuthorizationStatus>? =
+      (suppliedMicrophone != nil || deps.checkMicrophone != nil) ? resolvedMicrophone : nil
+    if case .unavailable = resolvedMicrophone {
+      // Timed-out lookup on a user Start: skip prompt, Settings fallback, and explainer without
+      // clearing any prior explainer waiting on Continue; let `MeetingCoordinator` surface the notice.
+      let captureCallSound = override ?? deps.captureCallSound()
+      return await startAccepted(
+        from: entryPoint, captureCallSound: captureCallSound, callApp: callApp,
+        fromCallPanel: fromCallPanel, microphone: .unavailable)
+    }
     // A microphone macOS never asked about is asked about now, on this Start; the Start then
     // goes on only if it is still the current one and nothing else began meanwhile. A refusal
     // is the coordinator's to report.
-    if deps.microphoneNeedsAsking() {
+    if case .value(.notDetermined) = resolvedMicrophone {
       startGeneration += 1
       let generation = startGeneration
       waitingForMicrophone = entryPoint
-      await deps.requestMicrophone()
-      guard generation == startGeneration, let owner = waitingForMicrophone else {
+      let promptResult: Bool?
+      if let promptMicrophone = deps.promptMicrophone {
+        promptResult = await promptMicrophone()
+      } else {
+        await deps.requestMicrophone()
+        promptResult = nil
+      }
+      if Task.isCancelled || generation != startGeneration {
+        if generation == startGeneration { waitingForMicrophone = nil }
         return .cancelled
       }
+      guard let owner = waitingForMicrophone else { return .cancelled }
+      waitingForMicrophone = nil
       // Setup may have been reset while macOS asked (a DEBUG command): the same check again.
       guard admitSetup() else { return .setupRequired }
-      waitingForMicrophone = nil
       entryPoint = owner
       guard deps.canStart() else { return .notIdle }
+      if let promptResult {
+        carriedMicrophone = .value(promptResult ? .authorized : .denied)
+      }
     }
     // The call-sound choice is read once: the explainer decision and the recording use it.
     let captureCallSound = override ?? deps.captureCallSound()
@@ -168,14 +220,14 @@ final class MeetingStartFlow {
     pendingFromCallPanel = false
     return await startAccepted(
       from: entryPoint, captureCallSound: captureCallSound, callApp: callApp,
-      fromCallPanel: fromCallPanel)
+      fromCallPanel: fromCallPanel, microphone: carriedMicrophone)
   }
 
   /// #4012: whether a detected Start would stop at `.needsAttention` or `.setupRequired` (setup,
   /// a macOS prompt, or the explainer). A switch to a new call checks this BEFORE it stops the
   /// meeting recording now, so a Yes never leaves nothing recording. Asks and shows nothing.
-  func detectedStartIsBlocked() -> Bool {
-    !deps.isSetUp() || deps.microphoneNeedsAsking()
+  func detectedStartIsBlocked(includingMicrophone: Bool = true) -> Bool {
+    !deps.isSetUp() || (includingMicrophone && deps.microphoneNeedsAsking())
       || (deps.captureCallSound() && !deps.isExplained())
   }
 
@@ -212,13 +264,15 @@ final class MeetingStartFlow {
   /// never owns capture: the coordinator's unchanged outcome is still returned to the caller.
   private func startAccepted(
     from route: MeetingEntryPoint, captureCallSound: Bool, callApp: CallAppFamily?,
-    fromCallPanel: Bool
+    fromCallPanel: Bool,
+    microphone: PermissionQueryOutcome<AVAuthorizationStatus>? = nil
   ) async -> Outcome {
     // #4578: the common boundary for direct Starts, the microphone continuation and the
     // explainer's Continue: an engine removed meanwhile stops here, before anything records.
     let generation = startGeneration
     let hasEngine = await deps.hasTranscriptionEngine()
-    guard generation == startGeneration else { return .cancelled }
+    guard !Task.isCancelled, generation == startGeneration else { return .cancelled }
+    guard admitSetup() else { return .setupRequired }
     guard deps.canStart() else { return .notIdle }
     guard hasEngine else { return refuseNoEngine(route, fromCallPanel: fromCallPanel) }
     if let previous = acceptedRequest { settle(previous, recordingID: nil) }
@@ -228,7 +282,12 @@ final class MeetingStartFlow {
       fromCallPanel: fromCallPanel)
     acceptedRequest = request
     deps.acceptedStart(request)
-    let result = await deps.start(route, captureCallSound, callApp)
+    let result: MeetingCoordinator.StartOutcome
+    if let microphone, let startChecked = deps.startChecked {
+      result = await startChecked(route, captureCallSound, callApp, microphone)
+    } else {
+      result = await deps.start(route, captureCallSound, callApp)
+    }
     let recordingID: UUID?
     if case .recording(let id) = result { recordingID = id } else { recordingID = nil }
     settle(request, recordingID: recordingID)

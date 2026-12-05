@@ -8,9 +8,10 @@ import Testing
 /// `KernelDictationDriverFactory`) & `HistoryPaste` owners must read cached or async
 /// `PermissionsService` state rather than calling synchronous OS permission checks
 /// (`AXIsProcessTrusted`, `AVCaptureDevice.authorizationStatus`, `EKEventStore.authorizationStatus`,
-/// `CalendarAccess.status`, `CalendarAccess.request`) or temporary `*Live` / `microphoneNeedsAsking`
-/// / `microphonePermissionIsDenied` bridges on `@MainActor`.
-@Suite("PR 1 + PR 2A + PR 2B off-main permission call sites — #4973 / #4974", .tags(.driftGuard))
+/// `CalendarAccess.status`, `CalendarAccess.request`) or the deleted `*Live` / `microphoneNeedsAsking`
+/// / `microphonePermissionIsDenied` bridges on `@MainActor`. PR 2C adds meeting start and call
+/// switching (`MeetingStartFlow`, `MeetingCoordinator`, `MeetingWiring`, `CallDetectionCoordinator`).
+@Suite("PR 1 + PR 2 off-main permission call sites — #4973 / #4974", .tags(.driftGuard))
 struct PermissionOffMainCallSiteTests {
   static let guardedAppKitFiles = [
     "Sources/EnviousWisprAppKit/App/AppLifecycleCoordinator.swift",
@@ -35,7 +36,26 @@ struct PermissionOffMainCallSiteTests {
     "Sources/EnviousWisprAppKit/Views/Onboarding/SetupPermissionsScreen.swift",
     "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",
     "Sources/EnviousWisprPipeline/KernelDictationDriverFactory.swift",
+    "Sources/EnviousWisprAppKit/App/MeetingStartFlow.swift",
+    "Sources/EnviousWisprAppKit/App/MeetingCoordinator.swift",
+    "Sources/EnviousWisprAppKit/App/MeetingWiring.swift",
+    "Sources/EnviousWisprAppKit/App/CallDetectionCoordinator.swift",
+    "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift",
   ]
+
+  private static let meetingStartFlowFile = "Sources/EnviousWisprAppKit/App/MeetingStartFlow.swift"
+  private static let meetingCoordinatorFile = "Sources/EnviousWisprAppKit/App/MeetingCoordinator.swift"
+
+  /// The flow's own cache-only dependency (wired to `cachedMicrophoneNeedsAsking`), not the
+  /// deleted `PermissionsService` bridge of the same leaf name. Scoped exclusively to
+  /// `MeetingStartFlow.swift`.
+  private static let allowedCacheOnlyDependencies: Set<String> = [
+    "deps.microphoneNeedsAsking", "self.deps.microphoneNeedsAsking",
+  ]
+
+  /// §2.2 Non-goal: speaker capture's trust reader (`CallSpeakerSession` / `CallSpeakerObserver`)
+  /// stays outside this series. Exempt only on `MeetingCoordinator.Dependencies.isAccessibilityTrusted`.
+  private static let excludedSpeakerTrustDeclarations: Set<String> = ["isAccessibilityTrusted"]
 
   static let permissionsServiceFile = "Sources/EnviousWisprServices/PermissionsService.swift"
 
@@ -93,11 +113,50 @@ struct PermissionOffMainCallSiteTests {
     var forbiddenSites: [String] = []
     private var directCalleeIDs: Set<SyntaxIdentifier> = []
     private let checkBridges: Bool
+    private let filePath: String?
     private var skipSubtreeDepth = 0
+    private var typeStack: [String] = []
 
-    init(checkBridges: Bool) {
+    init(checkBridges: Bool, filePath: String? = nil) {
       self.checkBridges = checkBridges
+      self.filePath = filePath
       super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+      typeStack.append(node.name.text)
+      return .visitChildren
+    }
+
+    override func visitPost(_ node: StructDeclSyntax) {
+      _ = typeStack.popLast()
+    }
+
+    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
+      typeStack.append(node.name.text)
+      return .visitChildren
+    }
+
+    override func visitPost(_ node: ClassDeclSyntax) {
+      _ = typeStack.popLast()
+    }
+
+    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
+      typeStack.append(node.name.text)
+      return .visitChildren
+    }
+
+    override func visitPost(_ node: ActorDeclSyntax) {
+      _ = typeStack.popLast()
+    }
+
+    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+      typeStack.append(node.name.text)
+      return .visitChildren
+    }
+
+    override func visitPost(_ node: EnumDeclSyntax) {
+      _ = typeStack.popLast()
     }
 
     private static func isBaseOfOuterMember(_ node: Syntax) -> Bool {
@@ -146,22 +205,49 @@ struct PermissionOffMainCallSiteTests {
       return false
     }
 
+    private func isExcludedSpeakerTrustInitializer(_ node: Syntax) -> Bool {
+      guard filePath == PermissionOffMainCallSiteTests.meetingCoordinatorFile,
+        typeStack == ["MeetingCoordinator", "Dependencies"]
+      else { return false }
+      var cur: Syntax? = node
+      while let current = cur {
+        if let v = current.as(VariableDeclSyntax.self) {
+          guard let binding = v.bindings.first,
+            let id = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+            excludedSpeakerTrustDeclarations.contains(strip(id)),
+            let owner = v.parent?.parent?.parent?.parent?.as(StructDeclSyntax.self),
+            owner.name.text == "Dependencies"
+          else { return false }
+          return true
+        }
+        if current.is(CodeBlockSyntax.self) { return false }
+        cur = current.parent
+      }
+      return false
+    }
+
     private func recordIfForbidden(_ expr: ExprSyntax) {
       guard skipSubtreeDepth == 0 else { return }
       let syntax = Syntax(expr)
+      let name = PermissionOffMainCallSiteTests.calleeName(expr)
+      if checkBridges, name == "AXIsProcessTrusted", isExcludedSpeakerTrustInitializer(syntax) {
+        return
+      }
       if !checkBridges,
         Self.isParameterDefaultClause(syntax) || Self.isTemporaryPR1BridgeDeclaration(syntax)
       {
         return
       }
-      let name = PermissionOffMainCallSiteTests.calleeName(expr)
       if forbiddenOSPrimitives.contains(name) {
         forbiddenSites.append(name)
         return
       }
       if checkBridges {
         let leaf = name.split(separator: ".").last.map(String.init) ?? name
-        if forbiddenAppKitBridges.contains(leaf) {
+        let allowFlowDep =
+          filePath == PermissionOffMainCallSiteTests.meetingStartFlowFile
+          && PermissionOffMainCallSiteTests.allowedCacheOnlyDependencies.contains(name)
+        if forbiddenAppKitBridges.contains(leaf), !allowFlowDep {
           forbiddenSites.append(leaf)
         }
       }
@@ -202,7 +288,7 @@ struct PermissionOffMainCallSiteTests {
   @Test("PR 1 guarded AppKit files have zero sync OS permission calls or *Live bridges")
   func guardedAppKitFilesAreClean() throws {
     for file in Self.guardedAppKitFiles {
-      let visitor = Visitor(checkBridges: true)
+      let visitor = Visitor(checkBridges: true, filePath: file)
       visitor.walk(try CachedSwiftParser.snapshot(at: RepoRoot.url.appending(path: file)).tree)
       #expect(
         visitor.forbiddenSites.isEmpty,
@@ -220,6 +306,15 @@ struct PermissionOffMainCallSiteTests {
     #expect(
       visitor.forbiddenSites.isEmpty,
       "\(Self.permissionsServiceFile): forbidden sync OS calls in method/init bodies: \(visitor.forbiddenSites)")
+  }
+
+  @Test("PermissionsService declares none of the deleted synchronous bridges")
+  func permissionsServiceDeclaresNoBridges() throws {
+    let source = try String(
+      contentsOf: RepoRoot.url.appending(path: Self.permissionsServiceFile), encoding: .utf8)
+    for bridge in ["microphoneStatusLive", "microphoneNeedsAsking", "microphonePermissionIsDenied"] {
+      #expect(!source.contains("var \(bridge)"), "PermissionsService still declares \(bridge)")
+    }
   }
 
   @Test("AST guard flags direct, qualified, backticked, parenthesized, and un-invoked permission refs while accepting cached reads")
@@ -246,7 +341,28 @@ struct PermissionOffMainCallSiteTests {
           _ = p.cachedMicrophonePermissionIsDenied
           _ = p.liveMicrophonePermissionIsDenied
           _ = p.liveAccessibilityGranted
+          _ = p.cachedMicrophoneNeedsAsking
+          _ = p.cachedMicrophoneAuthorized
         }
+      }
+      @MainActor final class MeetingCoordinator {
+        struct Dependencies {
+          var isAccessibilityTrusted: @Sendable () -> Bool = {
+            _ = AVCaptureDevice.authorizationStatus(for: .audio)
+            return AXIsProcessTrusted()
+          }
+        }
+      }
+      @MainActor final class Flow {
+        struct Dependencies {
+          var microphoneNeedsAsking: @MainActor () -> Bool
+          var isAccessibilityTrusted: @Sendable () -> Bool = { AXIsProcessTrusted() }
+          var otherTrust: @Sendable () -> Bool = { AXIsProcessTrusted() }
+        }
+        let deps: Dependencies
+        init(deps: Dependencies) { self.deps = deps }
+        func allowed() -> Bool { deps.microphoneNeedsAsking() || self.deps.microphoneNeedsAsking() }
+        func rejected(_ permissions: PermissionsService) -> Bool { permissions.microphoneNeedsAsking }
       }
       @MainActor final class KernelCheck {
         let checkMicrophonePermissionDenied:
@@ -262,7 +378,7 @@ struct PermissionOffMainCallSiteTests {
         }
       }
       """
-    let visitor = Visitor(checkBridges: true)
+    let visitor = Visitor(checkBridges: true, filePath: Self.meetingCoordinatorFile)
     visitor.walk(CachedSwiftParser.parse(source: fixture))
     #expect(
       visitor.forbiddenSites
@@ -277,6 +393,46 @@ struct PermissionOffMainCallSiteTests {
           "microphoneNeedsAsking",
           "accessibilityGrantedLive",
           "microphonePermissionIsDenied",
+          "AVCaptureDevice.authorizationStatus",
+          "AXIsProcessTrusted",
+          "AXIsProcessTrusted",
+          "microphoneNeedsAsking",
+          "microphoneNeedsAsking",
+          "microphoneNeedsAsking",
         ])
+
+    let flowVisitor = Visitor(checkBridges: true, filePath: Self.meetingStartFlowFile)
+    flowVisitor.walk(
+      CachedSwiftParser.parse(
+        source: """
+          @MainActor final class MeetingStartFlow {
+            struct Dependencies {
+              var microphoneNeedsAsking: @MainActor () -> Bool
+              var isAccessibilityTrusted: @Sendable () -> Bool = { AXIsProcessTrusted() }
+            }
+            let deps: Dependencies
+            init(deps: Dependencies) { self.deps = deps }
+            func allowed() -> Bool { deps.microphoneNeedsAsking() || self.deps.microphoneNeedsAsking() }
+            func rejected(_ permissions: PermissionsService) -> Bool { permissions.microphoneNeedsAsking }
+          }
+          """))
+    #expect(flowVisitor.forbiddenSites == ["AXIsProcessTrusted", "microphoneNeedsAsking"])
+
+    let otherOwnerVisitor = Visitor(
+      checkBridges: true, filePath: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift")
+    otherOwnerVisitor.walk(
+      CachedSwiftParser.parse(
+        source: """
+          @MainActor final class Other {
+            struct Dependencies {
+              var microphoneNeedsAsking: @MainActor () -> Bool
+              var isAccessibilityTrusted: @Sendable () -> Bool = { AXIsProcessTrusted() }
+            }
+            let deps: Dependencies
+            init(deps: Dependencies) { self.deps = deps }
+            func read() -> Bool { deps.microphoneNeedsAsking() }
+          }
+          """))
+    #expect(otherOwnerVisitor.forbiddenSites == ["AXIsProcessTrusted", "microphoneNeedsAsking"])
   }
 }

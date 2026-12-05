@@ -270,10 +270,8 @@ enum MeetingWiring {
           return (chosen.isEmpty ? nil : chosen, settings.inputChannelByDeviceUID)
         },
         captureCallSound: { [settings = inputs.settings] in settings.meetingCaptureCallSound },
-        // Live, like EnviousMeet's setup (#4017): the polled copy can still say refused just
-        // after a grant in System Settings.
         microphoneAuthorized: { [permissions = inputs.permissions] in
-          permissions.microphoneStatusLive == .authorized
+          permissions.cachedMicrophoneAuthorized
         },
         settleDictationHold: { [otherAudioHold = inputs.otherAudioHold] in
           await otherAudioHold.meetingRecordingWillStart()
@@ -360,7 +358,11 @@ enum MeetingWiring {
         zoomLabels: { await ZoomLabelsStore.shared.current() },
         // #4248: "Leave my voice out when I'm muted"; changes reach `muteFollowingChanged()`.
         muteFollowingEnabled: { [settings = inputs.settings] in settings.meetingFollowsCallMute },
-        onPhaseChange: inputs.onPhaseChange))
+        onPhaseChange: inputs.onPhaseChange,
+        checkMicrophone: { [permissions = inputs.permissions] in
+          await permissions.refreshMicrophoneStatusAsync(deadline: .now + .seconds(2))
+        },
+        isSetUp: { [settings = inputs.settings] in settings.meetingOnboardingComplete }))
     // #4079 / #3147 PR2: the owner's real outcome; History's caller reports a failure.
     inputs.transcriptCoordinator.deleteMeeting = { [weak coordinator] meetingID in
       await coordinator?.delete(meetingID: meetingID) ?? false

@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprServices
@@ -66,6 +67,14 @@ final class CallDetectionCoordinator {
     var wallNow: @MainActor () -> Date = { Date() }
     /// #4249: `MeetingCoordinator.noteCallFacts`, for `meeting.ended`.
     var noteCallFacts: @MainActor (UUID, CallDetectionPolicy.CallFacts) -> Void = { _, _ in }
+    /// Bounded off-main microphone check run for a switch Yes press.
+    var checkSwitchMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? = nil
+    /// Non-microphone switch blocker check (setup, explainer, disk); mic authority comes from the press.
+    var switchStartIsBlockedIgnoringMicrophone: (@MainActor () -> Bool)? = nil
+    /// Starts a detected call carrying the confirmed switch microphone grant without a second read.
+    var requestConfirmedStart:
+      (@MainActor (CallAppFamily?, PermissionQueryOutcome<AVAuthorizationStatus>) async ->
+        MeetingStartFlow.Outcome)? = nil
   }
 
   /// #4232 card lifetimes: the writing card's cap, the ready card, the menu-bar start card.
@@ -117,6 +126,8 @@ final class CallDetectionCoordinator {
   private var pressRefreshTask: Task<Void, Never>?
   private var activePress: PendingPress?
   private var queuedPress: PendingPress?
+  private var pressMicOutcome: (token: Int, outcome: PermissionQueryOutcome<AVAuthorizationStatus>)?
+  private var confirmedSwitchGrants: [Int: PermissionQueryOutcome<AVAuthorizationStatus>] = [:]
   /// What the panel was last drawn with: the policy token for a policy card, a presentation
   /// generation for the coordinator's own cards.
   private var drawnKey: DrawKey?
@@ -486,6 +497,19 @@ final class CallDetectionCoordinator {
     let settings = deps.settings
     var switchAnswered = false
     if forPress, case .switchCall = policy.interaction { switchAnswered = true }
+    let startBlocked: Bool
+    if switchAnswered {
+      if let active = activePress, let mic = pressMicOutcome, mic.token == active.token {
+        let nonMicBlocked = deps.switchStartIsBlockedIgnoringMicrophone?() ?? false
+        startBlocked = nonMicBlocked || mic.outcome != .value(.authorized)
+      } else if deps.checkSwitchMicrophone != nil {
+        startBlocked = true
+      } else {
+        startBlocked = deps.detectedStartIsBlocked()
+      }
+    } else {
+      startBlocked = false
+    }
     var recordingSince: Date?
     if case .recording(_, let startedAt) = rawPhase {
       // Wall-clock age, placed on `now`'s (uptime) clock.
@@ -496,7 +520,7 @@ final class CallDetectionCoordinator {
       now: now, meeting: meeting, dictationActive: deps.dictationActive(), mode: mode,
       appsOff: currentAppsOff(from: settings.meetingCallAppsOff),
       setUp: settings.meetingOnboardingComplete,
-      startBlocked: switchAnswered && deps.detectedStartIsBlocked(),
+      startBlocked: startBlocked,
       firstTipShown: settings.meetingCallFirstTipShown,
       noCounts: currentNoCounts(from: settings.meetingCallNoCounts),
       callWordsAt: projectCallWords(meeting, now, transcript: transcript),
@@ -706,8 +730,14 @@ final class CallDetectionCoordinator {
     for command in commands {
       switch command {
       case .start(let operation, let family):
+        let grant = confirmedSwitchGrants.removeValue(forKey: operation)
         Task {
-          let outcome = await self.deps.requestStart(family)
+          let outcome: MeetingStartFlow.Outcome
+          if let grant, let requestConfirmedStart = self.deps.requestConfirmedStart {
+            outcome = await requestConfirmedStart(family, grant)
+          } else {
+            outcome = await self.deps.requestStart(family)
+          }
           self.deliver(.startFinished(operation: operation, Self.result(outcome)))
         }
       case .startByUser(let operation, let family):
@@ -718,18 +748,36 @@ final class CallDetectionCoordinator {
         }
       case .stop(let operation, let meetingID, let reason):
         let target = refreshRequest(policy.refreshTarget(operation: operation))
+        let expectedTarget = reason == .callSwitch ? policy.refreshTarget(operation: operation) : nil
+        if reason == .callSwitch, let active = activePress, let mic = pressMicOutcome,
+          mic.token == active.token, case .value(.authorized) = mic.outcome
+        {
+          confirmedSwitchGrants[operation] = mic.outcome
+        }
         // #4232: frozen before the stop can suspend, so the notes card follows this recording's
         // attempt and never one that replaced it meanwhile.
         if let attempt = deps.pendingAttemptID(meetingID) { frozenAttempts[meetingID] = attempt }
         Task {
           let shouldStop = self.runDecision {
             let current = self.preflightDrainAndContext(refreshLifetime: true)
-            if case .recording(meetingID, _) = self.deps.meetingPhase() {
+            let switchValid: Bool
+            if reason == .callSwitch {
+              let targetCurrent =
+                expectedTarget != nil
+                && self.policy.refreshTarget(operation: operation) == expectedTarget
+              switchValid = targetCurrent && self.deps.settings.meetingOnboardingComplete
+            } else {
+              switchValid = true
+            }
+            if switchValid, case .recording(meetingID, _) = self.deps.meetingPhase() {
               // The facts first: a Keep in the same step must reach the row this stop freezes.
               self.reportCallFacts(current)
               return (true, current.meeting)
             }
             return (false, current.meeting)
+          }
+          if !shouldStop {
+            self.confirmedSwitchGrants.removeValue(forKey: operation)
           }
           // Only the recording the policy meant: one started since (from the menu) is never
           // stopped by a late command.
@@ -739,6 +787,7 @@ final class CallDetectionCoordinator {
           // Fresh readings first: a switch checks the new call against them.
           await self.refreshNow(target)
           self.deliver(.stopFinished(operation: operation))
+          self.confirmedSwitchGrants.removeValue(forKey: operation)
           self.frozenAttempts[meetingID] = nil
         }
       case .emit(let family, let answer):
@@ -989,15 +1038,57 @@ final class CallDetectionCoordinator {
     beginPress(request)
   }
 
+  private func abandonPressIfCurrent(token: Int) {
+    guard policy.refreshTarget(token: token) != nil else { return }
+    step()
+    if policy.refreshTarget(token: token) != nil {
+      deliver(.pressed(token: token, .close))
+    }
+  }
+
   private func beginPress(_ press: PendingPress) {
     activePress = press
+    if pressMicOutcome?.token == press.token { pressMicOutcome = nil }
     pressRefreshTask = Task {
-      defer { self.finishPress(press.token) }
+      defer {
+        if self.pressMicOutcome?.token == press.token { self.pressMicOutcome = nil }
+        self.finishPress(press.token)
+      }
       // Fresh readings for a Yes: the call may have ended or moved since the last read (r4 F3).
       // A question replaced meanwhile has a new token, so this press then answers nothing.
       // #4893: disk space first, so the call readings are not aged by a slow disk read.
-      if press.readsCapacity { await self.deps.refreshStartCapacity() }
+      if press.readsCapacity {
+        if let checkSwitchMicrophone = self.deps.checkSwitchMicrophone {
+          async let capacityRefresh: Void = self.deps.refreshStartCapacity()
+          async let micCheck = checkSwitchMicrophone()
+          let (_, micOutcome) = await (capacityRefresh, micCheck)
+          guard !Task.isCancelled, micOutcome != .cancelled, self.activePress?.token == press.token
+          else {
+            if self.activePress?.token == press.token,
+              Task.isCancelled || micOutcome == .cancelled
+            {
+              self.abandonPressIfCurrent(token: press.token)
+            }
+            return
+          }
+          self.pressMicOutcome = (press.token, micOutcome)
+        } else {
+          await self.deps.refreshStartCapacity()
+          guard !Task.isCancelled, self.activePress?.token == press.token else {
+            if self.activePress?.token == press.token, Task.isCancelled {
+              self.abandonPressIfCurrent(token: press.token)
+            }
+            return
+          }
+        }
+      }
       await self.refreshNow(press.request)
+      guard !Task.isCancelled, self.activePress?.token == press.token else {
+        if self.activePress?.token == press.token, Task.isCancelled {
+          self.abandonPressIfCurrent(token: press.token)
+        }
+        return
+      }
       // The rules see this moment's settings first: a question whose app was switched off
       // since it showed is withdrawn.
       self.step()
