@@ -2542,9 +2542,9 @@ struct MeetingCoordinatorTests {
       #expect(gate.timedOut.withLock { $0 } == false)
       if busy { await Self.eventually("other pass held") { hold.parked } }
       hold.open()
-      await Self.eventually("transcribed after the failed removal") {
-        coordinator.record(id: id)?.state == .ready
-      }
+      // Transcribed after the failed removal, and its transcript reached History.
+      await Self.livePassFinished(coordinator, id)
+      #expect(harness.saved.contains { $0.meetingID == id })
     }
 
     @Test(
