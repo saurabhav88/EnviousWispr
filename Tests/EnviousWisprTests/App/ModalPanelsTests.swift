@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 @testable import EnviousWisprPostProcessing
 import Foundation
@@ -59,7 +60,7 @@ struct ModalPanelsTests {
 
   @Test("stageAndPublishSubtitle refuses replace when destination changes after stamp capture")
   func stageAndPublishSubtitleRefusesChangedStamp() async throws {
-    let dir = FileManager.default.temporaryDirectory
+    let dir = TestTemporaryDirectory.url
       .appendingPathComponent("ew-subtitle-stamp-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }

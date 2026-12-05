@@ -341,6 +341,102 @@ struct MainRunLoopModalRealBoundaryTests {
     #expect(MainRunLoopModal.isActive == false)
   }
 
+  @Test(
+    "overlapping approved audio saves wait for active modal reservation and never both replace the same file version",
+    .enabled(if: appKitAvailable))
+  func overlappingApprovedAudioSavesSerializeAcrossLiveModalBarrier() async throws {
+    let dir = TestTemporaryDirectory.url
+      .appendingPathComponent("ew-audio-barrier-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let source1 = dir.appendingPathComponent("src1.m4a")
+    let source2 = dir.appendingPathComponent("src2.m4a")
+    try Data("recording-one".utf8).write(to: source1)
+    try Data("recording-two".utf8).write(to: source2)
+
+    let destination = dir.appendingPathComponent("Shared.m4a")
+    try Data("original-version".utf8).write(to: destination)
+    let sharedStamp = DictationRecordings.FileStamp.read(destination)
+
+    var notices1: [HistoryAudioExport.Notice] = []
+    var notices2: [HistoryAudioExport.Notice] = []
+    var export1Admitted = false
+
+    let export1 = HistoryAudioExport(
+      effects: HistoryAudioExport.Effects(
+        chooseURL: { _ in (url: destination, approved: sharedStamp) },
+        reveal: { _ in },
+        notify: { notice, _ in notices1.append(notice) }
+      )
+    )
+    let export2 = HistoryAudioExport(
+      effects: HistoryAudioExport.Effects(
+        chooseURL: { _ in (url: destination, approved: sharedStamp) },
+        reveal: { _ in },
+        notify: { notice, _ in notices2.append(notice) }
+      )
+    )
+
+    // Hold a live modal reservation representing Save 2's open picker while Save 1 finishes
+    // staging off-main, then verify Save 1 stays parked until the modal reservation closes.
+    // deadline-fallback: stop modal if test stalls
+    let fallbackTimer = Timer(timeInterval: 3.0, repeats: false) { _ in
+      MainActor.assumeIsolated { NSApp.stopModal() }
+    }
+    RunLoop.main.add(fallbackTimer, forMode: .modalPanel)
+    RunLoop.main.add(fallbackTimer, forMode: .default)
+    defer { fallbackTimer.invalidate() }
+
+    var save1Task: Task<HistoryAudioExport.Outcome, Never>?
+    var destinationWhileModalOpen: Data?
+    var save1ParkedOnBarrier = false
+
+    let modalResult: Int? = await MainRunLoopModal.runWindowModal {
+      let panel = ModalTestPanel(
+        contentRect: NSRect(x: 0, y: 0, width: 40, height: 40),
+        styleMask: [.borderless], backing: .buffered, defer: true)
+      Task { @MainActor in
+        save1Task = export1.save(
+          HistoryAudioExport.Request(
+            key: .dictation(UUID()), defaultName: "Shared",
+            admit: {
+              export1Admitted = true
+              return .file(source1)
+            },
+            check: { .deliverable }
+          )
+        )
+        // Give Save 1 time to stage off-main and park on MainRunLoopModal.waitUntilClosed.
+        await Self.waitUntil { export1Admitted && MainRunLoopModal.hasWaiter }
+        save1ParkedOnBarrier = MainRunLoopModal.hasWaiter
+        destinationWhileModalOpen = try? Data(contentsOf: destination)
+        NSApp.stopModal()
+      }
+      return (panel, { _ in 11 })
+    }
+
+    #expect(modalResult == 11)
+    #expect(save1ParkedOnBarrier == true)
+    #expect(destinationWhileModalOpen == Data("original-version".utf8))
+
+    let outcome1 = await save1Task?.value
+    let outcome2 = await export2.save(
+      HistoryAudioExport.Request(
+        key: .dictation(UUID()), defaultName: "Shared",
+        admit: { .file(source2) },
+        check: { .deliverable }
+      )
+    )?.value
+
+    #expect(outcome1 == .saved(destination))
+    #expect(outcome2 == .notSaved(.targetChanged))
+    #expect(try Data(contentsOf: destination) == Data("recording-one".utf8))
+    #expect(notices1.isEmpty)
+    #expect(notices2 == [.targetChanged])
+    #expect(MainRunLoopModal.isActive == false)
+  }
+
   private func assertHeartbeatsDuringModal(
     _ runModal: @escaping @MainActor (CenteredRelocationPresenter) async -> Void
   ) async throws {

@@ -388,15 +388,28 @@ enum HistoryDelivery {
     case exact(UUID?)
   }
 
+  private static func presentSubtitleError(
+    _ message: String,
+    isPresentationCurrent: @MainActor () -> Bool,
+    onError: @MainActor (String) -> Void
+  ) async {
+    await MainRunLoopModal.waitUntilClosed(reason: "subtitleFeedback")
+    guard !Task.isCancelled, isPresentationCurrent() else { return }
+    onError(message)
+  }
+
   private static func surfaceSubtitlePrepareFailure(
     reason: SubtitleUnavailableReason, precheck: PublishPrecheck,
-    onError: @escaping @MainActor (String) -> Void
-  ) {
+    isPresentationCurrent: @MainActor () -> Bool,
+    onError: @MainActor (String) -> Void
+  ) async {
     switch precheck {
     case .allow:
-      onError(reason.userFacingMessage)
+      await presentSubtitleError(
+        reason.userFacingMessage, isPresentationCurrent: isPresentationCurrent, onError: onError)
     case .retryMessage(let message):
-      onError(message)
+      await presentSubtitleError(
+        message, isPresentationCurrent: isPresentationCurrent, onError: onError)
     case .silentCancel:
       break
     }
@@ -434,13 +447,17 @@ enum HistoryDelivery {
       case .missing:
         return
       case .changedOrUnreadable:
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       if case .exact(let expectedAttempt) = expectedAttemptID,
         verified.row.importAttemptID != expectedAttempt
       {
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       guard isPresentationCurrent(),
@@ -472,11 +489,12 @@ enum HistoryDelivery {
           resolvedCapabilities = prepared.capabilities
           preparedExport = prepared
         case .failure(let reason):
-          surfaceSubtitlePrepareFailure(
+          await surfaceSubtitlePrepareFailure(
             reason: reason,
             precheck: historySubtitlePublishPrecheck(
               rowID: rowID, versions: verified.versions, timingProof: verified.timingProof,
               transcripts: transcripts, isPresentationCurrent: isPresentationCurrent),
+            isPresentationCurrent: isPresentationCurrent,
             onError: onError)
           return
         }
@@ -488,7 +506,8 @@ enum HistoryDelivery {
       case .allow:
         break
       case .retryMessage(let message):
-        onError(message)
+        await presentSubtitleError(
+          message, isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       case .silentCancel:
         return
@@ -549,13 +568,17 @@ enum HistoryDelivery {
     return Task { @MainActor in
       guard isPresentationCurrent() else { return }
       guard isCommandAllowed() else {
-        onError(transcriptChangedWhilePreparingMessage)
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       await meetings.retryPendingTimingSettlements(only: meetingID)
       guard isPresentationCurrent() else { return }
       guard isCommandAllowed() else {
-        onError(transcriptChangedWhilePreparingMessage)
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       let verified: HistoryTransactionExecutor.VerifiedHistoryRowWithTiming
@@ -565,17 +588,23 @@ enum HistoryDelivery {
       case .missing:
         return
       case .changedOrUnreadable:
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       if case .exact(let expectedAttempt) = expectedAttemptID,
         verified.row.meetingTranscriptGeneration != expectedAttempt
       {
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       guard let meetingDiskSnapshot = meetings.verifiedOnDiskMeetingRecord(for: meetingID) else {
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       let meetingRecordProof = meetingDiskSnapshot.proof
@@ -586,7 +615,9 @@ enum HistoryDelivery {
       if let memoryRecord = meetings.record(id: meetingID),
         diskRecord.committedTranscriptGeneration != memoryRecord.committedTranscriptGeneration
       {
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       guard isPresentationCurrent(),
@@ -618,7 +649,7 @@ enum HistoryDelivery {
           resolvedCapabilities = prepared.capabilities
           preparedExport = prepared
         case .failure(let reason):
-          surfaceSubtitlePrepareFailure(
+          await surfaceSubtitlePrepareFailure(
             reason: reason,
             precheck: meetingSubtitlePublishPrecheck(
               meetingID: meetingID, row: row, visibleTurnIDs: visibleTurnIDs,
@@ -626,6 +657,7 @@ enum HistoryDelivery {
               meetingRecordProof: meetingRecordProof,
               meetings: meetings, transcripts: transcripts,
               isPresentationCurrent: isPresentationCurrent, isCommandAllowed: isCommandAllowed),
+            isPresentationCurrent: isPresentationCurrent,
             onError: onError)
           return
         }
@@ -640,7 +672,8 @@ enum HistoryDelivery {
       case .allow:
         break
       case .retryMessage(let message):
-        onError(message)
+        await presentSubtitleError(
+          message, isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       case .silentCancel:
         return
