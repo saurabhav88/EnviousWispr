@@ -1362,14 +1362,22 @@ struct OtherAudioHoldTests {
     #expect(storeUnconfirmed.hasSpeakerLease, "unresolved live apply keeps cross-process speaker lease")
   }
 
-  @Test("R1-2: earlier failed restore never cancels a later healthy take's stop cue")
+  @Test("R1-2/R2-1: unconfirmed restore cancels its own stop cue without cancelling a later healthy take's cue")
   func failedRestoreDoesNotCancelNextTakeStopCue() async throws {
     let rig = Rig()
     rig.volume.offMain = true
     await rig.start(.turnDown)
     rig.volume.present = false
+    let failedStopSubmitted = OSAllocatedUnfairLock(initialState: false)
+    let failedStopCancelled = OSAllocatedUnfairLock(initialState: false)
     rig.stop()
+    let failedGate = try #require(rig.hold.outputRestoreGate)
+    failedGate.onRestore(
+      submit: { failedStopSubmitted.withLock { $0 = true } },
+      cancel: { failedStopCancelled.withLock { $0 = true } })
     await rig.waitUntilGateIdle()
+    #expect(!failedStopSubmitted.withLock { $0 })
+    #expect(failedStopCancelled.withLock { $0 }, "unconfirmed take 1 must cancel its own gated cue")
 
     // Reconnect speaker for take 2: its stop cue gated on outputRestoreGate must still submit.
     rig.volume.present = true
@@ -1419,15 +1427,34 @@ struct OtherAudioHoldTests {
     await Rig.waitUntilGateIdle(holdB)
     #expect(volB.volume == 0.25)
 
-    // Process A exits, releasing .speaker.lock.
+    // Next dictation on B while A STILL holds lock: retried adopt sees contention and MUST NOT
+    // queue deferredBegin even if A releases right before MainActor processes callback (R2-2).
+    #expect(storeHolder.tryAcquireSpeakerLease() == .acquired)
+    let sinkB = FakeSink()
+    let volB2 = FakeOutputVolume()
+    volB2.volume = 0.25
+    let holdB2 = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volB2, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: OtherAudioHoldStore(directory: dir), telemetry: sinkB, log: { _ in },
+        nowMicros: { 0 }, sleep: { _ in }, pid: 304, isProcessAlive: { _ in false }))
+    holdB2.adoptOrphans()
+    await Rig.waitUntilGateIdle(holdB2)
+    holdB2.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "r2-2a")
+    // Contended retry must skip speaker edit cleanly when deferred without ducking 0.25 again.
+    await Rig.waitUntilGateIdle(holdB2)
+    await awaitApplyCompletion(holdB2.pendingApplyForTesting)
+    #expect(volB2.writes.isEmpty)
+    #expect(sinkB.summaries.last?.failure == "cross_process_owned")
     storeHolder.releaseSpeakerLeaseIfHeld()
 
-    // Next dictation on B must first complete orphan adoption (restoring 0.5) before ducking cleanly.
-    holdB.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "r1-3")
-    await Rig.waitUntilGateIdle(holdB)
-    await awaitApplyCompletion(holdB.pendingApplyForTesting)
-    #expect(volB.writes.first == "volume=0.5", "retried orphan restore runs before new dictation hold")
-    #expect(volB.volume == 0.25)
+    // Once contending owner has released, the next dictation runs adoptOrphans FIRST and restores 0.5 before ducking.
+    holdB2.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "r2-2b")
+    await Rig.waitUntilGateIdle(holdB2)
+    await awaitApplyCompletion(holdB2.pendingApplyForTesting)
+    #expect(volB2.writes.first == "volume=0.5")
+    #expect(volB2.volume == 0.25)
 
     // R1-5: directory squatting .speaker.lock blocks speaker edits even when JSON store is writable.
     let dirBlocked = TestTemporaryDirectory.url.appendingPathComponent(

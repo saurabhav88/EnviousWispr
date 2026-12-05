@@ -834,6 +834,7 @@ final class OtherAudioHold {
     let restoreMicros = max(0, deps.nowMicros() - entry.startedAtMicros)
     if !result.confirmedRestored {
       unconfirmedSpeakerChangeHeld = true
+      currentGateCancelled = true
     }
 
     mutateRecord(holdID) {
@@ -955,6 +956,18 @@ final class OtherAudioHold {
       claimed = records
     case .deferredForLeaseContention:
       needsOrphanRetry = true
+      if let skipped = deferredBegin, skipped.mode != .pauseMusic {
+        deferredBegin = nil
+        deps.log("hold skipped mode=\(skipped.mode.rawValue) reason=cross_process_owned")
+        deps.telemetry.breadcrumb(
+          "other_audio skipped",
+          data: ["mode": skipped.mode.rawValue, "reason": "cross_process_owned"])
+        deps.telemetry.recordTakeSummary(
+          OtherAudioTakeSummary(
+            mode: skipped.mode.rawValue, volume: .notApplied, mute: .notApplied,
+            media: .nothingPaused, outputTransport: nil, failure: "cross_process_owned",
+            takeID: skipped.takeID))
+      }
       finishGateCycleIfIdle()
       return
     }
@@ -1043,12 +1056,14 @@ final class OtherAudioHold {
 
     if result.wasAbandoned || entry.phase.wasAbandoned {
       unconfirmedSpeakerChangeHeld = true
+      currentGateCancelled = true
       ownedOrphanIDs.remove(entry.id)
       return
     }
 
     if !result.confirmedRestored {
       unconfirmedSpeakerChangeHeld = true
+      currentGateCancelled = true
     }
 
     mutateRecord(record.id) {
