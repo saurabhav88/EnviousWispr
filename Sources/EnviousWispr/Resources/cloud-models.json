@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-20",
+  "updated": "2026-11-30",
   "models": [
     {
       "provider": "openAI",
@@ -902,6 +902,62 @@
       "supportsChatCompletions": false,
       "allowsFileBatch": true,
       "medianPolishMs": 6242
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.2-sol-healthcare",
+      "released": "2026-11-02",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1730
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.2-astra-healthcare",
+      "released": "2026-10-31",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 2295
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.1-sol-healthcare",
+      "released": "2026-10-26",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1575
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6-astra-healthcare",
+      "released": "2026-10-16",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1457
     }
   ]
 }
