@@ -132,8 +132,10 @@ package struct HistoryCatalogSources: Sendable {
   }
 
   func paths(requireMeetings: Bool) throws -> [URL] {
-    try scanTranscriptFiles(in: transcriptDirectory, allowMissing: false)
-      + scanTranscriptFiles(in: pendingDirectory, allowMissing: true).map {
+    // #4689: one spelling per file. Enumeration returns the resolved path under a symlinked
+    // parent, while scoped refreshes name it from the configured directory.
+    try (scanTranscriptFiles(in: transcriptDirectory, allowMissing: false)
+      + scanTranscriptFiles(in: pendingDirectory, allowMissing: true)).map {
         transcriptDirectory.appendingPathComponent($0.lastPathComponent)
       }
       + files(in: meetings.root, allowMissing: !requireMeetings).compactMap { folder in
