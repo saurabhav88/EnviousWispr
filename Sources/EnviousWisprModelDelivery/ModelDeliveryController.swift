@@ -479,13 +479,19 @@ public actor ModelDeliveryController {
     guard var entry = entries[identity], let task = entry.activeTask else {
       return .nothingToCancel
     }
-    // Snapshot what THIS press cancelled: a newer attempt can take the entry
-    // during the drain below, and its phase and staging are not this press's (#4911).
+    // Snapshot the phase THIS press cancelled: a newer attempt can take the entry
+    // during the drain below, and its phase is not this press's (#4911).
     let cancelledPhase = phaseAtCancel(identity: identity)
-    let hadStagedPartials = hasStagedPartials(identity: identity)
+    // #4911: the drain reads what the cancelled attempt left in staging before any
+    // retry queued behind it can touch staging (contract §3 point 2).
+    let drain = Task { () -> DeliveryOutcome in
+      let outcome = await task.value
+      guard case .cancelled = outcome else { return outcome }
+      return .cancelled(resumable: self.hasStagedPartials(identity: identity))
+    }
     entry.generation += 1
     entry.cancelLatched = true
-    entry.drainingTask = task
+    entry.drainingTask = drain
     entry.activeTask = nil
     entries[identity] = entry
     // The move to draining has LANDED here, so this is the only honest place to
@@ -497,7 +503,7 @@ public actor ModelDeliveryController {
     // Drain barrier: the attempt task finishes only after its URLSession
     // delegate delivered terminal completion and file handles closed —
     // signal-based, no timer (EG-1 #1287).
-    let outcome = await task.value
+    let outcome = await drain.value
     // The generation bump above orphaned the attempt's own clearTask, so
     // release the ledger here — a cancelled download must not keep blocking
     // other identities' disk preflight (code-diff r5 P2).
@@ -510,7 +516,7 @@ public actor ModelDeliveryController {
     // abandoned downloads it exists to reclaim — a no-op for the feature's
     // primary population.
     //
-    // Safe here and not earlier: the `await task.value` above IS the drain
+    // Safe here and not earlier: the `await drain.value` above IS the drain
     // barrier, so by this line there is nothing left for a later
     // `startAttempt` to wait on. Generation-guarded so a NEW attempt that
     // started during the await keeps its own draining task.
@@ -530,8 +536,13 @@ public actor ModelDeliveryController {
       }
       return .nothingToCancel
     }
-    // A superseded Cancel reports the old press, not the replacement's staging.
-    let resumable = ownsEntry ? hasStagedPartials(identity: identity) : hadStagedPartials
+    // The drain read staging when the cancelled attempt ended, before any newer attempt ran.
+    let resumable: Bool
+    if case .cancelled(let drained) = outcome {
+      resumable = drained
+    } else {
+      resumable = hasStagedPartials(identity: identity)
+    }
     if ownsEntry { setState(identity, .cancelled(resumable: resumable)) }
     emit(identity, .cancel(phaseAtCancel: cancelledPhase, resumable: resumable))
     return .cancelled(resumable: resumable)

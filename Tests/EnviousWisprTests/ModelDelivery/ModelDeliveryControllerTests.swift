@@ -569,7 +569,6 @@ import EnviousWisprAppKitTestSupport
     let staging = ModelDeliveryController.stagingDirectoryURL(for: registration)
     try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
     let partial = staging.appendingPathComponent("partial.bin")
-    try Data([0x01]).write(to: partial)
     let controller = ModelDeliveryController(
       defaults: testDefaults(), availableDiskBytes: { _ in .max })
     let log = EventLog()
@@ -606,7 +605,7 @@ import EnviousWisprAppKitTestSupport
       "the newer request never started")
     do {
       defer { release.continuation.finish() }
-      try FileManager.default.removeItem(at: partial)  // gone before the drain ends
+      try Data([0x01]).write(to: partial)  // bytes that land while the old transfer stops
     }
     _ = await first
     let cancelOutcome = await cancelled
@@ -618,7 +617,7 @@ import EnviousWisprAppKitTestSupport
       return false
     }
     #expect(sawCancelled == false, "the old Cancel published .cancelled over the newer attempt")
-    #expect(cancelOutcome == .cancelled(resumable: true), "report staging at the Cancel press")
+    #expect(cancelOutcome == .cancelled(resumable: true), "report what the old attempt left when it drained")
     #expect(log.names.filter { $0 == "cancel" }.count == 1, "one cancel event for the old attempt")
     #expect(log.names.filter { $0 == "admitted_no_fetch:adopted_in_place" }.count == 1)
   }
