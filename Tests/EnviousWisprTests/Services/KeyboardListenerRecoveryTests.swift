@@ -905,6 +905,23 @@ struct KeyboardListenerRecoveryTests {
     #expect(rig.effects.keyboardListenerToken == nil)
   }
 
+  /// #4532: when this fails, a denial the listener saw never reaches the permission cache while
+  /// polling is off, and a later manual re-grant is credited to a repair restart.
+  @Test("a failed install that reads Accessibility off tells the permission side, once per read")
+  func untrustedFailureIsForwarded() async {
+    let rig = Rig()
+    var denials = 0
+    rig.service.onListenerSawAccessibilityDenied = { denials += 1 }
+    rig.effects.failKeyboardListenerInstall = true
+    rig.service.start()  // trusted failure: nothing forwarded
+    #expect(denials == 0)
+    await rig.failedRetry(1, trusted: false)
+    #expect(denials == 1)
+    await rig.failedRetry(2)  // trusted again
+    #expect(denials == 1)
+    rig.service.stop()
+  }
+
   @Test("stuck needs two trusted tap failures in a row, across retries; anything else ends it")
   func stuckStreakBoundaries() async {
     let rig = Rig()

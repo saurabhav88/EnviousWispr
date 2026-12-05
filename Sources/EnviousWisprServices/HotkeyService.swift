@@ -460,6 +460,9 @@ public final class HotkeyService {
   public var onAccessibilityStuckChanged: ((Bool) -> Void)?
   /// #4532 W3'': told on each real listener install (a failure is confirmed by `accessibilityStuck`).
   public var onListenerInstalled: (() -> Void)?
+  /// #4532: told on main when a failed install read Accessibility as not allowed, so the
+  /// permission cache (which may not be polling) learns the denial the listener already saw.
+  public var onListenerSawAccessibilityDenied: (() -> Void)?
   private var listenerRetry: RecordGestureEngine.TimerHandle?
   /// While no listener is installed (storm cooldown, failed installs), the check that ends a
   /// listener-owned record hold whose key came up unseen. Nil when none is pending. Install
@@ -1531,6 +1534,7 @@ public final class HotkeyService {
       // #4532: last, because the stuck flip can synchronously refresh permissions and, through the
       // grant edge, start a newer install; this attempt's retry is already scheduled by then.
       noteTapResult(trustedTapFailure: trustedTapFailure)
+      if !effects.isAccessibilityTrusted { onListenerSawAccessibilityDenied?() }
     }
   }
 

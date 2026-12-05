@@ -1075,6 +1075,10 @@ package final class WisprBootstrapper {
     hotkeyService.onAccessibilityStuckChanged = { [weak permissions] stuck in
       permissions?.setAccessibilityStuck(stuck)
     }
+    // A listener retry that read Accessibility off refreshes the cached read (polling may be off).
+    hotkeyService.onListenerSawAccessibilityDenied = { [weak permissions] in
+      permissions?.refreshAccessibilityStatus()
+    }
 
     // 2c: the Remove drain's engine-unload seam — assignable only now that the
     // driver (and its adapter) exist; the wiring that built the coordinator ran
