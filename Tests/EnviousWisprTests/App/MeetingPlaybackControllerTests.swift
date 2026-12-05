@@ -559,14 +559,59 @@ struct MeetingPlaybackControllerTests {
     }
   }
 
+  nonisolated final class SignalLatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var signaled = false
+    private var continuation: CheckedContinuation<Bool, Never>?
+
+    func fire() {
+      let cont = lock.withLock { () -> CheckedContinuation<Bool, Never>? in
+        guard !signaled else { return nil }
+        signaled = true
+        defer { continuation = nil }
+        return continuation
+      }
+      cont?.resume(returning: true)
+    }
+
+    func wait(
+      _ label: String,
+      timeout: Duration = .seconds(10),
+      sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+      let arrived = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+        let alreadySignaled = lock.withLock { () -> Bool in
+          if signaled { return true }
+          continuation = cont
+          return false
+        }
+        if alreadySignaled {
+          cont.resume(returning: true)
+          return
+        }
+        Task { @MainActor in
+          // deadline-fallback: bounded hang guard only; assertions follow latch signal.
+          try? await Task.sleep(for: timeout)
+          let expired = self.lock.withLock { () -> CheckedContinuation<Bool, Never>? in
+            guard let pending = self.continuation else { return nil }
+            self.continuation = nil
+            return pending
+          }
+          expired?.resume(returning: false)
+        }
+      }
+      try #require(arrived, "signal timed out: \(label)", sourceLocation: sourceLocation)
+    }
+  }
+
   @Test("cold Play keeps main actor responsive while output open is held (#4891)")
   func playKeepsMainActorResponsiveWhileOutputOpenIsHeld() async throws {
     let device = MeetingPlaybackDevice()
-    let openEntered = AsyncStream<Void>.makeStream()
+    let openEntered = SignalLatch()
     let releaseOpen = DispatchSemaphore(value: 0)
+    defer { releaseOpen.signal() }
     let output = MeetingPlaybackEngineOutput(device: device) {
-      openEntered.continuation.yield()
-      openEntered.continuation.finish()
+      openEntered.fire()
       releaseOpen.wait()
       return TestGraph()
     }
@@ -575,8 +620,7 @@ struct MeetingPlaybackControllerTests {
 
     player.play()
     #expect(player.state == .starting)
-    var iterator = openEntered.stream.makeAsyncIterator()
-    _ = await iterator.next()
+    try await openEntered.wait("makeGraph entered")
 
     // Main actor remains responsive while makeGraph() is blocked off-main.
     var mainCallbackRan = false
@@ -621,17 +665,14 @@ struct MeetingPlaybackControllerTests {
 
     // Start B whose open blocks on a semaphore. While B is .starting, A stays paused and usable.
     let device = MeetingPlaybackDevice()
-    let bOpenEntered = AsyncStream<Void>.makeStream()
+    let bOpenEntered = SignalLatch()
     let releaseBOpen = DispatchSemaphore(value: 0)
+    defer { releaseBOpen.signal() }
     let bGraph = TestGraph()
-    let bClosed = AsyncStream<Void>.makeStream()
-    bGraph.onClose = {
-      bClosed.continuation.yield()
-      bClosed.continuation.finish()
-    }
+    let bClosed = SignalLatch()
+    bGraph.onClose = { bClosed.fire() }
     let outputB = MeetingPlaybackEngineOutput(device: device) {
-      bOpenEntered.continuation.yield()
-      bOpenEntered.continuation.finish()
+      bOpenEntered.fire()
       releaseBOpen.wait()
       return bGraph
     }
@@ -640,8 +681,7 @@ struct MeetingPlaybackControllerTests {
       sourceID: .dictation(UUID()), arbiter: arbiter)
     playerB.play()
     #expect(playerB.state == .starting)
-    var iterator = bOpenEntered.stream.makeAsyncIterator()
-    _ = await iterator.next()
+    try await bOpenEntered.wait("B makeGraph entered")
 
     // User cancels B (pause) before B's open returns; A stays usable from Pause & active Play.
     playerB.pause()
@@ -650,26 +690,17 @@ struct MeetingPlaybackControllerTests {
     #expect(playerA.state == .playing)
 
     // Start B again while A IS actively playing, then cancel B with pause(): A stays playing and responsive.
-    let outputB2 = FakeOutput()
-    let playerB2 = MeetingPlaybackController(
-      media: .transcript(DictationPlaybackTests.SilentAudio()), durationMs: 1_000, output: outputB2,
-      sourceID: .dictation(UUID()), arbiter: arbiter)
-    playerB2.pause()  // no-op before play
-    // Use another held open while A is actively playing.
-    let b2OpenEntered = AsyncStream<Void>.makeStream()
+    let b2OpenEntered = SignalLatch()
     let releaseB2Open = DispatchSemaphore(value: 0)
+    defer { releaseB2Open.signal() }
     let b2Graph = TestGraph()
-    let b2Closed = AsyncStream<Void>.makeStream()
-    b2Graph.onClose = {
-      b2Closed.continuation.yield()
-      b2Closed.continuation.finish()
-    }
+    let b2Closed = SignalLatch()
+    b2Graph.onClose = { b2Closed.fire() }
     let deviceB2 = MeetingPlaybackDevice()
     let heldPlayerB2 = MeetingPlaybackController(
       media: .transcript(DictationPlaybackTests.SilentAudio()), durationMs: 1_000,
       output: MeetingPlaybackEngineOutput(device: deviceB2) {
-        b2OpenEntered.continuation.yield()
-        b2OpenEntered.continuation.finish()
+        b2OpenEntered.fire()
         releaseB2Open.wait()
         return b2Graph
       },
@@ -677,23 +708,19 @@ struct MeetingPlaybackControllerTests {
     heldPlayerB2.play()
     #expect(heldPlayerB2.state == .starting)
     #expect(playerA.state == .playing)
-    var b2Iterator = b2OpenEntered.stream.makeAsyncIterator()
-    _ = await b2Iterator.next()
+    try await b2OpenEntered.wait("B2 makeGraph entered")
     heldPlayerB2.pause()
     #expect(heldPlayerB2.state == .paused)
     #expect(playerA.state == .playing)
 
     releaseBOpen.signal()
     releaseB2Open.signal()
-    var bClosedIter = bClosed.stream.makeAsyncIterator()
-    _ = await bClosedIter.next()
-    var b2ClosedIter = b2Closed.stream.makeAsyncIterator()
-    _ = await b2ClosedIter.next()
+    try await bClosed.wait("B closed")
+    try await b2Closed.wait("B2 closed")
     #expect(bGraph.closedCount == 1)
     #expect(b2Graph.closedCount == 1)
     #expect(playerA.state == .playing)
     #expect(playerB.state == .paused)
-    _ = playerB2
     playerA.seek(toMs: 500)
     #expect(playerA.positionMs == 500)
     playerA.stop()
@@ -704,12 +731,12 @@ struct MeetingPlaybackControllerTests {
   func controllerDeinitHandoffWaitsForImplicitSilenceBeforeReplacementStarts() async throws {
     let arbiter = PlaybackArbiter()
     let device = MeetingPlaybackDevice()
-    let silenceEntered = AsyncStream<Void>.makeStream()
+    let silenceEntered = SignalLatch()
     let releaseSilence = DispatchSemaphore(value: 0)
+    defer { releaseSilence.signal() }
     let graphA = TestGraph()
     graphA.onSilence = {
-      silenceEntered.continuation.yield()
-      silenceEntered.continuation.finish()
+      silenceEntered.fire()
       releaseSilence.wait()
     }
     let graphB = TestGraph()
@@ -730,8 +757,7 @@ struct MeetingPlaybackControllerTests {
       sourceID: .dictation(UUID()), arbiter: arbiter)
     playerB.play()
 
-    var iterator = silenceEntered.stream.makeAsyncIterator()
-    _ = await iterator.next()
+    try await silenceEntered.wait("A implicit silence entered")
     // Give main queue turns while A's implicit silence is blocked: B must stay waiting before activate.
     await withCheckedContinuation { continuation in
       DispatchQueue.main.async { continuation.resume() }
@@ -745,6 +771,41 @@ struct MeetingPlaybackControllerTests {
     }
     #expect(graphB.activateCalls == 1)
     playerB.stop()
+  }
+
+  @Test("dropping a queued output before its slot opens acknowledges silence immediately (#4891)")
+  func queuedOutputDeinitAcknowledgesImplicitSilence() async throws {
+    let arbiter = PlaybackArbiter()
+    let device = MeetingPlaybackDevice()
+    let holderEntered = SignalLatch()
+    let releaseHolder = DispatchSemaphore(value: 0)
+    defer { releaseHolder.signal() }
+
+    let holder = MeetingPlaybackController(
+      media: .transcript(DictationPlaybackTests.SilentAudio()), durationMs: 1_000,
+      output: MeetingPlaybackEngineOutput(device: device) {
+        holderEntered.fire()
+        releaseHolder.wait()
+        return TestGraph()
+      },
+      sourceID: .dictation(UUID()), arbiter: arbiter)
+    holder.play()
+    try await holderEntered.wait("holder acquired preparing slot")
+
+    let queuedID = PlaybackSourceID.dictation(UUID())
+    do {
+      let queued = MeetingPlaybackController(
+        media: .transcript(DictationPlaybackTests.SilentAudio()), durationMs: 1_000,
+        output: MeetingPlaybackEngineOutput(device: device) { TestGraph() },
+        sourceID: queuedID, arbiter: arbiter)
+      queued.play()
+      #expect(queued.state == .starting)
+      // Drop queued while waiting in MeetingPlaybackDevice with no session allocated yet.
+    }
+
+    #expect(!arbiter.isSilencing(queuedID))
+    releaseHolder.signal()
+    holder.stop()
   }
 
   @Test("replacement verifies output at activation and reports activation failure visibly (#4891)")
@@ -766,10 +827,13 @@ struct MeetingPlaybackControllerTests {
       sourceID: .dictation(UUID()), arbiter: arbiter)
     goodReplacement.play()
     await eventually("good replacement activates and plays") {
-      goodReplacement.state == .playing && goodGraph.activateCalls == 1
+      goodReplacement.state == .playing
     }
+    #expect(goodGraph.activateCalls == 1)
 
     let badGraph = TestGraph()
+    let badClosed = SignalLatch()
+    badGraph.onClose = { badClosed.fire() }
     badGraph.onActivate = { throw ActivationError() }
     let badReplacement = MeetingPlaybackController(
       media: .transcript(DictationPlaybackTests.SilentAudio()), durationMs: 2_000,
@@ -777,8 +841,10 @@ struct MeetingPlaybackControllerTests {
       sourceID: .dictation(UUID()), arbiter: arbiter)
     badReplacement.play()
     await eventually("failed activation reports unavailable cleanly") {
-      badReplacement.state == .unavailable && badGraph.closedCount == 1
+      badReplacement.state == .unavailable
     }
+    try await badClosed.wait("badGraph closed after activation failure")
+    #expect(badGraph.closedCount == 1)
     goodReplacement.stop()
   }
 
@@ -786,12 +852,12 @@ struct MeetingPlaybackControllerTests {
   func deviceCapsSessionsAndReleasesFailedOpensImmediately() async throws {
     struct OpenError: Error {}
     let device = MeetingPlaybackDevice()
-    let silenceEntered = AsyncStream<Void>.makeStream()
+    let silenceEntered = SignalLatch()
     let releaseSilence = DispatchSemaphore(value: 0)
+    defer { releaseSilence.signal() }
     let retiringGraph = TestGraph()
     retiringGraph.onSilence = {
-      silenceEntered.continuation.yield()
-      silenceEntered.continuation.finish()
+      silenceEntered.fire()
       releaseSilence.wait()
     }
 
@@ -801,8 +867,7 @@ struct MeetingPlaybackControllerTests {
     player1.play()
     await eventually("player1 playing") { player1.state == .playing }
     player1.stop()
-    var iterator = silenceEntered.stream.makeAsyncIterator()
-    _ = await iterator.next()
+    try await silenceEntered.wait("player1 retiring entered silence")
     // Slot 1 is now held while player1's graph is retiring.
 
     // Player 2 fails makeGraph(); its slot must be released immediately on failure rather than leaking.

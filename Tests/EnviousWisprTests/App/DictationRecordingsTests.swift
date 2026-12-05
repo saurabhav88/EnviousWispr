@@ -951,8 +951,9 @@ struct DictationRecordingsTests {
     let row = try savedRow(rig, "close before delete")
     try await storeRealRecording(rig, rowID: row.id)
 
-    let silenceEntered = AsyncStream<Void>.makeStream()
+    let silenceEntered = MeetingPlaybackControllerTests.SignalLatch()
     let releaseSilence = DispatchSemaphore(value: 0)
+    defer { releaseSilence.signal() }
     let device = MeetingPlaybackDevice()
     let silent: MeetingPlaybackController.Reader = { _, loaded, _, count in
       (
@@ -964,8 +965,7 @@ struct DictationRecordingsTests {
     do {
       let output = MeetingPlaybackEngineOutput(device: device) {
         SlowGraph {
-          silenceEntered.continuation.yield()
-          silenceEntered.continuation.finish()
+          silenceEntered.fire()
           releaseSilence.wait()
         }
       }
@@ -979,8 +979,7 @@ struct DictationRecordingsTests {
       // Drop player + output as if the History view closed before deletion begins.
     }
 
-    var iterator = silenceEntered.stream.makeAsyncIterator()
-    _ = await iterator.next()
+    try await silenceEntered.wait("implicit silence entered")
     #expect(arbiter.isSilencing(.dictation(row.id)))
 
     let deleting = Task { await rig.coordinator.delete(row) }
@@ -1015,33 +1014,36 @@ struct DictationRecordingsTests {
     }
 
     final class SleepController: @unchecked Sendable {
-      private let entered = AsyncStream<Void>.makeStream()
       private let lock = NSLock()
+      private var enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
       private var continuation: CheckedContinuation<Void, Never>?
       private var shouldResumeImmediately = false
 
       func sleep() async {
-        entered.continuation.yield()
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-          let immediate = lock.withLock { () -> Bool in
+          let (resumeImmediately, latch) = lock.withLock {
+            () -> (Bool, MeetingPlaybackControllerTests.SignalLatch) in
+            let currentLatch = enteredWaiter
             if shouldResumeImmediately {
               shouldResumeImmediately = false
-              return true
+              return (true, currentLatch)
             }
             continuation = cont
-            return false
+            return (false, currentLatch)
           }
-          if immediate { cont.resume() }
+          latch.fire()
+          if resumeImmediately { cont.resume() }
         }
       }
 
-      func waitUntilEntered() async {
-        var iterator = entered.stream.makeAsyncIterator()
-        _ = await iterator.next()
+      func waitUntilEntered(sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        let latch = lock.withLock { enteredWaiter }
+        try await latch.wait("silence timeout waiter entered", sourceLocation: sourceLocation)
       }
 
       func triggerTimeout() {
         let cont = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+          enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
           if let existing = continuation {
             continuation = nil
             return existing
@@ -1083,7 +1085,7 @@ struct DictationRecordingsTests {
 
     // Delete wedgedRow off-FIFO; wait until preflight enters bounded silence timeout.
     let failingDelete = Task { await rig.coordinator.delete(wedgedRow) }
-    await sleepController.waitUntilEntered()
+    try await sleepController.waitUntilEntered()
     #expect(wedgedOutput.stops == 1)
 
     // While wedgedRow is blocked waiting on its driver, unrelated History writes proceed immediately.
@@ -1102,7 +1104,7 @@ struct DictationRecordingsTests {
 
     // Delete All also refuses before mutating rows/files when any dictation is unsilenced.
     let deletingAll = Task { await rig.coordinator.deleteAll() }
-    await sleepController.waitUntilEntered()
+    try await sleepController.waitUntilEntered()
     sleepController.triggerTimeout()
     await deletingAll.value
     #expect(rig.coordinator.actionFailure == .deleteAll)

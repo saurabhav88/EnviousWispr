@@ -901,5 +901,64 @@ struct MeetingAudioCompactionLifecycleTests {
     #expect(await harness.coordinator.compactAudio(meetingID: record.id, with: compactor) == .stale)
     #expect(try harness.store.load(id: record.id).compactionDeclined == nil)
   }
+
+  @Test("compaction retirement waits for a closed player's driver teardown instead of refusing (#4891)")
+  func retirementWaitsForClosingPlayerSilence() async throws {
+    nonisolated final class SlowGraph: MeetingPlaybackGraph, @unchecked Sendable {
+      let onSilence: @Sendable () -> Void
+      init(onSilence: @escaping @Sendable () -> Void) { self.onSilence = onSilence }
+      func setRate(_ rate: Float) {}
+      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+      func activate() throws {}
+      func transport(playing: Bool) throws {}
+      func silence() { onSilence() }
+      func close() {}
+    }
+
+    let harness = try Harness()
+    let record = try Self.readyMeeting(harness)
+    let coordinator = harness.coordinator
+    let arbiter = PlaybackArbiter()
+    coordinator.playbackArbiter = arbiter
+    await Self.launched(harness, record.id)
+    #expect(
+      await coordinator.compactAudio(meetingID: record.id, with: MeetingAudioCompactor())
+        == .committed)
+    let inventory = try #require(try harness.store.load(id: record.id).compressedAudio)
+
+    let silenceEntered = MeetingPlaybackControllerTests.SignalLatch()
+    let releaseSilence = DispatchSemaphore(value: 0)
+    defer { releaseSilence.signal() }
+    let device = MeetingPlaybackDevice()
+
+    do {
+      let output = MeetingPlaybackEngineOutput(device: device) {
+        SlowGraph {
+          silenceEntered.fire()
+          releaseSilence.wait()
+        }
+      }
+      let player = MeetingPlaybackController(
+        media: .transcript(Silence()), durationMs: 3_000, output: output,
+        sourceID: .meeting(record.id), arbiter: arbiter)
+      player.play()
+      await MeetingCoordinatorTests.eventually("playing") { player.state == .playing }
+      // Close the player via ARC deinit while driver silence still takes time off-main.
+    }
+
+    try await silenceEntered.wait("implicit silence entered")
+    #expect(!arbiter.hasPlayer(.meeting(record.id)))
+    #expect(arbiter.isSilencing(.meeting(record.id)))
+
+    let retirement = Task { await coordinator.retireSupersededAudio(meetingID: record.id) }
+    await Task.yield()
+    // Originals remain untouched until driver silence completes.
+    for name in Self.originals(record) {
+      #expect(try Self.names(harness, record.id).contains(name))
+    }
+
+    releaseSilence.signal()
+    #expect(await retirement.value == .removed(inventory.segments.count))
+  }
 }
 #endif

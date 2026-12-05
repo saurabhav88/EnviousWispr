@@ -4283,7 +4283,7 @@ struct MeetingCoordinatorTests {
     #expect(harness.removedRows == [orphanRow])
   }
 
-  @Test("concurrent meeting delete shares bounded silence failure and keeps audio intact (#4891)")
+  @Test("concurrent meeting delete shares bounded silence failure and post-silence outcome (#4891)")
   func concurrentDeleteSharesSilenceTimeoutAndPreservesMeeting() async throws {
     @MainActor
     final class WedgedOutput: MeetingPlaybackOutput {
@@ -4302,21 +4302,42 @@ struct MeetingCoordinatorTests {
     }
 
     final class SleepGate: @unchecked Sendable {
-      private let entered = AsyncStream<Void>.makeStream()
       private let lock = NSLock()
+      private var enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
       private var continuation: CheckedContinuation<Void, Never>?
+      private var shouldResumeImmediately = false
+
       func sleep() async {
-        entered.continuation.yield()
-        await withCheckedContinuation { continuation = $0 }
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+          let (resumeImmediately, latch) = lock.withLock {
+            () -> (Bool, MeetingPlaybackControllerTests.SignalLatch) in
+            let currentLatch = enteredWaiter
+            if shouldResumeImmediately {
+              shouldResumeImmediately = false
+              return (true, currentLatch)
+            }
+            continuation = cont
+            return (false, currentLatch)
+          }
+          latch.fire()
+          if resumeImmediately { cont.resume() }
+        }
       }
-      func waitUntilEntered() async {
-        var iterator = entered.stream.makeAsyncIterator()
-        _ = await iterator.next()
+
+      func waitUntilEntered(sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        let latch = lock.withLock { enteredWaiter }
+        try await latch.wait("silence timeout sleep entered", sourceLocation: sourceLocation)
       }
+
       func triggerTimeout() {
         let cont = lock.withLock { () -> CheckedContinuation<Void, Never>? in
-          defer { continuation = nil }
-          return continuation
+          enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
+          if let existing = continuation {
+            continuation = nil
+            return existing
+          }
+          shouldResumeImmediately = true
+          return nil
         }
         cont?.resume()
       }
@@ -4345,8 +4366,14 @@ struct MeetingCoordinatorTests {
     #expect(player.state == .playing)
 
     let first = Task { await coordinator.delete(meetingID: meetingID) }
-    await sleepGate.waitUntilEntered()
-    let second = Task { await coordinator.delete(meetingID: meetingID) }
+    try await sleepGate.waitUntilEntered()
+    let secondJoined = MeetingPlaybackControllerTests.SignalLatch()
+    let second = Task { @MainActor in
+      secondJoined.fire()
+      return await coordinator.delete(meetingID: meetingID)
+    }
+    try await secondJoined.wait("second concurrent delete joined")
+    await Task.yield()
 
     sleepGate.triggerTimeout()
     #expect(await first.value == false)
@@ -4354,6 +4381,24 @@ struct MeetingCoordinatorTests {
     #expect(wedgedOutput.stops == 1)
     #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
     #expect(try !harness.store.segmentFiles(meeting: meetingID).isEmpty)
+
+    // When a second caller joins preflight and silence succeeds, both callers share a post-silence
+    // persistence failure instead of returning true prematurely.
+    harness.writeGate.failNext(1)
+
+    let failingFirst = Task { await coordinator.delete(meetingID: meetingID) }
+    try await sleepGate.waitUntilEntered()
+    let failingSecondJoined = MeetingPlaybackControllerTests.SignalLatch()
+    let failingSecond = Task { @MainActor in
+      failingSecondJoined.fire()
+      return await coordinator.delete(meetingID: meetingID)
+    }
+    try await failingSecondJoined.wait("second preflight caller joined")
+    await Task.yield()
+    wedgedOutput.pendingSilenced?()
+    wedgedOutput.pendingSilenced = nil
+    #expect(await failingFirst.value == false)
+    #expect(await failingSecond.value == false)
   }
 
   @Test("Delete All holds meeting playback across late mark and releases when it fails (#4891)")

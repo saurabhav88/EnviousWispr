@@ -71,9 +71,13 @@ final class MeetingPlaybackEngineOutput: MeetingPlaybackOutput {
       defer { state = (nil, nil) }
       return state
     }
-    if session?.retire({
-      implicitSilence?()
-    }) == true {
+    if let session {
+      if session.retire({
+        implicitSilence?()
+      }) {
+        implicitSilence?()
+      }
+    } else {
       implicitSilence?()
     }
   }
