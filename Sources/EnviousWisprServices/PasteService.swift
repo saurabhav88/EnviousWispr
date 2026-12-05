@@ -290,6 +290,12 @@ public enum PasteService {
   /// Shared off-main serial lane for pasteboard reads.
   package static let sharedClipboardReadLane = ClipboardReadLane()
 
+  /// Separate off-main serial lane for decoding already-captured in-memory snapshots (`RTF`/text)
+  /// so a wedged external pasteboard provider on `sharedClipboardReadLane` cannot starve held-text
+  /// `{{clipboard}}` snippet expansion (#4899).
+  package static let sharedSnapshotDecodeLane = ClipboardReadLane(
+    label: "com.enviouswispr.clipboard.decode")
+
   /// Outcome of a bounded off-main pasteboard snapshot capture.
   package enum ClipboardSnapshotReadResult: Sendable {
     case captured(ClipboardSnapshot)
@@ -507,7 +513,7 @@ public enum PasteService {
   package static func boundedPlainText(
     fromItems items: [[NSPasteboard.PasteboardType: Data]],
     timeoutSeconds: Double = clipboardSnapshotBudgetSeconds,
-    lane: ClipboardReadLane = sharedClipboardReadLane
+    lane: ClipboardReadLane = sharedSnapshotDecodeLane
   ) async -> PlainTextReadResult {
     guard !Task.isCancelled else { return .cancelled }
     let bound = Duration.seconds(timeoutSeconds)

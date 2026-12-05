@@ -73,7 +73,8 @@ struct PasteRemoteSessionPolicyWiringTests {
         var parent = Syntax(node).parent
         while let current = parent {
           if let ifExpr = current.as(IfExprSyntax.self),
-            ifExpr.conditions.contains(where: { $0.trimmedDescription.contains("let snapshot") })
+            ifExpr.conditions.contains(where: { $0.trimmedDescription.contains("let snapshot") }),
+            ifExpr.body.range.contains(node.position)
           {
             insideSnapshotIf = true
             break
@@ -130,5 +131,20 @@ struct PasteRemoteSessionPolicyWiringTests {
           $0.value == "true" && $0.insideSnapshotBinding
         })
     #expect(sites.checkedCleanupFirstConditions == ["classification != .remoteSession"])
+  }
+
+  @Test("Negative control: didScheduleRestore = true inside an else branch is rejected")
+  func elseBranchAssignmentIsRejected() {
+    let broken = """
+      if let snapshot {
+        ClipboardCleanup.scheduleRestore(snapshot, changeCountAfterPaste: count, markTransient: false, tier: .cgEvent, on: pasteboard)
+      } else {
+        didScheduleRestore = true
+      }
+      """
+    let sites = Sites()
+    sites.walk(CachedSwiftParser.parse(source: broken))
+    #expect(sites.didScheduleRestoreAssignments.count == 1)
+    #expect(sites.didScheduleRestoreAssignments[0].insideSnapshotBinding == false)
   }
 }

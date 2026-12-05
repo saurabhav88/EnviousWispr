@@ -952,6 +952,24 @@ struct PasteServiceClipboardContractTests {
     let decoded = await ClipboardCleanup.userPlainText(from: board)
     #expect(decoded == "Inherited\nRTF")
 
+    // Verify held snapshot decoding still succeeds even when `sharedClipboardReadLane` is occupied (.busy).
+    let laneOccupied = OSAllocatedUnfairLock(initialState: false)
+    let releaseOccupied = DispatchSemaphore(value: 0)
+    let holdTask = Task {
+      _ = await PasteService.sharedClipboardReadLane.bounded(bound: .seconds(2.0)) { _, _ in
+        laneOccupied.withLock { $0 = true }
+        _ = releaseOccupied.wait(timeout: .now() + 2.0)
+        return "held"
+      }
+    }
+    while !laneOccupied.withLock({ $0 }) {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    let heldDecodedWhileReadLaneBusy = await ClipboardCleanup.userPlainText(from: board)
+    releaseOccupied.signal()
+    _ = await holdTask.value
+    #expect(heldDecodedWhileReadLaneBusy == "Inherited\nRTF")
+
     // Verify `boundedPlainText` drops an over-budget late decode cleanly without touching @MainActor.
     let slowClockLock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
     let startInstant = slowClockLock.withLock { $0 }

@@ -20,15 +20,17 @@ package final class ClipboardReadLane: Sendable {
   package typealias DeadlineScheduler =
     @Sendable (_ bound: Duration, _ fire: @escaping @Sendable () -> Void) -> (@Sendable () -> Void)?
 
-  private let queue = DispatchQueue(label: "com.enviouswispr.clipboard.read", qos: .userInitiated)
+  private let queue: DispatchQueue
   private let busy = OSAllocatedUnfairLock(initialState: false)
   private let scheduleDeadline: DeadlineScheduler
   private let now: @Sendable () -> ContinuousClock.Instant
 
   package init(
+    label: String = "com.enviouswispr.clipboard.read",
     scheduleDeadline: @escaping DeadlineScheduler = ClipboardReadLane.defaultScheduleDeadline,
     now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
   ) {
+    self.queue = DispatchQueue(label: label, qos: .userInitiated)
     self.scheduleDeadline = scheduleDeadline
     self.now = now
   }
