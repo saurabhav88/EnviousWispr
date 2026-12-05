@@ -125,7 +125,7 @@ package struct HistoryCatalogSources: Sendable {
 
   func path(for scope: HistorySourceChanges.Scope) -> URL? {
     switch scope {
-    case .transcript(let id): transcriptDirectory.appendingPathComponent("\(id.uuidString).json")
+    case .transcript(let id): transcriptDirectory.appendingPathComponent("\(id.uuidString).json", isDirectory: false)
     case .meeting(let id): meetings.recordURL(for: id)
     case .all: nil
     }
@@ -136,7 +136,7 @@ package struct HistoryCatalogSources: Sendable {
     // parent, while scoped refreshes name it from the configured directory.
     try (scanTranscriptFiles(in: transcriptDirectory, allowMissing: false)
       + scanTranscriptFiles(in: pendingDirectory, allowMissing: true)).map {
-        transcriptDirectory.appendingPathComponent($0.lastPathComponent)
+        transcriptDirectory.appendingPathComponent($0.lastPathComponent, isDirectory: false)
       }
       + files(in: meetings.root, allowMissing: !requireMeetings).compactMap { folder in
         UUID(uuidString: folder.lastPathComponent).map { meetings.recordURL(for: $0) }
