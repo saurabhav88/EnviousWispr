@@ -224,6 +224,52 @@ struct MainRunLoopModalRealBoundaryTests {
     #expect(MainRunLoopModal.isActive == false)
   }
 
+  @Test(
+    "nested share notice retries standalone without parking if Move offer closes before presentAlert returns false",
+    .enabled(if: appKitAvailable))
+  func nestedShareRetriesStandaloneAfterOfferCloses() async {
+    var eligibility: PreflightShareNoticeGate.Eligibility = .awaitOfferOrProgress
+    var placements: [MainRunLoopModal.AlertPlacement] = []
+
+    // deadline-fallback: ensure test never stalls on modal runloop
+    let fallbackTimer = Timer(timeInterval: 3.0, repeats: false) { _ in
+      MainActor.assumeIsolated { NSApp.stopModal() }
+    }
+    RunLoop.main.add(fallbackTimer, forMode: .modalPanel)
+    RunLoop.main.add(fallbackTimer, forMode: .default)
+    defer { fallbackTimer.invalidate() }
+
+    let gate = PreflightShareNoticeGate { placement, _ in
+      placements.append(placement)
+      if case .nestedOverRelocationOffer = placement {
+        // Close the Move offer and let its release notification fire BEFORE returning false.
+        eligibility = .eligibleStandalone
+        NSApp.stopModal()
+        await MainRunLoopModal.waitUntilClosed(reason: "simulatePreReturnClose")
+        return false
+      }
+      return true
+    }
+
+    gate.enqueue(.unavailable) { _ in eligibility }
+    let offerResult: Int? = await MainRunLoopModal.runWindowModal(role: .relocationOffer) {
+      (
+        ModalTestPanel(
+          contentRect: NSRect(x: 0, y: 0, width: 40, height: 40),
+          styleMask: [.borderless], backing: .buffered, defer: true),
+        { _ in 7 }
+      )
+    }
+    #expect(offerResult == 7)
+    await Self.waitUntil { placements.count == 2 }
+    #expect(placements.count == 2)
+    if case .queued = placements.last {
+    } else {
+      Issue.record("expected .queued retry after Move offer closed, got \(placements)")
+    }
+    #expect(MainRunLoopModal.isActive == false)
+  }
+
   private func assertHeartbeatsDuringModal(
     _ runModal: @escaping @MainActor (CenteredRelocationPresenter) async -> Void
   ) async throws {

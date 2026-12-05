@@ -139,9 +139,9 @@ package final class PreflightShareNoticeGate {
           ),
           notice
         )
-        if !shown, !pendingNotices.contains(notice), eligibility(notice) != .ineligible {
-          pendingNotices.insert(notice, at: 0)
-          await MainRunLoopModal.waitForStateChange()
+        if !shown, !pendingNotices.contains(notice) {
+          await requeueAndWaitIfNeeded(notice, eligibility: eligibility)
+          continue
         }
         if pendingNotices.isEmpty { return }
 
@@ -158,12 +158,32 @@ package final class PreflightShareNoticeGate {
           ),
           notice
         )
-        if !shown, !pendingNotices.contains(notice), eligibility(notice) != .ineligible {
-          pendingNotices.insert(notice, at: 0)
-          await MainRunLoopModal.waitForStateChange()
+        if !shown, !pendingNotices.contains(notice) {
+          await requeueAndWaitIfNeeded(notice, eligibility: eligibility)
+          continue
         }
         if pendingNotices.isEmpty { return }
       }
+    }
+  }
+
+  private func requeueAndWaitIfNeeded(
+    _ notice: SharedMediaNotice,
+    eligibility: @MainActor (SharedMediaNotice) -> Eligibility
+  ) async {
+    let next = eligibility(notice)
+    guard next != .ineligible else { return }
+    pendingNotices.insert(notice, at: 0)
+    let readyNow: Bool =
+      switch next {
+      case .ineligible: false
+      case .awaitOfferOrProgress: MainRunLoopModal.activeRelocationOfferID != nil
+      case .eligibleStandalone: !MainRunLoopModal.isActive
+      }
+    if readyNow {
+      await Task.yield()
+    } else {
+      await MainRunLoopModal.waitForStateChange()
     }
   }
 }

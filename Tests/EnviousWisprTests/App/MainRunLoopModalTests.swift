@@ -102,4 +102,26 @@ struct MainRunLoopModalTests {
     await Task.yield()
     #expect(presented.count == 2)
   }
+
+  @Test("re-queued standalone notice retries without parking when eligibility already shifted before presentAlert returns false")
+  func requeuedNoticeRetriesWhenEligibleBeforeWait() async {
+    var eligibility: PreflightShareNoticeGate.Eligibility = .eligibleStandalone
+    var calls: [MainRunLoopModal.AlertPlacement] = []
+    var firstAttempt = true
+
+    let gate = PreflightShareNoticeGate { placement, _ in
+      calls.append(placement)
+      if firstAttempt {
+        firstAttempt = false
+        // Simulate presentAlert returning false after modal/eligibility already settled standalone.
+        eligibility = .eligibleStandalone
+        return false
+      }
+      return true
+    }
+
+    gate.enqueue(.unavailable) { _ in eligibility }
+    await Self.waitUntil { calls.count == 2 }
+    #expect(calls.count == 2)
+  }
 }
