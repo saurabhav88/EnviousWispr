@@ -172,34 +172,58 @@ final class MeetingRecordPersistence {
     return settle(outcome, record: record, sequence: sequence)
   }
 
+  enum BoundedSaveStatus: Sendable, Equatable {
+    case saved
+    case inFlight
+    case failed
+  }
+
   /// `saveBounded` for Delete All, which suspends instead of blocking (#4102): the same
   /// deadline, answers and late report.
   func saveWithin(
     _ record: MeetingRecord, until deadline: DispatchTime,
     lateSuccess: (@MainActor () -> Void)? = nil
   ) async -> Bool {
+    await saveWithinStatus(
+      record, until: deadline,
+      lateOutcome: { ok in if ok { lateSuccess?() } }) == .saved
+  }
+
+  /// `saveWithin` reporting whether the write landed in time, remained in flight at the deadline
+  /// (`lateOutcome` runs once when it finishes), or failed/withdrew.
+  func saveWithinStatus(
+    _ record: MeetingRecord, until deadline: DispatchTime,
+    lateOutcome: (@MainActor (Bool) -> Void)? = nil
+  ) async -> BoundedSaveStatus {
     let sequence = beginWrite(record)
     let outcome = await writer.saveWithin(
       record, until: deadline,
-      late: lateSettlement(record, sequence: sequence, lateSuccess: lateSuccess))
-    return settle(outcome, record: record, sequence: sequence)
+      late: lateSettlement(record, sequence: sequence, lateOutcome: lateOutcome))
+    return settleStatus(outcome, record: record, sequence: sequence)
   }
 
   /// The report of a bounded write that was still running at its deadline. It may reach the
   /// main actor before or after the caller's own answer; `settle` leaves a still-running write
   /// unanswered, so either order settles it once.
   private func lateSettlement(
-    _ record: MeetingRecord, sequence: Int, lateSuccess: (@MainActor () -> Void)?
+    _ record: MeetingRecord, sequence: Int,
+    lateSuccess: (@MainActor () -> Void)? = nil,
+    lateOutcome: (@MainActor (Bool) -> Void)? = nil
   ) -> @Sendable (Result<Void, Error>) -> Void {
     { [weak self] result in
       Task { @MainActor in
-        guard let self else { return }
+        guard let self else {
+          if case .success = result { lateOutcome?(true) } else { lateOutcome?(false) }
+          return
+        }
         switch result {
         case .success:
           self.writeSucceeded(record, sequence: sequence)
           lateSuccess?()
+          lateOutcome?(true)
         case .failure(let error):
           self.writeFailed(error, record: record, sequence: sequence)
+          lateOutcome?(false)
         }
       }
     }
@@ -209,19 +233,25 @@ final class MeetingRecordPersistence {
   private func settle(
     _ outcome: MeetingFileWriter.BoundedOutcome, record: MeetingRecord, sequence: Int
   ) -> Bool {
+    settleStatus(outcome, record: record, sequence: sequence) == .saved
+  }
+
+  private func settleStatus(
+    _ outcome: MeetingFileWriter.BoundedOutcome, record: MeetingRecord, sequence: Int
+  ) -> BoundedSaveStatus {
     switch outcome {
     case .finished(.success):
       writeSucceeded(record, sequence: sequence)
-      return true
+      return .saved
     case .finished(.failure(let error)):
       writeFailed(error, record: record, sequence: sequence)
-      return false
+      return .failed
     case .withdrawn:
       writeFailed(MeetingFileWriter.WriterError.withdrawn, record: record, sequence: sequence)
-      return false
+      return .failed
     case .stillRunning:
       events.stillRunning()
-      return false
+      return .inFlight
     }
   }
 

@@ -4394,4 +4394,237 @@ struct MeetingCoordinatorTests {
       MeetingCoordinator.confirmedAbsent(harness.root.appendingPathComponent("nothing-here")))
     #expect(harness.removedRows == [orphanRow])
   }
+
+  @Test("concurrent meeting delete shares bounded silence failure and post-silence outcome (#4891)")
+  func concurrentDeleteSharesSilenceTimeoutAndPreservesMeeting() async throws {
+    @MainActor
+    final class WedgedOutput: MeetingPlaybackOutput {
+      private(set) var stops = 0
+      var pendingSilenced: (@MainActor () -> Void)?
+      func start(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
+      func activate(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
+      func flush(_ resumed: @escaping @MainActor (Bool) -> Void) { resumed(true) }
+      func suspend() {}
+      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+      func stop(_ silenced: @escaping @MainActor () -> Void) {
+        stops += 1
+        pendingSilenced = silenced
+      }
+      func setRate(_ rate: Float) {}
+    }
+
+    final class SleepGate: @unchecked Sendable {
+      private let lock = NSLock()
+      private var enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
+      private var continuations: [CheckedContinuation<Void, Never>] = []
+      private var isOpen = false
+      private var totalSleeps = 0
+
+      var sleepCount: Int { lock.withLock { totalSleeps } }
+
+      func sleep() async {
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+          let (resumeImmediately, latch) = lock.withLock {
+            () -> (Bool, MeetingPlaybackControllerTests.SignalLatch) in
+            totalSleeps += 1
+            let currentLatch = enteredWaiter
+            if isOpen { return (true, currentLatch) }
+            continuations.append(cont)
+            return (false, currentLatch)
+          }
+          latch.fire()
+          if resumeImmediately { cont.resume() }
+        }
+      }
+
+      func waitUntilEntered(sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        let latch = lock.withLock { enteredWaiter }
+        try await latch.wait("silence timeout sleep entered", sourceLocation: sourceLocation)
+      }
+
+      func triggerTimeout() {
+        let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+          isOpen = true
+          enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
+          defer { continuations.removeAll() }
+          return continuations
+        }
+        for cont in pending { cont.resume() }
+      }
+
+      func resetAndDrain() {
+        let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+          isOpen = false
+          enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
+          defer { continuations.removeAll() }
+          return continuations
+        }
+        for cont in pending { cont.resume() }
+      }
+
+      func drainAll() {
+        let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+          isOpen = true
+          enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
+          defer { continuations.removeAll() }
+          return continuations
+        }
+        for cont in pending { cont.resume() }
+      }
+    }
+
+    func boundedResult(
+      _ task: Task<Bool, Never>,
+      label: String,
+      sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws -> Bool {
+      let latch = MeetingPlaybackControllerTests.SignalLatch()
+      let resultBox = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+      let driver = Task {
+        let value = await task.value
+        resultBox.withLock { $0 = value }
+        latch.fire()
+      }
+      defer { driver.cancel() }
+      try await latch.wait(label, sourceLocation: sourceLocation)
+      return try #require(resultBox.withLock { $0 }, sourceLocation: sourceLocation)
+    }
+
+    let sleepGate = SleepGate()
+    defer { sleepGate.drainAll() }
+    let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
+      await sleepGate.sleep()
+    }
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    coordinator.playbackArbiter = arbiter
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.eventually("ready") {
+      coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
+    }
+
+    let source = try #require(coordinator.playbackSource(meetingID: meetingID))
+    let wedgedOutput = WedgedOutput()
+    defer { wedgedOutput.pendingSilenced?() }
+    let player = MeetingPlaybackController(
+      source: source, output: wedgedOutput, meetingID: meetingID, arbiter: arbiter)
+    player.play()
+    #expect(player.state == .playing)
+
+    let first = Task { await coordinator.delete(meetingID: meetingID) }
+    try await sleepGate.waitUntilEntered()
+    let secondJoined = MeetingPlaybackControllerTests.SignalLatch()
+    let second = Task { @MainActor in
+      secondJoined.fire()
+      return await coordinator.delete(meetingID: meetingID)
+    }
+    try await secondJoined.wait("second concurrent delete joined")
+    await Task.yield()
+
+    sleepGate.triggerTimeout()
+    #expect(try await boundedResult(first, label: "first concurrent delete") == false)
+    #expect(try await boundedResult(second, label: "second concurrent delete") == false)
+    #expect(sleepGate.sleepCount == 1, "concurrent delete callers must share one preflight timer")
+    #expect(wedgedOutput.stops == 1)
+    #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
+    #expect(try !harness.store.segmentFiles(meeting: meetingID).isEmpty)
+
+    // When a second caller joins during silence or mark persistence and the mark write fails,
+    // both callers receive false instead of the second returning true prematurely.
+    sleepGate.resetAndDrain()
+    let gate = harness.writeGate
+    gate.arm()
+    gate.failNext(1)
+    defer { gate.release.signal() }
+
+    let failingFirst = Task { await coordinator.delete(meetingID: meetingID) }
+    try await sleepGate.waitUntilEntered()
+    wedgedOutput.pendingSilenced?()
+    wedgedOutput.pendingSilenced = nil
+    sleepGate.drainAll()
+    try #require(
+      await Task.detached { Self.waitBlocking(gate.entered) }.value == .success,
+      "the mark never started")
+    let failingSecondJoined = MeetingPlaybackControllerTests.SignalLatch()
+    let failingSecond = Task { @MainActor in
+      failingSecondJoined.fire()
+      return await coordinator.delete(meetingID: meetingID)
+    }
+    try await failingSecondJoined.wait("second mark-write caller joined")
+    await Task.yield()
+
+    gate.release.signal()
+    #expect(try await boundedResult(failingFirst, label: "first mark-write delete") == false)
+    #expect(try await boundedResult(failingSecond, label: "second mark-write delete") == false)
+    #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
+  }
+
+  @Test("Delete All holds meeting playback across late mark and releases when it fails (#4891)")
+  func deleteForHistoryDeleteAllHoldsPlaybackAcrossLateFailure() async throws {
+    let arbiter = PlaybackArbiter()
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    coordinator.playbackArbiter = arbiter
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.eventually("ready") {
+      coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
+    }
+    await Self.drainMeetingFiles()
+
+    let gate = harness.writeGate
+    gate.arm()
+    gate.failNext(1)
+    defer { gate.release.signal() }
+
+    let deletingAll = Task { await coordinator.deleteForHistoryDeleteAll(meetingIDs: [meetingID]) }
+    try #require(
+      await Task.detached { Self.waitBlocking(gate.entered) }.value == .success,
+      "the mark never started")
+    #expect(await deletingAll.value == false)
+    // Playback remains blocked while the bounded write is still in flight.
+    #expect(arbiter.mayStart(.meeting(meetingID)) == false)
+
+    gate.release.signal()
+    await Self.eventually("failed late mark rolls back and releases deletion hold") {
+      coordinator.notice == .storageFailed
+    }
+    #expect(arbiter.mayStart(.meeting(meetingID)))
+    #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
+  }
+
+  @Test("retention skips playing meetings without stopping them and removes paused ones (#4891)")
+  func removeAudioForRetentionSkipsPlayingAndRemovesPaused() async throws {
+    let arbiter = PlaybackArbiter()
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    coordinator.playbackArbiter = arbiter
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.eventually("ready") {
+      coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
+    }
+
+    let source = try #require(coordinator.playbackSource(meetingID: meetingID))
+    let output = MeetingPlaybackControllerTests.FakeOutput()
+    let player = MeetingPlaybackController(
+      source: source, output: output, meetingID: meetingID, arbiter: arbiter)
+    player.play()
+    #expect(player.state == .playing)
+
+    #expect(await coordinator.removeAudioForRetention(meetingID: meetingID, stillEligible: { _ in true }) == .skipped)
+    #expect(output.stops == 0, "playing meeting must not be stopped by retention")
+    #expect(player.state == .playing)
+
+    player.pause()
+    #expect(player.state == .paused)
+    #expect(await coordinator.removeAudioForRetention(meetingID: meetingID, stillEligible: { _ in true }) == .removed)
+    #expect(output.stops >= 1)
+    #expect(player.state == .unavailable)
+    #expect(try harness.store.segmentFiles(meeting: meetingID).isEmpty)
+  }
 }

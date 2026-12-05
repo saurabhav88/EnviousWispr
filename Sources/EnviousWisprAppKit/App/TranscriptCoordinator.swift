@@ -357,6 +357,10 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// removal, so no meeting is left with audio but no row and no mark to finish its deletion.
   /// Async (#4102): the marks are awaited, not waited for on the main actor.
   @ObservationIgnored var meetingsWillBeDeletedWithAll: (@MainActor ([UUID]) async -> Bool)?
+  /// Preflights meeting playback silence for Delete All before entering History's FIFO.
+  @ObservationIgnored var prepareMeetingSilenceForDeleteAll:
+    (@MainActor () async -> (token: PlaybackArbiter.AllMeetingsHoldToken, unsilenced: Set<UUID>)?)?
+  @ObservationIgnored var hasSilencingMeeting: (@MainActor () -> Bool)?
   /// #4001 H12: a History read that was still the current one has ended at least once this
   /// launch, successfully or not. It says an attempt finished, never that the rows are complete
   /// or that a given row is there. Never reset: later reads refresh rows in place.
@@ -2048,6 +2052,9 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// The removal command with its announcement, returning its outcome instead of reporting it.
   private func removeRowReporting(_ id: UUID) async -> HistoryDeleteOutcome {
     guard !Task.isCancelled else { return .failed }
+    let hold = await preflightSilenceForRowDeletion(id)
+    if recordings?.arbiter != nil, hold == nil { return .failed }
+    defer { hold?.release() }
     return await transactionExecutor.admit { [self] in
       await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
       do {
@@ -2068,6 +2075,12 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   private func deleteRecordingReporting(_ rowID: UUID) async -> HistoryDeleteOutcome {
     guard let recordings else { return .skipped }
     guard !Task.isCancelled else { return .failed }
+    let hold = await recordings.beginDeletionSilencePreflight(rowID: rowID)
+    if recordings.arbiter != nil, hold == nil {
+      recordings.changes.changed(rowID)
+      return .failed
+    }
+    defer { hold?.release() }
     return await transactionExecutor.admit { [self] in
       let row: Transcript
       do {
@@ -2387,10 +2400,22 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     }.value
   }
 
+  private func preflightSilenceForRowDeletion(_ id: UUID) async
+    -> PlaybackArbiter.DeletionHoldToken?
+  {
+    await recordings?.beginRowDeletionSilencePreflight(rowID: id)
+  }
+
   /// One removal command with its announcement. A row already absent from History and from
   /// both folders is a no-op: nothing is published and nothing is announced.
   private func removeRowAnnouncing(_ id: UUID) async {
     guard !Task.isCancelled else { return }
+    let hold = await preflightSilenceForRowDeletion(id)
+    if recordings?.arbiter != nil, hold == nil {
+      reportDeleteFailure(DictationRecordings.SilenceTimeoutError())
+      return
+    }
+    defer { hold?.release() }
     // #4075 S1: the announcement and the failure are handled inside the command, before the
     // next command prepares, so a queued re-insertion cannot run ahead of them.
     await transactionExecutor.admit { [self] in
@@ -2710,6 +2735,11 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   /// Removes a row without announcing it (EnviousMeet's own removals). One queued command.
   func removeRow(id: UUID) async throws {
     try Task.checkCancellation()
+    let hold = await preflightSilenceForRowDeletion(id)
+    if recordings?.arbiter != nil, hold == nil {
+      throw DictationRecordings.SilenceTimeoutError()
+    }
+    defer { hold?.release() }
     _ = try await transactionExecutor.admit { [self] in
       await transactionExecutor.capture {
         await awaitStartupTimingRecoveryIfNeeded(retryIfIncomplete: false)
@@ -2765,6 +2795,24 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
 
   func deleteAll(confirmedSource: UInt64? = nil) async {
     guard !Task.isCancelled else { return }
+    let dictPreflight = await recordings?.beginAllDictationsSilencePreflight()
+    defer { dictPreflight?.token.release() }
+    if let dictPreflight, !dictPreflight.unsilenced.isEmpty {
+      actionFailure = .deleteAll
+      return
+    }
+    let transcriptPreflight = await recordings?.beginAllTranscriptsSilencePreflight()
+    defer { transcriptPreflight?.token.release() }
+    if let transcriptPreflight, !transcriptPreflight.unsilenced.isEmpty {
+      actionFailure = .deleteAll
+      return
+    }
+    let meetingPreflight = await prepareMeetingSilenceForDeleteAll?()
+    defer { meetingPreflight?.token.release() }
+    if let meetingPreflight, !meetingPreflight.unsilenced.isEmpty {
+      actionFailure = .deleteAll
+      return
+    }
     // #4075 S1: admitted behind earlier commands. Its marking, handoff and publication are one
     // command: History's queue stays held while the meeting marks are awaited (#4102), so later
     // saves, removals and a second Delete All wait behind it, while the main actor keeps running.
@@ -2775,6 +2823,13 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   }
 
   private func performDeleteAll(confirmedSource: UInt64?) async {
+    guard recordings?.hasSilencingDictation() != true,
+      recordings?.hasSilencingTranscript() != true,
+      !(hasSilencingMeeting?() ?? false)
+    else {
+      actionFailure = .deleteAll
+      return
+    }
     // #3972 R45: every meeting goes too, also one with no History row yet.
     let allRows: [Transcript]
     if let catalogSession {

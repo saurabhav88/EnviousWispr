@@ -395,6 +395,12 @@ enum MeetingWiring {
       // No coordinator means no meeting can be marked: History then deletes nothing.
       await coordinator?.deleteForHistoryDeleteAll(meetingIDs: ids) ?? false
     }
+    inputs.transcriptCoordinator.prepareMeetingSilenceForDeleteAll = { [weak coordinator] in
+      await coordinator?.playbackPreflightForDeleteAll()
+    }
+    inputs.transcriptCoordinator.hasSilencingMeeting = { [weak coordinator] in
+      coordinator?.hasSilencingMeeting() ?? false
+    }
     coordinator.summaries = makeSummaries(inputs, coordinator: coordinator, lane: lane)
     coordinator.summaryReferences = makeSummaryReferences(inputs, coordinator: coordinator)
     // #3147 PR4B: compacted meeting audio, in the background behind dictation and the shared

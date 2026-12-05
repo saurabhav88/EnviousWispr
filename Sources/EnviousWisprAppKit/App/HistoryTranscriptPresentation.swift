@@ -384,7 +384,7 @@ enum HistoryTranscriptPresentation {
 
   static func playAction(for state: MeetingPlaybackController.State) -> PlayAction {
     switch state {
-    case .playing: .pause
+    case .starting, .playing: .pause
     case .finished: .replay
     case .idle, .paused, .unavailable: .play
     }

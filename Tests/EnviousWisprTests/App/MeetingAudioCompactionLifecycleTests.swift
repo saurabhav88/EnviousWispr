@@ -901,5 +901,147 @@ struct MeetingAudioCompactionLifecycleTests {
     #expect(await harness.coordinator.compactAudio(meetingID: record.id, with: compactor) == .stale)
     #expect(try harness.store.load(id: record.id).compactionDeclined == nil)
   }
+
+  @Test("compaction retirement waits for a closed player's driver teardown instead of refusing (#4891)")
+  func retirementWaitsForClosingPlayerSilence() async throws {
+    nonisolated final class SlowGraph: MeetingPlaybackGraph, @unchecked Sendable {
+      let onSilence: @Sendable () -> Void
+      init(onSilence: @escaping @Sendable () -> Void) { self.onSilence = onSilence }
+      func setRate(_ rate: Float) {}
+      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+      func activate() throws {}
+      func transport(playing: Bool) throws {}
+      func silence() { onSilence() }
+      func tearDown() {}
+    }
+
+    let harness = try Harness()
+    let record = try Self.readyMeeting(harness)
+    let coordinator = harness.coordinator
+    let arbiter = PlaybackArbiter()
+    coordinator.playbackArbiter = arbiter
+    await Self.launched(harness, record.id)
+    #expect(
+      await coordinator.compactAudio(meetingID: record.id, with: MeetingAudioCompactor())
+        == .committed)
+    let inventory = try #require(try harness.store.load(id: record.id).compressedAudio)
+
+    let silenceEntered = MeetingPlaybackControllerTests.SignalLatch()
+    let releaseSilence = DispatchSemaphore(value: 0)
+    defer { releaseSilence.signal() }
+    let device = MeetingPlaybackDevice()
+
+    do {
+      let output = MeetingPlaybackEngineOutput(device: device) {
+        SlowGraph {
+          silenceEntered.fire()
+          releaseSilence.wait()
+        }
+      }
+      let player = MeetingPlaybackController(
+        media: .transcript(Silence()), durationMs: 3_000, output: output,
+        sourceID: .meeting(record.id), arbiter: arbiter)
+      player.play()
+      await MeetingCoordinatorTests.eventually("playing") { player.state == .playing }
+      // Close the player via ARC deinit while driver silence still takes time off-main.
+    }
+
+    try await silenceEntered.wait("implicit silence entered")
+    #expect(!arbiter.hasPlayer(.meeting(record.id)))
+    #expect(arbiter.isSilencing(.meeting(record.id)))
+
+    let retirement = Task { await coordinator.retireSupersededAudio(meetingID: record.id) }
+    await Task.yield()
+    // Originals remain untouched until driver silence completes.
+    for name in Self.originals(record) {
+      #expect(try Self.names(harness, record.id).contains(name))
+    }
+
+    releaseSilence.signal()
+    #expect(await retirement.value == .removed(inventory.segments.count))
+  }
+
+  @Test("compaction retirement refuses when a player reopens during driver silence wait (#4891)")
+  func retirementRefusesWhenPlayerReopensDuringSilenceWait() async throws {
+    nonisolated final class SlowGraph: MeetingPlaybackGraph, @unchecked Sendable {
+      let onSilence: @Sendable () -> Void
+      init(onSilence: @escaping @Sendable () -> Void) { self.onSilence = onSilence }
+      func setRate(_ rate: Float) {}
+      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+      func activate() throws {}
+      func transport(playing: Bool) throws {}
+      func silence() { onSilence() }
+      func tearDown() {}
+    }
+
+    let waitEntered = MeetingPlaybackControllerTests.SignalLatch()
+    let waitState = OSAllocatedUnfairLock<(cont: CheckedContinuation<Void, Never>?, drained: Bool)>(
+      initialState: (nil, false))
+    defer {
+      let pending = waitState.withLock { state -> CheckedContinuation<Void, Never>? in
+        state.drained = true
+        defer { state.cont = nil }
+        return state.cont
+      }
+      pending?.resume()
+    }
+    let harness = try Harness()
+    let record = try Self.readyMeeting(harness)
+    let coordinator = harness.coordinator
+    let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
+      await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+        let alreadyDrained = waitState.withLock { state -> Bool in
+          if state.drained { return true }
+          state.cont = cont
+          return false
+        }
+        waitEntered.fire()
+        if alreadyDrained { cont.resume() }
+      }
+    }
+    coordinator.playbackArbiter = arbiter
+    await Self.launched(harness, record.id)
+    #expect(
+      await coordinator.compactAudio(meetingID: record.id, with: MeetingAudioCompactor())
+        == .committed)
+
+    let silenceEntered = MeetingPlaybackControllerTests.SignalLatch()
+    let releaseSilence = DispatchSemaphore(value: 0)
+    defer { releaseSilence.signal() }
+    let device = MeetingPlaybackDevice()
+
+    do {
+      let output = MeetingPlaybackEngineOutput(device: device) {
+        SlowGraph {
+          silenceEntered.fire()
+          releaseSilence.wait()
+        }
+      }
+      let player = MeetingPlaybackController(
+        media: .transcript(Silence()), durationMs: 3_000, output: output,
+        sourceID: .meeting(record.id), arbiter: arbiter)
+      player.play()
+      await MeetingCoordinatorTests.eventually("playing") { player.state == .playing }
+    }
+
+    try await silenceEntered.wait("implicit silence entered")
+    let retirement = Task { await coordinator.retireSupersededAudio(meetingID: record.id) }
+    // Prove retirement passed the initial guard and is blocked inside waitForSilence before reopening.
+    try await waitEntered.wait("retirement entered waitForSilence")
+
+    // Reopening the meeting registers a new player while compaction is awaiting old driver silence.
+    let reopened = MeetingPlaybackController(
+      media: .transcript(Silence()), durationMs: 3_000,
+      output: MeetingPlaybackControllerTests.FakeOutput(), sourceID: .meeting(record.id),
+      arbiter: arbiter)
+    _ = reopened
+    #expect(arbiter.hasPlayer(.meeting(record.id)))
+
+    releaseSilence.signal()
+    #expect(await retirement.value == .refused)
+    for name in Self.originals(record) {
+      #expect(try Self.names(harness, record.id).contains(name))
+    }
+  }
 }
 #endif
