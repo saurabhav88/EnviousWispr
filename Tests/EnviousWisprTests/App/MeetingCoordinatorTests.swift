@@ -2472,6 +2472,112 @@ struct MeetingCoordinatorTests {
       #expect(coordinator.notice != .lowDisk && !coordinator.queueWaitsForSpace)
     }
 
+    @Test(
+      "#5232: a Delete or Delete audio whose save fails while the queue skipped the meeting still gets it transcribed",
+      .bug("https://github.com/saurabhav88/EnviousWispr/issues/5232", "failed delete strands a queued meeting"),
+      arguments: [false, true], [false, true])
+    func failedRemovalDuringDrainRequeues(audioOnly: Bool, busy: Bool) async throws {
+      let harness = try Harness()
+      func recovered(_ createdAt: Date) throws -> MeetingRecord {
+        var record = MeetingRecord(
+          createdAt: createdAt, engine: .parakeet, trackStatus: [.microphone: .captured])
+        try harness.store.create(record)
+        record.state = .recording
+        try harness.store.save(record)
+        try MeetingAudioFixture.writeSegment(
+          in: harness.store.folder(for: record.id), index: 1, startMs: 0, frames: 8_000)
+        return record
+      }
+      // The older meeting is selected first; `busy` adds a newer one whose pass is held.
+      let id = try recovered(Date(timeIntervalSinceNow: -60)).id
+      let other = busy ? try recovered(Date()).id : nil
+      let hold = Gate()
+      let firstJob = SettledFlag()
+      if busy {
+        harness.jobBehavior = { _ in
+          if !firstJob.settled {
+            firstJob.settled = true
+            await hold.wait()
+          }
+          return Self.result()
+        }
+      }
+      let disk = Gate()
+      harness.freeBytesGate = disk
+      let gate = harness.writeGate
+      let mark: @Sendable (MeetingRecord) -> Bool = { $0.deletionRequested || !$0.audioKept }
+      gate.holdNext(where: mark)
+      gate.failWrites(where: mark)
+      let coordinator = harness.coordinator
+      coordinator.launch()
+      await Self.eventually("queue read parked") { disk.parked }
+      let removal = Task {
+        audioOnly
+          ? await coordinator.deleteAudio(meetingID: id) : await coordinator.delete(meetingID: id)
+      }
+      let entered = await withCheckedContinuation { continuation in
+        DispatchQueue.global().async {
+          continuation.resume(returning: gate.entered.wait(timeout: .now() + 10))  // deadline-fallback: around the write signal
+        }
+      }
+      // The queue passes over the meeting while its removal is saved, and either ends or runs
+      // the other meeting.
+      disk.open()
+      if let other {
+        // Claimed before its save, which waits behind the held mark in the one writer.
+        await Self.eventually("other pass claimed", drainFiles: false) {
+          coordinator.processing?.meetingID == other
+        }
+      } else {
+        await coordinator.waitForQueueIdleForTesting()
+      }
+      gate.release.signal()
+      #expect(entered == .success)
+      #expect(await removal.value == false)
+      #expect(gate.timedOut.withLock { $0 } == false)
+      if busy { await Self.eventually("other pass held") { hold.parked } }
+      hold.open()
+      await Self.eventually("transcribed after the failed removal") {
+        coordinator.record(id: id)?.state == .ready
+      }
+    }
+
+    @Test(
+      "#5232: with every save failing, Delete All never makes the queue retry a meeting on its own",
+      .bug("https://github.com/saurabhav88/EnviousWispr/issues/5232", "failed delete strands a queued meeting"))
+    func failingDeleteAllNeverStormsTheQueue() async throws {
+      let harness = try Harness()
+      var ids: [UUID] = []
+      for _ in 0..<2 {
+        var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+        try harness.store.create(record)
+        record.state = .queued
+        try harness.store.save(record)
+        try MeetingAudioFixture.writeSegment(
+          in: harness.store.folder(for: record.id), index: 1, startMs: 0, frames: 8_000)
+        ids.append(record.id)
+      }
+      let admissions = OSAllocatedUnfairLock(initialState: [UUID: Int]())
+      harness.writeGate.failWrites { record in
+        if record.state == .processing {
+          admissions.withLock { $0[record.id, default: 0] += 1 }
+        }
+        return true
+      }
+      let expected = Dictionary(uniqueKeysWithValues: ids.map { ($0, 1) })
+      let coordinator = harness.coordinator
+      coordinator.launch()
+      await coordinator.waitForLaunchRecoveryForTesting()
+      await coordinator.waitForQueueIdleForTesting()
+      // The launch drain tried each meeting once; its start could not be saved.
+      #expect(admissions.withLock { $0 } == expected)
+      #expect(await coordinator.deleteForHistoryDeleteAll(meetingIDs: ids) == false)
+      await coordinator.waitForQueueIdleForTesting()
+      // Each failed mark made its meeting eligible again; neither was tried again.
+      #expect(admissions.withLock { $0 } == expected)
+      #expect(ids.allSatisfy { coordinator.record(id: $0)?.state == .queued })
+    }
+
   #endif
 
   @Test("#4118: an interrupted meeting offers no playback until its pass ends")

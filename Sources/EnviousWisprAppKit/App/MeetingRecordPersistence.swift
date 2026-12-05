@@ -20,11 +20,21 @@ import Observation
 @Observable
 final class MeetingRecordPersistence {
   /// What the coordinator does on each outcome: show the new records, tell the user a save
-  /// failed, and log a bounded save still running at its deadline. Set once at construction; neither runs inside a state change of this type.
+  /// failed, log a bounded save still running at its deadline, and look again at a meeting whose
+  /// write was answered. Set once at construction; none runs inside a state change of this type.
   struct Events {
     var published: @MainActor () -> Void
     var failed: @MainActor (Error) -> Void
     var stillRunning: @MainActor () -> Void
+    /// #5232: one write of `id` was answered, success or failure, and both copies are settled.
+    /// `before` holds the two copies as they were just before that answer was applied.
+    var settled: @MainActor (_ id: UUID, _ before: Copies) -> Void
+  }
+
+  /// One meeting's shown and intended copies at one moment.
+  struct Copies {
+    var shown: MeetingRecord?
+    var live: MeetingRecord?
   }
 
   /// Each meeting as last written successfully.
@@ -230,7 +240,8 @@ final class MeetingRecordPersistence {
   /// durable success, else that durable success. Run on
   /// every answer, success or failure, newest or not, so an earlier write that fails after a
   /// newer one was withdrawn rolls back too. A meeting already removed is not brought back.
-  private func answered(_ meetingID: UUID, sequence: Int) {
+  private func answered(_ meetingID: UUID, sequence: Int, before: Copies) {
+    defer { events.settled(meetingID, before) }
     unansweredWrites[meetingID]?.removeAll { $0.sequence == sequence }
     if unansweredWrites[meetingID]?.isEmpty == true { unansweredWrites[meetingID] = nil }
     guard live[meetingID] != nil else { return }
@@ -249,19 +260,21 @@ final class MeetingRecordPersistence {
   /// before an earlier async write's continuation runs), so only a write newer than the one
   /// already shown may replace it. The disk holds the newest anyway (FIFO).
   private func writeSucceeded(_ record: MeetingRecord, sequence: Int) {
+    let before = Copies(shown: records[record.id], live: live[record.id])
     // A meeting removed meanwhile (its folder deleted) is not brought back.
     if live[record.id] != nil, sequence > (durableSequence[record.id] ?? 0) {
       durableSequence[record.id] = sequence
       records[record.id] = withCommittedAudio(record)
       events.published()
     }
-    answered(record.id, sequence: sequence)
+    answered(record.id, sequence: sequence, before: before)
   }
 
   private func writeFailed(
     _ error: Error, record: MeetingRecord, sequence: Int, notifyFailure: Bool = true
   ) {
+    let before = Copies(shown: records[record.id], live: live[record.id])
     if notifyFailure { events.failed(error) }
-    answered(record.id, sequence: sequence)
+    answered(record.id, sequence: sequence, before: before)
   }
 }

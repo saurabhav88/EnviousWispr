@@ -40,7 +40,7 @@ struct MeetingRecordPersistenceTests {
         writer: writer,
         events: .init(
           published: { onPublished() }, failed: { _ in onFailed() },
-          stillRunning: {}))
+          stillRunning: {}, settled: { _, _ in }))
       onPublished = { [unowned self] in published += 1 }
       onFailed = { [unowned self] in failures += 1 }
     }
