@@ -62,6 +62,7 @@ package final class PreflightShareNoticeGate {
   }
 
   private var pendingNotices: [SharedMediaNotice] = []
+  private var inFlightNotice: SharedMediaNotice?
   private var drainTask: Task<Void, Never>?
   private var drainToken: UUID?
   private let presentAlert: @MainActor (MainRunLoopModal.AlertPlacement, SharedMediaNotice) async -> Bool
@@ -96,15 +97,17 @@ package final class PreflightShareNoticeGate {
 
   package func cancel() {
     pendingNotices.removeAll()
+    inFlightNotice = nil
     drainToken = nil
     drainTask?.cancel()
     drainTask = nil
   }
 
-  /// Cancels only queued (not-yet-presented) notices matching `notice`.
+  /// Cancels only queued (not-yet-presented) notices matching `notice`. Does not cancel an
+  /// unrelated in-flight alert that is already awaiting its presentation turn.
   package func cancelPending(_ notice: SharedMediaNotice) {
     pendingNotices.removeAll { $0 == notice }
-    if pendingNotices.isEmpty {
+    if pendingNotices.isEmpty, inFlightNotice == nil || inFlightNotice == notice {
       cancel()
     }
   }
@@ -117,6 +120,7 @@ package final class PreflightShareNoticeGate {
       if drainToken == token {
         drainToken = nil
         drainTask = nil
+        inFlightNotice = nil
         pendingNotices.removeAll()
       }
     }
@@ -132,6 +136,7 @@ package final class PreflightShareNoticeGate {
           continue
         }
         let notice = pendingNotices.removeFirst()
+        inFlightNotice = notice
         let shown = await presentAlert(
           .nestedOverRelocationOffer(
             offerID: offerID,
@@ -139,6 +144,7 @@ package final class PreflightShareNoticeGate {
           ),
           notice
         )
+        inFlightNotice = nil
         if !shown, !pendingNotices.contains(notice) {
           await requeueAndWaitIfNeeded(notice, eligibility: eligibility)
           continue
@@ -151,6 +157,7 @@ package final class PreflightShareNoticeGate {
           continue
         }
         let notice = pendingNotices.removeFirst()
+        inFlightNotice = notice
         let shown = await presentAlert(
           .queued(
             reason: "preflightShareNotice",
@@ -158,6 +165,7 @@ package final class PreflightShareNoticeGate {
           ),
           notice
         )
+        inFlightNotice = nil
         if !shown, !pendingNotices.contains(notice) {
           await requeueAndWaitIfNeeded(notice, eligibility: eligibility)
           continue

@@ -124,4 +124,35 @@ struct MainRunLoopModalTests {
     await Self.waitUntil { calls.count == 2 }
     #expect(calls.count == 2)
   }
+
+  @Test("cancelPending(.moveToApplications) keeps an active .unavailable alert alive")
+  func cancelPendingDoesNotCancelActiveUnrelatedNotice() async {
+    var unavailableStarted = false
+    var unavailableFinished = false
+    var unavailableCancelled = false
+    var resumeUnavailable: CheckedContinuation<Void, Never>?
+
+    let gate = PreflightShareNoticeGate { _, notice in
+      if notice == .unavailable {
+        unavailableStarted = true
+        await withCheckedContinuation { cont in
+          resumeUnavailable = cont
+        }
+        unavailableCancelled = Task.isCancelled
+        unavailableFinished = true
+      }
+      return true
+    }
+
+    gate.enqueue(.unavailable) { _ in .eligibleStandalone }
+    await Self.waitUntil { unavailableStarted && resumeUnavailable != nil }
+    gate.enqueue(.moveToApplications) { _ in .eligibleStandalone }
+
+    gate.cancelPending(.moveToApplications)
+    await Task.yield()
+    resumeUnavailable?.resume()
+    await Self.waitUntil { unavailableFinished }
+    #expect(unavailableFinished == true)
+    #expect(unavailableCancelled == false)
+  }
 }
