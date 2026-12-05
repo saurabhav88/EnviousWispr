@@ -2475,7 +2475,8 @@ struct MeetingCoordinatorTests {
     @Test(
       "#5232: a Delete, Delete audio or Delete All whose save fails while the queue skipped the meeting still gets it transcribed",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/5232", "failed delete strands a queued meeting"),
-      arguments: ["delete", "audio", "all"], [false, true])
+      // Busy once: a skipped meeting is not counted as tried, whichever removal skipped it.
+      arguments: zip(["delete", "audio", "all", "delete"], [false, false, false, true]))
     func failedRemovalDuringDrainRequeues(removal: String, busy: Bool) async throws {
       let harness = try Harness()
       func recovered(_ createdAt: Date) throws -> MeetingRecord {
@@ -2571,11 +2572,12 @@ struct MeetingCoordinatorTests {
       let coordinator = harness.coordinator
       coordinator.launch()
       await coordinator.waitForLaunchRecoveryForTesting()
-      await coordinator.waitForQueueIdleForTesting()
+      await Self.eventually("launch drain ended") { !coordinator.hasFinalPassWork }
       // The launch drain tried each meeting once; its start could not be saved.
       #expect(admissions.withLock { $0 } == expected)
       #expect(await coordinator.deleteForHistoryDeleteAll(meetingIDs: ids) == false)
-      await coordinator.waitForQueueIdleForTesting()
+      // Bounded: a queue that retried without end fails here instead of stalling the run.
+      await Self.eventually("queue idle") { !coordinator.hasFinalPassWork }
       // Each failed mark made its meeting eligible again; neither was tried again.
       #expect(admissions.withLock { $0 } == expected)
       #expect(ids.allSatisfy { coordinator.record(id: $0)?.state == .queued })
