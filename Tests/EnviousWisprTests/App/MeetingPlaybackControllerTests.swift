@@ -553,7 +553,7 @@ struct MeetingPlaybackControllerTests {
       onSilence?()
     }
 
-    func close() {
+    func tearDown() {
       closedCount += 1
       onClose?()
     }

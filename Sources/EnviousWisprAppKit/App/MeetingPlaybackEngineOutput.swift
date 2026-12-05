@@ -218,7 +218,7 @@ private final class PlaybackDeviceSession: @unchecked Sendable {
       if retiredWhileOpening {
         DispatchQueue.main.async { ready(false) }
         created?.silence()
-        created?.close()
+        created?.tearDown()
         releaseSlotOnce()
       } else {
         let ok = created != nil
@@ -328,7 +328,7 @@ private final class PlaybackDeviceSession: @unchecked Sendable {
       if let silenced = next.silenced {
         graph?.silence()
         silenced()
-        graph?.close()
+        graph?.tearDown()
         graph = nil
         releaseSlotOnce()
         return
@@ -358,7 +358,7 @@ protocol MeetingPlaybackGraph: AnyObject {
   func activate() throws
   func transport(playing: Bool) throws
   func silence()
-  func close()
+  func tearDown()
 }
 
 /// All accesses, including construction and final release, are on the session's private queue.
@@ -440,7 +440,7 @@ private final class NativePlaybackGraph: MeetingPlaybackGraph {
     // queued audio, so Replay and Seek reuse the prepared graph without CoreAudio start/stop.
   }
 
-  func close() {
+  func tearDown() {
     engine.detach(player)
     engine.detach(timePitch)
   }

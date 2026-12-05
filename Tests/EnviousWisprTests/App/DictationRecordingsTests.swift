@@ -941,7 +941,7 @@ struct DictationRecordingsTests {
       func activate() throws {}
       func transport(playing: Bool) throws {}
       func silence() { onSilence() }
-      func close() {}
+      func tearDown() {}
     }
 
     let rig = rig()

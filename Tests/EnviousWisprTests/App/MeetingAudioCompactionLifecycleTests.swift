@@ -912,7 +912,7 @@ struct MeetingAudioCompactionLifecycleTests {
       func activate() throws {}
       func transport(playing: Bool) throws {}
       func silence() { onSilence() }
-      func close() {}
+      func tearDown() {}
     }
 
     let harness = try Harness()
@@ -971,7 +971,7 @@ struct MeetingAudioCompactionLifecycleTests {
       func activate() throws {}
       func transport(playing: Bool) throws {}
       func silence() { onSilence() }
-      func close() {}
+      func tearDown() {}
     }
 
     let waitEntered = MeetingPlaybackControllerTests.SignalLatch()

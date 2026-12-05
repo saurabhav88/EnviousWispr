@@ -1542,6 +1542,30 @@ import EnviousWisprAppKitTestSupport
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedSources.swift", matcher: "finalize",
       text: "return hasher.finalize()", classification: .unrelatedDomain),
+    // #4891: History playback AVAudioEngine graph preparation and playback park/session helpers,
+    // unrelated to ASR model mutation.
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackEngineOutput.swift", matcher: "prepare",
+      text: "next.prepare(makeGraph, released: { [device] in device.released() }) {",
+      classification: .unrelatedDomain),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackEngineOutput.swift", matcher: "prepare",
+      text: "engine.prepare()", classification: .unrelatedDomain),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackEngineOutput.swift", matcher: "prepare",
+      text: "engine.prepare()", classification: .unrelatedDomain),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackController.swift", matcher: "beginSession",
+      text: "let receipt = arbiter.beginSession(for: self)", classification: .unrelatedDomain),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackController.swift", matcher: "park",
+      text: "park(at: .paused)", classification: .unrelatedDomain),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackController.swift", matcher: "park",
+      text: "park(at: .finished)", classification: .unrelatedDomain),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackController.swift", matcher: "park",
+      text: "park(at: .finished)", classification: .unrelatedDomain),
   ]
 
   // MARK: Live scan
