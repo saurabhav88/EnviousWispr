@@ -197,21 +197,69 @@ import Testing
 
     @MainActor
     @Test(
-      "accessibilityGrantedLive reflects a fresh grant the cache hasn't seen, with no side effect")
-    func liveReadDivergesFromStaleCacheWithoutSideEffect() {
+      "resolvedAccessibilityGranted stays nil while unresolved and liveAccessibilityGranted has no telemetry side effect"
+    )
+    func resolvedAccessibilityUpdatesOffMainWithoutTelemetry() async {
       let live = BoolBox(false)
       var telemetryCount = 0
       let svc = PermissionsService(
         accessibilityReader: { live.read() },
+        microphoneReader: { .authorized },
+        calendarReader: { .granted },
         emitTelemetry: { _, _, _ in telemetryCount += 1 },
         initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: false),
         flagStore: TestDefaults.permissionFlags())
       #expect(svc.accessibilityGranted == false)
+      #expect(svc.resolvedAccessibilityGranted == false)
 
       live.set(true)
-      #expect(svc.accessibilityGrantedLive == true)
       #expect(svc.accessibilityGranted == false)
+      let outcome = await svc.liveAccessibilityGranted(deadline: .now + .seconds(2))
+      #expect(outcome == .value(true))
+      // Non-publishing live query leaves cached snapshot and telemetry unchanged; refresh publishes it.
+      #expect(svc.accessibilityGranted == false)
+      #expect(svc.resolvedAccessibilityGranted == false)
       #expect(telemetryCount == 0)
+
+      final class ChangeBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Bool, Never>?
+        private var result: Bool?
+
+        func complete(_ value: Bool) {
+          let cont: CheckedContinuation<Bool, Never>? = lock.withLock {
+            guard result == nil else { return nil }
+            result = value
+            let pending = continuation
+            continuation = nil
+            return pending
+          }
+          cont?.resume(returning: value)
+        }
+
+        func wait() async -> Bool {
+          await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+            let existing: Bool? = lock.withLock {
+              if let result { return result }
+              continuation = cont
+              return nil
+            }
+            if let existing { cont.resume(returning: existing) }
+          }
+        }
+      }
+
+      let changeBox = ChangeBox()
+      svc.onPermissionChange = { changeBox.complete(true) }
+      svc.refreshAccessibilityStatus()
+      DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: DispatchTime.now() + 2) {
+        changeBox.complete(false)
+      }
+      let updated = await changeBox.wait()
+      #expect(updated)
+      #expect(svc.accessibilityGranted == true)
+      #expect(svc.resolvedAccessibilityGranted == true)
+      #expect(telemetryCount == 1)
     }
 
     @MainActor

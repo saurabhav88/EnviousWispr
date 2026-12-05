@@ -114,6 +114,11 @@ final class OnboardingCoordinator {
     /// Observers (telemetry and window wiring attach here; none emit from this file).
     var onPracticeOutcome: (OnboardingPracticeOutcome) -> Void = { _ in }
     var onCompleted: () -> Void = {}
+    /// Bounded live permission verification on explicit Skip Ahead press (`#4973`).
+    var freshPermissions:
+      (@MainActor (_ deadline: ContinuousClock.Instant) async -> (
+        microphone: Bool, accessibility: Bool
+      )?)? = nil
   }
 
   private let deps: Dependencies
@@ -199,6 +204,8 @@ final class OnboardingCoordinator {
   @ObservationIgnored private(set) var skipAheadVisitID = UUID().uuidString
   /// #4845: when this window visit first reached Getting ready (monotonic), set at the transition.
   @ObservationIgnored private var gettingReadyEnteredAt: TimeInterval?
+  /// Single-flight guard for `acceptSkipAhead` while awaiting a bounded fresh permission check.
+  @ObservationIgnored private var skipAheadInFlight = false
 
   init(dependencies: Dependencies, trackTasksForTests: Bool = false) {
     deps = dependencies
@@ -340,12 +347,15 @@ final class OnboardingCoordinator {
 
   /// Every fact the Skip ahead offer and its buttons depend on, read synchronously from the
   /// owners now: never the last measured readiness, which a pending re-measure may have cleared.
-  func skipAheadFacts() -> OnboardingSkipOffer.Facts {
+  func skipAheadFacts(
+    verifiedPermissions: (microphone: Bool, accessibility: Bool)? = nil
+  ) -> OnboardingSkipOffer.Facts {
     let pick = state.choices.polish
     return skipAheadFacts(
       speechPhase: state.choices.speech.map { deps.downloads.speechPhase($0) },
       polishPhase: pick.flatMap { deps.downloads.polishPhase($0) },
-      polishQueued: pick != nil && queuedPolish == pick)
+      polishQueued: pick != nil && queuedPolish == pick,
+      verifiedPermissions: verifiedPermissions)
   }
 
   /// The same facts for the runtime's poll, with both download phases and the queue taken from
@@ -366,13 +376,14 @@ final class OnboardingCoordinator {
 
   private func skipAheadFacts(
     speechPhase: OnboardingDownloadPhase?, polishPhase: OnboardingDownloadPhase?,
-    polishQueued: Bool
+    polishQueued: Bool,
+    verifiedPermissions: (microphone: Bool, accessibility: Bool)? = nil
   ) -> OnboardingSkipOffer.Facts {
     let choices = state.choices
     var speechReady = false
     if let speech = choices.speech, speechPhase == .installed {
       let engine = deps.readinessSources.engine()
-      let grants = deps.readinessSources.permissions()
+      let grants = verifiedPermissions ?? deps.readinessSources.permissions()
       speechReady =
         engine.selected == speech && engine.readiness == .ready && grants.microphone
         && grants.accessibility
@@ -448,12 +459,51 @@ final class OnboardingCoordinator {
   /// form). Re-reads every fact now and refuses without any side effect unless the offer is still
   /// valid; on acceptance grants the Practice bypass and starts a queued polish download.
   @discardableResult
-  func acceptSkipAhead(pick: String, secondsLeft: Double?, waitedSeconds: Double) -> Bool {
-    guard isActive else { return false }
-    let facts = skipAheadFacts()
-    guard facts.polishPick == pick, OnboardingSkipOffer.isEligible(facts),
-      let speech = state.choices.speech
+  func acceptSkipAhead(
+    pick: String, secondsLeft: Double?, waitedSeconds: Double,
+    stillCurrent: @MainActor () -> Bool = { true }
+  ) async -> Bool {
+    guard isActive, !skipAheadInFlight else { return false }
+    skipAheadInFlight = true
+    defer { skipAheadInFlight = false }
+    let startGeneration = generation
+    let startStep = state.step
+    let startSpeech = state.choices.speech
+    let startPolish = state.choices.polish
+    let preFacts = skipAheadFacts()
+    guard preFacts.polishPick == pick, OnboardingSkipOffer.isEligible(preFacts),
+      let speech = startSpeech
     else {
+      lastRefusal = "the Skip ahead offer is no longer current"
+      onChange?()
+      return false
+    }
+    let grants: (microphone: Bool, accessibility: Bool)
+    if let freshCheck = deps.freshPermissions {
+      guard let checked = await freshCheck(.now + .seconds(2)) else {
+        if isActive {
+          lastRefusal = "the Skip ahead offer is no longer current"
+          onChange?()
+        }
+        return false
+      }
+      grants = checked
+    } else {
+      grants = deps.readinessSources.permissions()
+    }
+    guard isActive, stillCurrent(), generation == startGeneration,
+      state.step == .gettingReady, state.step == startStep,
+      state.choices.speech == speech, state.choices.polish == startPolish,
+      state.choices.polish == pick
+    else {
+      if isActive {
+        lastRefusal = "the Skip ahead offer is no longer current"
+        onChange?()
+      }
+      return false
+    }
+    let postFacts = skipAheadFacts(verifiedPermissions: grants)
+    guard postFacts.polishPick == pick, OnboardingSkipOffer.isEligible(postFacts) else {
       lastRefusal = "the Skip ahead offer is no longer current"
       onChange?()
       return false

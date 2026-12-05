@@ -331,10 +331,10 @@ struct SetupScreenSources {
 
 /// The two permissions' owners for Setup's Permissions screen (#4528 D4b, plan M81).
 struct SetupPermissionsSources {
-  /// `PermissionsService.microphoneStatusLive` (the DEBUG simulation answers here too).
-  var microphone: @MainActor () -> AVAuthorizationStatus
-  /// `PermissionsService.accessibilityGrantedLive`.
-  var accessibilityAllowed: @MainActor () -> Bool
+  /// Cached resolved microphone state (`nil` until the initial off-main read completes).
+  var microphone: @MainActor () -> AVAuthorizationStatus?
+  /// Cached resolved Accessibility trust (`nil` until the initial off-main read completes).
+  var accessibilityAllowed: @MainActor () -> Bool?
   /// The dictation key's spoken name for the Accessibility card ("Right Option").
   var dictationKey: @MainActor () -> String
   var actions: SetupPermissionsActions
@@ -434,9 +434,12 @@ private struct SetupPermissionsRoute: View {
     // Reading the flow's grants subscribes this route to them, so a change re-renders it with
     // fresh live states (the screen keeps its own waiting rows and bounce).
     let _ = (model.state.readiness.microphoneGranted, model.state.readiness.accessibilityGranted)
+    let micStatus = sources?.microphone()
+    let axStatus = sources?.accessibilityAllowed()
     SetupPermissionsScreen(
-      microphone: .init(sources?.microphone() ?? .notDetermined),
-      accessibilityAllowed: sources?.accessibilityAllowed() ?? false,
+      microphone: .init(micStatus),
+      accessibilityAllowed: axStatus ?? false,
+      accessibilityResolved: axStatus != nil,
       dictationKey: sources?.dictationKey() ?? "",
       actions: sources?.actions ?? SetupPermissionsActions(microphone: {}, accessibility: { _ in }),
       onContinue: { if model.state.step == .permissions { model.send(.next) } },

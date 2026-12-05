@@ -458,14 +458,14 @@ struct OnboardingRuntimeTests {
 
     r.beginOfferVisit()  // window closed and reopened
     #expect(r.skipOffer == .hidden && r.offerVisit != firstVisit && r.skipOfferPick == nil)
-    #expect(!r.skipAhead(visit: firstVisit, pick: "eg1.mini"))
+    #expect(await !r.skipAhead(visit: firstVisit, pick: "eg1.mini"))
     world.uptime = 61
     r.tick()
     #expect(r.skipOffer == .hidden)
     world.uptime = 121
     r.tick()
     #expect(r.skipOffer == .card && rows == [.offered, .keptWaiting, .offered])
-    #expect(r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
+    #expect(await r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
     #expect(c.state.step == .practice && rows.last == .skipped)
     r.stop()
   }
@@ -496,11 +496,11 @@ struct OnboardingRuntimeTests {
     let visit = r.offerVisit
     r.endOfferVisit()  // the window closed
     #expect(r.skipOffer == .hidden && r.offerVisit != visit)
-    #expect(!r.skipAhead(visit: visit, pick: "eg1.mini"))
+    #expect(await !r.skipAhead(visit: visit, pick: "eg1.mini"))
     world.uptime = 200
     r.tick()  // polling goes on while the window is closed
     #expect(r.skipOffer == .hidden)
-    #expect(!r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
+    #expect(await !r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
     #expect(!r.keepWaiting(visit: r.offerVisit, pick: "eg1.mini"))
     #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
     r.beginOfferVisit()  // reopened at 200: a new minute
@@ -577,8 +577,116 @@ struct OnboardingRuntimeTests {
     // The transfer moves on to verifying: the press is refused and the button leaves at once.
     world.polishPhase[.egOne(.mini)] = .verifying
     phase = .verifying
-    #expect(!r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
+    #expect(await !r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
     #expect(r.skipOffer == .hidden, "a button that cannot work stayed on screen")
     r.stop()
+  }
+
+  @Test("tick refreshes mic and Accessibility caches via injected non-blocking hook")
+  func tickRefreshesPermissionsHook() {
+    let world = OnboardingCoordinatorTests.World()
+    let c = world.coordinator()
+    var refreshes = 0
+    let r = OnboardingRuntime(
+      coordinator: c, facts: OnboardingLiveFacts(),
+      inputs: .init(
+        readObservedFacts: { AnyHashable(0) },
+        downloadSnapshot: { nil },
+        downloadsFinished: { false },
+        sampleAppleIntelligence: { .available },
+        recheckAppleIntelligence: {},
+        now: { Self.t0 },
+        sleep: { _ in try? await Task.sleep(for: .seconds(3600)) },
+        pollInterval: .seconds(3600),
+        refreshPermissions: { refreshes += 1 }))
+    c.begin()
+    r.start()
+    r.tick()
+    r.tick()
+    #expect(refreshes == 2)
+    r.stop()
+  }
+
+  @Test("Keep waiting during an in-flight Skip ahead invalidates the pending skip")
+  func keepWaitingInvalidatesPendingSkipAhead() async throws {
+    @MainActor
+    final class FreshProbe {
+      var resume: CheckedContinuation<(microphone: Bool, accessibility: Bool)?, Never>?
+      private var enteredCont: CheckedContinuation<Bool, Never>?
+      private var hasEntered = false
+
+      func markEntered(_ cont: CheckedContinuation<(microphone: Bool, accessibility: Bool)?, Never>) {
+        resume = cont
+        hasEntered = true
+        let pending = enteredCont
+        enteredCont = nil
+        pending?.resume(returning: true)
+      }
+
+      func waitEntered(timeoutMilliseconds: Int = 2_000) async -> Bool {
+        if hasEntered { return true }
+        return await withCheckedContinuation { cont in
+          if hasEntered {
+            cont.resume(returning: true)
+            return
+          }
+          enteredCont = cont
+          DispatchQueue.global(qos: .userInitiated).asyncAfter(
+            deadline: .now() + .milliseconds(timeoutMilliseconds)
+          ) { [weak self] in
+            Task { @MainActor [weak self] in
+              guard let self, let pending = self.enteredCont else { return }
+              self.enteredCont = nil
+              pending.resume(returning: false)
+            }
+          }
+        }
+      }
+    }
+    let probe = FreshProbe()
+    let world = OnboardingCoordinatorTests.World()
+    world.speechPhase[.parakeet] = .installed
+    world.polishPhase[.egOne(.mini)] = .downloading(fraction: 0.3)
+    world.freshPermissions = { _ in
+      await withCheckedContinuation { cont in
+        probe.markEntered(cont)
+      }
+    }
+    let c = try OnboardingCoordinatorTests.atGettingReady(world)
+    var rows: [OnboardingTelemetry.SkipAheadAction] = []
+    c.onObservation = { if case .skipAhead(let action, _, _, _, _) = $0 { rows.append(action) } }
+    let polish = OnboardingDownloadSnapshot.Pick(
+      id: "polish:eg1.mini", phase: .downloading(fraction: nil), downloadedBytes: nil,
+      totalBytes: nil)
+    let r = Self.runtime(
+      world, c, Facts(), clock: { Self.t0 }, snapshot: { .init(speech: Self.speechInstalled, polish: polish) },
+      uptime: { world.uptime })
+    defer {
+      probe.resume?.resume(returning: nil)
+      probe.resume = nil
+      r.stop()
+    }
+    r.start()
+    r.beginOfferVisit()
+    world.uptime = 60
+    r.tick()
+    try #require(r.skipOffer == .card)
+    #expect(rows == [.offered])
+
+    let pendingSkip = Task {
+      await r.skipAhead(visit: r.offerVisit, pick: "eg1.mini")
+    }
+    try #require(await probe.waitEntered())
+
+    // Pressing Keep waiting while the permission check is slow must invalidate the pending skip.
+    #expect(r.keepWaiting(visit: r.offerVisit, pick: "eg1.mini"))
+    #expect(r.skipOffer == .line && rows == [.offered, .keptWaiting])
+
+    probe.resume?.resume(returning: (true, true))
+    probe.resume = nil
+    let skipResult = await pendingSkip.value
+    #expect(!skipResult)
+    #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
+    #expect(rows == [.offered, .keptWaiting])
   }
 }

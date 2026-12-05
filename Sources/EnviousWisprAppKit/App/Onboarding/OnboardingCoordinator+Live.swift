@@ -77,8 +77,8 @@ extension OnboardingCoordinator.Dependencies {
         },
         permissions: {
           (
-            owners.permissions.microphoneStatusLive == .authorized,
-            owners.permissions.accessibilityGrantedLive
+            owners.permissions.resolvedMicrophoneStatus == .authorized,
+            owners.permissions.resolvedAccessibilityGranted == true
           )
         })),
       legacyState: { settings.onboardingState },
@@ -132,7 +132,16 @@ extension OnboardingCoordinator.Dependencies {
         #endif
       },
       onPracticeOutcome: onPracticeOutcome,
-      onCompleted: onCompleted)
+      onCompleted: onCompleted,
+      freshPermissions: { deadline in
+        async let micOutcome = owners.permissions.liveMicrophoneStatus(deadline: deadline)
+        async let axOutcome = owners.permissions.liveAccessibilityGranted(deadline: deadline)
+        let (mic, ax) = await (micOutcome, axOutcome)
+        guard case .value(let status) = mic, case .value(let granted) = ax else {
+          return nil
+        }
+        return (status == .authorized, granted)
+      })
   }
 }
 
@@ -187,6 +196,9 @@ extension OnboardingRuntime.Inputs {
       now: { Date() },
       readOfferStage: { [weak coordinator] in
         OnboardingLiveMapping.offerStage(owners, choices: coordinator?.state.choices ?? .init())
+      },
+      refreshPermissions: {
+        owners.permissions.refreshAllStatuses(domains: [.microphone, .accessibility])
       })
   }
 }
@@ -400,7 +412,7 @@ enum OnboardingLiveMapping {
       }
     }
     facts.append(
-      "perm:\(owners.permissions.microphoneStatus.rawValue):\(owners.permissions.accessibilityGranted)"
+      "perm:\(owners.permissions.resolvedMicrophoneStatus?.rawValue ?? -1):\(owners.permissions.resolvedAccessibilityGranted.map { $0 ? "1" : "0" } ?? "?")"
     )
     return AnyHashable(facts)
   }

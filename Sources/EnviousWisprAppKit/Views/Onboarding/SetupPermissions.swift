@@ -7,13 +7,18 @@ import SwiftUI
 /// verbatim). Pure presentation over the two live permission states; it reads and sends no flow
 /// event. Auto-advance belongs to the flow (`readinessChanged` moves Permissions to Key).
 enum SetupPermissions {
-  /// The microphone row's state, from the live `AVAuthorizationStatus`.
+  /// The microphone row's state, from the live or cached `AVAuthorizationStatus` (`nil` while
+  /// the initial off-main read has not yet resolved).
   enum Microphone: Equatable {
-    case notAsked, allowed, turnedOff
+    case checking, notAsked, allowed, turnedOff
 
     /// Restricted (device management) and any future status read as turned off: the row then
     /// offers System Settings, never a request macOS would answer with no prompt.
-    init(_ status: AVAuthorizationStatus) {
+    init(_ status: AVAuthorizationStatus?) {
+      guard let status else {
+        self = .checking
+        return
+      }
       switch status {
       case .notDetermined: self = .notAsked
       case .authorized: self = .allowed
@@ -24,7 +29,7 @@ enum SetupPermissions {
   }
 
   /// What each row shows (mockup `micGranted`/`micAsk`/`micFix`, `axGranted`/`axAsk`/`axLater`).
-  enum MicrophoneRow: Equatable { case allowed, ask, fix }
+  enum MicrophoneRow: Equatable { case checking, allowed, ask, fix }
   enum AccessibilityRow: Equatable { case allowed, ask, later }
 
   /// The two permissions the screen asks for; a row waits for System Settings after Open Settings.
@@ -32,22 +37,27 @@ enum SetupPermissions {
 
   static func microphoneRow(_ microphone: Microphone) -> MicrophoneRow {
     switch microphone {
+    case .checking: .checking
     case .allowed: .allowed
     case .notAsked: .ask
     case .turnedOff: .fix
     }
   }
 
-  /// Accessibility is asked only once the microphone is allowed ("Step 2 of 2" until then).
-  static func accessibilityRow(microphone: Microphone, accessibilityAllowed: Bool)
-    -> AccessibilityRow
-  {
+  /// Accessibility is asked only once the microphone is allowed ("Step 2 of 2" until then) and
+  /// stays non-actionable while Accessibility status has not yet resolved.
+  static func accessibilityRow(
+    microphone: Microphone, accessibilityAllowed: Bool, accessibilityResolved: Bool = true
+  ) -> AccessibilityRow {
+    guard accessibilityResolved else { return .later }
     if accessibilityAllowed { return .allowed }
     return microphone == .allowed ? .ask : .later
   }
 
-  static func bothAllowed(_ microphone: Microphone, _ accessibilityAllowed: Bool) -> Bool {
-    microphone == .allowed && accessibilityAllowed
+  static func bothAllowed(
+    _ microphone: Microphone, _ accessibilityAllowed: Bool, accessibilityResolved: Bool = true
+  ) -> Bool {
+    microphone == .allowed && accessibilityResolved && accessibilityAllowed
   }
 
   /// System Settings pane breadcrumb for Accessibility by macOS version (#4922).
@@ -65,28 +75,41 @@ enum SetupPermissions {
     return "Privacy & Security"
   }
 
-  static func title(_ microphone: Microphone, accessibilityAllowed: Bool) -> LocalizedStringKey {
-    if bothAllowed(microphone, accessibilityAllowed) { return "Permissions are set" }
+  static func title(
+    _ microphone: Microphone, accessibilityAllowed: Bool, accessibilityResolved: Bool = true
+  ) -> LocalizedStringKey {
+    if bothAllowed(microphone, accessibilityAllowed, accessibilityResolved: accessibilityResolved) {
+      return "Permissions are set"
+    }
     return microphone == .turnedOff ? "One switch to flip" : "Two quick permissions"
   }
 
-  static func subtitle(_ microphone: Microphone, accessibilityAllowed: Bool) -> LocalizedStringKey {
-    bothAllowed(microphone, accessibilityAllowed)
+  static func subtitle(
+    _ microphone: Microphone, accessibilityAllowed: Bool, accessibilityResolved: Bool = true
+  ) -> LocalizedStringKey {
+    bothAllowed(microphone, accessibilityAllowed, accessibilityResolved: accessibilityResolved)
       ? "Next, choose your dictation key."
       : "macOS asks before any app can listen or type.\nYou stay in control of both."
   }
 
-  static func note(_ microphone: Microphone, accessibilityAllowed: Bool, waiting: Bool)
-    -> LocalizedStringKey
-  {
+  static func note(
+    _ microphone: Microphone, accessibilityAllowed: Bool, waiting: Bool,
+    accessibilityResolved: Bool = true
+  ) -> LocalizedStringKey {
     if waiting { return "Waiting for the switch in System Settings…" }
-    return bothAllowed(microphone, accessibilityAllowed)
+    if microphone == .checking || !accessibilityResolved { return "Checking permissions…" }
+    return bothAllowed(
+      microphone, accessibilityAllowed, accessibilityResolved: accessibilityResolved)
       ? "Taking you to your dictation key…" : "Setup continues once both permissions are on."
   }
 
   /// Lips mood (mockup: triumph when both are on, smile once the microphone is, else idle).
-  static func mood(_ microphone: Microphone, accessibilityAllowed: Bool) -> LipsAnimationState {
-    if bothAllowed(microphone, accessibilityAllowed) { return .triumph }
+  static func mood(
+    _ microphone: Microphone, accessibilityAllowed: Bool, accessibilityResolved: Bool = true
+  ) -> LipsAnimationState {
+    if bothAllowed(microphone, accessibilityAllowed, accessibilityResolved: accessibilityResolved) {
+      return .triumph
+    }
     return microphone == .allowed ? .smile : .idle
   }
 

@@ -1163,9 +1163,9 @@ public final class PermissionsService {
     return .value(granted)
   }
 
-  // MARK: Temporary sync bridges (removed in PR 2B/2C once Onboarding/Meeting migrate)
+  // MARK: Temporary sync bridges (removed in PR 2C once Meeting migrates)
 
-  /// Live synchronous read kept temporarily for un-migrated PR 2 dictation/kernel callers.
+  /// Live synchronous read kept temporarily for un-migrated PR 2C meeting callers.
   public var microphonePermissionIsDenied: Bool {
     switch microphoneStatusLive {
     case .denied, .restricted: return true
@@ -1173,7 +1173,7 @@ public final class PermissionsService {
     }
   }
 
-  /// Live synchronous read kept temporarily for un-migrated PR 2 callers.
+  /// Live synchronous read kept temporarily for un-migrated PR 2C callers.
   public var microphoneStatusLive: AVAuthorizationStatus {
     #if DEBUG
       if let microphone = simulated?.microphone { return microphone }
@@ -1181,17 +1181,9 @@ public final class PermissionsService {
     return microphoneReader()
   }
 
-  /// Live synchronous read kept temporarily for un-migrated PR 2 callers.
+  /// Live synchronous read kept temporarily for un-migrated PR 2C callers.
   public var microphoneNeedsAsking: Bool {
     microphoneStatusLive == .notDetermined
-  }
-
-  /// Live synchronous read kept temporarily for un-migrated PR 2 callers.
-  public var accessibilityGrantedLive: Bool {
-    #if DEBUG
-      if let accessibility = simulated?.accessibility { return accessibility }
-    #endif
-    return accessibilityReader()
   }
 
   /// Request microphone access. Returns true if granted.

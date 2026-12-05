@@ -189,11 +189,22 @@ struct SetupPracticeRoute: View {
     }
   }
 
+  /// Suppresses `.microphoneOff` / `.accessibilityOff` while `PermissionsService` has not yet
+  /// resolved its initial off-main read (`nil`).
+  static func permissionOffFlags(from permissions: SetupPermissionsSources?) -> (
+    microphoneOff: Bool, accessibilityOff: Bool
+  ) {
+    (
+      microphoneOff: permissions?.microphone().map { $0 != .authorized } ?? false,
+      accessibilityOff: permissions?.accessibilityAllowed().map { !$0 } ?? false
+    )
+  }
+
   private func displayed(_ take: SetupPracticeTake) -> SetupPracticeState {
-    let permissions = model.sources.permissions
+    let flags = Self.permissionOffFlags(from: model.sources.permissions)
     return Self.displayed(
-      take, microphoneOff: permissions.map { $0.microphone() != .authorized } ?? false,
-      accessibilityOff: permissions.map { !$0.accessibilityAllowed() } ?? false,
+      take, microphoneOff: flags.microphoneOff,
+      accessibilityOff: flags.accessibilityOff,
       usable: model.isPracticeUsable, attempt: attempt, polishOn: polishIsOn)
   }
 
