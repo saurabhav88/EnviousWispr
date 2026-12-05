@@ -451,53 +451,84 @@ extension HistoryPaste {
             })
         },
         manualPasteScreenSharing: { text, snapshot, target, beforeWrite, onWrite, checkAccessibility, evaluateCallerState in
-          var finalReason: ClipboardFallbackReason = .remoteCopied
-          let result = await ClipboardCleanup.manualPasteAsync(
-            text: text, restore: false, markTransient: false, on: .general,
+          await HistoryPaste.liveScreenSharingPaste(
+            text: text, snapshot: snapshot, target: target,
             beforeWrite: beforeWrite,
-            beforeDispatch: { writtenChangeCount in
-              let bounced = await PasteService.bounceFocusForScreenSharing(targetApp: target)
-              guard await checkAccessibility() == .value(true) else {
-                return .abortAndRestore
-              }
-              guard bounced else {
-                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
-              }
-              let state = PasteService.screenSharingSharedClipboardState(
-                pid: target.processIdentifier, bundleURL: target.bundleURL)
-              guard state == .on else {
-                finalReason =
-                  state == .off ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
-                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
-              }
-              guard
-                PasteService.focusedElementAndWindowMatch(
-                  pid: target.processIdentifier,
-                  expectedElement: snapshot?.element,
-                  expectedWindow: snapshot?.window)
-              else {
-                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
-              }
-              let callerGate = evaluateCallerState()
-              guard callerGate == .proceed else { return callerGate }
-              guard !target.isTerminated,
-                NSWorkspace.shared.frontmostApplication?.processIdentifier
-                  == target.processIdentifier,
-                NSPasteboard.general.changeCount == writtenChangeCount,
-                !PasteService.userModifiersHeld()
-              else { return .keepCopied }
-              return .proceed
-            },
             onWrite: onWrite,
-            dispatch: {
-              PasteService.postPasteKeystrokeResult(
-                keyCode: SyntheticCopyChord.commandVKeyCode(), modifier: .command)
-            })
-          return (result, finalReason)
+            checkAccessibility: checkAccessibility,
+            evaluateCallerState: evaluateCallerState)
         },
         manualCopy: { text, beforeWrite, onWrite in
           await ClipboardCleanup.manualCopy(
             text: text, on: .general, beforeWrite: beforeWrite, onWrite: onWrite)
         }))
+  }
+
+  /// Screen Sharing dispatch helper exercised directly by production `.live` wiring and
+  /// `HistoryPasteTests` against an isolated pasteboard.
+  static func liveScreenSharingPaste(
+    text: String,
+    snapshot: ManualPasteFocusSnapshot?,
+    target: NSRunningApplication,
+    beforeWrite: @escaping @MainActor () -> Bool = { true },
+    onWrite: @escaping @MainActor (ClipboardWriteReceipt) -> Void = { _ in },
+    checkAccessibility: @escaping @MainActor () async -> PermissionQueryOutcome<Bool>,
+    evaluateCallerState: @escaping @MainActor () -> ClipboardCleanup.AsyncManualDispatchGate,
+    pasteboard: NSPasteboard = .general,
+    bounceFocus: @escaping @MainActor (NSRunningApplication) async -> Bool = {
+      await PasteService.bounceFocusForScreenSharing(targetApp: $0)
+    },
+    sharedClipboardState: @escaping @MainActor (pid_t, URL?) -> PasteService.ScreenSharingClipboardState = {
+      PasteService.screenSharingSharedClipboardState(pid: $0, bundleURL: $1)
+    },
+    focusMatches: @escaping @MainActor (pid_t, ManualPasteFocusSnapshot?) -> Bool = {
+      pid, snapshot in
+      PasteService.focusedElementAndWindowMatch(
+        pid: pid, expectedElement: snapshot?.element, expectedWindow: snapshot?.window)
+    },
+    frontmostPID: @escaping @MainActor () -> pid_t? = {
+      NSWorkspace.shared.frontmostApplication?.processIdentifier
+    },
+    modifiersHeld: @escaping @MainActor () -> Bool = {
+      PasteService.userModifiersHeld()
+    },
+    dispatch: @escaping @MainActor () -> PasteService.PasteKeystrokeResult = {
+      PasteService.postPasteKeystrokeResult(
+        keyCode: SyntheticCopyChord.commandVKeyCode(), modifier: .command)
+    }
+  ) async -> (result: ClipboardCleanup.ManualClipboardResult, reason: ClipboardFallbackReason) {
+    var finalReason: ClipboardFallbackReason = .remoteCopied
+    let result = await ClipboardCleanup.manualPasteAsync(
+      text: text, restore: false, markTransient: false, on: pasteboard,
+      beforeWrite: beforeWrite,
+      beforeDispatch: { writtenChangeCount in
+        let bounced = await bounceFocus(target)
+        guard await checkAccessibility() == .value(true) else {
+          return .abortAndRestore
+        }
+        guard bounced else {
+          return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+        }
+        let state = sharedClipboardState(target.processIdentifier, target.bundleURL)
+        guard state == .on else {
+          finalReason =
+            state == .off ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
+          return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+        }
+        guard focusMatches(target.processIdentifier, snapshot) else {
+          return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+        }
+        let callerGate = evaluateCallerState()
+        guard callerGate == .proceed else { return callerGate }
+        guard !target.isTerminated,
+          frontmostPID() == target.processIdentifier,
+          pasteboard.changeCount == writtenChangeCount,
+          !modifiersHeld()
+        else { return .keepCopied }
+        return .proceed
+      },
+      onWrite: onWrite,
+      dispatch: dispatch)
+    return (result, finalReason)
   }
 }

@@ -70,20 +70,39 @@ struct MicrophonePermissionPreflightTests {
     #expect(capture.startEnginePhaseCallCount == 0)
   }
 
+  @MainActor
+  private final class PreflightSignal {
+    private var fired = false
+    private var waiter: CheckedContinuation<Bool, Never>?
+
+    func fire() {
+      fired = true
+      waiter?.resume(returning: true)
+      waiter = nil
+    }
+
+    func wait(timeout: Duration = .seconds(2)) async -> Bool {
+      if fired { return true }
+      return await withCheckedContinuation { continuation in
+        waiter = continuation
+        Task { @MainActor [weak self] in
+          try? await Task.sleep(for: timeout)
+          guard let self, let pending = self.waiter else { return }
+          self.waiter = nil
+          pending.resume(returning: false)
+        }
+      }
+    }
+  }
+
   @Test("post-await stop or cancel during preflight wins over permissionDenied")
   func stopOrCancelDuringPreflightWinsOverPermissionDenied() async {
     var continuation: CheckedContinuation<PermissionQueryOutcome<Bool>, Never>?
-    var signalReady: (() -> Void)?
-    let enteredTask = Task { @MainActor in
-      await withCheckedContinuation { ready in
-        signalReady = { ready.resume() }
-      }
-    }
+    let entered = PreflightSignal()
     let (wrapper, capture) = makeSession(checkMicrophonePermissionDenied: { _ in
       await withCheckedContinuation {
         continuation = $0
-        signalReady?()
-        signalReady = nil
+        entered.fire()
       }
     })
 
@@ -91,7 +110,7 @@ struct MicrophonePermissionPreflightTests {
       await wrapper.apply(.start)
       await wrapper.drainReadyWork()
     }
-    await enteredTask.value
+    #expect(await entered.wait(), "permission check did not enter before timeout")
     #expect(continuation != nil)
     await wrapper.apply(.stop)
     continuation?.resume(returning: .value(true))

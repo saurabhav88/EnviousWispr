@@ -582,36 +582,77 @@ struct HistoryPasteTests {
     let snapshot = ManualPasteFocusSnapshot(
       element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
       windowIdentifier: .unreadable)
-    let desk = Desk()
-    desk.frontmost = ssApp
-    var checks = 0
-    var gateReturned: ClipboardCleanup.AsyncManualDispatchGate?
-    let paste = HistoryPaste(
+
+    // Revoked / timed-out AX during a failed bounce must restore the prior clipboard and not paste.
+    let restoreBoard = NSPasteboard.withUniqueName()
+    defer { restoreBoard.releaseGlobally() }
+    restoreBoard.clearContents()
+    restoreBoard.setString("prior clipboard", forType: .string)
+    let desk1 = Desk()
+    desk1.frontmost = ssApp
+    var checks1 = 0
+    var dispatchCount1 = 0
+    let paste1 = HistoryPaste(
       effects: .init(
-        hide: { desk.hides += 1 },
+        hide: { desk1.hides += 1 },
         checkAccessibilityGranted: { _ in
-          checks += 1
-          return checks == 1 ? .value(true) : .unavailable
+          checks1 += 1
+          return checks1 == 1 ? .value(true) : .unavailable
         },
         confirmation: .init(
-          frontmost: { desk.frontmost }, isTerminated: { _ in false },
-          activate: { _ in true }, sleep: { _ in }, now: { desk.clock }),
+          frontmost: { desk1.frontmost }, isTerminated: { _ in false },
+          activate: { _ in true }, sleep: { _ in }, now: { desk1.clock }),
         restoreClipboard: { true }, markTransient: { false },
         manualPaste: { _, _, _ in .dispatched },
         resolveManualDelivery: { _ in (.screenSharingPaste, snapshot) },
-        manualPasteScreenSharing: { _, _, _, checkAX, evaluateCaller in
-          let bounced = false
-          guard await checkAX() == .value(true) else {
-            gateReturned = .abortAndRestore
-            return (.copied, .remoteCopied)
-          }
-          if !bounced {
-            gateReturned = evaluateCaller() == .abortAndRestore ? .abortAndRestore : .keepCopied
-          }
-          return (.copied, .remoteCopied)
+        manualPasteScreenSharing: { text, snap, target, checkAX, evaluateCaller in
+          await HistoryPaste.liveScreenSharingPaste(
+            text: text, snapshot: snap, target: target,
+            checkAccessibility: checkAX, evaluateCallerState: evaluateCaller,
+            pasteboard: restoreBoard,
+            bounceFocus: { _ in false },
+            dispatch: {
+              dispatchCount1 += 1
+              return .posted
+            })
         }))
-    await press(paste, desk, to: ssApp)?.value
-    #expect(gateReturned == .abortAndRestore)
-    #expect(desk.notices == [HistoryPaste.couldNotPaste])
+    await press(paste1, desk1, to: ssApp)?.value
+    #expect(dispatchCount1 == 0)
+    #expect(restoreBoard.string(forType: .string) == "prior clipboard")
+    #expect(desk1.notices == [HistoryPaste.couldNotPaste])
+
+    // Control: when AX stays granted across a failed bounce, the valid request keeps copied cleanly.
+    let keepBoard = NSPasteboard.withUniqueName()
+    defer { keepBoard.releaseGlobally() }
+    keepBoard.clearContents()
+    keepBoard.setString("prior clipboard", forType: .string)
+    let desk2 = Desk()
+    desk2.frontmost = ssApp
+    var dispatchCount2 = 0
+    let paste2 = HistoryPaste(
+      effects: .init(
+        hide: { desk2.hides += 1 },
+        checkAccessibilityGranted: { _ in .value(true) },
+        confirmation: .init(
+          frontmost: { desk2.frontmost }, isTerminated: { _ in false },
+          activate: { _ in true }, sleep: { _ in }, now: { desk2.clock }),
+        restoreClipboard: { true }, markTransient: { false },
+        manualPaste: { _, _, _ in .dispatched },
+        resolveManualDelivery: { _ in (.screenSharingPaste, snapshot) },
+        manualPasteScreenSharing: { text, snap, target, checkAX, evaluateCaller in
+          await HistoryPaste.liveScreenSharingPaste(
+            text: text, snapshot: snap, target: target,
+            checkAccessibility: checkAX, evaluateCallerState: evaluateCaller,
+            pasteboard: keepBoard,
+            bounceFocus: { _ in false },
+            dispatch: {
+              dispatchCount2 += 1
+              return .posted
+            })
+        }))
+    await press(paste2, desk2, to: ssApp)?.value
+    #expect(dispatchCount2 == 0)
+    #expect(keepBoard.string(forType: .string) == "Send the draft to Maya.")
+    #expect(desk2.notices == [HistoryPaste.copiedNotice(for: .remoteCopied)])
   }
 }
