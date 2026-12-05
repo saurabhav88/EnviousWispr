@@ -1537,6 +1537,9 @@ public final class HotkeyService {
     case .tapReenabled:
       reportListenerHealth(
         terminal: "none", reason: "tap_reenabled", disableEpisodes: 0, reenables: 0)
+    case .unseenKeyIgnored:
+      reportListenerHealth(
+        terminal: "none", reason: "unseen_key_ignored", disableEpisodes: 0, reenables: 0)
     }
   }
 

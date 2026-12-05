@@ -397,8 +397,8 @@ struct KeyboardListenerIngressTests {
   }
 
   /// Between recovery boundaries the events are the truth: a present-time reading never
-  /// overrules an ordinary key whose keyUp may still be queued behind the record press, however
-  /// long that key has been held (no autorepeat).
+  /// overrules an ordinary key whose keyUp may still be queued behind the record press, while
+  /// that key is fresh (#5234).
   @Test("a reading never overrules ordered ordinary-key state between recovery boundaries")
   func readingNeverOverrulesOrderedState() async {
     let rig = Rig()
@@ -423,16 +423,16 @@ struct KeyboardListenerIngressTests {
       let rig = Rig()
       await ordinary(rig, .keyDown, Self.letterA, at: 0)
       rig.readings.withLock { $0[Self.letterA] = .down }
-      await rig.key(Self.option, held: [Self.option], at: 4)
-      await rig.key(Self.option, held: [], at: 4.2)
+      await rig.key(Self.option, held: [Self.option], at: 0.5)
+      await rig.key(Self.option, held: [], at: 0.7)
       #expect(rig.effects.isEmpty, "\(boundary): a held ordinary key stopped blocking a start")
       rig.readings.withLock { $0[Self.letterA] = .up }  // its keyUp was never delivered
       if boundary == .secureInputChanged {
-        await rig.notice(boundary, secureInputOn: true, at: 4.5)
+        await rig.notice(boundary, secureInputOn: true, at: 1)
       } else {
-        await rig.notice(boundary, at: 4.5)
+        await rig.notice(boundary, at: 1)
       }
-      await rig.key(Self.option, held: [Self.option], at: 5)
+      await rig.key(Self.option, held: [Self.option], at: 1.5)
       #expect(rig.effects == ["start"], "\(boundary): the lost keyUp still blocked the start")
     }
   }
@@ -456,12 +456,13 @@ struct KeyboardListenerIngressTests {
   func sweepClearsAHiddenOrdinaryKeyUp() async {
     let rig = Rig()
     await ordinary(rig, .keyDown, Self.letterA, at: 0)
+    await ordinary(rig, .keyDown, Self.letterA, at: 4, autorepeat: true)
     rig.readings.withLock { $0[Self.letterA] = .up }  // released while Secure Input hid it
-    await rig.key(Self.option, held: [Self.option], at: 1)
-    await rig.key(Self.option, held: [], at: 1.2)
+    await rig.key(Self.option, held: [Self.option], at: 4.3)
+    await rig.key(Self.option, held: [], at: 4.5)
     #expect(rig.effects.isEmpty)
     await rig.fireSweeps(at: 5)
-    await rig.key(Self.option, held: [Self.option], at: 6)
+    await rig.key(Self.option, held: [Self.option], at: 5.5)
     #expect(rig.effects == ["start"], "a hidden keyUp kept blocking starts after the sweep")
   }
 
@@ -475,22 +476,24 @@ struct KeyboardListenerIngressTests {
     let ingress = rig.ingress!
     rig.duringRead.withLock {
       $0 = {
-        _ = ingress.receive(KeyEventValue(kind: .keyUp, keyCode: 0, rawFlags: 0, timestamp: 505.0))
-        _ = ingress.receive(KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 505.05))
+        _ = ingress.receive(KeyEventValue(kind: .keyUp, keyCode: 0, rawFlags: 0, timestamp: 504.6))
+        _ = ingress.receive(KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 504.7))
       }
     }
     await rig.fireSweeps(at: 5.1)
-    await rig.key(Self.option, held: [Self.option], at: 8)
-    await rig.key(Self.option, held: [], at: 8.2)
+    await rig.key(Self.option, held: [Self.option], at: 6.5)
+    await rig.key(Self.option, held: [], at: 6.7)
     #expect(rig.effects.isEmpty, "a stale reading removed a key the user holds again")
   }
 
   /// A reading is the present: a record press that OCCURRED before the reading may have happened
-  /// while the key was still down, so the key still counts for it.
-  @Test("a key a reading removed still counts for a record press that occurred before the reading")
+  /// while the key was still down, so the key still counts for it while `isOrdinaryKeyHeld` keeps
+  /// its read-up history and the key is fresh (#5234).
+  @Test("retained read-up history blocks an earlier record press while the ordinary key was fresh")
   func readingNeverAppliesToAnEarlierEvent() async {
     let rig = Rig()
     await ordinary(rig, .keyDown, Self.letterA, at: 0)
+    await ordinary(rig, .keyDown, Self.letterA, at: 4, autorepeat: true)
     rig.readings.withLock { $0[Self.letterA] = .up }
     await rig.fireSweeps(at: 5.1)  // read at 505.1
     // Option went down at 505.0 (A still held then), handled at 505.2.
@@ -503,6 +506,42 @@ struct KeyboardListenerIngressTests {
     #expect(rig.effects.isEmpty, "a later reading let a start through an ordinary-key chord")
     await rig.key(Self.option, held: [Self.option], at: 6)
     #expect(rig.effects == ["start"])
+  }
+
+  /// #5234: a key whose keyUp was lost refuses push-to-talk only while it is fresh; an autorepeat
+  /// refreshes a really held key's keyDown time.
+  @Test(
+    "a seen ordinary key that readings keep down stops refusing a start 2.5 s after its latest keyDown",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func seenKeyStopsRefusingAfterTheWindow() async {
+    let rig = Rig()
+    rig.readings.withLock { $0[Self.letterA] = .down }  // macOS still reads it down
+    await ordinary(rig, .keyDown, Self.letterA, at: 0)
+    await ordinary(rig, .keyDown, Self.letterA, at: 2, autorepeat: true)
+    await rig.key(Self.option, held: [Self.option], at: 4)
+    await rig.key(Self.option, held: [], at: 4.2)
+    #expect(rig.effects.isEmpty, "a key autorepeating 2 s earlier stopped refusing")
+    await rig.key(Self.option, held: [Self.option], at: 4.6)  // A's keyUp never comes
+    #expect(rig.effects == ["start"], "a key with no keyDown for 2.6 s still refused the start")
+  }
+
+  @Test(
+    "a reading never removes an ordinary key pressed in the last 0.25 s",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func readingKeepsAJustPressedKey() async {
+    let rig = Rig()
+    await rig.key(Self.command, held: [Self.command], at: 0)  // the installation's first event
+    await rig.key(Self.command, held: [], at: 0.1)
+    await ordinary(rig, .keyDown, Self.letterA, at: 0.9)
+    rig.readings.withLock { $0[Self.letterA] = .up }  // read 0.1 s after A went down
+    await rig.notice(.tapReenabled, at: 1)
+    await rig.key(Self.option, held: [Self.option], at: 1.2)
+    await rig.key(Self.option, held: [], at: 1.4)
+    #expect(rig.effects.isEmpty, "a reading removed a key pressed 0.1 s before it")
   }
 
   // MARK: - Field health observations (#3544 P6)
@@ -556,6 +595,26 @@ struct KeyboardListenerIngressTests {
       ])
   }
 
+  @Test("a key read down that is not in the held map is observed once per installation")
+  func unseenKeyObservedOncePerInstallation() async {
+    let rig = Rig()
+    await rig.key(Self.command, held: [Self.command], at: 0)  // the first event reads nothing down
+    #expect(rig.observations.withLock { $0 }.isEmpty)
+    rig.readings.withLock { $0[Self.letterA] = .down }
+    await rig.notice(.tapReenabled, at: 1)
+    #expect(rig.observations.withLock { $0 } == [.unseenKeyIgnored, .tapReenabled])
+    await ordinary(rig, .keyDown, Self.letterW, at: 1.25)
+    rig.readings.withLock { $0[Self.letterW] = .up }
+    await rig.notice(.tapReenabled, at: 2)
+    let firstInstallation: [KeyboardListenerIngress.Observation] = [
+      .unseenKeyIgnored, .tapReenabled, .staleKeyCleared(.ordinary),
+    ]
+    #expect(rig.observations.withLock { $0 } == firstInstallation)
+    rig.replace(8)
+    await rig.key(Self.command, held: [], at: 3)
+    #expect(rig.observations.withLock { $0 } == firstInstallation + [.unseenKeyIgnored])
+  }
+
   @Test("a recovery-boundary reading that removes a held ordinary key is observed")
   func boundaryRemovalIsObserved() async {
     let rig = Rig()
@@ -588,8 +647,8 @@ struct KeyboardListenerIngressTests {
     let ingress = rig.ingress!
     rig.duringRead.withLock {
       $0 = {
-        _ = ingress.receive(KeyEventValue(kind: .keyUp, keyCode: 0, rawFlags: 0, timestamp: 505.0))
-        _ = ingress.receive(KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 505.05))
+        _ = ingress.receive(KeyEventValue(kind: .keyUp, keyCode: 0, rawFlags: 0, timestamp: 504.6))
+        _ = ingress.receive(KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 504.7))
       }
     }
     await rig.fireSweeps(at: 5.1)
@@ -614,24 +673,30 @@ struct KeyboardListenerIngressTests {
     #expect(rig.observations.withLock { $0 } == [.staleKeyCleared(.modifier)])
   }
 
-  /// A key held across a listener replacement has no keyDown to come: the new installation reads
-  /// every ordinary key before its first event acts, even before `start()` runs.
-  @Test("an ordinary key held across a listener replacement refuses a start from the first event")
-  func ordinaryKeyHeldAcrossReplacementIsSeeded() async {
+  /// #5234: macOS's key-state reading can keep reporting a key another program posted down without
+  /// a keyUp, so a reading never adds a key. A key held across a replacement enters the new held
+  /// map only at its next keyDown.
+  @Test(
+    "a key macOS reads down that this installation never saw pressed never refuses a start; its autorepeat keyDown adds it to the held map",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func unseenReadDownKeyNeverRefusesStart() async {
     let rig = Rig()
     rig.readings.withLock { $0[Self.letterA] = .down }
     rig.replace(8, start: false)
     await rig.key(Self.option, held: [Self.option], at: 0.2)
-    await rig.key(Self.option, held: [], at: 0.4)
-    #expect(rig.effects.isEmpty, "a key held across the replacement was forgotten")
-    await ordinary(rig, .keyUp, Self.letterA, at: 0.6)
-    await rig.key(Self.option, held: [Self.option], at: 1)
-    #expect(rig.effects == ["start"])
+    #expect(rig.effects == ["start"], "a key no event put down refused the start")
+    await rig.key(Self.option, held: [], at: 2.2)
+    await ordinary(rig, .keyDown, Self.letterA, at: 3, autorepeat: true)
+    await rig.key(Self.option, held: [Self.option], at: 3.2)
+    await rig.key(Self.option, held: [], at: 3.4)
+    #expect(rig.effects == ["start", "holdStop"], "a seen autorepeating key did not refuse")
   }
 
   /// #4642: `CGEventSource.keyState` answers Caps Lock (57) down for as long as Caps Lock is
-  /// switched on, so a boundary reading must not count it as a held key. A really held letter read
-  /// at the same boundary still refuses the start. Literal 57 so this compiles on the parent.
+  /// switched on, so the boundary scan excludes it. The typing fixture delivers A's repeat before
+  /// pressing the record key and checks the refusal. Literal 57 keeps the fixture parent-compatible.
   @Test(
     "a switched-on Caps Lock read at a recovery boundary never refuses a push-to-talk start",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4642", "Caps Lock blocks push-to-talk"))
@@ -656,6 +721,10 @@ struct KeyboardListenerIngressTests {
     }
     typing.replace(8, start: false)
 
+    // A's autorepeat is the first event: its own key is excluded from the reading and Caps Lock
+    // is filtered, so nothing counts as unseen.
+    await ordinary(typing, .keyDown, Self.letterA, at: 0.1, autorepeat: true)
+    #expect(typing.observations.withLock { $0 }.isEmpty)
     await typing.key(Self.option, held: [Self.option], at: 0.2)
     await typing.key(Self.option, held: [], at: 0.4)
     #expect(typing.effects.isEmpty)
@@ -1190,14 +1259,14 @@ struct KeyboardListenerIngressTests {
     let timers = rig.timers
     rig.afterAccepted.withLock {
       $0 = {
-        clock.now = 506
-        timers.fireDue()  // the sweep reads Space up and removes it from the tracker
+        clock.now = 505.05
+        timers.fireDue()  // the sweep reads Space up 0.15 s after its press (#5234 guard)
       }
     }
-    #expect(await rig.space(at: 1.5) == .pass, "a stale receipt recreated suppression")
+    #expect(await rig.space(at: 4.9) == .pass, "a stale receipt recreated suppression")
     rig.afterAccepted.withLock { $0 = nil }
     #expect(rig.effects == ["start", "lockHeld"], "the lock itself must still happen")
-    #expect(await rig.space(.keyUp, at: 1.6) == .pass)
+    #expect(await rig.space(.keyUp, at: 5.2) == .pass)
   }
 
   @Test("close, a re-enable, a Secure Input change and a storm between acceptance and finalization install no suppression")
@@ -1243,7 +1312,7 @@ struct KeyboardListenerIngressTests {
     #expect(result.keyUp == .pass)
   }
 
-  @Test("a consumed Space still held across the stop refuses a fresh start until it is released")
+  @Test("a consumed Space still held across the stop refuses a fresh start while it counts as held")
   func heldConsumedSpaceRefusesAFreshStart() async {
     let rig = Rig()
     await rig.key(Self.option, held: Self.optionHeld, at: 0)

@@ -525,6 +525,24 @@ struct KeyboardListenerRecoveryTests {
     #expect(n.rig.health.isEmpty, "a refusal sent a health row")
   }
 
+  @Test(
+    "a key read down that the listener never saw pressed lets push-to-talk start and sends one row",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func unseenKeyIsReported() async {
+    let n = NoticeRig()
+    defer { n.rig.service.stop() }
+    n.rig.effects.keyStates.withLock { $0[0] = .down }  // A, left down by another program
+    await n.dictate(at: 0)
+    await Rig.mainTurn()
+    #expect(n.starts == 1, "a key no event put down refused push-to-talk")
+    #expect(!n.rig.pressed.contains { $0.last == "refused_key_held" }, "\(n.rig.pressed)")
+    #expect(n.rig.health.map { [$0.terminal, $0.reason] } == [["none", "unseen_key_ignored"]])
+    let row = n.rig.health.first
+    #expect(row?.disableEpisodes == 0 && row?.reenables == 0 && row?.staleKind == nil)
+  }
+
   @Test("a held record key two sweeps release sends one stale_key_cleared modifier row")
   func staleModifierIsReported() async {
     let n = NoticeRig()

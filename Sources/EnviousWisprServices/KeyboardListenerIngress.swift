@@ -76,6 +76,9 @@ package final class KeyboardListenerIngress: Sendable {
     /// installation. Sent when it happens: the teardown row that totals disable episodes is often
     /// produced only at quit, when its capture is not guaranteed to leave.
     case tapReenabled
+    /// The first recovery boundary this installation whose reading had a positive
+    /// `KeyStateTracker.OrdinaryResync.unseen` count (#5234). Carries no key identity.
+    case unseenKeyIgnored
   }
 
   /// Which kind of held key a reading removed. Raw values are the telemetry strings.
@@ -144,10 +147,11 @@ package final class KeyboardListenerIngress: Sendable {
     /// reading can never end a dictation (#3544 P3 hotfix). Cleared by any sign of missed events.
     var sweepReadUp: (sequence: UInt64, keys: Set<UInt16>) = (0, [])
     /// Ordinary-key state must be read before the next event acts (#3544 P4): set for a new
-    /// installation (keys held across a replacement have no keyDown to come), and requested at a
-    /// tap re-enable and Secure Input changing (keyDown and keyUp may have been lost), where the
-    /// read runs at once. `resyncEpoch` advances with each request, so a resync that raced a newer
-    /// one leaves it pending.
+    /// installation, and requested at a tap re-enable and Secure Input changing (keyDown and keyUp
+    /// may have been lost), where the read runs at once. What a reading changes is
+    /// `KeyStateTracker.resyncOrdinary`'s (#5234); a key held across a replacement enters the new
+    /// held map only at its next keyDown. `resyncEpoch` advances with each request, so a resync
+    /// that raced a newer one leaves it pending.
     var ordinaryResyncNeeded = true
     var resyncEpoch: UInt64 = 0
     /// Advanced by every ordinary key event. A reading of ordinary keys applies only if no ordinary
@@ -157,6 +161,8 @@ package final class KeyboardListenerIngress: Sendable {
     var staleReported: Set<StaleKind> = []
     /// Whether this installation already reported a tap re-enable (#3544 P6): one per installation.
     var reenableReported = false
+    /// Whether this installation already reported an unseen key (#5234): one per installation.
+    var unseenReported = false
     /// #3517: the physical Space press now down, named by a fresh token at every non-autorepeat
     /// keyDown (even when the previous press's keyUp was missed). Nil while Space is up.
     var spacePress: UInt64?
@@ -220,7 +226,8 @@ package final class KeyboardListenerIngress: Sendable {
     armSweepIfNeeded()
   }
 
-  /// Every virtual key code that is not a standalone modifier, for an ordinary-key resync.
+  /// Boundary scan candidates: eligible virtual key codes (`ModifierKeyCodes.isHeldOrdinaryKey`)
+  /// in `0..<128`.
   private static let ordinaryKeyCodes: Set<UInt16> = Set(
     (0..<128).map(UInt16.init).filter { ModifierKeyCodes.isHeldOrdinaryKey($0) })
 
@@ -286,9 +293,12 @@ package final class KeyboardListenerIngress: Sendable {
   }
 
   /// A reading that proves Space up ends its suppression in the same critical section that updates
-  /// the tracker, so a decision still in flight cannot recreate it afterwards (#3517).
-  private static func forgetSpaceIfUp(_ s: inout State) {
-    guard !s.tracker.ordinaryDown.contains(spaceKeyCode) else { return }
+  /// the tracker, so a decision still in flight cannot recreate it afterwards (#3517). `readUp` is
+  /// the applied reading's Space answer (false when Space is the event's own `except` key): a Space
+  /// `resyncOrdinary` keeps under `ordinaryReadUpGuard` still loses its suppression, as it did
+  /// before that guard (#5234).
+  private static func forgetSpaceIfUp(_ s: inout State, readUp: Bool) {
+    guard readUp || s.tracker.ordinaryDown[spaceKeyCode] == nil else { return }
     forgetSpace(&s)
   }
 
@@ -335,10 +345,11 @@ package final class KeyboardListenerIngress: Sendable {
     }
   }
 
-  /// At a recovery boundary, read every ordinary key outside every lock and apply it before the
-  /// event being handled acts (#3544 P4). The reading is the present: a key it removes still counts
-  /// as held for any event that occurred before it (`KeyStateTracker.isOrdinaryKeyHeld`). `except`
-  /// is the key of an ordinary event being handled, which applies itself.
+  /// At a recovery boundary, read `ordinaryKeyCodes` outside every lock and apply the answers
+  /// before the event being handled acts (#3544 P4). What the reading removes or counts is
+  /// `KeyStateTracker.resyncOrdinary`'s, and what still counts for an earlier event is
+  /// `KeyStateTracker.isOrdinaryKeyHeld`'s. `except` is the key of an ordinary event being handled,
+  /// which applies itself.
   private func resyncOrdinaryIfNeeded(except: UInt16?) {
     let captured = state.withLock { s -> (epoch: UInt64, sequence: UInt64)? in
       guard !s.closed, s.ordinaryResyncNeeded else { return nil }
@@ -347,15 +358,24 @@ package final class KeyboardListenerIngress: Sendable {
     guard let captured else { return }
     let answers = reader(Self.ordinaryKeyCodes)
     let readAt = clock()
-    let stale = state.withLock { s -> Observation? in
+    let observations = state.withLock { s -> [Observation] in
       // A stale reading leaves the resync pending: the next event asks again.
-      guard !s.closed, s.ordinarySequence == captured.sequence else { return nil }
-      let removed = s.tracker.resyncOrdinary(answers, at: readAt, except: except)
-      Self.forgetSpaceIfUp(&s)
+      guard !s.closed, s.ordinarySequence == captured.sequence else { return [] }
+      let result = s.tracker.resyncOrdinary(answers, at: readAt, except: except)
+      Self.forgetSpaceIfUp(
+        &s, readUp: except != Self.spaceKeyCode && answers[Self.spaceKeyCode] == .up)
       if s.resyncEpoch == captured.epoch { s.ordinaryResyncNeeded = false }
-      return Self.firstStale(&s, .ordinary, removed: removed)
+      var observations: [Observation] = []
+      if let stale = Self.firstStale(&s, .ordinary, removed: result.removed) {
+        observations.append(stale)
+      }
+      if result.unseen > 0, !s.unseenReported {
+        s.unseenReported = true
+        observations.append(.unseenKeyIgnored)
+      }
+      return observations
     }
-    if let stale { observe(stale) }
+    for observation in observations { observe(observation) }
     armSweepIfNeeded()
   }
 
@@ -440,7 +460,7 @@ package final class KeyboardListenerIngress: Sendable {
           break
         }
       }
-      let fresh = s.tracker.ingestOrdinary(event)
+      let fresh = s.tracker.ingestOrdinary(event, handled: handled)
       guard fresh, !isChord else { return tail ? .tail : .none }
       let input = RecordGesture.InputTime.accepting(stamp: event.timestamp, handled: handled)
       if isFreshSpaceDown, !heldFlags.isEmpty, let press {
@@ -487,7 +507,7 @@ package final class KeyboardListenerIngress: Sendable {
       // lock.
       return state.withLock { s -> KeyboardEventDisposition in
         guard !s.closed, s.spacePress == press,
-          s.tracker.ordinaryDown.contains(Self.spaceKeyCode)
+          s.tracker.ordinaryDown[Self.spaceKeyCode] != nil
         else { return .pass }
         s.suppressedSpace = press
         return .consume
@@ -699,12 +719,12 @@ package final class KeyboardListenerIngress: Sendable {
   }
 
   /// The sweep's ordinary-key part (#3544 P4): a key the events still say is down but that reads
-  /// up lost its keyUp (Secure Input that came and went between samples, a tap that was off); it
-  /// is removed, remembered with the reading time so no event that occurred earlier is affected.
-  /// One reading suffices: ordinary keys read reliably, and a wrong answer can only allow a start.
+  /// up may have lost its keyUp (Secure Input that came and went between samples, a tap that was
+  /// off). `KeyStateTracker.resyncOrdinary` owns removal and read-up history; `forgetSpaceIfUp`
+  /// handles Space suppression in the same critical section (#5234).
   private func reconcileOrdinary() {
     let captured = state.withLock { s -> (keys: Set<UInt16>, sequence: UInt64) in
-      (s.closed ? [] : s.tracker.ordinaryDown, s.ordinarySequence)
+      (s.closed ? [] : Set(s.tracker.ordinaryDown.keys), s.ordinarySequence)
     }
     guard !captured.keys.isEmpty else { return }
     let answers = reader(captured.keys)
@@ -712,8 +732,8 @@ package final class KeyboardListenerIngress: Sendable {
     let stale = state.withLock { s -> Observation? in
       // A stale reading is dropped, never applied: the next sweep asks again.
       guard !s.closed, s.ordinarySequence == captured.sequence else { return nil }
-      let removed = s.tracker.resyncOrdinary(answers.filter { $0.value == .up }, at: readAt)
-      Self.forgetSpaceIfUp(&s)
+      let removed = s.tracker.resyncOrdinary(answers.filter { $0.value == .up }, at: readAt).removed
+      Self.forgetSpaceIfUp(&s, readUp: answers[Self.spaceKeyCode] == .up)
       return Self.firstStale(&s, .ordinary, removed: removed)
     }
     if let stale { observe(stale) }
