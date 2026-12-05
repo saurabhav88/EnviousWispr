@@ -1592,16 +1592,23 @@ struct ObservedCorrectionWatcherTests {
     #expect(!more && watcher.keptForNextSettle == 1 && presenter.offers.isEmpty)
   }
 
-  @Test("#5157: a kept correction after the end learns nothing once learning was turned off")
+  @Test("#5157: turning learning off cancels an already queued after-end save")
   func endReleaseAfterCancellationLearnsNothing() async throws {
     let (watcher, hold) = try await endedWhileFirstLearnWaits()
-    defer { withExtendedLifetime(watcher) {} }
+    let replayHold = QueueHold()
+    defer {
+      replayHold.open()
+      withExtendedLifetime(watcher) {}
+    }
+    library.holdNextAction = replayHold.wait
+    hold.open()
+    try #require(await waitUntil { replayHold.isWaiting })
     knobs.toggle = false
     watcher.learnFromEditsChanged(isOn: false)
     knobs.toggle = true
-    hold.open()
-    let learned = await waitUntil(deadlineMs: 400) { presenter.offers.count > 0 }
-    #expect(!learned && library.saves.isEmpty)
+    replayHold.open()
+    try #require(await waitUntil { library.finishedPerforms == 2 })
+    #expect(library.saves.isEmpty && presenter.offers.isEmpty)
   }
 
   @Test("a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)")
