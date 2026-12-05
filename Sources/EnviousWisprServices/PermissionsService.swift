@@ -354,7 +354,9 @@ public final class PermissionsService {
     ]
     /// What one reset did. `skippedTrusted`: Accessibility already worked again right before the
     /// launch, so nothing ran (a reset then would clear a working grant).
-    public enum Outcome: Sendable { case reset, failed, skippedTrusted }
+    /// `timedOut`: `tccutil` passed `resetDeadline` and was stopped; the repair makes no further
+    /// Accessibility call then and opens the pane.
+    public enum Outcome: Sendable { case reset, failed, skippedTrusted, timedOut }
 
     public let bundleID: String
     public let reset: @Sendable (String) async -> Outcome
@@ -452,7 +454,7 @@ public final class PermissionsService {
           while process.isRunning, ContinuousClock.now < exitDeadline {
             try? await Task.sleep(for: .milliseconds(50))
           }
-          return .failed
+          return .timedOut
         }
         try? await Task.sleep(for: .milliseconds(50))
       }
@@ -1235,7 +1237,9 @@ public final class PermissionsService {
       { [weak self] in
         guard let self else { return false }
         // A debug simulation that started while it waited never turns into a real restart.
-        return !isSimulated && accessibilityStuck && stuckHealID == healID && accessibilityGrantedLive
+        // The cached read, never a live one: this runs every second while the restart waits and
+        // again right before the quit. Polling keeps the cache current while stuck.
+        return !isSimulated && accessibilityStuck && stuckHealID == healID && accessibilityGranted
       })
   }
 
@@ -1351,9 +1355,9 @@ public final class PermissionsService {
       if trustedBeforeReset { return }
       let (finished, worker) = await AccessibilitySelfHeal.boundedReset(
         selfHeal.reset, selfHeal.bundleID, limit: AccessibilitySelfHeal.resetWaitLimit)
-      guard let outcome = finished else {
+      guard let outcome = finished, outcome != .timedOut else {
         // The reset did not answer in time: the pane only (no prompt, which is another trust call).
-        stillRunning = worker
+        if finished == nil { stillRunning = worker }
         guard !self.isSimulated else { return }
         selfHeal.report("reset_failed", healID)
         self.openAccessibilitySettings()

@@ -60,7 +60,10 @@ import Testing
       _ = svc.requestAccessibilityAccess()
       #expect(relauncher.commits.count == 2)
       #expect(h.flags.object(forKey: key) == nil)  // nothing written before AppKit commits
+      let mainReads = h.ax.mainThreadReads
       #expect(relauncher.stillWanted[1]())
+      // Checked every second while the restart waits: the cached read, never a live one.
+      #expect(h.ax.mainThreadReads == mainReads)
       relauncher.commits[1]()
       let marker = h.flags.dictionary(forKey: key)
       let restarts = h.reports.map(\.status).filter { $0.hasPrefix("relaunch") }
@@ -83,9 +86,9 @@ import Testing
       svc.setAccessibilityStuck(true)
       _ = svc.requestAccessibilityAccess()
       #expect(relauncher.commits.count == 1 && relauncher.stillWanted[0]())
-      h.trusted = false  // switched off before the quit: the queued restart is no longer wanted
-      #expect(!relauncher.stillWanted[0]())
+      h.trusted = false  // switched off before the quit
       await svc.refreshAccessibilityStatusAsync()  // every surface now says not allowed
+      #expect(!relauncher.stillWanted[0]())  // the queued restart is no longer wanted
       #expect(svc.accessibilityProblem == .notAllowed)
       relauncher.refusals[0](true)  // no longer wanted: cancelled
       #expect(h.reports.last?.status == "relaunch_cancelled")

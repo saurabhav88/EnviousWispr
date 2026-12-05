@@ -222,6 +222,17 @@ import Testing
       }
     }
 
+    @Test("a reset that runs out of time opens the pane with no prompt")
+    func timedOutResetOpensPaneOnly() async {
+      let h = Harness()
+      h.outcome = .timedOut
+      let svc = h.service()
+      _ = svc.requestAccessibilityAccess()
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      #expect(h.prompts == 0)  // no further Accessibility call after a stalled reset
+      #expect(h.reports.map(\.status) == ["reset_failed"])
+    }
+
     @Test("a repair prompt that answers no clears a stale granted read and arms the retry")
     func falsePromptAnswerIsApplied() async {
       let h = Harness()
