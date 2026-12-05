@@ -4,6 +4,7 @@ import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
+import os
 import Testing
 
 @testable import EnviousWisprASR
@@ -1020,6 +1021,52 @@ import Testing
       svc2.simulated = .init(microphone: .authorized, accessibility: true)
       sem2.signal()
       #expect(await inFlight.value == .value(.authorized))
+    }
+
+    @MainActor
+    @Test("publishing waiter waits for trailing read when onPublish invalidates the lane")
+    func publishingWaiterDoesNotReceiveStaleValueWhenOnPublishInvalidates() async throws {
+      let sem1 = DispatchSemaphore(value: 0)
+      let entered1 = BoundedWait.Signal()
+      let calls = OSAllocatedUnfairLock(initialState: 0)
+      let svc = PermissionsService(
+        accessibilityReader: {
+          let call = calls.withLock { count -> Int in
+            count += 1
+            return count
+          }
+          if call == 1 {
+            entered1.fire()
+            _ = sem1.wait(timeout: .now() + 2)
+            return false
+          }
+          if call == 2 {
+            return false
+          }
+          return true
+        },
+        microphoneReader: { .authorized },
+        accessibilityPrompter: { true },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true),
+        selfHeal: nil)
+      defer { sem1.signal() }
+
+      var invalidatedOnce = false
+      svc.onPermissionChange = {
+        guard !invalidatedOnce else { return }
+        invalidatedOnce = true
+        _ = svc.requestAccessibilityAccess()
+      }
+
+      let refreshTask = Task { @MainActor in
+        await svc.refreshAccessibilityStatusAsync(deadline: .now + .seconds(2))
+      }
+      try await BoundedWait.until(entered1)
+      sem1.signal()
+
+      #expect(await refreshTask.value == .value(true))
     }
   }
 

@@ -139,7 +139,9 @@ private final class PermissionQueryLane<Value: Sendable> {
       // Waiters belonging to the invalidated active cycle must wait for a fresh trailing read
       // (as long as their deadline permits) rather than observing a stale OS answer.
       registry.promoteActiveToNext()
-      if registry.snapshot().contains(where: { $0.1.disposition == .nextCycle && $0.1.publishes }) {
+      if activeCyclePublishes
+        || registry.snapshot().contains(where: { $0.1.disposition == .nextCycle && $0.1.publishes })
+      {
         nextCyclePublishes = true
       }
       nextRequested = true
@@ -273,27 +275,34 @@ private final class PermissionQueryLane<Value: Sendable> {
     }
 
     if cycleGeneration == generation {
-      let remaining = registry.snapshot()
-      let hasPublishingWaiter = remaining.contains {
+      let hasPublishingWaiter = registry.snapshot().contains {
         $0.1.disposition == .activeCycle && $0.1.publishes && $0.1.minGeneration <= cycleGeneration
       }
       if wasRefreshCycle || hasPublishingWaiter {
         onPublish?(value)
       }
-      for (id, waiter) in remaining
+    }
+
+    if cycleGeneration == generation {
+      for (id, waiter) in registry.snapshot()
       where waiter.disposition == .activeCycle && waiter.minGeneration <= cycleGeneration
       {
         resolveWaiter(id: id, outcome: .value(value))
       }
     } else {
-      // Stale cycle invalidated while off-main: active waiters move to trailing cycle if still alive.
+      // Stale cycle invalidated before or during onPublish: active waiters move to trailing cycle if still alive.
       registry.promoteActiveToNext()
       let remaining = registry.snapshot()
       if remaining.contains(where: { $0.1.disposition == .nextCycle }) {
         nextRequested = true
-        if remaining.contains(where: { $0.1.disposition == .nextCycle && $0.1.publishes }) {
+        if wasRefreshCycle
+          || remaining.contains(where: { $0.1.disposition == .nextCycle && $0.1.publishes })
+        {
           nextCyclePublishes = true
         }
+      } else if wasRefreshCycle {
+        nextCyclePublishes = true
+        nextRequested = true
       }
     }
   }

@@ -602,11 +602,12 @@ struct HistoryPasteTests {
           frontmost: { desk1.frontmost }, isTerminated: { _ in false },
           activate: { _ in true }, sleep: { _ in }, now: { desk1.clock }),
         restoreClipboard: { true }, markTransient: { false },
-        manualPaste: { _, _, _ in .dispatched },
+        manualPaste: { _, _, _, _, _ in .dispatched },
         resolveManualDelivery: { _ in (.screenSharingPaste, snapshot) },
-        manualPasteScreenSharing: { text, snap, target, checkAX, evaluateCaller in
+        manualPasteScreenSharing: { text, snap, target, beforeWrite, onWrite, checkAX, evaluateCaller in
           await HistoryPaste.liveScreenSharingPaste(
             text: text, snapshot: snap, target: target,
+            beforeWrite: beforeWrite, onWrite: onWrite,
             checkAccessibility: checkAX, evaluateCallerState: evaluateCaller,
             pasteboard: restoreBoard,
             bounceFocus: { _ in
@@ -639,11 +640,12 @@ struct HistoryPasteTests {
           frontmost: { desk2.frontmost }, isTerminated: { _ in false },
           activate: { _ in true }, sleep: { _ in }, now: { desk2.clock }),
         restoreClipboard: { true }, markTransient: { false },
-        manualPaste: { _, _, _ in .dispatched },
+        manualPaste: { _, _, _, _, _ in .dispatched },
         resolveManualDelivery: { _ in (.screenSharingPaste, snapshot) },
-        manualPasteScreenSharing: { text, snap, target, checkAX, evaluateCaller in
+        manualPasteScreenSharing: { text, snap, target, beforeWrite, onWrite, checkAX, evaluateCaller in
           await HistoryPaste.liveScreenSharingPaste(
             text: text, snapshot: snap, target: target,
+            beforeWrite: beforeWrite, onWrite: onWrite,
             checkAccessibility: checkAX, evaluateCallerState: evaluateCaller,
             pasteboard: keepBoard,
             bounceFocus: { _ in false },
