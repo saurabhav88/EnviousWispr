@@ -69,52 +69,72 @@ final class PlaybackArbiter {
     init(_ player: MeetingPlaybackController) { self.player = player }
   }
 
-  /// Tokenized hold preventing playback of `id` from starting while deletion or retirement runs.
+  fileprivate enum PlaybackGroup: Hashable {
+    case dictation
+    case meeting
+    case transcript
+
+    init(_ id: PlaybackSourceID) {
+      switch id {
+      case .dictation: self = .dictation
+      case .meeting: self = .meeting
+      case .transcript: self = .transcript
+      }
+    }
+
+    func uuid(for id: PlaybackSourceID) -> UUID? {
+      switch (self, id) {
+      case (.dictation, .dictation(let uuid)),
+        (.meeting, .meeting(let uuid)),
+        (.transcript, .transcript(let uuid)):
+        return uuid
+      default:
+        return nil
+      }
+    }
+  }
+
+  /// Tokenized hold preventing playback of `ids` from starting while deletion or retirement runs.
   @MainActor
   final class DeletionHoldToken {
-    fileprivate let id: PlaybackSourceID
+    fileprivate let ids: [PlaybackSourceID]
     private weak var arbiter: PlaybackArbiter?
     private var released = false
 
-    fileprivate init(id: PlaybackSourceID, arbiter: PlaybackArbiter) {
-      self.id = id
+    fileprivate init(ids: [PlaybackSourceID], arbiter: PlaybackArbiter) {
+      self.ids = ids
       self.arbiter = arbiter
     }
 
     func release() {
       guard !released else { return }
       released = true
-      arbiter?.releaseDeletionHold(id)
+      for id in ids { arbiter?.releaseDeletionHold(id) }
     }
   }
 
+  /// Tokenized hold preventing playback in a group from starting while bulk deletion runs.
   @MainActor
-  final class AllDictationsHoldToken {
+  final class GroupHoldToken {
+    private let group: PlaybackGroup
     private weak var arbiter: PlaybackArbiter?
     private var released = false
 
-    fileprivate init(arbiter: PlaybackArbiter) { self.arbiter = arbiter }
+    fileprivate init(group: PlaybackGroup, arbiter: PlaybackArbiter) {
+      self.group = group
+      self.arbiter = arbiter
+    }
 
     func release() {
       guard !released else { return }
       released = true
-      arbiter?.releaseAllDictationsHold()
+      arbiter?.releaseGroupHold(group)
     }
   }
 
-  @MainActor
-  final class AllMeetingsHoldToken {
-    private weak var arbiter: PlaybackArbiter?
-    private var released = false
-
-    fileprivate init(arbiter: PlaybackArbiter) { self.arbiter = arbiter }
-
-    func release() {
-      guard !released else { return }
-      released = true
-      arbiter?.releaseAllMeetingsHold()
-    }
-  }
+  typealias AllDictationsHoldToken = GroupHoldToken
+  typealias AllMeetingsHoldToken = GroupHoldToken
+  typealias AllTranscriptsHoldToken = GroupHoldToken
 
   /// Strong per-session silence acknowledgment shared by explicit `halt()` and implicit `deinit`.
   final class SilenceReceipt: @unchecked Sendable {
@@ -198,8 +218,7 @@ final class PlaybackArbiter {
   private var deletions: [PlaybackSourceID: Int] = [:]
   private var heldStarts: Set<PlaybackSourceID> = []
   private var deletionHolds: [PlaybackSourceID: Int] = [:]
-  private var allDictationHolds = 0
-  private var allMeetingHolds = 0
+  private var groupHolds: [PlaybackGroup: Int] = [:]
 
   /// Precedent: `AudioUnitLane.retireLimit` (5s bounded audio-driver teardown limit).
   static let defaultSilenceTimeout: Duration = AudioUnitLane.retireLimit
@@ -228,16 +247,16 @@ final class PlaybackArbiter {
   /// Whether a player of `id` may start playing now.
   func mayStart(_ id: PlaybackSourceID) -> Bool {
     guard !heldStarts.contains(id), deletionHolds[id, default: 0] == 0 else { return false }
-    switch id {
-    case .dictation: return allDictationHolds == 0
-    case .meeting: return allMeetingHolds == 0
-    case .transcript: return true
-    }
+    return groupHolds[PlaybackGroup(id), default: 0] == 0
   }
 
   func beginDeletionHold(_ id: PlaybackSourceID) -> DeletionHoldToken {
-    deletionHolds[id, default: 0] += 1
-    return DeletionHoldToken(id: id, arbiter: self)
+    beginDeletionHold([id])
+  }
+
+  private func beginDeletionHold(_ ids: [PlaybackSourceID]) -> DeletionHoldToken {
+    for id in ids { deletionHolds[id, default: 0] += 1 }
+    return DeletionHoldToken(ids: ids, arbiter: self)
   }
 
   private func releaseDeletionHold(_ id: PlaybackSourceID) {
@@ -245,23 +264,21 @@ final class PlaybackArbiter {
     if next > 0 { deletionHolds[id] = next } else { deletionHolds.removeValue(forKey: id) }
   }
 
-  func beginAllDictationsHold() -> AllDictationsHoldToken {
-    allDictationHolds += 1
-    return AllDictationsHoldToken(arbiter: self)
+  private func beginGroupHold(_ group: PlaybackGroup) -> GroupHoldToken {
+    groupHolds[group, default: 0] += 1
+    return GroupHoldToken(group: group, arbiter: self)
   }
 
-  private func releaseAllDictationsHold() {
-    allDictationHolds = max(0, allDictationHolds - 1)
+  private func releaseGroupHold(_ group: PlaybackGroup) {
+    let next = max(0, groupHolds[group, default: 0] - 1)
+    if next > 0 { groupHolds[group] = next } else { groupHolds.removeValue(forKey: group) }
   }
 
-  func beginAllMeetingsHold() -> AllMeetingsHoldToken {
-    allMeetingHolds += 1
-    return AllMeetingsHoldToken(arbiter: self)
-  }
+  func beginAllDictationsHold() -> AllDictationsHoldToken { beginGroupHold(.dictation) }
 
-  private func releaseAllMeetingsHold() {
-    allMeetingHolds = max(0, allMeetingHolds - 1)
-  }
+  func beginAllMeetingsHold() -> AllMeetingsHoldToken { beginGroupHold(.meeting) }
+
+  func beginAllTranscriptsHold() -> AllTranscriptsHoldToken { beginGroupHold(.transcript) }
 
   func beginSession(for player: MeetingPlaybackController) -> SilenceReceipt {
     let receipt = SilenceReceipt(sourceID: player.sourceID, owner: player, arbiter: self)
@@ -381,29 +398,23 @@ final class PlaybackArbiter {
     return liveReceipts[id]?.values.contains { $0.isImplicitDeinitPending } ?? false
   }
 
-  func silencingDictationIDs() -> Set<UUID> {
+  private func silencingIDs(in group: PlaybackGroup) -> Set<UUID> {
     var ids: Set<UUID> = []
     for (source, count) in pendingExplicitSilence where count > 0 {
-      if case .dictation(let rowID) = source { ids.insert(rowID) }
+      if let uuid = group.uuid(for: source) { ids.insert(uuid) }
     }
     for (source, receipts) in liveReceipts
     where receipts.values.contains(where: { $0.isImplicitDeinitPending }) {
-      if case .dictation(let rowID) = source { ids.insert(rowID) }
+      if let uuid = group.uuid(for: source) { ids.insert(uuid) }
     }
     return ids
   }
 
-  func silencingMeetingIDs() -> Set<UUID> {
-    var ids: Set<UUID> = []
-    for (source, count) in pendingExplicitSilence where count > 0 {
-      if case .meeting(let meetingID) = source { ids.insert(meetingID) }
-    }
-    for (source, receipts) in liveReceipts
-    where receipts.values.contains(where: { $0.isImplicitDeinitPending }) {
-      if case .meeting(let meetingID) = source { ids.insert(meetingID) }
-    }
-    return ids
-  }
+  func silencingDictationIDs() -> Set<UUID> { silencingIDs(in: .dictation) }
+
+  func silencingMeetingIDs() -> Set<UUID> { silencingIDs(in: .meeting) }
+
+  func silencingTranscriptIDs() -> Set<UUID> { silencingIDs(in: .transcript) }
 
   private func hasAnySilencing(matching predicate: (PlaybackSourceID) -> Bool) -> Bool {
     for (source, count) in pendingExplicitSilence where count > 0 && predicate(source) {
@@ -460,9 +471,16 @@ final class PlaybackArbiter {
   /// Acquires a deletion start gate, stops players of `id`, and waits boundedly for physical
   /// silence. Returns the held token when silent; releases and returns `nil` on timeout.
   func beginSilencePreflight(for id: PlaybackSourceID) async -> DeletionHoldToken? {
-    let token = beginDeletionHold(id)
-    stopForDeletion(id)
-    let silent = await waitForSilence(for: id)
+    await beginSilencePreflight(for: [id])
+  }
+
+  /// Acquires deletion start gates for all `ids`, stops them, and waits boundedly for physical
+  /// silence across the set. Returns the held token when silent; releases and returns `nil` on timeout.
+  func beginSilencePreflight(for ids: [PlaybackSourceID]) async -> DeletionHoldToken? {
+    let token = beginDeletionHold(ids)
+    for id in ids { stopForDeletion(id) }
+    let idSet = Set(ids)
+    let silent = await waitForSilence { idSet.contains($0) }
     if !silent {
       token.release()
       return nil
@@ -470,28 +488,31 @@ final class PlaybackArbiter {
     return token
   }
 
+  private func beginGroupSilencePreflight(
+    for group: PlaybackGroup, stopAll: () -> Void
+  ) async -> (token: GroupHoldToken, unsilenced: Set<UUID>) {
+    let token = beginGroupHold(group)
+    stopAll()
+    _ = await waitForSilence { group.uuid(for: $0) != nil }
+    return (token, silencingIDs(in: group))
+  }
+
   func beginAllDictationsSilencePreflight() async -> (
     token: AllDictationsHoldToken, unsilenced: Set<UUID>
   ) {
-    let token = beginAllDictationsHold()
-    stopAllDictationsForDeletion()
-    _ = await waitForSilence {
-      if case .dictation = $0 { return true }
-      return false
-    }
-    return (token, silencingDictationIDs())
+    await beginGroupSilencePreflight(for: .dictation, stopAll: stopAllDictationsForDeletion)
   }
 
   func beginAllMeetingsSilencePreflight() async -> (
     token: AllMeetingsHoldToken, unsilenced: Set<UUID>
   ) {
-    let token = beginAllMeetingsHold()
-    stopAllMeetingsForDeletion()
-    _ = await waitForSilence {
-      if case .meeting = $0 { return true }
-      return false
-    }
-    return (token, silencingMeetingIDs())
+    await beginGroupSilencePreflight(for: .meeting, stopAll: stopAllMeetingsForDeletion)
+  }
+
+  func beginAllTranscriptsSilencePreflight() async -> (
+    token: AllTranscriptsHoldToken, unsilenced: Set<UUID>
+  ) {
+    await beginGroupSilencePreflight(for: .transcript, stopAll: stopAllTranscriptsForDeletion)
   }
 
   /// Whether a player of `id` is open (playing, paused or idle), so background compaction

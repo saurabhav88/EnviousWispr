@@ -2403,7 +2403,7 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   private func preflightSilenceForRowDeletion(_ id: UUID) async
     -> PlaybackArbiter.DeletionHoldToken?
   {
-    await recordings?.beginDeletionSilencePreflight(rowID: id)
+    await recordings?.beginRowDeletionSilencePreflight(rowID: id)
   }
 
   /// One removal command with its announcement. A row already absent from History and from
@@ -2796,21 +2796,22 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   func deleteAll(confirmedSource: UInt64? = nil) async {
     guard !Task.isCancelled else { return }
     let dictPreflight = await recordings?.beginAllDictationsSilencePreflight()
+    defer { dictPreflight?.token.release() }
     if let dictPreflight, !dictPreflight.unsilenced.isEmpty {
-      dictPreflight.token.release()
+      actionFailure = .deleteAll
+      return
+    }
+    let transcriptPreflight = await recordings?.beginAllTranscriptsSilencePreflight()
+    defer { transcriptPreflight?.token.release() }
+    if let transcriptPreflight, !transcriptPreflight.unsilenced.isEmpty {
       actionFailure = .deleteAll
       return
     }
     let meetingPreflight = await prepareMeetingSilenceForDeleteAll?()
+    defer { meetingPreflight?.token.release() }
     if let meetingPreflight, !meetingPreflight.unsilenced.isEmpty {
-      meetingPreflight.token.release()
-      dictPreflight?.token.release()
       actionFailure = .deleteAll
       return
-    }
-    defer {
-      meetingPreflight?.token.release()
-      dictPreflight?.token.release()
     }
     // #4075 S1: admitted behind earlier commands. Its marking, handoff and publication are one
     // command: History's queue stays held while the meeting marks are awaited (#4102), so later
@@ -2822,7 +2823,10 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
   }
 
   private func performDeleteAll(confirmedSource: UInt64?) async {
-    guard recordings?.hasSilencingDictation() != true, !(hasSilencingMeeting?() ?? false) else {
+    guard recordings?.hasSilencingDictation() != true,
+      recordings?.hasSilencingTranscript() != true,
+      !(hasSilencingMeeting?() ?? false)
+    else {
       actionFailure = .deleteAll
       return
     }

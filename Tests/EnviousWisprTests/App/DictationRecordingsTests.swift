@@ -995,66 +995,89 @@ struct DictationRecordingsTests {
     #expect(rig.coordinator.currentRow(id: row.id) == nil)
   }
 
+  @MainActor
+  private final class WedgedOutput: MeetingPlaybackOutput {
+    private(set) var stops = 0
+    var pendingSilenced: (@MainActor () -> Void)?
+    func start(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
+    func activate(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
+    func flush(_ resumed: @escaping @MainActor (Bool) -> Void) { resumed(true) }
+    func suspend() {}
+    func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+    func stop(_ silenced: @escaping @MainActor () -> Void) {
+      stops += 1
+      pendingSilenced = silenced
+    }
+    func setRate(_ rate: Float) {}
+  }
+
+  private final class SleepController: @unchecked Sendable {
+    private let lock = NSLock()
+    private var enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var shouldResumeImmediately = false
+
+    func sleep() async {
+      await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+        let (resumeImmediately, latch) = lock.withLock {
+          () -> (Bool, MeetingPlaybackControllerTests.SignalLatch) in
+          let currentLatch = enteredWaiter
+          if shouldResumeImmediately {
+            shouldResumeImmediately = false
+            return (true, currentLatch)
+          }
+          continuation = cont
+          return (false, currentLatch)
+        }
+        latch.fire()
+        if resumeImmediately { cont.resume() }
+      }
+    }
+
+    func waitUntilEntered(sourceLocation: SourceLocation = #_sourceLocation) async throws {
+      let latch = lock.withLock { enteredWaiter }
+      try await latch.wait("silence timeout waiter entered", sourceLocation: sourceLocation)
+    }
+
+    func triggerTimeout() {
+      let cont = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+        enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
+        if let existing = continuation {
+          continuation = nil
+          return existing
+        }
+        shouldResumeImmediately = true
+        return nil
+      }
+      cont?.resume()
+    }
+  }
+
+  private func savedImportedRow(_ rig: Rig, _ text: String = "imported") throws -> Transcript {
+    let row = Transcript(text: text, createdAt: Date(), importedFileName: "talk.m4a")
+    try rig.store.save(row)
+    rig.coordinator.append(row)
+    return row
+  }
+
+  private func makeWedgedPlayer(
+    sourceID: PlaybackSourceID, arbiter: PlaybackArbiter, output: WedgedOutput
+  ) -> MeetingPlaybackController {
+    let silent: MeetingPlaybackController.Reader = { _, loaded, _, count in
+      (
+        loaded ?? (DictationPlaybackTests.SilentAudio() as any PlaybackWindowAudio),
+        [Float](repeating: 0, count: count * 16)
+      )
+    }
+    let player = MeetingPlaybackController(
+      media: .dictation(URL(filePath: "/dev/null")), durationMs: 5_000, output: output,
+      read: silent, sourceID: sourceID, arbiter: arbiter)
+    player.play()
+    return player
+  }
+
   @Test("wedged output times out deletion cleanly without blocking unrelated History writes (#4891)")
   func wedgedOutputTimesOutWithoutBlockingHistoryWrites() async throws {
-    @MainActor
-    final class WedgedOutput: MeetingPlaybackOutput {
-      private(set) var stops = 0
-      var pendingSilenced: (@MainActor () -> Void)?
-      func start(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
-      func activate(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
-      func flush(_ resumed: @escaping @MainActor (Bool) -> Void) { resumed(true) }
-      func suspend() {}
-      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
-      func stop(_ silenced: @escaping @MainActor () -> Void) {
-        stops += 1
-        pendingSilenced = silenced
-      }
-      func setRate(_ rate: Float) {}
-    }
-
-    final class SleepController: @unchecked Sendable {
-      private let lock = NSLock()
-      private var enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
-      private var continuation: CheckedContinuation<Void, Never>?
-      private var shouldResumeImmediately = false
-
-      func sleep() async {
-        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-          let (resumeImmediately, latch) = lock.withLock {
-            () -> (Bool, MeetingPlaybackControllerTests.SignalLatch) in
-            let currentLatch = enteredWaiter
-            if shouldResumeImmediately {
-              shouldResumeImmediately = false
-              return (true, currentLatch)
-            }
-            continuation = cont
-            return (false, currentLatch)
-          }
-          latch.fire()
-          if resumeImmediately { cont.resume() }
-        }
-      }
-
-      func waitUntilEntered(sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        let latch = lock.withLock { enteredWaiter }
-        try await latch.wait("silence timeout waiter entered", sourceLocation: sourceLocation)
-      }
-
-      func triggerTimeout() {
-        let cont = lock.withLock { () -> CheckedContinuation<Void, Never>? in
-          enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
-          if let existing = continuation {
-            continuation = nil
-            return existing
-          }
-          shouldResumeImmediately = true
-          return nil
-        }
-        cont?.resume()
-      }
-    }
-
     let sleepController = SleepController()
     let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
       await sleepController.sleep()
@@ -1071,16 +1094,8 @@ struct DictationRecordingsTests {
 
     let wedgedOutput = WedgedOutput()
     defer { wedgedOutput.pendingSilenced?() }
-    let silent: MeetingPlaybackController.Reader = { _, loaded, _, count in
-      (
-        loaded ?? (DictationPlaybackTests.SilentAudio() as any PlaybackWindowAudio),
-        [Float](repeating: 0, count: count * 16)
-      )
-    }
-    let wedgedPlayer = MeetingPlaybackController(
-      media: .dictation(URL(filePath: "/dev/null")), durationMs: 5_000, output: wedgedOutput,
-      read: silent, sourceID: .dictation(wedgedRow.id), arbiter: arbiter)
-    wedgedPlayer.play()
+    let wedgedPlayer = makeWedgedPlayer(
+      sourceID: .dictation(wedgedRow.id), arbiter: arbiter, output: wedgedOutput)
     #expect(wedgedPlayer.state == .playing)
 
     // Delete wedgedRow off-FIFO; wait until preflight enters bounded silence timeout.
@@ -1110,6 +1125,125 @@ struct DictationRecordingsTests {
     #expect(rig.coordinator.actionFailure == .deleteAll)
     #expect(rig.coordinator.currentRow(id: wedgedRow.id) != nil)
     #expect(await rig.archive.url(for: wedgedRow.id) != nil)
+  }
+
+  @Test("imported row deletion preflights .transcript silence, blocks new starts, and refuses on timeout (#4891)")
+  func importedRowDeletionPreflightsTranscriptSilence() async throws {
+    let sleepController = SleepController()
+    defer { sleepController.triggerTimeout() }
+    let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
+      await sleepController.sleep()
+    }
+    let rig = rig()
+    defer { rig.gate.releaseAll() }
+    rig.recordings.arbiter = arbiter
+
+    let importedRow = try savedImportedRow(rig, "imported")
+    let wedgedOutput = WedgedOutput()
+    defer { wedgedOutput.pendingSilenced?() }
+    let wedgedPlayer = makeWedgedPlayer(
+      sourceID: .transcript(importedRow.id), arbiter: arbiter, output: wedgedOutput)
+    #expect(wedgedPlayer.state == .playing)
+
+    // 1. Announcing delete stops `.transcript(id)` and refuses on silence timeout.
+    let announcingDelete = Task { await rig.coordinator.delete(importedRow) }
+    try await sleepController.waitUntilEntered()
+    #expect(wedgedOutput.stops == 1)
+    #expect(!arbiter.mayStart(.transcript(importedRow.id)))
+    #expect(rig.coordinator.currentRow(id: importedRow.id) != nil)
+
+    sleepController.triggerTimeout()
+    await announcingDelete.value
+    #expect(rig.coordinator.actionFailure == .delete)
+    #expect(rig.coordinator.currentRow(id: importedRow.id) != nil)
+    #expect(arbiter.mayStart(.transcript(importedRow.id)))
+
+    // 2. Reporting delete and throwing removeRow also refuse on `.transcript(id)` silence timeout.
+    let reportingDelete = Task {
+      await rig.coordinator.deleteHistoryItem(id: .transcript(importedRow.id), kind: .textAndRecordings)
+    }
+    try await sleepController.waitUntilEntered()
+    sleepController.triggerTimeout()
+    #expect(await reportingDelete.value == .failed)
+    #expect(rig.coordinator.currentRow(id: importedRow.id) != nil)
+
+    let throwingDelete = Task { try await rig.coordinator.removeRow(id: importedRow.id) }
+    try await sleepController.waitUntilEntered()
+    sleepController.triggerTimeout()
+    await #expect(throws: DictationRecordings.SilenceTimeoutError.self) {
+      try await throwingDelete.value
+    }
+    #expect(rig.coordinator.currentRow(id: importedRow.id) != nil)
+
+    // 3. Settling physical silence lets deletion finish cleanly and releases the start hold.
+    rig.coordinator.dismissActionFailure()
+    let succeedingDelete = Task { await rig.coordinator.delete(importedRow) }
+    try await sleepController.waitUntilEntered()
+    #expect(!arbiter.mayStart(.transcript(importedRow.id)))
+    #expect(rig.coordinator.currentRow(id: importedRow.id) != nil)
+    wedgedOutput.pendingSilenced?()
+    await succeedingDelete.value
+    sleepController.triggerTimeout()
+    #expect(rig.coordinator.actionFailure == nil)
+    #expect(rig.coordinator.currentRow(id: importedRow.id) == nil)
+    #expect(arbiter.mayStart(.transcript(importedRow.id)))
+  }
+
+  @Test("Delete All preflights .transcript silence, holds new starts until completion, and refuses on timeout (#4891)")
+  func deleteAllPreflightsTranscriptSilence() async throws {
+    let sleepController = SleepController()
+    defer { sleepController.triggerTimeout() }
+    let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
+      await sleepController.sleep()
+    }
+    let rig = rig()
+    defer { rig.gate.releaseAll() }
+    rig.recordings.arbiter = arbiter
+
+    let importedRow = try savedImportedRow(rig, "imported")
+    let meetingRow = Transcript(text: "meeting", createdAt: Date(), meetingID: UUID())
+    try rig.store.save(meetingRow)
+    rig.coordinator.append(meetingRow)
+    let otherTranscriptID = UUID()
+    let wedgedOutput = WedgedOutput()
+    defer { wedgedOutput.pendingSilenced?() }
+    let wedgedPlayer = makeWedgedPlayer(
+      sourceID: .transcript(importedRow.id), arbiter: arbiter, output: wedgedOutput)
+    #expect(wedgedPlayer.state == .playing)
+
+    // While Delete All is awaiting silence, `.transcript` playback across all IDs is held.
+    let failingDeleteAll = Task { await rig.coordinator.deleteAll() }
+    try await sleepController.waitUntilEntered()
+    #expect(wedgedOutput.stops == 1)
+    #expect(!arbiter.mayStart(.transcript(importedRow.id)))
+    #expect(!arbiter.mayStart(.transcript(otherTranscriptID)))
+    #expect(arbiter.silencingTranscriptIDs() == [importedRow.id])
+    #expect(rig.coordinator.currentRow(id: importedRow.id) != nil)
+
+    sleepController.triggerTimeout()
+    await failingDeleteAll.value
+    #expect(rig.coordinator.actionFailure == .deleteAll)
+    #expect(rig.coordinator.currentRow(id: importedRow.id) != nil)
+    #expect(arbiter.mayStart(.transcript(otherTranscriptID)))
+
+    // Once silent, Delete All keeps `.transcript` playback held through queued execution until completion.
+    wedgedOutput.pendingSilenced?()
+    let deleteAllGate = RowCheckGate()
+    defer { deleteAllGate.release() }
+    rig.coordinator.meetingsWillBeDeletedWithAll = { _ in
+      await deleteAllGate.hold()
+      return true
+    }
+    rig.coordinator.dismissActionFailure()
+    let completingDeleteAll = Task { await rig.coordinator.deleteAll() }
+    try await deleteAllGate.waitUntilHeld()
+    #expect(!arbiter.mayStart(.transcript(otherTranscriptID)))
+    deleteAllGate.release()
+    await completingDeleteAll.value
+    sleepController.triggerTimeout()
+    #expect(rig.coordinator.actionFailure == nil)
+    #expect(rig.coordinator.currentRow(id: importedRow.id) == nil)
+    #expect(arbiter.mayStart(.transcript(otherTranscriptID)))
   }
 }
 

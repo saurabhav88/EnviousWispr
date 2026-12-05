@@ -319,14 +319,28 @@ import Foundation
     await arbiter?.beginSilencePreflight(for: .dictation(rowID))
   }
 
+  func beginRowDeletionSilencePreflight(rowID: UUID) async -> PlaybackArbiter.DeletionHoldToken? {
+    await arbiter?.beginSilencePreflight(for: [.dictation(rowID), .transcript(rowID)])
+  }
+
   func beginAllDictationsSilencePreflight() async -> (
     token: PlaybackArbiter.AllDictationsHoldToken, unsilenced: Set<UUID>
   )? {
     await arbiter?.beginAllDictationsSilencePreflight()
   }
 
+  func beginAllTranscriptsSilencePreflight() async -> (
+    token: PlaybackArbiter.AllTranscriptsHoldToken, unsilenced: Set<UUID>
+  )? {
+    await arbiter?.beginAllTranscriptsSilencePreflight()
+  }
+
   func hasSilencingDictation() -> Bool {
     !(arbiter?.silencingDictationIDs().isEmpty ?? true)
+  }
+
+  func hasSilencingTranscript() -> Bool {
+    !(arbiter?.silencingTranscriptIDs().isEmpty ?? true)
   }
 
   /// Why retention removes a recording on its own.
