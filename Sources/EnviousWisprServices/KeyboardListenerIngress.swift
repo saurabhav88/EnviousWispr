@@ -133,6 +133,7 @@ package final class KeyboardListenerIngress: Sendable {
     var inputSequence: UInt64 = 0
     var closed = false
     /// The pending sweep's token (set when armed, cleared when it fires) and its handle.
+    /// `nextSweepToken` also names guard retries.
     var sweepPending: UInt64?
     var sweepHandle: RecordGestureEngine.TimerHandle?
     var nextSweepToken: UInt64 = 0
@@ -163,6 +164,9 @@ package final class KeyboardListenerIngress: Sendable {
     var reenableReported = false
     /// Whether this installation already reported an unseen key (#5234): one per installation.
     var unseenReported = false
+    /// The scheduled guard retry's token and handle (`armGuardRetry`, #5234): one at a time.
+    var guardRetryPending: UInt64?
+    var guardRetryHandle: RecordGestureEngine.TimerHandle?
     /// #3517: the physical Space press now down, named by a fresh token at every non-autorepeat
     /// keyDown (even when the previous press's keyUp was missed). Nil while Space is up.
     var spacePress: UInt64?
@@ -231,17 +235,22 @@ package final class KeyboardListenerIngress: Sendable {
   private static let ordinaryKeyCodes: Set<UInt16> = Set(
     (0..<128).map(UInt16.init).filter { ModifierKeyCodes.isHeldOrdinaryKey($0) })
 
-  /// The installation ended: no further input or sweep acts, and a pending sweep is cancelled.
+  /// The installation ended: no further input or sweep acts, and a pending sweep or guard retry is
+  /// cancelled.
   package func close() {
-    let sweep = state.withLock { s -> RecordGestureEngine.TimerHandle? in
+    let timers = state.withLock { s -> [RecordGestureEngine.TimerHandle] in
       s.closed = true
       s.pending.removeAll()
       Self.forgetSpace(&s)
       s.sweepPending = nil
-      defer { s.sweepHandle = nil }
-      return s.sweepHandle
+      s.guardRetryPending = nil
+      defer {
+        s.sweepHandle = nil
+        s.guardRetryHandle = nil
+      }
+      return [s.sweepHandle, s.guardRetryHandle].compactMap { $0 }
     }
-    sweep?.cancel()
+    for timer in timers { timer.cancel() }
   }
 
   // MARK: - Input (listener thread)
@@ -358,9 +367,10 @@ package final class KeyboardListenerIngress: Sendable {
     guard let captured else { return }
     let answers = reader(Self.ordinaryKeyCodes)
     let readAt = clock()
-    let observations = state.withLock { s -> [Observation] in
+    let (observations, guardEndsIn) = state.withLock {
+      s -> (observations: [Observation], guardEndsIn: TimeInterval?) in
       // A stale reading leaves the resync pending: the next event asks again.
-      guard !s.closed, s.ordinarySequence == captured.sequence else { return [] }
+      guard !s.closed, s.ordinarySequence == captured.sequence else { return ([], nil) }
       let result = s.tracker.resyncOrdinary(answers, at: readAt, except: except)
       Self.forgetSpaceIfUp(
         &s, readUp: except != Self.spaceKeyCode && answers[Self.spaceKeyCode] == .up)
@@ -373,9 +383,10 @@ package final class KeyboardListenerIngress: Sendable {
         s.unseenReported = true
         observations.append(.unseenKeyIgnored)
       }
-      return observations
+      return (observations, result.guardEndsIn)
     }
     for observation in observations { observe(observation) }
+    armGuardRetry(after: guardEndsIn)
     armSweepIfNeeded()
   }
 
@@ -729,14 +740,51 @@ package final class KeyboardListenerIngress: Sendable {
     guard !captured.keys.isEmpty else { return }
     let answers = reader(captured.keys)
     let readAt = clock()
-    let stale = state.withLock { s -> Observation? in
+    let (stale, guardEndsIn) = state.withLock {
+      s -> (stale: Observation?, guardEndsIn: TimeInterval?) in
       // A stale reading is dropped, never applied: the next sweep asks again.
-      guard !s.closed, s.ordinarySequence == captured.sequence else { return nil }
-      let removed = s.tracker.resyncOrdinary(answers.filter { $0.value == .up }, at: readAt).removed
+      guard !s.closed, s.ordinarySequence == captured.sequence else { return (nil, nil) }
+      let result = s.tracker.resyncOrdinary(answers.filter { $0.value == .up }, at: readAt)
       Self.forgetSpaceIfUp(&s, readUp: answers[Self.spaceKeyCode] == .up)
-      return Self.firstStale(&s, .ordinary, removed: removed)
+      return (Self.firstStale(&s, .ordinary, removed: result.removed), result.guardEndsIn)
     }
     if let stale { observe(stale) }
+    armGuardRetry(after: guardEndsIn)
+  }
+
+  /// A reading that kept a held key it read up under `KeyStateTracker.ordinaryReadUpGuard` reads
+  /// the held keys again (`reconcileOrdinary`) when that guard ends (#5234). Without it, a keyUp
+  /// hidden just after its keyDown (a tap that was off for a moment) would keep refusing starts
+  /// until the next sweep or the hold window, although the boundary read the key up. One retry is
+  /// pending at a time; a retry that keeps a key again schedules the next. `close` cancels it.
+  private func armGuardRetry(after delay: TimeInterval?) {
+    guard let delay else { return }
+    let token = state.withLock { s -> UInt64? in
+      guard !s.closed, s.guardRetryPending == nil else { return nil }
+      s.nextSweepToken &+= 1
+      s.guardRetryPending = s.nextSweepToken
+      return s.nextSweepToken
+    }
+    guard let token else { return }
+    let handle = scheduler(delay) { [weak self] in self?.guardRetryFired(token) }
+    // Kept only while this retry is still the pending one, as for the sweep.
+    let stale = state.withLock { s -> Bool in
+      guard s.guardRetryPending == token else { return true }
+      s.guardRetryHandle = handle
+      return false
+    }
+    if stale { handle.cancel() }
+  }
+
+  private func guardRetryFired(_ token: UInt64) {
+    let current = state.withLock { s -> Bool in
+      guard !s.closed, s.guardRetryPending == token else { return false }
+      s.guardRetryPending = nil
+      s.guardRetryHandle = nil
+      return true
+    }
+    guard current else { return }
+    reconcileOrdinary()
   }
 
   /// The observation for the first `removed` > 0 of `kind` in this installation, marking it

@@ -544,6 +544,24 @@ struct KeyboardListenerIngressTests {
     #expect(rig.effects.isEmpty, "a reading removed a key pressed 0.1 s before it")
   }
 
+  @Test(
+    "an ordinary key the removal guard kept is read again when the guard ends",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func guardKeptKeyIsReadAgain() async {
+    let rig = Rig()
+    await rig.key(Self.command, held: [Self.command], at: 0)  // the installation's first event
+    await rig.key(Self.command, held: [], at: 0.1)
+    await ordinary(rig, .keyDown, Self.letterA, at: 0.9)
+    rig.readings.withLock { $0[Self.letterA] = .up }  // A's keyUp was hidden while the tap was off
+    await rig.notice(.tapReenabled, at: 1)
+    #expect(rig.timers.requestedDeadlines.contains { abs($0 - 501.15) < 1e-6 })
+    await rig.fireSweeps(at: 1.2)
+    await rig.key(Self.option, held: [Self.option], at: 1.3)
+    #expect(rig.effects == ["start"], "a key read up at the boundary refused a start after the guard")
+  }
+
   // MARK: - Field health observations (#3544 P6)
 
   @Test("a start refused for a held key is observed once; an admitted start and its release never")
