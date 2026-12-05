@@ -3069,12 +3069,15 @@ final class LiveCommitQuitWait {
     reopenAdmission: @escaping @MainActor () -> Void,
     expire: @escaping @MainActor () -> Void,
     forward: @escaping @MainActor (@escaping Reply) -> Bool,
+    confirm: @escaping @MainActor (
+      _ deadline: ContinuousClock.Instant, _ finish: @escaping Reply
+    ) -> Bool = { _, _ in true },
     reply: @escaping Reply
   ) -> Bool {
     guard !pending else { return false }
     pending = true
     let state = Request()
-    let answer: Reply = { [self] proceed in
+    let deliverFinal: Reply = { [self] proceed in
       guard !state.replied else { return }
       state.replied = true
       pending = false
@@ -3087,6 +3090,15 @@ final class LiveCommitQuitWait {
     // the timer Task cannot stretch the wait. The stores that hold waits enforce it themselves.
     let deadlineAt = now().advanced(by: deadline)
     closeAdmission(deadlineAt, now)
+    let answer: Reply = { proceed in
+      guard proceed else {
+        deliverFinal(false)
+        return
+      }
+      if confirm(deadlineAt, deliverFinal) {
+        deliverFinal(true)
+      }
+    }
     let wait = OneShot()
     var cancels: [@MainActor () -> Void] = []
     // A completion that arrives after the deadline, before the timer callback got its turn, is
@@ -3113,11 +3125,16 @@ final class LiveCommitQuitWait {
     select(observeMemory)
     select(observeSnippets)
     guard !cancels.isEmpty else {
-      // Nothing in flight: ask the dictionary now, but keep owning this request until it
-      // replies, so a repeated Quit joins it instead of starting a wait nobody answers.
+      // Nothing in flight: ask the dictionary now, keeping `pending = true` across both
+      // `forward` and `confirm` until final immediate `true` or async `deliverFinal`.
       if forward(answer) {
-        pending = false
-        return true
+        if confirm(deadlineAt, deliverFinal) {
+          guard !state.replied else { return true }
+          state.replied = true
+          pending = false
+          return true
+        }
+        return false
       }
       return false
     }

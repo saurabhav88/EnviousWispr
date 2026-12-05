@@ -40,10 +40,17 @@ struct RecordingSoundCue {
     _ moment: RecordingSoundMoment
   ) -> Bool
 
-  private typealias BackendPlayback = @MainActor (
+  private typealias StartPlayback = @MainActor (
     _ pairing: RecordingSoundPairing,
-    _ moment: RecordingSoundMoment,
-    _ backend: Backend
+    _ backend: Backend,
+    _ outputGate: OutputRestoreCueGate?
+  ) -> StartCueTicket?
+
+  private typealias StopPlayback = @MainActor (
+    _ pairing: RecordingSoundPairing,
+    _ backend: Backend,
+    _ matchingStart: StartCueTicket?,
+    _ outputGate: OutputRestoreCueGate?
   ) -> Bool
 
   /// #1413: an upper bound on every `*_start.wav`, bound by
@@ -52,8 +59,14 @@ struct RecordingSoundCue {
   /// so the cue is not cut; the longest start asset measures 0.20 s.
   static let longestStartCueSeconds: TimeInterval = 0.25
 
-  private var activePairingByBackend: [Backend: RecordingSoundPairing] = [:]
-  private let playback: BackendPlayback
+  private struct ActiveCue {
+    let pairing: RecordingSoundPairing
+    let startTicket: StartCueTicket?
+  }
+
+  private var activeByBackend: [Backend: ActiveCue] = [:]
+  private let startPlayback: StartPlayback
+  private let stopPlayback: StopPlayback
   private let recordingEntered: @MainActor () -> Void
 
   private let settle: @Sendable (Backend) async -> Void
@@ -64,8 +77,12 @@ struct RecordingSoundCue {
 
   /// Inject a dedicated off-main cue player (production uses `.shared`).
   init(player: RecordingSoundCuePlayer) {
-    playback = { pairing, moment, backend in
-      player.enqueue(pairing: pairing, moment: moment, backend: backend)
+    startPlayback = { pairing, backend, outputGate in
+      player.enqueueStart(pairing: pairing, backend: backend, outputGate: outputGate)
+    }
+    stopPlayback = { pairing, backend, matchingStart, outputGate in
+      player.enqueueStop(
+        pairing: pairing, backend: backend, matchingStart: matchingStart, outputGate: outputGate)
     }
     recordingEntered = { player.noteRecordingEntered() }
     settle = { backend in
@@ -76,7 +93,31 @@ struct RecordingSoundCue {
 
   /// Test seam — inject a synchronous `@MainActor` spy instead of real audio playback.
   init(playback: @escaping Playback) {
-    self.playback = { pairing, moment, _ in playback(pairing, moment) }
+    startPlayback = { pairing, _, outputGate in
+      if let outputGate {
+        let sentinel = StartCueTicket(issuedAt: .now)
+        outputGate.onRestore(
+          submit: {
+            DispatchQueue.main.async { _ = playback(pairing, .start) }
+          },
+          cancel: {
+            if !sentinel.closeAdmission() { sentinel.resolve(nil) }
+          })
+        return sentinel
+      }
+      return playback(pairing, .start) ? StartCueTicket(issuedAt: .now) : nil
+    }
+    stopPlayback = { pairing, _, _, outputGate in
+      if let outputGate {
+        outputGate.onRestore(
+          submit: {
+            DispatchQueue.main.async { _ = playback(pairing, .stop) }
+          },
+          cancel: {})
+        return true
+      }
+      return playback(pairing, .stop)
+    }
     recordingEntered = {}
     settle = { _ in }
   }
@@ -109,24 +150,25 @@ struct RecordingSoundCue {
     _ state: PipelineState,
     backend: Backend,
     enabled: Bool,
-    selectedPairing: RecordingSoundPairing
+    selectedPairing: RecordingSoundPairing,
+    outputGate: OutputRestoreCueGate? = nil
   ) {
     switch state {
     case .recording:
-      guard activePairingByBackend[backend] == nil, enabled else { return }
+      guard activeByBackend[backend] == nil, enabled else { return }
       // Only arm the matching stop cue if the start cue actually played — a
       // failed start (e.g. no audio output available) must never leave a
       // "phantom" session that plays an unmatched stop cue later (Codex
       // code-diff review r3). For async `RecordingSoundCuePlayer`, the worker
       // enforces this same `#1342` invariant via `startedBackends`.
-      guard playback(selectedPairing, .start, backend) else { return }
-      activePairingByBackend[backend] = selectedPairing
+      guard let ticket = startPlayback(selectedPairing, backend, outputGate) else { return }
+      activeByBackend[backend] = ActiveCue(pairing: selectedPairing, startTicket: ticket)
     // #1891: an advisory means the recording ended, so it plays the stop cue
     // exactly like every other non-recording state.
     case .idle, .loadingModel, .transcribing, .polishing, .complete, .error,
       .advisory:
-      guard let pairing = activePairingByBackend.removeValue(forKey: backend) else { return }
-      _ = playback(pairing, .stop, backend)
+      guard let active = activeByBackend.removeValue(forKey: backend) else { return }
+      _ = stopPlayback(active.pairing, backend, active.startTicket, outputGate)
     }
   }
 
@@ -157,7 +199,7 @@ final class RecordingSoundCuePlayer: Sendable {
 
   private struct State {
     var activePlayers: [any RecordingSoundPlayback] = []
-    var startedBackends: Set<RecordingSoundCue.Backend> = []
+    var startedBackends: [RecordingSoundCue.Backend: StartCueTicket] = [:]
     var cachedData: [String: Data] = [:]
   }
 
@@ -261,74 +303,129 @@ final class RecordingSoundCuePlayer: Sendable {
   }
 
   @discardableResult
+  func enqueueStart(
+    pairing: RecordingSoundPairing,
+    backend: RecordingSoundCue.Backend,
+    outputGate: OutputRestoreCueGate? = nil
+  ) -> StartCueTicket {
+    let enqueuedAt = now()
+    let issued = StartCueTicket(issuedAt: enqueuedAt)
+    startTickets.withLock { $0[backend] = issued }
+    enqueue(
+      pairing: pairing, moment: .start, backend: backend, ticket: issued,
+      matchingStart: nil, enqueuedAt: enqueuedAt, outputGate: outputGate)
+    return issued
+  }
+
+  @discardableResult
+  func enqueueStop(
+    pairing: RecordingSoundPairing,
+    backend: RecordingSoundCue.Backend,
+    matchingStart: StartCueTicket?,
+    outputGate: OutputRestoreCueGate? = nil
+  ) -> Bool {
+    enqueue(
+      pairing: pairing, moment: .stop, backend: backend, ticket: nil,
+      matchingStart: matchingStart, enqueuedAt: now(), outputGate: outputGate)
+    return true
+  }
+
+  @discardableResult
   func enqueue(
     pairing: RecordingSoundPairing,
     moment: RecordingSoundMoment,
-    backend: RecordingSoundCue.Backend?
+    backend: RecordingSoundCue.Backend?,
+    outputGate: OutputRestoreCueGate? = nil
   ) -> Bool {
     let enqueuedAt = now()
-    // #4773: a preview (no backend) remembers the recording epoch it was queued
-    // under and is dropped if a real recording starts before it plays.
-    let previewEpoch: UInt64? = backend == nil ? recordingEpoch.withLock { $0 } : nil
-    let previewStillWanted: @Sendable () -> Bool = { [recordingEpoch] in
-      guard let previewEpoch else { return true }
-      return recordingEpoch.withLock { $0 } == previewEpoch
-    }
-    // #4773: issued here, on the caller's thread, so it exists before the hold's
-    // apply task looks for it, whatever the queue is doing.
     let ticket: StartCueTicket? = {
       guard moment == .start, let backend else { return nil }
       let issued = StartCueTicket(issuedAt: enqueuedAt)
       startTickets.withLock { $0[backend] = issued }
       return issued
     }()
-    queue.async { [self] in
-      let shouldAttempt = state.withLockUnchecked { s -> Bool in
-        guard let backend else { return true }
-        switch moment {
-        case .start:
-          s.startedBackends.remove(backend)
-          return true
-        case .stop:
-          return s.startedBackends.remove(backend) != nil
+    let matchingStart =
+      moment == .stop ? backend.flatMap { backend in startTickets.withLock { $0[backend] } } : nil
+    enqueue(
+      pairing: pairing, moment: moment, backend: backend, ticket: ticket,
+      matchingStart: matchingStart, enqueuedAt: enqueuedAt, outputGate: outputGate)
+    return true
+  }
+
+  private func enqueue(
+    pairing: RecordingSoundPairing,
+    moment: RecordingSoundMoment,
+    backend: RecordingSoundCue.Backend?,
+    ticket: StartCueTicket?,
+    matchingStart: StartCueTicket?,
+    enqueuedAt: ContinuousClock.Instant,
+    outputGate: OutputRestoreCueGate?
+  ) {
+    // Capture epoch at enqueue time: previews drop if a real recording enters,
+    // and gated start/stop cues drop if a newer recording replaces the epoch.
+    let capturedEpoch = recordingEpoch.withLock { $0 }
+    let epochStillValid: @Sendable () -> Bool = { [recordingEpoch] in
+      recordingEpoch.withLock { $0 } == capturedEpoch
+    }
+
+    let submit: @Sendable () -> Void = { [self] in
+      queue.async { [self] in
+        let shouldAttempt = state.withLockUnchecked { s -> Bool in
+          guard let backend else { return true }
+          switch moment {
+          case .start:
+            s.startedBackends.removeValue(forKey: backend)
+            return true
+          case .stop:
+            guard let matchingStart, let started = s.startedBackends[backend],
+              started === matchingStart
+            else { return false }
+            s.startedBackends.removeValue(forKey: backend)
+            return true
+          }
         }
-      }
-      guard
-        shouldAttempt,
-        now() - enqueuedAt <= maxCueDelay,
-        // Before any setup: a stale preview must not occupy the queue the real
-        // start cue needs. Checked again right before `play()` below.
-        previewStillWanted(),
-        let data = resolvedData(pairing, moment),
-        now() - enqueuedAt <= maxCueDelay,
-        let player = makePlayer(data),
-        now() - enqueuedAt <= maxCueDelay,
-        previewStillWanted(),
-        // #4773: admission is atomic with the waiter's playback cutoff, so a cue
-        // either starts in time (and the hold waits it out) or never starts.
-        ticket?.admit(at: now(), maxCueDelay: maxCueDelay) ?? true,
-        player.play()
-      else {
-        ticket?.resolve(nil)
-        return
-      }
-      ticket?.resolve(now())
-      // `AVAudioPlayer.play()` is asynchronous; a purely local `player` would be
-      // deallocated the instant this closure returns, truncating or silently
-      // dropping playback (Codex code-diff review r1). Retain it until a later
-      // cue prunes finished players — and only once playback has actually started:
-      // if `.play()` returns false (e.g. no audio output available), retaining
-      // first would leak the instance and arm a phantom stop cue (#1342, Codex
-      // code-diff review r2/r3).
-      state.withLockUnchecked { s in
-        s.activePlayers.removeAll { !$0.isPlaying }
-        s.activePlayers.append(player)
-        if moment == .start, let backend {
-          s.startedBackends.insert(backend)
+        guard
+          shouldAttempt,
+          now() - enqueuedAt <= maxCueDelay,
+          epochStillValid(),
+          let data = resolvedData(pairing, moment),
+          now() - enqueuedAt <= maxCueDelay,
+          let player = makePlayer(data),
+          now() - enqueuedAt <= maxCueDelay,
+          epochStillValid(),
+          // #4773: admission is atomic with the waiter's playback cutoff, so a cue
+          // either starts in time (and the hold waits it out) or never starts.
+          ticket?.admit(at: now(), maxCueDelay: maxCueDelay) ?? true,
+          player.play()
+        else {
+          ticket?.resolve(nil)
+          return
+        }
+        ticket?.resolve(now())
+        // `AVAudioPlayer.play()` is asynchronous; retain until a later cue prunes
+        // finished players and record exact started ticket only after `play()` succeeds.
+        state.withLockUnchecked { s in
+          s.activePlayers.removeAll { !$0.isPlaying }
+          s.activePlayers.append(player)
+          if moment == .start, let backend, let ticket {
+            s.startedBackends[backend] = ticket
+          }
         }
       }
     }
-    return true
+
+    if let outputGate {
+      outputGate.onRestore(
+        submit: submit,
+        cancel: {
+          let admitted = ticket?.closeAdmission() ?? false
+          if !admitted {
+            ticket?.resolve(nil)
+          }
+        })
+    } else {
+      submit()
+    }
   }
 
   private func resolvedData(
@@ -380,15 +477,88 @@ final class RecordingSoundCuePlayer: Sendable {
     }
 
     func hasStartedBackendForTesting(_ backend: RecordingSoundCue.Backend) -> Bool {
-      state.withLockUnchecked { $0.startedBackends.contains(backend) }
+      state.withLockUnchecked { $0.startedBackends[backend] != nil }
     }
   #endif
+}
+
+/// #4971: Defers start/stop sound cue playback until an active `OutputVolumeControlling.restore`
+/// batch finishes, cancelling pending unsubmitted cues cleanly on replacement, quit, or abandonment.
+final class OutputRestoreCueGate: @unchecked Sendable {
+  private struct Pending {
+    let submit: @Sendable () -> Void
+    let cancel: @Sendable () -> Void
+  }
+
+  private enum Resolution {
+    case open
+    case released
+    case cancelled
+  }
+
+  private struct State {
+    var pending: Pending?
+    var resolution: Resolution = .open
+  }
+
+  private let state = OSAllocatedUnfairLock(initialState: State())
+
+  func onRestore(
+    submit: @escaping @Sendable () -> Void,
+    cancel: @escaping @Sendable () -> Void
+  ) {
+    enum Outcome {
+      case queued(replaced: Pending?)
+      case submitNow
+      case cancelNow
+    }
+    let outcome = state.withLock { s -> Outcome in
+      switch s.resolution {
+      case .open:
+        let replaced = s.pending
+        s.pending = Pending(submit: submit, cancel: cancel)
+        return .queued(replaced: replaced)
+      case .released:
+        return .submitNow
+      case .cancelled:
+        return .cancelNow
+      }
+    }
+    switch outcome {
+    case .queued(let replaced):
+      replaced?.cancel()
+    case .submitNow:
+      submit()
+    case .cancelNow:
+      cancel()
+    }
+  }
+
+  func release() {
+    let pending = state.withLock { s -> Pending? in
+      guard s.resolution == .open else { return nil }
+      s.resolution = .released
+      defer { s.pending = nil }
+      return s.pending
+    }
+    pending?.submit()
+  }
+
+  func cancelAll() {
+    let pending = state.withLock { s -> Pending? in
+      guard s.resolution == .open else { return nil }
+      s.resolution = .cancelled
+      defer { s.pending = nil }
+      return s.pending
+    }
+    pending?.cancel()
+  }
 }
 
 /// #4773: one start cue's outcome, resolved once by that cue's own job: the time
 /// its `play()` returned, or `nil` when it was dropped. Delivered to every
 /// subscribed waiter, including one that subscribes after it resolved.
-private final class StartCueTicket: Sendable {
+final class StartCueTicket: Sendable {
   private struct Slot: Sendable {
     var result: ContinuousClock.Instant??
     var waiters: [StartCueWaiter] = []
@@ -449,7 +619,7 @@ private final class StartCueTicket: Sendable {
 /// #4773: one wait's continuation, resumed exactly once with the first of: the
 /// ticket's result, or `nil` from this wait's deadline or cancellation. A finish
 /// that lands before `install` is kept and delivered there.
-private final class StartCueWaiter: Sendable {
+final class StartCueWaiter: Sendable {
   private struct Slot: Sendable {
     var continuation: CheckedContinuation<ContinuousClock.Instant?, Never>?
     var result: ContinuousClock.Instant??

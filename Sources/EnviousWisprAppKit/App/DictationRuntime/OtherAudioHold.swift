@@ -46,6 +46,8 @@ struct OtherAudioTakeSummary: Equatable, Sendable {
   /// Local correlation only, so a late media settlement reaches ITS take's row.
   /// Never included in vendor properties.
   var holdID: UUID = UUID()
+  /// #4971: exact kernel take id from `.recording` entry; never guessed via newest row.
+  var takeID: String? = nil
 }
 
 /// Where the hold reports. The live sink folds the summary onto the take's
@@ -53,6 +55,7 @@ struct OtherAudioTakeSummary: Equatable, Sendable {
 /// reserved for established app defects (plan §3.7).
 @MainActor
 protocol OtherAudioTelemetrySink: AnyObject {
+  func recordKnownFacts(_ summary: OtherAudioTakeSummary)
   func recordTakeSummary(_ summary: OtherAudioTakeSummary)
   /// Called once the media half of the same hold settles, possibly after the
   /// summary; the sink updates only the row that hold's summary landed on.
@@ -84,11 +87,15 @@ final class OtherAudioHold {
     /// reused by an unrelated long-lived process before the next launch, and
     /// the record would then be left alone with the Mac still lowered or muted
     /// (cloud review, PR #3000). The live closure checks the executable's name.
-    var isProcessAlive: (Int32) -> Bool
+    var isProcessAlive: @Sendable (Int32) -> Bool
     /// #3972 R10: true while an EnviousMeet meeting is starting, recording or stopping. A
     /// dictation then never turns down, mutes or pauses what the Mac plays, because that sound
     /// is the meeting's call track.
     var isMeetingCapturing: @MainActor () -> Bool = { false }
+    /// Monotonic sleep helper used for bounded quit waits (overridden in deterministic tests).
+    var quitSleep: @Sendable (ContinuousClock.Instant) async throws -> Void = {
+      try await ContinuousClock().sleep(until: $0)
+    }
   }
 
   /// Half the slider, not a fifth: the macOS output slider is far from linear to
@@ -103,6 +110,7 @@ final class OtherAudioHold {
     var record: OtherAudioHoldRecord
     var backend: OtherAudioBackend
     var transport: String
+    var takeID: String?
     var applyTask: Task<Void, Never>?
     var applied = false
     var applyMicros: Int?
@@ -113,7 +121,59 @@ final class OtherAudioHold {
     var adapterFailure: String?
   }
 
+  private struct ActiveRestore {
+    let id: UUID
+    let phase: OutputRestorePhase
+    let isOrphan: Bool
+    let startedAtMicros: Int
+    let mode: String
+    let transport: String?
+    let applyMicros: Int?
+    let recordMicros: Int?
+    let media: OtherAudioMediaDisposition
+    let failure: String?
+    let mediaRoute: String?
+    let adapterFailure: String?
+    let takeID: String?
+  }
+
+  private struct DeferredBegin {
+    let backend: OtherAudioBackend
+    let mode: OtherAudioWhileDictating
+    let startDelay: TimeInterval
+    let startCueSettled: (@Sendable () async -> Void)?
+    let takeID: String?
+  }
+
+  @MainActor private final class QuitWaiterBox {
+    var fired = false
+  }
+
   private var live: Live?
+  private var activeRestore: ActiveRestore?
+  private var queuedOrphans: [OtherAudioHoldRecord] = []
+  private var ownedOrphanIDs: Set<UUID> = []
+  private var adoptionClaiming = false
+  private var orphansPausedForMeeting = false
+  private var pumpingOrphans = false
+  private var unconfirmedSpeakerChangeHeld = false
+  private var deferredBegin: DeferredBegin?
+  private var gate: OutputRestoreCueGate?
+  private var quitting = false
+  private var quitDeadline: ContinuousClock.Instant?
+  private var quitNow: (@MainActor () -> ContinuousClock.Instant)?
+  private var quitWaiters: [@MainActor () -> Void] = []
+
+  var outputRestoreGate: OutputRestoreCueGate? { gate }
+
+  private var isHoldGateOpen: Bool {
+    adoptionClaiming || activeRestore != nil || !queuedOrphans.isEmpty || gate != nil
+  }
+
+  private var isGateIdle: Bool {
+    !adoptionClaiming && activeRestore == nil && queuedOrphans.isEmpty
+      && mediaResumesPending.isEmpty && live == nil
+  }
 
   init(dependencies: Dependencies) {
     self.deps = dependencies
@@ -125,26 +185,37 @@ final class OtherAudioHold {
   private var mediaSettleWaiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
 
   /// Called when a meeting is about to open its sources: ends a dictation hold still open
-  /// (restoring volume and mute at once) and waits up to `timeout` for a paused player's
-  /// resume to settle. Returns false when it did not settle in time, or when the caller was
-  /// cancelled; the meeting then refuses to start rather than record while the Mac's sound is
-  /// still changing (R28). Each call owns its own waiter and deadline, so a later attempt is
-  /// never released by an earlier attempt's deadline.
+  /// (restoring volume and mute off-main) and waits up to `timeout` for both hardware restore
+  /// and any paused player's resume to settle. If `timeout` expires while a hardware lookup/read
+  /// probe is still in `.reading`, transitions `.reading -> .abandoned`, pauses unstarted orphans
+  /// on disk, cancels queued stale cues, keeps `outputRestoreGate` holding new dictation holds
+  /// until the worker returns, and admits the meeting. Active `.writing`, `adoptionClaiming`,
+  /// or pending media resumes return `false` (`.finishDictationFirst`).
   func meetingRecordingWillStart(timeout: Duration = .seconds(1)) async -> Bool {
+    deferredBegin = nil
     if live != nil { end(reason: "meeting_recording") }
-    guard !mediaResumesPending.isEmpty else { return true }
+    if isGateIdle { return true }
+    if !adoptionClaiming && mediaResumesPending.isEmpty,
+      let current = activeRestore,
+      current.phase.wasAbandoned
+    {
+      unconfirmedSpeakerChangeHeld = true
+      pauseUnstartedOrphansOnDisk()
+      cancelQueuedCuesKeepingHoldGate()
+      return true
+    }
     guard !Task.isCancelled else { return false }
     let waiterID = UUID()
     let deadline = Task { @MainActor [weak self] in
       try? await Task.sleep(for: timeout)
       guard !Task.isCancelled else { return }
-      self?.releaseMediaSettleWaiter(waiterID, settled: false)
+      self?.handleMeetingTimeout(waiterID: waiterID)
     }
     defer { deadline.cancel() }
     return await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
-        if Task.isCancelled || mediaResumesPending.isEmpty {
-          continuation.resume(returning: mediaResumesPending.isEmpty && !Task.isCancelled)
+        if Task.isCancelled || isGateIdle {
+          continuation.resume(returning: isGateIdle && !Task.isCancelled)
         } else {
           mediaSettleWaiters[waiterID] = continuation
         }
@@ -154,12 +225,32 @@ final class OtherAudioHold {
     }
   }
 
+  private func handleMeetingTimeout(waiterID: UUID) {
+    guard let continuation = mediaSettleWaiters.removeValue(forKey: waiterID) else { return }
+    if isGateIdle {
+      continuation.resume(returning: true)
+      return
+    }
+    if !adoptionClaiming && mediaResumesPending.isEmpty,
+      let current = activeRestore,
+      current.phase.abandonIfReading() || current.phase.wasAbandoned
+    {
+      unconfirmedSpeakerChangeHeld = true
+      pauseUnstartedOrphansOnDisk()
+      cancelQueuedCuesKeepingHoldGate()
+      continuation.resume(returning: true)
+      return
+    }
+    continuation.resume(returning: false)
+  }
+
   /// Resumes one waiter at most once: it is removed before it is resumed.
   private func releaseMediaSettleWaiter(_ id: UUID, settled: Bool) {
     mediaSettleWaiters.removeValue(forKey: id)?.resume(returning: settled)
   }
 
-  private func releaseAllMediaSettleWaiters() {
+  private func releaseSettleWaitersIfIdle() {
+    guard isGateIdle else { return }
     let waiters = mediaSettleWaiters
     mediaSettleWaiters.removeAll()
     for waiter in waiters.values { waiter.resume(returning: true) }
@@ -167,6 +258,7 @@ final class OtherAudioHold {
 
   #if DEBUG
     var mediaSettleWaiterCountForTesting: Int { mediaSettleWaiters.count }
+    var isGateOpenForTesting: Bool { isHoldGateOpen }
   #endif
 
   /// Read-only test seam: the delayed apply task, so a test can await its
@@ -176,24 +268,34 @@ final class OtherAudioHold {
   // MARK: - Coordinator entry point
 
   /// Call on every `PipelineState` transition for one backend, BEFORE the sound
-  /// cue's own `handle`: on `.recording` this only schedules the delayed apply, so
-  /// the start cue is invoked first; on every other state the restore runs
-  /// synchronously, so the stop cue renders at the restored level.
+  /// cue's own `handle`.
   func handle(
     _ state: PipelineState, backend: OtherAudioBackend,
     mode: OtherAudioWhileDictating, startDelay: TimeInterval,
-    startCueSettled: (@Sendable () async -> Void)? = nil
+    startCueSettled: (@Sendable () async -> Void)? = nil,
+    takeID: String? = nil
   ) {
     switch state {
     case .recording:
+      guard !quitting else { return }
       guard live == nil, mode != .nothing else { return }
       guard !deps.isMeetingCapturing() else {
         deps.log("hold skipped mode=\(mode.rawValue) reason=meeting_recording")
         return
       }
+      if isHoldGateOpen {
+        deferredBegin = DeferredBegin(
+          backend: backend, mode: mode, startDelay: startDelay,
+          startCueSettled: startCueSettled, takeID: takeID)
+        return
+      }
       begin(
-        mode: mode, backend: backend, startDelay: startDelay, startCueSettled: startCueSettled)
+        mode: mode, backend: backend, startDelay: startDelay, startCueSettled: startCueSettled,
+        takeID: takeID)
     case .idle, .loadingModel, .transcribing, .polishing, .complete, .error, .advisory:
+      if deferredBegin?.backend == backend {
+        deferredBegin = nil
+      }
       guard let current = live, current.backend == backend else { return }
       end(reason: "transition")
     }
@@ -203,8 +305,22 @@ final class OtherAudioHold {
 
   private func begin(
     mode: OtherAudioWhileDictating, backend: OtherAudioBackend, startDelay: TimeInterval,
-    startCueSettled: (@Sendable () async -> Void)?
+    startCueSettled: (@Sendable () async -> Void)?,
+    takeID: String?
   ) {
+    if mode == .turnDown || mode == .mute {
+      if case .heldByOtherProcess = deps.store.tryAcquireSpeakerLease() {
+        deps.log("hold skipped mode=\(mode.rawValue) reason=cross_process_owned")
+        deps.telemetry.breadcrumb(
+          "other_audio skipped", data: ["mode": mode.rawValue, "reason": "cross_process_owned"])
+        deps.telemetry.recordTakeSummary(
+          OtherAudioTakeSummary(
+            mode: mode.rawValue, volume: .notApplied, mute: .notApplied, media: .nothingPaused,
+            outputTransport: nil, failure: "cross_process_owned", takeID: takeID))
+        return
+      }
+    }
+
     let volume = deps.effects.volume
     let device = deps.defaultOutputDeviceID().flatMap { volume.identity(of: $0) }
     // Pause music needs no output device (cloud review, PR #3000): a Mac with no
@@ -212,14 +328,16 @@ final class OtherAudioHold {
     // volume modes cannot run without one.
     guard let device = device, mode != .pauseMusic else {
       if mode == .pauseMusic {
-        beginMediaOnly(backend: backend)
+        beginMediaOnly(backend: backend, takeID: takeID)
         return
       }
       deps.log("hold skipped mode=\(mode.rawValue) reason=no_output_device")
       deps.telemetry.recordTakeSummary(
         OtherAudioTakeSummary(
           mode: mode.rawValue, volume: .notApplied, mute: .notApplied,
-          media: .nothingPaused, outputTransport: nil, failure: "no_output_device"))
+          media: .nothingPaused, outputTransport: nil, failure: "no_output_device", takeID: takeID)
+      )
+      releaseSpeakerLeaseIfIdleAndConfirmed()
       return
     }
 
@@ -244,7 +362,8 @@ final class OtherAudioHold {
       deps.telemetry.recordTakeSummary(
         OtherAudioTakeSummary(
           mode: mode.rawValue, volume: .notApplied, mute: .notApplied, media: .nothingPaused,
-          outputTransport: transport, failure: "output_read_failed"))
+          outputTransport: transport, failure: "output_read_failed", takeID: takeID))
+      releaseSpeakerLeaseIfIdleAndConfirmed()
       return
     }
     var original = OutputVolumeSnapshot(deviceUID: device.uid)
@@ -289,7 +408,9 @@ final class OtherAudioHold {
       deps.telemetry.recordTakeSummary(
         OtherAudioTakeSummary(
           mode: mode.rawValue, volume: .notApplied, mute: .notApplied, media: .nothingPaused,
-          outputTransport: transport, failure: reason == "already_muted" ? nil : reason))
+          outputTransport: transport, failure: reason == "already_muted" ? nil : reason,
+          takeID: takeID))
+      releaseSpeakerLeaseIfIdleAndConfirmed()
       return
     }
 
@@ -304,14 +425,19 @@ final class OtherAudioHold {
       deps.telemetry.recordTakeSummary(
         OtherAudioTakeSummary(
           mode: mode.rawValue, volume: .notApplied, mute: .notApplied, media: .nothingPaused,
-          outputTransport: transport, failure: "record_failed"))
+          outputTransport: transport, failure: "record_failed", takeID: takeID))
+      releaseSpeakerLeaseIfIdleAndConfirmed()
       return
     }
     let recordMicros = deps.nowMicros() - t0
 
-    var current = Live(record: record, backend: backend, transport: transport)
+    var current = Live(record: record, backend: backend, transport: transport, takeID: takeID)
     current.recordMicros = recordMicros
     live = current
+    deps.telemetry.recordKnownFacts(
+      OtherAudioTakeSummary(
+        mode: record.mode, volume: record.volume, mute: record.mute, media: record.media,
+        outputTransport: transport, recordMicros: recordMicros, holdID: record.id, takeID: takeID))
     deps.log(
       "hold id=\(record.id) opened mode=\(mode.rawValue) device=\(device.uid) record_us=\(recordMicros)"
     )
@@ -343,7 +469,7 @@ final class OtherAudioHold {
   /// `Pause music` with no readable output device: the same record-first
   /// shape with an empty device snapshot (no property will ever be applied, so
   /// nothing is restored against it) and transport `none`.
-  private func beginMediaOnly(backend: OtherAudioBackend) {
+  private func beginMediaOnly(backend: OtherAudioBackend, takeID: String?) {
     let mode = OtherAudioWhileDictating.pauseMusic
     let record = OtherAudioHoldRecord(
       id: UUID(), pid: deps.pid, mode: mode.rawValue, createdAt: Date(),
@@ -359,13 +485,20 @@ final class OtherAudioHold {
       deps.telemetry.recordTakeSummary(
         OtherAudioTakeSummary(
           mode: mode.rawValue, volume: .notApplied, mute: .notApplied, media: .nothingPaused,
-          outputTransport: "none", failure: "record_failed"))
+          outputTransport: "none", failure: "record_failed", takeID: takeID))
       return
     }
-    var current = Live(record: record, backend: backend, transport: "none")
+    var current = Live(record: record, backend: backend, transport: "none", takeID: takeID)
     current.recordMicros = deps.nowMicros() - t0
     live = current
-    deps.log("hold id=\(record.id) opened mode=\(mode.rawValue) device=none record_us=\(current.recordMicros ?? 0)")
+    deps.telemetry.recordKnownFacts(
+      OtherAudioTakeSummary(
+        mode: record.mode, volume: record.volume, mute: record.mute, media: record.media,
+        outputTransport: "none", recordMicros: current.recordMicros, holdID: record.id,
+        takeID: takeID))
+    deps.log(
+      "hold id=\(record.id) opened mode=\(mode.rawValue) device=none record_us=\(current.recordMicros ?? 0)"
+    )
     startMediaPause(holdID: record.id)
   }
 
@@ -434,6 +567,13 @@ final class OtherAudioHold {
     // The record write is part of what the transition path pays for (plan §8).
     current.applyMicros = deps.nowMicros() - t0 + (current.recordMicros ?? 0)
     live = current
+    deps.telemetry.recordKnownFacts(
+      OtherAudioTakeSummary(
+        mode: current.record.mode, volume: current.record.volume, mute: current.record.mute,
+        media: current.record.media, outputTransport: current.transport,
+        applyMicros: current.applyMicros, recordMicros: current.recordMicros,
+        failure: current.failure, mediaRoute: current.mediaRoute,
+        adapterFailure: current.adapterFailure, holdID: holdID, takeID: current.takeID))
     deps.log(
       "hold id=\(holdID) applied mode=\(current.record.mode) volume=\(current.record.volume.rawValue) "
         + "mute=\(current.record.mute.rawValue) elapsed_us=\(current.applyMicros ?? -1)")
@@ -501,9 +641,10 @@ final class OtherAudioHold {
     // Whatever happens below, this hold's late route entry is spent here.
     defer {
       lateRoutes.removeValue(forKey: holdID)
-      if mediaResumesPending.remove(holdID) != nil, mediaResumesPending.isEmpty {
-        releaseAllMediaSettleWaiters()
+      if mediaResumesPending.remove(holdID) != nil {
+        releaseSettleWaitersIfIdle()
       }
+      releaseSpeakerLeaseIfIdleAndConfirmed()
     }
     // A hold's media settles ONCE (M1 -> M2/M3/M4). A pause outcome that arrives
     // after the resume already settled it (consent prompt answered minutes
@@ -543,6 +684,8 @@ final class OtherAudioHold {
       try deps.store.update(id: holdID, mutate)
     } catch {
       deps.log("hold id=\(holdID) record_stale error=\(Self.errorClass(error))")
+      deps.telemetry.breadcrumb(
+        "other_audio record_stale", data: ["error": Self.errorClass(error)])
     }
   }
 
@@ -560,40 +703,18 @@ final class OtherAudioHold {
       if current.record.mute == .appliedUnconfirmed { current.record.mute = .notApplied }
     }
 
-    let hasPropertyObligation =
-      current.record.volume.blocksRetirement || current.record.mute.blocksRetirement
-    let t0 = deps.nowMicros()
-    restoreProperties(&current.record)
-
     live = nil
     // The route facts outlive the live take: the media half settles after it.
     if current.record.media == .pending, let route = current.mediaRoute {
       lateRoutes[holdID] = (route, current.adapterFailure)
     }
-    persist(current.record)
-    let restoreMicros = hasPropertyObligation ? deps.nowMicros() - t0 : nil
 
-    deps.log(
-      "hold id=\(holdID) restored reason=\(reason) volume=\(current.record.volume.rawValue) "
-        + "mute=\(current.record.mute.rawValue) media=\(current.record.media.rawValue) "
-        + "elapsed_us=\(restoreMicros ?? -1)")
-    deps.telemetry.breadcrumb(
-      "other_audio restored",
-      data: [
-        "mode": current.record.mode, "volume": current.record.volume.rawValue,
-        "mute": current.record.mute.rawValue, "media": current.record.media.rawValue,
-      ])
-    deps.telemetry.recordTakeSummary(
-      OtherAudioTakeSummary(
-        mode: current.record.mode, volume: current.record.volume, mute: current.record.mute,
-        media: current.record.media, outputTransport: current.transport,
-        applyMicros: current.applyMicros, restoreMicros: restoreMicros,
-        recordMicros: current.recordMicros,
-        failure: current.failure
-          ?? ((current.record.volume == .unresolved || current.record.mute == .unresolved)
-            ? "restore_failed" : nil),
-        mediaRoute: current.mediaRoute, adapterFailure: current.adapterFailure,
-        holdID: holdID))
+    let hasPropertyObligation =
+      current.record.volume.blocksRetirement || current.record.mute.blocksRetirement
+
+    if !current.applied || !hasPropertyObligation {
+      persist(current.record)
+    }
 
     if current.record.media == .pending {
       mediaResumesPending.insert(holdID)
@@ -607,73 +728,124 @@ final class OtherAudioHold {
         }
       }
     }
-    retireIfResolved(holdID)
-  }
 
-  /// P5-P9 over one record, against the device it names. Mutates dispositions
-  /// in place; never reports `restored` for a write that did not succeed.
-  private func restoreProperties(_ record: inout OtherAudioHoldRecord) {
-    let volume = deps.effects.volume
-    let needsDevice = record.volume.blocksRetirement || record.mute.blocksRetirement
-    guard needsDevice else { return }
-    guard let device = volume.device(forUID: record.original.deviceUID) else {
-      if record.volume.blocksRetirement { record.volume = .skippedDeviceGone }
-      if record.mute.blocksRetirement { record.mute = .skippedDeviceGone }
+    guard hasPropertyObligation else {
+      deps.log(
+        "hold id=\(holdID) restored reason=\(reason) volume=\(current.record.volume.rawValue) "
+          + "mute=\(current.record.mute.rawValue) media=\(current.record.media.rawValue) "
+          + "elapsed_us=-1")
+      deps.telemetry.breadcrumb(
+        "other_audio restored",
+        data: [
+          "mode": current.record.mode, "volume": current.record.volume.rawValue,
+          "mute": current.record.mute.rawValue, "media": current.record.media.rawValue,
+        ])
+      deps.telemetry.recordTakeSummary(
+        OtherAudioTakeSummary(
+          mode: current.record.mode, volume: current.record.volume, mute: current.record.mute,
+          media: current.record.media, outputTransport: current.transport,
+          applyMicros: current.applyMicros, restoreMicros: nil,
+          recordMicros: current.recordMicros, failure: current.failure,
+          mediaRoute: current.mediaRoute, adapterFailure: current.adapterFailure,
+          holdID: holdID, takeID: current.takeID))
+      retireIfResolved(holdID)
+      finishGateCycleIfIdle()
       return
     }
 
-    switch record.volume {
-    case .applied:
-      guard record.appliedVolume != nil else {
-        // `applied` is only ever written together with its read-back (P3); a
-        // record without one is our own invariant broken, not a device condition.
-        deps.telemetry.captureDefect("applied volume without read-back", data: ["property": "volume"])
-        record.volume = .unresolved
-        break
-      }
-      if case .value(let now) = volume.readVolume(of: device), let applied = record.appliedVolume {
-        if abs(now - applied) <= Self.volumeTolerance {
-          if let original = record.original.volume, volume.setVolume(original, of: device) {
-            record.volume = .restored
-          } else {
-            record.volume = .unresolved
-          }
-        } else {
-          record.volume = .skippedUserChanged
-        }
-      } else {
-        record.volume = .unresolved
-      }
-    case .appliedUnconfirmed:
-      record.volume = .unresolved
-    default:
-      break
+    if current.record.volume == .applied, current.record.appliedVolume == nil {
+      deps.telemetry.captureDefect("applied volume without read-back", data: ["property": "volume"])
+    }
+    if current.record.mute == .applied, current.record.appliedMute == nil {
+      deps.telemetry.captureDefect("applied mute without read-back", data: ["property": "mute"])
     }
 
-    switch record.mute {
-    case .applied:
-      guard record.appliedMute != nil else {
-        deps.telemetry.captureDefect("applied mute without read-back", data: ["property": "mute"])
-        record.mute = .unresolved
-        break
-      }
-      if case .value(let now) = volume.readMute(of: device), let applied = record.appliedMute {
-        if now == applied {
-          if let original = record.original.muted, volume.setMute(original, of: device) {
-            record.mute = .restored
-          } else {
-            record.mute = .unresolved
-          }
-        } else {
-          record.mute = .skippedUserChanged
-        }
-      } else {
-        record.mute = .unresolved
-      }
-    case .appliedUnconfirmed:
-      record.mute = .unresolved
-    default:
-      break
+    deps.telemetry.recordKnownFacts(
+      OtherAudioTakeSummary(
+        mode: current.record.mode, volume: current.record.volume, mute: current.record.mute,
+        media: current.record.media, outputTransport: current.transport,
+        applyMicros: current.applyMicros, restoreMicros: nil,
+        recordMicros: current.recordMicros, failure: current.failure,
+        mediaRoute: current.mediaRoute, adapterFailure: current.adapterFailure,
+        holdID: holdID, takeID: current.takeID))
+
+    let phase = OutputRestorePhase()
+    let entry = ActiveRestore(
+      id: holdID, phase: phase, isOrphan: false, startedAtMicros: deps.nowMicros(),
+      mode: current.record.mode, transport: current.transport,
+      applyMicros: current.applyMicros, recordMicros: current.recordMicros,
+      media: current.record.media, failure: current.failure,
+      mediaRoute: current.mediaRoute, adapterFailure: current.adapterFailure,
+      takeID: current.takeID)
+    activeRestore = entry
+    _ = openGateIfNeeded()
+
+    let request = OutputRestoreRequest(
+      original: current.record.original,
+      volume: current.record.volume,
+      mute: current.record.mute,
+      appliedVolume: current.record.appliedVolume,
+      appliedMute: current.record.appliedMute,
+      intendedVolume: current.record.intendedVolume,
+      intendedMute: current.record.intendedMute,
+      tolerance: Self.volumeTolerance,
+      isOrphan: false,
+      phase: phase)
+    deps.effects.volume.restore(request) { [weak self] result in
+      self?.finishLiveRestore(reason: reason, entry: entry, result: result)
+    }
+  }
+
+  private func finishLiveRestore(
+    reason: String, entry: ActiveRestore, result: OutputRestoreResult
+  ) {
+    guard activeRestore?.id == entry.id else { return }
+    activeRestore = nil
+    let holdID = entry.id
+
+    if result.wasAbandoned || entry.phase.wasAbandoned {
+      unconfirmedSpeakerChangeHeld = true
+      finishGateCycleIfIdle(cancelled: true)
+      return
+    }
+
+    let restoreMicros = max(0, deps.nowMicros() - entry.startedAtMicros)
+    if !result.confirmedRestored {
+      unconfirmedSpeakerChangeHeld = true
+    }
+
+    mutateRecord(holdID) {
+      $0.volume = result.volume
+      $0.mute = result.mute
+    }
+    let currentMedia = deps.store.read(id: holdID)?.media ?? entry.media
+
+    deps.log(
+      "hold id=\(holdID) restored reason=\(reason) volume=\(result.volume.rawValue) "
+        + "mute=\(result.mute.rawValue) media=\(currentMedia.rawValue) "
+        + "elapsed_us=\(restoreMicros)")
+    deps.telemetry.breadcrumb(
+      "other_audio restored",
+      data: [
+        "mode": entry.mode, "volume": result.volume.rawValue,
+        "mute": result.mute.rawValue, "media": currentMedia.rawValue,
+      ])
+    deps.telemetry.recordTakeSummary(
+      OtherAudioTakeSummary(
+        mode: entry.mode, volume: result.volume, mute: result.mute,
+        media: currentMedia, outputTransport: entry.transport,
+        applyMicros: entry.applyMicros, restoreMicros: restoreMicros,
+        recordMicros: entry.recordMicros,
+        failure: entry.failure
+          ?? ((result.volume == .unresolved || result.mute == .unresolved)
+            ? "restore_failed" : nil),
+        mediaRoute: entry.mediaRoute, adapterFailure: entry.adapterFailure,
+        holdID: holdID, takeID: entry.takeID))
+    retireIfResolved(holdID)
+    if !queuedOrphans.isEmpty {
+      pumpOrphans()
+    } else {
+      finishGateCycleIfIdle()
     }
   }
 
@@ -715,100 +887,333 @@ final class OtherAudioHold {
 
   // MARK: - Launch and quit
 
-  /// Adopt every record left by a dead process (P10-P12, M1-M4), synchronously,
-  /// BEFORE any take can start. A record whose pid is a live EnviousWispr
-  /// process is another running build's live hold and is left alone.
+  /// #4971: Opens the continuous launch gate synchronously on `@MainActor`, then claims and
+  /// restores every dead-PID record off the main thread without blocking launch UI or hotkeys.
   func adoptOrphans() {
-    let records = deps.store.readAll(rejected: { [deps] name in
-      deps.log("record rejected name=\(name)")
-      deps.telemetry.breadcrumb("other_audio record_rejected", data: [:])
-    })
-    for var record in records {
-      if record.pid != deps.pid, deps.isProcessAlive(record.pid) {
-        deps.log("record left alone id=\(record.id) live_pid=\(record.pid)")
-        continue
-      }
-      deps.log("orphan adopted id=\(record.id) mode=\(record.mode)")
-      adoptProperties(&record)
-      persist(record)
-      deps.telemetry.breadcrumb(
-        "other_audio orphan adopted",
-        data: [
-          "mode": record.mode, "volume": record.volume.rawValue, "mute": record.mute.rawValue,
-        ])
-      if record.media == .pending, !record.pausedTargets.isEmpty {
-        let holdID = record.id
-        deps.effects.media.resumeOrphan(holdID: holdID, targets: record.pausedTargets) {
-          [weak self] outcome in
-          guard let self else { return }
-          switch outcome {
-          case .resumed: self.settleMedia(holdID, .resumed, reason: nil)
-          case .nothingToResume: self.settleMedia(holdID, .nothingPaused, reason: nil)
-          case .sourceChanged: self.settleMedia(holdID, .sourceChanged, reason: nil)
-          case .failed: self.settleMedia(holdID, .resumeFailed, reason: "resume_failed")
-          }
-        }
-      } else {
-        if record.media == .pending {
-          record.media = .nothingPaused
-          persist(record)
-        }
-        retireIfResolved(record.id)
-      }
-    }
+    guard !quitting else { return }
+    guard !adoptionClaiming else { return }
+    adoptionClaiming = true
+    orphansPausedForMeeting = false
+    _ = openGateIfNeeded()
+    let currentPID = deps.pid
+    let excluding = ownedOrphanIDs
+    let isAlive = deps.isProcessAlive
+    deps.store.claimOrphans(
+      forPID: currentPID,
+      excluding: excluding,
+      isProcessAlive: isAlive,
+      rejected: { [weak self] name in
+        guard let self else { return }
+        self.deps.log("record rejected name=\(name)")
+        self.deps.telemetry.breadcrumb("other_audio record_rejected", data: [:])
+      },
+      completion: { [weak self] claimed in
+        guard let self else { return }
+        self.handleClaimedOrphans(claimed)
+      })
   }
 
-  /// P10 (applied: compare against the confirmed read-back), P11 (unconfirmed:
-  /// compare against the intended value), P12 (anything else: leave alone).
-  private func adoptProperties(_ record: inout OtherAudioHoldRecord) {
-    let volume = deps.effects.volume
-    let needsDevice = record.volume.blocksRetirement || record.mute.blocksRetirement
-    guard needsDevice else { return }
-    guard let device = volume.device(forUID: record.original.deviceUID) else {
-      if record.volume.blocksRetirement { record.volume = .skippedDeviceGone }
-      if record.mute.blocksRetirement { record.mute = .skippedDeviceGone }
+  private func handleClaimedOrphans(_ claimed: [OtherAudioHoldRecord]) {
+    adoptionClaiming = false
+    let quitExpired =
+      quitting
+      && (quitDeadline.map { (quitNow?() ?? ContinuousClock.now) >= $0 } ?? true)
+    if quitting || quitExpired || orphansPausedForMeeting {
+      // Leave claimed records intact on disk for next launch; authorize zero restores/resumes.
+      cleanupGateOnQuit(cancelled: true)
+      releaseSpeakerLeaseIfIdleAndConfirmed()
+      releaseSettleWaitersIfIdle()
+      notifyQuitWaitersIfReady()
       return
     }
-    if record.volume.blocksRetirement {
-      let reference = record.volume == .applied ? record.appliedVolume : record.intendedVolume
-      if case .value(let now) = volume.readVolume(of: device), let reference {
-        if abs(now - reference) <= Self.volumeTolerance {
-          if let original = record.original.volume, volume.setVolume(original, of: device) {
-            record.volume = .restored
-          } else {
-            record.volume = .unresolved
-          }
-        } else {
-          record.volume = .skippedUserChanged
-        }
+    var pendingProperties: [OtherAudioHoldRecord] = []
+    for record in claimed {
+      guard ownedOrphanIDs.insert(record.id).inserted else { continue }
+      deps.log("orphan adopted id=\(record.id) mode=\(record.mode)")
+      if record.volume.blocksRetirement || record.mute.blocksRetirement {
+        pendingProperties.append(record)
       } else {
-        record.volume = .unresolved
+        deps.telemetry.breadcrumb(
+          "other_audio orphan adopted",
+          data: [
+            "mode": record.mode, "volume": record.volume.rawValue, "mute": record.mute.rawValue,
+          ])
+        startOrphanMediaIfNeeded(record)
       }
     }
-    if record.mute.blocksRetirement {
-      let reference = record.mute == .applied ? record.appliedMute : record.intendedMute
-      if case .value(let now) = volume.readMute(of: device), let reference {
-        if now == reference {
-          if let original = record.original.muted, volume.setMute(original, of: device) {
-            record.mute = .restored
-          } else {
-            record.mute = .unresolved
-          }
-        } else {
-          record.mute = .skippedUserChanged
+    queuedOrphans.append(contentsOf: pendingProperties)
+    pumpOrphans()
+  }
+
+  private func pumpOrphans() {
+    guard !pumpingOrphans else { return }
+    pumpingOrphans = true
+    defer { pumpingOrphans = false }
+
+    while activeRestore == nil, !queuedOrphans.isEmpty {
+      let deadlineExpired =
+        quitting
+        && (quitDeadline.map { (quitNow?() ?? ContinuousClock.now) >= $0 } ?? true)
+      if quitting || deadlineExpired || orphansPausedForMeeting {
+        pauseUnstartedOrphansOnDisk()
+        finishGateCycleIfIdle(cancelled: true)
+        return
+      }
+
+      let record = queuedOrphans.removeFirst()
+      let phase = OutputRestorePhase()
+      let entry = ActiveRestore(
+        id: record.id, phase: phase, isOrphan: true, startedAtMicros: deps.nowMicros(),
+        mode: record.mode, transport: nil, applyMicros: nil, recordMicros: nil,
+        media: record.media, failure: nil, mediaRoute: nil, adapterFailure: nil, takeID: nil)
+      activeRestore = entry
+      _ = openGateIfNeeded()
+
+      let request = OutputRestoreRequest(
+        original: record.original,
+        volume: record.volume,
+        mute: record.mute,
+        appliedVolume: record.appliedVolume,
+        appliedMute: record.appliedMute,
+        intendedVolume: record.intendedVolume,
+        intendedMute: record.intendedMute,
+        tolerance: Self.volumeTolerance,
+        isOrphan: true,
+        phase: phase)
+
+      var insideRestoreCall = true
+      deps.effects.volume.restore(request) { [weak self] result in
+        guard let self else { return }
+        self.finishOrphanRestore(record: record, entry: entry, result: result)
+        if !insideRestoreCall {
+          self.pumpOrphans()
         }
-      } else {
-        record.mute = .unresolved
+      }
+      insideRestoreCall = false
+      if activeRestore != nil {
+        // Worker dispatched asynchronously; exit loop cleanly until callback arrives.
+        return
+      }
+    }
+
+    if activeRestore == nil && queuedOrphans.isEmpty {
+      finishGateCycleIfIdle()
+    }
+  }
+
+  private func finishOrphanRestore(
+    record: OtherAudioHoldRecord,
+    entry: ActiveRestore,
+    result: OutputRestoreResult
+  ) {
+    guard activeRestore?.id == entry.id else { return }
+    activeRestore = nil
+
+    if result.wasAbandoned || entry.phase.wasAbandoned {
+      unconfirmedSpeakerChangeHeld = true
+      ownedOrphanIDs.remove(entry.id)
+      return
+    }
+
+    if !result.confirmedRestored {
+      unconfirmedSpeakerChangeHeld = true
+    }
+
+    mutateRecord(record.id) {
+      $0.volume = result.volume
+      $0.mute = result.mute
+    }
+    let persisted = deps.store.read(id: record.id) ?? record
+    deps.telemetry.breadcrumb(
+      "other_audio orphan adopted",
+      data: [
+        "mode": persisted.mode, "volume": result.volume.rawValue, "mute": result.mute.rawValue,
+      ])
+
+    guard !quitting, !orphansPausedForMeeting else {
+      retireIfResolved(record.id)
+      return
+    }
+    startOrphanMediaIfNeeded(persisted)
+  }
+
+  private func startOrphanMediaIfNeeded(_ record: OtherAudioHoldRecord) {
+    if record.media == .pending, !record.pausedTargets.isEmpty {
+      let holdID = record.id
+      mediaResumesPending.insert(holdID)
+      deps.effects.media.resumeOrphan(holdID: holdID, targets: record.pausedTargets) {
+        [weak self] outcome in
+        guard let self else { return }
+        switch outcome {
+        case .resumed: self.settleMedia(holdID, .resumed, reason: nil)
+        case .nothingToResume: self.settleMedia(holdID, .nothingPaused, reason: nil)
+        case .sourceChanged: self.settleMedia(holdID, .sourceChanged, reason: nil)
+        case .failed: self.settleMedia(holdID, .resumeFailed, reason: "resume_failed")
+        }
+      }
+    } else {
+      if record.media == .pending {
+        mutateRecord(record.id) { $0.media = .nothingPaused }
+      }
+      retireIfResolved(record.id)
+      if deps.store.read(id: record.id) == nil {
+        ownedOrphanIDs.remove(record.id)
       }
     }
   }
 
-  /// A Cocoa quit: finish the LIVE hold from memory (never from the recovery
-  /// copy), synchronously for the property half; the media half is enqueued
-  /// best-effort and, if it cannot settle before exit, is adopted next launch.
+  /// Bounded normal Quit entry after History commit + Dictionary quit approval.
+  /// Returns `true` immediately when safe to quit now; otherwise `false` and invokes `reply(true)`
+  /// once active restoration completes or `deadlineAt` expires.
+  @discardableResult
+  func confirmedQuit(
+    until deadlineAt: ContinuousClock.Instant,
+    now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now },
+    reply: @escaping @MainActor (Bool) -> Void
+  ) -> Bool {
+    quitting = true
+    quitDeadline = deadlineAt
+    quitNow = now
+    deferredBegin = nil
+    pauseUnstartedOrphansOnDisk()
+
+    if now() >= deadlineAt {
+      cancelLiveUnappliedWithoutHAL()
+      _ = activeRestore?.phase.abandonIfReading()
+      if activeRestore?.phase.wasAbandoned == true {
+        unconfirmedSpeakerChangeHeld = true
+      }
+      cleanupGateOnQuit(cancelled: true)
+      return true
+    }
+
+    if live != nil {
+      end(reason: "quit")
+    }
+
+    let hasPendingWork = adoptionClaiming || activeRestore != nil || !queuedOrphans.isEmpty
+    guard hasPendingWork else {
+      cleanupGateOnQuit(cancelled: false)
+      releaseSpeakerLeaseIfIdleAndConfirmed()
+      return true
+    }
+
+    let waiter = QuitWaiterBox()
+    let quitSleep = deps.quitSleep
+    let timer = Task { @MainActor [weak self] in
+      if now() < deadlineAt {
+        try? await quitSleep(deadlineAt)
+      }
+      guard !Task.isCancelled, let self, !waiter.fired else { return }
+      waiter.fired = true
+      _ = self.activeRestore?.phase.abandonIfReading()
+      if self.activeRestore?.phase.wasAbandoned == true {
+        self.unconfirmedSpeakerChangeHeld = true
+      }
+      self.pauseUnstartedOrphansOnDisk()
+      self.cleanupGateOnQuit(cancelled: true)
+      reply(true)
+    }
+    quitWaiters.append { [weak waiter] in
+      guard let waiter, !waiter.fired else { return }
+      waiter.fired = true
+      timer.cancel()
+      reply(true)
+    }
+    return false
+  }
+
+  /// Cocoa `applicationWillTerminate`: cleans up deferred/unapplied intent without HAL calls
+  /// and leaves any in-flight `outputRestoreGate` undisturbed.
   func finishForTermination() {
-    guard live != nil else { return }
-    end(reason: "terminate")
+    quitting = true
+    deferredBegin = nil
+    cancelLiveUnappliedWithoutHAL()
+    pauseUnstartedOrphansOnDisk()
+    _ = activeRestore?.phase.abandonIfReading()
+  }
+
+  private func cancelLiveUnappliedWithoutHAL() {
+    guard var current = live else { return }
+    current.applyTask?.cancel()
+    current.applyTask = nil
+    if !current.applied {
+      if current.record.volume == .appliedUnconfirmed { current.record.volume = .notApplied }
+      if current.record.mute == .appliedUnconfirmed { current.record.mute = .notApplied }
+    }
+    live = nil
+    persist(current.record)
+    retireIfResolved(current.record.id)
+  }
+
+  private func openGateIfNeeded() -> OutputRestoreCueGate {
+    if let gate { return gate }
+    let created = OutputRestoreCueGate()
+    gate = created
+    return created
+  }
+
+  private func cancelQueuedCuesKeepingHoldGate() {
+    gate?.cancelAll()
+    if activeRestore != nil {
+      gate = OutputRestoreCueGate()
+    } else {
+      gate = nil
+    }
+  }
+
+  private func cleanupGateOnQuit(cancelled: Bool) {
+    if cancelled {
+      gate?.cancelAll()
+    } else {
+      gate?.release()
+    }
+    gate = nil
+  }
+
+  private func pauseUnstartedOrphansOnDisk() {
+    orphansPausedForMeeting = true
+    let remaining = queuedOrphans
+    queuedOrphans.removeAll()
+    for record in remaining {
+      ownedOrphanIDs.remove(record.id)
+    }
+  }
+
+  private func releaseSpeakerLeaseIfIdleAndConfirmed() {
+    guard isGateIdle, !orphansPausedForMeeting, !unconfirmedSpeakerChangeHeld else { return }
+    deps.store.releaseSpeakerLeaseIfHeld()
+  }
+
+  private func notifyQuitWaitersIfReady() {
+    guard quitting, !adoptionClaiming, activeRestore == nil, queuedOrphans.isEmpty else { return }
+    let waiters = quitWaiters
+    quitWaiters.removeAll()
+    for waiter in waiters { waiter() }
+  }
+
+  private func runDeferredBeginIfReady() {
+    guard !quitting, !isHoldGateOpen, live == nil, !deps.isMeetingCapturing(),
+      let next = deferredBegin
+    else { return }
+    deferredBegin = nil
+    begin(
+      mode: next.mode, backend: next.backend, startDelay: next.startDelay,
+      startCueSettled: next.startCueSettled, takeID: next.takeID)
+  }
+
+  private func finishGateCycleIfIdle(cancelled: Bool = false) {
+    guard !adoptionClaiming, activeRestore == nil, queuedOrphans.isEmpty else { return }
+    if cancelled || unconfirmedSpeakerChangeHeld {
+      gate?.cancelAll()
+    } else {
+      gate?.release()
+    }
+    gate = nil
+    releaseSettleWaitersIfIdle()
+    releaseSpeakerLeaseIfIdleAndConfirmed()
+    notifyQuitWaitersIfReady()
+    runDeferredBeginIfReady()
   }
 
   private static func errorClass(_ error: any Error) -> String {

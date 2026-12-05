@@ -4187,9 +4187,8 @@ package final class WisprBootstrapper {
   }
 
   package func applicationDidFinishLaunching() {
-    // #1413: FIRST, synchronously, before `runDidFinishLaunching` starts the
-    // dictation hotkey (`AppLifecycleCoordinator.swift` → `startHotkeyServiceIfEnabled`):
-    // a Mac left lowered by a dead process is put back before any take can start.
+    // #1413 / #4971: opens the launch gate synchronously on `@MainActor` before `runDidFinishLaunching`
+    // starts the dictation hotkey, then claims and restores orphans off-main without blocking UI.
     dictationRuntime.otherAudioHold.adoptOrphans()
     transcriptCoordinator.catalogSession?.didRecoverSources = { [weak meetingCoordinator] in
       meetingCoordinator?.discoverRestoredMeetings()
@@ -4318,6 +4317,9 @@ package final class WisprBootstrapper {
       },
       expire: { [customWordsCoordinator] in customWordsCoordinator.learnMemory.releaseWaiters() },
       forward: afterHistory,
+      confirm: { [dictationRuntime] deadline, finish in
+        dictationRuntime.otherAudioHold.confirmedQuit(until: deadline, reply: finish)
+      },
       reply: reply)
   }
 
@@ -4330,9 +4332,7 @@ package final class WisprBootstrapper {
       devControlInstall?.cancel()
       devControlDoor.uninstall()
     #endif
-    // #1413: finish a live hold from memory before anything below tears down —
-    // a Cocoa quit concludes no take, so this is the only path that restores
-    // the volume for a quit mid-dictation.
+    // #1413 / #4971: clean up any deferred/unapplied hold intent without blocking on HAL calls.
     dictationRuntime.otherAudioHold.finishForTermination()
     // #3973 C1: before the meeting below gives the engine back, so no waiting press takes it.
     dictationRuntime.closeDictationRequests()

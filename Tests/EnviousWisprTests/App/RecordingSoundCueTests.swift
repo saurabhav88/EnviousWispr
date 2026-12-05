@@ -516,5 +516,77 @@ struct RecordingSoundCueTests {
       release.signal()
       try #require(player.drainForTesting())
     }
+
+    @Test("#4971: cancelled OutputRestoreCueGate drops pending start cue without arming stop cue")
+    func outputGateCancelDropsCueAndUnblocksSettle() async throws {
+      let played = OSAllocatedUnfairLock(initialState: [RecordingSoundMoment]())
+      let player = RecordingSoundCuePlayer(
+        now: { .now }, loadData: { _, _ in Data() },
+        makePlayer: { _ in
+          played.withLock { $0.append(.start) }
+          return FakeCuePlayer(true)
+        },
+        sleep: { _ in },
+        schedule: ManualTimers().schedule)
+      var cue = RecordingSoundCue(player: player)
+      let gate = OutputRestoreCueGate()
+
+      cue.handle(
+        .recording, backend: .parakeet, enabled: true, selectedPairing: .airGlint,
+        outputGate: gate)
+      gate.cancelAll()
+      #expect(await Self.finishes(cue.startCueSettled(for: .parakeet)))
+      cue.handle(.idle, backend: .parakeet, enabled: true, selectedPairing: .airGlint)
+      try #require(player.drainForTesting())
+      #expect(played.withLock { $0.isEmpty })
+      #expect(!player.hasStartedBackendForTesting(.parakeet))
+    }
+
+    @Test("#4971: gated stop cue expires cleanly past maxCueDelay and never consumes a newer take's ticket")
+    func outputGateExpiredOrWrongEpochStopIsDropped() async throws {
+      let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+      let plays = OSAllocatedUnfairLock(initialState: 0)
+      let player = RecordingSoundCuePlayer(
+        now: { clock.withLock { $0 } }, loadData: { _, _ in Data() },
+        makePlayer: { _ in
+          plays.withLock { $0 += 1 }
+          return FakeCuePlayer(true)
+        },
+        sleep: { _ in },
+        schedule: ManualTimers().schedule)
+      var cue = RecordingSoundCue(player: player)
+
+      cue.noteRecordingEntered()
+      cue.handle(.recording, backend: .parakeet, enabled: true, selectedPairing: .airGlint)
+      try #require(player.drainForTesting())
+      #expect(player.hasStartedBackendForTesting(.parakeet))
+      #expect(plays.withLock { $0 } == 1)
+
+      let gate = OutputRestoreCueGate()
+      cue.handle(
+        .transcribing, backend: .parakeet, enabled: true, selectedPairing: .airGlint,
+        outputGate: gate)
+
+      // Advance clock past maxCueDelay (500ms) BEFORE gate releases: stale stop must NOT play.
+      clock.withLock { $0 = $0.advanced(by: .milliseconds(700)) }
+      gate.release()
+      try #require(player.drainForTesting())
+      #expect(plays.withLock { $0 } == 1, "expired stop must not play")
+      #expect(!player.hasStartedBackendForTesting(.parakeet))
+
+      // Start take 2: its ticket must remain isolated from any stale ticket stop.
+      cue.noteRecordingEntered()
+      cue.handle(.recording, backend: .parakeet, enabled: true, selectedPairing: .airGlint)
+      try #require(player.drainForTesting())
+      #expect(player.hasStartedBackendForTesting(.parakeet))
+      #expect(plays.withLock { $0 } == 2)
+
+      // A mismatched stale StartCueTicket must neither play stop nor clear take 2's active marker.
+      player.enqueueStop(
+        pairing: .airGlint, backend: .parakeet, matchingStart: StartCueTicket(issuedAt: .now))
+      try #require(player.drainForTesting())
+      #expect(plays.withLock { $0 } == 2)
+      #expect(player.hasStartedBackendForTesting(.parakeet))
+    }
   #endif
 }
