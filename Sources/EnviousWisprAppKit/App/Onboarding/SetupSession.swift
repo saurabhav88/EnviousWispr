@@ -33,7 +33,8 @@ final class SetupSession {
   private let everCompleted: () -> Bool
   private(set) var components: Components?
   private(set) var ownsVisit = false
-  private var abandonTask: Task<Void, Never>?
+  private var abandonTask: (id: UUID, task: Task<Void, Never>)?
+  private var cancelledAbandonTasks: [UUID: Task<Void, Never>] = [:]
   private var pendingAbandonFlush: (() -> Void)?
   let presenter = SetupWindowPresenter()
   var onCompleted: (() -> Void)?
@@ -175,11 +176,17 @@ final class SetupSession {
   }
 
   func settleAbandonTelemetry() async {
-    await abandonTask?.value
+    let pending = Array(cancelledAbandonTasks.values) + (abandonTask.map { [$0.task] } ?? [])
+    for task in pending {
+      await task.value
+    }
   }
 
   private func flushPendingAbandon() {
-    abandonTask?.cancel()
+    if let active = abandonTask {
+      active.task.cancel()
+      cancelledAbandonTasks[active.id] = active.task
+    }
     abandonTask = nil
     let flush = pendingAbandonFlush
     pendingAbandonFlush = nil
@@ -242,10 +249,16 @@ final class SetupSession {
         snapshot, reason: reason, micStatus: micStatus,
         accessibilityStatus: fallbackAX, skipAhead: skipAhead)
     }
-    abandonTask = Task { @MainActor [weak self, weak progress] in
+    let taskID = UUID()
+    let task = Task { @MainActor [weak self, weak progress] in
+      defer {
+        self?.cancelledAbandonTasks.removeValue(forKey: taskID)
+        if self?.abandonTask?.id == taskID {
+          self?.abandonTask = nil
+        }
+      }
       let outcome = await permissions.liveAccessibilityGranted(deadline: .now + .seconds(2))
       guard !Task.isCancelled else { return }
-      self?.abandonTask = nil
       self?.pendingAbandonFlush = nil
       let axStatus: String =
         switch outcome {
@@ -257,5 +270,6 @@ final class SetupSession {
         snapshot, reason: reason, micStatus: micStatus,
         accessibilityStatus: axStatus, skipAhead: skipAhead)
     }
+    abandonTask = (taskID, task)
   }
 }

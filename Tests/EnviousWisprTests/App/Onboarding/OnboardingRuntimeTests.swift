@@ -606,4 +606,61 @@ struct OnboardingRuntimeTests {
     #expect(refreshes == 2)
     r.stop()
   }
+
+  @Test("Keep waiting during an in-flight Skip ahead invalidates the pending skip")
+  func keepWaitingInvalidatesPendingSkipAhead() async throws {
+    @MainActor
+    final class FreshProbe {
+      var resume: CheckedContinuation<(microphone: Bool, accessibility: Bool)?, Never>?
+      var entered: CheckedContinuation<Void, Never>?
+    }
+    let probe = FreshProbe()
+    let world = OnboardingCoordinatorTests.World()
+    world.speechPhase[.parakeet] = .installed
+    world.polishPhase[.egOne(.mini)] = .downloading(fraction: 0.3)
+    world.freshPermissions = { _ in
+      await withCheckedContinuation { cont in
+        probe.resume = cont
+        probe.entered?.resume()
+        probe.entered = nil
+      }
+    }
+    let c = try OnboardingCoordinatorTests.atGettingReady(world)
+    var rows: [OnboardingTelemetry.SkipAheadAction] = []
+    c.onObservation = { if case .skipAhead(let action, _, _, _, _) = $0 { rows.append(action) } }
+    let polish = OnboardingDownloadSnapshot.Pick(
+      id: "polish:eg1.mini", phase: .downloading(fraction: nil), downloadedBytes: nil,
+      totalBytes: nil)
+    let r = Self.runtime(
+      world, c, Facts(), clock: { Self.t0 }, snapshot: { .init(speech: Self.speechInstalled, polish: polish) },
+      uptime: { world.uptime })
+    r.start()
+    r.beginOfferVisit()
+    world.uptime = 60
+    r.tick()
+    #expect(r.skipOffer == .card && rows == [.offered])
+
+    let pendingSkip = Task {
+      await r.skipAhead(visit: r.offerVisit, pick: "eg1.mini")
+    }
+    await withCheckedContinuation { cont in
+      if probe.resume != nil {
+        cont.resume()
+      } else {
+        probe.entered = cont
+      }
+    }
+
+    // Pressing Keep waiting while the permission check is slow must invalidate the pending skip.
+    #expect(r.keepWaiting(visit: r.offerVisit, pick: "eg1.mini"))
+    #expect(r.skipOffer == .line && rows == [.offered, .keptWaiting])
+
+    probe.resume?.resume(returning: (true, true))
+    probe.resume = nil
+    let skipResult = await pendingSkip.value
+    #expect(!skipResult)
+    #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
+    #expect(rows == [.offered, .keptWaiting])
+    r.stop()
+  }
 }

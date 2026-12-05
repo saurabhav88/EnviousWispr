@@ -395,6 +395,7 @@ final class OnboardingRuntime {
   @ObservationIgnored private var sampleTask: Task<Void, Never>?
   @ObservationIgnored private var advanceTask: Task<Void, Never>?
   @ObservationIgnored private var skipAheadInFlight = false
+  @ObservationIgnored private var skipAheadGeneration: UInt64 = 0
   @ObservationIgnored private var advanceScheduled = false
   @ObservationIgnored private var lastSnapshot: AnyHashable?
   @ObservationIgnored private var lastOfferStage: AnyHashable?
@@ -516,6 +517,7 @@ final class OnboardingRuntime {
       offer.shownPick == pick, coordinator.state.choices.polish == pick
     else { return false }
     let generation = runGeneration
+    let skipGeneration = skipAheadGeneration
     skipAheadInFlight = true
     defer { skipAheadInFlight = false }
     let accepted = await coordinator.acceptSkipAhead(
@@ -523,7 +525,8 @@ final class OnboardingRuntime {
       waitedSeconds: offer.waitedSeconds(at: inputs.uptime()),
       stillCurrent: { [weak self] in
         guard let self else { return false }
-        return self.isRunning && self.runGeneration == generation && self.offerVisitOpen
+        return self.isRunning && self.runGeneration == generation
+          && self.skipAheadGeneration == skipGeneration && self.offerVisitOpen
           && self.offerVisit == visit && self.offer.shownPick == pick
           && self.coordinator.state.choices.polish == pick
       })
@@ -553,6 +556,7 @@ final class OnboardingRuntime {
       return false
     }
     offer.keepWaiting()
+    skipAheadGeneration &+= 1
     skipOffer = offer.form
     skipOfferPick = offer.shownPick
     coordinator.noteSkipAheadKeptWaiting(
