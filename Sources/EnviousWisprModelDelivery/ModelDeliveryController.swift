@@ -826,7 +826,10 @@ public actor ModelDeliveryController {
     entries[identity] = entry
 
     let task = Task<DeliveryOutcome, Never> { [weak self] in
-      if let drain { _ = await drain.value }
+      if let drain {
+        _ = await drain.value
+        await self?.releaseInheritedReservation(identity, generation: generation)
+      }
       guard let self else { return .failed(DeliveryFailure(reason: .unknown, detail: "gone")) }
       return await self.runAttempt(
         registration, generation: generation, trigger: trigger, fetchIfMissing: fetchIfMissing)
@@ -835,6 +838,13 @@ public actor ModelDeliveryController {
     let outcome = await task.value
     clearTask(identity: identity, generation: generation)
     return outcome
+  }
+
+  /// #4911: the drained predecessor's reservation is released at the handoff;
+  /// this attempt reserves its own bytes later in preflight.
+  private func releaseInheritedReservation(_ identity: ModelIdentity, generation: Int) {
+    guard entries[identity]?.generation == generation else { return }
+    entries[identity]?.reservedBytes = 0
   }
 
   private func clearTask(identity: ModelIdentity, generation: Int) {
