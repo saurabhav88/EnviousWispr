@@ -519,14 +519,14 @@ final class RecordingSessionKernel {
   /// The current take's frozen recording preference (`recordingPreference` at `start`).
   private var takeRecordingsOn = false
 
-  /// #2549: live, uncached mic-permission read consulted immediately before
-  /// each capture-start attempt. macOS does not reliably throw from the
-  /// engine on a TCC-denied mic — it can start and deliver real, well-formed
-  /// zero-value buffers — so a denied take would otherwise fall through to
-  /// the zero-signal/VAD classifiers and show the muted-mic advisory instead
-  /// of "Microphone access is off." Defaults to `{ false }` so every existing
-  /// test construction site is unaffected.
-  private let microphonePermissionIsDenied: @MainActor () -> Bool
+  /// #2549 / #4973: bounded off-main mic-permission check consulted immediately
+  /// before each capture-start attempt and all-zero stop diagnostic. macOS does
+  /// not reliably throw from the engine on a TCC-denied mic — it can start and
+  /// deliver real, well-formed zero-value buffers — so a denied take would
+  /// otherwise fall through to zero-signal/VAD classifiers instead of showing
+  /// "Microphone access is off." Defaults to `{ _ in .value(false) }`.
+  private let checkMicrophonePermissionDenied:
+    @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
 
   // MARK: Observable surface
 
@@ -1086,8 +1086,11 @@ final class RecordingSessionKernel {
     recordingPreference: @escaping @MainActor () -> Bool = { false },
     recordingSink: (any DictationRecordingSink)? = nil,
     permanentSaveReceipt: @escaping @MainActor (UUID) -> Bool = { _ in false },
-    // #2549: see the stored property's doc comment.
-    microphonePermissionIsDenied: @escaping @MainActor () -> Bool = { false },
+    // #2549 / #4973: see the stored property's doc comment.
+    checkMicrophonePermissionDenied:
+      @escaping @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<
+        Bool
+      > = { _ in .value(false) },
     // #1707 Phase 2: oracle for the shared-backend overlap Live UAT
     // (§3.2a-i). Defaulted `nil` so every existing test construction site is
     // unaffected. `BatchDecodeFaultController` is always compiled (a plain
@@ -1148,7 +1151,7 @@ final class RecordingSessionKernel {
     self.recordingPreference = recordingPreference
     self.recordingSink = recordingSink
     self.permanentSaveReceipt = permanentSaveReceipt
-    self.microphonePermissionIsDenied = microphonePermissionIsDenied
+    self.checkMicrophonePermissionDenied = checkMicrophonePermissionDenied
     self.batchDecodeFaultController = batchDecodeFaultController
     self.prepareAFMSessionAtStop = prepareAFMSessionAtStop
     self.clearAFMSession = clearAFMSession
@@ -1821,9 +1824,36 @@ final class RecordingSessionKernel {
       finishTerminal(.cancelled, sid: sid)
       return
     }
-    if microphonePermissionIsDenied() {
+    let preflightDeadline =
+      coldWarmUpElapsed.map { microphoneStartBudget.deadline + $0 } ?? microphoneStartBudget.deadline
+    let preflightDeniedOutcome = await checkMicrophonePermissionDenied(preflightDeadline)
+    guard isCurrent(sid) else { return }
+    if stopLatched {
+      finishTerminal(.discarded(.releasedBeforeRecording), sid: sid)
+      return
+    }
+    if cancelRequested {
+      finishTerminal(.cancelled, sid: sid)
+      return
+    }
+    if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline)
+      || audioCapture.audioLifecycleGeneration != startLifecycleGeneration
+    {
+      finishTerminal(.cancelled, sid: sid)
+      return
+    }
+    switch preflightDeniedOutcome {
+    case .cancelled:
+      finishTerminal(.cancelled, sid: sid)
+      return
+    case .unavailable:
+      finishTerminal(.failed(.micNotResponding), sid: sid)
+      return
+    case .value(true):
       finishTerminal(.failed(.permissionDenied), sid: sid)
       return
+    case .value(false):
+      break
     }
     if let coldWarmUpElapsed {
       // #4601 §3a / #4934: loading the speech model is not microphone work, so it does not spend
@@ -1922,9 +1952,35 @@ final class RecordingSessionKernel {
         finishTerminal(.cancelled, sid: sid)
         return
       }
-      if microphonePermissionIsDenied() {
+      let rebuildDeniedOutcome = await checkMicrophonePermissionDenied(
+        microphoneStartBudget.deadline)
+      guard isCurrent(sid) else { return }
+      if stopLatched {
+        finishTerminal(.discarded(.releasedBeforeRecording), sid: sid)
+        return
+      }
+      if cancelRequested {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
+      if audioCapture.isStartAbandoned(startDeadline: microphoneStartBudget.originDeadline)
+        || audioCapture.audioLifecycleGeneration != startLifecycleGeneration
+      {
+        finishTerminal(.cancelled, sid: sid)
+        return
+      }
+      switch rebuildDeniedOutcome {
+      case .cancelled:
+        finishTerminal(.cancelled, sid: sid)
+        return
+      case .unavailable:
+        finishTerminal(.failed(.micNotResponding), sid: sid)
+        return
+      case .value(true):
         finishTerminal(.failed(.permissionDenied), sid: sid)
         return
+      case .value(false):
+        break
       }
       do {
         // #4601 §3a: the one rebuild spends what is left of the SAME budget.
@@ -2470,8 +2526,13 @@ final class RecordingSessionKernel {
       // #3960: exact zeros from the first buffer are also what a microphone
       // with access turned off delivers. When the live read says so, the user
       // gets the access notice with Open Settings, not "check your hardware".
+      let stopDeniedOutcome = await checkMicrophonePermissionDenied(
+        ContinuousClock.now + .seconds(2))
+      guard isCurrent(sid), state == .stopping, recordingOutcome == nil, !cancelRequested else {
+        return
+      }
       finishTerminal(
-        microphonePermissionIsDenied() ? .failed(.permissionDenied) : .failed(.zeroSignal),
+        stopDeniedOutcome == .value(true) ? .failed(.permissionDenied) : .failed(.zeroSignal),
         sid: sid)
       return
     }

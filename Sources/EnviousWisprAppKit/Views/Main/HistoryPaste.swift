@@ -22,8 +22,9 @@ import Observation
 final class HistoryPaste {
   struct Effects {
     var hide: @MainActor () -> Void
-    /// The live read: the cached permission flag stops updating once both permissions are granted.
-    var accessibilityGrantedLive: @MainActor () -> Bool
+    /// #4973: bounded off-main Accessibility trust query replacing the synchronous live read.
+    var checkAccessibilityGranted:
+      @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
     var confirmation: FrontApplicationConfirmation.Effects
     var restoreClipboard: @MainActor () -> Bool
     var markTransient: @MainActor () -> Bool
@@ -64,9 +65,10 @@ final class HistoryPaste {
         _ text: String, _ snapshot: ManualPasteFocusSnapshot?, _ target: NSRunningApplication,
         _ beforeWrite: @escaping @MainActor () -> Bool,
         _ onWrite: @escaping @MainActor (ClipboardWriteReceipt) -> Void,
+        _ checkAccessibility: @escaping @MainActor () async -> PermissionQueryOutcome<Bool>,
         _ evaluateCallerState: @escaping @MainActor () -> ClipboardCleanup.AsyncManualDispatchGate
       ) async -> (result: ClipboardCleanup.ManualClipboardResult, reason: ClipboardFallbackReason) =
-      { _, _, _, _, _, _ in (.copied, .remoteCopied) }
+      { _, _, _, _, _, _, _ in (.copied, .remoteCopied) }
     /// #1070: keep-on-clipboard copy used when remote paste is off or Screen Sharing Shared
     /// Clipboard is off/unreadable.
     var manualCopy:
@@ -192,7 +194,22 @@ final class HistoryPaste {
     }
     // No await from here to the write: these are the state the paste meets.
     let readText = text
-    guard allowed(), effects.accessibilityGrantedLive(), let text = text() else {
+    let initialAXOutcome = await effects.checkAccessibilityGranted(
+      ContinuousClock.now.advanced(by: .seconds(1)))
+    guard isCurrent(id) else { return }
+    switch initialAXOutcome {
+    case .cancelled:
+      return
+    case .unavailable:
+      if allowed() { refuse(Self.couldNotPaste) }
+      return
+    case .value(false):
+      if allowed() { showHistory() }
+      return
+    case .value(true):
+      break
+    }
+    guard allowed(), let text = text() else {
       // Nothing was written or pasted; bring History back rather than leave the app hidden
       // (cloud review of PR #3945). The row's own state now explains why Paste stood down.
       showHistory()
@@ -213,6 +230,7 @@ final class HistoryPaste {
     var copiedReason: ClipboardFallbackReason = .standard
     var callerInvalidated = false
     var preWriteRefusedMessage: String?
+    var screenSharingAXOutcome: PermissionQueryOutcome<Bool>?
     let checkBeforeWrite: @MainActor () -> Bool = { [self] in
       if case .nativePaste = deliveryPlan, let snapshot = focusSnapshot,
         !self.effects.verifyNativeInRemoteFocus(destination, snapshot)
@@ -220,7 +238,7 @@ final class HistoryPaste {
         preWriteRefusedMessage = Self.couldNotPaste
         return false
       }
-      guard self.isCurrent(id), allowed(), self.effects.accessibilityGrantedLive(),
+      guard self.isCurrent(id), allowed(),
         !self.effects.confirmation.isTerminated(destination),
         let currentText = readText(), currentText == text
       else {
@@ -239,15 +257,30 @@ final class HistoryPaste {
 
     switch deliveryPlan {
     case .nativePaste:
+      // #1070 / #4973: if `resolveManualDelivery` queried a remote client's AX tree (slow
+      // cross-process read), bound-sample AX trust FIRST, then synchronously revalidate focus,
+      // caller state, text, destination, frontmost PID, and held modifiers right before pasting.
       if let snapshot = focusSnapshot {
+        let remoteAXOutcome = await effects.checkAccessibilityGranted(
+          ContinuousClock.now.advanced(by: .seconds(1)))
+        guard isCurrent(id) else { return }
+        switch remoteAXOutcome {
+        case .cancelled:
+          return
+        case .unavailable:
+          if allowed() { refuse(Self.couldNotPaste) }
+          return
+        case .value(false):
+          if allowed() { showHistory() }
+          return
+        case .value(true):
+          break
+        }
         guard effects.verifyNativeInRemoteFocus(destination, snapshot) else {
           refuse(Self.couldNotPaste)
           return
         }
-        guard isCurrent(id) else { return }
-        guard allowed(), effects.accessibilityGrantedLive(), let currentText = readText(),
-          currentText == text
-        else {
+        guard allowed(), let currentText = readText(), currentText == text else {
           if allowed() { showHistory() }
           return
         }
@@ -267,9 +300,15 @@ final class HistoryPaste {
         text, modifier, focusSnapshot, destination, checkBeforeWrite, recordWrite)
     case .screenSharingPaste:
       let (ssResult, ssReason) = await effects.manualPasteScreenSharing(
-        text, focusSnapshot, destination, checkBeforeWrite, recordWrite
+        text, focusSnapshot, destination, checkBeforeWrite, recordWrite,
+        { [self] in
+          let outcome = await self.effects.checkAccessibilityGranted(
+            ContinuousClock.now.advanced(by: .seconds(1)))
+          screenSharingAXOutcome = outcome
+          return outcome
+        }
       ) { [self] in
-        guard self.isCurrent(id), allowed(), self.effects.accessibilityGrantedLive(),
+        guard self.isCurrent(id), allowed(),
           !self.effects.confirmation.isTerminated(destination),
           let currentText = readText(), currentText == text
         else {
@@ -289,6 +328,19 @@ final class HistoryPaste {
     }
 
     guard isCurrent(id) else { return }
+    if let axOutcome = screenSharingAXOutcome {
+      switch axOutcome {
+      case .cancelled:
+        return
+      case .unavailable:
+        if allowed() { refuse(Self.couldNotPaste) }
+        return
+      case .value(false):
+        callerInvalidated = true
+      case .value(true):
+        break
+      }
+    }
     if callerInvalidated {
       // If the destination app quit mid-bounce, tell the user nothing was pasted (matching the
       // pre-bounce targetGone refusal); otherwise stand down quietly without reopening History
@@ -331,7 +383,9 @@ extension HistoryPaste {
     HistoryPaste(
       effects: Effects(
         hide: { NSApp.hide(nil) },
-        accessibilityGrantedLive: { permissions.accessibilityGrantedLive },
+        checkAccessibilityGranted: { deadline in
+          await permissions.liveAccessibilityGranted(deadline: deadline)
+        },
         confirmation: .init(
           frontmost: { NSWorkspace.shared.frontmostApplication },
           isTerminated: { $0.isTerminated },
@@ -396,50 +450,85 @@ extension HistoryPaste {
                 modifier: modifier)
             })
         },
-        manualPasteScreenSharing: { text, snapshot, target, beforeWrite, onWrite, evaluateCallerState in
-          var finalReason: ClipboardFallbackReason = .remoteCopied
-          let result = await ClipboardCleanup.manualPasteAsync(
-            text: text, restore: false, markTransient: false, on: .general,
+        manualPasteScreenSharing: { text, snapshot, target, beforeWrite, onWrite, checkAccessibility, evaluateCallerState in
+          await HistoryPaste.liveScreenSharingPaste(
+            text: text, snapshot: snapshot, target: target,
             beforeWrite: beforeWrite,
-            beforeDispatch: { writtenChangeCount in
-              guard await PasteService.bounceFocusForScreenSharing(targetApp: target) else {
-                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
-              }
-              let state = PasteService.screenSharingSharedClipboardState(
-                pid: target.processIdentifier, bundleURL: target.bundleURL)
-              guard state == .on else {
-                finalReason =
-                  state == .off ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
-                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
-              }
-              guard
-                PasteService.focusedElementAndWindowMatch(
-                  pid: target.processIdentifier,
-                  expectedElement: snapshot?.element,
-                  expectedWindow: snapshot?.window)
-              else {
-                return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
-              }
-              let callerGate = evaluateCallerState()
-              guard callerGate == .proceed else { return callerGate }
-              guard !target.isTerminated,
-                NSWorkspace.shared.frontmostApplication?.processIdentifier
-                  == target.processIdentifier,
-                NSPasteboard.general.changeCount == writtenChangeCount,
-                !PasteService.userModifiersHeld()
-              else { return .keepCopied }
-              return .proceed
-            },
             onWrite: onWrite,
-            dispatch: {
-              PasteService.postPasteKeystrokeResult(
-                keyCode: SyntheticCopyChord.commandVKeyCode(), modifier: .command)
-            })
-          return (result, finalReason)
+            checkAccessibility: checkAccessibility,
+            evaluateCallerState: evaluateCallerState)
         },
         manualCopy: { text, beforeWrite, onWrite in
           await ClipboardCleanup.manualCopy(
             text: text, on: .general, beforeWrite: beforeWrite, onWrite: onWrite)
         }))
+  }
+
+  /// Screen Sharing dispatch helper exercised directly by production `.live` wiring and
+  /// `HistoryPasteTests` against an isolated pasteboard.
+  static func liveScreenSharingPaste(
+    text: String,
+    snapshot: ManualPasteFocusSnapshot?,
+    target: NSRunningApplication,
+    beforeWrite: @escaping @MainActor () -> Bool = { true },
+    onWrite: @escaping @MainActor (ClipboardWriteReceipt) -> Void = { _ in },
+    checkAccessibility: @escaping @MainActor () async -> PermissionQueryOutcome<Bool>,
+    evaluateCallerState: @escaping @MainActor () -> ClipboardCleanup.AsyncManualDispatchGate,
+    pasteboard: NSPasteboard = .general,
+    bounceFocus: @escaping @MainActor (NSRunningApplication) async -> Bool = {
+      await PasteService.bounceFocusForScreenSharing(targetApp: $0)
+    },
+    sharedClipboardState: @escaping @MainActor (pid_t, URL?) -> PasteService.ScreenSharingClipboardState = {
+      PasteService.screenSharingSharedClipboardState(pid: $0, bundleURL: $1)
+    },
+    focusMatches: @escaping @MainActor (pid_t, ManualPasteFocusSnapshot?) -> Bool = {
+      pid, snapshot in
+      PasteService.focusedElementAndWindowMatch(
+        pid: pid, expectedElement: snapshot?.element, expectedWindow: snapshot?.window)
+    },
+    frontmostPID: @escaping @MainActor () -> pid_t? = {
+      NSWorkspace.shared.frontmostApplication?.processIdentifier
+    },
+    modifiersHeld: @escaping @MainActor () -> Bool = {
+      PasteService.userModifiersHeld()
+    },
+    dispatch: @escaping @MainActor () -> PasteService.PasteKeystrokeResult = {
+      PasteService.postPasteKeystrokeResult(
+        keyCode: SyntheticCopyChord.commandVKeyCode(), modifier: .command)
+    }
+  ) async -> (result: ClipboardCleanup.ManualClipboardResult, reason: ClipboardFallbackReason) {
+    var finalReason: ClipboardFallbackReason = .remoteCopied
+    let result = await ClipboardCleanup.manualPasteAsync(
+      text: text, restore: false, markTransient: false, on: pasteboard,
+      beforeWrite: beforeWrite,
+      beforeDispatch: { writtenChangeCount in
+        let bounced = await bounceFocus(target)
+        guard await checkAccessibility() == .value(true) else {
+          return .abortAndRestore
+        }
+        guard bounced else {
+          return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+        }
+        let state = sharedClipboardState(target.processIdentifier, target.bundleURL)
+        guard state == .on else {
+          finalReason =
+            state == .off ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
+          return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+        }
+        guard focusMatches(target.processIdentifier, snapshot) else {
+          return evaluateCallerState() == .abortAndRestore ? .abortAndRestore : .keepCopied
+        }
+        let callerGate = evaluateCallerState()
+        guard callerGate == .proceed else { return callerGate }
+        guard !target.isTerminated,
+          frontmostPID() == target.processIdentifier,
+          pasteboard.changeCount == writtenChangeCount,
+          !modifiersHeld()
+        else { return .keepCopied }
+        return .proceed
+      },
+      onWrite: onWrite,
+      dispatch: dispatch)
+    return (result, finalReason)
   }
 }

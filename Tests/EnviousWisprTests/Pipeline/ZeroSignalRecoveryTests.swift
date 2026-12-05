@@ -36,7 +36,10 @@ struct ZeroSignalRecoveryTests {
     },
     zeroSignalRefusalSink: @escaping @MainActor ([ZeroSignalRefusalContext]) -> Void = { _ in },
     minimumRecordingTicks: Int = 0,
-    microphonePermissionIsDenied: @escaping @MainActor () -> Bool = { false },
+    checkMicrophonePermissionDenied:
+      @escaping @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<
+        Bool
+      > = { _ in .value(false) },
     engineBehavior: FakeEngineBehavior = .batchSuccess(text: "hello")
   ) -> Context {
     let clock = FakeClock()
@@ -49,7 +52,7 @@ struct ZeroSignalRecoveryTests {
       minimumRecordingTicks: minimumRecordingTicks,
       zeroSignalDecisionSnapshot: zeroSignalDecisionSnapshot,
       zeroSignalRefusalSink: zeroSignalRefusalSink,
-      microphonePermissionIsDenied: microphonePermissionIsDenied)
+      checkMicrophonePermissionDenied: checkMicrophonePermissionDenied)
     return Context(wrapper: wrapper, engine: engine, capture: capture, vad: vad)
   }
 
@@ -146,7 +149,7 @@ struct ZeroSignalRecoveryTests {
   @Test("STOP-win all-zero with access now off ends permissionDenied")
   func stopWinAllZeroWithAccessOffEndsPermissionDenied() async {
     let access = AccessBox()
-    let ctx = makeContext(microphonePermissionIsDenied: { access.denied })
+    let ctx = makeContext(checkMicrophonePermissionDenied: { _ in .value(access.denied) })
     await startToRecording(ctx)
     ctx.capture.deliverBuffer(frameCount: threshold, amplitude: 0)
     ctx.vad.evidence = .confirmedNoSpeech
@@ -159,6 +162,52 @@ struct ZeroSignalRecoveryTests {
     #expect(ctx.wrapper.testKernel.recordingOutcome == .failed(.permissionDenied))
     #expect(ctx.wrapper.testKernel.zeroSignalFailureMode == .allZeroFromStart)
     #expect(ctx.capture.retireCapturingSourceCallCount == 1)
+  }
+
+  @Test("STOP-win all-zero with timed-out permission check falls back to .zeroSignal")
+  func stopWinAllZeroUnavailablePermissionFallsBackToZeroSignal() async {
+    let denyDuringRecording = AccessBox()
+    let ctx = makeContext(checkMicrophonePermissionDenied: { _ in
+      denyDuringRecording.denied ? .unavailable : .value(false)
+    })
+    await startToRecording(ctx)
+    ctx.capture.deliverBuffer(frameCount: threshold, amplitude: 0)
+    ctx.vad.evidence = .confirmedNoSpeech
+    await ctx.wrapper.drainReadyWork()
+    denyDuringRecording.denied = true
+
+    await ctx.wrapper.apply(.stop)
+    await ctx.wrapper.drainUntilConcluded()
+
+    #expect(ctx.wrapper.testKernel.recordingOutcome == .failed(.zeroSignal))
+    #expect(ctx.capture.retireCapturingSourceCallCount == 1)
+  }
+
+  @Test("STOP-win all-zero cancelled while permission check waits ends .cancelled without .zeroSignal")
+  func stopWinAllZeroCancelWhilePermissionPendingEndsCancelled() async {
+    var entered = false
+    var continuation: CheckedContinuation<PermissionQueryOutcome<Bool>, Never>?
+    let ctx = makeContext(checkMicrophonePermissionDenied: { _ in
+      if !entered {
+        entered = true
+        return .value(false)
+      }
+      return await withCheckedContinuation { continuation = $0 }
+    })
+    await startToRecording(ctx)
+    ctx.capture.deliverBuffer(frameCount: threshold, amplitude: 0)
+    ctx.vad.evidence = .confirmedNoSpeech
+    await ctx.wrapper.drainReadyWork()
+
+    await ctx.wrapper.apply(.stop)
+    await ctx.wrapper.drainReadyWork()
+    #expect(continuation != nil)
+
+    await ctx.wrapper.apply(.cancel)
+    continuation?.resume(returning: .value(true))
+    await ctx.wrapper.drainUntilConcluded()
+
+    #expect(ctx.wrapper.testKernel.recordingOutcome == .cancelled)
   }
 
   @Test("STOP-win: an all-zero capture at stop classifies as zeroSignal, not ordinary no-speech")
@@ -615,7 +664,7 @@ struct ZeroSignalRecoveryTests {
     #expect(eligible.wrapper.deadMicRetireAttempts.first?.transport == "usb")
 
     let access = AccessBox()
-    let denied = makeContext(microphonePermissionIsDenied: { access.denied })
+    let denied = makeContext(checkMicrophonePermissionDenied: { _ in .value(access.denied) })
     try await runTake(
       denied, route: Self.route("usb"), buffers: [(threshold * 2, 0)],
       beforeStop: { access.denied = true })

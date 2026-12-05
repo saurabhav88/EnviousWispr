@@ -309,11 +309,14 @@ final class KernelRecordingSession: RecordingSessionDriving {
     onTerminalSnapshot: @escaping @MainActor (KernelTerminalTelemetrySnapshot) -> Void = { _ in },
     /// #3546 §3.7 T1: the kernel's acceptance call (take id and the model known then).
     onSessionAccepted: @escaping @MainActor (String, ASRModelAttribution?) -> Void = { _, _ in },
-    /// #2549: defaults to `{ false }` (permission granted), matching the
+    /// #2549 / #4973: defaults to `{ _ in .value(false) }` (permission granted), matching the
     /// kernel's own production default, so every existing scenario in the
     /// 37-scenario inventory is unchanged. A scenario that wants to exercise
-    /// the denied-mic preflight passes `{ true }` explicitly.
-    microphonePermissionIsDenied: @escaping @MainActor () -> Bool = { false },
+    /// the denied-mic preflight passes `{ _ in .value(true) }` explicitly.
+    checkMicrophonePermissionDenied:
+      @escaping @MainActor (_ deadline: PermissionDeadline) async -> PermissionQueryOutcome<
+        Bool
+      > = { _ in .value(false) },
     /// #1946 chunk 2: the retry-deadline observation seams. Defaulted to no-ops
     /// so every existing scenario is unchanged; the five retry-schedule cases
     /// pass recorders and assert what the kernel computed.
@@ -417,7 +420,7 @@ final class KernelRecordingSession: RecordingSessionDriving {
       recordingPreference: recordingPreference,
       recordingSink: recordingSink,
       permanentSaveReceipt: permanentSaveReceipt,
-      microphonePermissionIsDenied: microphonePermissionIsDenied,
+      checkMicrophonePermissionDenied: checkMicrophonePermissionDenied,
       prepareAFMSessionAtStop: onAFMPrepare,
       clearAFMSession: onAFMClear)
   }

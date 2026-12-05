@@ -4,6 +4,7 @@ import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
+import os
 import Testing
 
 @testable import EnviousWisprASR
@@ -882,6 +883,190 @@ import Testing
       #expect(
         openedURL?.absoluteString
           == "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+    }
+
+    @MainActor
+    @Test("liveMicrophoneStatus and liveAccessibilityGranted do not mutate refresh caches or notifications")
+    func liveQueriesDoNotMutateCacheOrTelemetry() async {
+      let axBox = BoolBox(true)
+      let micBox = MicStatusBox(.authorized)
+      let svc = PermissionsService(
+        accessibilityReader: { axBox.read() },
+        microphoneReader: { micBox.read() },
+        calendarReader: { .notAsked },
+        emitTelemetry: { _, _, _ in Issue.record("live query must not emit telemetry") },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: false))
+      var notifications = 0
+      svc.onPermissionChange = { notifications += 1 }
+      svc.dismissAccessibilityWarning()
+
+      let axOutcome = await svc.liveAccessibilityGranted()
+      let micOutcome = await svc.liveMicrophoneStatus()
+      let deniedOutcome = await svc.liveMicrophonePermissionIsDenied()
+      let askOutcome = await svc.liveMicrophoneNeedsAsking()
+
+      #expect(axOutcome == .value(true))
+      #expect(micOutcome == .value(.authorized))
+      #expect(deniedOutcome == .value(false))
+      #expect(askOutcome == .value(false))
+      #expect(svc.accessibilityGranted == false, "live query must not publish into cache")
+      #expect(svc.microphoneStatus == .notDetermined, "live query must not publish into cache")
+      #expect(svc.accessibilityWarningDismissed == true)
+      #expect(notifications == 0)
+    }
+
+    @MainActor
+    @Test("liveMicrophoneStatus masks lagging .notDetermined after confirmed microphone grant")
+    func liveMicrophoneMasksLagAfterConfirmedGrant() async {
+      let svc = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: { .notDetermined },
+        microphoneRequester: { true },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true))
+
+      let granted = await svc.requestMicrophoneAccess()
+      #expect(granted == true)
+      #expect(await svc.liveMicrophoneStatus() == .value(.authorized))
+      #expect(await svc.liveMicrophoneNeedsAsking() == .value(false))
+      #expect(await svc.liveMicrophonePermissionIsDenied() == .value(false))
+    }
+
+    @MainActor
+    @Test("live queries return .unavailable when blocked reader exceeds deadline and .cancelled on cancel")
+    func liveQueriesReturnUnavailableOnTimeoutAndCancelledOnCancel() async throws {
+      let sem = DispatchSemaphore(value: 0)
+      let entered = BoundedWait.Signal()
+      let svc = PermissionsService(
+        accessibilityReader: {
+          entered.fire()
+          _ = sem.wait(timeout: .now() + 2)
+          return true
+        },
+        microphoneReader: {
+          _ = sem.wait(timeout: .now() + 2)
+          return .authorized
+        },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+      defer {
+        sem.signal()
+        sem.signal()
+      }
+
+      let timeoutOutcome = await svc.liveAccessibilityGranted(deadline: .now + .milliseconds(40))
+      #expect(timeoutOutcome == .unavailable)
+      try await BoundedWait.until(entered)
+
+      let cancelledTask = Task { @MainActor in
+        await svc.liveMicrophonePermissionIsDenied(deadline: .now + .seconds(2))
+      }
+      cancelledTask.cancel()
+      let cancelledOutcome = await cancelledTask.value
+      #expect(cancelledOutcome == .cancelled)
+    }
+
+    @MainActor
+    @Test("live queries honor simulated overrides, cancellation, and expired deadline on fast path")
+    func liveQueriesSimulatedFastPathAndGenerationCheck() async {
+      let sem = DispatchSemaphore(value: 0)
+      let entered = BoundedWait.Signal()
+      let svc = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: {
+          entered.fire()
+          _ = sem.wait(timeout: .now() + 2)
+          return .denied
+        },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+      defer { sem.signal() }
+
+      svc.simulated = .init(microphone: .denied, accessibility: true)
+      #expect(await svc.liveMicrophonePermissionIsDenied() == .value(true))
+      #expect(await svc.liveAccessibilityGranted() == .value(true))
+      #expect(await svc.liveMicrophoneStatus(deadline: .now - .milliseconds(10)) == .unavailable)
+
+      let preCancelled = Task { @MainActor in
+        await Task.yield()
+        return await svc.liveMicrophoneStatus()
+      }
+      preCancelled.cancel()
+      #expect(await preCancelled.value == .cancelled)
+
+      // Separate un-simulated instance so switching `simulated` during an in-flight read does not
+      // contend with a prior `simulated = nil` -> `refreshAllStatuses()` cycle.
+      let sem2 = DispatchSemaphore(value: 0)
+      let entered2 = BoundedWait.Signal()
+      let svc2 = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: {
+          entered2.fire()
+          _ = sem2.wait(timeout: .now() + 2)
+          return .denied
+        },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+      defer { sem2.signal() }
+
+      let inFlight = Task { @MainActor in
+        await svc2.liveMicrophoneStatus(deadline: .now + .seconds(2))
+      }
+      try? await BoundedWait.until(entered2)
+      svc2.simulated = .init(microphone: .authorized, accessibility: true)
+      sem2.signal()
+      #expect(await inFlight.value == .value(.authorized))
+    }
+
+    @MainActor
+    @Test("publishing waiter waits for trailing read when onPublish invalidates the lane")
+    func publishingWaiterDoesNotReceiveStaleValueWhenOnPublishInvalidates() async throws {
+      let sem1 = DispatchSemaphore(value: 0)
+      let entered1 = BoundedWait.Signal()
+      let calls = OSAllocatedUnfairLock(initialState: 0)
+      let svc = PermissionsService(
+        accessibilityReader: {
+          let call = calls.withLock { count -> Int in
+            count += 1
+            return count
+          }
+          if call == 1 {
+            entered1.fire()
+            _ = sem1.wait(timeout: .now() + 2)
+            return false
+          }
+          if call == 2 {
+            return false
+          }
+          return true
+        },
+        microphoneReader: { .authorized },
+        accessibilityPrompter: { true },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true),
+        selfHeal: nil)
+      defer { sem1.signal() }
+
+      var invalidatedOnce = false
+      svc.onPermissionChange = {
+        guard !invalidatedOnce else { return }
+        invalidatedOnce = true
+        _ = svc.requestAccessibilityAccess()
+      }
+
+      let refreshTask = Task { @MainActor in
+        await svc.refreshAccessibilityStatusAsync(deadline: .now + .seconds(2))
+      }
+      try await BoundedWait.until(entered1)
+      sem1.signal()
+
+      #expect(await refreshTask.value == .value(true))
     }
   }
 

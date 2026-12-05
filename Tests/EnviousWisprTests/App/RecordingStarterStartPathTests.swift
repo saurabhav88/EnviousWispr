@@ -6,6 +6,7 @@ import EnviousWisprLLM
 import EnviousWisprServices
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprASR
 @testable import EnviousWisprAppKit
@@ -140,7 +141,8 @@ import Testing
     onRecoveryModel: (@MainActor (LocalPolishModelID, String) -> Void)? = nil,
     withLifecycle: Bool = false,
     audioOverride: (any AudioCaptureInterface)? = nil,
-    driverOverride: KernelDictationDriver? = nil
+    driverOverride: KernelDictationDriver? = nil,
+    permissionsOverride: PermissionsService? = nil
   ) -> Fixture {
     // The overlay used to post an `NSAccessibility` notification against
     // `NSApp.mainWindow` on every `.recording` push, and `NSApp` is an
@@ -171,7 +173,9 @@ import Testing
       defaults: TestDefaults.suite("ew-test-\(UUID().uuidString)")!)
     let (overlay, overlayHost) = OverlayTestDouble.headlessDirectorWithHost()
     let permissions: PermissionsService
-    if let micPrompt {
+    if let permissionsOverride {
+      permissions = permissionsOverride
+    } else if let micPrompt {
       permissions = PermissionsService(
         microphoneReader: { micPrompt.status },
         microphoneRequester: { await micPrompt.request() },
@@ -1723,9 +1727,336 @@ import Testing
     _ = await fx.starter.start()
 
     #expect(capturing, "capture began during the recovery arm")
-    #expect(reads == 1, "the meeting policy is read once, at the press")
+    #expect(reads == 2, "checked at entry and after permission wait, never after recovery arm")
     #expect(Self.showsRecoveryOffer(fx.overlay), "the press reached the post-arm re-check")
     #expect(Self.showsDictationOffDuringMeeting(fx.overlay) == false)
+  }
+
+  @Test("PR 2A: blocked microphoneReader during start() does not wedge @MainActor")
+  func startDoesNotBlockMainActorWhenMicrophoneReaderStalls() async {
+    let readerSem = DispatchSemaphore(value: 0)
+    let readerEntered = AudioUnitLaneTests.Signal()
+    let perms = PermissionsService(
+      accessibilityReader: { true },
+      microphoneReader: {
+        readerEntered.fire()
+        _ = readerSem.wait(timeout: .now() + 2)
+        return .authorized
+      },
+      calendarReader: { .notAsked },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+    defer { readerSem.signal() }
+    let fx = Self.makeFixture(permissionsOverride: perms)
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+
+    let startClock = ContinuousClock.now
+    let startTask = Task { @MainActor in
+      _ = await fx.starter.start()
+    }
+    #expect(await readerEntered.wait(), "microphoneReader entered before probing @MainActor")
+    let mainActorProbeAt = await Task { @MainActor in
+      ContinuousClock.now
+    }.value
+    let elapsed = mainActorProbeAt - startClock
+    #expect(elapsed < .milliseconds(150), "@MainActor stalled for \(elapsed) on blocked micReader")
+    readerSem.signal()
+    _ = await startTask.value
+  }
+
+  @Test("PR 2A: meeting capture starting during permission wait blocks both PTT and toggle")
+  func meetingCaptureStartingDuringMicWaitBlocksPress() async {
+    for useToggle in [false, true] {
+      let sem = DispatchSemaphore(value: 0)
+      let entered = AudioUnitLaneTests.Signal()
+      let perms = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: {
+          entered.fire()
+          _ = sem.wait(timeout: DispatchTime.now() + 2)
+          return .authorized
+        },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+      defer { sem.signal() }
+      let fx = Self.makeFixture(permissionsOverride: perms)
+      fx.asr.activeBackendType = .parakeet
+      fx.asr.isModelLoaded = true
+      var offForMeeting = false
+      fx.starter.isDictationOffForMeeting = { offForMeeting }
+
+      let pressTask = Task { @MainActor in
+        if useToggle {
+          await fx.starter.toggle(source: .toggleHotkey)
+        } else {
+          _ = await fx.starter.start()
+        }
+      }
+      #expect(await entered.wait())
+      offForMeeting = true
+      sem.signal()
+      await pressTask.value
+
+      #expect(fx.kernelDriver.state == .idle)
+      #expect(Self.showsDictationOffDuringMeeting(fx.overlay))
+    }
+  }
+
+  @Test("PR 2A: prompt refusal still sets permissionDenied after preAdmitted lease release and engine switch")
+  func promptRefusalIndependentOfAttemptAndSwitch() async throws {
+    let prompt = MicPromptStub(status: .authorized)
+    let perms = PermissionsService(
+      microphoneReader: { prompt.status },
+      microphoneRequester: { await prompt.request() })
+    let fx = Self.makeFixture(permissionsOverride: perms)
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+
+    let parked = try #require(
+      await Self.parkPress(fx) {
+        let outcome = await fx.starter.start()
+        #expect(outcome == .noRecording)
+      })
+    // Now that the press holds `preAdmitted`, transition mic status to `.notDetermined` so the
+    // post-lease permission check triggers the OS prompt.
+    prompt.status = .notDetermined
+    #expect(fx.engineLease.release(parked.meeting))
+    await parked.task.value
+    #expect(fx.starter.microphoneAskTask != nil)
+
+    // Switch engine while the OS prompt is on screen, then refuse.
+    fx.asr.activeBackendType = .whisper
+    prompt.answer(allow: false)
+    await fx.starter.microphoneAskTask?.value
+
+    #expect(fx.whisperKernelDriver.state == .error(.permissionDenied))
+    #expect(fx.kernelDriver.state == .idle)
+  }
+
+  @Test("PR 2A: idle second toggle cancels pending toggle check; active toggle still stops")
+  func secondToggleCancelsPendingStartAndActiveToggleStops() async {
+    let readerSem = DispatchSemaphore(value: 0)
+    let entered = AudioUnitLaneTests.Signal()
+    let perms = PermissionsService(
+      accessibilityReader: { true },
+      microphoneReader: {
+        entered.fire()
+        _ = readerSem.wait(timeout: .now() + 2)
+        return .authorized
+      },
+      calendarReader: { .notAsked },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+    defer { readerSem.signal() }
+    let fx = Self.makeFixture(permissionsOverride: perms)
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+
+    let firstToggle = Task { @MainActor in
+      await fx.starter.toggle(source: .toggleHotkey)
+    }
+    #expect(await entered.wait())
+
+    // Second idle toggle arrives while first toggle is awaiting micNeedsAsking -> cancels first start.
+    await fx.starter.toggle(source: .toggleHotkey)
+    readerSem.signal()
+    await firstToggle.value
+    #expect(fx.kernelDriver.state == .idle, "cancelled pending toggle must not mint recording")
+  }
+
+  @Test("PR 2A: newer PTT press preempts pending check and owns the new start")
+  func newerPTTPreemptsPendingCheck() async {
+    let firstSem = DispatchSemaphore(value: 0)
+    let firstEntered = AudioUnitLaneTests.Signal()
+    let box = OSAllocatedUnfairLock(initialState: 0)
+    let perms = PermissionsService(
+      accessibilityReader: { true },
+      microphoneReader: {
+        let count = box.withLock { state -> Int in
+          state += 1
+          return state
+        }
+        if count == 1 {
+          firstEntered.fire()
+          _ = firstSem.wait(timeout: .now() + 2)
+        }
+        return .authorized
+      },
+      calendarReader: { .notAsked },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+    defer { firstSem.signal() }
+    let fx = Self.makeFixture(permissionsOverride: perms)
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+
+    let firstPress = Task { @MainActor in
+      await fx.starter.start()
+    }
+    #expect(await firstEntered.wait())
+
+    let secondPress = Task { @MainActor in
+      await fx.starter.start()
+    }
+    firstSem.signal()
+    let secondOutcome = await secondPress.value
+    let firstOutcome = await firstPress.value
+
+    #expect(firstOutcome == .noRecording, "superseded first press must bail")
+    #expect(secondOutcome != .noRecording, "newer PTT press takes ownership and records")
+  }
+
+  #if DEBUG
+    @Test("PR 2A: preAdmitted lease is released before returning on micNeedsAsking unavailable")
+    func preAdmittedLeaseReleasedOnMicCheckTimeout() async throws {
+      let secondSem = DispatchSemaphore(value: 0)
+      let secondEntered = AudioUnitLaneTests.Signal()
+      let callCount = OSAllocatedUnfairLock(initialState: 0)
+      let perms = PermissionsService(
+        accessibilityReader: { true },
+        microphoneReader: {
+          let count = callCount.withLock { state -> Int in
+            state += 1
+            return state
+          }
+          if count >= 2 {
+            secondEntered.fire()
+            _ = secondSem.wait(timeout: .now() + 2)
+          }
+          return .authorized
+        },
+        calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+      defer { secondSem.signal() }
+      let fx = Self.makeFixture(permissionsOverride: perms)
+      fx.asr.activeBackendType = .parakeet
+      fx.asr.isModelLoaded = true
+
+      let parked = try #require(
+        await Self.parkPress(fx) {
+          let outcome = await fx.starter.start()
+          #expect(outcome == .noRecording)
+        })
+      // Advance clock so preAdmitted's re-entered micNeedsAsking expires in 40ms -> .unavailable.
+      fx.starter.budgetClockNow = { ContinuousClock.now - .seconds(4) - .milliseconds(960) }
+      #expect(fx.engineLease.release(parked.meeting))
+      #expect(await secondEntered.wait())
+      await parked.task.value
+      secondSem.signal()
+
+      #expect(fx.kernelDriver.state == .error(.micNotResponding))
+      guard case .granted(let recheckToken) = fx.engineLease.admit(.fileImport) else {
+        Issue.record("preAdmitted lease leaked when micNeedsAsking timed out")
+        return
+      }
+      fx.engineLease.release(recheckToken)
+    }
+  #endif
+
+  @Test("PR 2A: backend switch during permission wait uses new active driver and live readiness")
+  func backendSwitchDuringPermissionWaitUsesFreshDriver() async {
+    // Part A: Parakeet (ready at entry) switches to Whisper (cold/.notReady) mid-wait -> ColdPressGuard stops cleanly.
+    let sem1 = DispatchSemaphore(value: 0)
+    let entered1 = AudioUnitLaneTests.Signal()
+    let perms1 = PermissionsService(
+      accessibilityReader: { true },
+      microphoneReader: {
+        entered1.fire()
+        _ = sem1.wait(timeout: .now() + 2)
+        return .authorized
+      },
+      calendarReader: { .notAsked },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+    defer { sem1.signal() }
+    let fx1 = Self.makeFixture(permissionsOverride: perms1)
+    fx1.asr.activeBackendType = .parakeet
+    fx1.settings.selectedBackend = .parakeet
+    fx1.asr.isModelLoaded = true
+
+    let task1 = Task { @MainActor in
+      await fx1.starter.start()
+    }
+    #expect(await entered1.wait())
+    fx1.settings.selectedBackend = .whisper
+    fx1.asr.activeBackendType = .whisper
+    sem1.signal()
+    let outcome1 = await task1.value
+    #expect(outcome1 == .noRecording)
+    #expect(fx1.kernelDriver.state == .idle, "stale entry Parakeet driver must not be used")
+    #expect(Self.showsColdBoot(fx1.overlay, engine: fx1.whisperKernelDriver.engineDisplayName))
+
+    // Part B: Whisper (cold/.notReady at entry) switches to Parakeet (ready) mid-wait -> live readiness records.
+    let sem2 = DispatchSemaphore(value: 0)
+    let entered2 = AudioUnitLaneTests.Signal()
+    let perms2 = PermissionsService(
+      accessibilityReader: { true },
+      microphoneReader: {
+        entered2.fire()
+        _ = sem2.wait(timeout: .now() + 2)
+        return .authorized
+      },
+      calendarReader: { .notAsked },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+    defer { sem2.signal() }
+    let fx2 = Self.makeFixture(permissionsOverride: perms2)
+    fx2.settings.selectedBackend = .whisper
+    fx2.asr.activeBackendType = .whisper
+    fx2.asr.isModelLoaded = true
+
+    let task2 = Task { @MainActor in
+      await fx2.starter.start()
+    }
+    #expect(await entered2.wait())
+    fx2.settings.selectedBackend = .parakeet
+    fx2.asr.activeBackendType = .parakeet
+    sem2.signal()
+    let outcome2 = await task2.value
+    #expect(outcome2 != .noRecording)
+    #expect(fx2.kernelDriver.state.isActive, "fresh Parakeet driver and live readiness must record")
+  }
+
+  @Test("PR 2A: stopped prewarm failure does not overwrite driver terminal reason after blocked micPermissionDenied")
+  func prewarmFailureDoesNotPublishAfterStopDuringMicDeniedWait() async {
+    let firstSem = DispatchSemaphore(value: 0)
+    let secondEntered = AudioUnitLaneTests.Signal()
+    let callCount = OSAllocatedUnfairLock(initialState: 0)
+    let perms = PermissionsService(
+      accessibilityReader: { true },
+      microphoneReader: {
+        let count = callCount.withLock { state -> Int in
+          state += 1
+          return state
+        }
+        if count == 2 {
+          secondEntered.fire()
+          _ = firstSem.wait(timeout: .now() + 2)
+          return .denied
+        }
+        return .authorized
+      },
+      calendarReader: { .notAsked },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: .authorized, calendarStatus: .notAsked, accessibilityGranted: true))
+    defer { firstSem.signal() }
+    let fx = Self.makeFixture(permissionsOverride: perms)
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    fx.audio.preWarmError = NSError(domain: "TestCapture", code: 42)
+
+    let startTask = Task { @MainActor in
+      await fx.starter.start()
+    }
+    #expect(await secondEntered.wait())
+    await fx.finalizer.userStop()
+    firstSem.signal()
+    _ = await startTask.value
+
+    #expect(fx.kernelDriver.state == .idle, "obsolete stopped prewarm diagnostic must not clobber driver")
   }
 
   #if DEBUG

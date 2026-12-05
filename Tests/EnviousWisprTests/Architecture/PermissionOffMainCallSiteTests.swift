@@ -3,12 +3,14 @@ import SwiftParser
 import SwiftSyntax
 import Testing
 
-/// Drift guard (#4973 / #4974): PR 1 UI, activation, menu-bar, Settings, overlay, and snapshot
-/// owners must read cached or async `PermissionsService` state rather than calling synchronous
-/// OS permission checks (`AXIsProcessTrusted`, `AVCaptureDevice.authorizationStatus`,
-/// `EKEventStore.authorizationStatus`, `CalendarAccess.status`, `CalendarAccess.request`) or
-/// temporary `*Live` / `microphoneNeedsAsking` bridges on `@MainActor`.
-@Suite("PR 1 off-main permission call sites — #4973 / #4974", .tags(.driftGuard))
+/// Drift guard (#4973 / #4974): PR 1 UI/activation/menu-bar/Settings/overlay/snapshot owners
+/// and PR 2A Dictation (`RecordingStarter`, `RecordingSessionKernel`,
+/// `KernelDictationDriverFactory`) & `HistoryPaste` owners must read cached or async
+/// `PermissionsService` state rather than calling synchronous OS permission checks
+/// (`AXIsProcessTrusted`, `AVCaptureDevice.authorizationStatus`, `EKEventStore.authorizationStatus`,
+/// `CalendarAccess.status`, `CalendarAccess.request`) or temporary `*Live` / `microphoneNeedsAsking`
+/// / `microphonePermissionIsDenied` bridges on `@MainActor`.
+@Suite("PR 1 + PR 2A off-main permission call sites — #4973 / #4974", .tags(.driftGuard))
 struct PermissionOffMainCallSiteTests {
   static let guardedAppKitFiles = [
     "Sources/EnviousWisprAppKit/App/AppLifecycleCoordinator.swift",
@@ -18,6 +20,10 @@ struct PermissionOffMainCallSiteTests {
     "Sources/EnviousWisprAppKit/Views/Settings/MeetingControls.swift",
     "Sources/EnviousWisprAppKit/App/Overlay/OverlayWindowHost.swift",
     "Sources/EnviousWisprAppKit/App/StandingSnapshotBuilder.swift",
+    "Sources/EnviousWisprAppKit/App/DictationRuntime/RecordingStarter.swift",
+    "Sources/EnviousWisprAppKit/Views/Main/HistoryPaste.swift",
+    "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",
+    "Sources/EnviousWisprPipeline/KernelDictationDriverFactory.swift",
   ]
 
   static let permissionsServiceFile = "Sources/EnviousWisprServices/PermissionsService.swift"
@@ -227,6 +233,21 @@ struct PermissionOffMainCallSiteTests {
           _ = p.calendarStatus
           _ = p.accessibilityGranted
           _ = p.cachedMicrophonePermissionIsDenied
+          _ = p.liveMicrophonePermissionIsDenied
+          _ = p.liveAccessibilityGranted
+        }
+      }
+      @MainActor final class KernelCheck {
+        let checkMicrophonePermissionDenied:
+          @MainActor (ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
+        init(
+          checkMicrophonePermissionDenied:
+            @escaping @MainActor (ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
+        ) {
+          self.checkMicrophonePermissionDenied = checkMicrophonePermissionDenied
+        }
+        func probe() async {
+          _ = await checkMicrophonePermissionDenied(.now)
         }
       }
       """

@@ -20,7 +20,11 @@ struct HistoryPasteTests {
     var comesForwardAfterSleeps: Int? = 0
     var activated: [pid_t] = []
     var hides = 0
-    var axLive = true
+    var axOutcome: PermissionQueryOutcome<Bool> = .value(true)
+    var axLive: Bool {
+      get { axOutcome == .value(true) }
+      set { axOutcome = .value(newValue) }
+    }
     var clock = ContinuousClock.now
     var lag: Duration = .zero
     var sleeps = 0
@@ -90,7 +94,7 @@ struct HistoryPasteTests {
     HistoryPaste(
       effects: .init(
         hide: { desk.hides += 1 },
-        accessibilityGrantedLive: { desk.axLive },
+        checkAccessibilityGranted: { _ in desk.axOutcome },
         confirmation: .init(
           frontmost: { desk.frontmost },
           isTerminated: { desk.terminated.contains($0.processIdentifier) },
@@ -402,7 +406,7 @@ struct HistoryPasteTests {
     let paste = HistoryPaste(
       effects: .init(
         hide: { desk.hides += 1 },
-        accessibilityGrantedLive: { true },
+        checkAccessibilityGranted: { _ in .value(true) },
         confirmation: .init(
           frontmost: { desk.frontmost },
           isTerminated: { _ in false },
@@ -437,7 +441,7 @@ struct HistoryPasteTests {
     let paste = HistoryPaste(
       effects: .init(
         hide: { desk.hides += 1 },
-        accessibilityGrantedLive: { true },
+        checkAccessibilityGranted: { _ in .value(true) },
         confirmation: .init(
           frontmost: { desk.frontmost },
           isTerminated: { _ in false },
@@ -460,5 +464,199 @@ struct HistoryPasteTests {
     #expect(desk.pastes.isEmpty)
     #expect(desk.dispatched == 0)
     #expect(desk.notices == [HistoryPaste.couldNotPaste])
+  }
+
+  @Test("initial AX check .unavailable refuses with retryable notice before writing")
+  func initialAXUnavailableRefusesBeforeWriting() async throws {
+    let (app, _) = try Self.twoOtherApps()
+    let desk = Desk()
+    desk.axOutcome = .unavailable
+    let paste = subject(desk)
+
+    await press(paste, desk, to: app)?.value
+
+    #expect(desk.pastes.isEmpty)
+    #expect(desk.notices == [HistoryPaste.couldNotPaste])
+    #expect(desk.historyShown == 1)
+  }
+
+  @Test("initial AX check .cancelled ends silently without History or notice")
+  func initialAXCancelledEndsSilently() async throws {
+    let (app, _) = try Self.twoOtherApps()
+    let desk = Desk()
+    desk.axOutcome = .cancelled
+    let paste = subject(desk)
+
+    await press(paste, desk, to: app)?.value
+
+    #expect(desk.pastes.isEmpty)
+    #expect(desk.notices.isEmpty)
+    #expect(desk.historyShown == 0)
+  }
+
+  @Test("native-in-remote AX .unavailable refuses cleanly; .value(false) returns to History")
+  func nativeInRemoteAXOutcomesHandledCleanly() async throws {
+    let (remoteApp, _) = try Self.twoOtherApps()
+    let snapshot = ManualPasteFocusSnapshot(
+      element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
+      windowIdentifier: .unreadable)
+
+    for (secondOutcome, expectedNotices, expectedHistory) in [
+      (PermissionQueryOutcome<Bool>.unavailable, [HistoryPaste.couldNotPaste], 1),
+      (.value(false), [String](), 1),
+      (.cancelled, [String](), 0),
+    ] {
+      let desk = Desk()
+      desk.frontmost = remoteApp
+      var checks = 0
+      let paste = HistoryPaste(
+        effects: .init(
+          hide: { desk.hides += 1 },
+          checkAccessibilityGranted: { _ in
+            checks += 1
+            return checks == 1 ? .value(true) : secondOutcome
+          },
+          confirmation: .init(
+            frontmost: { desk.frontmost }, isTerminated: { _ in false },
+            activate: { _ in true }, sleep: { _ in }, now: { desk.clock }),
+          restoreClipboard: { true }, markTransient: { false },
+          manualPaste: { text, _, _, _, _ in
+            desk.pastes.append(text)
+            return .dispatched
+          },
+          resolveManualDelivery: { _ in
+            (.nativePaste(restoreClipboard: true, markTransient: false), snapshot)
+          }))
+      await press(paste, desk, to: remoteApp)?.value
+      #expect(desk.pastes.isEmpty)
+      #expect(desk.notices == expectedNotices)
+      #expect(desk.historyShown == expectedHistory)
+    }
+  }
+
+  @Test("Screen Sharing AX outcomes after bounce follow 3-route table")
+  func screenSharingAXOutcomes() async throws {
+    let (ssApp, _) = try Self.twoOtherApps()
+    let snapshot = ManualPasteFocusSnapshot(
+      element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
+      windowIdentifier: .unreadable)
+
+    for (postBounceAX, expectedNotices, expectedHistory) in [
+      (PermissionQueryOutcome<Bool>.cancelled, [String](), 0),
+      (.unavailable, [HistoryPaste.couldNotPaste], 1),
+      (.value(false), [String](), 1),
+    ] {
+      let desk = Desk()
+      desk.frontmost = ssApp
+      var checks = 0
+      var bouncedAndChecked = false
+      let paste = HistoryPaste(
+        effects: .init(
+          hide: { desk.hides += 1 },
+          checkAccessibilityGranted: { _ in
+            checks += 1
+            return checks == 1 ? .value(true) : postBounceAX
+          },
+          confirmation: .init(
+            frontmost: { desk.frontmost }, isTerminated: { _ in false },
+            activate: { _ in true }, sleep: { _ in }, now: { desk.clock }),
+          restoreClipboard: { true }, markTransient: { false },
+          manualPaste: { _, _, _, _, _ in .dispatched },
+          resolveManualDelivery: { _ in (.screenSharingPaste, snapshot) },
+          manualPasteScreenSharing: { _, _, _, _, _, checkAX, evaluateCaller in
+            let ax = await checkAX()
+            bouncedAndChecked = true
+            guard ax == .value(true) else { return (.copied, .remoteCopied) }
+            return evaluateCaller() == .proceed ? (.dispatched, .remoteCopied) : (.copied, .remoteCopied)
+          }))
+      await press(paste, desk, to: ssApp)?.value
+      #expect(bouncedAndChecked)
+      #expect(desk.notices == expectedNotices)
+      #expect(desk.historyShown == expectedHistory)
+    }
+  }
+
+  @Test(
+    "Screen Sharing failed bounce checks Accessibility and restores instead of keeping text copied on revocation",
+    .clipboardCleanupExclusive)
+  func screenSharingFailedBounceStillChecksAccessibility() async throws {
+    let (ssApp, _) = try Self.twoOtherApps()
+    let snapshot = ManualPasteFocusSnapshot(
+      element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
+      windowIdentifier: .unreadable)
+
+    // Revoked / timed-out AX during a failed bounce must restore the prior clipboard and not paste.
+    let restoreBoard = NSPasteboard.withUniqueName()
+    defer { restoreBoard.releaseGlobally() }
+    restoreBoard.clearContents()
+    restoreBoard.setString("prior clipboard", forType: .string)
+    let desk1 = Desk()
+    desk1.frontmost = ssApp
+    desk1.axOutcome = .value(true)
+    var dispatchCount1 = 0
+    let paste1 = HistoryPaste(
+      effects: .init(
+        hide: { desk1.hides += 1 },
+        checkAccessibilityGranted: { _ in desk1.axOutcome },
+        confirmation: .init(
+          frontmost: { desk1.frontmost }, isTerminated: { _ in false },
+          activate: { _ in true }, sleep: { _ in }, now: { desk1.clock }),
+        restoreClipboard: { true }, markTransient: { false },
+        manualPaste: { _, _, _, _, _ in .dispatched },
+        resolveManualDelivery: { _ in (.screenSharingPaste, snapshot) },
+        manualPasteScreenSharing: { text, snap, target, beforeWrite, onWrite, checkAX, evaluateCaller in
+          await HistoryPaste.liveScreenSharingPaste(
+            text: text, snapshot: snap, target: target,
+            beforeWrite: beforeWrite, onWrite: onWrite,
+            checkAccessibility: checkAX, evaluateCallerState: evaluateCaller,
+            pasteboard: restoreBoard,
+            bounceFocus: { _ in
+              desk1.axOutcome = .unavailable
+              return false
+            },
+            dispatch: {
+              dispatchCount1 += 1
+              return .posted
+            })
+        }))
+    await press(paste1, desk1, to: ssApp)?.value
+    #expect(dispatchCount1 == 0)
+    #expect(restoreBoard.string(forType: .string) == "prior clipboard")
+    #expect(desk1.notices == [HistoryPaste.couldNotPaste])
+
+    // Control: when AX stays granted across a failed bounce, the valid request keeps copied cleanly.
+    let keepBoard = NSPasteboard.withUniqueName()
+    defer { keepBoard.releaseGlobally() }
+    keepBoard.clearContents()
+    keepBoard.setString("prior clipboard", forType: .string)
+    let desk2 = Desk()
+    desk2.frontmost = ssApp
+    var dispatchCount2 = 0
+    let paste2 = HistoryPaste(
+      effects: .init(
+        hide: { desk2.hides += 1 },
+        checkAccessibilityGranted: { _ in .value(true) },
+        confirmation: .init(
+          frontmost: { desk2.frontmost }, isTerminated: { _ in false },
+          activate: { _ in true }, sleep: { _ in }, now: { desk2.clock }),
+        restoreClipboard: { true }, markTransient: { false },
+        manualPaste: { _, _, _, _, _ in .dispatched },
+        resolveManualDelivery: { _ in (.screenSharingPaste, snapshot) },
+        manualPasteScreenSharing: { text, snap, target, beforeWrite, onWrite, checkAX, evaluateCaller in
+          await HistoryPaste.liveScreenSharingPaste(
+            text: text, snapshot: snap, target: target,
+            beforeWrite: beforeWrite, onWrite: onWrite,
+            checkAccessibility: checkAX, evaluateCallerState: evaluateCaller,
+            pasteboard: keepBoard,
+            bounceFocus: { _ in false },
+            dispatch: {
+              dispatchCount2 += 1
+              return .posted
+            })
+        }))
+    await press(paste2, desk2, to: ssApp)?.value
+    #expect(dispatchCount2 == 0)
+    #expect(keepBoard.string(forType: .string) == "Send the draft to Maya.")
+    #expect(desk2.notices == [HistoryPaste.copiedNotice(for: .remoteCopied)])
   }
 }
