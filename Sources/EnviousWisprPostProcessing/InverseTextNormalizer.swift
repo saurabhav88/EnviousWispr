@@ -682,6 +682,8 @@ public struct InverseTextNormalizer: Sendable {
     t = Self.restoreProtectedSpans(t, protected)
     // #2049: Keep the separator before a leading-dot decimal such as "is .567".
     t = reSub(#"\s+([,!?;:]|\.(?!\d))"#, t, caseInsensitive: false) { m in m.g(1) }
+    // ...but rejoin a decimal split after a digit, such as "20 .5" left by the cardinal pass.
+    t = reSub(#"(\d)\s+(\.\d)"#, t, caseInsensitive: false) { m in (m.g(1) ?? "") + (m.g(2) ?? "") }
     t = reSub(#"([(\[“‘])\s+"#, t, caseInsensitive: false) { m in m.g(1) }  // open quote/bracket tight
     t = reSub(#"\s+([)\]”’])"#, t, caseInsensitive: false) { m in m.g(1) }  // space before close tight
     // straight-quoted number: tighten ONLY when a number is fully enclosed in straight quotes
