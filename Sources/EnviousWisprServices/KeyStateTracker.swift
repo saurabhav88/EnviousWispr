@@ -98,6 +98,12 @@ package struct KeyStateTracker: Equatable, Sendable {
     let lastDown: TimeInterval
   }
   private var ordinaryReadUpAt: [UInt16: ReadUp] = [:]
+  /// Held keys a reading read up but kept under `ordinaryReadUpGuard`, each with when that guard
+  /// ends (its latest keyDown time plus the guard) (#5234). An applied reading that asks about the
+  /// key at or after that time settles it, and removes the key if it reads up; the key's own
+  /// keyDown or keyUp clears it. Only held-map keys have one. The ingress reads the held keys
+  /// again at the earliest (`OrdinaryResync.guardEndsAt`, `KeyboardListenerIngress.armGuardRetry`).
+  package private(set) var ordinaryGuardEnds: [UInt16: TimeInterval] = [:]
   /// How long `isOrdinaryKeyHeld` keeps a removed key's read-up history.
   package static let ordinaryReadUpMemory: TimeInterval = 2
   /// The freshness window `isOrdinaryKeyHeld` applies (#5234): a key whose latest keyDown is more
@@ -165,10 +171,12 @@ package struct KeyStateTracker: Equatable, Sendable {
         RecordGesture.InputTime.accepting(stamp: event.timestamp, handled: handled).occurred
         ?? handled
       ordinaryReadUpAt[event.keyCode] = nil
+      ordinaryGuardEnds[event.keyCode] = nil
       return !event.isAutorepeat
     case .keyUp:
       ordinaryDown[event.keyCode] = nil
       ordinaryReadUpAt[event.keyCode] = nil
+      ordinaryGuardEnds[event.keyCode] = nil
       return false
     case .flagsChanged, .tapReenabled, .secureInputChanged, .stormStopped:
       return false
@@ -199,24 +207,28 @@ package struct KeyStateTracker: Equatable, Sendable {
     package var removed = 0
     /// Eligible keys read down while absent from the held map, excluding `except`: never added.
     package var unseen = 0
-    /// The earliest time a held key this reading read up but kept under `ordinaryReadUpGuard` may
-    /// be removed (its latest keyDown time plus the guard); nil when the guard kept none. The
-    /// ingress reads the held keys again then (`KeyboardListenerIngress.armGuardRetry`).
+    /// After the reading, the earliest `ordinaryGuardEnds` time still waiting for a reading; nil
+    /// when none is. The ingress reads the held keys again then
+    /// (`KeyboardListenerIngress.armGuardRetry`).
     package var guardEndsAt: TimeInterval?
   }
 
-  /// Apply the answers supplied by the ingress's recovery scan or sweep at `readAt`.
-  /// `isOrdinaryKeyHeld` decides when a removed key's history counts. A key whose latest keyDown
-  /// was less than `ordinaryReadUpGuard` before `readAt` is kept, and `guardEndsAt` says when the
-  /// first such key may be removed. A key read down is never added (#5234): if it is not in the
-  /// held map it is counted as unseen.
-  /// `except` keeps the key of the event being handled, which its own event then applies. Unknown
-  /// changes nothing.
+  /// Apply the answers supplied by the ingress's recovery scan or sweep at `readAt` for the keys
+  /// it `asked` about. `isOrdinaryKeyHeld` decides when a removed key's history counts. A key whose
+  /// latest keyDown was less than `ordinaryReadUpGuard` before `readAt` is kept and waits in
+  /// `ordinaryGuardEnds`; a reading asking about a waiting key at or after its guard end settles it
+  /// whatever the answer. A key read down is never added (#5234): if it is not in the held map it
+  /// is counted as unseen. `except` keeps the key of the event being handled, which its own event
+  /// then applies. Unknown changes nothing else.
   @discardableResult
   package mutating func resyncOrdinary(
-    _ answers: [UInt16: Reading], at readAt: TimeInterval, except: UInt16? = nil
+    _ answers: [UInt16: Reading], asked: Set<UInt16>, at readAt: TimeInterval,
+    except: UInt16? = nil
   ) -> OrdinaryResync {
     var result = OrdinaryResync()
+    for key in asked where key != except {
+      if let ends = ordinaryGuardEnds[key], readAt >= ends { ordinaryGuardEnds[key] = nil }
+    }
     // The event applies its own key after this resync. Dismissal freshness comes
     // from isAutorepeat, not ordinaryDown insertion, so excluding the key does not
     // independently protect fresh-key dismissal. Keep the exclusion to avoid counting
@@ -228,16 +240,17 @@ package struct KeyStateTracker: Equatable, Sendable {
       case .up:
         guard let lastDown = ordinaryDown[key] else { continue }
         guard readAt - lastDown >= Self.ordinaryReadUpGuard else {
-          let ends = lastDown + Self.ordinaryReadUpGuard
-          result.guardEndsAt = min(result.guardEndsAt ?? ends, ends)
+          ordinaryGuardEnds[key] = lastDown + Self.ordinaryReadUpGuard
           continue
         }
         ordinaryDown[key] = nil
         ordinaryReadUpAt[key] = ReadUp(readAt: readAt, lastDown: lastDown)
+        ordinaryGuardEnds[key] = nil
         result.removed += 1
       case .unknown: break
       }
     }
+    result.guardEndsAt = ordinaryGuardEnds.values.min()
     return result
   }
 

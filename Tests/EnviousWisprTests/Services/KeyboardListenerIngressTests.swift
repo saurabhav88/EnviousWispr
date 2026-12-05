@@ -610,6 +610,30 @@ struct KeyboardListenerIngressTests {
     #expect(rig.effects == ["start"], "a stale guard retry left the key refusing starts")
   }
 
+  @Test(
+    "a kept key read down by an earlier key's retry is read again at its own guard end",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func keptKeyWaitsForItsOwnGuardEnd() async {
+    let rig = Rig()
+    await rig.key(Self.command, held: [Self.command], at: 0)  // the installation's first event
+    await rig.key(Self.command, held: [], at: 0.1)
+    await ordinary(rig, .keyDown, Self.letterA, at: 0.85)
+    await ordinary(rig, .keyDown, Self.letterW, at: 0.95)
+    rig.readings.withLock {
+      $0[Self.letterA] = .up
+      $0[Self.letterW] = .up
+    }
+    await rig.notice(.tapReenabled, at: 1)  // keeps A until 1.1 and W until 1.2
+    rig.readings.withLock { $0[Self.letterW] = .down }  // pressed again; that press was missed
+    await rig.fireSweeps(at: 1.12)  // A's retry removes A and reads W down
+    rig.readings.withLock { $0[Self.letterW] = .up }  // released; that release was missed too
+    await rig.fireSweeps(at: 1.25)
+    await rig.key(Self.option, held: [Self.option], at: 1.3)
+    #expect(rig.effects == ["start"], "a kept key was never read at its own guard end")
+  }
+
   // MARK: - Field health observations (#3544 P6)
 
   @Test("a start refused for a held key is observed once; an admitted start and its release never")
