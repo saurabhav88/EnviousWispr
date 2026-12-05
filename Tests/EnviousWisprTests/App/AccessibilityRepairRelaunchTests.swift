@@ -181,6 +181,24 @@ import Testing
       #expect(h.reports.first?.healID == id)
     }
 
+    @Test("listener results during the launch read keep the restart's id and settle it once")
+    func listenerResultsDuringLaunchRead() async {
+      let h = Harness()
+      let id = UUID().uuidString
+      h.trusted = true
+      h.flags.set(["t": h.clock.timeIntervalSince1970, "id": id], forKey: key)
+      let svc = h.service()
+      h.ax.hold()  // the marker's background read stays pending
+      svc.refreshOnLaunch()
+      svc.setAccessibilityStuck(true)  // the first listener result: still stuck
+      svc.noteListenerInstalled()  // a later recovery is not this restart's outcome
+      svc.setAccessibilityStuck(false)
+      h.ax.release()
+      await svc.awaitRepairMarkerDecision()
+      #expect(h.reports.map(\.status) == ["stuck", "relaunch_still_stuck"])
+      #expect(h.reports.allSatisfy { $0.healID == id })
+    }
+
     @Test("the launch after a repair restart never reads Accessibility on the main thread")
     func markerLaunchReadsOffMain() async {
       for trusted in [true, false] {

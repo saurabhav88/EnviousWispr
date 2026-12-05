@@ -187,7 +187,8 @@ import Testing
 
       svc.refreshAccessibilityStatus()
       svc.refreshAccessibilityStatus()
-      await svc.refreshAccessibilityStatusAsync()  // waits for a read after both triggers
+      // A real read after both triggers: a timed-out read would leave the count at zero too.
+      #expect(await svc.refreshAccessibilityStatusAsync() == .value(true))
       _ = await svc.refreshCalendarStatusAsync()
 
       #expect(telemetryCount == 0)

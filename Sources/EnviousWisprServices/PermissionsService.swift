@@ -380,6 +380,40 @@ public final class PermissionsService {
     /// `tccutil` answers in well under a second; a stalled one is ended after this.
     static let resetDeadline: Duration = .seconds(5)
 
+    /// The repair stops waiting for `reset` after this, even when the reset's own trust check
+    /// stalls before `resetDeadline` starts; that wait then counts as `.failed`.
+    static let resetWaitLimit: Duration = resetDeadline + .seconds(2)
+
+    /// Waits for `reset` at most `limit`. A stalled reset keeps running, but the repair goes on.
+    static func boundedReset(
+      _ reset: @escaping @Sendable (String) async -> Outcome, _ bundleID: String, limit: Duration
+    ) async -> Outcome {
+      final class OneShot: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Outcome, Never>?
+        init(_ continuation: CheckedContinuation<Outcome, Never>) { self.continuation = continuation }
+        func resume(_ outcome: Outcome) {
+          let pending: CheckedContinuation<Outcome, Never>? = lock.withLock {
+            defer { continuation = nil }
+            return continuation
+          }
+          pending?.resume(returning: outcome)
+        }
+      }
+      return await withCheckedContinuation { continuation in
+        let once = OneShot(continuation)
+        let timer = Task {
+          try? await Task.sleep(for: limit)
+          once.resume(.failed)
+        }
+        Task {
+          let outcome = await reset(bundleID)
+          timer.cancel()
+          once.resume(outcome)
+        }
+      }
+    }
+
     /// The running app's own id with the real reset.
     public static var live: AccessibilitySelfHeal? {
       AccessibilitySelfHeal(bundleID: Bundle.main.bundleIdentifier, reset: liveReset)
@@ -442,7 +476,8 @@ public final class PermissionsService {
     if stuck, !isSimulated, let selfHeal {
       // A new repair episode, unless this launch is settling a repair restart: then the restart
       // did not fix it (stuck is the confirmed failure) and the episode keeps its id.
-      let healID = awaitingRelaunchOutcome ?? UUID().uuidString
+      let healID = awaitingRelaunchOutcome ?? pendingMarkerHealID ?? UUID().uuidString
+      if pendingMarkerHealID != nil, firstListenerResult == nil { firstListenerResult = false }
       stuckHealID = healID
       selfHeal.report("stuck", healID)
       resolveRelaunchOutcome(fixed: false)
@@ -1202,10 +1237,16 @@ public final class PermissionsService {
     guard age >= 0, age <= Self.healMarkerLifetime, !isSimulated else { return }
     repairRestartSpent = true
     // A fresh background read decides (never a read on the launch thread, #4973). A read that
-    // cannot finish in time decides nothing: the restart then reports no outcome.
+    // cannot finish in time decides nothing: the restart then reports no outcome. While it
+    // reads, a stuck report keeps this repair's id and the first listener result is kept.
+    pendingMarkerHealID = healID
+    firstListenerResult = nil
     repairMarkerDecision = Task { [weak self] in
       guard let self else { return }
       let outcome = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
+      let firstResult = self.firstListenerResult
+      self.pendingMarkerHealID = nil
+      self.firstListenerResult = nil
       guard !self.isSimulated, case .value(let trusted) = outcome else { return }
       if !trusted {
         // Not listed or switched off after the restart: Smart Grant, under the same id.
@@ -1215,13 +1256,19 @@ public final class PermissionsService {
         return
       }
       self.awaitingRelaunchOutcome = healID
-      if self.listenerInstalledThisLaunch {
-        self.resolveRelaunchOutcome(fixed: true)
+      // The first listener result settles it: one seen during the read, else the state now.
+      if let fixed = firstResult ?? (self.listenerInstalledThisLaunch ? true : nil) {
+        self.resolveRelaunchOutcome(fixed: fixed)
       } else if self.accessibilityStuck {
         self.resolveRelaunchOutcome(fixed: false)
       }
     }
   }
+
+  /// The repair id while a marker's launch read is pending, so a stuck report keeps it.
+  private var pendingMarkerHealID: String?
+  /// The first listener result (installed: true, stuck: false) seen while that read is pending.
+  private var firstListenerResult: Bool?
 
   /// The launch decision for a repair marker, while it waits for its background read.
   private var repairMarkerDecision: Task<Void, Never>?
@@ -1236,6 +1283,7 @@ public final class PermissionsService {
   /// #4532 W3'': a real keyboard listener install succeeded (from `HotkeyService`). Ends the stuck
   /// episode, re-arms the restart, and settles a pending restart as fixed.
   public func noteListenerInstalled() {
+    if pendingMarkerHealID != nil, firstListenerResult == nil { firstListenerResult = true }
     listenerInstalledThisLaunch = true
     repairRestartSpent = false
     stuckHealID = nil
@@ -1261,12 +1309,18 @@ public final class PermissionsService {
       // The press set the cached grant to false. If the user turned the switch on since then, a
       // reset would clear a working grant: skip it, send no outcome, and show the real state.
       guard !self.isSimulated else { return }
-      // A fresh background read (it publishes before it returns). A read that cannot finish in
-      // time goes on: the reset checks trust itself and answers `.skippedTrusted`.
+      // A fresh background read (it publishes before it returns).
       let fresh = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
       guard !self.isSimulated else { return }
-      if case .value(true) = fresh { return }
-      let outcome = await selfHeal.reset(selfHeal.bundleID)
+      guard case .value(let trustedBeforeReset) = fresh else {
+        // Accessibility did not answer in time: a reset would ask the same stalled call again.
+        // Skip it and send the user to the pane, the repair's way out.
+        self.openAccessibilitySettings()
+        return
+      }
+      if trustedBeforeReset { return }
+      let outcome = await AccessibilitySelfHeal.boundedReset(
+        selfHeal.reset, selfHeal.bundleID, limit: AccessibilitySelfHeal.resetWaitLimit)
       // Simulation may have started while the reset ran: no prompt, pane or telemetry then.
       guard !self.isSimulated else { return }
       guard outcome != .skippedTrusted else { return self.refreshAccessibilityStatus() }
@@ -1300,14 +1354,15 @@ public final class PermissionsService {
   #if DEBUG
     /// Tests only: one background Accessibility read, returning once its result is applied
     /// (the lane publishes before it resolves waiters), like `refreshMicrophoneStatusAsync`.
+    @discardableResult
     public func refreshAccessibilityStatusAsync(
       deadline: ContinuousClock.Instant = .now + .seconds(2)
-    ) async {
+    ) async -> PermissionQueryOutcome<Bool> {
       if let simAX = simulated?.accessibility {
         accessibilityGranted = simAX
-        return
+        return .value(simAX)
       }
-      _ = await accessibilityLane.fetch(deadline: deadline)
+      return await accessibilityLane.fetch(deadline: deadline)
     }
   #endif
 

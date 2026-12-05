@@ -18,6 +18,16 @@ import Testing
       private var storedTrusted = false
       private var storedReads = 0
       private var storedMainThreadReads = 0
+      private var gate: DispatchSemaphore?
+      /// Holds every read on its background queue until `release()`, for a read that is pending.
+      func hold() { lock.withLock { gate = DispatchSemaphore(value: 0) } }
+      func release() {
+        let held: DispatchSemaphore? = lock.withLock {
+          defer { gate = nil }
+          return gate
+        }
+        for _ in 0..<16 { held?.signal() }  // every read waiting on this hold goes on
+      }
       var trusted: Bool {
         get { lock.withLock { storedTrusted } }
         set { lock.withLock { storedTrusted = newValue } }
@@ -27,6 +37,7 @@ import Testing
       var mainThreadReads: Int { lock.withLock { storedMainThreadReads } }
       func read() -> Bool {
         let onMain = Thread.isMainThread
+        if let held = lock.withLock({ gate }) { _ = held.wait(timeout: .now() + 5) }
         return lock.withLock {
           storedReads += 1
           if onMain { storedMainThreadReads += 1 }
@@ -50,6 +61,8 @@ import Testing
       /// Prompts whose main-actor turn has ended: below `prompts` while a prompt's turn still runs.
       var promptTurnsEnded = 0
       var onPaneOpen: (() -> Void)?
+      /// Runs inside the fake reset, before it answers.
+      var onReset: (@MainActor () async -> Void)?
       var resets: [String] = []
       /// When set, prompt N answers `promptAnswers[N - 1]` (false past the end), fixed before Grant.
       var promptAnswers: [Bool]?
@@ -99,6 +112,7 @@ import Testing
             bundleID: "com.enviouswispr.app.dev",
             reset: { @MainActor [unowned self] id in
               resets.append(id)
+              await onReset?()
               if outcome == .skippedTrusted { trusted = true }
               return outcome
             },
@@ -193,6 +207,25 @@ import Testing
         let heal = PermissionsService.AccessibilitySelfHeal(bundleID: id) { _ in Outcome.reset }
         #expect(heal == nil)
       }
+    }
+
+    @Test("a repair prompt that answers no clears a stale granted read and arms the retry")
+    func falsePromptAnswerIsApplied() async {
+      let h = Harness()
+      h.promptAnswers = [false]
+      let svc = h.service(poll: 2_000_000)
+      // While the reset runs, a background read from before it publishes granted (stale).
+      h.onReset = { [unowned h] in
+        h.trusted = true
+        await svc.refreshAccessibilityStatusAsync()
+        h.trusted = false
+      }
+      var grantedAtPaneOpen: Bool?
+      h.onPaneOpen = { grantedAtPaneOpen = svc.accessibilityGranted }
+      _ = svc.requestAccessibilityAccess()
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      #expect(grantedAtPaneOpen == false)  // the prompt's no replaced the stale granted read
+      #expect(await h.wait({ h.prompts }, reaches: 2))  // the retry still comes
     }
 
     @Test(
