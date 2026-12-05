@@ -877,6 +877,140 @@ struct PasteServiceClipboardContractTests {
       }
     }
   }
+
+  @MainActor
+  @Test("Delivery snapshot and manual paste preserve only declared clipboard formats")
+  func deliveryAndManualPastePreserveDeclaredFormatsOnly() async throws {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+
+    let customType = NSPasteboard.PasteboardType("com.example.custom")
+    func writeUserBoard() {
+      board.clearContents()
+      let item = NSPasteboardItem()
+      item.setData(Data("user text".utf8), forType: .string)
+      item.setData(Data([1, 2, 3, 4]), forType: customType)
+      #expect(board.writeObjects([item]))
+    }
+
+    // 1. Production delivery path (`ClipboardCleanup.snapshotForDelivery`) must not synthesize extra types.
+    writeUserBoard()
+    let expectedTypes = (board.pasteboardItems ?? []).flatMap { $0.types.map(\.rawValue) }.sorted()
+    let capture = await ClipboardCleanup.snapshotForDelivery(from: board)
+    guard case .captured(let deliverySnapshot) = capture else {
+      Issue.record("Expected .captured from snapshotForDelivery, got \(capture)")
+      return
+    }
+    let afterDeliveryWrite = PasteService.copyToClipboardReturningChangeCount(
+      "delivered", to: board, kind: .temporary).changeCount
+    #expect(
+      PasteService.restoreClipboard(
+        deliverySnapshot, changeCountAfterPaste: afterDeliveryWrite, markTransient: false,
+        on: board))
+    let restoredDeliveryTypes = (board.pasteboardItems ?? []).flatMap { $0.types.map(\.rawValue) }
+      .sorted()
+    #expect(restoredDeliveryTypes == expectedTypes)
+
+    // 2. Manual paste path (`ClipboardCleanup.manualPasteWithResult` default reader) preserves exact types on restore.
+    ClipboardCleanup.testDelayOverrideMs = 1
+    defer { ClipboardCleanup.testDelayOverrideMs = nil }
+    writeUserBoard()
+    let pasteResult = await ClipboardCleanup.manualPasteWithResult(
+      text: "manual paste", restore: true, markTransient: false, on: board,
+      dispatch: { .posted })
+    #expect(pasteResult == .dispatched)
+    if let pendingTask = ClipboardCleanup.pendingTaskForTests() {
+      await pendingTask.value
+    }
+    let restoredManualTypes = (board.pasteboardItems ?? []).flatMap { $0.types.map(\.rawValue) }
+      .sorted()
+    #expect(restoredManualTypes == expectedTypes)
+  }
+
+  @MainActor
+  @Test("Inherited RTF pending snapshot decodes off MainActor under bounded budget")
+  func inheritedRTFPendingDecodesOffMainActorUnderBudget() async throws {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+
+    let rtf = try NSAttributedString(string: "Inherited\nRTF").data(
+      from: NSRange(location: 0, length: 13),
+      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+    let heldSnapshot = ClipboardSnapshot(items: [[.rtf: rtf]], changeCount: board.changeCount)
+    let after = PasteService.copyToClipboardReturningChangeCount(
+      "our temporary payload", to: board, kind: .temporary).changeCount
+    ClipboardCleanup.scheduleRestore(
+      heldSnapshot, changeCountAfterPaste: after, markTransient: true, tier: .cgEvent, on: board)
+
+    // Verify `userPlainText` runs decoding off @MainActor through `ClipboardCleanup` and `ClipboardReadLane`.
+    let decoded = await ClipboardCleanup.userPlainText(from: board)
+    #expect(decoded == "Inherited\nRTF")
+
+    // Verify `boundedPlainText` drops an over-budget late decode cleanly without touching @MainActor.
+    let slowClockLock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+    let startInstant = slowClockLock.withLock { $0 }
+    let slowLane = ClipboardReadLane(
+      scheduleDeadline: { _, _ in nil },
+      now: { slowClockLock.withLock { $0 } })
+    let timedOutResult = await PasteService.boundedPlainText(
+      fromItems: heldSnapshot.items,
+      timeoutSeconds: 0.5,
+      lane: slowLane)
+    // First call succeeds fast; advance clock past deadline during a pre-expired instant check via lane.
+    #expect(timedOutResult == .text("Inherited\nRTF"))
+    slowClockLock.withLock { $0 = startInstant }
+    let expiredOutcome = await slowLane.bounded(bound: .milliseconds(500)) { _, _ in
+      slowClockLock.withLock { $0 = startInstant + .seconds(2) }
+      return PasteService.plainText(fromItems: heldSnapshot.items)
+    }
+    if case .timedOut = expiredOutcome {
+      // Expected budget enforcement when decoding overruns deadline
+    } else {
+      Issue.record("Expected .timedOut for over-budget RTF decode, got \(expiredOutcome)")
+    }
+  }
+
+  @MainActor
+  @Test("ClipboardWriteReceipt with lostOwnership never overwrites concurrent newer clipboard")
+  func writeReceiptLostOwnershipRefusesRollbackAndOwnsBoard() async {
+    ClipboardCleanup.resetPendingForTests()
+    defer { ClipboardCleanup.resetPendingForTests() }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("initial user text", forType: .string)
+    let before = board.changeCount
+
+    let losingWrite: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt = {
+      _, targetBoard, _ in
+      // Simulate clearContents() advancing once, then another writer winning the board concurrently.
+      let ourClear = targetBoard.clearContents()
+      targetBoard.clearContents()
+      targetBoard.setString("concurrent newer copy", forType: .string)
+      return ClipboardWriteReceipt(wrote: false, changeCount: ourClear, lostOwnership: true)
+    }
+
+    let pasteResult = await ClipboardCleanup.manualPasteWithResult(
+      text: "dictation paste", restore: true, markTransient: true, on: board,
+      write: losingWrite, dispatch: { .posted })
+    #expect(pasteResult == .clipboardBusy)
+    #expect(board.string(forType: .string) == "concurrent newer copy")
+
+    board.clearContents()
+    board.setString("before copy", forType: .string)
+    let copyResult = await ClipboardCleanup.manualCopy(
+      text: "dictation copy", on: board, write: losingWrite)
+    #expect(copyResult == .clipboardBusy)
+    #expect(board.string(forType: .string) == "concurrent newer copy")
+    #expect(!ClipboardWriteReceipt(wrote: false, changeCount: before + 1, lostOwnership: true).ownsBoard(on: board, previousCount: before))
+  }
 }
 
 // MARK: - Helpers

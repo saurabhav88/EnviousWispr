@@ -376,7 +376,7 @@ public enum ClipboardCleanup {
   /// Pure off-main capture without mutating `pending` or `activeTakeover` (`manualPaste*`, `manualCopy`).
   private static func captureSnapshotForManualWrite(
     from board: NSPasteboard,
-    reader: @escaping PasteService.SnapshotWorkerReader = PasteService.defaultSnapshotWorkerReader
+    reader: PasteService.SnapshotWorkerReader? = nil
   ) async -> DeliverySnapshotCapture {
     guard activeTakeover == nil else { return .unavailableOnStableBoard }
     if let current = pending {
@@ -389,7 +389,7 @@ public enum ClipboardCleanup {
 
   private static func captureForeignSnapshot(
     from board: NSPasteboard,
-    reader: @escaping PasteService.SnapshotWorkerReader = PasteService.defaultSnapshotWorkerReader
+    reader: PasteService.SnapshotWorkerReader? = nil
   ) async -> DeliverySnapshotCapture {
     switch await PasteService.boundedSaveClipboard(
       from: board, maximumBytes: nil, reader: reader)
@@ -457,7 +457,7 @@ public enum ClipboardCleanup {
   private static func logicalPlainText(from board: NSPasteboard) async -> String? {
     // Checked FIRST, exactly as `snapshotForDelivery` checks it: a takeover has already cancelled
     // any `pending`, so there is nothing below to find.
-    if let payload = activeTakeover?.payload { return plainText(in: payload) }
+    if let payload = activeTakeover?.payload { return await plainText(in: payload) }
 
     guard let current = pending, board.changeCount == current.changeCountAfterPaste else {
       // Nothing pending, or the board moved on and the pending value is stale. Either way what is
@@ -471,7 +471,7 @@ public enum ClipboardCleanup {
     switch current.operation {
     case .restore(let snapshot, markTransient: _):
       // Our payload is still on the board and the real clipboard is held for it.
-      return plainText(in: snapshot)
+      return await plainText(in: snapshot)
 
     case .legacyRewrite(let legacyText, alreadyUnmarkedLegacy: _):
       // The board holds the repaired payload; the legacy text is what it will hold.
@@ -479,11 +479,10 @@ public enum ClipboardCleanup {
     }
   }
 
-  /// The first/joined plain-text representation in a held snapshot using the exact same rules
-  /// as live `boundedReadPlainText` reads (#4899).
-  private static func plainText(in snapshot: ClipboardSnapshot) -> String? {
-    let deadline = ContinuousClock.now + .seconds(PasteService.clipboardSnapshotBudgetSeconds)
-    guard case .text(let value) = PasteService.plainText(fromItems: snapshot.items, deadline: deadline)
+  /// The first/joined plain-text representation in a held snapshot decoded off `@MainActor`
+  /// via `ClipboardReadLane` using the exact same rules and budget as live reads (#4899).
+  private static func plainText(in snapshot: ClipboardSnapshot) async -> String? {
+    guard case .text(let value) = await PasteService.boundedPlainText(fromItems: snapshot.items)
     else { return nil }
     return value
   }
@@ -802,7 +801,7 @@ public enum ClipboardCleanup {
     await performManualPasteWithResult(
       text: text, restore: restore, markTransient: markTransient, on: board, write: write,
       beforeWrite: beforeWrite, beforeDispatch: beforeDispatch, onWrite: onWrite,
-      snapshotReader: PasteService.defaultSnapshotWorkerReader, dispatch: dispatch)
+      snapshotReader: nil, dispatch: dispatch)
   }
 
   package static func manualPasteWithResult(
@@ -812,7 +811,7 @@ public enum ClipboardCleanup {
     beforeWrite: (@MainActor () -> Bool)? = nil,
     beforeDispatch: (@MainActor () -> Bool)? = nil,
     onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
-    snapshotReader: @escaping PasteService.SnapshotWorkerReader,
+    snapshotReader: PasteService.SnapshotWorkerReader?,
     dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
   ) async -> ManualClipboardResult {
     await performManualPasteWithResult(
@@ -827,7 +826,7 @@ public enum ClipboardCleanup {
     beforeWrite: (@MainActor () -> Bool)?,
     beforeDispatch: (@MainActor () -> Bool)?,
     onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)?,
-    snapshotReader: @escaping PasteService.SnapshotWorkerReader,
+    snapshotReader: PasteService.SnapshotWorkerReader?,
     dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
   ) async -> ManualClipboardResult {
     guard claimBoardForManualWrite(board), let holdID = tryBeginAsyncBoardHold() else {
@@ -856,6 +855,9 @@ public enum ClipboardCleanup {
     let marked = (snapshot != nil) && restore && markTransient
     let receipt = write(text, board, marked ? .temporary : .kept)
     guard receipt.ownsBoard(on: board, previousCount: initialCount) else {
+      if receipt.lostOwnership {
+        return .clipboardBusy
+      }
       if let snapshot, !receipt.wrote, receipt.changeCount != initialCount,
         board.changeCount == receipt.changeCount
       {
@@ -911,7 +913,6 @@ public enum ClipboardCleanup {
     onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
     dispatch: @MainActor () -> PasteService.PasteKeystrokeResult
   ) async -> ManualClipboardResult {
-    let snapshotReader = PasteService.defaultSnapshotWorkerReader
     guard claimBoardForManualWrite(board), let holdID = tryBeginAsyncBoardHold() else {
       return .clipboardBusy
     }
@@ -920,7 +921,7 @@ public enum ClipboardCleanup {
     let initialCount = board.changeCount
     let boardID = ObjectIdentifier(board)
 
-    let capture = await captureSnapshotForManualWrite(from: board, reader: snapshotReader)
+    let capture = await captureSnapshotForManualWrite(from: board, reader: nil)
     if case .cancelled = capture { return .callerAborted }
     guard !Task.isCancelled else { return .callerAborted }
     if let beforeWrite, !beforeWrite() { return .callerAborted }
@@ -940,6 +941,9 @@ public enum ClipboardCleanup {
     let marked = restore && markTransient
     let receipt = write(text, board, marked ? .temporary : .kept)
     guard receipt.ownsBoard(on: board, previousCount: initialCount) else {
+      if receipt.lostOwnership {
+        return .clipboardBusy
+      }
       if !receipt.wrote, receipt.changeCount != initialCount,
         board.changeCount == receipt.changeCount
       {
@@ -1010,7 +1014,9 @@ public enum ClipboardCleanup {
     if marked {
       let rewriteReceipt = write(text, board, .kept)
       guard rewriteReceipt.ownsBoard(on: board, previousCount: changeCountAfterWrite) else {
-        guard board.changeCount == rewriteReceipt.changeCount else { return .clipboardBusy }
+        guard !rewriteReceipt.lostOwnership, board.changeCount == rewriteReceipt.changeCount else {
+          return .clipboardBusy
+        }
         if let snapshot, !rewriteReceipt.wrote, rewriteReceipt.changeCount != changeCountAfterWrite {
           PasteService.restoreClipboard(
             snapshot, changeCountAfterPaste: rewriteReceipt.changeCount, markTransient: marked,
@@ -1035,7 +1041,7 @@ public enum ClipboardCleanup {
   ) async -> ManualClipboardResult {
     await performManualCopy(
       text: text, on: board, write: write, beforeWrite: beforeWrite, onWrite: onWrite,
-      snapshotReader: PasteService.defaultSnapshotWorkerReader)
+      snapshotReader: nil)
   }
 
   package static func manualCopy(
@@ -1044,7 +1050,7 @@ public enum ClipboardCleanup {
       defaultManualWrite,
     beforeWrite: (@MainActor () -> Bool)? = nil,
     onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)? = nil,
-    snapshotReader: @escaping PasteService.SnapshotWorkerReader
+    snapshotReader: PasteService.SnapshotWorkerReader?
   ) async -> ManualClipboardResult {
     await performManualCopy(
       text: text, on: board, write: write, beforeWrite: beforeWrite, onWrite: onWrite,
@@ -1056,7 +1062,7 @@ public enum ClipboardCleanup {
     write: @MainActor (String, NSPasteboard, PasteService.WriteKind) -> ClipboardWriteReceipt,
     beforeWrite: (@MainActor () -> Bool)?,
     onWrite: (@MainActor (ClipboardWriteReceipt) -> Void)?,
-    snapshotReader: @escaping PasteService.SnapshotWorkerReader
+    snapshotReader: PasteService.SnapshotWorkerReader?
   ) async -> ManualClipboardResult {
     guard claimBoardForManualWrite(board), let holdID = tryBeginAsyncBoardHold() else {
       return .clipboardBusy
@@ -1083,6 +1089,9 @@ public enum ClipboardCleanup {
     let prior = capture.snapshot
     let receipt = write(text, board, .kept)
     guard receipt.ownsBoard(on: board, previousCount: initialCount) else {
+      if receipt.lostOwnership {
+        return .clipboardBusy
+      }
       if let prior, !receipt.wrote, receipt.changeCount != initialCount,
         board.changeCount == receipt.changeCount
       {

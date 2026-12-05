@@ -214,6 +214,12 @@ final class HistoryPaste {
     var callerInvalidated = false
     var preWriteRefusedMessage: String?
     let checkBeforeWrite: @MainActor () -> Bool = { [self] in
+      if case .nativePaste = deliveryPlan, let snapshot = focusSnapshot,
+        !self.effects.verifyNativeInRemoteFocus(destination, snapshot)
+      {
+        preWriteRefusedMessage = Self.couldNotPaste
+        return false
+      }
       guard self.isCurrent(id), allowed(), self.effects.accessibilityGrantedLive(),
         !self.effects.confirmation.isTerminated(destination),
         let currentText = readText(), currentText == text

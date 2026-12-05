@@ -395,6 +395,25 @@ final class LastDictationAction {
     var preWriteRefusal: Outcome?
     var writtenChangeCount: Int?
     let checkBeforeWrite: @MainActor () -> Bool = { [self] in
+      if case .nativePaste = deliveryPlan {
+        switch chordTarget {
+        case .front:
+          if let snapshot = focusSnapshot,
+            !self.environment.verifyNativeInRemoteFocus(target, snapshot)
+          {
+            preWriteRefusal = .focusLost
+            return false
+          }
+        case .focusOwner(let ownerSnapshot):
+          guard let confirmation = self.environment.keyboardOwner(),
+            confirmation.application.processIdentifier == ownerSnapshot.application.processIdentifier,
+            CFEqual(confirmation.element, ownerSnapshot.element)
+          else {
+            preWriteRefusal = .focusLost
+            return false
+          }
+        }
+      }
       if Task.isCancelled {
         preWriteRefusal = .cancelled
         return false

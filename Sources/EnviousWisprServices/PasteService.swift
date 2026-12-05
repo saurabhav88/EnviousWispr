@@ -9,16 +9,21 @@ import UniformTypeIdentifiers
 public struct ClipboardWriteReceipt: Equatable, Sendable {
   public let wrote: Bool
   public let changeCount: Int
+  /// True when another writer interleaved before `publish` finished (`after != clearCount`), so
+  /// a newer foreign copy may already be on the board and callers must treat ownership as lost
+  /// rather than rolling back or falling back to Tier 3.
+  public let lostOwnership: Bool
 
-  public init(wrote: Bool, changeCount: Int) {
+  public init(wrote: Bool, changeCount: Int, lostOwnership: Bool = false) {
     self.wrote = wrote
     self.changeCount = changeCount
+    self.lostOwnership = lostOwnership
   }
 
-  /// True when the write succeeded, advanced `changeCount` past `previousCount`, and still owns
-  /// the current pasteboard generation.
+  /// True when the write succeeded, did not lose ownership mid-publish, advanced `changeCount`
+  /// past `previousCount`, and still owns the current pasteboard generation.
   public func ownsBoard(on pasteboard: NSPasteboard, previousCount: Int) -> Bool {
-    wrote && changeCount != previousCount && pasteboard.changeCount == changeCount
+    wrote && !lostOwnership && changeCount != previousCount && pasteboard.changeCount == changeCount
   }
 }
 
@@ -231,9 +236,12 @@ public enum PasteService {
       let clearCount = pasteboard.clearContents()
       let didSet = pasteboard.setString(text, forType: .string)
       let after = pasteboard.changeCount
+      let wrote = didSet && clearCount != before && after == clearCount
+      let lostOwnership = after != clearCount
       return ClipboardWriteReceipt(
-        wrote: didSet && clearCount != before && after == clearCount,
-        changeCount: after)
+        wrote: wrote,
+        changeCount: lostOwnership ? (clearCount != before ? clearCount : before) : after,
+        lostOwnership: lostOwnership)
     case .temporary, .keptHidden:
       let item = NSPasteboardItem()
       item.setString(text, forType: .string)
@@ -242,9 +250,12 @@ public enum PasteService {
       let clearCount = pasteboard.clearContents()
       let didWrite = pasteboard.writeObjects([item])
       let after = pasteboard.changeCount
+      let wrote = didWrite && clearCount != before && after == clearCount
+      let lostOwnership = after != clearCount
       return ClipboardWriteReceipt(
-        wrote: didWrite && clearCount != before && after == clearCount,
-        changeCount: after)
+        wrote: wrote,
+        changeCount: lostOwnership ? (clearCount != before ? clearCount : before) : after,
+        lostOwnership: lostOwnership)
     }
   }
 
@@ -489,6 +500,31 @@ public enum PasteService {
     "com.apple.traditional-mac-plain-text",
     UTType.rtf.identifier,
   ]
+
+  /// Decode plain text from already-captured `ClipboardSnapshot` items off `@MainActor` under
+  /// `ClipboardReadLane`'s monotonic deadline (#4899), so slow RTF parsing never freezes the UI.
+  @MainActor
+  package static func boundedPlainText(
+    fromItems items: [[NSPasteboard.PasteboardType: Data]],
+    timeoutSeconds: Double = clipboardSnapshotBudgetSeconds,
+    lane: ClipboardReadLane = sharedClipboardReadLane
+  ) async -> PlainTextReadResult {
+    guard !Task.isCancelled else { return .cancelled }
+    let bound = Duration.seconds(timeoutSeconds)
+    guard bound > .zero else { return .timedOut }
+    let laneOutcome = await lane.bounded(bound: bound) { workerDeadline, clock in
+      plainText(fromItems: items, deadline: workerDeadline, now: clock)
+    }
+    guard !Task.isCancelled else { return .cancelled }
+    switch laneOutcome {
+    case .busy:
+      return .busy
+    case .timedOut:
+      return .timedOut
+    case .value(let result):
+      return result
+    }
+  }
 
   /// Shared plain-text extraction for both live HIServices reads and inherited `ClipboardSnapshot`s
   /// so both take identical precedence, multi-item newline-joining, and RTF-only decoding without
@@ -3059,7 +3095,7 @@ public enum PasteService {
       // Distinguish a concurrent newer write arriving after `clearContents()` (even if `setString`
       // or `writeObjects` returned false because ownership changed) from a genuine write failure:
       // never let Tier 3 overwrite a newer copy.
-      if boardChanged && pasteboard.changeCount != changeCountAfterWrite {
+      if write.lostOwnership || (boardChanged && pasteboard.changeCount != changeCountAfterWrite) {
         return .beforeKeystrokeAborted(
           changeCount: changeCountAfterWrite, clipboardStillOurs: false)
       }

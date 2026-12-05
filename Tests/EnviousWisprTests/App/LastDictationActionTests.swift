@@ -918,4 +918,100 @@ struct LastDictationActionTests {
     #expect(outcomes(fake) == ["copied", "copied", "focus_lost"])
     #expect(fake.pastes.isEmpty)
   }
+
+  @Test("focus loss during manual snapshot capture refuses in beforeWrite without touching clipboard")
+  func focusLossDuringSnapshotCaptureRefusesBeforeWrite() async throws {
+    let (frontApp, panelApp) = try Self.twoOtherApps()
+    let rowID = UUID()
+    var ownerReads = [Self.owner(panelApp), Self.owner(panelApp), Self.owner(frontApp)]
+    var remoteVerified = true
+    var writes = 0
+
+    // 1. Focus-owner panel closes/switches during `manualPasteAtProcess` snapshot capture -> .focusLost.
+    var action = LastDictationAction(
+      environment: .init(
+        lastPasteable: { (id: rowID, text: "Dictated words.") },
+        textForReuse: { _ in "Dictated words." },
+        isDictationActive: { false },
+        isAccessibilityTrusted: { true },
+        frontmost: { frontApp },
+        keyboardOwner: {
+          ownerReads.count > 1 ? ownerReads.removeFirst() : ownerReads[0]
+        },
+        isTerminated: { _ in false },
+        isOwnApplication: { _ in false },
+        activate: { _ in true },
+        modifiersHeld: { false },
+        restoreClipboard: { true },
+        markTransient: { false },
+        clipboardHeld: { false },
+        clipboardWaited: { _ in },
+        manualPaste: { _, _, _, beforeWrite, _ in
+          guard beforeWrite() else { return .callerAborted }
+          writes += 1
+          return .dispatched
+        },
+        manualPasteAtProcess: { _, _, _, _, beforeWrite, _ in
+          guard beforeWrite() else { return .callerAborted }
+          writes += 1
+          return .dispatched
+        },
+        resolveManualDelivery: { _, _ in (.nativePaste(restoreClipboard: true, markTransient: false), nil) },
+        verifyNativeInRemoteFocus: { _, _ in remoteVerified },
+        manualCopy: { _, beforeWrite, _ in
+          guard beforeWrite() else { return .callerAborted }
+          writes += 1
+          return .copied
+        },
+        openPermissions: {},
+        report: { _, _, outcome, _ in
+          if outcome != .focusLost { Issue.record("Expected .focusLost, got \(outcome)") }
+        },
+        sleep: { _ in },
+        now: { .now }))
+    action.notePasteChordPressed()
+    await action.pasteFromChord().value
+    #expect(writes == 0)
+
+    // 2. Remote native text field loses focus during `manualPaste` snapshot capture -> .focusLost.
+    let snapshot = ManualPasteFocusSnapshot(
+      element: nil, window: nil, diagnostics: .missing, roleIsTextField: true,
+      windowIdentifier: .unreadable)
+    var reportedOutcomes: [LastDictationAction.Outcome] = []
+    action = LastDictationAction(
+      environment: .init(
+        lastPasteable: { (id: rowID, text: "Dictated words.") },
+        textForReuse: { _ in "Dictated words." },
+        isDictationActive: { false },
+        isAccessibilityTrusted: { true },
+        frontmost: { frontApp },
+        keyboardOwner: { nil },
+        isTerminated: { _ in false },
+        isOwnApplication: { _ in false },
+        activate: { _ in true },
+        modifiersHeld: { false },
+        restoreClipboard: { true },
+        markTransient: { false },
+        clipboardHeld: { false },
+        clipboardWaited: { _ in },
+        manualPaste: { _, _, _, beforeWrite, _ in
+          remoteVerified = false
+          guard beforeWrite() else { return .callerAborted }
+          writes += 1
+          return .dispatched
+        },
+        manualPasteAtProcess: { _, _, _, _, _, _ in .dispatched },
+        resolveManualDelivery: { _, _ in
+          (.nativePaste(restoreClipboard: true, markTransient: false), snapshot)
+        },
+        verifyNativeInRemoteFocus: { _, _ in remoteVerified },
+        manualCopy: { _, _, _ in .copied },
+        openPermissions: {},
+        report: { _, _, outcome, _ in reportedOutcomes.append(outcome) },
+        sleep: { _ in },
+        now: { .now }))
+    await action.pasteFromMenu(rowID: rowID, target: frontApp).value
+    #expect(reportedOutcomes == [.focusLost])
+    #expect(writes == 0)
+  }
 }

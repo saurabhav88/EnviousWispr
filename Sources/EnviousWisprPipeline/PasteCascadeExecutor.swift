@@ -1290,7 +1290,7 @@ internal final class PasteCascadeExecutor {
       } else if activated {
         // Revalidated AFTER activation, because bringing the app frontmost is
         // itself capable of moving focus and selection.
-        let payload = PasteService.payloadAtCommitBoundary(
+        var payload = PasteService.payloadAtCommitBoundary(
           legacy: request.legacyText,
           repaired: request.repairedText,
           context: request.caretContext,
@@ -1376,7 +1376,6 @@ internal final class PasteCascadeExecutor {
             let snapshot: ClipboardSnapshot? = keyClipboard.restore ? capture.snapshot : nil
             let captureSuspended = keyClipboard.restore && capture.didSuspend
 
-            var commitPayload = payload
             var effectiveGate = gate
             switch revalidateDestinationAfterSnapshotCapture(
               capture: capture,
@@ -1396,7 +1395,7 @@ internal final class PasteCascadeExecutor {
               initialPayload: payload)
             {
             case .proceed(let refreshedPayload, let refreshedGate, let refreshedArrival):
-              commitPayload = refreshedPayload
+              payload = refreshedPayload
               if let refreshedGate { effectiveGate = refreshedGate }
               if let refreshedArrival {
                 arrivalCapture?.cancelUnlessCommitted()
@@ -1424,12 +1423,12 @@ internal final class PasteCascadeExecutor {
             let keyClipboard =
               (snapshot != nil) ? keyClipboard : (restore: false, kind: PasteService.WriteKind.kept)
             tiersAttempted.append(.cgEvent)
-            submittedKind = commitPayload.kind
-            copiesSubmittedLengths.append(commitPayload.text.utf16.count)
+            submittedKind = payload.kind
+            copiesSubmittedLengths.append(payload.text.utf16.count)
             lastSubmittedAlreadyUnmarkedLegacy =
-              commitPayload.text == request.legacyText && keyClipboard.kind != .temporary
+              payload.text == request.legacyText && keyClipboard.kind != .temporary
             #if DEBUG
-              submissionLedger.append(submissionToken(tier: .cgEvent, text: commitPayload.text))
+              submissionLedger.append(submissionToken(tier: .cgEvent, text: payload.text))
             #endif
             let pasteModifier: PasteService.PasteKeyModifier =
               if classification == .remoteSession,
@@ -1503,7 +1502,7 @@ internal final class PasteCascadeExecutor {
               if let screenSharingHoldID { ClipboardCleanup.endAsyncBoardHold(screenSharingHoldID) }
             }
             let dispatchResult = await PasteService.pasteToActiveApp(
-              commitPayload.text, to: self.pasteboard,
+              payload.text, to: self.pasteboard,
               kind: keyClipboard.kind,
               beforeKeystroke: prePostGate,
               postKeystroke: poster)
@@ -1529,7 +1528,7 @@ internal final class PasteCascadeExecutor {
                 clipboardSuppressedByNewerWrite = true
                 clipboardFallbackReason = .suppressedByNewerWrite
               } else if !keyClipboard.restore, keyClipboard.kind == .kept,
-                commitPayload.text == request.legacyText
+                payload.text == request.legacyText
               {
                 clipboardAlreadyKeptByTier2 = true
               }
@@ -1572,7 +1571,7 @@ internal final class PasteCascadeExecutor {
         // of history; #2197 gave it its own name so an edit to one cannot
         // silently retune the other.
         try? await Task.sleep(for: .milliseconds(TimingConstants.activationSettleBeforePasteMs))
-        let payload = PasteService.payloadAtCommitBoundary(
+        var payload = PasteService.payloadAtCommitBoundary(
           legacy: request.legacyText,
           repaired: request.repairedText,
           context: request.caretContext,
@@ -1646,7 +1645,6 @@ internal final class PasteCascadeExecutor {
             let snapshot: ClipboardSnapshot? = keyClipboard.restore ? capture.snapshot : nil
             let captureSuspended = keyClipboard.restore && capture.didSuspend
 
-            var commitPayload = payload
             switch revalidateDestinationAfterSnapshotCapture(
               capture: capture,
               captureSuspended: captureSuspended,
@@ -1665,7 +1663,7 @@ internal final class PasteCascadeExecutor {
               initialPayload: payload)
             {
             case .proceed(let refreshedPayload, _, let refreshedArrival):
-              commitPayload = refreshedPayload
+              payload = refreshedPayload
               if let refreshedArrival {
                 arrivalCapture?.cancelUnlessCommitted()
                 arrivalCapture = refreshedArrival
@@ -1695,17 +1693,17 @@ internal final class PasteCascadeExecutor {
               (snapshot != nil) ? keyClipboard : (restore: false, kind: PasteService.WriteKind.kept)
             let preWriteCount = pasteboard.changeCount
             let writeReceipt = PasteService.copyToClipboardReturningChangeCount(
-              commitPayload.text, to: self.pasteboard,
+              payload.text, to: self.pasteboard,
               kind: keyClipboard.kind)
             let changeCount = writeReceipt.changeCount
             if writeReceipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
-              submittedKind = commitPayload.kind
-              copiesSubmittedLengths.append(commitPayload.text.utf16.count)
+              submittedKind = payload.kind
+              copiesSubmittedLengths.append(payload.text.utf16.count)
               lastSubmittedAlreadyUnmarkedLegacy =
-                commitPayload.text == request.legacyText && keyClipboard.kind != .temporary
+                payload.text == request.legacyText && keyClipboard.kind != .temporary
               #if DEBUG
                 submissionLedger.append(
-                  submissionToken(tier: .appleScript, text: commitPayload.text))
+                  submissionToken(tier: .appleScript, text: payload.text))
               #endif
               submittedClipboardChangeCount = changeCount
               tiersAttempted.append(.appleScript)
@@ -1736,13 +1734,14 @@ internal final class PasteCascadeExecutor {
                     ? landingCheck(for: arrivalCapture, request: request) : nil)
               }
             } else {
-              if let snapshot, !writeReceipt.wrote, writeReceipt.changeCount != preWriteCount,
+              if let snapshot, !writeReceipt.wrote, !writeReceipt.lostOwnership,
+                writeReceipt.changeCount != preWriteCount,
                 pasteboard.changeCount == writeReceipt.changeCount
               {
                 PasteService.restoreClipboard(
                   snapshot, changeCountAfterPaste: writeReceipt.changeCount,
                   markTransient: keyClipboard.kind == .temporary, on: self.pasteboard)
-              } else if pasteboard.changeCount != writeReceipt.changeCount {
+              } else if writeReceipt.lostOwnership || pasteboard.changeCount != writeReceipt.changeCount {
                 clipboardSuppressedByNewerWrite = true
                 clipboardFallbackReason = .suppressedByNewerWrite
               }
@@ -1875,13 +1874,14 @@ internal final class PasteCascadeExecutor {
             kind: request.pasteWriteKind)
           let changeCount = writeReceipt.changeCount
           if !writeReceipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
-            if let snapshot, !writeReceipt.wrote, writeReceipt.changeCount != preWriteCount,
+            if let snapshot, !writeReceipt.wrote, !writeReceipt.lostOwnership,
+              writeReceipt.changeCount != preWriteCount,
               pasteboard.changeCount == writeReceipt.changeCount
             {
               PasteService.restoreClipboard(
                 snapshot, changeCountAfterPaste: writeReceipt.changeCount,
                 markTransient: request.pasteWriteKind == .temporary, on: self.pasteboard)
-            } else if pasteboard.changeCount != writeReceipt.changeCount {
+            } else if writeReceipt.lostOwnership || pasteboard.changeCount != writeReceipt.changeCount {
               clipboardSuppressedByNewerWrite = true
               clipboardFallbackReason = .suppressedByNewerWrite
             }

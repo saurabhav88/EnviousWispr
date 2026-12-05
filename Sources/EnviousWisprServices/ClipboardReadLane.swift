@@ -5,7 +5,7 @@ import os
 /// Off-main serial IPC lane for HIServices pasteboard reads (`#2705` Finding 6, `#4899`).
 ///
 /// Mirrors `CoreAudioQueryLane`: at most one OS pasteboard materialization runs on `queue` at a
-/// time, bounded by a single monotonic `deadline`. If a foreign pasteboard owner (`CFPasteboardCopyData`)
+/// time, bounded by a single monotonic `deadline`. If a foreign pasteboard owner (`PasteboardCopyItemFlavorData`)
 /// hangs, the main-actor caller resumes at `bound` with `.timedOut` while `busy` stays armed until
 /// the wedged worker actually exits, so repeated calls return `.busy` immediately instead of piling
 /// up blocked threads.
