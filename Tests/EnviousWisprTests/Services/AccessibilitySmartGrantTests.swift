@@ -246,6 +246,22 @@ import Testing
       #expect(await h.wait({ h.prompts }, reaches: 2))  // the retry still comes
     }
 
+    @Test("a repair's retry prompt ends when Accessibility returns, so a later switch-off gets none")
+    func retryEndsWhenTrustReturns() async {
+      let h = Harness()
+      h.promptAnswers = [false]
+      let svc = h.service(poll: 300_000_000)  // the first poll comes well after the steps below
+      _ = svc.requestAccessibilityAccess()
+      #expect(await h.wait({ h.paneOpens }, reaches: 1))  // the repair armed its retry
+      h.trusted = true  // turned on in System Settings; a background read sees it
+      #expect(await svc.refreshAccessibilityStatusAsync() == .value(true))
+      h.trusted = false  // switched off again before the next poll
+      #expect(await svc.refreshAccessibilityStatusAsync() == .value(false))
+      let reads = h.reads
+      #expect(await h.wait({ h.reads }, reaches: reads + 2))  // two polls read the switch-off
+      #expect(h.prompts == 1)  // the old repair's retry never ran against the new switch-off
+    }
+
     @Test(
       "after a repair one more prompt comes on the next poll only while untrusted, never later",
       arguments: [false, true])

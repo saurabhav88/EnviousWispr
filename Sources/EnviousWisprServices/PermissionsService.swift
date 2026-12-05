@@ -447,6 +447,11 @@ public final class PermissionsService {
       while process.isRunning {
         guard ContinuousClock.now < deadline else {
           process.terminate()
+          // Wait briefly for the stopped tool to exit, so a next repair does not overlap it.
+          let exitDeadline = ContinuousClock.now + .seconds(1)
+          while process.isRunning, ContinuousClock.now < exitDeadline {
+            try? await Task.sleep(for: .milliseconds(50))
+          }
           return .failed
         }
         try? await Task.sleep(for: .milliseconds(50))
@@ -515,8 +520,8 @@ public final class PermissionsService {
         _ stillWanted: @escaping @MainActor () -> Bool
       ) -> Void
     )?
-  /// One restart request at a time; a repeat click shares the first request's outcome.
-  private var repairRelaunchPending = false
+  /// The episode whose restart request is pending; a repeat click shares its outcome.
+  private var repairRelaunchPendingID: String?
   /// A repair restart ran this episode: Grant opens the pane until a real install succeeds.
   private var repairRestartSpent = false
   /// The current stuck episode's id: set on the stuck transition, ended when stuck clears or a
@@ -834,6 +839,8 @@ public final class PermissionsService {
 
     realAccessibilityGranted = nowGranted
     hasResolvedAccessibility = true
+    // A repair's one retry prompt is for that repair's denial only: real trust ends it.
+    if nowGranted { promptRetryPending = false }
     let publishedNow = effectiveAccessibility(nowGranted)
     // #4532 D3: the first resolved read is the launch state, not a grant edge.
     let suppressed = suppressGrantEdge
@@ -1206,14 +1213,16 @@ public final class PermissionsService {
       openAccessibilitySettings()
       return
     }
-    guard !repairRelaunchPending else { return }
-    repairRelaunchPending = true
     let healID = stuckHealID ?? UUID().uuidString
     stuckHealID = healID
+    // One request per episode: a repeat click joins it; a request left by an ended episode
+    // cancels itself on its id check and never blocks this one.
+    guard repairRelaunchPendingID != healID else { return }
+    repairRelaunchPendingID = healID
     requestRepairRelaunch(
       { [weak self] in self?.commitRepairRelaunch(healID) },
       { [weak self] cancelled in
-        self?.repairRelaunchPending = false
+        if self?.repairRelaunchPendingID == healID { self?.repairRelaunchPendingID = nil }
         // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
         // Refused (the helper failed or the quit was refused): nothing restarted, so the restart
         // stays available to retry, and the Accessibility pane opens now as the other way out.
@@ -1309,6 +1318,7 @@ public final class PermissionsService {
 
   private func runSelfHeal(_ selfHeal: AccessibilitySelfHeal, healID: String = UUID().uuidString) {
     selfHealInFlight = true
+    promptRetryPending = false  // a retry armed by an earlier repair is not this one's
     // A restart still waiting for its outcome did not fix the shortcut on its own: settle it now,
     // so a later install is not credited to that restart.
     resolveRelaunchOutcome(fixed: false)
@@ -1521,9 +1531,11 @@ public final class PermissionsService {
               continue
             }
           #endif
-          _ = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
+          let read = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
           guard !Task.isCancelled else { return }
-          if self.promptRetryPending {
+          // The retry prompt runs only on a fresh denied read: never from a timed-out read, where
+          // another trust call could stall too.
+          if self.promptRetryPending, read == .value(false) {
             self.promptRetryPending = false
             // #4532 §16: a retry prompt that answers trusted is applied like a lane read (one
             // `changed` flip), so the grant edge and the listener install happen on this tick.

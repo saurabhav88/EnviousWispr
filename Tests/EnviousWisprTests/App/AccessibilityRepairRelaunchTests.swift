@@ -215,11 +215,30 @@ import Testing
       svc.noteListenerInstalled()
       h.ax.hold()  // the read does not finish within its 2 s
       svc.refreshOnLaunch()
-      await svc.awaitRepairMarkerDecision()
+      await svc.awaitRepairMarkerDecision()  // decided while the read is still held
+      #expect(!h.reports.contains { $0.status.hasPrefix("relaunch") })  // a timeout settles nothing
       h.ax.release()
       svc.setAccessibilityStuck(true)
       _ = svc.requestAccessibilityAccess()
       #expect(relauncher.commits.count == 1)  // the restart, not the pane only
+    }
+
+    @Test("a restart request left by an ended episode never blocks the next episode's Fix Now")
+    func newEpisodeGetsItsOwnRestartRequest() throws {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service()
+      let relauncher = Relauncher(svc)
+      svc.setAccessibilityStuck(true)
+      _ = svc.requestAccessibilityAccess()  // waits for busy work to finish
+      svc.setAccessibilityStuck(false)  // e.g. the shortcut moved to a key that needs no listener
+      svc.setAccessibilityStuck(true)  // moved back: a new episode
+      _ = svc.requestAccessibilityAccess()
+      try #require(relauncher.commits.count == 2)  // the new episode asks for its own restart
+      #expect(!relauncher.stillWanted[0]() && relauncher.stillWanted[1]())
+      relauncher.refusals[0](true)  // the old request cancels itself
+      _ = svc.requestAccessibilityAccess()  // a repeat click joins the new request
+      #expect(relauncher.commits.count == 2)
     }
 
     @Test("the launch after a repair restart never reads Accessibility on the main thread")
