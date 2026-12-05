@@ -390,10 +390,10 @@ struct MeetingCalendarNamesRow: View {
             guard !asking else { return }
             asking = true
             Task {
-              let status = await CalendarAccess.request()
-              // The page's Calendar row reads the shared status, so it shows the result too.
-              permissions.refreshCalendarStatus()
-              settings.meetingUseCalendarForNames = status == .granted
+              let outcome = await permissions.requestCalendarAccess()
+              if case .value(let status) = outcome {
+                settings.meetingUseCalendarForNames = status == .granted
+              }
               asking = false
             }
           })

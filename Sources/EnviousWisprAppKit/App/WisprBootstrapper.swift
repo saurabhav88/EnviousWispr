@@ -318,7 +318,11 @@ package final class WisprBootstrapper {
     // further down this function. `PipelineSettingsSync` is downstream of both
     // ASR pipelines, so hoisting the installer would mean hoisting those — the
     // move that does work is this one.
-    let overlayHost = OverlayWindowHost(effects: overlayEffects)
+    let overlayHost = OverlayWindowHost(
+      screens: {
+        .live(isAccessibilityTrusted: { permissions.accessibilityGranted })
+      },
+      effects: overlayEffects)
     // #4021: one Core Audio lane for every idle-time device read, owned for the app's lifetime
     // through `audioDeviceList.lane`, so only one read can ever be stuck in a driver.
     let coreAudioLane = CoreAudioQueryLane(hooks: CoreAudioLaneReporting.hooks())
@@ -3688,9 +3692,7 @@ package final class WisprBootstrapper {
     self.meetingStartFlow = meetingStartFlow
     self.meetingOnboardingModel = MeetingOnboardingModel(
       dependencies: .init(
-        // Live, not `permissions.microphoneStatus`: that copy refreshes on its own poll, so a
-        // grant made in System Settings could still read as refused on return.
-        microphoneStatus: { [permissions] in permissions.microphoneStatusLive },
+        microphoneStatus: { [permissions] in permissions.microphoneStatus },
         requestMicrophone: { [permissions] in
           await permissions.requestMicrophoneAccessOrOpenSettings()
         },
@@ -3698,11 +3700,15 @@ package final class WisprBootstrapper {
         requestCallSound: {
           SystemAudioPermission.isAvailable ? await SystemAudioPermission.request() : nil
         },
-        calendarStatus: { CalendarAccess.status() },
+        calendarStatus: { [permissions] in permissions.calendarStatus },
         requestCalendar: { [permissions] in
-          let status = await CalendarAccess.request()
-          permissions.refreshCalendarStatus()
-          return status
+          await permissions.requestCalendarAccess()
+        },
+        refreshMicrophoneStatus: { [permissions] in
+          await permissions.refreshMicrophoneStatusAsync()
+        },
+        refreshCalendarStatus: { [permissions] in
+          _ = await permissions.refreshCalendarStatusAsync()
         },
         openCallSoundSettings: { [permissions] in permissions.openSystemAudioRecordingSettings() },
         openCalendarSettings: { [permissions] in permissions.openCalendarSettings() },

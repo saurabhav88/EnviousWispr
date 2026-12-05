@@ -29,7 +29,9 @@
           await MainActor.run { calls.requests += 1 }
           return false
         },
-        openMicrophoneSettings: { calls.opened.append($0) }, calendarReader: { .notAsked })
+        openMicrophoneSettings: { calls.opened.append($0) }, calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .denied, calendarStatus: .notAsked, accessibilityGranted: false))
     }
 
     @Test("simulated grants answer every read and the real values return when cleared")
