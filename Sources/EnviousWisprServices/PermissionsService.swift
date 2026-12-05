@@ -381,37 +381,44 @@ public final class PermissionsService {
     static let resetDeadline: Duration = .seconds(5)
 
     /// The repair stops waiting for `reset` after this, even when the reset's own trust check
-    /// stalls before `resetDeadline` starts; that wait then counts as `.failed`.
+    /// stalls before `resetDeadline` starts.
     static let resetWaitLimit: Duration = resetDeadline + .seconds(2)
 
-    /// Waits for `reset` at most `limit`. A stalled reset keeps running, but the repair goes on.
+    /// Runs `reset` in its own task and waits for it at most `limit`. The outcome is nil when the
+    /// wait expired; the task is then cancelled, so a trust check that ends late launches no
+    /// reset. The task is returned so the caller keeps repairs closed until it really ends.
     static func boundedReset(
       _ reset: @escaping @Sendable (String) async -> Outcome, _ bundleID: String, limit: Duration
-    ) async -> Outcome {
+    ) async -> (outcome: Outcome?, worker: Task<Outcome, Never>) {
       final class OneShot: @unchecked Sendable {
         private let lock = NSLock()
-        private var continuation: CheckedContinuation<Outcome, Never>?
-        init(_ continuation: CheckedContinuation<Outcome, Never>) { self.continuation = continuation }
-        func resume(_ outcome: Outcome) {
-          let pending: CheckedContinuation<Outcome, Never>? = lock.withLock {
+        private var continuation: CheckedContinuation<Outcome?, Never>?
+        init(_ continuation: CheckedContinuation<Outcome?, Never>) {
+          self.continuation = continuation
+        }
+        func resume(_ outcome: Outcome?) {
+          let pending: CheckedContinuation<Outcome?, Never>? = lock.withLock {
             defer { continuation = nil }
             return continuation
           }
           pending?.resume(returning: outcome)
         }
       }
-      return await withCheckedContinuation { continuation in
+      let worker = Task { await reset(bundleID) }
+      let outcome = await withCheckedContinuation { continuation in
         let once = OneShot(continuation)
         let timer = Task {
-          try? await Task.sleep(for: limit)
-          once.resume(.failed)
+          do { try await Task.sleep(for: limit) } catch { return }  // cancelled: the worker won
+          once.resume(nil)
         }
         Task {
-          let outcome = await reset(bundleID)
+          let outcome = await worker.value
+          once.resume(outcome)  // recorded first, so a cancelled timer never wins
           timer.cancel()
-          once.resume(outcome)
         }
       }
+      if outcome == nil { worker.cancel() }
+      return (outcome, worker)
     }
 
     /// The running app's own id with the real reset.
@@ -425,26 +432,27 @@ public final class PermissionsService {
     /// right before the launch; what remains is the OS race between that read and the launch.
     /// A reset that has not exited after `resetDeadline` is ended and counts as `.failed`, so a
     /// stalled `tccutil` still reaches the failure path (the pane opens) and frees the repair.
-    @Sendable static func liveReset(_ bundleID: String) async -> Outcome {
-      await Task.detached(priority: .userInitiated) {
-        if AXIsProcessTrusted() { return .skippedTrusted }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
-        process.arguments = ["reset", "Accessibility", bundleID]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return .failed }
-        let deadline = ContinuousClock.now + resetDeadline
-        while process.isRunning {
-          guard ContinuousClock.now < deadline else {
-            process.terminate()
-            return .failed
-          }
-          try? await Task.sleep(for: .milliseconds(50))
+    @concurrent @Sendable static func liveReset(_ bundleID: String) async -> Outcome {
+      // Off the main actor, in the caller's task, so a cancelled (expired) repair launches no
+      // reset.
+      if AXIsProcessTrusted() { return .skippedTrusted }
+      if Task.isCancelled { return .failed }
+      let process = Process()
+      process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+      process.arguments = ["reset", "Accessibility", bundleID]
+      process.standardOutput = FileHandle.nullDevice
+      process.standardError = FileHandle.nullDevice
+      do { try process.run() } catch { return .failed }
+      let deadline = ContinuousClock.now + resetDeadline
+      while process.isRunning {
+        guard ContinuousClock.now < deadline else {
+          process.terminate()
+          return .failed
         }
-        return process.terminationReason == .exit && process.terminationStatus == 0
-          ? .reset : .failed
-      }.value
+        try? await Task.sleep(for: .milliseconds(50))
+      }
+      return process.terminationReason == .exit && process.terminationStatus == 0
+        ? .reset : .failed
     }
   }
 
@@ -476,8 +484,11 @@ public final class PermissionsService {
     if stuck, !isSimulated, let selfHeal {
       // A new repair episode, unless this launch is settling a repair restart: then the restart
       // did not fix it (stuck is the confirmed failure) and the episode keeps its id.
-      let healID = awaitingRelaunchOutcome ?? pendingMarkerHealID ?? UUID().uuidString
-      if pendingMarkerHealID != nil, firstListenerResult == nil { firstListenerResult = false }
+      // While the launch read is pending, only the first listener result belongs to the restart.
+      let lendsMarkerID = pendingMarkerHealID != nil && firstListenerResult == nil
+      let healID =
+        awaitingRelaunchOutcome ?? (lendsMarkerID ? pendingMarkerHealID : nil) ?? UUID().uuidString
+      if lendsMarkerID { firstListenerResult = false }
       stuckHealID = healID
       selfHeal.report("stuck", healID)
       resolveRelaunchOutcome(fixed: false)
@@ -1235,12 +1246,14 @@ public final class PermissionsService {
     else { return }
     let age = now().timeIntervalSince1970 - stamp
     guard age >= 0, age <= Self.healMarkerLifetime, !isSimulated else { return }
-    repairRestartSpent = true
+    // Spent until a real install re-arms it; an install earlier this launch already did.
+    repairRestartSpent = !listenerInstalledThisLaunch
     // A fresh background read decides (never a read on the launch thread, #4973). A read that
     // cannot finish in time decides nothing: the restart then reports no outcome. While it
     // reads, a stuck report keeps this repair's id and the first listener result is kept.
     pendingMarkerHealID = healID
-    firstListenerResult = nil
+    // A listener result from before this read counts as the first one.
+    firstListenerResult = listenerInstalledThisLaunch ? true : (accessibilityStuck ? false : nil)
     repairMarkerDecision = Task { [weak self] in
       guard let self else { return }
       let outcome = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
@@ -1256,12 +1269,8 @@ public final class PermissionsService {
         return
       }
       self.awaitingRelaunchOutcome = healID
-      // The first listener result settles it: one seen during the read, else the state now.
-      if let fixed = firstResult ?? (self.listenerInstalledThisLaunch ? true : nil) {
-        self.resolveRelaunchOutcome(fixed: fixed)
-      } else if self.accessibilityStuck {
-        self.resolveRelaunchOutcome(fixed: false)
-      }
+      // The first listener result settles it; with none yet, the next one will.
+      if let fixed = firstResult { self.resolveRelaunchOutcome(fixed: fixed) }
     }
   }
 
@@ -1305,7 +1314,18 @@ public final class PermissionsService {
     resolveRelaunchOutcome(fixed: false)
     Task { [weak self] in
       guard let self else { return }
-      defer { self.selfHealInFlight = false }
+      // A reset that outlives its wait keeps repairs closed until it really ends.
+      var stillRunning: Task<AccessibilitySelfHeal.Outcome, Never>?
+      defer {
+        if let stillRunning {
+          Task { [weak self] in
+            _ = await stillRunning.value
+            self?.selfHealInFlight = false
+          }
+        } else {
+          self.selfHealInFlight = false
+        }
+      }
       // The press set the cached grant to false. If the user turned the switch on since then, a
       // reset would clear a working grant: skip it, send no outcome, and show the real state.
       guard !self.isSimulated else { return }
@@ -1319,8 +1339,16 @@ public final class PermissionsService {
         return
       }
       if trustedBeforeReset { return }
-      let outcome = await AccessibilitySelfHeal.boundedReset(
+      let (finished, worker) = await AccessibilitySelfHeal.boundedReset(
         selfHeal.reset, selfHeal.bundleID, limit: AccessibilitySelfHeal.resetWaitLimit)
+      guard let outcome = finished else {
+        // The reset did not answer in time: the pane only (no prompt, which is another trust call).
+        stillRunning = worker
+        guard !self.isSimulated else { return }
+        selfHeal.report("reset_failed", healID)
+        self.openAccessibilitySettings()
+        return
+      }
       // Simulation may have started while the reset ran: no prompt, pane or telemetry then.
       guard !self.isSimulated else { return }
       guard outcome != .skippedTrusted else { return self.refreshAccessibilityStatus() }

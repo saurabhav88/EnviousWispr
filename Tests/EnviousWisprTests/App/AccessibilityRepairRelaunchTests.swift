@@ -181,22 +181,45 @@ import Testing
       #expect(h.reports.first?.healID == id)
     }
 
-    @Test("listener results during the launch read keep the restart's id and settle it once")
-    func listenerResultsDuringLaunchRead() async {
+    @Test(
+      "listener results around the launch read keep the restart's id and settle it once",
+      arguments: [false, true])
+    func listenerResultsDuringLaunchRead(readIsHeld: Bool) async throws {
       let h = Harness()
       let id = UUID().uuidString
       h.trusted = true
       h.flags.set(["t": h.clock.timeIntervalSince1970, "id": id], forKey: key)
       let svc = h.service()
-      h.ax.hold()  // the marker's background read stays pending
+      let entered = BoundedWait.Signal()
+      h.ax.hold(entered: entered)  // the marker's background read stays pending
       svc.refreshOnLaunch()
+      // true: the reports come while the read is held; false: before the read starts.
+      if readIsHeld { try await BoundedWait.until(entered) }
       svc.setAccessibilityStuck(true)  // the first listener result: still stuck
       svc.noteListenerInstalled()  // a later recovery is not this restart's outcome
       svc.setAccessibilityStuck(false)
+      svc.setAccessibilityStuck(true)  // a new episode while the read is pending: its own id
       h.ax.release()
       await svc.awaitRepairMarkerDecision()
-      #expect(h.reports.map(\.status) == ["stuck", "relaunch_still_stuck"])
-      #expect(h.reports.allSatisfy { $0.healID == id })
+      #expect(h.reports.map(\.status) == ["stuck", "stuck", "relaunch_still_stuck"])
+      #expect(h.reports.map { $0.healID == id } == [true, false, true])
+    }
+
+    @Test("an install before the launch read keeps the restart available after a timed-out read")
+    func earlyInstallKeepsRestartWhenReadTimesOut() async {
+      let h = Harness()
+      h.trusted = true
+      h.flags.set(["t": h.clock.timeIntervalSince1970, "id": UUID().uuidString], forKey: key)
+      let svc = h.service()
+      let relauncher = Relauncher(svc)
+      svc.noteListenerInstalled()
+      h.ax.hold()  // the read does not finish within its 2 s
+      svc.refreshOnLaunch()
+      await svc.awaitRepairMarkerDecision()
+      h.ax.release()
+      svc.setAccessibilityStuck(true)
+      _ = svc.requestAccessibilityAccess()
+      #expect(relauncher.commits.count == 1)  // the restart, not the pane only
     }
 
     @Test("the launch after a repair restart never reads Accessibility on the main thread")

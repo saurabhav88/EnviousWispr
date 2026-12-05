@@ -19,8 +19,15 @@ import Testing
       private var storedReads = 0
       private var storedMainThreadReads = 0
       private var gate: DispatchSemaphore?
+      private var entered: BoundedWait.Signal?
       /// Holds every read on its background queue until `release()`, for a read that is pending.
-      func hold() { lock.withLock { gate = DispatchSemaphore(value: 0) } }
+      /// `entered` fires when a read is held.
+      func hold(entered: BoundedWait.Signal? = nil) {
+        lock.withLock {
+          gate = DispatchSemaphore(value: 0)
+          self.entered = entered
+        }
+      }
       func release() {
         let held: DispatchSemaphore? = lock.withLock {
           defer { gate = nil }
@@ -37,7 +44,11 @@ import Testing
       var mainThreadReads: Int { lock.withLock { storedMainThreadReads } }
       func read() -> Bool {
         let onMain = Thread.isMainThread
-        if let held = lock.withLock({ gate }) { _ = held.wait(timeout: .now() + 5) }
+        let (held, signal) = lock.withLock { (gate, entered) }
+        if let held {
+          signal?.fire()
+          _ = held.wait(timeout: .now() + 5)
+        }
         return lock.withLock {
           storedReads += 1
           if onMain { storedMainThreadReads += 1 }
@@ -61,6 +72,7 @@ import Testing
       /// Prompts whose main-actor turn has ended: below `prompts` while a prompt's turn still runs.
       var promptTurnsEnded = 0
       var onPaneOpen: (() -> Void)?
+      var onPrompt: (() -> Void)?
       /// Runs inside the fake reset, before it answers.
       var onReset: (@MainActor () async -> Void)?
       var resets: [String] = []
@@ -97,6 +109,7 @@ import Testing
           },
           accessibilityPrompter: { [unowned self] in
             prompts += 1
+            onPrompt?()
             Task { @MainActor [weak self] in self?.promptTurnsEnded += 1 }
             let grants =
               promptAnswers.map { prompts <= $0.count && $0[prompts - 1] } ?? grantOnPrompt
@@ -215,15 +228,20 @@ import Testing
       h.promptAnswers = [false]
       let svc = h.service(poll: 2_000_000)
       // While the reset runs, a background read from before it publishes granted (stale).
+      var staleRead: PermissionQueryOutcome<Bool>?
       h.onReset = { [unowned h] in
         h.trusted = true
-        await svc.refreshAccessibilityStatusAsync()
+        staleRead = await svc.refreshAccessibilityStatusAsync()
         h.trusted = false
       }
+      var grantedAtPrompt: Bool?
+      h.onPrompt = { grantedAtPrompt = svc.accessibilityGranted }
       var grantedAtPaneOpen: Bool?
       h.onPaneOpen = { grantedAtPaneOpen = svc.accessibilityGranted }
       _ = svc.requestAccessibilityAccess()
       #expect(await h.wait({ h.paneOpens }, reaches: 1))
+      #expect(staleRead == .value(true))
+      #expect(grantedAtPrompt == true)  // the stale granted read was in place when it asked
       #expect(grantedAtPaneOpen == false)  // the prompt's no replaced the stale granted read
       #expect(await h.wait({ h.prompts }, reaches: 2))  // the retry still comes
     }
