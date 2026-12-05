@@ -252,7 +252,9 @@ struct KeyStateTrackerTests {
   /// Right Option as up, so the five-second sweep ended push-to-talk dictations that ran past five
   /// seconds. Literal flag values: Option 0x80000, right Option side bit 0x40, left 0x20; Function
   /// 0x800000.
-  @Test("system modifier flags read a held key as down, a released one as up, and no side bits as unknown")
+  @Test(
+    "system modifier flags read a held key as down, a released one as up, and no side bits as unknown"
+  )
   func readingFromSystemFlags() {
     let rightOption: UInt16 = 61
     #expect(KeyStateTracker.reading(forKey: rightOption, flags: 0x80040) == .down)
@@ -264,5 +266,28 @@ struct KeyStateTrackerTests {
     #expect(KeyStateTracker.reading(forKey: 63, flags: 0x800000) == .down)
     #expect(KeyStateTracker.reading(forKey: 63, flags: 0) == .up)
     #expect(KeyStateTracker.reading(forKey: 0, flags: 0x80040) == .unknown)
+  }
+
+  /// 1023.9999999999997 + 0.25 rounds to 1024.2499999999995, which is only 0.2499999999998863
+  /// after the keyDown, so a guard end built from that sum kept the key again at its own deadline.
+  @Test(
+    "a reading at a kept key's guard end removes it, also where adding the guard rounds down",
+    .bug(
+      "https://github.com/saurabhav88/EnviousWispr/issues/5234",
+      "Push-to-talk refused by a phantom held key"))
+  func guardEndSettlesAtTheRoundingBoundary() throws {
+    let letterA: UInt16 = 0
+    let lastDown = 1023.9999999999997
+    var tracker = KeyStateTracker()
+    _ = tracker.ingestOrdinary(
+      KeyEventValue(kind: .keyDown, keyCode: letterA, rawFlags: 0, timestamp: nil),
+      handled: lastDown)
+    let kept = tracker.resyncOrdinary([letterA: .up], asked: [letterA], at: lastDown + 0.1)
+    #expect(kept.removed == 0)
+    let ends = try #require(kept.guardEndsAt)
+    #expect(ends - lastDown >= 0.25, "the guard was shorter than 0.25 s")
+    let settled = tracker.resyncOrdinary([letterA: .up], asked: [letterA], at: ends)
+    #expect(settled.removed == 1, "a reading at the guard end kept the key again")
+    #expect(settled.guardEndsAt == nil)
   }
 }

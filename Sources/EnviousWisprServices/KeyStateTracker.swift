@@ -99,7 +99,7 @@ package struct KeyStateTracker: Equatable, Sendable {
   }
   private var ordinaryReadUpAt: [UInt16: ReadUp] = [:]
   /// Held keys a reading read up but kept under `ordinaryReadUpGuard`, each with when that guard
-  /// ends (its latest keyDown time plus the guard) (#5234). An applied reading that asks about the
+  /// ends (`guardEnd(after:)` of its latest keyDown time) (#5234). An applied reading that asks about the
   /// key at or after that time settles it, and removes the key if it reads up; the key's own
   /// keyDown or keyUp clears it. Only held-map keys have one. The ingress reads the held keys
   /// again at the earliest (`OrdinaryResync.guardEndsAt`, `KeyboardListenerIngress.armGuardRetry`).
@@ -214,9 +214,8 @@ package struct KeyStateTracker: Equatable, Sendable {
   }
 
   /// Apply the answers supplied by the ingress's recovery scan or sweep at `readAt` for the keys
-  /// it `asked` about. `isOrdinaryKeyHeld` decides when a removed key's history counts. A key whose
-  /// latest keyDown was less than `ordinaryReadUpGuard` before `readAt` is kept and waits in
-  /// `ordinaryGuardEnds`; a reading asking about a waiting key at or after its guard end settles it
+  /// it `asked` about. `isOrdinaryKeyHeld` decides when a removed key's history counts. A key read
+  /// up before its guard end (`guardEnd(after:)`) is kept and waits in `ordinaryGuardEnds`; a reading asking about a waiting key at or after its guard end settles it
   /// whatever the answer. A key read down is never added (#5234): if it is not in the held map it
   /// is counted as unseen. `except` keeps the key of the event being handled, which its own event
   /// then applies. Unknown changes nothing else.
@@ -239,8 +238,9 @@ package struct KeyStateTracker: Equatable, Sendable {
         if ordinaryDown[key] == nil { result.unseen += 1 }
       case .up:
         guard let lastDown = ordinaryDown[key] else { continue }
-        guard readAt - lastDown >= Self.ordinaryReadUpGuard else {
-          ordinaryGuardEnds[key] = lastDown + Self.ordinaryReadUpGuard
+        let ends = Self.guardEnd(after: lastDown)
+        guard readAt >= ends else {
+          ordinaryGuardEnds[key] = ends
           continue
         }
         ordinaryDown[key] = nil
@@ -252,6 +252,15 @@ package struct KeyStateTracker: Equatable, Sendable {
     }
     result.guardEndsAt = ordinaryGuardEnds.values.min()
     return result
+  }
+
+  /// When the guard for a key whose latest keyDown was at `lastDown` ends: the sum, moved up one
+  /// step if rounding put it less than `ordinaryReadUpGuard` after `lastDown` (#5234). The keep
+  /// decision, the settlement and the ingress's retry deadline all compare against this one value,
+  /// so a reading at that deadline always settles the key and never keeps it again.
+  private static func guardEnd(after lastDown: TimeInterval) -> TimeInterval {
+    let ends = lastDown + ordinaryReadUpGuard
+    return ends - lastDown < ordinaryReadUpGuard ? ends.nextUp : ends
   }
 
   /// Apply one listener event. Ignores everything but an unmarked `flagsChanged` from a standalone
