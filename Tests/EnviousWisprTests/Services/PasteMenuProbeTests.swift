@@ -95,7 +95,12 @@ struct PasteMenuProbeTests {
             if let scripted = self.cmdChars[p] { return (scripted.0, scripted.1 as CFTypeRef?) }
             return (.noValue, nil)
           }
+          if attr as String == "AXMenuItemCmdModifiers" {
+            self.now += self.advanceOnCopyMs
+            return (.success, 0 as CFNumber)
+          }
           if attr as String == kAXEnabledAttribute as String {
+            self.now += self.advanceOnCopyMs
             if let scripted = self.enabledStates[p] { return (scripted.0, scripted.1 as CFTypeRef?) }
             return (.success, true as CFTypeRef)
           }
@@ -182,17 +187,38 @@ struct PasteMenuProbeTests {
   @Test("findPasteMenuItem and isMenuItemEnabled share one cumulative 500 ms budget")
   func enabledCheckSharesWalkBudget() {
     let fake = FakeMenuOps()
-    fake.children[100] = [Self.handle(201), Self.handle(202)]
-    fake.advanceOnCopyMs = 150
+    // Build 3 dummy top-level menus + Edit (204) -> Paste (205, ⌘V).
+    // At 40 ms per copyAttribute: menuBar(40), children(80), cmd(201)(120), sub(201)(160),
+    // cmd(202)(200), sub(202)(240), cmd(203)(280), sub(203)(320), cmd(204)(360), sub(204)(400),
+    // cmd(205)(440), mod(205)(480) = 480 ms spent inside findPasteMenuItem!
+    fake.children[100] = [Self.handle(201), Self.handle(202), Self.handle(203), Self.handle(204)]
+    fake.children[204] = [Self.handle(205)]
+    fake.cmdChars[205] = (.success, "v")
+    fake.enabledStates[205] = (.success, true)
+    fake.advanceOnCopyMs = 40
+
     let budget = PasteService.makeMenuProbeBudget(operations: fake.operations)
-    // Walk spends ~450-600ms across menuBar + children + child reads; once spent, enabled check refuses.
-    fake.now += 500
-    let enabled = PasteService.isMenuItemEnabled(
-      Self.handle(201), budget: budget, operations: fake.operations)
-    switch enabled {
-    case .unreadable: break
-    default: Issue.record("expected .unreadable when shared walk budget exhausted, got \(enabled)")
+    let probe = PasteService.findPasteMenuItem(
+      pid: 42, budget: budget, maxNodes: 256, operations: fake.operations)
+    switch probe {
+    case .found: break
+    default: Issue.record("expected .found before 500ms budget ran out, got \(probe)")
     }
+    #expect(fake.now == 480)
+
+    // isMenuItemEnabled inherits ONLY the remaining 20 ms (~0.02 s) from `budget`.
+    let firstEnabled = PasteService.isMenuItemEnabled(
+      Self.handle(205), budget: budget, operations: fake.operations)
+    #expect(firstEnabled == .enabled)
+    let enabledTimeouts = fake.timeoutsRecorded.filter { $0.0 == 205 }.map(\.1)
+    #expect(enabledTimeouts.last == 0.02, "enabled check must admit only remaining 0.02s, got \(enabledTimeouts)")
+
+    // Now 520 ms >= 500 ms has elapsed: another shared-budget enabled read refuses without AX copy.
+    let copiesBeforeRefusal = fake.copyCount
+    let secondEnabled = PasteService.isMenuItemEnabled(
+      Self.handle(205), budget: budget, operations: fake.operations)
+    #expect(secondEnabled == .unreadable)
+    #expect(fake.copyCount == copiesBeforeRefusal)
   }
 
   @MainActor

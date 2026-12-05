@@ -3222,4 +3222,174 @@ struct PastedRegionCumulativeBudgetTests {
     }
     #expect(settledWeak, "repeated caret exhaustion must still hit caretCapMs and settle .weak")
   }
+
+  @Test(
+    "any PastedRegionAXOperations dispatches budget-aware methods dynamically to concrete overrides (#5015)"
+  )
+  func protocolWitnessDispatchesBudgetedOverrides() {
+    @MainActor
+    final class WitnessSpyAX: PastedRegionAXOperations {
+      var hits: [String] = []
+      func isTrusted() -> Bool { true }
+      func isProcessRunning(_ pid: pid_t) -> Bool { true }
+      func applicationElement(pid: pid_t) -> AXUIElement { PastedRegionFakeAX.app(pid) }
+      func focusedElement(pid: pid_t) -> PastedRegionFocus {
+        hits.append("unbudgeted:focusedElement")
+        return .noFocus
+      }
+      func focusedElement(
+        pid: pid_t, application: AXUIElement, budget: PasteLandingPrepareBudget
+      ) -> PastedRegionFocus {
+        hits.append("budgeted:focusedElement")
+        return .noFocus
+      }
+      func setMessagingTimeout(_ element: AXUIElement, seconds: Double) -> Bool { true }
+      func destinationActivity(
+        pid: pid_t, capturedElement: AXUIElement?, mode: DestinationActivityMode,
+        budget: PasteLandingPrepareBudget?
+      ) -> DestinationActivity { .frontApp }
+      func destinationSwitchToken(pid: pid_t, budget: PasteLandingPrepareBudget?)
+        -> DestinationSwitchToken
+      { DestinationActivityEvaluator.switchToken(pid: pid, front: { pid }, focus: { .unreadable }) }
+      func subrole(of element: AXUIElement) -> SelectionReader.SubroleOutcome {
+        hits.append("unbudgeted:subrole")
+        return .subrole(nil)
+      }
+      func subrole(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+        -> SelectionReader.SubroleOutcome
+      {
+        hits.append("budgeted:subrole")
+        return .subrole(nil)
+      }
+      func supportsManualAccessibility(_ application: AXUIElement) -> Bool? {
+        hits.append("unbudgeted:supportsManualAX")
+        return false
+      }
+      func supportsManualAccessibility(
+        _ application: AXUIElement, budget: PasteLandingPrepareBudget?
+      ) -> Bool? {
+        hits.append("budgeted:supportsManualAX")
+        return false
+      }
+      func enableManualAccessibility(_ application: AXUIElement) -> Bool {
+        hits.append("unbudgeted:enableManualAX")
+        return true
+      }
+      func enableManualAccessibility(
+        _ application: AXUIElement, budget: PasteLandingPrepareBudget?
+      ) -> Bool {
+        hits.append("budgeted:enableManualAX")
+        return true
+      }
+      func readValue(of element: AXUIElement) -> PastedRegionValueRead { .absent }
+      func selectedRange(of element: AXUIElement) -> PastedRegionSelectedRange {
+        hits.append("unbudgeted:selectedRange")
+        return .unavailable
+      }
+      func selectedRange(
+        of element: AXUIElement, budget: PasteLandingPrepareBudget?
+      ) -> PastedRegionSelectedRange {
+        hits.append("budgeted:selectedRange")
+        return .unavailable
+      }
+      func characterCount(of element: AXUIElement) -> PastedRegionCountRead { .absent }
+      func string(of element: AXUIElement, location: Int, length: Int) -> PastedRegionValueRead {
+        .absent
+      }
+      func role(of element: AXUIElement) -> String? {
+        hits.append("unbudgeted:role")
+        return nil
+      }
+      func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
+        hits.append("budgeted:role")
+        return nil
+      }
+      func title(of element: AXUIElement) -> String? {
+        hits.append("unbudgeted:title")
+        return nil
+      }
+      func title(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
+        hits.append("budgeted:title")
+        return nil
+      }
+      func placeholderTexts(of element: AXUIElement) -> [String] { [] }
+      func placeholderAttribute(
+        of element: AXUIElement, attribute: CFString, budget: PasteLandingPrepareBudget?
+      ) -> String? {
+        hits.append("budgeted:placeholderAttribute")
+        return nil
+      }
+      func textMarkerRange(of element: AXUIElement) -> PastedRegionMarkerRangeRead { .absent }
+      func string(of element: AXUIElement, textMarkerRange: CFTypeRef) -> PastedRegionValueRead {
+        .absent
+      }
+      func window(of element: AXUIElement) -> PastedRegionWindowRead {
+        hits.append("unbudgeted:window")
+        return .absent
+      }
+      func window(
+        of element: AXUIElement, budget: PasteLandingPrepareBudget?
+      ) -> PastedRegionWindowRead {
+        hits.append("budgeted:window")
+        return .absent
+      }
+      func register(
+        pid: pid_t, element: AXUIElement, application: AXUIElement,
+        handler: @escaping @MainActor (PastedRegionAXNotification) -> Void
+      ) -> (any PastedRegionAXRegistration)? {
+        hits.append("unbudgeted:register")
+        return nil
+      }
+      func register(
+        pid: pid_t, element: AXUIElement, application: AXUIElement,
+        admit: @MainActor (AXUIElement) -> Bool,
+        handler: @escaping @MainActor (PastedRegionAXNotification) -> Void
+      ) -> (any PastedRegionAXRegistration)? {
+        hits.append("budgeted:register")
+        return nil
+      }
+      func focusedElement(ofApplication application: AXUIElement) -> PastedRegionFocus { .noFocus }
+      func pid(of element: AXUIElement) -> pid_t? { nil }
+      func focusedWindow(of application: AXUIElement) -> PastedRegionWindowRead { .absent }
+      func registerLanding(
+        pid: pid_t, element: AXUIElement?, application: AXUIElement,
+        admit: @MainActor (AXUIElement) -> Bool,
+        handler: @escaping @MainActor (PastedRegionAXNotification, AXUIElement) -> Void
+      ) -> (any PastedRegionAXRegistration)? { nil }
+    }
+
+    let spy = WitnessSpyAX()
+    let proto: any PastedRegionAXOperations = spy
+    let budget = PasteLandingPrepareBudget(
+      scheduler: PastedRegionFakeScheduler(), ax: spy)
+    let app = PastedRegionFakeAX.app(42)
+    let field = PastedRegionFakeAX.field(42)
+
+    _ = proto.focusedElement(pid: 42, application: app, budget: budget)
+    _ = proto.supportsManualAccessibility(app, budget: budget)
+    _ = proto.enableManualAccessibility(app, budget: budget)
+    _ = proto.subrole(of: field, budget: budget)
+    _ = proto.selectedRange(of: field, budget: budget)
+    _ = proto.role(of: field, budget: budget)
+    _ = proto.title(of: app, budget: budget)
+    _ = proto.placeholderAttribute(
+      of: field, attribute: kAXPlaceholderValueAttribute as CFString, budget: budget)
+    _ = proto.window(of: field, budget: budget)
+    _ = proto.register(pid: 42, element: field, application: app, admit: budget.admit) { _ in }
+
+    #expect(
+      spy.hits == [
+        "budgeted:focusedElement",
+        "budgeted:supportsManualAX",
+        "budgeted:enableManualAX",
+        "budgeted:subrole",
+        "budgeted:selectedRange",
+        "budgeted:role",
+        "budgeted:title",
+        "budgeted:placeholderAttribute",
+        "budgeted:window",
+        "budgeted:register",
+      ])
+    #expect(!spy.hits.contains { $0.hasPrefix("unbudgeted:") })
+  }
 }

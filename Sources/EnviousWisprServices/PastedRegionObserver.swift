@@ -734,6 +734,34 @@ package protocol PastedRegionAXOperations: AnyObject {
     admit: @MainActor (AXUIElement) -> Bool,
     handler: @escaping @MainActor (PastedRegionAXNotification, AXUIElement) -> Void
   ) -> (any PastedRegionAXRegistration)?
+
+  // MARK: #5015 cumulative-budget protocol witnesses (dynamic dispatch on `any PastedRegionAXOperations`)
+
+  func focusedElement(
+    pid: pid_t, application: AXUIElement, budget: PasteLandingPrepareBudget
+  ) -> PastedRegionFocus
+  func supportsManualAccessibility(
+    _ application: AXUIElement, budget: PasteLandingPrepareBudget?
+  ) -> Bool?
+  func enableManualAccessibility(
+    _ application: AXUIElement, budget: PasteLandingPrepareBudget?
+  ) -> Bool
+  func subrole(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> SelectionReader.SubroleOutcome
+  func selectedRange(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> PastedRegionSelectedRange
+  func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String?
+  func title(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String?
+  func placeholderAttribute(
+    of element: AXUIElement, attribute: CFString, budget: PasteLandingPrepareBudget?
+  ) -> String?
+  func window(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> PastedRegionWindowRead
+  func register(
+    pid: pid_t, element: AXUIElement, application: AXUIElement,
+    admit: @MainActor (AXUIElement) -> Bool,
+    handler: @escaping @MainActor (PastedRegionAXNotification) -> Void
+  ) -> (any PastedRegionAXRegistration)?
 }
 
 @MainActor

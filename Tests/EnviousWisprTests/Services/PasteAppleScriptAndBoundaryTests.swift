@@ -1,6 +1,8 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import Testing
 
 @testable import EnviousWisprPipeline
@@ -159,6 +161,69 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
         markedTransient: false))
     #expect(!shouldRewrite)
   }
+
+  @Test("live PasteCascadeExecutor.deliver routes AppleScript/AXPress outcomes and Tier 3/legacy rewrite through the tested policy (#2705)")
+  func liveCascadeMatchesUnresolvedSubmissionPolicy() throws {
+    final class Visitor: SyntaxVisitor {
+      var deliver: FunctionDeclSyntax?
+      var switches: [SwitchExprSyntax] = []
+      override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        if node.name.text == "deliver" {
+          deliver = node
+          return .visitChildren
+        }
+        return .visitChildren
+      }
+      override func visit(_ node: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
+        switches.append(node)
+        return .visitChildren
+      }
+    }
+
+    let url = RepoRoot.sourceURL("Sources/EnviousWisprPipeline/PasteCascadeExecutor.swift")
+    let source = try String(contentsOf: url, encoding: .utf8)
+    let tree = CachedSwiftParser.parse(source: source)
+    let rootVisitor = Visitor(viewMode: .sourceAccurate)
+    rootVisitor.walk(tree)
+    let deliver = try #require(rootVisitor.deliver)
+
+    let deliverVisitor = Visitor(viewMode: .sourceAccurate)
+    deliverVisitor.walk(deliver)
+    let switches = deliverVisitor.switches
+    let appleScriptSwitch = try #require(
+      switches.first(where: { $0.subject.trimmedDescription == "appleScriptOutcome" }))
+    let pressSwitch = try #require(
+      switches.first(where: { $0.subject.trimmedDescription == "pressOutcome" }))
+
+    func cases(in sw: SwitchExprSyntax) -> [(label: String, body: String)] {
+      sw.cases.compactMap { elem in
+        guard let sc = elem.as(SwitchCaseSyntax.self) else { return nil }
+        return (sc.label.trimmedDescription, sc.statements.trimmedDescription)
+      }
+    }
+
+    let asCases = cases(in: appleScriptSwitch)
+    let asTimedOut = try #require(asCases.first(where: { $0.label.contains(".timedOut") }))
+    let asRefused = try #require(asCases.first(where: { $0.label.contains(".refused") }))
+    #expect(!asTimedOut.body.contains("scheduleRestore"))
+    #expect(!asRefused.body.contains("scheduleRestore"))
+    #expect(asTimedOut.body.contains("unresolvedSubmissionForAttempt"))
+    #expect(asRefused.body.contains("unresolvedSubmissionForAttempt"))
+
+    let pressCases = cases(in: pressSwitch)
+    let pressPossiblyApplied = try #require(
+      pressCases.first(where: { $0.label.contains(".possiblyApplied") }))
+    let pressRefused = try #require(pressCases.first(where: { $0.label.contains(".refused") }))
+    #expect(!pressPossiblyApplied.body.contains("scheduleRestore"))
+    #expect(!pressRefused.body.contains("scheduleRestore"))
+    #expect(pressPossiblyApplied.body.contains("unresolvedSubmissionForAttempt"))
+    #expect(pressRefused.body.contains("unresolvedSubmissionForAttempt"))
+
+    let deliverText = deliver.trimmedDescription
+    #expect(deliverText.contains("Self.tier3FallbackDecision("))
+    #expect(deliverText.contains("unresolved: unresolvedSubmission"))
+    #expect(deliverText.contains("Self.shouldRunLegacyRewrite(unresolved: unresolvedSubmission)"))
+  }
 }
 
 /// Real frozen-target boundary tests for `#2705` / `#5015` (PR 7B), using `FrozenAppHelper.swift`.
@@ -301,22 +366,43 @@ struct PasteAppleScriptAndBoundaryTests {
     #expect(outcome == .timedOut)
     #expect(elapsed < 2.0, "pasteViaAppleScript took \(elapsed)s (expected < 2.0s)")
 
-    // Resume target and verify the in-flight AppleScript click still executes once.
+    // Resume target and verify the in-flight AppleScript click still executes once without blocking.
     Self.unfreeze(process)
-    let deadline = Date().addingTimeInterval(2.0)
-    var sawPasteInvoked = false
-    var outputBuffer = ""
-    while Date() < deadline {
-      let chunk = stdout.fileHandleForReading.availableData
-      if !chunk.isEmpty, let text = String(data: chunk, encoding: .utf8) {
-        outputBuffer += text
-        if outputBuffer.contains("PASTE_INVOKED count=1") {
-          sawPasteInvoked = true
-          break
-        }
-      }
-      Thread.sleep(forTimeInterval: 0.05)  // deadline-fallback: polling stdout of helper after SIGCONT
+    let handle = stdout.fileHandleForReading
+    final class StdoutLatch: @unchecked Sendable {
+      let lock = NSLock()
+      var buffer = ""
+      var matched = false
+      let done = DispatchSemaphore(value: 0)
     }
+    let latch = StdoutLatch()
+    handle.readabilityHandler = { fh in
+      let data = fh.availableData
+      if data.isEmpty {
+        fh.readabilityHandler = nil
+        latch.done.signal()
+        return
+      }
+      if let text = String(data: data, encoding: .utf8) {
+        latch.lock.lock()
+        latch.buffer += text
+        let hit = latch.buffer.contains("PASTE_INVOKED count=1")
+        if hit && !latch.matched {
+          latch.matched = true
+          latch.lock.unlock()
+          fh.readabilityHandler = nil
+          latch.done.signal()
+          return
+        }
+        latch.lock.unlock()
+      }
+    }
+    defer { handle.readabilityHandler = nil }
+    _ = latch.done.wait(timeout: .now() + 2.0)
+    latch.lock.lock()
+    let sawPasteInvoked = latch.matched
+    let outputBuffer = latch.buffer
+    latch.lock.unlock()
     #expect(sawPasteInvoked, "expected late AppleScript click after SIGCONT; output=\(outputBuffer)")
   }
 

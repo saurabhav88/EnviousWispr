@@ -1735,9 +1735,8 @@ internal final class PasteCascadeExecutor {
                   outcome: "timed_out", bundleId: bundleId)
                 // #2705 Finding 4 / Comment 10: `with timeout` stops waiting on our reply, NOT System
                 // Events' in-flight click. Keep exact `payload.text` and never restore over it.
-                unresolvedSubmission = UnresolvedClipboardSubmission(
-                  text: payload.text,
-                  submittedKind: payload.kind,
+                unresolvedSubmission = Self.unresolvedSubmissionForAttempt(
+                  outcome: .unresolved, text: payload.text, submittedKind: payload.kind,
                   submittedChangeCount: changeCount,
                   markedTransient: keyClipboard.kind == .temporary)
                 tierFailures["applescript"] = "timeout"
@@ -1747,6 +1746,10 @@ internal final class PasteCascadeExecutor {
                 logPasteTiming(
                   step: "tier2b_applescript", startedAt: tier2bStart, elapsedMs: tier2bElapsedMs,
                   outcome: "refused", bundleId: bundleId)
+                unresolvedSubmission = Self.unresolvedSubmissionForAttempt(
+                  outcome: .refused, text: payload.text, submittedKind: payload.kind,
+                  submittedChangeCount: changeCount,
+                  markedTransient: keyClipboard.kind == .temporary)
                 tierFailures["applescript"] = "refused"
                 emitTierFailureBreadcrumb(
                   stage: "applescript", reason: "refused", bundleId: bundleId)
@@ -1971,9 +1974,8 @@ internal final class PasteCascadeExecutor {
                         landing: landingCheck(for: arrivalCapture, request: request))
                     }
                   case .possiblyApplied:
-                    unresolvedSubmission = UnresolvedClipboardSubmission(
-                      text: payload.text,
-                      submittedKind: payload.kind,
+                    unresolvedSubmission = Self.unresolvedSubmissionForAttempt(
+                      outcome: .unresolved, text: payload.text, submittedKind: payload.kind,
                       submittedChangeCount: changeCount,
                       markedTransient: request.pasteWriteKind == .temporary)
                     tierFailures["menu_paste"] = "possibly_applied"
@@ -1982,6 +1984,10 @@ internal final class PasteCascadeExecutor {
                   case .refused:
                     // Enabled but AXPress failed. Leave the payload on the clipboard
                     // (do NOT restore) so the user's manual Cmd+V still works.
+                    unresolvedSubmission = Self.unresolvedSubmissionForAttempt(
+                      outcome: .refused, text: payload.text, submittedKind: payload.kind,
+                      submittedChangeCount: changeCount,
+                      markedTransient: request.pasteWriteKind == .temporary)
                     tierFailures["menu_paste"] = "press_failed"
                     emitTierFailureBreadcrumb(
                       stage: "menu_paste", reason: "press_failed", bundleId: bundleId)
@@ -2247,6 +2253,22 @@ internal final class PasteCascadeExecutor {
     case refused
   }
 
+  /// Shared outcome mapper used by both `deliver` and `applyPostAttemptPolicy`.
+  package static func unresolvedSubmissionForAttempt(
+    outcome: UnresolvedPostOutcome,
+    text: String,
+    submittedKind: PasteService.PastePayloadKind,
+    submittedChangeCount: Int,
+    markedTransient: Bool
+  ) -> UnresolvedClipboardSubmission? {
+    guard outcome == .unresolved else { return nil }
+    return UnresolvedClipboardSubmission(
+      text: text,
+      submittedKind: submittedKind,
+      submittedChangeCount: submittedChangeCount,
+      markedTransient: markedTransient)
+  }
+
   /// Resolves what post-delivery scheduling runs for an AppleScript or menu-press outcome.
   /// Both `.unresolved` and `.refused` perform ZERO restore and ZERO legacy-rewrite scheduling.
   @MainActor
@@ -2259,27 +2281,27 @@ internal final class PasteCascadeExecutor {
     scheduleRestore: () -> Void,
     scheduleLegacyRewrite: () -> Void
   ) -> (fallback: Tier3FallbackAction?, unresolved: UnresolvedClipboardSubmission?) {
+    let unresolved = unresolvedSubmissionForAttempt(
+      outcome: outcome,
+      text: submission.text,
+      submittedKind: submission.submittedKind,
+      submittedChangeCount: submission.submittedChangeCount,
+      markedTransient: submission.markedTransient)
     switch outcome {
     case .succeeded:
       scheduleRestore()
       return (nil, nil)
-    case .unresolved:
+    case .unresolved, .refused:
       let action = tier3FallbackDecision(
-        unresolved: submission,
+        unresolved: unresolved,
         legacyText: legacyText,
         clipboardAlreadyKeptByTier2: clipboardAlreadyKeptByTier2,
         submittedClipboardChangeCount: submission.submittedChangeCount,
         currentBoardChangeCount: board.changeCount)
-      if shouldRunLegacyRewrite(unresolved: submission) { scheduleLegacyRewrite() }
-      return (action, submission)
-    case .refused:
-      let action = tier3FallbackDecision(
-        unresolved: nil,
-        legacyText: legacyText,
-        clipboardAlreadyKeptByTier2: clipboardAlreadyKeptByTier2,
-        submittedClipboardChangeCount: submission.submittedChangeCount,
-        currentBoardChangeCount: board.changeCount)
-      return (action, nil)
+      if outcome == .unresolved, shouldRunLegacyRewrite(unresolved: unresolved) {
+        scheduleLegacyRewrite()
+      }
+      return (action, unresolved)
     }
   }
 
