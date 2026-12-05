@@ -222,6 +222,20 @@ struct LLMModelDiscoveryTests {
         == false)
   }
 
+  /// #2884 Ollama half: an embedding-only model answers every polish with HTTP 400.
+  /// Dropped only when the daemon REPORTS capabilities and none is `completion`; a row
+  /// with no `capabilities` field (older daemon) stays, and the tags row decides, never the name.
+  @Test("an embedding-only row is not offered; a row without capabilities and a completion row are")
+  func embeddingOnlyRowIsNotACandidate() {
+    let candidates = LLMModelDiscovery.ollamaCandidates(fromTagsModels: [
+      ["name": "bge-m3:latest", "capabilities": ["embedding"]],
+      ["name": "old-daemon:latest"],
+      ["name": "qwen3:8b", "capabilities": ["completion", "tools", "thinking"]],
+    ])
+
+    #expect(Set(candidates.map(\.id)) == ["old-daemon:latest", "qwen3:8b"])
+  }
+
   /// An unreadable row is dropped rather than guessed at, and a legitimately
   /// empty list stays empty — the two shapes a malformed daemon response takes.
   @Test("a nameless row is dropped and an empty list stays empty")
