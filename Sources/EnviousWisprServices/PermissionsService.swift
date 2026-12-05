@@ -28,6 +28,7 @@ private final class PermissionQueryLane<Value: Sendable> {
     var deadline: ContinuousClock.Instant
     var minGeneration: UInt64
     var disposition: WaiterDisposition
+    var publishes: Bool
     var timerWorkItem: DispatchWorkItem?
     var continuation: CheckedContinuation<PermissionQueryOutcome<Value>, Never>
   }
@@ -42,6 +43,14 @@ private final class PermissionQueryLane<Value: Sendable> {
 
     func consumeEarlyCancelled(_ id: UUID) -> Bool {
       earlyCancelledLock.withLock { $0.remove(id) != nil }
+    }
+
+    func discardEarlyCancelled(_ id: UUID) {
+      earlyCancelledLock.withLock { _ = $0.remove(id) }
+    }
+
+    func clearAllEarlyCancelled() {
+      earlyCancelledLock.withLock { $0.removeAll() }
     }
 
     func insert(_ id: UUID, waiter: PendingWaiter) {
@@ -92,6 +101,8 @@ private final class PermissionQueryLane<Value: Sendable> {
 
   private var inFlight = false
   private var nextRequested = false
+  private var activeCyclePublishes = false
+  private var nextCyclePublishes = false
   private var generation: UInt64 = 0
 
   init(
@@ -103,6 +114,7 @@ private final class PermissionQueryLane<Value: Sendable> {
   }
 
   deinit {
+    registry.clearAllEarlyCancelled()
     for waiter in registry.drainAll() {
       waiter.timerWorkItem?.cancel()
       waiter.continuation.resume(returning: .unavailable)
@@ -112,8 +124,9 @@ private final class PermissionQueryLane<Value: Sendable> {
   func trigger() {
     if inFlight {
       nextRequested = true
+      nextCyclePublishes = true
     } else {
-      startCycle()
+      startCycle(publishes: true)
     }
   }
 
@@ -123,6 +136,9 @@ private final class PermissionQueryLane<Value: Sendable> {
       // Waiters belonging to the invalidated active cycle must wait for a fresh trailing read
       // (as long as their deadline permits) rather than observing a stale OS answer.
       registry.promoteActiveToNext()
+      if registry.snapshot().contains(where: { $0.1.disposition == .nextCycle && $0.1.publishes }) {
+        nextCyclePublishes = true
+      }
       nextRequested = true
     }
   }
@@ -157,7 +173,14 @@ private final class PermissionQueryLane<Value: Sendable> {
     }
   }
 
-  func fetch(deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Value> {
+  func fetchLive(deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Value> {
+    await fetch(deadline: deadline, publish: false)
+  }
+
+  func fetch(
+    deadline: ContinuousClock.Instant,
+    publish: Bool = true
+  ) async -> PermissionQueryOutcome<Value> {
     if Task.isCancelled { return .cancelled }
     if ContinuousClock.now > deadline { return .unavailable }
 
@@ -167,11 +190,13 @@ private final class PermissionQueryLane<Value: Sendable> {
     return await withTaskCancellationHandler {
       await withCheckedContinuation { (continuation: CheckedContinuation<PermissionQueryOutcome<Value>, Never>) in
         if Task.isCancelled || registry.consumeEarlyCancelled(id) {
+          registry.discardEarlyCancelled(id)
           continuation.resume(returning: .cancelled)
           return
         }
         let remaining = deadline - ContinuousClock.now
         guard let nanos = PermissionQueryLane.clampedNanoseconds(remaining) else {
+          registry.discardEarlyCancelled(id)
           continuation.resume(returning: .unavailable)
           return
         }
@@ -184,6 +209,7 @@ private final class PermissionQueryLane<Value: Sendable> {
             deadline: deadline,
             minGeneration: minGeneration,
             disposition: disposition,
+            publishes: publish,
             timerWorkItem: workItem,
             continuation: continuation))
 
@@ -192,9 +218,10 @@ private final class PermissionQueryLane<Value: Sendable> {
           execute: workItem)
 
         if inFlight {
+          if publish { nextCyclePublishes = true }
           nextRequested = true
         } else {
-          startCycle()
+          startCycle(publishes: publish)
         }
       }
     } onCancel: {
@@ -205,9 +232,11 @@ private final class PermissionQueryLane<Value: Sendable> {
     }
   }
 
-  private func startCycle() {
+  private func startCycle(publishes: Bool) {
     inFlight = true
     nextRequested = false
+    activeCyclePublishes = publishes
+    nextCyclePublishes = false
     registry.promoteNextToActive()
     let cycleGeneration = generation
     Self.dispatchRead(
@@ -223,10 +252,16 @@ private final class PermissionQueryLane<Value: Sendable> {
     // queues the next read instead of starting it now, so its waiters never get this cycle's value.
     defer {
       inFlight = false
-      if nextRequested || registry.snapshot().contains(where: { $0.1.disposition == .nextCycle }) {
-        startCycle()
+      let hasNextWaiter = registry.snapshot().contains(where: { $0.1.disposition == .nextCycle })
+      if nextRequested || hasNextWaiter {
+        let nextPublishes =
+          nextCyclePublishes
+          || registry.snapshot().contains(where: { $0.1.disposition == .nextCycle && $0.1.publishes })
+        startCycle(publishes: nextPublishes)
       }
     }
+    let wasRefreshCycle = activeCyclePublishes
+    activeCyclePublishes = false
     let now = ContinuousClock.now
 
     // First expire any waiters whose deadline has already elapsed even if their timer hasn't run.
@@ -235,8 +270,14 @@ private final class PermissionQueryLane<Value: Sendable> {
     }
 
     if cycleGeneration == generation {
-      onPublish?(value)
-      for (id, waiter) in registry.snapshot()
+      let remaining = registry.snapshot()
+      let hasPublishingWaiter = remaining.contains {
+        $0.1.disposition == .activeCycle && $0.1.publishes && $0.1.minGeneration <= cycleGeneration
+      }
+      if wasRefreshCycle || hasPublishingWaiter {
+        onPublish?(value)
+      }
+      for (id, waiter) in remaining
       where waiter.disposition == .activeCycle && waiter.minGeneration <= cycleGeneration
       {
         resolveWaiter(id: id, outcome: .value(value))
@@ -244,8 +285,12 @@ private final class PermissionQueryLane<Value: Sendable> {
     } else {
       // Stale cycle invalidated while off-main: active waiters move to trailing cycle if still alive.
       registry.promoteActiveToNext()
-      if registry.snapshot().contains(where: { $0.1.disposition == .nextCycle }) {
+      let remaining = registry.snapshot()
+      if remaining.contains(where: { $0.1.disposition == .nextCycle }) {
         nextRequested = true
+        if remaining.contains(where: { $0.1.disposition == .nextCycle && $0.1.publishes }) {
+          nextCyclePublishes = true
+        }
       }
     }
   }
@@ -255,10 +300,12 @@ private final class PermissionQueryLane<Value: Sendable> {
   }
 
   private func cancelWaiter(id: UUID) {
+    registry.discardEarlyCancelled(id)
     resolveWaiter(id: id, outcome: .cancelled)
   }
 
   private func resolveWaiter(id: UUID, outcome: PermissionQueryOutcome<Value>) {
+    registry.discardEarlyCancelled(id)
     guard let waiter = registry.take(id) else { return }
     waiter.timerWorkItem?.cancel()
     waiter.continuation.resume(returning: outcome)
@@ -1019,7 +1066,92 @@ public final class PermissionsService {
     }
   }
 
-  // MARK: Temporary sync bridges (removed in PR 2 once dictation/meeting/History/Onboarding migrate)
+  /// Bounded off-main live microphone status query without mutating refresh caches/telemetry.
+  public func liveMicrophoneStatus(
+    deadline: ContinuousClock.Instant = .now + .seconds(2)
+  ) async -> PermissionQueryOutcome<AVAuthorizationStatus> {
+    if Task.isCancelled { return .cancelled }
+    if ContinuousClock.now > deadline { return .unavailable }
+    #if DEBUG
+      if let simMic = simulated?.microphone {
+        return .value(simMic)
+      }
+    #endif
+
+    let simGen = simulationGeneration
+    let outcome = await microphoneLane.fetchLive(deadline: deadline)
+    if Task.isCancelled { return .cancelled }
+    if case .cancelled = outcome { return .cancelled }
+    if case .unavailable = outcome { return .unavailable }
+    guard ContinuousClock.now <= deadline else { return .unavailable }
+    if simulationGeneration != simGen {
+      #if DEBUG
+        if let simMic = simulated?.microphone { return .value(simMic) }
+      #endif
+      return .unavailable
+    }
+    guard case .value(let rawStatus) = outcome else { return .unavailable }
+    let status = (pendingPromptMicGrant && rawStatus == .notDetermined) ? .authorized : rawStatus
+    return .value(status)
+  }
+
+  /// Bounded off-main live microphone denial query (`.denied` or `.restricted`).
+  public func liveMicrophonePermissionIsDenied(
+    deadline: ContinuousClock.Instant = .now + .seconds(2)
+  ) async -> PermissionQueryOutcome<Bool> {
+    switch await liveMicrophoneStatus(deadline: deadline) {
+    case .value(let status):
+      return .value(status == .denied || status == .restricted)
+    case .unavailable:
+      return .unavailable
+    case .cancelled:
+      return .cancelled
+    }
+  }
+
+  /// Bounded off-main live microphone `.notDetermined` query.
+  public func liveMicrophoneNeedsAsking(
+    deadline: ContinuousClock.Instant = .now + .seconds(2)
+  ) async -> PermissionQueryOutcome<Bool> {
+    switch await liveMicrophoneStatus(deadline: deadline) {
+    case .value(let status):
+      return .value(status == .notDetermined)
+    case .unavailable:
+      return .unavailable
+    case .cancelled:
+      return .cancelled
+    }
+  }
+
+  /// Bounded off-main live Accessibility trust query without mutating refresh caches/telemetry.
+  public func liveAccessibilityGranted(
+    deadline: ContinuousClock.Instant = .now + .seconds(2)
+  ) async -> PermissionQueryOutcome<Bool> {
+    if Task.isCancelled { return .cancelled }
+    if ContinuousClock.now > deadline { return .unavailable }
+    #if DEBUG
+      if let simAX = simulated?.accessibility {
+        return .value(simAX)
+      }
+    #endif
+
+    let simGen = simulationGeneration
+    let outcome = await accessibilityLane.fetchLive(deadline: deadline)
+    if Task.isCancelled { return .cancelled }
+    if case .cancelled = outcome { return .cancelled }
+    if case .unavailable = outcome { return .unavailable }
+    guard ContinuousClock.now <= deadline else { return .unavailable }
+    if simulationGeneration != simGen {
+      #if DEBUG
+        if let simAX = simulated?.accessibility { return .value(simAX) }
+      #endif
+      return .unavailable
+    }
+    guard case .value(let granted) = outcome else { return .unavailable }
+    return .value(granted)
+  }
+
+  // MARK: Temporary sync bridges (removed in PR 2B/2C once Onboarding/Meeting migrate)
 
   /// Live synchronous read kept temporarily for un-migrated PR 2 dictation/kernel callers.
   public var microphonePermissionIsDenied: Bool {

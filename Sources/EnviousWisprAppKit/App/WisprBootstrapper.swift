@@ -936,7 +936,9 @@ package final class WisprBootstrapper {
         // per accepted take.
         recordingPreference: DictationRecordings.livePreference(settings),
         recordingSink: transcriptCoordinator.recordings,
-        microphonePermissionIsDenied: { permissions.microphonePermissionIsDenied },
+        checkMicrophonePermissionDenied: { deadline in
+          await permissions.liveMicrophonePermissionIsDenied(deadline: deadline)
+        },
         egOneRuntime: egOneRuntime,
         additionalLocalRuntimes: additionalLocalRuntimes,
         s1MiniRuntime: s1MiniRuntime,
@@ -1012,7 +1014,9 @@ package final class WisprBootstrapper {
         // per accepted take.
         recordingPreference: DictationRecordings.livePreference(settings),
         recordingSink: transcriptCoordinator.recordings,
-        microphonePermissionIsDenied: { permissions.microphonePermissionIsDenied },
+        checkMicrophonePermissionDenied: { deadline in
+          await permissions.liveMicrophonePermissionIsDenied(deadline: deadline)
+        },
         egOneRuntime: egOneRuntime,
         additionalLocalRuntimes: additionalLocalRuntimes,
         s1MiniRuntime: s1MiniRuntime,

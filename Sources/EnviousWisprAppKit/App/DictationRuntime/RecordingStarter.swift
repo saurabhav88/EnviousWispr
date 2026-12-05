@@ -28,16 +28,28 @@ final class RecordingStarter {
   /// reference an init param) is today's block; a test injects a counting spy.
   let accessibilityRefresh: @MainActor () -> Void
 
-  /// #1558 — narrow live mic-permission check the prewarm error router reads so a
+  /// #1558 / #4973 — bounded off-main mic-permission check the prewarm error router reads so a
   /// denied-permission start surfaces "Microphone access is off." Bound in init.
-  let micPermissionDenied: @MainActor () -> Bool
+  let micPermissionDenied:
+    @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
 
-  /// #3960 — live "macOS has never asked" read and the prompt itself. A press
-  /// while never asked asks instead of recording: starting capture first makes
-  /// macOS prompt mid-take, the take records exact zeros and ends blaming the
-  /// hardware. Bound in init.
-  let micNeedsAsking: @MainActor () -> Bool
+  /// #3960 / #4973 — bounded off-main "macOS has never asked" read and the prompt itself. A press
+  /// while never asked asks instead of recording: starting capture first makes macOS prompt mid-take,
+  /// the take records exact zeros and ends blaming the hardware. Bound in init.
+  let micNeedsAsking:
+    @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
   let requestMicrophone: @MainActor () async -> Bool
+
+  private struct PendingMicCheck {
+    enum Kind { case ptt, toggle }
+    let id: UInt64
+    let kind: Kind
+  }
+
+  /// #4973 — identifiable press reservation across bounded `micNeedsAsking` await so a second idle
+  /// toggle cancels a pending toggle start and a newer PTT press takes ownership immediately.
+  private var nextMicCheckID: UInt64 = 0
+  private var activeMicCheck: PendingMicCheck?
 
   /// #3960 — true while the microphone prompt from a press is on screen, so a
   /// second press neither asks again nor records.
@@ -341,37 +353,113 @@ final class RecordingStarter {
         perms.refreshAccessibilityStatus()
         if !perms.hasAccessibilityPermission { perms.restartMonitoringIfNeeded() }
       }
-    self.micPermissionDenied = { perms.microphonePermissionIsDenied }
-    self.micNeedsAsking = { perms.microphoneNeedsAsking }
+    self.micPermissionDenied = { deadline in
+      await perms.liveMicrophonePermissionIsDenied(deadline: deadline)
+    }
+    self.micNeedsAsking = { deadline in
+      await perms.liveMicrophoneNeedsAsking(deadline: deadline)
+    }
     self.requestMicrophone = { await perms.requestMicrophoneAccess() }
   }
 
-  /// #3960 — the press-time microphone ask, shared by `start()` and the start
-  /// branch of `toggle(source:)`. Returns true when this press only asks (the
-  /// caller mints nothing). The press is not kept: with push-to-talk the key is
-  /// usually up by the time the user answers, so after Allow the next press
-  /// records (the Meetings `fixMicrophone` precedent). A refusal shows the
-  /// "Microphone access is off." notice on whichever engine is selected once
-  /// the answer arrives, unless a session started meanwhile.
-  private func askForMicrophoneIfNeeded() -> Bool {
-    // The pending flag first: a status change while the prompt is up must not
-    // let a press past the request still on screen.
-    if isAskingForMicrophone { return true }
-    guard micNeedsAsking() else { return false }
-    isAskingForMicrophone = true
-    let requestMicrophone = self.requestMicrophone
-    microphoneAskTask = Task { @MainActor [weak self] in
-      let granted = await requestMicrophone()
-      guard let self else { return }
-      self.isAskingForMicrophone = false
-      // The request's answer decides, not a fresh status read: on macOS 27.2 a
-      // running app's status read can lag the answer (#3960 Live UAT).
-      guard !granted,
-        !self.kernelDriver.state.isActive, !self.whisperKernelDriver.state.isActive
-      else { return }
-      self.activeDriver.setTerminalReason(.permissionDenied)
+  private func canPublishAttemptDiagnostic(
+    backend: ASRBackendType,
+    entryLifecycleGeneration: UInt64,
+    startedAt: ContinuousClock.Instant,
+    preAdmitted: PendingDictationRequests.Admission?
+  ) -> Bool {
+    guard !Task.isCancelled, !pendingRequests.isClosed, !endedDuringStartUp(preAdmitted),
+      audioCapture.audioLifecycleGeneration == entryLifecycleGeneration,
+      asrManager.activeBackendType == backend,
+      !kernelDriver.state.isActive, !whisperKernelDriver.state.isActive
+    else { return false }
+    if let lastStop = lastUserStopAccess.read(), lastStop > startedAt {
+      return false
     }
     return true
+  }
+
+  /// #3960 / #4973 — bounded off-main press-time microphone check shared by `start()` and the start
+  /// branch of `toggle(source:)`. Returns `true` when this press ends here (either asking, timing out,
+  /// or cancelled/superseded by Stop, quit, lifecycle reset, second idle toggle, or newer PTT press).
+  private func askForMicrophoneIfNeeded(
+    kind: PendingMicCheck.Kind,
+    deadline: ContinuousClock.Instant,
+    originDeadline: ContinuousClock.Instant,
+    gateEntered: ContinuousClock.Instant,
+    entryLifecycleGeneration: UInt64,
+    preAdmitted: PendingDictationRequests.Admission?,
+    releaseLeaseBeforePrompt: () -> Void
+  ) async -> Bool {
+    if isAskingForMicrophone { return true }
+    if kind == .toggle, activeMicCheck?.kind == .toggle {
+      // A second idle toggle while a previous toggle start check is awaiting cancels the pending start.
+      activeMicCheck = nil
+      return true
+    }
+    nextMicCheckID &+= 1
+    let checkID = nextMicCheckID
+    activeMicCheck = PendingMicCheck(id: checkID, kind: kind)
+    defer {
+      if activeMicCheck?.id == checkID { activeMicCheck = nil }
+    }
+
+    let needsAskingOutcome = await micNeedsAsking(deadline)
+    guard activeMicCheck?.id == checkID else { return true }
+    activeMicCheck = nil
+
+    guard !isAskingForMicrophone,
+      !Task.isCancelled,
+      !pendingRequests.isClosed,
+      !endedDuringStartUp(preAdmitted),
+      audioCapture.audioLifecycleGeneration == entryLifecycleGeneration,
+      !audioCapture.isStartAbandoned(startDeadline: originDeadline),
+      !(lastUserStopAccess.read().map { $0 > gateEntered } ?? false),
+      !kernelDriver.state.isActive,
+      !whisperKernelDriver.state.isActive
+    else { return true }
+
+    let currentBackend = asrManager.activeBackendType
+    let currentDriver: KernelDictationDriver =
+      currentBackend == .whisper ? whisperKernelDriver : kernelDriver
+
+    if recovery.isRecovering() {
+      releaseLeaseBeforePrompt()
+      handleRecoveryPressRefused(backend: currentBackend)
+      return true
+    }
+
+    switch needsAskingOutcome {
+    case .cancelled:
+      return true
+    case .unavailable:
+      releaseLeaseBeforePrompt()
+      currentDriver.setTerminalReason(.micNotResponding)
+      return true
+    case .value(false):
+      return false
+    case .value(true):
+      releaseLeaseBeforePrompt()
+      isAskingForMicrophone = true
+      let requestMicrophone = self.requestMicrophone
+      microphoneAskTask = Task { @MainActor [weak self] in
+        let granted = await requestMicrophone()
+        guard let self else { return }
+        self.isAskingForMicrophone = false
+        guard !granted,
+          self.canPublishAttemptDiagnostic(
+            backend: currentBackend,
+            entryLifecycleGeneration: entryLifecycleGeneration,
+            startedAt: gateEntered,
+            preAdmitted: preAdmitted)
+        else { return }
+        let selected: KernelDictationDriver =
+          self.asrManager.activeBackendType == .whisper
+          ? self.whisperKernelDriver : self.kernelDriver
+        selected.setTerminalReason(.permissionDenied)
+      }
+      return true
+    }
   }
 
   /// Hotkey PTT start path. Mirrors the former root-state file (pre-PR10):
@@ -418,12 +506,12 @@ final class RecordingStarter {
       if let unmintedEngineToken { engineAdmission.release(unmintedEngineToken) }
     }
     dictationLifecycleCoordinator?.cancelPendingWarning()
-    let backend = asrManager.activeBackendType
-    let isWhisper = backend == .whisper
-    let active: KernelDictationDriver = isWhisper ? whisperKernelDriver : kernelDriver
+    var backend = asrManager.activeBackendType
+    var isWhisper = backend == .whisper
+    var active: KernelDictationDriver = isWhisper ? whisperKernelDriver : kernelDriver
     // PR-7 (#827): snapshot engine readiness BEFORE prewarm so the cold-start
     // log cohorts warm/cold/mid-flight; snapshot-at-entry avoids retro-labeling.
-    let readinessAtEntry = (isWhisper ? whisperKernelDriver : kernelDriver).engineReadiness
+    let readinessAtEntry = active.engineReadiness
     if isWhisper {
       guard !whisperKernelDriver.state.isActive else {
         return RecordingStartOutcome.make(
@@ -448,9 +536,30 @@ final class RecordingStarter {
       handleDictationOffDuringMeeting()
       return .noRecording
     }
-    // #3960 — a microphone macOS never asked about is asked about now, before
+    // #3960 / #4973 — a microphone macOS never asked about is asked about now, before
     // the engine claim, so the claim is never held across the prompt.
-    if askForMicrophoneIfNeeded() { return .noRecording }
+    let startLifecycleGeneration = audioCapture.audioLifecycleGeneration
+    let didHandleAsk = await askForMicrophoneIfNeeded(
+      kind: .ptt,
+      deadline: budget.deadline,
+      originDeadline: budget.originDeadline,
+      gateEntered: ContinuousClock.now,
+      entryLifecycleGeneration: startLifecycleGeneration,
+      preAdmitted: preAdmitted,
+      releaseLeaseBeforePrompt: {
+        if let token = unmintedEngineToken {
+          unmintedEngineToken = nil
+          if let preAdmitted {
+            pendingRequests.finishStarting(preAdmitted.ticket, minted: false)
+          }
+          engineAdmission.release(token)
+        }
+      })
+    if didHandleAsk { return .noRecording }
+    backend = asrManager.activeBackendType
+    isWhisper = backend == .whisper
+    active = isWhisper ? whisperKernelDriver : kernelDriver
+    var currentReadiness = active.engineReadiness
     // #2648 — the shared ASR-and-polish resource. Claimed HERE, before any
     // engine work: a refusal must reach the user as a pill at press time, not
     // after a pre-warm they cannot see the point of. Recovery is refused in an
@@ -516,6 +625,7 @@ final class RecordingStarter {
     }
     // A selection change landed during the wait is honoured the same way as before it.
     if reconcileSelectedBackendIfNeeded() { return .noRecording }
+    currentReadiness = active.engineReadiness
     // #4934: model-installation verification is not microphone work; exclude its wait once the
     // post-await guards pass unless this press was already abandoned.
     budget.excludePreflight(
@@ -528,10 +638,10 @@ final class RecordingStarter {
     // re-presses after "Ready" and that re-press runs the full warm path below.
     // Placed after the polish-error reset (cleared on every entry), before the
     // AX-refresh / overlay / prewarm block.
-    if readinessAtEntry != .ready {
+    if currentReadiness != .ready {
       ColdPressGuard.handle(
         overlay: recordingOverlay, active: active,
-        backendTag: backend.rawValue, readiness: readinessAtEntry,
+        backendTag: backend.rawValue, readiness: currentReadiness,
         confirmExplicitRetry: { [confirmSelectedEngineRequiresRetry] in
           await confirmSelectedEngineRequiresRetry(backend)
         })
@@ -577,12 +687,19 @@ final class RecordingStarter {
         stage: "recording", message: "preWarm failed — start aborted",
         level: .warning, data: ["error": String(describing: error)]
       )
-      // #1558: emit a TYPED reason (presenter authors the sentence). A denied
+      // #1558 / #4973: emit a TYPED reason (presenter authors the sentence). A denied
       // mic is the real, user-actionable cause of a prewarm failure regardless
-      // of the thrown error's wording, so it is checked FIRST; only then fall
-      // back to no-device vs generic capture failure.
+      // of the thrown error's wording, so it is checked bounded off-main FIRST;
+      // `.unavailable` / `.cancelled` keep the original capture failure, gated on attempt ownership.
+      let deniedOutcome = await micPermissionDenied(ContinuousClock.now + .seconds(2))
+      guard canPublishAttemptDiagnostic(
+        backend: backend,
+        entryLifecycleGeneration: entryLifecycleGeneration,
+        startedAt: pttStart,
+        preAdmitted: preAdmitted)
+      else { return .noRecording }
       let reason: TerminalNoticeReason
-      if micPermissionDenied() {
+      if deniedOutcome == .value(true) {
         reason = .permissionDenied
       } else if MicrophoneStartFailure.isNotResponding(error) {
         // #4601 §3.7: after permission, the one shared not-responding decision.
@@ -803,9 +920,9 @@ final class RecordingStarter {
       if let claimedEngineToken { engineAdmission.release(claimedEngineToken) }
     }
     dictationLifecycleCoordinator?.cancelPendingWarning()
-    let backend = asrManager.activeBackendType
-    let isWK = backend == .whisper
-    let active: KernelDictationDriver = isWK ? whisperKernelDriver : kernelDriver
+    var backend = asrManager.activeBackendType
+    var isWK = backend == .whisper
+    var active: KernelDictationDriver = isWK ? whisperKernelDriver : kernelDriver
     let isStartingFromIdle =
       !(isWK ? whisperKernelDriver.state.isActive : kernelDriver.state.isActive)
     // A waited-for turn was a START; it never becomes a stop of some other session.
@@ -829,8 +946,27 @@ final class RecordingStarter {
         handleDictationOffDuringMeeting()
         return
       }
-      // #3960 — same microphone ask as the PTT path, in the same position.
-      if askForMicrophoneIfNeeded() { return }
+      // #3960 / #4973 — same microphone ask as the PTT path, in the same position.
+      let didHandleAsk = await askForMicrophoneIfNeeded(
+        kind: .toggle,
+        deadline: budget.deadline,
+        originDeadline: budget.originDeadline,
+        gateEntered: ContinuousClock.now,
+        entryLifecycleGeneration: toggleEntryLifecycleGeneration,
+        preAdmitted: preAdmitted,
+        releaseLeaseBeforePrompt: {
+          if let token = claimedEngineToken {
+            claimedEngineToken = nil
+            if let preAdmitted {
+              pendingRequests.finishStarting(preAdmitted.ticket, minted: false)
+            }
+            engineAdmission.release(token)
+          }
+        })
+      if didHandleAsk { return }
+      backend = asrManager.activeBackendType
+      isWK = backend == .whisper
+      active = isWK ? whisperKernelDriver : kernelDriver
       // #2648 — the shared-resource claim, same as the PTT path and in the same
       // position: after recovery, before any engine work. A STOP toggle never
       // reaches here (guarded by `isStartingFromIdle`), so stopping a recording

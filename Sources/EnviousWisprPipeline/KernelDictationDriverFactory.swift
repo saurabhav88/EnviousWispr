@@ -147,10 +147,11 @@ public enum KernelDictationDriverFactory {
     package let recordingPreference: @MainActor () -> Bool
     /// #3147: receives each successfully saved dictation's audio (History's recordings).
     package let recordingSink: (any DictationRecordingSink)?
-    /// #2549: live mic-permission read, forwarded into the kernel's own
-    /// `microphonePermissionIsDenied` init parameter. See that property's
+    /// #2549 / #4973: bounded off-main mic-permission check, forwarded into the kernel's own
+    /// `checkMicrophonePermissionDenied` init parameter. See that property's
     /// doc comment on `RecordingSessionKernel`.
-    package let microphonePermissionIsDenied: @MainActor () -> Bool
+    package let checkMicrophonePermissionDenied:
+      @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
     /// #1271: EG-1 runtime handle for `LLMPolishStep` — same
     /// composition-root threading as `keychainManager`. Nil (tests,
     /// pre-wiring) means every `.egOne` polish silently skips.
@@ -234,7 +235,10 @@ public enum KernelDictationDriverFactory {
       outputClassifierHolder: OutputClassifierHolder? = nil,
       recordingPreference: @escaping @MainActor () -> Bool = { false },
       recordingSink: (any DictationRecordingSink)? = nil,
-      microphonePermissionIsDenied: @escaping @MainActor () -> Bool = { false },
+      checkMicrophonePermissionDenied:
+        @escaping @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<
+          Bool
+        > = { _ in .value(false) },
       egOneRuntime: (any EGOneEndpointProviding)? = nil,
       additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:],
       s1MiniRuntime: (any EGOneEndpointProviding)? = nil,
@@ -266,7 +270,7 @@ public enum KernelDictationDriverFactory {
       self.outputClassifierHolder = outputClassifierHolder
       self.recordingPreference = recordingPreference
       self.recordingSink = recordingSink
-      self.microphonePermissionIsDenied = microphonePermissionIsDenied
+      self.checkMicrophonePermissionDenied = checkMicrophonePermissionDenied
       self.egOneRuntime = egOneRuntime
       self.additionalLocalRuntimes = additionalLocalRuntimes
       self.s1MiniRuntime = s1MiniRuntime
@@ -305,8 +309,9 @@ public enum KernelDictationDriverFactory {
     package let recordingPreference: @MainActor () -> Bool
     /// #3147: see `ParakeetInputs.recordingSink`.
     package let recordingSink: (any DictationRecordingSink)?
-    /// #2549: live mic-permission read. See `ParakeetInputs.microphonePermissionIsDenied`.
-    package let microphonePermissionIsDenied: @MainActor () -> Bool
+    /// #2549 / #4973: bounded off-main mic-permission check. See `ParakeetInputs.checkMicrophonePermissionDenied`.
+    package let checkMicrophonePermissionDenied:
+      @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
     /// #1271: EG-1 runtime handle. See `ParakeetInputs.egOneRuntime`.
     package let egOneRuntime: (any EGOneEndpointProviding)?
     /// #4473: the runtime handles of further local models (the other EG-1 sizes), by exact model.
@@ -386,7 +391,10 @@ public enum KernelDictationDriverFactory {
       outputClassifierHolder: OutputClassifierHolder? = nil,
       recordingPreference: @escaping @MainActor () -> Bool = { false },
       recordingSink: (any DictationRecordingSink)? = nil,
-      microphonePermissionIsDenied: @escaping @MainActor () -> Bool = { false },
+      checkMicrophonePermissionDenied:
+        @escaping @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<
+          Bool
+        > = { _ in .value(false) },
       egOneRuntime: (any EGOneEndpointProviding)? = nil,
       additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:],
       s1MiniRuntime: (any EGOneEndpointProviding)? = nil,
@@ -415,7 +423,7 @@ public enum KernelDictationDriverFactory {
       self.outputClassifierHolder = outputClassifierHolder
       self.recordingPreference = recordingPreference
       self.recordingSink = recordingSink
-      self.microphonePermissionIsDenied = microphonePermissionIsDenied
+      self.checkMicrophonePermissionDenied = checkMicrophonePermissionDenied
       self.egOneRuntime = egOneRuntime
       self.additionalLocalRuntimes = additionalLocalRuntimes
       self.s1MiniRuntime = s1MiniRuntime
@@ -513,7 +521,7 @@ public enum KernelDictationDriverFactory {
       outputClassifierHolder: inputs.outputClassifierHolder,
       recordingPreference: inputs.recordingPreference,
       recordingSink: inputs.recordingSink,
-      microphonePermissionIsDenied: inputs.microphonePermissionIsDenied,
+      checkMicrophonePermissionDenied: inputs.checkMicrophonePermissionDenied,
       currentTime: inputs.currentTime,
       egOneRuntime: inputs.egOneRuntime,
       additionalLocalRuntimes: inputs.additionalLocalRuntimes,
@@ -571,7 +579,7 @@ public enum KernelDictationDriverFactory {
       outputClassifierHolder: inputs.outputClassifierHolder,
       recordingPreference: inputs.recordingPreference,
       recordingSink: inputs.recordingSink,
-      microphonePermissionIsDenied: inputs.microphonePermissionIsDenied,
+      checkMicrophonePermissionDenied: inputs.checkMicrophonePermissionDenied,
       egOneRuntime: inputs.egOneRuntime,
       additionalLocalRuntimes: inputs.additionalLocalRuntimes,
       s1MiniRuntime: inputs.s1MiniRuntime,
@@ -602,7 +610,10 @@ public enum KernelDictationDriverFactory {
     outputClassifierHolder: OutputClassifierHolder? = nil,
     recordingPreference: @escaping @MainActor () -> Bool = { false },
     recordingSink: (any DictationRecordingSink)? = nil,
-    microphonePermissionIsDenied: @escaping @MainActor () -> Bool = { false },
+    checkMicrophonePermissionDenied:
+      @escaping @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<
+        Bool
+      > = { _ in .value(false) },
     currentTime: @escaping @MainActor () -> TimeInterval =
       KernelFinalizationWiring.InsertionSeams.live.currentTime,
     egOneRuntime: (any EGOneEndpointProviding)? = nil,
@@ -897,7 +908,7 @@ public enum KernelDictationDriverFactory {
       recordingSink: recordingSink,
       // #3147: this take\'s ordinary permanent save, bound to the row id the kernel minted.
       permanentSaveReceipt: { [outcome] rowID in outcome.permanentSaveRowID == rowID },
-      microphonePermissionIsDenied: microphonePermissionIsDenied,
+      checkMicrophonePermissionDenied: checkMicrophonePermissionDenied,
       batchDecodeFaultController: batchDecodeFaultController,
       // #3195 PR B: key-up Apple session preparation on the SAME retained step the
       // driver polishes with. Weak: the kernel must not keep the step alive.

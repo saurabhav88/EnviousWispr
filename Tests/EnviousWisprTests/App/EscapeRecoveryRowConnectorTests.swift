@@ -126,8 +126,9 @@ struct EscapeRecoveryRowConnectorTests {
     #expect(
       paste.contains("guard allowed() else { return nil }"), "Paste must stand down at press time")
     #expect(
-      paste.contains("guard allowed(), effects.accessibilityGrantedLive(), let text = text() else {"),
-      "and again after History is hidden")
+      paste.contains("let initialAXOutcome = await effects.checkAccessibilityGranted(")
+        && paste.contains("guard allowed(), let text = text() else {"),
+      "and again with bounded AX trust after History is hidden")
     #expect(source.contains("guard keepAllowed(row) else { return }"), "and so must Keep")
     #expect(
       source.contains("isEnabled: pasteAllowed(row) || !permissions.accessibilityGranted,"),
