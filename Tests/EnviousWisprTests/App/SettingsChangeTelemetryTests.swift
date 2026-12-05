@@ -329,7 +329,9 @@ import Testing
         keychainManager: KeychainManager(),
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
-          accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags()),
+          accessibilityReader: { true },
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
         snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
       let box = DeltaBox()
@@ -595,8 +597,10 @@ import Testing
           keychainManager: KeychainManager(),
           customWordsCoordinator: CustomWordsCoordinator(),
           permissions: PermissionsService(
-            accessibilityReader: { true }, flagStore: TestDefaults.permissionFlags()),
-          cloudModelList: { CloudModelListSeed.current },
+          accessibilityReader: { true },
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
+        cloudModelList: { CloudModelListSeed.current },
           snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
         ).emit()
         return box.value

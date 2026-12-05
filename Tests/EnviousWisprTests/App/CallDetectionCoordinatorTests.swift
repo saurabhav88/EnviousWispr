@@ -40,7 +40,12 @@
     final class Rig {
       let settings: SettingsManager
       let panel = FakePanel()
-      var phase: MeetingCoordinator.Phase = .idle
+      var phase: MeetingCoordinator.Phase = .idle {
+        didSet {
+          guard phase != oldValue else { return }
+          coordinator?.meetingPhaseChanged()
+        }
+      }
       var starts: [CallAppFamily?] = []
       var stops = 0
       /// #4249: the reason each stop carried, and the call facts reported to the meeting.
@@ -77,6 +82,9 @@
       /// Explicitly supplied only by independent call-state stories; defaults invent no continuity.
       let snapshotAnswer = OSAllocatedUnfairLock<CallEvidenceReader.Snapshot?>(initialState: nil)
       var blocked = false
+      /// #4893: runs inside a switch Yes's disk-space read.
+      var capacityRead: (@MainActor () async -> Void)?
+      var capacityReads = 0
       var dictation = false
       var polls = 0
       var polledHolders: [CallMicrophoneWatcher.Holder] = []
@@ -147,6 +155,10 @@
               return self.nextOutcome ?? .notIdle
             },
             detectedStartIsBlocked: { [weak self] in self?.blocked ?? true },
+            refreshStartCapacity: { [weak self] in
+              self?.capacityReads += 1
+              await self?.capacityRead?()
+            },
             dictationActive: { [weak self] in self?.dictation ?? false },
             showMeetingPage: { [weak self] in self?.pageShown += 1 },
             showMeetingModels: { [weak self] in self?.modelsPageShown += 1 },
@@ -238,6 +250,17 @@
       }
 
       func press(_ button: String) -> Bool { coordinator.press(button) }
+
+      func wireSettingsCallbacks() {
+        settings.onChange = { [weak coordinator] key in
+          if key == .meetingOnboardingComplete || key == .meetingCallDetection
+            || key == .meetingCallAppsOff || key == .meetingCallNoCounts
+            || key == .meetingCallFirstTipShown
+          {
+            coordinator?.settingsChanged()
+          }
+        }
+      }
 
       nonisolated static func snapshotValue(
         rule: CallAppCatalog.Rule, pid: Int32, evidence: CallEvidenceReader.Evidence,
@@ -2267,18 +2290,25 @@
       #expect(rig.panel.content.testName != "countdown:10")
     }
 
-    @Test("a switch Yes that a new Start could not finish keeps the meeting recording")
+    @Test("a switch Yes whose held disk read answers low keeps the meeting recording (#4893)")
     func blockedSwitchKeepsRecording() async throws {
       let rig = try Rig()
+      let disk = heldReadGate()
+      defer { disk.continuation.yield(()); disk.continuation.finish() }
       rig.phase = .recording(meetingID: UUID(), startedAt: rig.clock)
       rig.zoomReady()
       #expect(rig.panel.content.testName == "switchMeeting:Zoom")
-      rig.blocked = true
+      rig.capacityRead = { [unowned rig] in
+        for await _ in disk.stream { break }
+        rig.blocked = true
+      }
       #expect(rig.press("yes"))
-      await settleStarts()
+      #expect(await settleUntilObserved { rig.capacityReads == 1 })
+      #expect(rig.stops == 0)
+      disk.continuation.yield(())
+      #expect(await settleUntilObserved { rig.panel.content == .needsAttention })
       #expect(rig.stops == 0)
       #expect(rig.starts.isEmpty)
-      #expect(rig.panel.content == .needsAttention)
     }
 
     @Test("Yes after the app was switched off starts nothing")
@@ -2911,6 +2941,165 @@
       rig.zoomReady()
       #expect(await settleUntilObserved { rig.panel.content == .needsAttention })
       #expect(!rig.events.map(\.answer).contains(.autoStarted))
+    }
+
+    @Test("#5034: idle startup with detection off or enabled leaves presentation clock parked")
+    func offIdleLeavesClockParked() throws {
+      let rig = try Rig()
+      rig.wireSettingsCallbacks()
+      rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.off.rawValue
+      rig.coordinator.start()
+      defer { rig.coordinator.shutDown() }
+      #expect(!rig.coordinator.isClockRunningForTesting)
+
+      rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.ask.rawValue
+      #expect(!rig.coordinator.isClockRunningForTesting)
+
+      rig.settings.meetingOnboardingComplete = false
+      #expect(!rig.coordinator.isClockRunningForTesting)
+    }
+
+    @Test("#5034: Off-mode timed cards arm clock from parked state and clear on next tick")
+    func offModeTimedCardsDriveAndParkClock() async throws {
+      let rig = try Rig()
+      rig.wireSettingsCallbacks()
+      rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.off.rawValue
+      rig.coordinator.start()
+      defer { rig.coordinator.shutDown() }
+      #expect(!rig.coordinator.isClockRunningForTesting)
+
+      #expect(rig.coordinator.showNoTranscriptionEngine())
+      #expect(rig.panel.content == .noTranscriptionEngine)
+      #expect(rig.coordinator.isClockRunningForTesting)
+      rig.coordinator.fireClockForTesting()
+      #expect(rig.panel.content == nil)
+      #expect(!rig.coordinator.isClockRunningForTesting)
+
+      let rec1 = UUID()
+      let req1 = CallDetectionPolicy.AcceptedStart(
+        generation: 1, route: .menu, acceptedAt: rig.clock, fromCallPanel: false)
+      rig.coordinator.acceptedStart(req1)
+      rig.phase = .recording(meetingID: rec1, startedAt: rig.clock)
+      rig.coordinator.settledStart(req1, recordingID: rec1)
+      #expect(rig.coordinator.isClockRunningForTesting)
+      rig.advance(CallDetectionCoordinator.manualStartLength)
+      rig.coordinator.fireClockForTesting()
+      #expect(!rig.coordinator.isClockRunningForTesting)
+
+      // Off-mode Stop after manualCard expired schedules one idle cleanup pass and re-parks.
+      rig.phase = .idle
+      #expect(rig.coordinator.isClockRunningForTesting)
+      rig.coordinator.fireClockForTesting()
+      #expect(!rig.coordinator.isClockRunningForTesting)
+    }
+
+    @Test("#5034: unlinked recording, wake holdoff, switch expiry, nested settings, stale timer, and command logging")
+    func phaseWakeSwitchCoalescingAndLogging() async throws {
+      let rig = try Rig()
+      rig.wireSettingsCallbacks()
+      rig.coordinator.start()
+      defer { rig.coordinator.shutDown() }
+
+      // Unlinked recording keeps clock armed when enabled and parks after return to idle.
+      let id = UUID()
+      rig.phase = .recording(meetingID: id, startedAt: rig.clock)
+      #expect(rig.coordinator.isClockRunningForTesting)
+      rig.phase = .idle
+      #expect(rig.coordinator.isClockRunningForTesting)
+      rig.coordinator.fireClockForTesting()
+      #expect(!rig.coordinator.isClockRunningForTesting)
+
+      // Off-mode wake holdoff arms for 10 s and parks cleanly at boundary.
+      rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.off.rawValue
+      rig.coordinator.wakeForTesting()
+      #expect(rig.coordinator.isClockRunningForTesting)
+      rig.advance(CallDetectionPolicy.wakeHoldoff)
+      rig.coordinator.fireClockForTesting()
+      #expect(!rig.coordinator.isClockRunningForTesting)
+
+      // Nested .markFirstTipShown settings write coalesces without losing state, and ending the
+      // call after noteTimeout parks the clock.
+      rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.ask.rawValue
+      await rig.ongoingZoom()
+      #expect(rig.press("no"))
+      #expect(rig.panel.content == .firstTip)
+      #expect(rig.settings.meetingCallFirstTipShown)
+      rig.advance(CallDetectionPolicy.noteTimeout)
+      rig.coordinator.fireClockForTesting()
+      #expect(rig.panel.content == nil)
+      await rig.endedZoom()
+      rig.advance(CallDetectionPolicy.endConfirm + 0.5)
+      await rig.endedZoom()
+      rig.coordinator.fireClockForTesting()
+      #expect(!rig.coordinator.isClockRunningForTesting)
+
+      // Failed-switch offer expires at stoppedOffer and clock parks once the offered call ends.
+      let rigSwitch = try Rig()
+      rigSwitch.wireSettingsCallbacks()
+      rigSwitch.coordinator.start()
+      defer { rigSwitch.coordinator.shutDown() }
+      rigSwitch.phase = .recording(meetingID: UUID(), startedAt: rigSwitch.clock)
+      await rigSwitch.ongoingZoom()
+      rigSwitch.onStop = {
+        rigSwitch.snapshotAnswer.withLock {
+          $0 = Rig.snapshotValue(rule: .callWindow(.zoom), pid: 900_010, evidence: .unknown)
+        }
+        rigSwitch.polledHolders = []
+      }
+      #expect(rigSwitch.press("yes"))
+      #expect(await settleUntilObserved { rigSwitch.panel.content.testName == "switchNotConfirmed" })
+      #expect(rigSwitch.stops == 1)
+      rigSwitch.advance(CallDetectionPolicy.stoppedOffer)
+      rigSwitch.coordinator.fireClockForTesting()
+      #expect(rigSwitch.panel.content == nil)
+      await rigSwitch.endedZoom()
+      rigSwitch.advance(CallDetectionPolicy.endConfirm + 0.5)
+      await rigSwitch.endedZoom()
+      rigSwitch.coordinator.fireClockForTesting()
+      #expect(!rigSwitch.coordinator.isClockRunningForTesting)
+
+      // Stale clock callback after shutDown does nothing.
+      rigSwitch.coordinator.shutDown()
+      rigSwitch.coordinator.fireClockForTesting(stale: true)
+      #expect(!rigSwitch.coordinator.isClockRunningForTesting)
+    }
+
+    @Test("#5034: long transcript call-words tracking and unchanged-key command logging work cleanly")
+    func callWordsSinglePassAndCommandLogOnUnchangedState() async throws {
+      let rig = try Rig()
+      let id = UUID()
+      rig.phase = .recording(meetingID: id, startedAt: rig.clock)
+      var transcript = callWords(id, endMs: 100)
+      transcript.lines = (0..<50).map { i in
+        .init(
+          id: "c-\(i)", track: .callSound, kind: .confirmed, startMs: i * 100,
+          endMs: (i + 1) * 100, text: "w", pieces: MeetingTimedPiece.untimed("w"))
+      }
+      transcript.tracks[.microphone] = .init(status: .running)
+      rig.transcript = transcript
+      rig.coordinator.stepForTesting()
+      rig.advance(1)
+      rig.transcript?.lines.append(
+        .init(
+          id: "c-50", track: .callSound, kind: .confirmed, startMs: 5000, endMs: 5500,
+          text: "new", pieces: MeetingTimedPiece.untimed("new")))
+      rig.coordinator.stepForTesting()
+
+      // Command emission logs without a state line when diagnosticKey is unchanged, and still logs
+      // alongside real async start commands.
+      let rig2 = try Rig()
+      var loggedBatches: [[String]] = []
+      rig2.coordinator.onDecisionLogForTesting = { loggedBatches.append($0) }
+      rig2.zoomReady()
+      #expect(loggedBatches.last?.count == 1 && loggedBatches.last?[0].hasPrefix("state ") == true)
+      let batchCountBeforeCommand = loggedBatches.count
+      rig2.coordinator.logCommandOnCurrentStateForTesting(.start(operation: 99, family: .zoom))
+      #expect(loggedBatches.count == batchCountBeforeCommand + 1)
+      #expect(loggedBatches.last == ["command start app=zoom"])
+
+      #expect(rig2.press("yes"))
+      #expect(await settleUntilObserved { rig2.starts == [.zoom] })
+      #expect(loggedBatches.contains { $0.contains("command start app=zoom") })
     }
   }
   extension CallPromptContent {

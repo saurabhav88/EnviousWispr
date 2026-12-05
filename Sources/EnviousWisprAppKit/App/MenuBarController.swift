@@ -881,7 +881,7 @@ final class MenuBarController: NSObject {
       showAccessibilityWarning: permissions.menuAccessibilityWarning != nil,
       accessibilityShortcutStuck: permissions.menuAccessibilityWarning.map { $0 != .notAllowed }
         ?? false,
-      showMicrophoneWarning: permissions.microphonePermissionIsDenied,
+      showMicrophoneWarning: permissions.cachedMicrophonePermissionIsDenied,
       hasUpdater: sparkleUpdateController.hasUpdater,
       updateAvailable: pending != nil,
       showUpdateAlert: settings.showMenuBarUpdateAlert,

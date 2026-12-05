@@ -38,10 +38,12 @@ struct SettingsSearchBothLegsTests {
   /// wait is for a ready model and an ended pass.
   static func search(_ model: SettingsSearchModel, _ query: String) async -> [String] {
     model.setQuery(query)
-    _ = await SettingsSearchModelTests.waitUntil(seconds: 60) {
+    let settled = await SettingsSearchModelTests.waitUntil(seconds: 60) {
       guard case .ready = model.indexState else { return false }
-      return model.meaningModel == .ready && model.meaningPass != .pending
+      return !model.isWordSearchPending && model.meaningModel == .ready
+        && model.meaningPass != .pending
     }
+    #expect(settled, "search did not settle for \(query)")
     return model.results.map(\.entryID)
   }
 
@@ -359,7 +361,8 @@ struct SettingsSearchMeaningCampaignTests {
   static func passEnded(_ model: SettingsSearchModel) async -> Bool {
     await SettingsSearchModelTests.waitUntil(seconds: 120) {
       guard case .ready = model.indexState else { return false }
-      return model.meaningModel == .ready && model.meaningPass != .pending
+      return !model.isWordSearchPending && model.meaningModel == .ready
+        && model.meaningPass != .pending
     }
   }
 

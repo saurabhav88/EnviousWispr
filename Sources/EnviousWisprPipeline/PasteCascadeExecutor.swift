@@ -101,6 +101,26 @@ internal struct PasteDeliveryRequest {
   var origin: PasteDeliveryOrigin = .dictation
   /// #1070: opt-in shortcut for third-party remote desktop / VM clients. Defaults to `.off`.
   var remoteDesktopPasteMode: RemoteDesktopPasteMode = .off
+
+  /// Copy with clipboard restore disabled for fallback to `.kept` when snapshot capture fails (#4899).
+  func withoutClipboardRestore() -> PasteDeliveryRequest {
+    PasteDeliveryRequest(
+      legacyText: legacyText,
+      repairedText: repairedText,
+      caretContext: caretContext,
+      candidateDeletesDictatedText: candidateDeletesDictatedText,
+      targetApp: targetApp,
+      targetElement: targetElement,
+      targetElementIsRetried: targetElementIsRetried,
+      restoreClipboardAfterPaste: false,
+      keepDictationsOutOfClipboardHistory: keepDictationsOutOfClipboardHistory,
+      terminalBudget: terminalBudget,
+      takeID: takeID,
+      recordedWindow: recordedWindow,
+      capturedFieldWindow: capturedFieldWindow,
+      origin: origin,
+      remoteDesktopPasteMode: remoteDesktopPasteMode)
+  }
 }
 
 /// Typed outcome of a paste delivery operation. Authoritative input for both
@@ -979,6 +999,8 @@ internal final class PasteCascadeExecutor {
     var clipboardSuppressedByNewerWrite = false
     var clipboardAlreadyKeptByTier2 = false
     var expectedPrePostAbort = false
+    var didScheduleRestore = false
+    var lastSubmittedAlreadyUnmarkedLegacy = false
     let targetBundleID = request.targetApp?.bundleIdentifier
     let isRemoteDesktopTarget = SelectionAcquisition.isKeystrokeForwarding(targetBundleID)
     if !axTrusted {
@@ -1268,7 +1290,7 @@ internal final class PasteCascadeExecutor {
       } else if activated {
         // Revalidated AFTER activation, because bringing the app frontmost is
         // itself capable of moving focus and selection.
-        let payload = PasteService.payloadAtCommitBoundary(
+        var payload = PasteService.payloadAtCommitBoundary(
           legacy: request.legacyText,
           repaired: request.repairedText,
           context: request.caretContext,
@@ -1279,7 +1301,7 @@ internal final class PasteCascadeExecutor {
         // #3106: the arrival session reads the field (AX), so it is prepared HERE, before
         // the omnibox re-check below, which must stay the LAST AX-touching step before the write.
         // Cancelled by the branch-local defer on every exit but a dispatched Cmd+V.
-        let arrivalCapture = prepareArrivalCapture(
+        var arrivalCapture = prepareArrivalCapture(
           tier: .cgEvent, app: app, payloadText: payload.text, request: request,
           tier1BoundTheTarget: tier1BoundTheTarget)
         defer { arrivalCapture?.cancelUnlessCommitted() }
@@ -1340,142 +1362,193 @@ internal final class PasteCascadeExecutor {
             stage: "cgevent", reason: "chromium_omnibox_lost_focus_during_activation",
             bundleId: bundleId)
         } else {
-          tiersAttempted.append(.cgEvent)
-          // Snapshot immediately before the write, in the SAME block as the
-          // write itself (ClipboardIsolationFreezeTests.pasteRoutesUseCleanupSnapshot
-          // asserts every automatic route's snapshot and write share one code
-          // block). The re-check above makes accessibility calls, and anything
-          // copied while it runs would otherwise be captured as "the user's old
-          // clipboard" and then restored over (Codex review r5).
-          let snapshot: ClipboardSnapshot? =
-            keyClipboard.restore
-            ? ClipboardCleanup.snapshotForDelivery(from: pasteboard)
-            : {
-              ClipboardCleanup.deliveryClaimsBoard()
-              return nil
-            }()
-          submittedKind = payload.kind
-          copiesSubmittedLengths.append(payload.text.utf16.count)
-          #if DEBUG
-            submissionLedger.append(submissionToken(tier: .cgEvent, text: payload.text))
-          #endif
-          let pasteModifier: PasteService.PasteKeyModifier =
-            if classification == .remoteSession,
-              SelectionAcquisition.isThirdPartyRemoteDesktop(targetBundleID),
-              request.remoteDesktopPasteMode == .controlV
-            {
-              .control
-            } else {
-              .command
-            }
-          // The owner route posts at the destination's process; the front route posts at the
-          // session tap with the layout's "v" key (#3437, #1070).
-          let poster: @MainActor () -> PasteService.PasteKeystrokeResult
-          if let pid = Self.keystrokeProcess(ownerPath: gate.ownerPath, app: app) {
-            poster = { SyntheticCopyChord.postPasteResult(at: pid, modifier: pasteModifier) }
-          } else {
-            poster = {
-              PasteService.postPasteKeystrokeResult(
-                keyCode: SyntheticCopyChord.pasteKeyCode(for: pasteModifier),
-                modifier: pasteModifier)
-            }
-          }
-          // #1070: Apple Screen Sharing needs a cooperative focus bounce after writing to the
-          // local clipboard so `applicationDidBecomeActive:` syncs it to the remote Mac, followed
-          // by an ordered re-verification (slow AX Shared Clipboard -> captured element + window
-          // -> fast frontmost PID + clipboard receipt + user modifiers).
-          let expectedWindowForBounce: AXUIElement? =
-            switch activation.target {
-            case .window(let w), .recordedWindow(let w), .startFieldWindow(let w): w
-            case .none, .unreadable: request.capturedFieldWindow ?? request.recordedWindow
-            }
-          let isScreenSharingRemoteSession =
-            classification == .remoteSession && SelectionAcquisition.isScreenSharing(targetBundleID)
-          final class BounceReasonBox { var value: ClipboardFallbackReason? }
-          let bounceReason = BounceReasonBox()
-          let prePostGate: (@MainActor (_ writtenChangeCount: Int) async -> Bool)? =
-            if isScreenSharingRemoteSession {
-              { [pasteboard = self.pasteboard] writtenChangeCount in
-                guard await PasteService.bounceFocusForScreenSharing(targetApp: app) else {
-                  return false
-                }
-                let finalState = PasteService.screenSharingSharedClipboardState(
-                  pid: app.processIdentifier, bundleURL: app.bundleURL)
-                guard finalState == .on else {
-                  bounceReason.value =
-                    finalState == .off
-                    ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
-                  return false
-                }
-                guard
-                  PasteService.focusedElementAndWindowMatch(
-                    pid: app.processIdentifier,
-                    expectedElement: request.targetElement,
-                    expectedWindow: expectedWindowForBounce)
-                else { return false }
-                guard !app.isTerminated,
-                  NSWorkspace.shared.frontmostApplication?.processIdentifier
-                    == app.processIdentifier
-                else { return false }
-                guard pasteboard.changeCount == writtenChangeCount else { return false }
-                guard !PasteService.userModifiersHeld() else { return false }
-                return true
-              }
-            } else {
-              nil
-            }
-          let screenSharingHoldID: UUID? =
-            isScreenSharingRemoteSession ? ClipboardCleanup.beginAsyncBoardHold() : nil
-          defer {
-            if let screenSharingHoldID { ClipboardCleanup.endAsyncBoardHold(screenSharingHoldID) }
-          }
-          let dispatchResult = await PasteService.pasteToActiveApp(
-            payload.text, to: self.pasteboard,
-            kind: keyClipboard.kind,
-            beforeKeystroke: prePostGate,
-            postKeystroke: poster)
-          if let updatedReason = bounceReason.value {
-            clipboardFallbackReason = updatedReason
-          }
-          submittedClipboardChangeCount = dispatchResult.changeCount
-          switch dispatchResult {
-          case .dispatched:
-            tier = .cgEvent
-            arrivalCapture?.commit()
-            committedArrivalCapture = arrivalCapture
-          case .beforeKeystrokeAborted(_, let clipboardStillOurs):
-            expectedPrePostAbort = true
-            tierFailures["cgevent"] =
-              clipboardStillOurs ? "pre_post_aborted" : "pre_post_aborted_newer_clipboard"
-            emitTierFailureBreadcrumb(
+          tier2Commit: do {
+            let preSnapshotBoardCount = pasteboard.changeCount
+            let preSnapshotGeneration = ClipboardCleanup.deliveryGeneration
+            let preSnapshotBoardID = ObjectIdentifier(pasteboard)
+            let capture: ClipboardCleanup.DeliverySnapshotCapture =
+              keyClipboard.restore
+              ? await ClipboardCleanup.snapshotForDelivery(from: pasteboard)
+              : {
+                ClipboardCleanup.deliveryClaimsBoard()
+                return .unavailableOnStableBoard
+              }()
+            let snapshot: ClipboardSnapshot? = keyClipboard.restore ? capture.snapshot : nil
+            let captureSuspended = keyClipboard.restore && capture.didSuspend
+
+            var effectiveGate = gate
+            switch revalidateDestinationAfterSnapshotCapture(
+              capture: capture,
+              captureSuspended: captureSuspended,
+              tier: .cgEvent,
               stage: "cgevent",
-              reason: tierFailures["cgevent"] ?? "pre_post_aborted",
-              bundleId: bundleId
-            )
-            if !clipboardStillOurs {
+              app: app,
+              target: activation.target,
+              request: request,
+              tier1BoundTheTarget: tier1BoundTheTarget,
+              bundleId: bundleId,
+              requireCapturedFocus: requireCapturedFocus,
+              checkOmnibox: isChromiumOmnibox || (isRemoteDesktopTarget && classification == .textField),
+              preSnapshotBoardCount: preSnapshotBoardCount,
+              preSnapshotGeneration: preSnapshotGeneration,
+              preSnapshotBoardID: preSnapshotBoardID,
+              initialPayload: payload)
+            {
+            case .proceed(let refreshedPayload, let refreshedGate, let refreshedArrival):
+              payload = refreshedPayload
+              if let refreshedGate { effectiveGate = refreshedGate }
+              if let refreshedArrival {
+                arrivalCapture?.cancelUnlessCommitted()
+                arrivalCapture = refreshedArrival
+              }
+            case .suppressed(let failureReason):
               clipboardSuppressedByNewerWrite = true
               clipboardFallbackReason = .suppressedByNewerWrite
-            } else if !keyClipboard.restore, keyClipboard.kind == .kept,
-              payload.text == request.legacyText
-            {
-              clipboardAlreadyKeptByTier2 = true
+              tierFailures["cgevent"] = failureReason
+              if failureReason == "clipboard_changed_during_capture" {
+                emitTierFailureBreadcrumb(
+                  stage: "cgevent", reason: failureReason, bundleId: bundleId)
+              }
+              break tier2Commit
+            case .refused(let failureReason, let isWindowRefusal):
+              tierFailures["cgevent"] = failureReason
+              emitTierFailureBreadcrumb(stage: "cgevent", reason: failureReason, bundleId: bundleId)
+              if isWindowRefusal {
+                logWindowRefusal(
+                  stage: "cgevent", reason: failureReason, bundleId: bundleId, origin: request.origin)
+              }
+              break tier2Commit
             }
-          case .cgEventCreationFailed(let accessibilityTrusted, _):
-            cgEventFailureAccessibilityTrusted = accessibilityTrusted
-            tierFailures["cgevent"] = "creation_failed (ax_trusted=\(accessibilityTrusted))"
-            emitTierFailureBreadcrumb(
-              stage: "cgevent",
-              reason: "creation_failed (ax_trusted=\(accessibilityTrusted))",
-              bundleId: bundleId
-            )
-          }
-          if let snapshot, tier == .cgEvent {
-            // Scheduled, not awaited (#2197). Only when Tier 2 actually dispatched; a pre-post
-            // abort or creation failure falls through to Tier 3 and must not leave a stale restore.
-            ClipboardCleanup.scheduleRestore(
-              snapshot, changeCountAfterPaste: dispatchResult.changeCount,
-              markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
-              landing: landingCheck(for: arrivalCapture, request: request))
+
+            let keyClipboard =
+              (snapshot != nil) ? keyClipboard : (restore: false, kind: PasteService.WriteKind.kept)
+            tiersAttempted.append(.cgEvent)
+            submittedKind = payload.kind
+            copiesSubmittedLengths.append(payload.text.utf16.count)
+            lastSubmittedAlreadyUnmarkedLegacy =
+              payload.text == request.legacyText && keyClipboard.kind != .temporary
+            #if DEBUG
+              submissionLedger.append(submissionToken(tier: .cgEvent, text: payload.text))
+            #endif
+            let pasteModifier: PasteService.PasteKeyModifier =
+              if classification == .remoteSession,
+                SelectionAcquisition.isThirdPartyRemoteDesktop(targetBundleID),
+                request.remoteDesktopPasteMode == .controlV
+              {
+                .control
+              } else {
+                .command
+              }
+            // The owner route posts at the destination's process; the front route posts at the
+            // session tap with the layout's "v" key (#3437, #1070).
+            let poster: @MainActor () -> PasteService.PasteKeystrokeResult
+            if let pid = Self.keystrokeProcess(ownerPath: effectiveGate.ownerPath, app: app) {
+              poster = { SyntheticCopyChord.postPasteResult(at: pid, modifier: pasteModifier) }
+            } else {
+              poster = {
+                PasteService.postPasteKeystrokeResult(
+                  keyCode: SyntheticCopyChord.pasteKeyCode(for: pasteModifier),
+                  modifier: pasteModifier)
+              }
+            }
+            // #1070: Apple Screen Sharing needs a cooperative focus bounce after writing to the
+            // local clipboard so `applicationDidBecomeActive:` syncs it to the remote Mac, followed
+            // by an ordered re-verification (slow AX Shared Clipboard -> captured element + window
+            // -> fast frontmost PID + clipboard receipt + user modifiers).
+            let expectedWindowForBounce: AXUIElement? =
+              switch activation.target {
+              case .window(let w), .recordedWindow(let w), .startFieldWindow(let w): w
+              case .none, .unreadable: request.capturedFieldWindow ?? request.recordedWindow
+              }
+            let isScreenSharingRemoteSession =
+              classification == .remoteSession
+              && SelectionAcquisition.isScreenSharing(targetBundleID)
+            final class BounceReasonBox { var value: ClipboardFallbackReason? }
+            let bounceReason = BounceReasonBox()
+            let prePostGate: (@MainActor (_ writtenChangeCount: Int) async -> Bool)? =
+              if isScreenSharingRemoteSession {
+                { [pasteboard = self.pasteboard] writtenChangeCount in
+                  guard await PasteService.bounceFocusForScreenSharing(targetApp: app) else {
+                    return false
+                  }
+                  let finalState = PasteService.screenSharingSharedClipboardState(
+                    pid: app.processIdentifier, bundleURL: app.bundleURL)
+                  guard finalState == .on else {
+                    bounceReason.value =
+                      finalState == .off
+                      ? .screenSharingClipboardOff : .screenSharingClipboardUnreadable
+                    return false
+                  }
+                  guard
+                    PasteService.focusedElementAndWindowMatch(
+                      pid: app.processIdentifier,
+                      expectedElement: request.targetElement,
+                      expectedWindow: expectedWindowForBounce)
+                  else { return false }
+                  guard !app.isTerminated,
+                    NSWorkspace.shared.frontmostApplication?.processIdentifier
+                      == app.processIdentifier
+                  else { return false }
+                  guard pasteboard.changeCount == writtenChangeCount else { return false }
+                  guard !PasteService.userModifiersHeld() else { return false }
+                  return true
+                }
+              } else {
+                nil
+              }
+            let screenSharingHoldID: UUID? =
+              isScreenSharingRemoteSession ? ClipboardCleanup.beginAsyncBoardHold() : nil
+            defer {
+              if let screenSharingHoldID { ClipboardCleanup.endAsyncBoardHold(screenSharingHoldID) }
+            }
+            let dispatchResult = await PasteService.pasteToActiveApp(
+              payload.text, to: self.pasteboard,
+              kind: keyClipboard.kind,
+              beforeKeystroke: prePostGate,
+              postKeystroke: poster)
+            if let updatedReason = bounceReason.value {
+              clipboardFallbackReason = updatedReason
+            }
+            submittedClipboardChangeCount = dispatchResult.changeCount
+            switch dispatchResult {
+            case .dispatched:
+              tier = .cgEvent
+              arrivalCapture?.commit()
+              committedArrivalCapture = arrivalCapture
+            case .beforeKeystrokeAborted(_, let clipboardStillOurs):
+              expectedPrePostAbort = true
+              tierFailures["cgevent"] =
+                clipboardStillOurs ? "pre_post_aborted" : "pre_post_aborted_newer_clipboard"
+              emitTierFailureBreadcrumb(
+                stage: "cgevent",
+                reason: tierFailures["cgevent"] ?? "pre_post_aborted",
+                bundleId: bundleId
+              )
+              if !clipboardStillOurs {
+                clipboardSuppressedByNewerWrite = true
+                clipboardFallbackReason = .suppressedByNewerWrite
+              } else if !keyClipboard.restore, keyClipboard.kind == .kept,
+                payload.text == request.legacyText
+              {
+                clipboardAlreadyKeptByTier2 = true
+              }
+            case .cgEventCreationFailed(let accessibilityTrusted, _):
+              cgEventFailureAccessibilityTrusted = accessibilityTrusted
+              tierFailures["cgevent"] = "creation_failed (ax_trusted=\(accessibilityTrusted))"
+              emitTierFailureBreadcrumb(
+                stage: "cgevent",
+                reason: "creation_failed (ax_trusted=\(accessibilityTrusted))",
+                bundleId: bundleId
+              )
+            }
+            if let snapshot, tier == .cgEvent {
+              didScheduleRestore = true
+              ClipboardCleanup.scheduleRestore(
+                snapshot, changeCountAfterPaste: dispatchResult.changeCount,
+                markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
+                on: self.pasteboard,
+                landing: landingCheck(for: arrivalCapture, request: request))
+            }
           }
         }
       } else if !isRemoteDesktopTarget {
@@ -1498,7 +1571,7 @@ internal final class PasteCascadeExecutor {
         // of history; #2197 gave it its own name so an edit to one cannot
         // silently retune the other.
         try? await Task.sleep(for: .milliseconds(TimingConstants.activationSettleBeforePasteMs))
-        let payload = PasteService.payloadAtCommitBoundary(
+        var payload = PasteService.payloadAtCommitBoundary(
           legacy: request.legacyText,
           repaired: request.repairedText,
           context: request.caretContext,
@@ -1509,7 +1582,7 @@ internal final class PasteCascadeExecutor {
         // #3106: prepared BEFORE the checks below, which stay the last AX-touching steps before
         // `pasteViaAppleScript`. #3121 R2-2: also before the clipboard write, so a refusal writes
         // nothing; the session's deadline starts only at `commit`.
-        let arrivalCapture = prepareArrivalCapture(
+        var arrivalCapture = prepareArrivalCapture(
           tier: .appleScript, app: app, payloadText: payload.text, request: request,
           tier1BoundTheTarget: tier1BoundTheTarget)
         defer { arrivalCapture?.cancelUnlessCommitted() }
@@ -1558,49 +1631,124 @@ internal final class PasteCascadeExecutor {
             stage: "applescript", reason: "chromium_omnibox_lost_focus_during_activation",
             bundleId: bundleId)
         } else {
-          // Same ordering as Tier 2: snapshot after the re-checks, immediately before the write.
-          // #2465: the restore-OFF arm still WRITES the board, so an in-flight Quick Add takeover
-          // has to learn it lost — `snapshotForDelivery` is the only thing that used to say so,
-          // and it does not run on this arm.
-          let snapshot: ClipboardSnapshot? =
-            keyClipboard.restore
-            ? ClipboardCleanup.snapshotForDelivery(from: pasteboard)
-            : {
-              ClipboardCleanup.deliveryClaimsBoard()
-              return nil
-            }()
-          submittedKind = payload.kind
-          copiesSubmittedLengths.append(payload.text.utf16.count)
-          #if DEBUG
-            submissionLedger.append(submissionToken(tier: .appleScript, text: payload.text))
-          #endif
-          let changeCount = PasteService.copyToClipboardReturningChangeCount(
-            payload.text, to: self.pasteboard,
-            kind: keyClipboard.kind)
-          submittedClipboardChangeCount = changeCount
-          tiersAttempted.append(.appleScript)
-          let tier2bStart = CFAbsoluteTimeGetCurrent()
-          logPasteTimingStart(
-            step: "tier2b_applescript", startedAt: tier2bStart, bundleId: bundleId)
-          let appleScriptSucceeded = PasteService.pasteViaAppleScript(pid: app.processIdentifier)
-          logPasteTiming(
-            step: "tier2b_applescript", startedAt: tier2bStart,
-            elapsedMs: (CFAbsoluteTimeGetCurrent() - tier2bStart) * 1000,
-            outcome: appleScriptSucceeded ? "succeeded" : "refused", bundleId: bundleId)
-          if appleScriptSucceeded {
-            tier = .appleScript
-            arrivalCapture?.commit()
-            committedArrivalCapture = arrivalCapture
-          } else {
-            tierFailures["applescript"] = "refused"
-            emitTierFailureBreadcrumb(stage: "applescript", reason: "refused", bundleId: bundleId)
-          }
-          if let snapshot {
-            ClipboardCleanup.scheduleRestore(
-              snapshot, changeCountAfterPaste: changeCount,
-              markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
-              landing: tier == .appleScript
-                ? landingCheck(for: arrivalCapture, request: request) : nil)
+          tier2bCommit: do {
+            let preSnapshotBoardCount = pasteboard.changeCount
+            let preSnapshotGeneration = ClipboardCleanup.deliveryGeneration
+            let preSnapshotBoardID = ObjectIdentifier(pasteboard)
+            let capture: ClipboardCleanup.DeliverySnapshotCapture =
+              keyClipboard.restore
+              ? await ClipboardCleanup.snapshotForDelivery(from: pasteboard)
+              : {
+                ClipboardCleanup.deliveryClaimsBoard()
+                return .unavailableOnStableBoard
+              }()
+            let snapshot: ClipboardSnapshot? = keyClipboard.restore ? capture.snapshot : nil
+            let captureSuspended = keyClipboard.restore && capture.didSuspend
+
+            switch revalidateDestinationAfterSnapshotCapture(
+              capture: capture,
+              captureSuspended: captureSuspended,
+              tier: .appleScript,
+              stage: "applescript",
+              app: app,
+              target: activation.target,
+              request: request,
+              tier1BoundTheTarget: tier1BoundTheTarget,
+              bundleId: bundleId,
+              requireCapturedFocus: requireCapturedFocus,
+              checkOmnibox: isChromiumOmnibox,
+              preSnapshotBoardCount: preSnapshotBoardCount,
+              preSnapshotGeneration: preSnapshotGeneration,
+              preSnapshotBoardID: preSnapshotBoardID,
+              initialPayload: payload)
+            {
+            case .proceed(let refreshedPayload, _, let refreshedArrival):
+              payload = refreshedPayload
+              if let refreshedArrival {
+                arrivalCapture?.cancelUnlessCommitted()
+                arrivalCapture = refreshedArrival
+              }
+            case .suppressed(let failureReason):
+              clipboardSuppressedByNewerWrite = true
+              clipboardFallbackReason = .suppressedByNewerWrite
+              tierFailures["applescript"] = failureReason
+              if failureReason == "clipboard_changed_during_capture" {
+                emitTierFailureBreadcrumb(
+                  stage: "applescript", reason: failureReason, bundleId: bundleId)
+              }
+              break tier2bCommit
+            case .refused(let failureReason, let isWindowRefusal):
+              tierFailures["applescript"] = failureReason
+              emitTierFailureBreadcrumb(
+                stage: "applescript", reason: failureReason, bundleId: bundleId)
+              if isWindowRefusal {
+                logWindowRefusal(
+                  stage: "applescript", reason: failureReason, bundleId: bundleId,
+                  origin: request.origin)
+              }
+              break tier2bCommit
+            }
+
+            let keyClipboard =
+              (snapshot != nil) ? keyClipboard : (restore: false, kind: PasteService.WriteKind.kept)
+            let preWriteCount = pasteboard.changeCount
+            let writeReceipt = PasteService.copyToClipboardReturningChangeCount(
+              payload.text, to: self.pasteboard,
+              kind: keyClipboard.kind)
+            let changeCount = writeReceipt.changeCount
+            if writeReceipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
+              submittedKind = payload.kind
+              copiesSubmittedLengths.append(payload.text.utf16.count)
+              lastSubmittedAlreadyUnmarkedLegacy =
+                payload.text == request.legacyText && keyClipboard.kind != .temporary
+              #if DEBUG
+                submissionLedger.append(
+                  submissionToken(tier: .appleScript, text: payload.text))
+              #endif
+              submittedClipboardChangeCount = changeCount
+              tiersAttempted.append(.appleScript)
+              let tier2bStart = CFAbsoluteTimeGetCurrent()
+              logPasteTimingStart(
+                step: "tier2b_applescript", startedAt: tier2bStart, bundleId: bundleId)
+              let appleScriptSucceeded = PasteService.pasteViaAppleScript(pid: app.processIdentifier)
+              logPasteTiming(
+                step: "tier2b_applescript", startedAt: tier2bStart,
+                elapsedMs: (CFAbsoluteTimeGetCurrent() - tier2bStart) * 1000,
+                outcome: appleScriptSucceeded ? "succeeded" : "refused", bundleId: bundleId)
+              if appleScriptSucceeded {
+                tier = .appleScript
+                arrivalCapture?.commit()
+                committedArrivalCapture = arrivalCapture
+              } else {
+                tierFailures["applescript"] = "refused"
+                emitTierFailureBreadcrumb(
+                  stage: "applescript", reason: "refused", bundleId: bundleId)
+              }
+              if let snapshot {
+                didScheduleRestore = true
+                ClipboardCleanup.scheduleRestore(
+                  snapshot, changeCountAfterPaste: changeCount,
+                  markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
+                  on: self.pasteboard,
+                  landing: tier == .appleScript
+                    ? landingCheck(for: arrivalCapture, request: request) : nil)
+              }
+            } else {
+              if let snapshot, !writeReceipt.wrote, !writeReceipt.lostOwnership,
+                writeReceipt.changeCount != preWriteCount,
+                pasteboard.changeCount == writeReceipt.changeCount
+              {
+                PasteService.restoreClipboard(
+                  snapshot, changeCountAfterPaste: writeReceipt.changeCount,
+                  markTransient: keyClipboard.kind == .temporary, on: self.pasteboard)
+              } else if writeReceipt.lostOwnership || pasteboard.changeCount != writeReceipt.changeCount {
+                clipboardSuppressedByNewerWrite = true
+                clipboardFallbackReason = .suppressedByNewerWrite
+              }
+              tierFailures["applescript"] = "clipboard_write_failed"
+              emitTierFailureBreadcrumb(
+                stage: "applescript", reason: "clipboard_write_failed", bundleId: bundleId)
+            }
           }
         }
       }
@@ -1648,113 +1796,171 @@ internal final class PasteCascadeExecutor {
         logWindowRefusal(
           stage: "activation", reason: reason, bundleId: bundleId, origin: request.origin)
       } else if activation.activated {
-        // Put our text on the clipboard BEFORE probing enabled-state: apps grey
-        // out Paste when the clipboard is empty/incompatible (#729 Codex r1).
-        // #2465: the restore-OFF arm still WRITES the board, so an in-flight Quick Add takeover has
-        // to learn it lost — `snapshotForDelivery` is the only thing that used to say so, and it
-        // does not run on this arm.
-        let snapshot: ClipboardSnapshot? =
-          request.restoreClipboardAfterPaste
-          ? ClipboardCleanup.snapshotForDelivery(from: pasteboard)
-          : {
-            ClipboardCleanup.deliveryClaimsBoard()
-            return nil
-          }()
-        // Selected through the same owner as every other route. A container
-        // target should never HAVE a candidate — the context reader refuses any
-        // role that is not a text role — but this route asks the same question
-        // rather than relying on that argument staying true.
-        let payload = PasteService.payloadAtCommitBoundary(
-          legacy: request.legacyText,
-          repaired: request.repairedText,
-          context: request.caretContext,
-          element: request.targetElement,
-          candidateDeletesDictatedText: request.candidateDeletesDictatedText,
-          requireCaretUnchanged: request.targetElementIsRetried,
-          terminalBudget: request.terminalBudget)
-        submittedKind = payload.kind
-        copiesSubmittedLengths.append(payload.text.utf16.count)
-        #if DEBUG
-          submissionLedger.append(submissionToken(tier: .menuPaste, text: payload.text))
-        #endif
-        let changeCount = PasteService.copyToClipboardReturningChangeCount(
-          payload.text, to: self.pasteboard,
-          kind: request.pasteWriteKind)
-        submittedClipboardChangeCount = changeCount
-        switch PasteService.findPasteMenuItem(pid: app.processIdentifier) {
-        case .found(let menuItem):
-          switch PasteService.isMenuItemEnabled(menuItem) {
-          case .enabled:
-            // Scenario B: a real paste target. Enabled item found.
-            menuProbe = .targetEnabled
-            // #3106: prepared once the enabled item is known, immediately before AXPress.
-            let arrivalCapture = prepareArrivalCapture(
-              tier: .menuPaste, app: app, payloadText: payload.text, request: request,
-              tier1BoundTheTarget: policy.boundTier1MessagingTimeout
-                && tiersAttempted.contains(.axDirect))
-            defer { arrivalCapture?.cancelUnlessCommitted() }
-            // #3121 R2-1/R2-4: the menu probe's AX reads above can move focus; this is the last
-            // AX step before AXPress, and `.menuPaste` counts as attempted only once it passes.
-            let gate = dispatchGate(
-              app: app, target: activation.target, element: request.targetElement,
-              tier1BoundTheTarget: false, takeID: request.takeID, bundleId: bundleId,
-              origin: request.origin)
-            // `dispatchGate` read the destination last (the front app, or the confirmed focus owner
-            // with the captured field, #3423); no AX step follows it before AXPress.
-            let dispatchRefusal = gate.refusal
-            if let windowRefusal = dispatchRefusal {
-              // The payload stays on the clipboard, as on the `.disabled` arm; Tier 3 follows.
-              let reason = "target_window_not_confirmed(\(windowRefusal))"
-              tierFailures["menu_paste"] = reason
-              emitTierFailureBreadcrumb(stage: "menu_paste", reason: reason, bundleId: bundleId)
-              logWindowRefusal(
-                stage: "menu_paste", reason: reason, bundleId: bundleId, origin: request.origin)
-            } else {
-              tiersAttempted.append(.menuPaste)
-              if PasteService.pressMenuItem(menuItem) {
-                tier = .menuPaste
-                arrivalCapture?.commit()
-                committedArrivalCapture = arrivalCapture
-                // Restore the user's prior clipboard after the paste lands.
-                if let snapshot {
-                  ClipboardCleanup.scheduleRestore(
-                    snapshot, changeCountAfterPaste: changeCount,
-                    markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
-                    landing: landingCheck(for: arrivalCapture, request: request))
-                }
+        tier2cCommit: do {
+          let preSnapshotBoardCount = pasteboard.changeCount
+          let preSnapshotGeneration = ClipboardCleanup.deliveryGeneration
+          let preSnapshotBoardID = ObjectIdentifier(pasteboard)
+          let capture: ClipboardCleanup.DeliverySnapshotCapture =
+            request.restoreClipboardAfterPaste
+            ? await ClipboardCleanup.snapshotForDelivery(from: pasteboard)
+            : {
+              ClipboardCleanup.deliveryClaimsBoard()
+              return .unavailableOnStableBoard
+            }()
+          let snapshot: ClipboardSnapshot? = request.restoreClipboardAfterPaste ? capture.snapshot : nil
+          let captureSuspended = request.restoreClipboardAfterPaste && capture.didSuspend
+
+          switch capture {
+          case .changedDuringRead:
+            clipboardSuppressedByNewerWrite = true
+            clipboardFallbackReason = .suppressedByNewerWrite
+            tierFailures["menu_paste"] = "clipboard_changed_during_capture"
+            break tier2cCommit
+          case .cancelled:
+            clipboardSuppressedByNewerWrite = true
+            clipboardFallbackReason = .suppressedByNewerWrite
+            tierFailures["menu_paste"] = "capture_cancelled"
+            break tier2cCommit
+          case .captured, .capturedSynchronously, .unavailableOnStableBoard:
+            if captureSuspended {
+              let preWriteGate = evaluateDispatchGate(
+                app: app, target: activation.target, element: request.targetElement,
+                tier1BoundTheTarget: false, takeID: request.takeID, bundleId: bundleId,
+                origin: request.origin)
+              let preWriteRefusal =
+                preWriteGate.refusal
+                ?? Self.appFrontRefusal(
+                  finalDestinationActivity(
+                    app: app, element: request.targetElement, gate: preWriteGate),
+                  ownerPathOnly: preWriteGate.ownerPath)
+              if Task.isCancelled {
+                clipboardSuppressedByNewerWrite = true
+                clipboardFallbackReason = .suppressedByNewerWrite
+                tierFailures["menu_paste"] = "capture_cancelled"
+                break tier2cCommit
+              } else if ObjectIdentifier(pasteboard) != preSnapshotBoardID
+                || ClipboardCleanup.deliveryGeneration != preSnapshotGeneration
+                || pasteboard.changeCount != preSnapshotBoardCount
+              {
+                clipboardSuppressedByNewerWrite = true
+                clipboardFallbackReason = .suppressedByNewerWrite
+                tierFailures["menu_paste"] = "clipboard_changed_during_capture"
+                break tier2cCommit
+              } else if let windowRefusal = preWriteRefusal {
+                let reason = "target_window_not_confirmed(\(windowRefusal))"
+                tierFailures["menu_paste"] = reason
+                emitTierFailureBreadcrumb(stage: "menu_paste", reason: reason, bundleId: bundleId)
+                logWindowRefusal(
+                  stage: "menu_paste", reason: reason, bundleId: bundleId, origin: request.origin)
+                break tier2cCommit
               } else {
-                // Enabled but AXPress failed. Leave the payload on the clipboard
-                // (do NOT restore) so the user's manual Cmd+V still works.
-                tierFailures["menu_paste"] = "press_failed"
-                emitTierFailureBreadcrumb(
-                  stage: "menu_paste", reason: "press_failed", bundleId: bundleId)
+                ClipboardCleanup.deliveryClaimsBoard()
               }
             }
-          case .disabled:
-            // Scenario A: item found but disabled. Leave the payload on the
-            // clipboard; Tier 3 overlay follows.
-            menuProbe = .noTarget
-          case .unreadable:
-            // Enabled-state AX read failed — unknown, not a confirmed refusal.
-            menuProbe = .unreadable
           }
-        case .confirmedAbsent:
-          // Scenario A: no paste target. Leave the payload on the clipboard;
-          // Tier 3 overlay follows.
-          menuProbe = .noTarget
-        case .depthLimited:
-          // We stopped looking before the tree ran out. Not a confirmed
-          // refusal, and delivery is unaffected — this behaves exactly as
-          // `.unreadable` does here (#1332).
-          menuProbe = .depthLimited
-        case .unreadable:
-          // Menu bar (or traversal) AX read failed — unknown, not a confirmed
-          // refusal (#1435). Since #1332 this ALSO includes the one-second AX
-          // messaging timeout, which was never in force before. A slow or
-          // unknown probe deliberately keeps full alerting rather than becoming
-          // `no_paste_target`, so this branch can raise the alert count on a
-          // slow app even though the change as a whole reduces it.
-          menuProbe = .unreadable
+
+          let request = (snapshot != nil) ? request : request.withoutClipboardRestore()
+          let payload = PasteService.payloadAtCommitBoundary(
+            legacy: request.legacyText,
+            repaired: request.repairedText,
+            context: request.caretContext,
+            element: request.targetElement,
+            candidateDeletesDictatedText: request.candidateDeletesDictatedText,
+            requireCaretUnchanged: request.targetElementIsRetried,
+            terminalBudget: request.terminalBudget)
+          let preWriteCount = pasteboard.changeCount
+          let writeReceipt = PasteService.copyToClipboardReturningChangeCount(
+            payload.text, to: self.pasteboard,
+            kind: request.pasteWriteKind)
+          let changeCount = writeReceipt.changeCount
+          if !writeReceipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
+            if let snapshot, !writeReceipt.wrote, !writeReceipt.lostOwnership,
+              writeReceipt.changeCount != preWriteCount,
+              pasteboard.changeCount == writeReceipt.changeCount
+            {
+              PasteService.restoreClipboard(
+                snapshot, changeCountAfterPaste: writeReceipt.changeCount,
+                markTransient: request.pasteWriteKind == .temporary, on: self.pasteboard)
+            } else if writeReceipt.lostOwnership || pasteboard.changeCount != writeReceipt.changeCount {
+              clipboardSuppressedByNewerWrite = true
+              clipboardFallbackReason = .suppressedByNewerWrite
+            }
+            tierFailures["menu_paste"] = "clipboard_write_failed"
+            emitTierFailureBreadcrumb(
+              stage: "menu_paste", reason: "clipboard_write_failed", bundleId: bundleId)
+          } else {
+            submittedKind = payload.kind
+            copiesSubmittedLengths.append(payload.text.utf16.count)
+            lastSubmittedAlreadyUnmarkedLegacy =
+              payload.text == request.legacyText && request.pasteWriteKind != .temporary
+            #if DEBUG
+              submissionLedger.append(submissionToken(tier: .menuPaste, text: payload.text))
+            #endif
+            submittedClipboardChangeCount = changeCount
+            switch PasteService.findPasteMenuItem(pid: app.processIdentifier) {
+            case .found(let menuItem):
+              switch PasteService.isMenuItemEnabled(menuItem) {
+              case .enabled:
+                // Scenario B: a real paste target. Enabled item found.
+                menuProbe = .targetEnabled
+                // #3106: prepared once the enabled item is known, immediately before AXPress.
+                let arrivalCapture = prepareArrivalCapture(
+                  tier: .menuPaste, app: app, payloadText: payload.text, request: request,
+                  tier1BoundTheTarget: policy.boundTier1MessagingTimeout
+                    && tiersAttempted.contains(.axDirect))
+                defer { arrivalCapture?.cancelUnlessCommitted() }
+                // #3121 R2-1/R2-4: the menu probe's AX reads above can move focus; this is the last
+                // AX step before AXPress, and `.menuPaste` counts as attempted only once it passes.
+                let gate = dispatchGate(
+                  app: app, target: activation.target, element: request.targetElement,
+                  tier1BoundTheTarget: false, takeID: request.takeID, bundleId: bundleId,
+                  origin: request.origin)
+                // `dispatchGate` read the destination last (the front app, or the confirmed focus owner
+                // with the captured field, #3423); no AX step follows it before AXPress.
+                let dispatchRefusal = gate.refusal
+                if let windowRefusal = dispatchRefusal {
+                  // The payload stays on the clipboard, as on the `.disabled` arm; Tier 3 follows.
+                  let reason = "target_window_not_confirmed(\(windowRefusal))"
+                  tierFailures["menu_paste"] = reason
+                  emitTierFailureBreadcrumb(stage: "menu_paste", reason: reason, bundleId: bundleId)
+                  logWindowRefusal(
+                    stage: "menu_paste", reason: reason, bundleId: bundleId, origin: request.origin)
+                } else {
+                  tiersAttempted.append(.menuPaste)
+                  if PasteService.pressMenuItem(menuItem) {
+                    tier = .menuPaste
+                    arrivalCapture?.commit()
+                    committedArrivalCapture = arrivalCapture
+                    // Restore the user's prior clipboard after the paste lands.
+                    if let snapshot {
+                      didScheduleRestore = true
+                      ClipboardCleanup.scheduleRestore(
+                        snapshot, changeCountAfterPaste: changeCount,
+                        markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
+                        on: self.pasteboard,
+                        landing: landingCheck(for: arrivalCapture, request: request))
+                    }
+                  } else {
+                    // Enabled but AXPress failed. Leave the payload on the clipboard
+                    // (do NOT restore) so the user's manual Cmd+V still works.
+                    tierFailures["menu_paste"] = "press_failed"
+                    emitTierFailureBreadcrumb(
+                      stage: "menu_paste", reason: "press_failed", bundleId: bundleId)
+                  }
+                }
+              case .disabled:
+                menuProbe = .noTarget
+              case .unreadable:
+                menuProbe = .unreadable
+              }
+            case .confirmedAbsent:
+              menuProbe = .noTarget
+            case .depthLimited:
+              menuProbe = .depthLimited
+            case .unreadable:
+              menuProbe = .unreadable
+            }
+          }
         }
       } else {
         // Activation timed out for .nonText: do NOT route to the English-only
@@ -1780,14 +1986,16 @@ internal final class PasteCascadeExecutor {
           // ways to say so — it never snapshots and never restores. A Quick Add takeover in flight would
           // have read this payload as the target app's Copy response and then restored over it.
           ClipboardCleanup.deliveryClaimsBoard()
-          fallbackClipboardChangeCount = PasteService.copyToClipboardReturningChangeCount(
+          let preWriteCount = pasteboard.changeCount
+          let receipt = PasteService.copyToClipboardReturningChangeCount(
             request.legacyText, to: self.pasteboard, kind: .kept)
-          // An earlier route may have SUBMITTED the contextual payload and failed.
-          // What the user can now paste by hand is this legacy text, so that is what
-          // the record has to say (Codex review r4) — otherwise the field reports a
-          // contextual paste for a dictation the user pasted manually from today's
-          // payload.
-          submittedKind = .legacy
+          if receipt.ownsBoard(on: self.pasteboard, previousCount: preWriteCount) {
+            fallbackClipboardChangeCount = receipt.changeCount
+            submittedKind = .legacy
+          } else if pasteboard.changeCount != receipt.changeCount {
+            clipboardSuppressedByNewerWrite = true
+            clipboardFallbackReason = .suppressedByNewerWrite
+          }
         }
       }
       if !canAttemptKeyPaste {
@@ -1798,40 +2006,24 @@ internal final class PasteCascadeExecutor {
           )
         }
       }
-    } else if classification != .remoteSession, !request.restoreClipboardAfterPaste,
+    } else if classification != .remoteSession, !didScheduleRestore,
       let submitted = submittedClipboardChangeCount,
       let landing = landingCheck(for: committedArrivalCapture, request: request)
     {
-      // #3106 PR B, clipboard restore OFF: a committed key paste on a route that could keep a miss
-      // gets ONE owned cleanup, even with an already-legacy payload, so the same task can wait for
-      // the landing decision. It still performs today's legacy rewrite at today's moment (skipped
-      // when the board already holds the legacy text) and only then waits; see
-      // `ClipboardCleanup.scheduleLegacyRewrite`. Every other case falls to the branch below
-      // unchanged.
-      // #1070: a remote session never enters here. Its landing cannot be read, so it takes no
-      // landing wait and shows no retained notice; the branch below keeps the guarded legacy
-      // rewrite with its own restore decision (`keyClipboard.restore`, always false for it).
       ClipboardCleanup.scheduleLegacyRewrite(
         legacyText: request.legacyText, submittedChangeCount: submitted, tier: tier,
+        on: self.pasteboard, alreadyUnmarkedLegacy: lastSubmittedAlreadyUnmarkedLegacy,
         landing: landing)
     } else if mustRewriteClipboardToLegacy(
       submitted: submittedKind,
       routeWroteClipboard: tier != .axDirect,
-      willRestoreUserClipboard: keyClipboard.restore,
+      willRestoreUserClipboard: didScheduleRestore,
       fellBackToClipboardOnly: false)
     {
-      // A clipboard route delivered contextual text and nothing else is going to
-      // clear it. The wait exists for the same reason the restore path waits: the
-      // Cmd+V we posted is read by the target app asynchronously, and replacing
-      // the clipboard underneath it would deliver today's payload instead of the
-      // one we just chose — silently undoing the feature at the last step.
-      //
-      // Scheduled rather than awaited (#2197). The freshness guard still runs
-      // AFTER the wait, inside the scheduled body, because the POLICY question
-      // was answered here and the FRESHNESS question can only be answered later.
       if let submitted = submittedClipboardChangeCount {
         ClipboardCleanup.scheduleLegacyRewrite(
-          legacyText: request.legacyText, submittedChangeCount: submitted, tier: tier)
+          legacyText: request.legacyText, submittedChangeCount: submitted, tier: tier,
+          on: self.pasteboard, alreadyUnmarkedLegacy: lastSubmittedAlreadyUnmarkedLegacy)
       }
     }
 
@@ -2130,6 +2322,126 @@ internal final class PasteCascadeExecutor {
   /// `PasteTargetWindowGate` passes. Its own cumulative 0.5 s budget, which the Chromium omnibox
   /// re-check that follows it shares (`remainingGateSeconds`). Nil means dispatch may proceed.
   func dispatchGate(
+    app: NSRunningApplication, target: PasteTargetWindow, element: AXUIElement?,
+    tier1BoundTheTarget: Bool, takeID: String?, bundleId: String,
+    origin: PasteDeliveryOrigin = .dictation, requireCapturedFocus: Bool = false
+  ) -> DispatchGate {
+    evaluateDispatchGate(
+      app: app, target: target, element: element, tier1BoundTheTarget: tier1BoundTheTarget,
+      takeID: takeID, bundleId: bundleId, origin: origin,
+      requireCapturedFocus: requireCapturedFocus)
+  }
+
+  /// Synchronous post-capture revalidation shared by Tier 2 and Tier 2b (#4899).
+  ///
+  /// When snapshot capture suspended on an off-main foreign read, refreshes the commit payload and
+  /// arrival baseline, re-runs the synchronous destination gate + omnibox check + front check, and
+  /// re-verifies cancellation, board identity, delivery generation, and `changeCount` right before
+  /// recording attempted tiers or mutating the clipboard.
+  enum PostCaptureRevalidationResult {
+    case proceed(
+      payload: (text: String, kind: PasteService.PastePayloadKind),
+      gate: DispatchGate?,
+      arrivalCapture: PasteArrivalCapture?)
+    case suppressed(reason: String)
+    case refused(reason: String, isWindowRefusal: Bool)
+  }
+
+  func revalidateDestinationAfterSnapshotCapture(
+    capture: ClipboardCleanup.DeliverySnapshotCapture,
+    captureSuspended: Bool,
+    tier: PasteTier,
+    stage: String,
+    app: NSRunningApplication,
+    target: PasteTargetWindow,
+    request: PasteDeliveryRequest,
+    tier1BoundTheTarget: Bool,
+    bundleId: String,
+    requireCapturedFocus: Bool,
+    checkOmnibox: Bool,
+    preSnapshotBoardCount: Int,
+    preSnapshotGeneration: UInt64,
+    preSnapshotBoardID: ObjectIdentifier,
+    initialPayload: (text: String, kind: PasteService.PastePayloadKind)
+  ) -> PostCaptureRevalidationResult {
+    switch capture {
+    case .changedDuringRead:
+      return .suppressed(reason: "clipboard_changed_during_capture")
+    case .cancelled:
+      return .suppressed(reason: "capture_cancelled")
+    case .captured, .capturedSynchronously, .unavailableOnStableBoard:
+      guard captureSuspended else {
+        return .proceed(
+          payload: initialPayload,
+          gate: nil,
+          arrivalCapture: nil)
+      }
+      let refreshedPayload = PasteService.payloadAtCommitBoundary(
+        legacy: request.legacyText,
+        repaired: request.repairedText,
+        context: request.caretContext,
+        element: request.targetElement,
+        candidateDeletesDictatedText: request.candidateDeletesDictatedText,
+        requireCaretUnchanged: request.targetElementIsRetried,
+        terminalBudget: request.terminalBudget)
+      let refreshedArrival = prepareArrivalCapture(
+        tier: tier, app: app, payloadText: refreshedPayload.text, request: request,
+        tier1BoundTheTarget: tier1BoundTheTarget)
+      let freshGate = evaluateDispatchGate(
+        app: app, target: target, element: request.targetElement,
+        tier1BoundTheTarget: tier1BoundTheTarget, takeID: request.takeID, bundleId: bundleId,
+        origin: request.origin, requireCapturedFocus: requireCapturedFocus)
+      let freshOmniboxStillFocused: Bool =
+        if freshGate.refusal != nil || freshGate.ownerPath {
+          true
+        } else if checkOmnibox, let element = request.targetElement {
+          isElementStillFocusedAfterCapture(element, budget: freshGate.budget)
+        } else {
+          true
+        }
+      let freshRefusal =
+        freshGate.refusal
+        ?? Self.appFrontRefusal(
+          finalDestinationActivity(app: app, element: request.targetElement, gate: freshGate),
+          ownerPathOnly: freshGate.ownerPath)
+      if Task.isCancelled {
+        refreshedArrival?.cancelUnlessCommitted()
+        return .suppressed(reason: "capture_cancelled")
+      }
+      if ObjectIdentifier(pasteboard) != preSnapshotBoardID
+        || ClipboardCleanup.deliveryGeneration != preSnapshotGeneration
+        || pasteboard.changeCount != preSnapshotBoardCount
+      {
+        refreshedArrival?.cancelUnlessCommitted()
+        return .suppressed(reason: "clipboard_changed_during_capture")
+      }
+      if let windowRefusal = freshRefusal {
+        refreshedArrival?.cancelUnlessCommitted()
+        return .refused(
+          reason: "target_window_not_confirmed(\(windowRefusal))", isWindowRefusal: true)
+      }
+      if !freshOmniboxStillFocused {
+        refreshedArrival?.cancelUnlessCommitted()
+        return .refused(
+          reason: "chromium_omnibox_lost_focus_during_activation", isWindowRefusal: false)
+      }
+      ClipboardCleanup.deliveryClaimsBoard()
+      return .proceed(
+        payload: refreshedPayload, gate: freshGate, arrivalCapture: refreshedArrival)
+    }
+  }
+
+  private func isElementStillFocusedAfterCapture(
+    _ element: AXUIElement, budget: PasteLandingPrepareBudget
+  ) -> Bool {
+    let timeoutSeconds = remainingGateSeconds(budget)
+    return timeoutSeconds > 0
+      && PasteService.freshFocusedElement(matching: element, messagingTimeout: timeoutSeconds) != nil
+  }
+
+  /// Synchronous gate evaluator shared by the three syntactic `dispatchGate` sites and the
+  /// post-read / pre-write revalidation after an off-main clipboard read (#4899).
+  private func evaluateDispatchGate(
     app: NSRunningApplication, target: PasteTargetWindow, element: AXUIElement?,
     tier1BoundTheTarget: Bool, takeID: String?, bundleId: String,
     origin: PasteDeliveryOrigin = .dictation, requireCapturedFocus: Bool = false

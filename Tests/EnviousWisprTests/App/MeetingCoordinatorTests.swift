@@ -411,6 +411,10 @@ struct MeetingCoordinatorTests {
     var freeBytes: Int64? = 50_000_000_000
     /// #4118: how many times the coordinator read the free space (once per segment update).
     var freeBytesReads = 0
+    /// #4893: when set, the next free-space read parks on it (then it is cleared).
+    var freeBytesGate: Gate?
+    /// #4893: meetings whose segment update returned (the coordinator's own signal).
+    var segmentsFinalized: [UUID] = []
     /// #4105: the transcript language Settings holds now (`meetingLanguageMode`).
     var language: LanguageMode = .auto
     var activitiesBegun = 0
@@ -494,8 +498,13 @@ struct MeetingCoordinatorTests {
         },
         freeDiskBytes: { [self] in
           freeBytesReads += 1
+          if let gate = freeBytesGate {
+            freeBytesGate = nil
+            await gate.wait()
+          }
           return freeBytes
         },
+        cachedFreeDiskBytes: { [self] in freeBytes },
         meetingCalendarAtStart: { [self] startedAt in
           calendarLookups.append(startedAt)
           await calendarGate?.wait()
@@ -2386,6 +2395,196 @@ struct MeetingCoordinatorTests {
     let stopped = try #require(writes.first { $0.state == .queued })
     #expect(stopped.segments[.callSound] == expected)
   }
+
+  #if DEBUG
+    @Test(
+      "#4893: a held disk read at segment end leaves the app running, and its late low answer leaves the next meeting recording",
+      .bug("https://github.com/saurabhav88/EnviousWispr/issues/4893", "meeting disk check on main"))
+    func slowDiskReadAtSegmentEndKeepsAppResponsive() async throws {
+      let harness = try Harness()
+      let coordinator = harness.coordinator
+      coordinator.segmentFinalizedForTesting = { harness.segmentsFinalized.append($0) }
+      await coordinator.start(from: .history)
+      let first = try #require(coordinator.meetings.first?.id)
+      let recorder = try #require(harness.recorders.first)
+      await Self.drainMeetingFiles()
+      let gate = Gate()
+      harness.freeBytesGate = gate
+      recorder.onSegment(
+        .callSound,
+        MeetingSegmentInfo(index: 1, fileName: "system-1.caf", startMs: 0, frameCount: 160))
+      // The main actor keeps running while the read is held: this wait runs on it.
+      await Self.eventually("segment read parked") { gate.parked }
+      await coordinator.stop(reason: .user)
+      await coordinator.start(from: .history)
+      harness.freeBytes = 0
+      gate.open()
+      await Self.eventually("first meeting's segment update returned") {
+        harness.segmentsFinalized.contains(first)
+      }
+      #expect(coordinator.isRecording && coordinator.meetings.first?.id != first)
+      #expect(coordinator.notice != .stoppedLowDisk, "a late low read stopped the next meeting")
+    }
+
+    @Test(
+      "#4893: Start waits for its disk read as Starting; a low answer refuses, a Stop supersedes")
+    func startAwaitsDiskRead() async throws {
+      let harness = try Harness()
+      let coordinator = harness.coordinator
+      harness.freeBytes = 10
+      let gate = Gate()
+      harness.freeBytesGate = gate
+      let first = Task { await coordinator.start(from: .history) }
+      await Self.eventually("Start read parked") { gate.parked }
+      #expect(coordinator.phase == .starting)
+      #expect(await coordinator.start(from: .menu) == .notIdle)
+      gate.open()
+      #expect(await first.value == .refused(.lowDisk))
+      #expect(coordinator.phase == .idle && coordinator.notice == .lowDisk)
+      #expect(harness.settleCalls == 0)
+      let gate2 = Gate()
+      harness.freeBytesGate = gate2
+      let second = Task { await coordinator.start(from: .history) }
+      await Self.eventually("second Start read parked") { gate2.parked }
+      await coordinator.stop(reason: .user)
+      gate2.open()
+      #expect(await second.value == .superseded(meetingID: nil))
+    }
+
+    @Test("#4893: a meeting deleted during the queue's disk read is skipped, notice untouched")
+    func queueSkipsMeetingDeletedDuringDiskRead() async throws {
+      let harness = try Harness()
+      var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+      try harness.store.create(record)
+      record.state = .recording
+      try harness.store.save(record)
+      try MeetingAudioFixture.writeSegment(
+        in: harness.store.folder(for: record.id), index: 1, startMs: 0, frames: 8_000)
+      harness.freeBytes = 0
+      let gate = Gate()
+      harness.freeBytesGate = gate
+      let coordinator = harness.coordinator
+      coordinator.launch()
+      await Self.eventually("queue read parked") { gate.parked }
+      #expect(await coordinator.delete(meetingID: record.id))
+      gate.open()
+      await coordinator.waitForQueueIdleForTesting()
+      #expect(coordinator.notice != .lowDisk && !coordinator.queueWaitsForSpace)
+    }
+
+    @Test(
+      "#5232: a Delete, Delete audio or Delete All whose save fails while the queue skipped the meeting still gets it transcribed",
+      .bug("https://github.com/saurabhav88/EnviousWispr/issues/5232", "failed delete strands a queued meeting"),
+      // Busy once: a skipped meeting is not counted as tried, whichever removal skipped it.
+      arguments: zip(["delete", "audio", "all", "delete"], [false, false, false, true]))
+    func failedRemovalDuringDrainRequeues(removal: String, busy: Bool) async throws {
+      let harness = try Harness()
+      func recovered(_ createdAt: Date) throws -> MeetingRecord {
+        var record = MeetingRecord(
+          createdAt: createdAt, engine: .parakeet, trackStatus: [.microphone: .captured])
+        try harness.store.create(record)
+        record.state = .recording
+        try harness.store.save(record)
+        try MeetingAudioFixture.writeSegment(
+          in: harness.store.folder(for: record.id), index: 1, startMs: 0, frames: 8_000)
+        return record
+      }
+      // The older meeting is selected first; `busy` adds a newer one whose pass is held.
+      let id = try recovered(Date(timeIntervalSinceNow: -60)).id
+      let other = busy ? try recovered(Date()).id : nil
+      let hold = Gate()
+      let firstJob = SettledFlag()
+      if busy {
+        harness.jobBehavior = { _ in
+          if !firstJob.settled {
+            firstJob.settled = true
+            await hold.wait()
+          }
+          return Self.result()
+        }
+      }
+      let disk = Gate()
+      harness.freeBytesGate = disk
+      let gate = harness.writeGate
+      let mark: @Sendable (MeetingRecord) -> Bool = { $0.deletionRequested || !$0.audioKept }
+      gate.holdNext(where: mark)
+      gate.failWrites(where: mark)
+      let coordinator = harness.coordinator
+      coordinator.launch()
+      await Self.eventually("queue read parked") { disk.parked }
+      let removing = Task {
+        switch removal {
+        case "audio": await coordinator.deleteAudio(meetingID: id)
+        case "all": await coordinator.deleteForHistoryDeleteAll(meetingIDs: [id])
+        default: await coordinator.delete(meetingID: id)
+        }
+      }
+      let entered = await withCheckedContinuation { continuation in
+        DispatchQueue.global().async {
+          continuation.resume(returning: gate.entered.wait(timeout: .now() + 10))  // deadline-fallback: around the write signal
+        }
+      }
+      // The queue passes over the meeting while its removal is saved, and either ends or runs
+      // the other meeting.
+      disk.open()
+      if let other {
+        // Claimed before its save, which waits behind the held mark in the one writer.
+        await Self.eventually("other pass claimed", drainFiles: false) {
+          coordinator.processing?.meetingID == other
+        }
+      } else {
+        // Bounded, and the write is released either way.
+        await Self.eventually("queue idle", drainFiles: false) { !coordinator.hasFinalPassWork }
+      }
+      gate.release.signal()
+      #expect(entered == .success)
+      #expect(await removing.value == false)
+      #expect(gate.timedOut.withLock { $0 } == false)
+      if busy { await Self.eventually("other pass held") { hold.parked } }
+      hold.open()
+      // Transcribed after the failed removal, and its transcript reached History.
+      await Self.livePassFinished(coordinator, id)
+      #expect(harness.saved.contains { $0.meetingID == id })
+    }
+
+    @Test(
+      "#5232: with every save failing, Delete All never makes the queue retry a meeting on its own",
+      .bug("https://github.com/saurabhav88/EnviousWispr/issues/5232", "failed delete strands a queued meeting"))
+    func failingDeleteAllNeverStormsTheQueue() async throws {
+      let harness = try Harness()
+      var ids: [UUID] = []
+      for _ in 0..<2 {
+        var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+        try harness.store.create(record)
+        record.state = .queued
+        try harness.store.save(record)
+        try MeetingAudioFixture.writeSegment(
+          in: harness.store.folder(for: record.id), index: 1, startMs: 0, frames: 8_000)
+        ids.append(record.id)
+      }
+      let admissions = OSAllocatedUnfairLock(initialState: [UUID: Int]())
+      harness.writeGate.failWrites { record in
+        if record.state == .processing {
+          admissions.withLock { $0[record.id, default: 0] += 1 }
+        }
+        return true
+      }
+      let expected = Dictionary(uniqueKeysWithValues: ids.map { ($0, 1) })
+      let coordinator = harness.coordinator
+      coordinator.launch()
+      await coordinator.waitForLaunchRecoveryForTesting()
+      await Self.eventually("launch drain ended") { !coordinator.hasFinalPassWork }
+      // The launch drain tried each meeting once; its start could not be saved.
+      #expect(admissions.withLock { $0 } == expected)
+      #expect(await coordinator.deleteForHistoryDeleteAll(meetingIDs: ids) == false)
+      // Bounded: a queue that retried without end fails here instead of stalling the run.
+      await Self.eventually("queue idle") { !coordinator.hasFinalPassWork }
+      // Each failed mark made its meeting eligible again; neither was tried again.
+      #expect(admissions.withLock { $0 } == expected)
+      #expect(ids.allSatisfy { coordinator.record(id: $0)?.state == .queued })
+    }
+
+  #endif
 
   @Test("#4118: an interrupted meeting offers no playback until its pass ends")
   func interruptedMeetingPlaysOnlyAfterItsPass() async throws {

@@ -32,25 +32,29 @@ enum SnippetImportFilePanel {
     )
   }
 
-  static func chooseFile(registry: SnippetImportFileRegistry = .v1) -> URL? {
-    let panel = NSOpenPanel()
-    panel.title = titleText
-    panel.prompt = promptText
-    panel.message = messageText
-    panel.allowedContentTypes = registry.acceptedContentTypes
-    panel.allowsMultipleSelection = false
-    panel.canChooseDirectories = false
-    panel.canChooseFiles = true
+  static func chooseFile(registry: SnippetImportFileRegistry = .v1) async -> URL? {
+    await MainRunLoopModal.runPanel {
+      let panel = NSOpenPanel()
+      panel.title = titleText
+      panel.prompt = promptText
+      panel.message = messageText
+      panel.allowedContentTypes = registry.acceptedContentTypes
+      panel.allowsMultipleSelection = false
+      panel.canChooseDirectories = false
+      panel.canChooseFiles = true
 
-    // `allowedContentTypes` filters by CONFORMANCE while the registry dispatches by EXACT
-    // extension; the delegate asks the registry the same question the import will ask.
-    let delegate = RegistryFilter(registry: registry)
-    panel.delegate = delegate
+      // `allowedContentTypes` filters by CONFORMANCE while the registry dispatches by EXACT
+      // extension; the delegate asks the registry the same question the import will ask.
+      let delegate = RegistryFilter(registry: registry)
+      panel.delegate = delegate
 
-    let choice = panel.runModal() == .OK ? panel.url : nil
-    // The panel holds its delegate weakly; keep it alive until the modal ends.
-    withExtendedLifetime(delegate) {}
-    return choice
+      // Keep the delegate alive through the modal panel since NSOpenPanel holds delegate weakly.
+      return (panel, { response in
+        withExtendedLifetime(delegate) {
+          response == .OK ? panel.url : nil
+        }
+      })
+    }
   }
 
   private final class RegistryFilter: NSObject, NSOpenSavePanelDelegate {

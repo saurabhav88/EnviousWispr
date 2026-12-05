@@ -618,6 +618,8 @@ private struct ImportPasteScreen: View {
 /// the overwriting this scope rules out. The screen says what it does.
 private struct ImportUploadScreen: View {
   let model: CustomWordsImportFlowModel
+  @State private var chooseTask: Task<Void, Never>?
+  @State private var chooseRequestID: UUID?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -630,15 +632,36 @@ private struct ImportUploadScreen: View {
         .foregroundStyle(.stTextSecondary)
 
       Button {
-        // The panel is opened first and the file read only after a choice, so
-        // cancelling reads nothing and starts no work.
-        if let url = CustomWordsImportFilePanel.chooseFile() {
-          model.begin(with: FileImportSource(url: url))
+        guard chooseTask == nil else { return }
+        let requestID = UUID()
+        let expectedModel = model
+        chooseRequestID = requestID
+        chooseTask = Task { @MainActor in
+          defer {
+            if chooseRequestID == requestID {
+              chooseRequestID = nil
+              chooseTask = nil
+            }
+          }
+          // The panel is opened first and the file read only after a choice, so
+          // cancelling reads nothing and starts no work.
+          guard let url = await CustomWordsImportFilePanel.chooseFile() else { return }
+          guard !Task.isCancelled,
+            chooseRequestID == requestID,
+            expectedModel === model,
+            expectedModel.step == .upload
+          else { return }
+          expectedModel.begin(with: FileImportSource(url: url))
         }
       } label: {
         EnviousButtonLabel("Choose a file", systemImage: "folder")
       }
       .settingsButton(.filled, isEnabled: true)
+    }
+    .onDisappear {
+      chooseRequestID = nil
+      chooseTask?.cancel()
+      chooseTask = nil
     }
   }
 }

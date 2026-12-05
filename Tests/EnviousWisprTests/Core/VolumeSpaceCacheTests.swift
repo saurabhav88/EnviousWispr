@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import Foundation
 import Testing
@@ -163,7 +164,57 @@ struct VolumeSpaceCacheTests {
       #expect(cache.importantBytes(at: "/a", minGeneration: genA2) == 222)
       #expect(cache.importantBytes(at: "/b", minGeneration: genB) == 333)
     }
+
+    @Test("waiters before a read share it; a waiter during the read gets the follow-up after a nil publish")
+    func awaitingRefreshFollowsGenerations() async throws {
+      let (events, eventsCont) = AsyncStream.makeStream(of: String.self)
+      var next = events.makeAsyncIterator()
+      let guardTask = Task {
+        try? await Task.sleep(for: .seconds(5))
+        eventsCont.finish()
+      }
+      defer { guardTask.cancel() }
+      let release = DispatchSemaphore(value: 0)
+      defer { for _ in 0..<3 { release.signal() } }
+      let results = OSAllocatedUnfairLock(initialState: [Int64?]([nil, 7]))
+      let cache = VolumeSpaceCache(
+        readPlain: { _ in nil },
+        readImportant: { path in
+          eventsCont.yield("read \(path)")
+          _ = release.wait(timeout: .now() + 5)
+          return path == "/hold" ? 1 : results.withLock { $0.removeFirst() }
+        })
+      cache.installWaitHookForTesting { path, _ in eventsCont.yield("wait \(path)") }
+
+      let wait = { Task { await cache.importantBytesAwaitingRefresh(at: "/p") } }
+      let value = { (task: Task<Int64?, Never>) in
+        try await BoundedWait.result(of: task, deadline: .seconds(5), onExpiry: { release.signal() }).get()
+      }
+      _ = cache.requestRefresh(at: "/hold")
+      try #require(await next.next() == "read /hold")
+      let first = wait()
+      let second = wait()
+      try #require(await next.next() == "wait /p")
+      try #require(await next.next() == "wait /p")
+      release.signal()  // The /p read starts with both waiters in its snapshot.
+      try #require(await next.next() == "read /p")
+      let during = wait()
+      try #require(await next.next() == "wait /p")
+      release.signal()  // That read publishes nil.
+      #expect(try await value(first) == nil)
+      #expect(try await value(second) == nil)
+      try #require(await next.next() == "read /p")  // The follow-up for the waiter minted during it.
+      release.signal()
+      #expect(try await value(during) == 7)
+    }
   #endif
+
+  @Test("the important reader walks a missing folder to its nearest existing ancestor")
+  func missingFolderReadsNearestAncestor() {
+    let existing = TestTemporaryDirectory.url.standardizedFileURL.path
+    #expect(VolumeSpaceCache.nearestExistingFolder(existing + "/ew-\(UUID().uuidString)/a/b") == existing)
+    #expect(VolumeSpaceCache.nearestExistingFolder(existing) == existing)
+  }
 
   @Test("hung importantUsage reader never blocks caller or queues duplicate closures")
   func hungReaderDoesNotBlockOrPileUp() async {

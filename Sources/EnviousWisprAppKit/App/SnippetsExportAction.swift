@@ -42,16 +42,21 @@ enum SnippetsExportAction {
     // save wastes the one interaction the user paid for.
     guard !vocabulary.snippets.isEmpty else { return .nothingToExport }
 
-    let panel = NSSavePanel()
-    panel.nameFieldStringValue = defaultFilename
-    panel.allowedContentTypes = [.json]
-    panel.canCreateDirectories = true
-    panel.message = summary(count: vocabulary.snippets.count)
-    panel.directoryURL =
-      FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)
-      .first
-
-    guard panel.runModal() == .OK, let destination = panel.url else { return .cancelled }
+    let count = vocabulary.snippets.count
+    let destination = await MainRunLoopModal.runPanel {
+      let panel = NSSavePanel()
+      panel.nameFieldStringValue = defaultFilename
+      panel.allowedContentTypes = [.json]
+      panel.canCreateDirectories = true
+      panel.message = summary(count: count)
+      panel.directoryURL =
+        FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)
+        .first
+      return (panel, { response in
+        response == .OK ? panel.url : nil
+      })
+    }
+    guard let destination else { return .cancelled }
     return await complete(to: destination, currentVocabulary: currentVocabulary)
   }
 
@@ -144,5 +149,12 @@ enum SnippetsExportAction {
         comment:
           "Snippets, export: error. %@ is the system's reason, already in the user's language.")
     }
+  }
+
+  /// Preserves any existing message on `.cancelled` so an overlap-refused panel tap never
+  /// silently wipes an earlier error banner (#4898).
+  static func applyMessage(for outcome: Outcome, to current: inout String?) {
+    guard outcome != .cancelled else { return }
+    current = message(for: outcome)
   }
 }

@@ -72,7 +72,7 @@ enum CustomWordsExportAction {
   static func run(
     coordinator: CustomWordsCoordinator,
     proposedExportWords: [CustomWord],
-    chooseDestination: () -> (URL, CustomWordsExportFormat)?,
+    chooseDestination: @MainActor () async -> (URL, CustomWordsExportFormat)?,
     write: @escaping @Sendable (Data, URL) async throws -> Void
   ) async -> Outcome {
     // An empty proposal never opens a panel: a save dialog that can only make an
@@ -90,7 +90,7 @@ enum CustomWordsExportAction {
     }
 
     // 1. Ask first. Refreshing before this made cancelling mutate state.
-    guard let (destination, format) = chooseDestination() else { return .cancelled }
+    guard let (destination, format) = await chooseDestination() else { return .cancelled }
 
     // 2 + 3. Adopt what is on disk, then judge whether it may be written out.
     guard await coordinator.refreshFromDiskIfPossible(), coordinator.canExportCurrentWords

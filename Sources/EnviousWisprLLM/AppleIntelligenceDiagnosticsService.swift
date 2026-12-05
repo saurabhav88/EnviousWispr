@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import Foundation
+import os
 
 #if canImport(FoundationModels)
   import FoundationModels
@@ -33,6 +34,7 @@ public enum AppleIntelligenceDiagnosticsService {
   /// Async because stages 4-5 may need to create sessions / run generation.
   public static func runDiagnostics() async -> AppleIntelligenceAvailabilityReport {
     let start = CFAbsoluteTimeGetCurrent()
+    let overallDeadline = ContinuousClock.now.advanced(by: .seconds(totalTimeoutSeconds))
     let osVersion = currentOSVersion()
     let hardwareClass = currentHardwareClass()
 
@@ -41,7 +43,7 @@ public enum AppleIntelligenceDiagnosticsService {
 
     // Stage 2: OS / Runtime Preconditions Gate
     let runtimeResult: AIGateResult
-    if elapsedMs(since: start) < totalTimeoutMs() {
+    if ContinuousClock.now < overallDeadline {
       runtimeResult = checkOSRuntimeGate()
     } else {
       runtimeResult = .timedOut(summary: "Not run — total budget expired")
@@ -50,7 +52,7 @@ public enum AppleIntelligenceDiagnosticsService {
     // Stage 3: Device Eligibility Gate
     let eligibilityResult: AIGateResult
     if buildResult.status == .passed && runtimeResult.status == .passed {
-      if elapsedMs(since: start) < totalTimeoutMs() {
+      if ContinuousClock.now < overallDeadline {
         eligibilityResult = checkEligibilityGate()
       } else {
         eligibilityResult = .timedOut(summary: "Not run — total budget expired")
@@ -62,8 +64,10 @@ public enum AppleIntelligenceDiagnosticsService {
     // Stage 4: Model Access Gate (with per-stage timeout)
     let modelAccessResult: AIGateResult
     if eligibilityResult.status == .passed {
-      if elapsedMs(since: start) < totalTimeoutMs() {
-        modelAccessResult = await checkModelAccessGateWithTimeout()
+      if Task.isCancelled {
+        modelAccessResult = .timedOut(summary: "Not run — cancelled")
+      } else if ContinuousClock.now < overallDeadline {
+        modelAccessResult = await checkModelAccessGateWithTimeout(overallDeadline: overallDeadline)
       } else {
         modelAccessResult = .timedOut(summary: "Not run — total budget expired")
       }
@@ -72,15 +76,22 @@ public enum AppleIntelligenceDiagnosticsService {
     }
 
     // Stage 5: Functional Probe Gate (async, timeout-bounded)
-    let probeResult: AIGateResult
+    var probeResult: AIGateResult
     if modelAccessResult.status == .passed {
-      if elapsedMs(since: start) < totalTimeoutMs() {
-        probeResult = await checkFunctionalProbeGate()
+      if Task.isCancelled {
+        probeResult = .timedOut(summary: "Not run — cancelled")
+      } else if ContinuousClock.now < overallDeadline {
+        probeResult = await checkFunctionalProbeGate(overallDeadline: overallDeadline)
       } else {
         probeResult = .timedOut(summary: "Not run — total budget expired")
       }
     } else {
       probeResult = .skipped(summary: "Skipped — model access gate did not pass")
+    }
+
+    // Never report `.available` if cancelled right as Stage 5 won (#5027).
+    if Task.isCancelled, probeResult.status == .passed {
+      probeResult = .timedOut(summary: "Probe cancelled", durationMs: probeResult.durationMs)
     }
 
     let gates = AIGateSet(
@@ -151,16 +162,6 @@ public enum AppleIntelligenceDiagnosticsService {
     if reasons.contains(.appleIntelligenceDisabled) { return .disabled }
     if reasons.contains(.modelNotReady) { return .modelNotReady }
     return .unknown
-  }
-
-  // MARK: - Timeout Helpers
-
-  private static func totalTimeoutMs() -> Int {
-    Int(totalTimeoutSeconds * 1000)
-  }
-
-  private static func elapsedMs(since start: CFAbsoluteTime) -> Int {
-    Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
   }
 
   // MARK: - Stage 1: Build / Binary Gate
@@ -246,10 +247,12 @@ public enum AppleIntelligenceDiagnosticsService {
 
   // MARK: - Stage 4: Model Access Gate
 
-  private static func checkModelAccessGateWithTimeout() async -> AIGateResult {
+  private static func checkModelAccessGateWithTimeout(overallDeadline: ContinuousClock.Instant)
+    async -> AIGateResult
+  {
     #if canImport(FoundationModels)
       if #available(macOS 26.0, *) {
-        return await checkModelAccessGateWithTimeoutImpl()
+        return await checkModelAccessGateWithTimeoutImpl(overallDeadline: overallDeadline)
       }
     #endif
     return .failed(
@@ -257,51 +260,198 @@ public enum AppleIntelligenceDiagnosticsService {
       summary: "Unexpected: model access check reached without framework")
   }
 
+  /// Coordinates exclusive physical access to Apple `FoundationModels` diagnostics calls (#5027).
+  /// One lock tracks `.idle`, `.claiming(UUID)`, and `.running(UUID)` so timeout/cancel release
+  /// never races with worker entry and overlapping retries wait within budget instead of piling up
+  /// concurrent sessions.
+  package final class PhysicalGateSlot: @unchecked Sendable {
+    private enum State: Equatable {
+      case idle
+      case claiming(UUID)
+      case running(UUID)
+    }
+
+    private let lock = NSLock()
+    private var state: State = .idle
+    private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+
+    package init() {}
+
+    func acquireClaim(
+      until deadline: ContinuousClock.Instant,
+      waitForBudget: (@Sendable () async throws -> Void)? = nil
+    ) async -> UUID? {
+      if Task.isCancelled || (waitForBudget == nil && ContinuousClock.now >= deadline) { return nil }
+      let claimToken = UUID()
+      if tryClaimIdle(claimToken) { return claimToken }
+      let won = await withCancellableDeadlineImpl(
+        seconds: 0, deadline: deadline, waitForDeadline: waitForBudget
+      ) {
+        while true {
+          if Task.isCancelled || CancellableDeadlineScope.isAborted { return false }
+          if self.tryClaimIdle(claimToken) { return true }
+          let waiterID = UUID()
+          await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+              let resumeNow = self.lock.withLock { () -> Bool in
+                if Task.isCancelled || CancellableDeadlineScope.isAborted { return true }
+                if case .idle = self.state { return true }
+                self.waiters[waiterID] = continuation
+                return false
+              }
+              if resumeNow { continuation.resume() }
+            }
+          } onCancel: {
+            self.cancelWaiter(id: waiterID)
+          }
+        }
+      }
+      if case .completed(true) = won {
+        return claimToken
+      }
+      releaseClaimIfUnstarted(claimToken)
+      return nil
+    }
+
+    func enterIfClaimed(_ token: UUID) -> Bool {
+      lock.withLock {
+        guard case .claiming(token) = state, !CancellableDeadlineScope.isAborted, !Task.isCancelled
+        else { return false }
+        state = .running(token)
+        return true
+      }
+    }
+
+    func releaseClaimIfUnstarted(_ token: UUID) {
+      let resumed = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+        guard case .claiming(token) = state else { return [] }
+        return resetToIdleAndDrainWaitersLocked()
+      }
+      for continuation in resumed { continuation.resume() }
+    }
+
+    func releaseRunning(_ token: UUID) {
+      let resumed = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+        guard case .running(token) = state else { return [] }
+        return resetToIdleAndDrainWaitersLocked()
+      }
+      for continuation in resumed { continuation.resume() }
+    }
+
+    private func tryClaimIdle(_ token: UUID) -> Bool {
+      lock.withLock {
+        guard !Task.isCancelled, !CancellableDeadlineScope.isAborted else { return false }
+        guard case .idle = state else { return false }
+        state = .claiming(token)
+        return true
+      }
+    }
+
+    private func cancelWaiter(id: UUID) {
+      let continuation = lock.withLock { waiters.removeValue(forKey: id) }
+      continuation?.resume()
+    }
+
+    private func resetToIdleAndDrainWaitersLocked() -> [CheckedContinuation<Void, Never>] {
+      state = .idle
+      guard !waiters.isEmpty else { return [] }
+      let drained = Array(waiters.values)
+      waiters.removeAll()
+      return drained
+    }
+  }
+
+  /// Shared process-wide diagnostics physical gate (#5027).
+  package static let defaultPhysicalGateSlot = PhysicalGateSlot()
+
+  /// Runs one diagnostics gate under `withCancellableDeadline` (#5027), returning `.timedOut` on
+  /// timeout or cancellation without awaiting an abandoned `FoundationModels` child on macOS 26.
+  /// If an earlier physical call is still running, waits up to `slotBudgetSeconds` before failing.
+  package static func gateWithinDeadline(
+    seconds: TimeInterval,
+    slotBudgetSeconds: TimeInterval? = nil,
+    overallDeadline: ContinuousClock.Instant? = nil,
+    timeoutSummary: String,
+    physicalSlot: PhysicalGateSlot = defaultPhysicalGateSlot,
+    waitForSlot: (@Sendable () async throws -> Void)? = nil,
+    waitForDeadline: (@Sendable () async throws -> Void)? = nil,
+    onPhysicalExit: (@Sendable () -> Void)? = nil,
+    operation: @escaping @Sendable () async -> AIGateResult
+  ) async -> AIGateResult {
+    let start = CFAbsoluteTimeGetCurrent()
+    let resolvedOverallDeadline =
+      overallDeadline ?? ContinuousClock.now.advanced(by: .seconds(slotBudgetSeconds ?? seconds))
+    guard !Task.isCancelled,
+      waitForDeadline != nil || ContinuousClock.now < resolvedOverallDeadline
+    else {
+      return .timedOut(summary: timeoutSummary, durationMs: 0)
+    }
+    guard
+      let claimToken = await physicalSlot.acquireClaim(
+        until: resolvedOverallDeadline, waitForBudget: waitForSlot)
+    else {
+      let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
+      return .timedOut(summary: timeoutSummary, durationMs: ms)
+    }
+    let stageDeadline = min(
+      ContinuousClock.now.advanced(by: .seconds(seconds)), resolvedOverallDeadline)
+    if waitForDeadline == nil, ContinuousClock.now >= stageDeadline {
+      physicalSlot.releaseClaimIfUnstarted(claimToken)
+      let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
+      return .timedOut(summary: timeoutSummary, durationMs: ms)
+    }
+    let outcome = await withCancellableDeadlineImpl(
+      seconds: seconds, deadline: stageDeadline, waitForDeadline: waitForDeadline
+    ) {
+      guard physicalSlot.enterIfClaimed(claimToken) else {
+        physicalSlot.releaseClaimIfUnstarted(claimToken)
+        return AIGateResult.timedOut(summary: timeoutSummary, durationMs: 0)
+      }
+      defer {
+        physicalSlot.releaseRunning(claimToken)
+        onPhysicalExit?()
+      }
+      return await operation()
+    }
+    physicalSlot.releaseClaimIfUnstarted(claimToken)
+    switch outcome {
+    case .completed(let result):
+      return result
+    case .timedOut, .cancelled:
+      let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
+      return .timedOut(summary: timeoutSummary, durationMs: ms)
+    }
+  }
+
   #if canImport(FoundationModels)
     @available(macOS 26.0, *)
-    private static func checkModelAccessGateWithTimeoutImpl() async -> AIGateResult {
+    private static func checkModelAccessGateWithTimeoutImpl(
+      overallDeadline: ContinuousClock.Instant
+    ) async -> AIGateResult {
       let start = CFAbsoluteTimeGetCurrent()
-
-      // Race session creation against a timeout
-      do {
-        let result = try await withThrowingTaskGroup(of: AIGateResult.self) { group in
-          group.addTask { @Sendable in
-            _ = LanguageModelSession(
-              model: .default,
-              instructions: "You are a diagnostic probe."
-            )
-            let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
-            return .passed(summary: "Session created successfully", durationMs: ms)
-          }
-
-          group.addTask { @Sendable in
-            try await Task.sleep(for: .seconds(sessionTimeoutSeconds))
-            let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
-            return .timedOut(
-              summary: "Session creation timed out after \(Int(sessionTimeoutSeconds))s",
-              durationMs: ms)
-          }
-
-          let first = try await group.next()!
-          group.cancelAll()
-          return first
-        }
-        return result
-      } catch {
+      return await gateWithinDeadline(
+        seconds: sessionTimeoutSeconds,
+        overallDeadline: overallDeadline,
+        timeoutSummary: "Session creation timed out after \(Int(sessionTimeoutSeconds))s"
+      ) { @Sendable in
+        _ = LanguageModelSession(
+          model: .default,
+          instructions: "You are a diagnostic probe."
+        )
         let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
-        return .failed(
-          reasons: [.sessionInitFailed],
-          summary: "Session creation error: \(error.localizedDescription)", durationMs: ms)
+        return .passed(summary: "Session created successfully", durationMs: ms)
       }
     }
   #endif
 
   // MARK: - Stage 5: Functional Probe Gate
 
-  private static func checkFunctionalProbeGate() async -> AIGateResult {
+  private static func checkFunctionalProbeGate(overallDeadline: ContinuousClock.Instant)
+    async -> AIGateResult
+  {
     #if canImport(FoundationModels)
       if #available(macOS 26.0, *) {
-        return await checkFunctionalProbeGateImpl()
+        return await checkFunctionalProbeGateImpl(overallDeadline: overallDeadline)
       }
     #endif
     return .skipped(summary: "Functional probe not available without framework")
@@ -309,60 +459,48 @@ public enum AppleIntelligenceDiagnosticsService {
 
   #if canImport(FoundationModels)
     @available(macOS 26.0, *)
-    private static func checkFunctionalProbeGateImpl() async -> AIGateResult {
+    private static func checkFunctionalProbeGateImpl(overallDeadline: ContinuousClock.Instant)
+      async -> AIGateResult
+    {
       let start = CFAbsoluteTimeGetCurrent()
-
-      // Race the probe against a timeout
-      do {
-        let result = try await withThrowingTaskGroup(of: AIGateResult.self) { group in
-          group.addTask { @Sendable in
-            do {
-              let session = LanguageModelSession(
-                model: .default,
-                instructions: "Respond with exactly the word OK."
-              )
-              let response = try await session.respond(to: "Probe")
-              let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-              let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
-              if text.isEmpty {
-                return .failed(
-                  reasons: [.generationFailed], summary: "Probe returned empty response",
-                  durationMs: ms)
-              }
-              let normalized = text.lowercased()
-              let isValidProbe =
-                normalized == "ok" || normalized == "ok." || normalized.hasPrefix("ok")
-              if isValidProbe {
-                return .passed(summary: "Probe succeeded", durationMs: ms)
-              } else {
-                return .passed(
-                  summary: "Probe returned unexpected content: \(text.prefix(30))", durationMs: ms)
-              }
-            } catch {
-              let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
-              return .failed(
-                reasons: [.generationFailed],
-                summary: "Probe generation failed: \(error.localizedDescription)", durationMs: ms)
-            }
-          }
-
-          group.addTask { @Sendable in
-            try await Task.sleep(for: .seconds(probeTimeoutSeconds))
+      return await gateWithinDeadline(
+        seconds: probeTimeoutSeconds,
+        overallDeadline: overallDeadline,
+        timeoutSummary: "Probe timed out after \(Int(probeTimeoutSeconds))s"
+      ) { @Sendable in
+        do {
+          let session = LanguageModelSession(
+            model: .default,
+            instructions: "Respond with exactly the word OK."
+          )
+          guard !Task.isCancelled, !CancellableDeadlineScope.isAborted else {
             let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
             return .timedOut(
               summary: "Probe timed out after \(Int(probeTimeoutSeconds))s", durationMs: ms)
           }
-
-          let first = try await group.next()!
-          group.cancelAll()
-          return first
+          let response = try await session.respond(to: "Probe")
+          let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+          let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
+          if text.isEmpty {
+            return .failed(
+              reasons: [.generationFailed], summary: "Probe returned empty response",
+              durationMs: ms)
+          }
+          let normalized = text.lowercased()
+          let isValidProbe =
+            normalized == "ok" || normalized == "ok." || normalized.hasPrefix("ok")
+          if isValidProbe {
+            return .passed(summary: "Probe succeeded", durationMs: ms)
+          } else {
+            return .passed(
+              summary: "Probe returned unexpected content: \(text.prefix(30))", durationMs: ms)
+          }
+        } catch {
+          let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
+          return .failed(
+            reasons: [.generationFailed],
+            summary: "Probe generation failed: \(error.localizedDescription)", durationMs: ms)
         }
-        return result
-      } catch {
-        let ms = Int((CFAbsoluteTimeGetCurrent() - start) * 1000)
-        return .failed(
-          reasons: [.generationFailed], summary: "Probe task error: \(error.localizedDescription)",
-          durationMs: ms)
       }
     }
   #endif

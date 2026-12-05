@@ -65,7 +65,7 @@ struct ManualClipboardTransactionTests {
       var dispatches = 0
       var boardAtDispatch: String?
 
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: true, markTransient: false, on: pb
       ) {
         dispatches += 1
@@ -87,7 +87,7 @@ struct ManualClipboardTransactionTests {
   func pasteWithoutRestore() async {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: false, markTransient: false, on: pb
       ) { true }
 
@@ -101,7 +101,7 @@ struct ManualClipboardTransactionTests {
   func failedDispatchLeavesText() async {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: true, markTransient: false, on: pb
       ) { false }
 
@@ -116,7 +116,7 @@ struct ManualClipboardTransactionTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
       #expect(
-        ClipboardCleanup.manualPaste(text: "send the draft to Maya", restore: true, markTransient: false, on: pb) { true }
+        await ClipboardCleanup.manualPaste(text: "send the draft to Maya", restore: true, markTransient: false, on: pb) { true }
           == .dispatched)
       put("something copied during the window", on: pb)
 
@@ -131,7 +131,7 @@ struct ManualClipboardTransactionTests {
   func copy() async {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
-      #expect(ClipboardCleanup.manualCopy(text: "send the draft to Maya", on: pb) == .copied)
+      #expect(await ClipboardCleanup.manualCopy(text: "send the draft to Maya", on: pb) == .copied)
       #expect(pb.string(forType: .string) == "send the draft to Maya")
       #expect(!ClipboardCleanup.hasPending)
     }
@@ -142,9 +142,9 @@ struct ManualClipboardTransactionTests {
   /// `setString` refusing after `clearContents`: the board is empty, not holding the dictation.
   private static func refusedWrite(
     _ text: String, _ pb: NSPasteboard, _ kind: PasteService.WriteKind
-  ) -> Int {
+  ) -> ClipboardWriteReceipt {
     pb.clearContents()
-    return pb.changeCount
+    return ClipboardWriteReceipt(wrote: false, changeCount: pb.changeCount)
   }
 
   @Test(
@@ -154,7 +154,7 @@ struct ManualClipboardTransactionTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
       var dispatches = 0
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: restore, markTransient: false, on: pb, write: Self.refusedWrite
       ) {
         dispatches += 1
@@ -183,7 +183,7 @@ struct ManualClipboardTransactionTests {
       let pb = board(holding: "the user's own clipboard")
       var markedAtDispatch = false
       var itemCountAtDispatch = 0
-      let result = ClipboardCleanup.manualPaste(text: "send the draft to Maya", restore: true, markTransient: true, on: pb) {
+      let result = await ClipboardCleanup.manualPaste(text: "send the draft to Maya", restore: true, markTransient: true, on: pb) {
         markedAtDispatch = self.carriesMarker(pb)
         itemCountAtDispatch = pb.pasteboardItems?.count ?? 0
         return true
@@ -202,7 +202,7 @@ struct ManualClipboardTransactionTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
       var markedAtDispatch = true
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: false, markTransient: true, on: pb
       ) {
         markedAtDispatch = self.carriesMarker(pb)
@@ -220,7 +220,7 @@ struct ManualClipboardTransactionTests {
   func copyLeavesTextUnmarked() async {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
-      #expect(ClipboardCleanup.manualCopy(text: "send the draft to Maya", on: pb) == .copied)
+      #expect(await ClipboardCleanup.manualCopy(text: "send the draft to Maya", on: pb) == .copied)
       #expect(pb.string(forType: .string) == "send the draft to Maya")
       #expect(!carriesMarker(pb))
     }
@@ -230,7 +230,7 @@ struct ManualClipboardTransactionTests {
   func dispatchFailureRewritesUnmarked() async {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: true, markTransient: true, on: pb
       ) { false }
 
@@ -245,7 +245,7 @@ struct ManualClipboardTransactionTests {
   func dispatchFailureRewriteRefusedRestoresClipboard() async {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: true, markTransient: true, on: pb,
         write: { text, board, kind in
           switch kind {
@@ -253,10 +253,10 @@ struct ManualClipboardTransactionTests {
             return ClipboardCleanup.defaultManualWrite(text, board, kind)
           case .kept:
             board.clearContents()
-            return board.changeCount
+            return ClipboardWriteReceipt(wrote: false, changeCount: board.changeCount)
           case .keptHidden:
             Issue.record("Manual paste must not use the intentional clipboard-copy write kind")
-            return board.changeCount
+            return ClipboardWriteReceipt(wrote: false, changeCount: board.changeCount)
           }
         }
       ) { false }
@@ -273,7 +273,7 @@ struct ManualClipboardTransactionTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
       var markedAtDispatch = true
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: true, markTransient: false, on: pb
       ) {
         markedAtDispatch = self.carriesMarker(pb)
@@ -293,7 +293,7 @@ struct ManualClipboardTransactionTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
       var writes = 0
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: true, markTransient: false, on: pb,
         write: { text, board, kind in
           writes += 1
@@ -319,7 +319,7 @@ struct ManualClipboardTransactionTests {
         pb.clearContents()
         pb.writeObjects([item])
 
-        let result = ClipboardCleanup.manualPaste(
+        let result = await ClipboardCleanup.manualPaste(
           text: "send the draft to Maya", restore: true, markTransient: setting, on: pb
         ) { true }
 
@@ -335,7 +335,7 @@ struct ManualClipboardTransactionTests {
   func copyWriteFailed() async {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
-      let result = ClipboardCleanup.manualCopy(
+      let result = await ClipboardCleanup.manualCopy(
         text: "send the draft to Maya", on: pb, write: Self.refusedWrite)
 
       #expect(result == .writeFailed)
@@ -349,12 +349,12 @@ struct ManualClipboardTransactionTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
       var dispatches = 0
-      let result = ClipboardCleanup.manualPaste(
+      let result = await ClipboardCleanup.manualPaste(
         text: "send the draft to Maya", restore: false, markTransient: false, on: pb,
         write: { text, board, _ in
           board.clearContents()
           board.setString(String(text.dropLast()), forType: .string)
-          return board.changeCount
+          return ClipboardWriteReceipt(wrote: false, changeCount: board.changeCount)
         }
       ) {
         dispatches += 1
@@ -386,11 +386,11 @@ struct ManualClipboardTransactionTests {
         // #3135: the predicate Paste/Copy Last waits on says held exactly where the write refuses.
         #expect(ClipboardCleanup.isBoardHeldForManualWrite(pb), "legacyRewrite=\(legacyRewrite)")
 
-        let paste = ClipboardCleanup.manualPaste(text: "reused", restore: true, markTransient: false, on: pb) {
+        let paste = await ClipboardCleanup.manualPaste(text: "reused", restore: true, markTransient: false, on: pb) {
           dispatches += 1
           return true
         }
-        let copy = ClipboardCleanup.manualCopy(text: "reused", on: pb)
+        let copy = await ClipboardCleanup.manualCopy(text: "reused", on: pb)
 
         #expect(paste == .clipboardBusy, "legacyRewrite=\(legacyRewrite)")
         #expect(copy == .clipboardBusy, "legacyRewrite=\(legacyRewrite)")
@@ -419,7 +419,7 @@ struct ManualClipboardTransactionTests {
       #expect(!ClipboardCleanup.isBoardHeldForManualWrite(pb), "a stale pending is not a hold")
       #expect(ClipboardCleanup.hasPending, "the probe cancels nothing; only the claim does")
 
-      #expect(ClipboardCleanup.manualCopy(text: "send the draft to Maya", on: pb) == .copied)
+      #expect(await ClipboardCleanup.manualCopy(text: "send the draft to Maya", on: pb) == .copied)
       #expect(!ClipboardCleanup.hasPending)
       #expect(pb.string(forType: .string) == "send the draft to Maya")
     }
@@ -430,7 +430,7 @@ struct ManualClipboardTransactionTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
       guard
-        case .granted(_, _, let token) = ClipboardCleanup.beginTakeover(
+        case .granted(_, _, let token) = await ClipboardCleanup.beginTakeover(
           maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("precondition: the takeover must be granted on an idle board")
@@ -440,12 +440,12 @@ struct ManualClipboardTransactionTests {
       var dispatches = 0
       #expect(ClipboardCleanup.isBoardHeldForManualWrite(pb), "a takeover is a hold")
 
-      let paste = ClipboardCleanup.manualPaste(text: "reused", restore: false, markTransient: false, on: pb) {
+      let paste = await ClipboardCleanup.manualPaste(text: "reused", restore: false, markTransient: false, on: pb) {
         dispatches += 1
         return true
       }
       #expect(paste == .clipboardBusy)
-      #expect(ClipboardCleanup.manualCopy(text: "reused", on: pb) == .clipboardBusy)
+      #expect(await ClipboardCleanup.manualCopy(text: "reused", on: pb) == .clipboardBusy)
       #expect(dispatches == 0)
       #expect(pb.changeCount == before)
       #expect(!ClipboardCleanup.wasSuperseded(token), "Quick Add keeps the board it holds")

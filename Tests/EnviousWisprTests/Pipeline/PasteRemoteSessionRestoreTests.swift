@@ -61,7 +61,32 @@ struct PasteRemoteSessionPolicyWiringTests {
     var snapshotConditions: [String] = []
     var willRestoreArguments: [String] = []
     var checkedCleanupFirstConditions: [String] = []
+    var didScheduleRestoreAssignments: [(value: String, insideSnapshotBinding: Bool)] = []
     init() { super.init(viewMode: .sourceAccurate) }
+    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+      let parts = Array(node.elements)
+      if parts.count == 3,
+        parts[0].trimmedDescription == "didScheduleRestore",
+        parts[1].is(AssignmentExprSyntax.self)
+      {
+        var insideSnapshotIf = false
+        var parent = Syntax(node).parent
+        while let current = parent {
+          if let ifExpr = current.as(IfExprSyntax.self),
+            ifExpr.conditions.contains(where: { $0.trimmedDescription.contains("let snapshot") }),
+            ifExpr.body.range.contains(node.position)
+          {
+            insideSnapshotIf = true
+            break
+          }
+          if current.is(FunctionDeclSyntax.self) { break }
+          parent = current.parent
+        }
+        didScheduleRestoreAssignments.append(
+          (value: parts[2].trimmedDescription, insideSnapshotBinding: insideSnapshotIf))
+      }
+      return .visitChildren
+    }
     override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
       if node.pattern.trimmedDescription == "snapshot",
         node.typeAnnotation?.type.trimmedDescription == "ClipboardSnapshot?",
@@ -99,7 +124,27 @@ struct PasteRemoteSessionPolicyWiringTests {
     #expect(
       sites.snapshotConditions
         == ["keyClipboard.restore", "keyClipboard.restore", "request.restoreClipboardAfterPaste"])
-    #expect(sites.willRestoreArguments == ["keyClipboard.restore"])
+    #expect(sites.willRestoreArguments == ["didScheduleRestore"])
+    #expect(
+      sites.didScheduleRestoreAssignments.count == 3
+        && sites.didScheduleRestoreAssignments.allSatisfy {
+          $0.value == "true" && $0.insideSnapshotBinding
+        })
     #expect(sites.checkedCleanupFirstConditions == ["classification != .remoteSession"])
+  }
+
+  @Test("Negative control: didScheduleRestore = true inside an else branch is rejected")
+  func elseBranchAssignmentIsRejected() {
+    let broken = """
+      if let snapshot {
+        ClipboardCleanup.scheduleRestore(snapshot, changeCountAfterPaste: count, markTransient: false, tier: .cgEvent, on: pasteboard)
+      } else {
+        didScheduleRestore = true
+      }
+      """
+    let sites = Sites()
+    sites.walk(CachedSwiftParser.parse(source: broken))
+    #expect(sites.didScheduleRestoreAssignments.count == 1)
+    #expect(sites.didScheduleRestoreAssignments[0].insideSnapshotBinding == false)
   }
 }

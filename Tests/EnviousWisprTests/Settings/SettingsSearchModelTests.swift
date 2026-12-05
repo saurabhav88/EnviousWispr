@@ -62,12 +62,15 @@ struct SettingsSearchModelTests {
     return true
   }
 
-  /// The full index has arrived, or could not be built and the title-only index answers.
+  /// The full index has arrived (or title-only fallback) and any in-flight word search finished.
   static func ready(_ model: SettingsSearchModel) async -> Bool {
     await waitUntil {
-      if case .ready = model.indexState { return true }
-      if case .titleOnly = model.indexState { return true }
-      return false
+      let indexDone: Bool
+      switch model.indexState {
+      case .ready, .titleOnly: indexDone = true
+      case .notLoaded, .preparingTitles, .loading: indexDone = false
+      }
+      return indexDone && !model.isWordSearchPending
     }
   }
 
@@ -116,6 +119,7 @@ struct SettingsSearchModelTests {
     #expect(model.selectedEntryID == model.results.first?.entryID, "Up stops at the top")
     model.moveSelection(by: 1)
     model.setQuery("dock")
+    #expect(await Self.waitUntil { !model.results.isEmpty })
     #expect(model.selectedEntryID == model.results.first?.entryID)
   }
 
@@ -196,27 +200,32 @@ struct SettingsSearchModelTests {
       full: Self.fixture([(.showInDock, "beta")]))
     #expect(await Self.prepared(model))
     model.setQuery("alpha")
-    // Before setQuery returned: visible, selected, choosable, from titles.
+    // Pending: panel is presented, empty while scoring off-main, and Return selects nothing.
     #expect(model.isPanelPresented)
-    #expect(model.results.map(\.entryID) == ["theme"])
+    #expect(model.results.isEmpty)
+    #expect(model.showsPanel == false)
+    #expect(model.requestForSelection() == nil)
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["theme"] })
     #expect(model.selectedEntryID == "theme")
     #expect(model.requestForSelection()?.entryID == "theme")
     if case .loading = model.indexState {
     } else {
       Issue.record("not answering from titles: \(model.indexState)")
     }
-    // A later search during the same load also answers at once, from titles.
+    // A later search during the same load also answers off-main, from titles.
     model.setQuery("beta")
-    #expect(model.results.map(\.entryID) == ["inputDevice"])
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["inputDevice"] })
     model.setQuery("zzqx")
+    #expect(await Self.waitUntil { model.showsNoResults }, "a blank panel while the full index loads")
     #expect(model.results.isEmpty)
-    #expect(model.showsNoResults, "a blank panel while the full index loads")
     model.setQuery("beta")
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["inputDevice"] })
     await gate.open()
     #expect(await Self.waitUntil { model.results.map(\.entryID) == ["showInDock"] })
     #expect(await loads.value == 1, "the full index was loaded more than once")
     // The full index answers "alpha" with nothing: it really replaced the title index.
     model.setQuery("alpha")
+    #expect(await Self.ready(model))
     #expect(model.results.isEmpty)
   }
 
@@ -317,7 +326,7 @@ struct SettingsSearchModelTests {
       Issue.record("expected the title index answering while the full index waits: \(model.indexState)")
     }
     model.setQuery("alpha")
-    #expect(model.results.map(\.entryID) == ["theme"], "a prepared window waited")
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["theme"] }, "the prepared window never answered")
     #expect(titles.calls == [false], "the title index was built more than once or on main")
     await fullGate.open()
     #expect(await Self.ready(model))
@@ -355,7 +364,7 @@ struct SettingsSearchModelTests {
     model.setQuery("   ")
     #expect(model.fullIndexRequested == false, "the full index loaded with no search on screen")
     model.setQuery("alpha")
-    #expect(model.results.map(\.entryID) == ["theme"])
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["theme"] })
     await gate.open()
     #expect(await Self.waitUntil { model.results.first?.entryID == "showInDock" })
     #expect(await loads.value == 1)
@@ -370,7 +379,7 @@ struct SettingsSearchModelTests {
       full: Self.fixture([(.showInDock, "gamma"), (.theme, "gamma"), (.inputDevice, "gamma")]))
     #expect(await Self.prepared(model))
     model.setQuery("gamma")
-    #expect(model.results.map(\.entryID) == ["theme", "inputDevice"])
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["theme", "inputDevice"] })
     model.moveSelection(by: 1)
     #expect(model.selectedEntryID == "inputDevice")
     await gate.open()
@@ -462,8 +471,9 @@ struct SettingsSearchModelTests {
     #expect(model.attempt?.meaningPending == false, "the title-only answer is final now")
     #expect(model.showsNoResults)
     model.setQuery("theme")
-    #expect(model.results.first?.entryID == "theme", "\(model.results.map(\.entryID))")
+    #expect(await Self.waitUntil { model.results.first?.entryID == "theme" }, "\(model.results.map(\.entryID))")
     model.setQuery("zzqx")
+    #expect(await Self.waitUntil { model.showsNoResults })
     model.reset(endedBy: .escape)
     #expect(finished.rows.map(\.outcome) == [.zeroResults])
   }
@@ -651,7 +661,8 @@ struct SettingsSearchModelTests {
     #expect(model.attempt?.meaningPending == false)
     #expect(await Self.waitUntil { spoken.lines == [SettingsSearchCopy.resultCount(0)] })
     model.setQuery("alpha")
-    #expect(model.results.map(\.entryID) == ["theme"] && model.meaningPass == .skipped)
+    #expect(
+      await Self.waitUntil { model.results.map(\.entryID) == ["theme"] && model.meaningPass == .skipped })
     // The load ends: the search on screen runs again with meaning, in the same window.
     await load.open()
     #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
@@ -672,7 +683,7 @@ struct SettingsSearchModelTests {
     }
     let model = await Self.meaningModel(worker, clock: clock, returns: returns)
     model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed })
+    #expect(await Self.waitUntil { !model.isWordSearchPending && model.meaningPass == .completed })
     #expect(model.results.contains { $0.entryID == "showInDock" && $0.coverage == 0 })
     await clock.fire()
     model.reset(endedBy: .windowClose)
@@ -727,10 +738,14 @@ struct SettingsSearchModelTests {
     #expect(model.meaningElapsedMilliseconds == nil)
     // The rest of this window session answers by words only; the next session uses meaning.
     model.setQuery("alpha theme")
+    #expect(await Self.ready(model))
     #expect(model.meaningPass == .skipped, "retried in the same window session")
     model.reset(endedBy: .windowClose)
     model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
+    #expect(
+      await Self.waitUntil {
+        !model.isWordSearchPending && model.meaningModel == .ready && model.meaningPass == .completed
+      }, "\(model.meaningPass)")
     await clock.fire()
   }
 
@@ -768,7 +783,10 @@ struct SettingsSearchModelTests {
     #expect(await calls.value == 1)
     model.reset(endedBy: .windowClose)
     model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
+    #expect(
+      await Self.waitUntil {
+        !model.isWordSearchPending && model.meaningModel == .ready && model.meaningPass == .completed
+      }, "\(model.meaningPass)")
     #expect(await calls.value == 2)
     await clock.fire()
   }
@@ -787,8 +805,10 @@ struct SettingsSearchModelTests {
     #expect(await Self.waitUntil { model.meaningModel == .notLoaded }, "the load never ended")
     model.reset(endedBy: .windowClose)
     model.setQuery("alpha")
-    #expect(model.meaningPass == .skipped)
-    #expect(await Self.waitUntil { model.meaningModel == .notLoaded }, "the second ask never ended")
+    #expect(
+      await Self.waitUntil {
+        !model.isWordSearchPending && model.meaningPass == .skipped && model.meaningModel == .notLoaded
+      }, "the second ask never ended")
     #expect(await worker.ensureLoaded() == .skipped(.assetsMissing))
     #expect(await calls.value == 1, "missing assets were loaded again")
     await clock.fire()
@@ -843,12 +863,16 @@ struct SettingsSearchModelTests {
     let deadlines = await clock.registered
     model.setQuery("alpha")
     #expect(await reloading.wait(), "the next window did not load again")
+    #expect(await Self.waitUntil { !model.isWordSearchPending && model.results.map(\.entryID) == ["theme"] })
     // Reloading: the word answer is final and no meaning pass is waiting on a deadline.
     #expect(model.meaningModel == .loading && model.meaningPass == .skipped)
-    #expect(model.showsNoResults == false && model.results.map(\.entryID) == ["theme"])
+    #expect(model.showsNoResults == false)
     #expect(await clock.registered == deadlines, "a pass waited on the reload")
     await secondLoad.open()
-    #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
+    #expect(
+      await Self.waitUntil {
+        !model.isWordSearchPending && model.meaningModel == .ready && model.meaningPass == .completed
+      }, "\(model.meaningPass)")
     #expect(await calls.value == 2)
     await clock.fire()
   }
@@ -863,10 +887,16 @@ struct SettingsSearchModelTests {
     }
     let model = await Self.meaningModel(worker, clock: clock)
     model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
+    #expect(
+      await Self.waitUntil {
+        !model.isWordSearchPending && model.meaningPass == .completed && model.meaningModel == .ready
+      })
     model.reset(endedBy: .windowClose)
     model.setQuery("alpha")
-    #expect(await Self.waitUntil { model.meaningPass == .completed && model.meaningModel == .ready })
+    #expect(
+      await Self.waitUntil {
+        !model.isWordSearchPending && model.meaningPass == .completed && model.meaningModel == .ready
+      })
     #expect(await calls.value == 1)
     await clock.fire()
   }
@@ -889,12 +919,220 @@ struct SettingsSearchModelTests {
     #expect(await started.wait(), "the load never started")
     model.reset(endedBy: .windowClose)
     model.setQuery("zzqx")
-    #expect(model.meaningModel == .loading && model.meaningPass == .skipped)
+    #expect(
+      await Self.waitUntil {
+        !model.isWordSearchPending && model.meaningModel == .loading && model.meaningPass == .skipped
+      })
     await load.open()
     #expect(await Self.waitUntil { model.meaningPass == .completed }, "\(model.meaningPass)")
     #expect(await calls.value == 1, "the reopened window started a second load")
     #expect(model.query == "zzqx")
     #expect(model.meaningElapsedMilliseconds != nil)
+    await clock.fire()
+  }
+
+  // #4928: scoring and typo matching used to run synchronously on @MainActor inside setQuery,
+  // blocking the main thread for 2 s+ (ENVIOUSWISPR-A6, -AK, -AG, -DN).
+  @Test(
+    "typing after the index is ready never runs scoring synchronously on the main actor (#4928)",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/4928", "off-main word scoring"))
+  func typingNeverScoresSynchronouslyOnMain() async throws {
+    let model = try Self.model()
+    #expect(await Self.prepared(model))
+    model.setQuery("dock")
+    #expect(await Self.ready(model))
+    let clock = ContinuousClock()
+    let started = clock.now
+    model.setQuery("micorphone")
+    let syncElapsed = started.duration(to: clock.now)
+    print("SettingsSearch setQuery sync elapsed (#4928 probe): \(syncElapsed)")
+    #expect(
+      model.results.isEmpty,
+      "setQuery scored synchronously on @MainActor before returning")
+    #expect(model.submit() == nil, "Return acted before async results arrived")
+    #expect(await Self.waitUntil { model.results.first?.entryID == "inputDevice" })
+  }
+
+  @Test("a slow background search keeps main free, discards out-of-order results, and handles pending commands (#4928)")
+  func slowWordSearchKeepsMainFreeAndDiscardsStale() async {
+    let full = Self.fixture([(.theme, "slow"), (.showInDock, "fast")])
+    let slowEntered = Latch()
+    let slowGate = AsyncGate()
+    let returns = ReturnLog()
+    let finished = FinishedLog()
+    let mainThreadCalls = OSAllocatedUnfairLock(initialState: [Bool]())
+    let model = SettingsSearchModel(
+      loadIndex: { full }, titleIndex: { full },
+      wordSearch: { query, index, isCancelled in
+        mainThreadCalls.withLock { $0.append(Thread.isMainThread) }
+        if query == "slow" {
+          await slowEntered.open()
+          _ = await slowGate.waitBounded()
+          // Ignore cancellation to force a real non-nil stale result back to @MainActor.
+          return SettingsSearchModel.defaultWordSearch(
+            query: query, index: index, isCancelled: { false })
+        }
+        return SettingsSearchModel.defaultWordSearch(
+          query: query, index: index, isCancelled: isCancelled)
+      },
+      usageMetricsOn: { true }, emitFinished: { finished.rows.append($0) },
+      announce: { _ in }, announcementDelay: .milliseconds(20))
+    model.wordSearchReturned = { returns.values.append($0) }
+    #expect(await Self.prepared(model))
+    model.setQuery("seed")
+    // Trigger full-index load and drain both setup word searches (title + full) before testing.
+    #expect(await Self.ready(model))
+    #expect(await Self.waitUntil { returns.values.count == 2 })
+    model.reset()
+    returns.values = []
+
+    model.setQuery("slow")
+    #expect(await slowEntered.wait())
+    #expect(model.isWordSearchPending)
+    #expect(model.showsNoResults == false)
+    #expect(model.showsPanel == false)
+    #expect(model.submit() == nil)
+    // A newer query finishes immediately while "slow" is still blocked off-main.
+    model.setQuery("fast")
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["showInDock"] })
+    #expect(returns.values == [true])
+    // Releasing the older search must not overwrite "fast".
+    await slowGate.open()
+    #expect(await Self.waitUntil { returns.values.count == 2 })
+    #expect(returns.values == [true, false])
+    #expect(model.results.map(\.entryID) == ["showInDock"])
+    #expect(mainThreadCalls.withLock { !$0.isEmpty && $0.allSatisfy { !$0 } })
+
+    // Pending search focus loss closes the waiting dropdown; pending Escape logs .abandoned.
+    let focusGate = AsyncGate()
+    let focusEntered = Latch()
+    let pendingModel = SettingsSearchModel(
+      loadIndex: { full }, titleIndex: { full },
+      wordSearch: { query, index, isCancelled in
+        if query == "zzqx" {
+          await focusEntered.open()
+          _ = await focusGate.waitBounded()
+        }
+        return SettingsSearchModel.defaultWordSearch(
+          query: query, index: index, isCancelled: isCancelled)
+      },
+      usageMetricsOn: { true }, emitFinished: { finished.rows.append($0) },
+      announce: { _ in }, announcementDelay: .milliseconds(20))
+    pendingModel.setQuery("seed")
+    #expect(await Self.ready(pendingModel))
+    pendingModel.reset()
+    pendingModel.setQuery("zzqx")
+    #expect(await focusEntered.wait())
+    pendingModel.searchFocusLeft()
+    #expect(pendingModel.isPanelPresented == false)
+    pendingModel.reopenPanel()
+    pendingModel.reset(endedBy: .escape)
+    #expect(finished.rows.last?.outcome == .abandoned)
+    #expect(finished.rows.last?.query == nil)
+    await focusGate.open()
+  }
+
+  @Test("lost host focus prevents a pending panel from revealing even before SwiftUI FocusState catches up (#4928)")
+  func pendingRevealChecksLiveHostFocus() async {
+    let full = Self.fixture([(.theme, "alpha")])
+    let gate = AsyncGate()
+    let entered = Latch()
+    let clock = DeadlineClock()
+    let returns = ReturnLog()
+    let worker = SettingsSearchMeaningWorker {
+      Self.loaded(places: Self.catalogPlaces(aligned: ["theme"]))
+    }
+    var allowPendingPanel = true
+    let model = SettingsSearchModel(
+      loadIndex: { full }, titleIndex: { full },
+      wordSearch: { query, index, isCancelled in
+        if query == "alpha" {
+          await entered.open()
+          _ = await gate.waitBounded()
+        }
+        return SettingsSearchModel.defaultWordSearch(
+          query: query, index: index, isCancelled: isCancelled)
+      },
+      meaningWorker: worker, meaningDeadlineElapses: { await clock.wait() },
+      announce: { _ in }, announcementDelay: .milliseconds(20))
+    model.canPresentPendingPanel = { allowPendingPanel }
+    model.wordSearchReturned = { returns.values.append($0) }
+    #expect(await Self.prepared(model))
+    model.setQuery("seed")
+    #expect(await Self.ready(model))
+    #expect(await Self.waitUntil { returns.values.count == 2 })
+    model.reset()
+    returns.values = []
+
+    // Word result arrives after AppKit focus left, without calling searchFocusLeft().
+    model.setQuery("alpha")
+    #expect(await entered.wait())
+    allowPendingPanel = false
+    await gate.open()
+    #expect(await Self.waitUntil { returns.values == [true] })
+    #expect(await Self.waitUntil { model.meaningPass == .completed })
+    #expect(model.isPanelPresented == false)
+    #expect(model.showsPanel == false)
+    #expect(model.results.map(\.entryID) == ["theme"])
+    allowPendingPanel = true
+    model.reopenPanel()
+    #expect(model.showsPanel)
+
+    // Zero-match "No settings match" reveal via meaning deadline also respects live host focus.
+    let meaningEntered = Latch()
+    let meaningGate = AsyncGate()
+    model.beforeMeaningCompletionForTesting = {
+      await meaningEntered.open()
+      _ = await meaningGate.waitBounded()
+    }
+    let beforeDeadline = await clock.registered
+    model.setQuery("zzqx")
+    #expect(await Self.ready(model))
+    #expect(await meaningEntered.wait())
+    #expect(await clock.waitForRegistration(after: beforeDeadline))
+    allowPendingPanel = false
+    await clock.fire()
+    #expect(await Self.waitUntil { model.meaningPass == .abandoned })
+    #expect(model.isPanelPresented == false)
+    #expect(model.showsPanel == false)
+    model.beforeMeaningCompletionForTesting = nil
+    await meaningGate.open()
+  }
+
+  @Test("meaning readiness reuses cached word hits without re-scoring (#4928)")
+  func meaningReadinessReusesCachedWordHits() async throws {
+    let full = Self.fixture([(.theme, "alpha")])
+    let clock = DeadlineClock()
+    let loadGate = AsyncGate()
+    let started = Latch()
+    let wordCalls = LoadCounter()
+    let returns = ReturnLog()
+    let worker = SettingsSearchMeaningWorker {
+      await started.open()
+      await loadGate.wait()
+      return Self.loaded(places: Self.catalogPlaces(aligned: ["theme", "showInDock"]))
+    }
+    let model = SettingsSearchModel(
+      loadIndex: { full }, titleIndex: { full },
+      wordSearch: { query, index, isCancelled in
+        await wordCalls.count()
+        return SettingsSearchModel.defaultWordSearch(
+          query: query, index: index, isCancelled: isCancelled)
+      },
+      meaningWorker: worker, meaningDeadlineElapses: { await clock.wait() },
+      announce: { _ in }, announcementDelay: .milliseconds(20))
+    model.wordSearchReturned = { returns.values.append($0) }
+    #expect(await Self.prepared(model))
+    model.setQuery("alpha")
+    #expect(await Self.ready(model))
+    #expect(await Self.waitUntil { returns.values.count == 2 })
+    #expect(await started.wait())
+    let baselineCalls = await wordCalls.value
+    #expect(baselineCalls >= 1)
+    await loadGate.open()
+    #expect(await Self.waitUntil { model.meaningPass == .completed })
+    #expect(model.results.contains { $0.entryID == "showInDock" && $0.coverage == 0 })
+    #expect(await wordCalls.value == baselineCalls, "meaningLoadFinished re-ran word scoring")
     await clock.fire()
   }
 }

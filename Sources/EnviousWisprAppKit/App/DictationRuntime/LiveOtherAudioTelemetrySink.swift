@@ -21,6 +21,20 @@ final class LiveOtherAudioTelemetrySink: OtherAudioTelemetrySink {
     self.telemetry = telemetry
   }
 
+  func recordKnownFacts(_ summary: OtherAudioTakeSummary) {
+    let takeID = telemetry.recordOtherAudioTake(
+      OtherAudioTerminalFacts(
+        mode: summary.mode, volume: nil, mute: nil, media: summary.media.rawValue,
+        outputTransport: summary.outputTransport, applyMicros: summary.applyMicros,
+        restoreMicros: summary.restoreMicros, recordMicros: summary.recordMicros,
+        failure: summary.failure, mediaRoute: summary.mediaRoute,
+        adapterFailure: summary.adapterFailure),
+      takeID: summary.takeID)
+    if summary.media == .pending, let takeID {
+      pendingTakeIDs[summary.holdID] = takeID
+    }
+  }
+
   func recordTakeSummary(_ summary: OtherAudioTakeSummary) {
     let takeID = telemetry.recordOtherAudioTake(
       OtherAudioTerminalFacts(
@@ -28,9 +42,12 @@ final class LiveOtherAudioTelemetrySink: OtherAudioTelemetrySink {
         media: summary.media.rawValue, outputTransport: summary.outputTransport,
         applyMicros: summary.applyMicros, restoreMicros: summary.restoreMicros,
         recordMicros: summary.recordMicros, failure: summary.failure,
-        mediaRoute: summary.mediaRoute, adapterFailure: summary.adapterFailure))
+        mediaRoute: summary.mediaRoute, adapterFailure: summary.adapterFailure),
+      takeID: summary.takeID)
     if summary.media == .pending, let takeID {
       pendingTakeIDs[summary.holdID] = takeID
+    } else if summary.media != .pending {
+      pendingTakeIDs.removeValue(forKey: summary.holdID)
     }
     if takeID == nil {
       Task {

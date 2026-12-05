@@ -82,7 +82,7 @@ import Testing
       #expect(relauncher.commits.count == 1 && relauncher.stillWanted[0]())
       h.trusted = false  // switched off before the quit: the queued restart is no longer wanted
       #expect(!relauncher.stillWanted[0]())
-      svc.refreshAccessibilityStatus()  // once the denial is read, every surface says not allowed
+      await svc.refreshAccessibilityStatusAsync()  // every surface now says not allowed
       #expect(svc.accessibilityProblem == .notAllowed)
       relauncher.refusals[0](true)  // no longer wanted: cancelled
       #expect(h.reports.last?.status == "relaunch_cancelled")
@@ -156,7 +156,7 @@ import Testing
       let id = UUID().uuidString
       let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
       h.trusted = false  // switched off before any install settled the restart
-      svc.refreshAccessibilityStatus()
+      await svc.refreshAccessibilityStatusAsync()
       _ = svc.requestAccessibilityAccess()  // Grant: the Smart Grant repair
       #expect(await h.wait({ h.paneOpens }, reaches: 1))
       svc.noteListenerInstalled()  // the install after the new repair
@@ -165,14 +165,14 @@ import Testing
     }
 
     @Test("access switched off and on by hand after the restart: the restart is not credited")
-    func manualRegrantIsNotCreditedToTheRestart() {
+    func manualRegrantIsNotCreditedToTheRestart() async {
       let h = Harness()
       let id = UUID().uuidString
       let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
       h.trusted = false
-      svc.refreshAccessibilityStatus()  // the switch-off is observed before any install
+      await svc.refreshAccessibilityStatusAsync()  // the switch-off is observed before any install
       h.trusted = true
-      svc.refreshAccessibilityStatus()
+      await svc.refreshAccessibilityStatusAsync()
       svc.noteListenerInstalled()  // the install after the manual grant
       #expect(h.reports.map(\.status) == ["relaunch_still_stuck"])
       #expect(h.reports.first?.healID == id)

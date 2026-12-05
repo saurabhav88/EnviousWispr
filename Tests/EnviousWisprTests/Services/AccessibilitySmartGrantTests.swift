@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import EnviousWisprServices
 import Foundation
 import Testing
@@ -12,12 +12,36 @@ import Testing
   struct AccessibilitySmartGrantTests {
     typealias Outcome = PermissionsService.AccessibilitySelfHeal.Outcome
 
+    /// The fake Accessibility switch. The service reads it on a background queue, so it is locked.
+    final class AXSwitch: @unchecked Sendable {
+      private let lock = NSLock()
+      private var storedTrusted = false
+      private var storedReads = 0
+      var trusted: Bool {
+        get { lock.withLock { storedTrusted } }
+        set { lock.withLock { storedTrusted = newValue } }
+      }
+      var reads: Int { lock.withLock { storedReads } }
+      func read() -> Bool {
+        lock.withLock {
+          storedReads += 1
+          return storedTrusted
+        }
+      }
+    }
+
     /// Fakes every system effect and counts it; `wait` parks on any counter with a deadline.
     @MainActor
     final class Harness {
-      var trusted = false, grantOnPrompt = false
+      let ax = AXSwitch()
+      var trusted: Bool {
+        get { ax.trusted }
+        set { ax.trusted = newValue }
+      }
+      var reads: Int { ax.reads }
+      var grantOnPrompt = false
       var outcome: Outcome = .reset
-      var prompts = 0, paneOpens = 0, reads = 0
+      var prompts = 0, paneOpens = 0
       var resets: [String] = []
       /// When set, prompt N answers `promptAnswers[N - 1]` (false past the end), fixed before Grant.
       var promptAnswers: [Bool]?
@@ -31,16 +55,18 @@ import Testing
       lazy var flags: UserDefaults = TestDefaults.suite(suite)!
 
       /// `microphone` nil reads the live status (the default); set it to pin the monitor's exit.
+      /// The service starts from `trusted` as already read, as the app does after its launch read.
       func service(
         onboarded: Bool = true, poll: UInt64 = 60_000_000_000,
         microphone: AVAuthorizationStatus? = nil
       ) -> PermissionsService {
         let outcome = outcome
-        return PermissionsService(
-          accessibilityReader: { [unowned self] in
-            reads += 1
-            tick()
-            return trusted
+        let ax = ax
+        let svc = PermissionsService(
+          accessibilityReader: { [weak self] in
+            let value = ax.read()
+            Task { @MainActor in self?.tick() }
+            return value
           },
           microphoneReader: {
             microphone ?? AVCaptureDevice.authorizationStatus(for: .audio)
@@ -52,12 +78,16 @@ import Testing
           accessibilityPrompter: { [unowned self] in
             prompts += 1
             readsAtPrompt.append(reads)
-            let grants = promptAnswers.map { prompts <= $0.count && $0[prompts - 1] } ?? grantOnPrompt
+            let grants =
+              promptAnswers.map { prompts <= $0.count && $0[prompts - 1] } ?? grantOnPrompt
             if grants { trusted = true }
             tick()
             return trusted
           },
           permissionPollIntervalNanoseconds: poll,
+          initialSnapshot: PermissionsService.Snapshot(
+            microphoneStatus: microphone ?? AVCaptureDevice.authorizationStatus(for: .audio),
+            accessibilityGranted: trusted),
           selfHeal: PermissionsService.AccessibilitySelfHeal(
             bundleID: "com.enviouswispr.app.dev",
             reset: { @MainActor [unowned self] id in
@@ -68,6 +98,8 @@ import Testing
             report: { [unowned self] in reports.append(($0, $1)) }),
           onboardingEverCompleted: { onboarded },
           flagStore: flags, now: { [unowned self] in clock })
+        svc.onPermissionChange = { [weak self] in self?.tick() }
+        return svc
       }
 
       func tick() { if let watched { waiters.notify(reached: watched()) } }
@@ -85,6 +117,11 @@ import Testing
         deadline.cancel()
         watched = nil
         return counter() >= target
+      }
+
+      /// True once `condition` holds, re-checked on every read and every permission change.
+      func wait(until condition: @escaping () -> Bool) async -> Bool {
+        await wait({ condition() ? 1 : 0 }, reaches: 1)
       }
 
       deinit { UserDefaults().removePersistentDomain(forName: suite) }
@@ -126,10 +163,8 @@ import Testing
       _ = svc.requestAccessibilityAccess()
       #expect(svc.accessibilityGranted == false)
       if !atLaunch { h.trusted = true }  // turned on before the queued repair runs
-      let readsAtPress = h.reads
       // A trust read, then the refresh read that ends the skip.
-      #expect(await h.wait({ h.reads }, reaches: readsAtPress + 2))
-      #expect(svc.accessibilityGranted)
+      #expect(await h.wait(until: { svc.accessibilityGranted }))
       #expect(h.reports.isEmpty)
       #expect(h.paneOpens == 0)
       #expect(h.resets.count == (atLaunch ? 1 : 0))
@@ -170,7 +205,7 @@ import Testing
       _ = svc.requestAccessibilityAccess()
       #expect(await h.wait({ h.paneOpens }, reaches: 1))
       if promptGrants {
-        #expect(svc.accessibilityGranted)
+        #expect(svc.accessibilityGranted)  // the repair prompt's own answer, applied at once
         h.trusted = false  // a later revoke after the granted repair
         svc.refreshAccessibilityStatus()
         svc.restartMonitoringIfNeeded()

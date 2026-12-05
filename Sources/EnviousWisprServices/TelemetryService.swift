@@ -5903,13 +5903,21 @@ public final class TelemetryService {
 
   // MARK: - Other audio while dictating (#1413, folded onto the terminal row)
 
-  /// Writes the hold's facts into the open take entry so they ride on that take's
-  /// `dictation.terminal` row. Returns the take id written, or nil when no take is
-  /// open (an error pinned during finalization can close the entry first); a nil
-  /// is a logged no-op, never a second row and never a fabricated value.
+  /// Writes the hold's facts into the take's open entry keyed strictly by `takeID` so they
+  /// ride on that take's `dictation.terminal` row. Nil `takeID` or an already-closed take is
+  /// a no-op returning nil, never falling back to a sibling take and never emitting a new row.
   @discardableResult
-  public func recordOtherAudioTake(_ facts: OtherAudioTerminalFacts) -> String? {
-    takeStages.updateNewest { $0.otherAudio = facts }
+  public func recordOtherAudioTake(_ facts: OtherAudioTerminalFacts, takeID: String?) -> String? {
+    guard let takeID else { return nil }
+    let wrote = takeStages.update(takeID: takeID) { entry in
+      if var existing = entry.otherAudio {
+        existing.merge(facts)
+        entry.otherAudio = existing
+      } else {
+        entry.otherAudio = facts
+      }
+    }
+    return wrote ? takeID : nil
   }
 
   /// #3105: the learned-word check's counts for `takeID`, carried on that take's

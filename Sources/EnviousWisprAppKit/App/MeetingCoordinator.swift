@@ -345,7 +345,11 @@ final class MeetingCoordinator {
     /// Ends a dictation's output hold and waits for media to settle; false when it did not
     /// settle in time (R28).
     var settleDictationHold: @MainActor () async -> Bool
-    var freeDiskBytes: @MainActor () -> Int64?
+    /// Free space for important use on the meetings volume, read fresh off the main thread
+    /// (#4893: the macOS query can stall for seconds). Nil when it could not be read.
+    var freeDiskBytes: @MainActor () async -> Int64?
+    /// The latest such reading already taken, without a new read; nil when none.
+    var cachedFreeDiskBytes: @MainActor () -> Int64?
     /// The calendar event a meeting starting at this time matches, from the user's calendar
     /// (#4017 R5, R11; #4286): its title names the meeting, its invited people become the
     /// meeting's facts. Nil when the setting is off, access is missing, nothing matches or the
@@ -490,6 +494,8 @@ final class MeetingCoordinator {
     var writeRecord: @Sendable (MeetingStore, MeetingRecord) throws -> Void = { try $0.save($1) }
     /// The wait between the last notes change and its save (#3972 R46).
     var notesDebounce: @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
+    /// Notifies call detection when `phase` transitions so its presentation clock can arm or park.
+    var onPhaseChange: @MainActor () -> Void = {}
   }
 
   // MARK: - Observable state
@@ -524,7 +530,12 @@ final class MeetingCoordinator {
     var waitingForDictation = false
   }
 
-  private(set) var phase: Phase = .idle
+  private(set) var phase: Phase = .idle {
+    didSet {
+      guard phase != oldValue else { return }
+      deps.onPhaseChange()
+    }
+  }
   /// Every meeting, newest first: `records`, published.
   private(set) var meetings: [MeetingRecord] = []
   private(set) var newerFormatMeetings: [MeetingRecord.Header] = []
@@ -582,7 +593,8 @@ final class MeetingCoordinator {
         self?.deps.log("meeting save failed error=\(type(of: error))")
         self?.notice = .storageFailed
       },
-      stillRunning: { [weak self] in self?.deps.log("meeting save still running at its deadline") }
+      stillRunning: { [weak self] in self?.deps.log("meeting save still running at its deadline") },
+      settled: { [weak self] id, before in self?.recordSettled(id, before: before) }
     ))
   /// Each meeting as last written successfully: what `meetings` and `record(id:)` show, so a
   /// lifecycle step is visible only once it is durable.
@@ -660,6 +672,14 @@ final class MeetingCoordinator {
 
   /// The facts of each meeting's last ended attempt, for a Retry of the same recording.
   private var lastAttemptFacts: [UUID: AttemptFacts] = [:]
+
+  /// #5232: meetings that became queue-eligible while launch recovery or a restored-meeting
+  /// scan ran; looked at again when it ends.
+  private var wakesAfterLaunch: Set<UUID> = []
+  /// #5232: meetings whose pass could not save its start. Only a start the user or the app's
+  /// lifecycle asked for (Stop, microphone loss, Transcribe again, a new launch) tries them
+  /// again, so a disk that fails every write never makes the queue retry on its own.
+  private var automaticRetryRefused: Set<UUID> = []
 
   /// #4013 chunk 12B: ready attempts closed at the ready barrier whose `meeting.ended` row waits
   /// for the History publication's result, so it can report the names actually written. Only
@@ -1016,6 +1036,9 @@ final class MeetingCoordinator {
       } while needsRestoredMeetingScan && !quitting
       // Cleared on every way recovery ends: `canTranscribeAgain` reads it (#4008).
       launchTask = nil
+      let wakes = wakesAfterLaunch
+      wakesAfterLaunch = []
+      for id in wakes { queueMayHaveWork(id) }
     }
   }
 
@@ -1132,6 +1155,9 @@ final class MeetingCoordinator {
         continue
       }
     }
+    // Keeps refusals (#5232): a failed meeting save can itself make History run the full scan
+    // that calls `discoverRestoredMeetings`, so resetting here could retry without end. A new
+    // app launch starts with none.
     startQueueIfNeeded()
     if !quitting { audioCompaction?.start() }
   }
@@ -1144,13 +1170,19 @@ final class MeetingCoordinator {
   private func reconcileReceipts(_ meetingIDs: [UUID]) async -> [MeetingTranscriptReplacement] {
     var committed: [MeetingTranscriptReplacement] = []
     for meetingID in meetingIDs {
-      guard let record = live[meetingID], !record.deletionRequested, record.isWritableByThisBuild
-      else { continue }
+      guard let record = live[meetingID], record.isWritableByThisBuild else { continue }
       let loaded: MeetingStore.ReplacementLoad
       do {
         loaded = try await writer.run { $0.loadTranscriptReplacement(meeting: meetingID) }
       } catch {
         loaded = .unusable
+      }
+      if record.deletionRequested {
+        // #5232: a meeting being deleted is not reconciled. If its mark then fails to save and
+        // rolls back, a receipt it holds waits for the next launch's reconciliation instead of
+        // a pass writing over it; a meeting with no receipt is not held.
+        if case .none = loaded {} else { unresolvedReceipts.insert(meetingID) }
+        continue
       }
       switch loaded {
       case .none:
@@ -1261,6 +1293,8 @@ final class MeetingCoordinator {
     /// #4350: called when `startSpeakerSession` returns for a recording, on every path (a late
     /// result from a stopped recording included).
     @ObservationIgnored var speakerSessionStartFinishedForTesting: (@MainActor (UUID) -> Void)?
+    /// #4893: called when a segment update returns, on every path (a late disk answer included).
+    @ObservationIgnored var segmentFinalizedForTesting: (@MainActor (UUID) -> Void)?
     /// #4350: the frozen mute rules (with the recording's Zoom words) and whose they are.
     var speakerMuteRulesForTesting: (meetingID: UUID, rules: CallMuteRules)? { speakerMuteRules }
   #endif
@@ -1295,17 +1329,24 @@ final class MeetingCoordinator {
       emitStartFailed(entryPoint, microphone: .denied)
       return .refused(.microphoneDenied)
     }
-    if let free = deps.freeDiskBytes(), free < Self.diskFloorBytes {
-      notice = .lowDisk
-      emitStartFailed(entryPoint, microphone: .off)
-      return .refused(.lowDisk)
-    }
     let liveVocabulary = deps.liveVocabulary()
     startGeneration += 1
     let generation = startGeneration
     phase = .starting
     callSoundFailedWhileStarting = false
     workChanged()
+    // #4893: the disk read waits off the main thread, with this Start already `.starting` so no
+    // second Start gets in meanwhile.
+    let free = await deps.freeDiskBytes()
+    // A Stop or quit while waiting already owns the outcome.
+    guard isCurrentStart(generation) else { return .superseded(meetingID: nil) }
+    if let free, free < Self.diskFloorBytes {
+      phase = .idle
+      notice = .lowDisk
+      emitStartFailed(entryPoint, microphone: .off)
+      workChanged()
+      return .refused(.lowDisk)
+    }
     guard await deps.settleDictationHold() else {
       // A Stop or quit while waiting already owns the outcome.
       guard isCurrentStart(generation) else { return .superseded(meetingID: nil) }
@@ -1541,9 +1582,12 @@ final class MeetingCoordinator {
     return callSoundStatus == .captured
   }
 
+  /// #4893: refreshes the disk-space value `startWouldBeRefused` reads, off the main thread.
+  func refreshStartCapacity() async { _ = await deps.freeDiskBytes() }
+
   func startWouldBeRefused() -> Bool {
     if !deps.microphoneAuthorized() { return true }
-    if let free = deps.freeDiskBytes(), free < Self.diskFloorBytes { return true }
+    if let free = deps.cachedFreeDiskBytes(), free < Self.diskFloorBytes { return true }
     return false
   }
 
@@ -1638,7 +1682,7 @@ final class MeetingCoordinator {
     record.endedAt = Date()
     record.failureCode = "microphone_lost"
     await persist(record)
-    startQueueIfNeeded()
+    startQueueIfNeeded(resetRefusals: true)
   }
 
   /// #4249: call detection's facts about this recording (link, last countdown trigger, Keep
@@ -1749,7 +1793,7 @@ final class MeetingCoordinator {
     boundMicrophoneUID = nil
     phase = .idle
     workChanged()
-    startQueueIfNeeded()
+    startQueueIfNeeded(resetRefusals: true)
     await documents.flush(meetingID)
   }
 
@@ -1810,6 +1854,9 @@ final class MeetingCoordinator {
   }
 
   private func segmentFinalized(meetingID: UUID, saves: MeetingSegmentSaves) async {
+    #if DEBUG
+      defer { segmentFinalizedForTesting?(meetingID) }
+    #endif
     guard !quitting, meetingID == activeMeetingID, segmentSaves[meetingID] === saves,
       let record = live[meetingID]
     else { return }
@@ -1823,8 +1870,10 @@ final class MeetingCoordinator {
     }
     // The checkpoint itself comes from `persist`'s projection.
     if update.shouldSave { await persist(record) }
-    if let free = deps.freeDiskBytes(), free < Self.diskFloorBytes, isRecording,
-      meetingID == activeMeetingID
+    // #4893: after the off-main read, act only for the meeting that still owns this segment.
+    if let free = await deps.freeDiskBytes(), free < Self.diskFloorBytes, !quitting, isRecording,
+      meetingID == activeMeetingID, segmentSaves[meetingID] === saves,
+      !deleting.contains(meetingID), live[meetingID]?.deletionRequested != true
     {
       notice = .stoppedLowDisk
       openAttempts[meetingID]?.diskStopped = true
@@ -1854,7 +1903,10 @@ final class MeetingCoordinator {
 
   // MARK: - Queue
 
-  private func startQueueIfNeeded() {
+  /// `resetRefusals`: a start the user or the app's lifecycle asked for, which tries meetings
+  /// whose pass could not save its start again (#5232).
+  private func startQueueIfNeeded(resetRefusals: Bool = false) {
+    if resetRefusals { automaticRetryRefused.removeAll() }
     guard queueTask == nil, !quitting else { return }
     #if DEBUG
       guard !importingFixture else { return }
@@ -1879,27 +1931,78 @@ final class MeetingCoordinator {
       retriedDuringDrain = []
       guard
         let next = meetings.last(where: {
-          $0.state == .queued && !$0.deletionRequested && !deleting.contains($0.id)
-            && !attempted.contains($0.id) && !closeOwned.contains($0.id)
-            // The live copy decides (#3994): a Delete audio whose save is still on its way has
-            // already changed it, while `meetings` still shows the meeting queued.
-            && live[$0.id]?.state == .queued && live[$0.id]?.audioKept == true
-            && !removingAudio.contains($0.id)
-            // #3973 C2: a receipt this launch could not settle is never written over; the
-            // meeting waits for the next launch. A timing-only pending receipt never blocks queue retry (#5044).
-            && !hasUnresolvedTranscriptReceipt($0.id)
+          isQueueEligible($0) && !attempted.contains($0.id)
+            && !automaticRetryRefused.contains($0.id)
         })
       else { break }
-      attempted.insert(next.id)
-      if let free = deps.freeDiskBytes(), free < Self.diskFloorBytes {
+      let free = await deps.freeDiskBytes()
+      guard !quitting else { return }
+      // #4893: a meeting deleted, emptied or closed during the read is skipped, notice untouched.
+      guard isQueueEligible(next.id) else { continue }
+      if let free, free < Self.diskFloorBytes {
         // Stays queued; Transcribe again (offered while the queue waits for space), a later
         // launch or a new Stop tries again, each through this same disk check.
         notice = .lowDisk
         queueWaitsForSpace = true
         return
       }
+      // Counted only once its pass starts (#5232): a meeting passed over while it was blocked
+      // is selected again when it is free and the drain is still running.
+      attempted.insert(next.id)
       await process(next.id)
     }
+  }
+
+  /// #5232: the one place a meeting that just became queue-eligible starts the queue. Fed by
+  /// every end of a blocker the queue cannot see end itself: a Delete or Delete audio claim
+  /// released, and a record write answered (`recordSettled`). A running drain selects again
+  /// after each pass, a low-disk wait keeps waiting for an explicit start, and a meeting whose
+  /// pass could not save its start is not retried from here.
+  private func queueMayHaveWork(_ id: UUID) {
+    if launchTask != nil {
+      wakesAfterLaunch.insert(id)
+      return
+    }
+    guard !quitting, queueTask == nil, !queueWaitsForSpace, isQueueEligible(id),
+      !automaticRetryRefused.contains(id)
+    else { return }
+    startQueueIfNeeded()
+  }
+
+  /// #5232: a write answer that made the record queue-eligible, success or failure (a failed
+  /// Delete mark rolling back, a rename that saved a queued state), looks at that meeting. An
+  /// answer that changed nothing the queue reads never does.
+  private func recordSettled(_ id: UUID, before: MeetingRecordPersistence.Copies) {
+    guard !Self.recordAllowsQueue(shown: before.shown, live: before.live),
+      Self.recordAllowsQueue(shown: records[id], live: live[id])
+    else { return }
+    queueMayHaveWork(id)
+  }
+
+  /// The record half of queue eligibility, from both copies.
+  private static func recordAllowsQueue(shown: MeetingRecord?, live: MeetingRecord?) -> Bool {
+    guard let shown, let live else { return false }
+    // The live copy decides (#3994): a Delete audio whose save is still on its way has
+    // already changed it, while `meetings` still shows the meeting queued. Delete All marks
+    // the live copy first (#5232).
+    return shown.state == .queued && !shown.deletionRequested
+      && live.state == .queued && live.audioKept && !live.deletionRequested
+  }
+
+  /// Whether the queue may run `id` now, from the current shown and live records.
+  private func isQueueEligible(_ id: UUID) -> Bool {
+    meetings.first(where: { $0.id == id }).map(isQueueEligible) ?? false
+  }
+
+  private func isQueueEligible(_ shown: MeetingRecord) -> Bool {
+    let id = shown.id
+    return Self.recordAllowsQueue(shown: shown, live: live[id])
+      // Selection equals admission (#5232): a pass, Stop, Delete or Delete audio owning the
+      // meeting (`isActive`) is never selected only to be refused by `process`.
+      && !isActive(id) && !closeOwned.contains(id)
+      // #3973 C2: a receipt this launch could not settle is never written over; the
+      // meeting waits for the next launch. A timing-only pending receipt never blocks queue retry (#5044).
+      && !hasUnresolvedTranscriptReceipt(id)
   }
 
   private func process(_ meetingID: UUID) async {
@@ -1919,12 +2022,19 @@ final class MeetingCoordinator {
     let snapshot = wordSnapshots[meetingID]
     let wordLookups = snapshot?.attemptID == attempt.attemptID ? snapshot?.lookups : nil
     record.state = .processing
-    guard await persist(record), isStillOwned(meetingID) else {
+    let admitted = await persist(record)
+    guard admitted, isStillOwned(meetingID) else {
       // The pass never began: the claim is released without the pass's own ending (its live
       // words stay, nothing was decoded). A deletion waiting on the claim goes on.
+      if !admitted { automaticRetryRefused.insert(meetingID) }
       releaseProcessingClaim()
       return
     }
+    // #5232: a pass reaching an ending sends its `meeting.ended` row even when no Stop, Retry
+    // or launch recovery opened the attempt (a meeting recovery skipped behind a pending
+    // Delete mark that then rolled back). The recording's facts carry over when known.
+    openAttempts[meetingID] =
+      openAttempts[meetingID] ?? lastAttemptFacts[meetingID] ?? AttemptFacts()
     defer {
       processing = nil
       job = nil
@@ -3167,7 +3277,7 @@ final class MeetingCoordinator {
     if record.state == .queued, record.pendingAttempt == attempt {
       // Left queued (a full disk, or a pass whose first save failed): nothing to save, the
       // queue starts again and checks the disk again.
-      startQueueIfNeeded()
+      startQueueIfNeeded(resetRefusals: true)
       return true
     }
     // A legacy continuation can synthesize an ID without being a new user attempt.
@@ -3195,7 +3305,7 @@ final class MeetingCoordinator {
     openAttempts[meetingID] =
       openAttempts[meetingID] ?? lastAttemptFacts[meetingID] ?? AttemptFacts()
     if queueTask != nil { retriedDuringDrain.insert(meetingID) }
-    startQueueIfNeeded()
+    startQueueIfNeeded(resetRefusals: true)
     return true
   }
 
@@ -3243,6 +3353,7 @@ final class MeetingCoordinator {
     defer {
       removingAudio.remove(meetingID)
       workChanged()
+      queueMayHaveWork(meetingID)
     }
     // The decision is durable before any file goes: `audioKept == false` is the marker, so an
     // exit or a failed removal part-way never leaves a record that still offers the audio, and
@@ -3412,6 +3523,7 @@ final class MeetingCoordinator {
     defer {
       deleting.remove(meetingID)
       workChanged()
+      queueMayHaveWork(meetingID)
     }
     // #3973: live words go now, before any write: admission closes and the lines clear. Their
     // cleanup never holds up the deletion.
@@ -3428,7 +3540,7 @@ final class MeetingCoordinator {
     let hadNotes = !documents.notes(meetingID).isEmpty
     // Marked: no draft may be written any more (the store also refuses).
     documents.forget(meetingID)
-    // A summary being written ends, and has physically ended before the folder is removed.
+    // Logical summary attempt and document work end before the folder is removed (#5027).
     await summaries?.cancelAndWait(meetingID)
     switch phase {
     case .recording(let id, _) where id == meetingID: await stop(reason: .user)

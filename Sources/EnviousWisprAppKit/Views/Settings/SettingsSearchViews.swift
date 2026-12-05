@@ -15,6 +15,7 @@ struct SettingsSearchFieldAnchorKey: PreferenceKey {
 struct SettingsSearchField: View {
   let model: SettingsSearchModel
   var isFocused: FocusState<Bool>.Binding
+  var isBlocked: () -> Bool = { false }
   let choose: (SettingsSearchRequest) -> Void
 
   var body: some View {
@@ -44,8 +45,11 @@ struct SettingsSearchField: View {
         return .handled
       }
       .onKeyPress(.tab) {
-        // Focus stays in the search while its dropdown is open (§3.4).
-        model.showsPanel ? .handled : .ignored
+        // Focus stays in the search while its dropdown is open (§3.4). If results are still
+        // pending, dismiss the waiting panel synchronously before Tab moves focus away (#4928).
+        if model.showsPanel { return .handled }
+        model.searchFocusLeft()
+        return .ignored
       }
       .onKeyPress(.escape) {
         guard !model.query.isEmpty else { return .ignored }
@@ -68,12 +72,124 @@ struct SettingsSearchField: View {
     }
     .padding(.horizontal, 9)
     .padding(.vertical, 6)
+    .background(SettingsSearchFocusProbe(model: model, isFocused: isFocused, isBlocked: isBlocked))
     .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: 8))
     .overlay(
       RoundedRectangle(cornerRadius: 8).strokeBorder(Color.stInputBorder, lineWidth: 1)
         .allowsHitTesting(false)
     )
     .anchorPreference(key: SettingsSearchFieldAnchorKey.self, value: .bounds) { $0 }
+  }
+}
+
+/// Inspects live AppKit window/first-responder state and outside clicks so pending results never
+/// reveal a panel if focus, key-window, modal state, or background clicks happened before SwiftUI
+/// updated `@FocusState` (#4928). Uses `HistoryClickMonitoring` (`@Environment(\.historyClickMonitor)`)
+/// so the live `NSEvent` registration stays in `EnviousWisprDesktopEffects`.
+private struct SettingsSearchFocusProbe: NSViewRepresentable {
+  let model: SettingsSearchModel
+  var isFocused: FocusState<Bool>.Binding
+  var isBlocked: () -> Bool
+  @Environment(\.historyClickMonitor) private var clickMonitor
+
+  func makeNSView(context: Context) -> NSView {
+    let view = NSView(frame: .zero)
+    wire(view, coordinator: context.coordinator)
+    return view
+  }
+
+  func updateNSView(_ nsView: NSView, context: Context) {
+    wire(nsView, coordinator: context.coordinator)
+  }
+
+  static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+    coordinator.stopMonitoring()
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator() }
+
+  private func wire(_ nsView: NSView, coordinator: Coordinator) {
+    coordinator.update(model: model, probeView: nsView, monitor: clickMonitor)
+    let focusBinding = isFocused
+    let blocked = isBlocked
+    model.canPresentPendingPanel = { [weak nsView] in
+      guard focusBinding.wrappedValue, !blocked() else { return false }
+      guard let nsView, let window = nsView.window else { return true }
+      // Gate `isKeyWindow` on `NSApp.isActive` so background AX drives can still reveal results
+      // when focused in the search field (#4928 UAT).
+      guard !NSApp.isActive || window.isKeyWindow, window.attachedSheet == nil,
+        let responder = window.firstResponder as? NSView
+      else { return false }
+      let fieldRect = nsView.convert(nsView.bounds, to: nil)
+      let responderRect = responder.convert(responder.bounds, to: nil)
+      return responder === nsView || responder.isDescendant(of: nsView)
+        || responderRect.intersects(fieldRect)
+    }
+  }
+
+  @MainActor final class Coordinator {
+    private weak var model: SettingsSearchModel?
+    private weak var probeView: NSView?
+    private var monitor: (any HistoryClickMonitoring)?
+    private var mouseToken: Any?
+    nonisolated(unsafe) private var resignObserver: NSObjectProtocol?
+
+    func update(
+      model: SettingsSearchModel, probeView: NSView, monitor: (any HistoryClickMonitoring)?
+    ) {
+      self.model = model
+      self.probeView = probeView
+      if resignObserver == nil {
+        resignObserver = NotificationCenter.default.addObserver(
+          forName: NSApplication.didResignActiveNotification, object: NSApp, queue: .main
+        ) { [weak self] _ in
+          MainActor.assumeIsolated { self?.handleAppResignActive() }
+        }
+      }
+      if self.monitor !== monitor { stopMouseMonitoring() }
+      self.monitor = monitor
+      guard mouseToken == nil, let monitor else { return }
+      mouseToken = monitor.install { [weak self] event in
+        guard event.type == .leftMouseDown else { return }
+        self?.handleMouseDown(event)
+      }
+    }
+
+    func stopMonitoring() {
+      stopMouseMonitoring()
+      if let resignObserver {
+        NotificationCenter.default.removeObserver(resignObserver)
+        self.resignObserver = nil
+      }
+      model?.canPresentPendingPanel = { false }
+      model = nil
+    }
+
+    private func stopMouseMonitoring() {
+      if let mouseToken { monitor?.remove(mouseToken) }
+      mouseToken = nil
+      monitor = nil
+    }
+
+    private func handleAppResignActive() {
+      guard let model, model.isPanelPresented, !model.showsPanel,
+        probeView?.window != nil
+      else { return }
+      model.dismissPanel()
+    }
+
+    private func handleMouseDown(_ event: NSEvent) {
+      guard let model, model.isPanelPresented, !model.showsPanel,
+        let probeView, let window = probeView.window, event.window === window
+      else { return }
+      let fieldRect = probeView.convert(probeView.bounds, to: nil)
+      guard !fieldRect.contains(event.locationInWindow) else { return }
+      model.dismissPanel()
+    }
+
+    deinit {
+      if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+    }
   }
 }
 

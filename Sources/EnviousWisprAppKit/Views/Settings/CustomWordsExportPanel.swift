@@ -127,55 +127,65 @@ enum CustomWordsExportPanel {
   ///   - formats: what this export may write, first is the starting choice. With more than
   ///     one, the panel shows a File format choice; the bulk-delete backup passes `[.json]`
   ///     only, because the CSV does not keep everything a backup must (#1698).
+  private struct ExportSelection: Sendable {
+    let url: URL
+    let format: CustomWordsExportFormat
+  }
+
   static func chooseDestination(
     exportableCount: Int, formats: [CustomWordsExportFormat]
-  ) -> (URL, CustomWordsExportFormat)? {
+  ) async -> (URL, CustomWordsExportFormat)? {
     guard let initial = formats.first else { return nil }
-    let panel = NSSavePanel()
-    panel.title = titleText
-    panel.prompt = promptText
-    panel.nameFieldStringValue = filename(for: initial)
-    panel.allowedContentTypes = [contentType(for: initial)]
-    panel.allowsOtherFileTypes = false
-    panel.canCreateDirectories = true
-    panel.isExtensionHidden = false
-    // Downloads every time, not "last used" (#1696). Today's behaviour is
-    // whatever this app last wrote to, which on a fresh build is a temp path.
-    // Nothing chose temp; we chose nothing. If Downloads cannot be resolved,
-    // leave it unset — a missing start directory is not worth failing over.
-    panel.directoryURL = startingDirectory(
-      searchResults: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask))
-    // Said before the choice, not after: the file lands wherever the user
-    // points it, including a synced folder, and it can contain real names.
-    panel.message = messageText(exportableCount: exportableCount)
+    let selection: ExportSelection? = await MainRunLoopModal.runPanel {
+      let panel = NSSavePanel()
+      panel.title = titleText
+      panel.prompt = promptText
+      panel.nameFieldStringValue = filename(for: initial)
+      panel.allowedContentTypes = [contentType(for: initial)]
+      panel.allowsOtherFileTypes = false
+      panel.canCreateDirectories = true
+      panel.isExtensionHidden = false
+      // Downloads every time, not "last used" (#1696). Today's behaviour is
+      // whatever this app last wrote to, which on a fresh build is a temp path.
+      // Nothing chose temp; we chose nothing. If Downloads cannot be resolved,
+      // leave it unset — a missing start directory is not worth failing over.
+      panel.directoryURL = startingDirectory(
+        searchResults: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask))
+      // Said before the choice, not after: the file lands wherever the user
+      // points it, including a synced folder, and it can contain real names.
+      panel.message = messageText(exportableCount: exportableCount)
 
-    // The choice lives in a box the accessory writes and this function reads after the modal,
-    // so the format returned is always the one the bytes will be built from.
-    let choice = FormatChoice(initial)
-    if formats.count > 1 {
-      panel.accessoryView = FormatAccessoryView(formats: formats, selection: initial) {
-        [weak panel] format in
-        // Weak: the panel owns this view, so a strong capture would keep both alive.
-        guard let panel else { return }
-        choice.format = format
-        // Keep the typed name, swap only a format extension (`.json`, `.csv`): a dot that is
-        // part of the name (`Client.v2`) stays.
-        let typed = panel.nameFieldStringValue
-        let formatExtensions = Set(
-          CustomWordsExportFormat.allCases.compactMap {
-            contentType(for: $0).preferredFilenameExtension
-          })
-        let ext = (typed as NSString).pathExtension.lowercased()
-        let base =
-          formatExtensions.contains(ext) ? (typed as NSString).deletingPathExtension : typed
-        panel.allowedContentTypes = [contentType(for: format)]
-        panel.nameFieldStringValue =
-          base + "." + (contentType(for: format).preferredFilenameExtension ?? "")
+      // The choice lives in a box the accessory writes and this function reads after the modal,
+      // so the format returned is always the one the bytes will be built from.
+      let choice = FormatChoice(initial)
+      if formats.count > 1 {
+        panel.accessoryView = FormatAccessoryView(formats: formats, selection: initial) {
+          [weak panel] format in
+          // Weak: the panel owns this view, so a strong capture would keep both alive.
+          guard let panel else { return }
+          choice.format = format
+          // Keep the typed name, swap only a format extension (`.json`, `.csv`): a dot that is
+          // part of the name (`Client.v2`) stays.
+          let typed = panel.nameFieldStringValue
+          let formatExtensions = Set(
+            CustomWordsExportFormat.allCases.compactMap {
+              contentType(for: $0).preferredFilenameExtension
+            })
+          let ext = (typed as NSString).pathExtension.lowercased()
+          let base =
+            formatExtensions.contains(ext) ? (typed as NSString).deletingPathExtension : typed
+          panel.allowedContentTypes = [contentType(for: format)]
+          panel.nameFieldStringValue =
+            base + "." + (contentType(for: format).preferredFilenameExtension ?? "")
+        }
       }
-    }
 
-    guard panel.runModal() == .OK, let url = panel.url else { return nil }
-    return (url, choice.format)
+      return (panel, { response in
+        guard response == .OK, let url = panel.url else { return nil }
+        return ExportSelection(url: url, format: choice.format)
+      })
+    }
+    return selection.map { ($0.url, $0.format) }
   }
 
   @MainActor

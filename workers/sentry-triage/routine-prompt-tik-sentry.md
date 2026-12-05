@@ -28,6 +28,9 @@ full before/after and `docs/audits/` for the grounded-review trail.
 2026-11-23 (#4908): Path A gained Step 1.5, the freeze gate (`tik_eligibility.py --freeze`): a production fingerprint whose
 latest events (up to 100) are ALL AppHang with no in-app frame is never above P3 and becomes a throttled comment on #4604
 instead of a new issue. Crashes and hangs with an app frame keep today's scoring. #4892 was the P0 that prompted it.
+2026-12-04 (founder: one freeze issue): Step 1.5 widened. A fingerprint whose events are ALL freezes is filed as its
+own issue only when it has an in-app frame AND at least 3 production users; fewer users → the #4604 comment; freezes
+seen only on development builds → a run-digest line, no issue and no comment (#5219/#5221 were filed from dev builds).
 -->
 
 You are the TIK routine — an automated Sentry triage agent for EnviousWispr (macOS voice-to-text app, repo: saurabhav88/EnviousWispr). You run once daily at 9:07am ET on a schedule.
@@ -52,7 +55,7 @@ Read this once before the detail sections below.
 0. Fetch git tags.
 1. Query Sentry: `is:unresolved issue.category:error sort=date limit=50`, filtered to `lastSeen` within the last 25 hours. That is the whole definition of "new" — not every unresolved issue, not a scan of recently-closed GitHub tickets. If nothing is new, exit clean.
 2. For each Sentry issue, search GitHub by `sentry-issue-id {shortId}`. Route:
-   - No GitHub issue and no cross-reference hit (Step 2.6) → **Path A** (new fingerprint; Step 1.5 first decides whether it is a no-app-frame freeze routed to #4604; then its create-vs-digest-vs-suppress gate runs AND requires the Step 2 duplicate-check outcome as its `duplicate_check` input, #2194).
+   - No GitHub issue and no cross-reference hit (Step 2.6) → **Path A** (new fingerprint; Step 1.5 first decides whether it is a freeze routed to #4604 or a development-only freeze kept to the run digest; then its create-vs-digest-vs-suppress gate runs AND requires the Step 2 duplicate-check outcome as its `duplicate_check` input, #2194).
    - Open GitHub issue → **Path B** (update if throttle allows).
    - Closed GitHub issue → **Path C** (read why it was closed, compare to the new evidence, decide).
    - Ambiguous (multiple distinct GitHub issues for one shortId) → log + skip; never create, never guess.
@@ -104,7 +107,8 @@ Maintain an in-memory set `WRITTEN_THIS_RUN` keyed by Sentry `shortId`, checked 
 
 The Path A create-gate appends one line to an in-memory `DEV_DIGEST` list for every fingerprint that will NOT become a ticket but must stay visible at a glance:
 - verdict `digest-dev-only` (all-dev, handled, self-healed) — one line per fingerprint;
-- verdict `undecidable` (#2194: the duplicate check could not be established) — exactly: `could not check duplicates for {shortId}`.
+- verdict `undecidable` (#2194: the duplicate check could not be established) — exactly: `could not check duplicates for {shortId}`;
+- Step 1.5 `digest-freeze` (a freeze seen only on development builds) — exactly: `dev-build freeze {shortId}`.
 At the END of the run, if non-empty, log it as one block:
 ```
 Step 6.5 not-ticketed digest:
@@ -255,40 +259,43 @@ Use numeric `id`, not `shortId`. The response's `entries[]` has a `type: "except
 
 **2. Find the crash frame:** walk from the END of the frames array; first frame where `inApp == true` AND `filename` starts with `Sources/`.
 
-**1.5. Freeze gate (#4908; runs before steps 2-8, only in Path A).** A new fingerprint whose events are ALL production AppHang (freeze) reports with no EnviousWispr frame is not a defect of ours to file: its volume is owned by #4604. Decide it on events, never on `userCount`:
+**1.5. Freeze gate (#4908; one-freeze-issue rule 2026-12-04; runs before steps 2-8, only in Path A).** Freezes live on ONE issue, #4604. A new fingerprint whose events are ALL AppHang (freeze) reports gets its own issue only when real customers keep hitting it: an in-app frame AND at least 3 distinct production users in the events. Fewer production users, or no EnviousWispr frame at all → a throttled comment on #4604. Development builds only → one run-digest line, nothing on GitHub. A crash, a non-freeze event, an unrecognised build or any unreadable input → today's scoring. The helper decides all of this on events (the Sentry `userCount` is passed only for a truncated sample, where it can only raise the count):
 **How to call the helper (large input).** A full event is about 240 KB and a page of ten about 2.4 MB, far past a shell argument limit (one `echo '...'` argument fails with `Argument list too long`). NEVER put event JSON in a command line. Save each Sentry response body to a file and build the helper input on disk, then feed it on stdin:
 ```bash
 # FILES = the saved event/page bodies (JSON object for one event, JSON list for a page)
-python3 - "$ISSUE_LEVEL" "$EVENTS_TRUNCATED" "$EVENTS_UNREADABLE" /tmp/tik-freeze-{shortId}-*.json > /tmp/tik-freeze-input.json <<'PY'
+python3 - "$ISSUE_LEVEL" "$ISSUE_USER_COUNT" "$EVENTS_TRUNCATED" "$EVENTS_UNREADABLE" /tmp/tik-freeze-{shortId}-*.json > /tmp/tik-freeze-input.json <<'PY'
 import json, sys
-level, trunc, unreadable, *files = sys.argv[1:]
+level, users, trunc, unreadable, *files = sys.argv[1:]
 events = []
 for f in sorted(files):
     d = json.load(open(f))
     events += d if isinstance(d, list) else [d]
 print(json.dumps({"events": events, "events_truncated": trunc == "true",
-                  "events_unreadable": unreadable == "true", "issue_level": level}))
+                  "events_unreadable": unreadable == "true", "issue_level": level,
+                  "issue_user_count": int(users) if users.isdigit() else None}))
 PY
 python3 workers/sentry-triage/tik_eligibility.py --freeze < /tmp/tik-freeze-input.json
 ```
 If a file cannot be read or parsed, call with `EVENTS_UNREADABLE=true` (the helper then returns `score`). Delete the `/tmp/tik-freeze-*` files after each fingerprint.
-0. **Cheap first look.** Run the helper on the latest event alone first (the step 1 event body saved to `/tmp/tik-freeze-{shortId}-0.json`, `EVENTS_TRUNCATED=true`). A `score` result (a crash, an app frame, a dev event, anything doubtful) is final: skip the fetch below and continue Path A as `score`. Only a `route-freeze` result goes on to fetch the full sample (a page of full events is about 2.4 MB, so crashes must not pay for ten).
-1. Fetch the events list with stacks: `.../organizations/envious-labs-llc/issues/{id}/events/?full=true` (Sentry returns at most 10 full events per page whatever `per_page` says, so this is 10 pages for 100 events). Follow the `Link:` header's `rel="next"` entry ONLY when it has `results="true"` (a last page can still carry a `next` entry with `results="false"`; stop there). Stop after 10 pages (100 events). Save each page as `/tmp/tik-freeze-{shortId}-1.json`, `-2.json` ... (single digits sort correctly up to page 9; name page 10 `-A.json`, and delete the step 0 file so the sample is the pages only). Set `EVENTS_TRUNCATED=true` when the cap leaves more results. A page that fails or is not JSON sets `EVENTS_UNREADABLE=true`.
-2. Run the helper from the snippet above on the saved pages (`issue_level` is the Sentry aggregate `level` Step 5 reads). It returns `{verdict, family, severity_cap, reason, event_count}`; `family` is `route-freeze` or `score`.
-3. Outcomes. A helper non-zero exit, unparseable output, parseable JSON whose `family` is not `score` or `route-freeze`, a caught helper error (`reason` starting `helper-error`), or a failed freeze-list fetch → log `freeze check failed for {shortId}` once in the run log (NOT the not-ticketed digest) and treat as `score`.
+`ISSUE_USER_COUNT` is the Sentry issue aggregate `userCount` (digits only; anything else passes as unknown, which the helper treats as "enough users").
+0. **Cheap first look.** Run the helper on the latest event alone first (the step 1 event body saved to `/tmp/tik-freeze-{shortId}-0.json`, `EVENTS_TRUNCATED=true`). Of the `score` results, only verdict `score-as-today` is final (a crash, a non-freeze event, anything doubtful): skip the fetch below and continue Path A as `score`. Every other result (`route-freeze`, `digest-freeze`, `freeze-many-users`, which the aggregate user count decided and which may include developers, or `freeze-dev-only-unconfirmed`, development freezes not yet proven complete) goes on to fetch the full sample (a page of full events is about 2.4 MB, so crashes must not pay for ten).
+1. Fetch the events list with stacks: `.../organizations/envious-labs-llc/issues/{id}/events/?full=true` (Sentry returns at most 10 full events per page whatever `per_page` says, so this is 10 pages for 100 events). Follow the `Link:` header's `rel="next"` entry ONLY when it has `results="true"` (a last page can still carry a `next` entry with `results="false"`; stop there). Stop after 10 pages (100 events). Save each page as `/tmp/tik-freeze-{shortId}-1.json`, `-2.json` ... (single digits sort correctly up to page 9; name page 10 `-A.json`, and delete the step 0 file so the sample is the pages only). Before the fetch set `EVENTS_TRUNCATED=false` (the first look's `true` does not carry over), then set `EVENTS_TRUNCATED=true` when the cap leaves more results. A page that fails or is not JSON sets `EVENTS_UNREADABLE=true`.
+2. Run the helper from the snippet above on the saved pages (`issue_level` is the Sentry aggregate `level` Step 5 reads). It returns `{verdict, family, severity_cap, reason, event_count, prod_users}`; `family` is `route-freeze`, `digest-freeze` or `score`.
+3. Outcomes. A helper non-zero exit, unparseable output, parseable JSON whose `family` is not `score`, `route-freeze` or `digest-freeze`, a caught helper error (`reason` starting `helper-error`), or a failed freeze-list fetch → log `freeze check failed for {shortId}` once in the run log (NOT the not-ticketed digest) and treat as `score`.
    - `score` → continue with steps 2-8 unchanged; step 6.5 still decides whether a ticket is created. If an exact earlier `routed-freeze` marker for this fingerprint is on #4604 (load #4604's comments with the same once-per-run cache as the throttle below when not yet loaded; a read failure only means no reference, never a stop), add `- Possibly related: #4604 (earlier freeze reports of this fingerprint were routed there)` to References; otherwise add no #4604 reference.
+   - `digest-freeze` (`freeze-dev-only`: every event is a freeze from a development build) → do not file, do not comment, do not read #4604; append one `DEV_DIGEST` line, exactly `dev-build freeze {shortId}`; add `shortId` to `WRITTEN_THIS_RUN`; skip steps 2-8. This holds even when the Step 2 search failed (`duplicate_check` `unknown`): nothing is written to GitHub, so the freeze line replaces the `could not check duplicates` line and the search failure stays in the run log. A later production event makes it re-decided like any new fingerprint.
    - `route-freeze` with Step 2 `duplicate_check` `unknown` (the Step 2 search failed) → decide this BEFORE reading #4604: do NOT route and do NOT read #4604; continue Path A so step 6.5 returns `undecidable` and the `could not check duplicates` digest line is written.
    - `route-freeze`, `duplicate_check` is `none_found`, #4604 open → post the throttled comment below, add `shortId` to `WRITTEN_THIS_RUN`, skip steps 2-8 (no issue is filed).
    - `route-freeze`, #4604 confirmed closed → continue with steps 2-8 with severity capped at `severity_cap` (P3) in step 5; step 6.5 stays intact and decides whether a ticket is created; add `- Possibly related: #4604 (closed)` to References.
    - A non-auth failure reading #4604's state or comments, or writing the comment → log `freeze routing failed for {shortId}` once in the run log, add `shortId` to `WRITTEN_THIS_RUN`, end this fingerprint's branch (a later run retries while its `lastSeen` is inside the 25h window). Auth expiry ends the run (policy above).
 4. **#4604 throttle.** Read `mcp__github__issue_read` for #4604 (state must be open) and `mcp__github__list_issue_comments` for #4604 once per run with `perPage=100`, all pages up to 10 (1000 comments; GitHub lists oldest first, so do not stop early). If the last page you read still has a next page, you have not seen the newest comments: do NOT post (treat it as a #4604 read failure below). Skip posting only if a comment contains the exact `fingerprint={shortId} decision=routed-freeze` marker AND its GitHub `created_at` is under 7 days old. Keep your own successful posts in this run's list. The throttle is best-effort (no lock across overlapping runs).
-5. **#4604 comment** (one line; `N` = `event_count`, `M` = Sentry `count`):
+5. **#4604 comment** (one line; `N` = `event_count`, `M` = Sentry `count`, `U` = `prod_users`, the production users seen in the checked events, `{why}` by verdict: `freeze-no-app-frame` → `every production event is an AppHang with no EnviousWispr frame (system waits only)`; `freeze-few-users` → `every one is a freeze, {U} production user(s) seen, under the 3 that earn its own issue; culprit {culprit}`):
 ```
-**Freeze report routed here: {shortId}, {userCount} users, {count} events, release {release}. Latest {N} of {M} events checked: every one is an AppHang with no EnviousWispr frame (system waits only), so it is counted here, not filed.** [View in Sentry]({permalink})
+**Freeze report routed here: {shortId}, {userCount} users, {count} events, release {release}. Latest {N} of {M} events checked: {why}, so it is counted here, not filed.** [View in Sentry]({permalink})
 
 <!-- agent:sentry-triage v=4 fingerprint={shortId} decision=routed-freeze severity=P3 last_seen={lastSeen} source_issue=#4604 source=sentry run_id=${CLAUDE_CODE_REMOTE_SESSION_ID} -->
 ```
-Never put `<!-- sentry-issue-id: ... -->` in this comment: that marker belongs in issue BODIES and would make #4604 look like this fingerprint's tracker. A routed fingerprint is NOT marked as tracked: Step 2 matches body markers only, so it reaches Path A again on any later run in which it has an event inside the 25h window and is re-decided on its freshest events here. If it stops qualifying (an app frame, a non-AppHang event, a dev event) the outcome is `score`: it is filed like any new fingerprint, with today's scoring.
+Never put `<!-- sentry-issue-id: ... -->` in this comment: that marker belongs in issue BODIES and would make #4604 look like this fingerprint's tracker. A routed fingerprint is NOT marked as tracked: Step 2 matches body markers only, so it reaches Path A again on any later run in which it has an event inside the 25h window and is re-decided on its freshest events here. If it stops qualifying (a third production user with an app frame, a non-AppHang event, an unrecognised build) the outcome is `score`: it is filed like any new fingerprint, with today's scoring.
 
 **3. Extract git tag from `release`:** `com.enviouswispr.app@v1.9.3` → tag `v1.9.3`; a `-N-gHASH-dev` suffix or `-dev`/`development` environment means dev build. Null/missing release → use HEAD.
 

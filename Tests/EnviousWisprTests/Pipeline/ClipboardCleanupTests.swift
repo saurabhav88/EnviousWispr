@@ -48,6 +48,10 @@ struct ClipboardCleanupTests {
     snapshot.items.first?[.string].map { String(decoding: $0, as: UTF8.self) }
   }
 
+  private func string(_ capture: ClipboardCleanup.DeliverySnapshotCapture) -> String? {
+    capture.snapshot.flatMap { string($0) }
+  }
+
   private func board(holding text: String) -> NSPasteboard {
     let pb = NSPasteboard.withUniqueName()
     put(text, on: pb)
@@ -128,7 +132,7 @@ struct ClipboardCleanupTests {
       put("something the user just copied", on: pb)   // the board moves; pending goes stale
 
       guard
-        case .granted(let payload, let baseline, let token) = ClipboardCleanup.beginTakeover(
+        case .granted(let payload, let baseline, let token) = await ClipboardCleanup.beginTakeover(
           maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("a stale pending cleanup must not block the takeover")
@@ -167,7 +171,7 @@ struct ClipboardCleanupTests {
       put("something the user just copied", on: pb)
       #expect(ClipboardCleanup.hasPending)
 
-      guard case .granted(_, _, let token) = ClipboardCleanup.beginTakeover(
+      guard case .granted(_, _, let token) = await ClipboardCleanup.beginTakeover(
         maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("a stale pending cleanup must not block the takeover")
@@ -208,7 +212,7 @@ struct ClipboardCleanupTests {
       // Refusing must not tear down state we declined to take responsibility for: a caller that
       // gets nothing back has nothing to restore, so if the pending work were cancelled here the
       // user's clipboard would be gone with no owner left.
-      guard case .clipboardTooLarge = ClipboardCleanup.beginTakeover(maximumBytes: 1, from: pb)
+      guard case .clipboardTooLarge = await ClipboardCleanup.beginTakeover(maximumBytes: 1, from: pb)
       else {
         Issue.record("a one-byte budget must refuse on the board-reading branch")
         return
@@ -234,7 +238,7 @@ struct ClipboardCleanupTests {
       item.setData(Data(repeating: 0, count: 64 * 1024), forType: .tiff)
       pb.writeObjects([item])
 
-      guard case .clipboardTooLarge = ClipboardCleanup.beginTakeover(maximumBytes: 8 * 1024, from: pb)
+      guard case .clipboardTooLarge = await ClipboardCleanup.beginTakeover(maximumBytes: 8 * 1024, from: pb)
       else {
         Issue.record("a 64 KB image under an 8 KB budget must refuse")
         return
@@ -250,7 +254,7 @@ struct ClipboardCleanupTests {
       // correctly, since widening the allowlist to admit this suite would weaken the guard for
       // every future test in it. The real caller is the subject anyway.
       // The pair, or the row above passes against a budget check that refuses everything.
-      guard case .granted = ClipboardCleanup.beginTakeover(maximumBytes: 1 << 20, from: pb) else {
+      guard case .granted = await ClipboardCleanup.beginTakeover(maximumBytes: 1 << 20, from: pb) else {
         Issue.record("the same clipboard must be accepted under a budget that fits it")
         return
       }
@@ -271,7 +275,7 @@ struct ClipboardCleanupTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
 
-      guard case .granted = ClipboardCleanup.beginTakeover(maximumBytes: 1 << 20, from: pb) else {
+      guard case .granted = await ClipboardCleanup.beginTakeover(maximumBytes: 1 << 20, from: pb) else {
         Issue.record("the takeover was refused on a small clipboard")
         return
       }
@@ -280,7 +284,7 @@ struct ClipboardCleanupTests {
 
       // A dictation reaches its paste now. Photographing the board would save "the copied word" as
       // the user's clipboard and hand it back to them later.
-      #expect(string(ClipboardCleanup.snapshotForDelivery(from: pb)) == "the user's own clipboard")
+      #expect(string(await ClipboardCleanup.snapshotForDelivery(from: pb)) == "the user's own clipboard")
     }
   }
 
@@ -291,7 +295,7 @@ struct ClipboardCleanupTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
 
-      guard case .granted(_, _, let token) = ClipboardCleanup.beginTakeover(
+      guard case .granted(_, _, let token) = await ClipboardCleanup.beginTakeover(
         maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("the takeover was refused on a small clipboard")
@@ -299,7 +303,7 @@ struct ClipboardCleanupTests {
       }
       #expect(!ClipboardCleanup.wasSuperseded(token), "nothing has claimed the board yet")
 
-      _ = ClipboardCleanup.snapshotForDelivery(from: pb)
+      _ = await ClipboardCleanup.snapshotForDelivery(from: pb)
       #expect(ClipboardCleanup.wasSuperseded(token), "the holder would restore over the dictation")
 
       // And releasing clears it, so a later takeover cannot inherit this one's verdict.
@@ -321,7 +325,7 @@ struct ClipboardCleanupTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
 
-      guard case .granted(_, _, let token) = ClipboardCleanup.beginTakeover(
+      guard case .granted(_, _, let token) = await ClipboardCleanup.beginTakeover(
         maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("the takeover was refused on a small clipboard")
@@ -352,14 +356,14 @@ struct ClipboardCleanupTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
 
-      guard case .granted(_, _, let first) = ClipboardCleanup.beginTakeover(
+      guard case .granted(_, _, let first) = await ClipboardCleanup.beginTakeover(
         maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("the first takeover was refused on a small clipboard")
         return
       }
 
-      guard case .alreadyInFlight = ClipboardCleanup.beginTakeover(maximumBytes: 1 << 20, from: pb)
+      guard case .alreadyInFlight = await ClipboardCleanup.beginTakeover(maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("a second takeover replaced the first instead of refusing")
         return
@@ -371,7 +375,7 @@ struct ClipboardCleanupTests {
 
       ClipboardCleanup.endTakeover(first)
       // The pair: once released, a takeover is available again.
-      guard case .granted(_, _, let second) = ClipboardCleanup.beginTakeover(
+      guard case .granted(_, _, let second) = await ClipboardCleanup.beginTakeover(
         maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("a released takeover must be re-grantable")
@@ -410,7 +414,7 @@ struct ClipboardCleanupTests {
       ClipboardCleanup.scheduleRestore(
         snapshot, changeCountAfterPaste: pb.changeCount, markTransient: false, tier: .cgEvent, on: pb)
 
-      guard case .deliveryInFlight = ClipboardCleanup.beginTakeover(
+      guard case .deliveryInFlight = await ClipboardCleanup.beginTakeover(
         maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("the takeover took a board a target is still reading")
@@ -440,7 +444,7 @@ struct ClipboardCleanupTests {
       // The user copies something: the pending value is now stale and nothing is mid-read.
       put("something the user just copied", on: pb)
 
-      guard case .granted(let payload, _, let token) = ClipboardCleanup.beginTakeover(
+      guard case .granted(let payload, _, let token) = await ClipboardCleanup.beginTakeover(
         maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("a stale pending cleanup must not block the takeover")
@@ -461,7 +465,7 @@ struct ClipboardCleanupTests {
       let pb = board(holding: "the user's own clipboard")
       #expect(!ClipboardCleanup.hasPending)
 
-      guard case .granted(_, _, let token) = ClipboardCleanup.beginTakeover(
+      guard case .granted(_, _, let token) = await ClipboardCleanup.beginTakeover(
         maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("the takeover was refused on a small clipboard")
@@ -490,7 +494,7 @@ struct ClipboardCleanupTests {
       // A second delivery begins before the first cleanup ran. The board still
       // holds OUR text; photographing it would save dictation one as "the user's
       // clipboard" and hand it back to them later.
-      #expect(string(ClipboardCleanup.snapshotForDelivery(from: pb)) == "the user's own clipboard")
+      #expect(string(await ClipboardCleanup.snapshotForDelivery(from: pb)) == "the user's own clipboard")
     }
   }
 
@@ -509,7 +513,7 @@ struct ClipboardCleanupTests {
       put("something the user just copied", on: pb)
 
       #expect(
-        string(ClipboardCleanup.snapshotForDelivery(from: pb)) == "something the user just copied")
+        string(await ClipboardCleanup.snapshotForDelivery(from: pb)) == "something the user just copied")
       #expect(ClipboardCleanup.hasPending == false)
     }
   }
@@ -527,7 +531,7 @@ struct ClipboardCleanupTests {
         legacyText: "legacy payload", submittedChangeCount: pb.changeCount,
         tier: .cgEvent, on: pb)
 
-      #expect(string(ClipboardCleanup.snapshotForDelivery(from: pb)) == "legacy payload")
+      #expect(string(await ClipboardCleanup.snapshotForDelivery(from: pb)) == "legacy payload")
     }
   }
 
@@ -647,14 +651,14 @@ struct ClipboardCleanupTests {
       let pb = board(holding: "the user's own clipboard")
       let before = pb.changeCount
 
-      #expect(ClipboardCleanup.userPlainText(from: pb) == "the user's own clipboard")
+      #expect(await ClipboardCleanup.userPlainText(from: pb) == "the user's own clipboard")
       #expect(pb.changeCount == before)
       #expect(ClipboardCleanup.hasPending == false)
 
       ClipboardCleanup.resetPendingForTests()
       let oracleBoard = board(holding: "the user's own clipboard")
       #expect(
-        string(ClipboardCleanup.snapshotForDelivery(from: oracleBoard))
+        string(await ClipboardCleanup.snapshotForDelivery(from: oracleBoard))
           == "the user's own clipboard")
     }
   }
@@ -670,7 +674,7 @@ struct ClipboardCleanupTests {
       let afterScheduling = pb.changeCount
 
       // The board holds OUR text; the user's own clipboard is the one being held for them.
-      #expect(ClipboardCleanup.userPlainText(from: pb) == "the user's own clipboard")
+      #expect(await ClipboardCleanup.userPlainText(from: pb) == "the user's own clipboard")
       #expect(pb.changeCount == afterScheduling)
       #expect(ClipboardCleanup.hasPending, "the reader must not consume the pending restore")
 
@@ -685,7 +689,7 @@ struct ClipboardCleanupTests {
       ClipboardCleanup.scheduleRestore(
         oracleHeld, changeCountAfterPaste: oraclePb.changeCount, markTransient: false, tier: .cgEvent, on: oraclePb)
       #expect(
-        string(ClipboardCleanup.snapshotForDelivery(from: oraclePb)) == "the user's own clipboard")
+        string(await ClipboardCleanup.snapshotForDelivery(from: oraclePb)) == "the user's own clipboard")
     }
   }
 
@@ -701,7 +705,7 @@ struct ClipboardCleanupTests {
         held, changeCountAfterPaste: pb.changeCount, markTransient: false, tier: .cgEvent, on: pb)
       put("something the user just copied", on: pb)
 
-      #expect(ClipboardCleanup.userPlainText(from: pb) == "something the user just copied")
+      #expect(await ClipboardCleanup.userPlainText(from: pb) == "something the user just copied")
       #expect(ClipboardCleanup.hasPending, "the reader must not cancel the stale restore")
       // And the stale restore declines on its own, which is why the reader need not cancel it.
       await ClipboardCleanup.awaitPendingCleanup()
@@ -715,7 +719,7 @@ struct ClipboardCleanupTests {
         oracleHeld, changeCountAfterPaste: oraclePb.changeCount, markTransient: false, tier: .cgEvent, on: oraclePb)
       put("something the user just copied", on: oraclePb)
       #expect(
-        string(ClipboardCleanup.snapshotForDelivery(from: oraclePb))
+        string(await ClipboardCleanup.snapshotForDelivery(from: oraclePb))
           == "something the user just copied")
       #expect(ClipboardCleanup.hasPending == false, "the oracle consumes it; the reader does not")
     }
@@ -734,7 +738,7 @@ struct ClipboardCleanupTests {
         tier: .cgEvent, on: pb)
       let afterScheduling = pb.changeCount
 
-      #expect(ClipboardCleanup.userPlainText(from: pb) == "legacy payload")
+      #expect(await ClipboardCleanup.userPlainText(from: pb) == "legacy payload")
       #expect(pb.changeCount == afterScheduling)
       #expect(ClipboardCleanup.hasPending)
 
@@ -750,7 +754,7 @@ struct ClipboardCleanupTests {
       ClipboardCleanup.scheduleLegacyRewrite(
         legacyText: "legacy payload", submittedChangeCount: oraclePb.changeCount,
         tier: .cgEvent, on: oraclePb)
-      #expect(string(ClipboardCleanup.snapshotForDelivery(from: oraclePb)) == "legacy payload")
+      #expect(string(await ClipboardCleanup.snapshotForDelivery(from: oraclePb)) == "legacy payload")
     }
   }
 
@@ -761,7 +765,7 @@ struct ClipboardCleanupTests {
     await withFastCleanup {
       let pb = board(holding: "the user's own clipboard")
       guard
-        case .granted(_, _, let token) = ClipboardCleanup.beginTakeover(
+        case .granted(_, _, let token) = await ClipboardCleanup.beginTakeover(
           maximumBytes: 1 << 20, from: pb)
       else {
         Issue.record("the takeover was refused on a small clipboard")
@@ -770,7 +774,7 @@ struct ClipboardCleanupTests {
       put("the copied word", on: pb)
       let afterTheFallbackWrote = pb.changeCount
 
-      #expect(ClipboardCleanup.userPlainText(from: pb) == "the user's own clipboard")
+      #expect(await ClipboardCleanup.userPlainText(from: pb) == "the user's own clipboard")
       #expect(pb.changeCount == afterTheFallbackWrote)
       #expect(!ClipboardCleanup.wasSuperseded(token), "a read must not take the board")
       #expect(ClipboardCleanup.hasPending, "the takeover is still in flight")
@@ -779,7 +783,7 @@ struct ClipboardCleanupTests {
       ClipboardCleanup.resetPendingForTests()
       let oraclePb = board(holding: "the user's own clipboard")
       guard
-        case .granted(_, _, let oracleToken) = ClipboardCleanup.beginTakeover(
+        case .granted(_, _, let oracleToken) = await ClipboardCleanup.beginTakeover(
           maximumBytes: 1 << 20, from: oraclePb)
       else {
         Issue.record("the takeover was refused on a small clipboard")
@@ -787,7 +791,7 @@ struct ClipboardCleanupTests {
       }
       put("the copied word", on: oraclePb)
       #expect(
-        string(ClipboardCleanup.snapshotForDelivery(from: oraclePb)) == "the user's own clipboard")
+        string(await ClipboardCleanup.snapshotForDelivery(from: oraclePb)) == "the user's own clipboard")
       #expect(
         ClipboardCleanup.wasSuperseded(oracleToken),
         "the oracle takes the board; the reader does not")
@@ -800,7 +804,7 @@ struct ClipboardCleanupTests {
     await withFastCleanup {
       let pb = NSPasteboard.withUniqueName()
       pb.clearContents()
-      #expect(ClipboardCleanup.userPlainText(from: pb) == nil)
+      #expect(await ClipboardCleanup.userPlainText(from: pb) == nil)
     }
   }
 }

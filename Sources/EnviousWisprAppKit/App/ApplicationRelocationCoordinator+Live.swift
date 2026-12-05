@@ -163,45 +163,54 @@ final class CenteredRelocationPresenter: RelocationPresenting {
     return panel
   }
 
-  func present() async -> RelocationChoice {
-    let card = RelocationCard(
-      title: Self.promptTitle,
-      message: Self.promptMessage
-    ) {
-      VStack(spacing: 10) {
-        Button {
-          NSApp.stopModal(withCode: Self.moveResponse)
-        } label: {
-          Text(
-            "Move EnviousWispr",
-            comment:
-              "Move to Applications prompt: the main button. EnviousWispr is the app name; keep it."
-          )
-          .font(.system(size: 17, weight: .semibold))
-          .frame(maxWidth: .infinity).padding(.vertical, 4)
+  func present() async -> RelocationChoice? {
+    await MainRunLoopModal.runWindowModal(
+      queued: true,
+      role: .relocationOffer,
+      reason: "relocationOffer"
+    ) { [self] in
+      let card = RelocationCard(
+        title: Self.promptTitle,
+        message: Self.promptMessage
+      ) {
+        VStack(spacing: 10) {
+          Button {
+            NSApp.stopModal(withCode: Self.moveResponse)
+          } label: {
+            Text(
+              "Move EnviousWispr",
+              comment:
+                "Move to Applications prompt: the main button. EnviousWispr is the app name; keep it."
+            )
+            .font(.system(size: 17, weight: .semibold))
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
+          }
+          .buttonStyle(.borderedProminent).controlSize(.large).tint(Self.accent)
+          Button {
+            NSApp.stopModal(withCode: Self.notNowResponse)
+          } label: {
+            Text(
+              "Not Now",
+              comment: "Move to Applications prompt: declines for now; it asks again later."
+            )
+            .font(.system(size: 17, weight: .medium))
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
+          }
+          .buttonStyle(.bordered).controlSize(.large)
         }
-        .buttonStyle(.borderedProminent).controlSize(.large).tint(Self.accent)
-        Button {
-          NSApp.stopModal(withCode: Self.notNowResponse)
-        } label: {
-          Text(
-            "Not Now",
-            comment: "Move to Applications prompt: declines for now; it asks again later."
-          )
-          .font(.system(size: 17, weight: .medium))
-          .frame(maxWidth: .infinity).padding(.vertical, 4)
-        }
-        .buttonStyle(.bordered).controlSize(.large)
       }
+      let panel = makeCardPanel(card)
+      application.activate(.ignoringOtherApps)
+      panels.makeKeyAndOrderFront(panel)
+      return (
+        panel,
+        { response in
+          if response == Self.moveResponse { return .move }
+          if response == Self.notNowResponse { return .notNow }
+          return nil
+        }
+      )
     }
-    let panel = makeCardPanel(card)
-    application.activate(.ignoringOtherApps)
-    panels.makeKeyAndOrderFront(panel)
-    // #4825: the offer waits for the person inside a main-actor task, before the app is built;
-    // that wait is not a freeze, so it files no freeze report.
-    let response = ObservabilityBootstrap.withoutAppHangReports { NSApp.runModal(for: panel) }
-    panel.orderOut(nil)
-    return response == Self.moveResponse ? .move : .notNow
   }
 
   func showProgress() {
@@ -220,56 +229,64 @@ final class CenteredRelocationPresenter: RelocationPresenting {
     progressPanel = nil
   }
 
-  func showFailure(_ presentation: RelocationFailurePresentation) {
+  func showFailure(
+    _ presentation: RelocationFailurePresentation,
+    isEligible: @escaping @MainActor () -> Bool = { true }
+  ) async {
     dismissProgress()
-    let (title, message) = Self.failureCopy(presentation)
-    // Show in Finder exists ONLY on Message B, and its target comes from the
-    // presentation rather than being recomputed here — the coordinator owns the
-    // destination (#2006 §3b/§3c). Message A structurally cannot carry one.
-    var revealURL: URL?
-    if case .installedNotConfirmed(_, let destination) = presentation {
-      revealURL = destination
-    }
-    let card = RelocationCard(title: title, message: message) {
-      VStack(spacing: 10) {
-        if let revealURL {
-          Button {
-            NSWorkspace.shared.activateFileViewerSelecting([revealURL])
-            NSApp.stopModal()
-          } label: {
-            Text(
-              "Show in Finder",
-              comment: "Move to Applications result: opens Finder at the moved app."
-            )
-            .font(.system(size: 17, weight: .semibold))
-            .frame(maxWidth: .infinity).padding(.vertical, 4)
-          }
-          .buttonStyle(.borderedProminent).controlSize(.large).tint(Self.accent)
-          Button {
-            NSApp.stopModal()
-          } label: {
-            Text("OK", comment: "Button that closes a message.")
-              .font(.system(size: 17, weight: .medium))
-              .frame(maxWidth: .infinity).padding(.vertical, 4)
-          }
-          .buttonStyle(.bordered).controlSize(.large)
-        } else {
-          Button {
-            NSApp.stopModal()
-          } label: {
-            Text("OK", comment: "Button that closes a message.")
+    await MainRunLoopModal.runWindowModal(
+      queued: true,
+      reason: "relocationFailure",
+      isEligible: isEligible
+    ) { [self] in
+      let (title, message) = Self.failureCopy(presentation)
+      // Show in Finder exists ONLY on Message B, and its target comes from the
+      // presentation rather than being recomputed here — the coordinator owns the
+      // destination (#2006 §3b/§3c). Message A structurally cannot carry one.
+      var revealURL: URL?
+      if case .installedNotConfirmed(_, let destination) = presentation {
+        revealURL = destination
+      }
+      let card = RelocationCard(title: title, message: message) {
+        VStack(spacing: 10) {
+          if let revealURL {
+            Button {
+              NSWorkspace.shared.activateFileViewerSelecting([revealURL])
+              NSApp.stopModal()
+            } label: {
+              Text(
+                "Show in Finder",
+                comment: "Move to Applications result: opens Finder at the moved app."
+              )
               .font(.system(size: 17, weight: .semibold))
               .frame(maxWidth: .infinity).padding(.vertical, 4)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large).tint(Self.accent)
+            Button {
+              NSApp.stopModal()
+            } label: {
+              Text("OK", comment: "Button that closes a message.")
+                .font(.system(size: 17, weight: .medium))
+                .frame(maxWidth: .infinity).padding(.vertical, 4)
+            }
+            .buttonStyle(.bordered).controlSize(.large)
+          } else {
+            Button {
+              NSApp.stopModal()
+            } label: {
+              Text("OK", comment: "Button that closes a message.")
+                .font(.system(size: 17, weight: .semibold))
+                .frame(maxWidth: .infinity).padding(.vertical, 4)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large).tint(Self.accent)
           }
-          .buttonStyle(.borderedProminent).controlSize(.large).tint(Self.accent)
         }
       }
+      let panel = makeCardPanel(card)
+      application.activate(.ignoringOtherApps)
+      panels.makeKeyAndOrderFront(panel)
+      return (panel, { _ in () })
     }
-    let panel = makeCardPanel(card)
-    application.activate(.ignoringOtherApps)
-    panels.makeKeyAndOrderFront(panel)
-    NSApp.runModal(for: panel)
-    panel.orderOut(nil)
   }
 
   /// TWO message families, not one per failure class (founder 2026-08-10,

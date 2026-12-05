@@ -135,7 +135,7 @@ struct BulkDeleteConfirmSheet: View {
         chooseDestination: {
           // JSON only: this is the backup before a delete, and only the JSON keeps
           // everything (word-level Self-Learning), #1698.
-          CustomWordsExportPanel.chooseDestination(
+          await CustomWordsExportPanel.chooseDestination(
             exportableCount: proposed.count, formats: [.json])
         },
         write: { document, destination in
@@ -143,7 +143,7 @@ struct BulkDeleteConfirmSheet: View {
         }
       )
       guard !Task.isCancelled else { return }
-      exportNotice = CustomWordsExportNotice.forOutcome(outcome)
+      CustomWordsExportNotice.apply(outcome, to: &exportNotice)
     }
   }
 

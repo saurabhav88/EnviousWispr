@@ -320,7 +320,11 @@ package final class WisprBootstrapper {
     // further down this function. `PipelineSettingsSync` is downstream of both
     // ASR pipelines, so hoisting the installer would mean hoisting those — the
     // move that does work is this one.
-    let overlayHost = OverlayWindowHost(effects: overlayEffects)
+    let overlayHost = OverlayWindowHost(
+      screens: {
+        .live(isAccessibilityTrusted: { permissions.accessibilityGranted })
+      },
+      effects: overlayEffects)
     // #4021: one Core Audio lane for every idle-time device read, owned for the app's lifetime
     // through `audioDeviceList.lane`, so only one read can ever be stuck in a driver.
     let coreAudioLane = CoreAudioQueryLane(hooks: CoreAudioLaneReporting.hooks())
@@ -1611,6 +1615,13 @@ package final class WisprBootstrapper {
       // #4248: "Leave my voice out when I'm muted" applies to a recording in progress at once.
       if key == .meetingFollowsCallMute {
         meetingBox.coordinator?.muteFollowingChanged()
+      }
+      // #5034: call-detection setting changes arm or park the demand-driven presentation clock.
+      if key == .meetingOnboardingComplete || key == .meetingCallDetection
+        || key == .meetingCallAppsOff || key == .meetingCallNoCounts
+        || key == .meetingCallFirstTipShown
+      {
+        meetingBox.callDetection?.settingsChanged()
       }
       // #3441: the update-alert switch changes the menu bar icon now.
       if key == .showMenuBarUpdateAlert {
@@ -3286,6 +3297,9 @@ package final class WisprBootstrapper {
       cloudModelList: { [cloudModelList] in cloudModelList.snapshot?.list },
       detectedStartWanted: { [meetingBox] in
         await meetingBox.callDetection?.detectedStartStillWanted() ?? false
+      },
+      onPhaseChange: { [meetingBox] in
+        meetingBox.callDetection?.meetingPhaseChanged()
       })
     meetingInputs.liveWords = meetingLiveWords
     meetingInputs.neuralSpeakersAvailable = { [modelDelivery] in
@@ -3706,9 +3720,7 @@ package final class WisprBootstrapper {
     self.meetingStartFlow = meetingStartFlow
     self.meetingOnboardingModel = MeetingOnboardingModel(
       dependencies: .init(
-        // Live, not `permissions.microphoneStatus`: that copy refreshes on its own poll, so a
-        // grant made in System Settings could still read as refused on return.
-        microphoneStatus: { [permissions] in permissions.microphoneStatusLive },
+        microphoneStatus: { [permissions] in permissions.microphoneStatus },
         requestMicrophone: { [permissions] in
           await permissions.requestMicrophoneAccessOrOpenSettings()
         },
@@ -3716,11 +3728,15 @@ package final class WisprBootstrapper {
         requestCallSound: {
           SystemAudioPermission.isAvailable ? await SystemAudioPermission.request() : nil
         },
-        calendarStatus: { CalendarAccess.status() },
+        calendarStatus: { [permissions] in permissions.calendarStatus },
         requestCalendar: { [permissions] in
-          let status = await CalendarAccess.request()
-          permissions.refreshCalendarStatus()
-          return status
+          await permissions.requestCalendarAccess()
+        },
+        refreshMicrophoneStatus: { [permissions] in
+          await permissions.refreshMicrophoneStatusAsync()
+        },
+        refreshCalendarStatus: { [permissions] in
+          _ = await permissions.refreshCalendarStatusAsync()
         },
         openCallSoundSettings: { [permissions] in permissions.openSystemAudioRecordingSettings() },
         openCalendarSettings: { [permissions] in permissions.openCalendarSettings() },
@@ -3749,6 +3765,9 @@ package final class WisprBootstrapper {
         detectedStartIsBlocked: { [weak meetingStartFlow, weak meetingCoordinator] in
           (meetingStartFlow?.detectedStartIsBlocked() ?? true)
             || (meetingCoordinator?.startWouldBeRefused() ?? true)
+        },
+        refreshStartCapacity: { [weak meetingCoordinator] in
+          await meetingCoordinator?.refreshStartCapacity()
         },
         dictationActive: { [liveRecordingState] in liveRecordingState.isDictationActive },
         // #4058: the prompt's Open settings and its turn-off-an-app tips point at Call Apps.
@@ -4204,9 +4223,8 @@ package final class WisprBootstrapper {
   }
 
   package func applicationDidFinishLaunching() {
-    // #1413: FIRST, synchronously, before `runDidFinishLaunching` starts the
-    // dictation hotkey (`AppLifecycleCoordinator.swift` → `startHotkeyServiceIfEnabled`):
-    // a Mac left lowered by a dead process is put back before any take can start.
+    // #1413 / #4971: opens the launch gate synchronously on `@MainActor` before `runDidFinishLaunching`
+    // starts the dictation hotkey, then claims and restores orphans off-main without blocking UI.
     dictationRuntime.otherAudioHold.adoptOrphans()
     transcriptCoordinator.catalogSession?.didRecoverSources = { [weak meetingCoordinator] in
       meetingCoordinator?.discoverRestoredMeetings()
@@ -4335,6 +4353,9 @@ package final class WisprBootstrapper {
       },
       expire: { [customWordsCoordinator] in customWordsCoordinator.learnMemory.releaseWaiters() },
       forward: afterHistory,
+      confirm: { [dictationRuntime] deadline, finish in
+        dictationRuntime.otherAudioHold.confirmedQuit(until: deadline, reply: finish)
+      },
       reply: reply)
   }
 
@@ -4380,9 +4401,7 @@ package final class WisprBootstrapper {
       devControlInstall?.cancel()
       devControlDoor.uninstall()
     #endif
-    // #1413: finish a live hold from memory before anything below tears down —
-    // a Cocoa quit concludes no take, so this is the only path that restores
-    // the volume for a quit mid-dictation.
+    // #1413 / #4971: clean up any deferred/unapplied hold intent without blocking on HAL calls.
     dictationRuntime.otherAudioHold.finishForTermination()
     // #3973 C1: before the meeting below gives the engine back, so no waiting press takes it.
     dictationRuntime.closeDictationRequests()

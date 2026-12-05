@@ -167,6 +167,15 @@ struct MeetingWiringTests {
     func readMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> { .unsupported }
     func setVolume(_ volume: Float, of device: AudioDeviceID) -> Bool { false }
     func setMute(_ muted: Bool, of device: AudioDeviceID) -> Bool { false }
+    func restore(
+      _ request: OutputRestoreRequest,
+      completion: @escaping @MainActor @Sendable (OutputRestoreResult) -> Void
+    ) {
+      completion(
+        OutputRestoreResult(
+          volume: request.volume, mute: request.mute, foundDevice: false,
+          wasAbandoned: request.phase.wasAbandoned, confirmedRestored: false))
+    }
   }
 
   @MainActor
@@ -186,6 +195,7 @@ struct MeetingWiringTests {
 
   @MainActor
   final class NoTelemetry: OtherAudioTelemetrySink {
+    func recordKnownFacts(_ summary: OtherAudioTakeSummary) {}
     func recordTakeSummary(_ summary: OtherAudioTakeSummary) {}
     func recordMediaSettled(
       _ media: OtherAudioMediaDisposition, holdID: UUID, failure: String?, route: String?,

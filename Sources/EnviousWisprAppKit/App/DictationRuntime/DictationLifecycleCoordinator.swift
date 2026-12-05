@@ -432,11 +432,13 @@ final class DictationLifecycleCoordinator {
       newState, backend: .parakeet, mode: settings.otherAudioWhileDictating,
       startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0,
       startCueSettled: settings.playRecordingSounds
-        ? recordingSoundCue.startCueSettled(for: .parakeet) : nil)
+        ? recordingSoundCue.startCueSettled(for: .parakeet) : nil,
+      takeID: kernelDriver.practiceTakeID)
     // #1342: capture-overlap tradeoff documented on `RecordingSoundCue`.
     recordingSoundCue.handle(
       newState, backend: .parakeet,
-      enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing)
+      enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing,
+      outputGate: otherAudioHold?.outputRestoreGate)
     // #2087: the cancel affordance is ONE decision, applied identically for both
     // backends, instead of six register/unregister calls spread across two
     // switches that could drift apart. The switch keeps its lock, polish and
@@ -524,10 +526,12 @@ final class DictationLifecycleCoordinator {
       newState, backend: .whisper, mode: settings.otherAudioWhileDictating,
       startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0,
       startCueSettled: settings.playRecordingSounds
-        ? recordingSoundCue.startCueSettled(for: .whisper) : nil)
+        ? recordingSoundCue.startCueSettled(for: .whisper) : nil,
+      takeID: whisperKernelDriver.practiceTakeID)
     recordingSoundCue.handle(
       newState, backend: .whisper,
-      enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing)
+      enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing,
+      outputGate: otherAudioHold?.outputRestoreGate)
     // #2087: see `handleParakeet` — one affordance decision, both backends.
     hotkeyService.setCancelHotkeyEnabled(
       CancelAffordancePolicy.isShortcutEnabled(state: newState))

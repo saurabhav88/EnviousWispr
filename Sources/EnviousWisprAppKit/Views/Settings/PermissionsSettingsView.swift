@@ -6,6 +6,9 @@ struct PermissionsSettingsView: View {
   @Environment(PermissionsService.self) private var permissions
 
   var body: some View {
+    let resolvedMicrophone = permissions.resolvedMicrophoneStatus
+    let resolvedAccessibility = permissions.resolvedAccessibilityGranted
+
     SettingsContentView {
       VStack(alignment: .leading, spacing: 10) {
         SettingsSectionHeading(map: .id(.sectionPermissions))
@@ -15,12 +18,18 @@ struct PermissionsSettingsView: View {
               map: .id(.permissionMicrophone),
               icon: "mic", help: "Allow microphone access so EnviousWispr can record your voice. If access was denied, Request Access opens System Settings."
             ) {
-              if permissions.hasMicrophonePermission {
+              if resolvedMicrophone == .authorized {
                 grantedStatus(
                   LocalizedStringResource(
                     "Microphone access granted", comment: "Permissions settings: status when granted."))
               } else {
-                Button(action: requestMicrophone) {
+                Button {
+                  if resolvedMicrophone == nil {
+                    permissions.openMicrophoneSettingsPane()
+                  } else {
+                    requestMicrophone()
+                  }
+                } label: {
                   EnviousButtonLabel(SettingsItemCopy.AppSettings.requestAccess)
                 }
                 .settingsButton(isEnabled: true)
@@ -28,7 +37,7 @@ struct PermissionsSettingsView: View {
               }
             }
             .rowStatus {
-              if !permissions.hasMicrophonePermission {
+              if let resolvedMicrophone, resolvedMicrophone != .authorized {
                 Text("Microphone access denied").settingsHelperCopy()
               }
             }
@@ -40,13 +49,17 @@ struct PermissionsSettingsView: View {
               help: "Allow Accessibility access so a modifier key used on its own works as a keybind and EnviousWispr can paste your dictation into other apps."
             ) {
               // #4532 W1'': stuck reads allowed, but Grant stays offered so the repair is reachable.
-              if permissions.hasAccessibilityPermission, permissions.accessibilityProblem == nil {
+              if resolvedAccessibility == true, permissions.accessibilityProblem == nil {
                 grantedStatus(
                   LocalizedStringResource(
                     "Accessibility access granted", comment: "Permissions settings: status when granted."))
               } else {
                 Button {
-                  _ = permissions.requestAccessibilityAccess()
+                  if resolvedAccessibility == nil {
+                    permissions.openAccessibilitySettings()
+                  } else {
+                    _ = permissions.requestAccessibilityAccess()
+                  }
                 } label: {
                   if let problem = permissions.accessibilityProblem, problem != .notAllowed {
                     EnviousButtonLabel("Fix Now")
@@ -64,7 +77,7 @@ struct PermissionsSettingsView: View {
             .rowStatus {
               if let problem = permissions.accessibilityProblem, problem != .notAllowed {
                 Text(AccessibilityWarningCopy.banner(problem)).settingsHelperCopy()
-              } else if !permissions.hasAccessibilityPermission {
+              } else if resolvedAccessibility == false {
                 Text("Accessibility needed for modifier keys used on their own and for pasting").settingsHelperCopy()
                 Text("After rebuilding the app you may need to re-grant this permission.")
                   .font(.stRowHelper)

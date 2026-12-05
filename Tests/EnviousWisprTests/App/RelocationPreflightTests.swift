@@ -193,19 +193,23 @@ final class StageHandshake: RelocationHandshaking, @unchecked Sendable {
 
 @MainActor
 final class PreflightRecordingPresenter: RelocationPresenting {
-  var choice: RelocationChoice = .move
+  var choice: RelocationChoice? = .move
   let gate: PreflightGate?
   private(set) var progressShown = 0
   private(set) var progressDismissed = 0
   private(set) var presentations: [RelocationFailurePresentation] = []
   init(gate: PreflightGate? = nil) { self.gate = gate }
-  func present() async -> RelocationChoice {
+  func present() async -> RelocationChoice? {
     if let gate { await gate.park() }
     return choice
   }
   func showProgress() { progressShown += 1 }
   func dismissProgress() { progressDismissed += 1 }
-  func showFailure(_ presentation: RelocationFailurePresentation) {
+  func showFailure(
+    _ presentation: RelocationFailurePresentation,
+    isEligible: @escaping @MainActor () -> Bool
+  ) async {
+    guard isEligible() else { return }
     presentations.append(presentation)
   }
 }

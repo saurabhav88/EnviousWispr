@@ -52,10 +52,29 @@ struct StandingSnapshotBuilder {
     self.afterSnippetStartup = afterSnippetStartup
   }
 
-  /// Build the current snapshot values and emit `settings.snapshot`, once the snippet store's
-  /// startup is published.
+  /// Build the current snapshot values and emit `settings.snapshot`, once both snippet startup
+  /// and initial mic/AX permission resolution (+ launch AX dismissal decision) complete within
+  /// the 2-second permission deadline.
   func emit() {
-    afterSnippetStartup { emitNow() }
+    var snippetsDone = false
+    var permissionsReady = false
+    var emitted = false
+
+    @MainActor
+    func tryEmit() {
+      guard !emitted, snippetsDone, permissionsReady else { return }
+      emitted = true
+      emitNow()
+    }
+
+    permissions.afterInitialDictationSnapshot(deadline: .now + .seconds(2)) {
+      permissionsReady = true
+      tryEmit()
+    }
+    afterSnippetStartup {
+      snippetsDone = true
+      tryEmit()
+    }
   }
 
   private func emitNow() {

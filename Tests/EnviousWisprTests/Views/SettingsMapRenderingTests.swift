@@ -760,6 +760,9 @@ struct SettingsMapRenderingTests {
     let permissions = PermissionsService(
       accessibilityReader: { granted }, microphoneReader: { granted ? .authorized : .denied },
       openMicrophoneSettings: { _ in },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: granted ? .authorized : .denied,
+        accessibilityGranted: granted),
       flagStore: TestDefaults.permissionFlags())
     var page: AnyView
     switch state {

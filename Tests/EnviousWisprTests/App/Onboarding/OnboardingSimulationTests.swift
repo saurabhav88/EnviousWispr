@@ -30,6 +30,8 @@
           return false
         },
         openMicrophoneSettings: { calls.opened.append($0) }, calendarReader: { .notAsked },
+        initialSnapshot: PermissionsService.Snapshot(
+          microphoneStatus: .denied, calendarStatus: .notAsked, accessibilityGranted: false),
         flagStore: TestDefaults.permissionFlags())
     }
 

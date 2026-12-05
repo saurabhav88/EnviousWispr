@@ -356,7 +356,7 @@ struct SubtitleExportFlowTests {
       captureCallSound: { false },
       microphoneAuthorized: { true },
       settleDictationHold: { true },
-      freeDiskBytes: { 10_000_000_000 },
+      freeDiskBytes: { 10_000_000_000 }, cachedFreeDiskBytes: { 10_000_000_000 },
       saveTranscript: saveTranscript ?? defaultSave,
       removeTranscriptRow: { _ in },
       emitEnded: { _ in },

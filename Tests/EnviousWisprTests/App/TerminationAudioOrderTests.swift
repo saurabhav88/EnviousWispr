@@ -85,7 +85,7 @@ struct TerminationAudioOrderTests {
         makeJob: { _ in MeetingCoordinatorTests.FakeJob { _ in MeetingCoordinatorTests.result() } },
         microphoneSelection: { (nil, [:]) }, captureCallSound: { true },
         microphoneAuthorized: { true }, settleDictationHold: { true },
-        freeDiskBytes: { 10_000_000_000 }, saveTranscript: { t, _ in (t, nil) },
+        freeDiskBytes: { 10_000_000_000 }, cachedFreeDiskBytes: { 10_000_000_000 }, saveTranscript: { t, _ in (t, nil) },
         durableHistoryRow: { _ in nil }, removeTranscriptRow: { _ in },
         meetingRowIDs: { _ in [] }, emitEnded: { _ in }, log: { _ in }, workChanged: {},
         beginActivity: { NSObject() }, endActivity: { _ in },

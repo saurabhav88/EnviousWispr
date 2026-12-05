@@ -2,33 +2,337 @@
 import AppKit
 import ApplicationServices
 import EnviousWisprCore
+import os
 
-/// Manages microphone and accessibility permission checks.
+/// Bounded off-main permission query outcome (#4973 / #4974).
+public enum PermissionQueryOutcome<Value: Sendable>: Sendable {
+  case value(Value)
+  case unavailable
+  case cancelled
+}
+
+extension PermissionQueryOutcome: Equatable where Value: Equatable {}
+
+/// Single-flight off-main permission query lane (#4973 / #4974).
+/// `@MainActor` owns admission (`inFlight`, `nextRequested`, `generation`), waiter scheduling,
+/// deadline checks, and state publication; the dedicated serial `DispatchQueue` executes only
+/// the `@Sendable` OS query closure and retains occupancy until the OS returns.
+@MainActor
+private final class PermissionQueryLane<Value: Sendable> {
+  private enum WaiterDisposition {
+    case activeCycle
+    case nextCycle
+  }
+
+  private struct PendingWaiter {
+    var deadline: ContinuousClock.Instant
+    var minGeneration: UInt64
+    var disposition: WaiterDisposition
+    var timerWorkItem: DispatchWorkItem?
+    var continuation: CheckedContinuation<PermissionQueryOutcome<Value>, Never>
+  }
+
+  private final class WaiterRegistry: @unchecked Sendable {
+    private let lock = OSAllocatedUnfairLock(initialState: [UUID: PendingWaiter]())
+    private let earlyCancelledLock = OSAllocatedUnfairLock(initialState: Set<UUID>())
+
+    func markEarlyCancelled(_ id: UUID) {
+      earlyCancelledLock.withLock { _ = $0.insert(id) }
+    }
+
+    func consumeEarlyCancelled(_ id: UUID) -> Bool {
+      earlyCancelledLock.withLock { $0.remove(id) != nil }
+    }
+
+    func insert(_ id: UUID, waiter: PendingWaiter) {
+      lock.withLock { $0[id] = waiter }
+    }
+
+    func take(_ id: UUID) -> PendingWaiter? {
+      lock.withLock { $0.removeValue(forKey: id) }
+    }
+
+    func snapshot() -> [(UUID, PendingWaiter)] {
+      lock.withLock { Array($0) }
+    }
+
+    func promoteNextToActive() {
+      lock.withLock { map in
+        for key in map.keys {
+          if map[key]?.disposition == .nextCycle {
+            map[key]?.disposition = .activeCycle
+          }
+        }
+      }
+    }
+
+    func promoteActiveToNext() {
+      lock.withLock { map in
+        for key in map.keys {
+          if map[key]?.disposition == .activeCycle {
+            map[key]?.disposition = .nextCycle
+          }
+        }
+      }
+    }
+
+    func drainAll() -> [PendingWaiter] {
+      lock.withLock { map in
+        let values = Array(map.values)
+        map.removeAll()
+        return values
+      }
+    }
+  }
+
+  private let queue: DispatchQueue
+  private let reader: @Sendable () -> Value
+  var onPublish: (@MainActor (Value) -> Void)?
+  private let registry = WaiterRegistry()
+
+  private var inFlight = false
+  private var nextRequested = false
+  private var generation: UInt64 = 0
+
+  init(
+    label: String,
+    reader: @escaping @Sendable () -> Value
+  ) {
+    self.queue = DispatchQueue(label: label, qos: .userInitiated)
+    self.reader = reader
+  }
+
+  deinit {
+    for waiter in registry.drainAll() {
+      waiter.timerWorkItem?.cancel()
+      waiter.continuation.resume(returning: .unavailable)
+    }
+  }
+
+  func trigger() {
+    if inFlight {
+      nextRequested = true
+    } else {
+      startCycle()
+    }
+  }
+
+  func invalidate() {
+    generation &+= 1
+    if inFlight {
+      // Waiters belonging to the invalidated active cycle must wait for a fresh trailing read
+      // (as long as their deadline permits) rather than observing a stale OS answer.
+      registry.promoteActiveToNext()
+      nextRequested = true
+    }
+  }
+
+  private final class WeakBox<Object: AnyObject>: @unchecked Sendable {
+    weak var value: Object?
+    init(_ value: Object) { self.value = value }
+  }
+
+  nonisolated private static func makeExpireWorkItem(
+    lane: WeakBox<PermissionQueryLane<Value>>,
+    id: UUID
+  ) -> DispatchWorkItem {
+    DispatchWorkItem {
+      Task { @MainActor in
+        lane.value?.expireWaiter(id: id)
+      }
+    }
+  }
+
+  nonisolated private static func dispatchRead(
+    on queue: DispatchQueue,
+    reader: @escaping @Sendable () -> Value,
+    lane: WeakBox<PermissionQueryLane<Value>>,
+    cycleGeneration: UInt64
+  ) {
+    queue.async {
+      let value = reader()
+      Task { @MainActor in
+        lane.value?.completeCycle(value: value, cycleGeneration: cycleGeneration)
+      }
+    }
+  }
+
+  func fetch(deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Value> {
+    if Task.isCancelled { return .cancelled }
+    if ContinuousClock.now > deadline { return .unavailable }
+
+    let id = UUID()
+    let minGeneration = generation
+
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { (continuation: CheckedContinuation<PermissionQueryOutcome<Value>, Never>) in
+        if Task.isCancelled || registry.consumeEarlyCancelled(id) {
+          continuation.resume(returning: .cancelled)
+          return
+        }
+        let remaining = deadline - ContinuousClock.now
+        guard let nanos = PermissionQueryLane.clampedNanoseconds(remaining) else {
+          continuation.resume(returning: .unavailable)
+          return
+        }
+
+        let workItem = Self.makeExpireWorkItem(lane: WeakBox(self), id: id)
+        let disposition: WaiterDisposition = inFlight ? .nextCycle : .activeCycle
+        registry.insert(
+          id,
+          waiter: PendingWaiter(
+            deadline: deadline,
+            minGeneration: minGeneration,
+            disposition: disposition,
+            timerWorkItem: workItem,
+            continuation: continuation))
+
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(
+          deadline: .now() + .nanoseconds(nanos),
+          execute: workItem)
+
+        if inFlight {
+          nextRequested = true
+        } else {
+          startCycle()
+        }
+      }
+    } onCancel: {
+      registry.markEarlyCancelled(id)
+      Task { @MainActor [weak self] in
+        self?.cancelWaiter(id: id)
+      }
+    }
+  }
+
+  private func startCycle() {
+    inFlight = true
+    nextRequested = false
+    registry.promoteNextToActive()
+    let cycleGeneration = generation
+    Self.dispatchRead(
+      on: queue,
+      reader: reader,
+      lane: WeakBox(self),
+      cycleGeneration: cycleGeneration)
+  }
+
+  private func completeCycle(value: Value, cycleGeneration: UInt64) {
+    inFlight = false
+    let now = ContinuousClock.now
+
+    // First expire any waiters whose deadline has already elapsed even if their timer hasn't run.
+    for (id, waiter) in registry.snapshot() where now > waiter.deadline {
+      resolveWaiter(id: id, outcome: .unavailable)
+    }
+
+    if cycleGeneration == generation {
+      onPublish?(value)
+      for (id, waiter) in registry.snapshot()
+      where waiter.disposition == .activeCycle && waiter.minGeneration <= cycleGeneration
+      {
+        resolveWaiter(id: id, outcome: .value(value))
+      }
+    } else {
+      // Stale cycle invalidated while off-main: active waiters move to trailing cycle if still alive.
+      registry.promoteActiveToNext()
+      if registry.snapshot().contains(where: { $0.1.disposition == .nextCycle }) {
+        nextRequested = true
+      }
+    }
+
+    if nextRequested || registry.snapshot().contains(where: { $0.1.disposition == .nextCycle }) {
+      startCycle()
+    }
+  }
+
+  private func expireWaiter(id: UUID) {
+    resolveWaiter(id: id, outcome: .unavailable)
+  }
+
+  private func cancelWaiter(id: UUID) {
+    resolveWaiter(id: id, outcome: .cancelled)
+  }
+
+  private func resolveWaiter(id: UUID, outcome: PermissionQueryOutcome<Value>) {
+    guard let waiter = registry.take(id) else { return }
+    waiter.timerWorkItem?.cancel()
+    waiter.continuation.resume(returning: outcome)
+  }
+
+  static func clampedNanoseconds(_ remaining: Duration) -> Int? {
+    guard remaining > .zero else { return nil }
+    let secs = min(remaining.components.seconds, 86_400)
+    let subNanos = max(0, Int64(remaining.components.attoseconds / 1_000_000_000))
+    return Int(max(1, secs * 1_000_000_000 + subNanos))
+  }
+}
+
+/// Manages microphone, accessibility, and calendar permission checks off `@MainActor`.
 @MainActor
 @Observable
 public final class PermissionsService {
-  public private(set) var microphoneStatus: AVAuthorizationStatus = .notDetermined
+  /// Seeded initial permission state (primarily for synchronous unit tests and previews).
+  public struct Snapshot: Sendable, Equatable {
+    public var microphoneStatus: AVAuthorizationStatus
+    public var calendarStatus: CalendarAccess.Status
+    public var accessibilityGranted: Bool
+
+    public init(
+      microphoneStatus: AVAuthorizationStatus = .notDetermined,
+      calendarStatus: CalendarAccess.Status = .notAsked,
+      accessibilityGranted: Bool = false
+    ) {
+      self.microphoneStatus = microphoneStatus
+      self.calendarStatus = calendarStatus
+      self.accessibilityGranted = accessibilityGranted
+    }
+
+    public static let authorized = Snapshot(
+      microphoneStatus: .authorized,
+      calendarStatus: .granted,
+      accessibilityGranted: true)
+  }
+
+  public enum Domain: Sendable {
+    case microphone
+    case accessibility
+    case calendar
+  }
+
+  public private(set) var microphoneStatus: AVAuthorizationStatus
   /// #4017: calendar access, stored so the EnviousMeet page's rows redraw when it changes.
   /// Refreshed after each request and when the app becomes active.
-  public private(set) var calendarStatus: CalendarAccess.Status = .notAsked
-  public private(set) var accessibilityGranted: Bool = false {
+  public private(set) var calendarStatus: CalendarAccess.Status
+  public private(set) var accessibilityGranted: Bool {
     didSet {
-      // Every writer (refresh, Grant, Smart Grant, simulation) lands here, so this is the one
+      // Every writer (lane result, Grant, Smart Grant, simulation) lands here, so this is the one
       // place a real grant is noticed. Simulated values never count.
       guard !isSimulated, accessibilityGranted else { return }
       // #4532 D2: remember that Accessibility worked for this build on this Mac.
       markAccessibilityEverGranted()
-      // #4532 D3: a real false-to-true edge, once.
+      // #4532 D3: a real false-to-true edge, once (never the first resolved read).
       if !oldValue && !suppressGrantEdge { onAccessibilityGranted?() }
     }
   }
+
+  private var realMicrophoneStatus: AVAuthorizationStatus
+  private var realCalendarStatus: CalendarAccess.Status
+  private var realAccessibilityGranted: Bool
+
+  private var hasResolvedMicrophone: Bool
+  private var hasResolvedCalendar: Bool
+  private var hasResolvedAccessibility: Bool
+  private var launchAXDismissalPending = false
+  private var simulationGeneration: UInt64 = 0
 
   /// #4532 D3: called once on each real false-to-true Accessibility edge, from a refresh, a Grant
   /// press or a Smart Grant repair; never for the initial read or a simulation change. The
   /// keyboard listener retries at once instead of on its 5 s timer. A separate slot because
   /// `onPermissionChange` is MenuBarController's single slot.
   public var onAccessibilityGranted: (() -> Void)?
-  /// True while ending a DEBUG simulation re-reads the real value: that is not a grant edge.
+  /// True while ending a DEBUG simulation re-reads the real value, or while the first read
+  /// resolves: neither is a grant edge.
   private var suppressGrantEdge = false
 
   /// #4532 D2: true once Accessibility has read granted for this build on this Mac (per-build key
@@ -177,7 +481,40 @@ public final class PermissionsService {
   /// A marker older than this (or from the future) is discarded, never acted on.
   static let healMarkerLifetime: TimeInterval = 120
 
-  private var permissionMonitorTask: Task<Void, Never>?
+  private var accessibilityMonitorTask: Task<Void, Never>?
+  private var microphoneMonitorTask: Task<Void, Never>?
+
+  private final class SnapshotTimerBox: @unchecked Sendable {
+    private let lock = OSAllocatedUnfairLock(initialState: [UUID: DispatchWorkItem]())
+
+    func insert(_ id: UUID, workItem: DispatchWorkItem) {
+      lock.withLock { $0[id] = workItem }
+    }
+
+    func remove(_ id: UUID) {
+      let item = lock.withLock { $0.removeValue(forKey: id) }
+      item?.cancel()
+    }
+
+    func cancelAll() {
+      let items = lock.withLock { map -> [DispatchWorkItem] in
+        let values = Array(map.values)
+        map.removeAll()
+        return values
+      }
+      for item in items { item.cancel() }
+    }
+  }
+
+  private struct SnapshotWaiter {
+    let id: UUID
+    let deadline: ContinuousClock.Instant
+    let emit: @MainActor () -> Void
+  }
+  private var initialSnapshotWaiters: [UUID: SnapshotWaiter] = [:]
+  private let initialSnapshotTimers = SnapshotTimerBox()
+  private var pendingPromptMicGrant = false
+  private var pendingPromptCalendarGrant = false
 
   /// Whether the user has explicitly dismissed the accessibility warning banner.
   /// Stored property so @Observable tracks changes and SwiftUI re-renders.
@@ -189,6 +526,24 @@ public final class PermissionsService {
       UserDefaults.standard.set(
         accessibilityWarningDismissed, forKey: "accessibilityWarningDismissed")
     }
+  }
+
+  /// Resolved microphone authorization, or `nil` while the initial off-main read is still pending
+  /// (and no DEBUG override is active).
+  public var resolvedMicrophoneStatus: AVAuthorizationStatus? {
+    #if DEBUG
+      if let microphone = simulated?.microphone { return microphone }
+    #endif
+    return hasResolvedMicrophone ? realMicrophoneStatus : nil
+  }
+
+  /// Resolved Accessibility grant, or `nil` while the initial off-main read is still pending
+  /// (and no DEBUG override is active).
+  public var resolvedAccessibilityGranted: Bool? {
+    #if DEBUG
+      if let accessibility = simulated?.accessibility { return accessibility }
+    #endif
+    return hasResolvedAccessibility ? realAccessibilityGranted : nil
   }
 
   /// #4532 W1'': which Accessibility warning the menu, the History banner and the Permissions row
@@ -207,6 +562,8 @@ public final class PermissionsService {
   /// same eligibility as here (not simulated, a repair available, Accessibility still read
   /// allowed); otherwise Grant takes the ordinary path and no stuck wording is shown.
   public var accessibilityProblem: AccessibilityWarning? {
+    // Nothing shows before the first Accessibility read resolves (#4973).
+    guard resolvedAccessibilityGranted != nil else { return nil }
     if accessibilityStuck, !isSimulated, selfHeal != nil, accessibilityGranted {
       let restarts = selfHeal != nil && !repairRestartSpent && requestRepairRelaunch != nil
       return restarts ? .stuckWillRestart : .stuckOpensSettings
@@ -233,6 +590,7 @@ public final class PermissionsService {
   }
 
   /// True when the accessibility warning should be shown in the UI.
+  /// Remains `false` before the first Accessibility check has resolved.
   public var shouldShowAccessibilityWarning: Bool {
     accessibilityWarning != nil
   }
@@ -241,51 +599,41 @@ public final class PermissionsService {
   private var stuckEpisode = 0
   private var dismissedStuckEpisode: Int?
 
-  /// Injected so tests can drive a grant/revoke flip deterministically; defaults
-  /// to the live no-prompt system check in production.
-  private let accessibilityReader: () -> Bool
-
-  /// Injected mirror of `accessibilityReader` for the microphone status, so the
-  /// start-path error router (#1558) is testable; defaults to the live
-  /// no-prompt system check.
-  private let microphoneReader: () -> AVAuthorizationStatus
-
-  /// #3960: injected so tests can answer the microphone prompt without TCC;
-  /// defaults to Apple's request, which shows the system prompt only while
-  /// macOS has never asked.
-  private let microphoneRequester: () async -> Bool
-
-  /// #2549: injected so tests can observe/intercept the System Settings
-  /// deep-link without a real window opening; defaults to the real
-  /// `NSWorkspace` call.
+  private let accessibilityReader: @Sendable () -> Bool
+  private let microphoneReader: @Sendable () -> AVAuthorizationStatus
+  private let microphoneRequester: @MainActor () async -> Bool
   private let openMicrophoneSettings: @MainActor (URL) -> Void
-
-  /// #4528 M81: injected so tests can count the real Accessibility prompt (and prove a simulated
-  /// request never reaches it); defaults to the system call that shows the macOS alert and lists
-  /// the app in Privacy & Security, Accessibility.
-  private let accessibilityPrompter: () -> Bool
-
-  /// #2549: injected so tests can drive the monitor loop through several real
-  /// ticks in milliseconds instead of `TimingConstants.accessibilityPollIntervalSec`;
-  /// defaults to that same production value.
+  private let accessibilityPrompter: @MainActor () -> Bool
+  private let calendarReader: @Sendable () -> CalendarAccess.Status
+  private let calendarRequester: @Sendable () async -> Bool
+  private let emitTelemetry: @MainActor (String, String, String) -> Void
   private let permissionPollIntervalNanoseconds: UInt64
 
+  private let accessibilityLane: PermissionQueryLane<Bool>
+  private let microphoneLane: PermissionQueryLane<AVAuthorizationStatus>
+  private let calendarLane: PermissionQueryLane<CalendarAccess.Status>
+
   public init(
-    accessibilityReader: @escaping () -> Bool = { AXIsProcessTrusted() },
-    microphoneReader: @escaping () -> AVAuthorizationStatus = {
+    accessibilityReader: @escaping @Sendable () -> Bool = { AXIsProcessTrusted() },
+    microphoneReader: @escaping @Sendable () -> AVAuthorizationStatus = {
       AVCaptureDevice.authorizationStatus(for: .audio)
     },
-    microphoneRequester: @escaping () async -> Bool = {
+    microphoneRequester: @escaping @MainActor () async -> Bool = {
       await AVCaptureDevice.requestAccess(for: .audio)
     },
     openMicrophoneSettings: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) },
-    accessibilityPrompter: @escaping () -> Bool = {
+    accessibilityPrompter: @escaping @MainActor () -> Bool = {
       AXIsProcessTrustedWithOptions(
         ["AXTrustedCheckOptionPrompt" as CFString: true as CFBoolean] as CFDictionary)
     },
-    calendarReader: @escaping () -> CalendarAccess.Status = { CalendarAccess.status() },
+    calendarReader: @escaping @Sendable () -> CalendarAccess.Status = { CalendarAccess.status() },
+    calendarRequester: @escaping @Sendable () async -> Bool = { await CalendarAccess.request() },
+    emitTelemetry: @escaping @MainActor (String, String, String) -> Void = {
+      TelemetryService.shared.permissionStatus(permission: $0, status: $1, context: $2)
+    },
     permissionPollIntervalNanoseconds: UInt64 = UInt64(
       TimingConstants.accessibilityPollIntervalSec * 1_000_000_000),
+    initialSnapshot: Snapshot? = nil,
     selfHeal: AccessibilitySelfHeal? = .live,
     onboardingEverCompleted: @escaping @MainActor () -> Bool = { false },
     flagStore: UserDefaults = .standard,
@@ -297,17 +645,63 @@ public final class PermissionsService {
     self.openMicrophoneSettings = openMicrophoneSettings
     self.accessibilityPrompter = accessibilityPrompter
     self.calendarReader = calendarReader
+    self.calendarRequester = calendarRequester
+    self.emitTelemetry = emitTelemetry
     self.permissionPollIntervalNanoseconds = permissionPollIntervalNanoseconds
     self.selfHeal = selfHeal
     self.onboardingEverCompleted = onboardingEverCompleted
     self.flagStore = flagStore
     self.now = now
     accessibilityEverGranted = flagStore.bool(forKey: Self.accessibilityEverGrantedKey)
-    microphoneStatus = microphoneReader()
-    accessibilityGranted = accessibilityReader()
-    calendarStatus = calendarReader()
-    // Property observers do not run in init; record the initial trusted read here.
+
+    if let initialSnapshot {
+      self.realMicrophoneStatus = initialSnapshot.microphoneStatus
+      self.realCalendarStatus = initialSnapshot.calendarStatus
+      self.realAccessibilityGranted = initialSnapshot.accessibilityGranted
+      self.microphoneStatus = initialSnapshot.microphoneStatus
+      self.calendarStatus = initialSnapshot.calendarStatus
+      self.accessibilityGranted = initialSnapshot.accessibilityGranted
+      self.hasResolvedMicrophone = true
+      self.hasResolvedCalendar = true
+      self.hasResolvedAccessibility = true
+    } else {
+      self.realMicrophoneStatus = .notDetermined
+      self.realCalendarStatus = .notAsked
+      self.realAccessibilityGranted = false
+      self.microphoneStatus = .notDetermined
+      self.calendarStatus = .notAsked
+      self.accessibilityGranted = false
+      self.hasResolvedMicrophone = false
+      self.hasResolvedCalendar = false
+      self.hasResolvedAccessibility = false
+    }
+
+    self.accessibilityLane = PermissionQueryLane(
+      label: "com.enviouswispr.permissions.accessibility",
+      reader: accessibilityReader)
+    self.microphoneLane = PermissionQueryLane(
+      label: "com.enviouswispr.permissions.microphone",
+      reader: microphoneReader)
+    self.calendarLane = PermissionQueryLane(
+      label: "com.enviouswispr.permissions.calendar",
+      reader: calendarReader)
+
+    self.accessibilityLane.onPublish = { [weak self] granted in
+      self?.applyAccessibilityResult(granted)
+    }
+    self.microphoneLane.onPublish = { [weak self] status in
+      self?.applyMicrophoneResult(status)
+    }
+    self.calendarLane.onPublish = { [weak self] status in
+      self?.applyCalendarResult(status)
+    }
+
+    // Property observers do not run in init; record a seeded trusted read here.
     if accessibilityGranted { markAccessibilityEverGranted() }
+
+    if initialSnapshot == nil {
+      refreshAllStatuses()
+    }
   }
 
   private func markAccessibilityEverGranted() {
@@ -316,7 +710,9 @@ public final class PermissionsService {
     flagStore.set(true, forKey: Self.accessibilityEverGrantedKey)
   }
 
-  private let calendarReader: () -> CalendarAccess.Status
+  deinit {
+    initialSnapshotTimers.cancelAll()
+  }
 
   #if DEBUG
     /// #4528 M5: simulated permissions for CLI UAT (the door's `onboarding permissions`). While
@@ -335,10 +731,20 @@ public final class PermissionsService {
 
     public var simulated: SimulatedPermissions? {
       didSet {
-        microphoneStatus = readMicrophone()
+        simulationGeneration &+= 1
+        microphoneStatus = simulated?.microphone ?? realMicrophoneStatus
         suppressGrantEdge = true
-        accessibilityGranted = readAccessibility()
+        accessibilityGranted = simulated?.accessibility ?? realAccessibilityGranted
         suppressGrantEdge = false
+        if simulated?.microphone == nil {
+          microphoneLane.invalidate()
+          microphoneLane.trigger()
+        }
+        if simulated?.accessibility == nil {
+          accessibilityLane.invalidate()
+          accessibilityLane.trigger()
+        }
+        resolveInitialSnapshotGatesIfReady()
         onPermissionChange?()
       }
     }
@@ -353,85 +759,307 @@ public final class PermissionsService {
     #endif
   }
 
-  private func readMicrophone() -> AVAuthorizationStatus {
+  private func effectiveMicrophone(_ realStatus: AVAuthorizationStatus) -> AVAuthorizationStatus {
+    #if DEBUG
+      if let microphone = simulated?.microphone { return microphone }
+    #endif
+    return realStatus
+  }
+
+  private func effectiveAccessibility(_ realGranted: Bool) -> Bool {
+    #if DEBUG
+      if let accessibility = simulated?.accessibility { return accessibility }
+    #endif
+    return realGranted
+  }
+
+  private func applyAccessibilityResult(
+    _ nowGranted: Bool,
+    emitChangeTelemetry: Bool = true
+  ) {
+    let hadPriorResolved = hasResolvedAccessibility
+    let wasRealGranted = realAccessibilityGranted
+    let previousPublished = accessibilityGranted
+    let previousShowWarning = shouldShowAccessibilityWarning
+
+    realAccessibilityGranted = nowGranted
+    hasResolvedAccessibility = true
+    let publishedNow = effectiveAccessibility(nowGranted)
+    // #4532 D3: the first resolved read is the launch state, not a grant edge.
+    let suppressed = suppressGrantEdge
+    suppressGrantEdge = suppressed || !hadPriorResolved
+    accessibilityGranted = publishedNow
+    suppressGrantEdge = suppressed
+
+    if launchAXDismissalPending {
+      launchAXDismissalPending = false
+      if !nowGranted {
+        resetAccessibilityWarningDismissal()
+      }
+    }
+
+    if hadPriorResolved && wasRealGranted != nowGranted {
+      if wasRealGranted && !nowGranted {
+        resetAccessibilityWarningDismissal()
+        // #4532: a restart still waiting for its outcome did not fix the shortcut on its own; any
+        // later recovery needs a new grant, so it is not credited to that restart. Polling resumes
+        // below (`restartMonitoringIfNeeded`), whoever observed the denial.
+        resolveRelaunchOutcome(fixed: false)
+      }
+      if emitChangeTelemetry && !isSimulated {
+        emitTelemetry("accessibility", nowGranted ? "granted" : "denied", "changed")
+      }
+    }
+
+    if previousPublished != publishedNow || previousShowWarning != shouldShowAccessibilityWarning {
+      onPermissionChange?()
+    }
+    restartMonitoringIfNeeded()
+    resolveInitialSnapshotGatesIfReady()
+  }
+
+  private func publishMicrophoneState(_ effectiveReal: AVAuthorizationStatus) {
+    let previousPublished = microphoneStatus
+    realMicrophoneStatus = effectiveReal
+    hasResolvedMicrophone = true
+    let publishedNow = effectiveMicrophone(effectiveReal)
+    microphoneStatus = publishedNow
+
+    if previousPublished != publishedNow {
+      onPermissionChange?()
+    }
+    restartMonitoringIfNeeded()
+    resolveInitialSnapshotGatesIfReady()
+  }
+
+  private func applyMicrophoneResult(_ nowStatus: AVAuthorizationStatus) {
+    var effectiveReal = nowStatus
+    if pendingPromptMicGrant {
+      if nowStatus == .notDetermined {
+        effectiveReal = .authorized
+      } else {
+        pendingPromptMicGrant = false
+      }
+    }
+    publishMicrophoneState(effectiveReal)
+  }
+
+  private func applyCalendarResult(_ nowStatus: CalendarAccess.Status) {
+    var effective = nowStatus
+    if pendingPromptCalendarGrant {
+      if nowStatus == .notAsked {
+        effective = .granted
+      } else {
+        pendingPromptCalendarGrant = false
+      }
+    }
+    publishCalendarState(effective)
+  }
+
+  private func publishCalendarState(_ nowStatus: CalendarAccess.Status) {
+    realCalendarStatus = nowStatus
+    hasResolvedCalendar = true
+    if calendarStatus != nowStatus {
+      calendarStatus = nowStatus
+    }
+  }
+
+  /// #4973 / #4974: schedules coalesced non-blocking off-main refreshes for the given domains.
+  public func refreshAllStatuses(
+    domains: Set<Domain> = [.microphone, .accessibility, .calendar]
+  ) {
+    if domains.contains(.accessibility) {
+      #if DEBUG
+        if let simAX = simulated?.accessibility {
+          let prev = accessibilityGranted
+          let prevShow = shouldShowAccessibilityWarning
+          accessibilityGranted = simAX
+          if prev != simAX || prevShow != shouldShowAccessibilityWarning {
+            onPermissionChange?()
+          }
+        } else {
+          accessibilityLane.trigger()
+        }
+      #else
+        accessibilityLane.trigger()
+      #endif
+    }
+    if domains.contains(.microphone) {
+      #if DEBUG
+        if let simMic = simulated?.microphone {
+          let prev = microphoneStatus
+          microphoneStatus = simMic
+          if prev != simMic {
+            onPermissionChange?()
+          }
+        } else {
+          microphoneLane.trigger()
+        }
+      #else
+        microphoneLane.trigger()
+      #endif
+    }
+    if domains.contains(.calendar) {
+      calendarLane.trigger()
+    }
+  }
+
+  /// #4017: reads calendar access off-main (after a request, or back from System Settings).
+  public func refreshCalendarStatus() {
+    calendarLane.trigger()
+  }
+
+  /// Coalesced non-blocking microphone status refresh off `@MainActor`.
+  public func refreshMicrophoneStatusAsync(
+    deadline: ContinuousClock.Instant = .now + .seconds(2)
+  ) async {
+    #if DEBUG
+      if let simMic = simulated?.microphone {
+        microphoneStatus = simMic
+        return
+      }
+    #endif
+    _ = await microphoneLane.fetch(deadline: deadline)
+  }
+
+  /// Bounded off-main calendar status refresh.
+  @discardableResult
+  public func refreshCalendarStatusAsync(bound: Duration = .seconds(2)) async -> PermissionQueryOutcome<
+    CalendarAccess.Status
+  > {
+    await calendarLane.fetch(deadline: .now + bound)
+  }
+
+  /// Prompt for calendar access, honoring a confirmed `true` grant immediately even if the
+  /// follow-up OS status read stalls; otherwise runs one bounded off-main clarification read.
+  public func requestCalendarAccess(bound: Duration = .seconds(2)) async -> PermissionQueryOutcome<
+    CalendarAccess.Status
+  > {
+    let simGen = simulationGeneration
+    let granted = await calendarRequester()
+    guard !Task.isCancelled else { return .cancelled }
+    guard simulationGeneration == simGen else { return .unavailable }
+    if granted {
+      pendingPromptCalendarGrant = true
+      publishCalendarState(.granted)
+      calendarLane.invalidate()
+      calendarLane.trigger()
+      return .value(.granted)
+    }
+    calendarLane.invalidate()
+    return await calendarLane.fetch(deadline: .now + bound)
+  }
+
+  /// Cached microphone-denied posture for menu bar and non-blocking `@MainActor` readers (#4974).
+  public var cachedMicrophonePermissionIsDenied: Bool {
+    switch microphoneStatus {
+    case .denied, .restricted: return true
+    default: return false
+    }
+  }
+
+  // MARK: Temporary sync bridges (removed in PR 2 once dictation/meeting/History/Onboarding migrate)
+
+  /// Live synchronous read kept temporarily for un-migrated PR 2 dictation/kernel callers.
+  public var microphonePermissionIsDenied: Bool {
+    switch microphoneStatusLive {
+    case .denied, .restricted: return true
+    default: return false
+    }
+  }
+
+  /// Live synchronous read kept temporarily for un-migrated PR 2 callers.
+  public var microphoneStatusLive: AVAuthorizationStatus {
     #if DEBUG
       if let microphone = simulated?.microphone { return microphone }
     #endif
     return microphoneReader()
   }
 
-  private func readAccessibility() -> Bool {
+  /// Live synchronous read kept temporarily for un-migrated PR 2 callers.
+  public var microphoneNeedsAsking: Bool {
+    microphoneStatusLive == .notDetermined
+  }
+
+  /// Live synchronous read kept temporarily for un-migrated PR 2 callers.
+  public var accessibilityGrantedLive: Bool {
     #if DEBUG
       if let accessibility = simulated?.accessibility { return accessibility }
     #endif
     return accessibilityReader()
   }
 
-  /// #4017: reads calendar access again (after a request, or back from System Settings).
-  public func refreshCalendarStatus() {
-    let now = calendarReader()
-    if now != calendarStatus { calendarStatus = now }
-  }
-
-  /// #1558: live microphone-denied check for the start-path error router. A
-  /// prewarm failure while permission is denied or restricted must map to the
-  /// actionable "Microphone access is off." notice, not the generic retry.
-  /// Reads live (not the cached snapshot) so a mid-session revoke is honored.
-  public var microphonePermissionIsDenied: Bool {
-    switch readMicrophone() {
-    case .denied, .restricted: return true
-    default: return false
-    }
-  }
-
-  /// #4017: microphone access read now, for a screen that must not show the polled copy.
-  public var microphoneStatusLive: AVAuthorizationStatus { readMicrophone() }
-
-  /// #3972: macOS has never been asked for the microphone. Read live, like
-  /// `microphonePermissionIsDenied`.
-  public var microphoneNeedsAsking: Bool {
-    readMicrophone() == .notDetermined
-  }
-
   /// Request microphone access. Returns true if granted.
   public func requestMicrophoneAccess() async -> Bool {
     if isSimulated {
-      microphoneStatus = readMicrophone()
+      #if DEBUG
+        if let microphone = simulated?.microphone {
+          microphoneStatus = microphone
+          return microphone == .authorized
+        }
+      #endif
+      // Partial simulation (`simulated?.microphone == nil`): return current non-prompting posture.
       return microphoneStatus == .authorized
     }
+    let simGen = simulationGeneration
     let granted = await microphoneRequester()
-    microphoneStatus = readMicrophone()
-    // Simulation may have started while the real request waited: answer the simulated value and
-    // send no telemetry, never a mix of a real result and a simulated status (plan M60).
-    if isSimulated { return microphoneStatus == .authorized }
-    TelemetryService.shared.permissionStatus(
-      permission: "microphone", status: granted ? "granted" : "denied", context: "request")
+    guard !Task.isCancelled, simulationGeneration == simGen, !isSimulated else {
+      microphoneLane.invalidate()
+      microphoneLane.trigger()
+      return microphoneStatus == .authorized
+    }
+    let fallbackStatus: AVAuthorizationStatus = granted ? .authorized : .denied
+    pendingPromptMicGrant = granted
+    publishMicrophoneState(fallbackStatus)
+    microphoneLane.invalidate()
+    microphoneLane.trigger()
+    emitTelemetry("microphone", granted ? "granted" : "denied", "request")
     return granted
   }
 
   /// #2549: request microphone access when not yet asked, or send the user to
-  /// System Settings when access is already denied. Apple's `requestAccess`
-  /// API only ever shows the system dialog once, from the "not yet asked"
-  /// state — after an explicit deny it returns `false` immediately with no
-  /// dialog, every time. Single shared owner for both Settings → Permissions
-  /// and onboarding, so the branch is not copied at each call site.
-  public func requestMicrophoneAccessOrOpenSettings() async {
-    if microphonePermissionIsDenied {
-      if isSimulated { return }
-      if let url = URL(
-        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
-      {
-        openMicrophoneSettings(url)
+  /// System Settings when access is already denied, using a bounded off-main check.
+  public func requestMicrophoneAccessOrOpenSettings(bound: Duration = .seconds(1)) async {
+    #if DEBUG
+      if let simMic = simulated?.microphone {
+        microphoneStatus = simMic
+        return
       }
-    } else {
-      _ = await requestMicrophoneAccess()
+      if isSimulated { return }
+    #endif
+
+    let simGen = simulationGeneration
+    let outcome = await microphoneLane.fetch(deadline: .now + bound)
+    guard !Task.isCancelled, simulationGeneration == simGen, !isSimulated else { return }
+
+    switch outcome {
+    case .cancelled:
+      return
+    case .unavailable:
+      openMicrophoneSettingsPane()
+    case .value(let status):
+      if status == .denied || status == .restricted {
+        openMicrophoneSettingsPane()
+      } else {
+        _ = await requestMicrophoneAccess()
+      }
     }
+  }
+
+  /// Opens System Settings directly on Privacy & Security, Microphone without running a prompt
+  /// or waiting on a stalled TCC read (e.g., while startup checks remain unresolved).
+  public func openMicrophoneSettingsPane() {
+    if isSimulated { return }
+    guard
+      let url = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+    else { return }
+    openMicrophoneSettings(url)
   }
 
   /// #3972: opens System Settings on Privacy & Security, Screen & System Audio Recording, where
   /// EnviousMeet's call-sound capture is allowed. Only on an explicit user action; it grants
   /// nothing by itself. Through the same injected opener as the microphone pane.
-  /// NOT VERIFIED on hardware: the pane anchor is checked in #3972 C6 Live UAT.
   public func openSystemAudioRecordingSettings() {
     guard
       let url = URL(
@@ -441,9 +1069,7 @@ public final class PermissionsService {
   }
 
   /// #4528 M81: opens System Settings on Privacy & Security, Accessibility, where the switch for
-  /// EnviousWispr lives. Only on an explicit user action (Setup's second Open Settings press); it
-  /// grants nothing by itself. Opens nothing while simulated. NOT VERIFIED on hardware until #4528
-  /// Live UAT checks the pane anchor.
+  /// EnviousWispr lives. Opens nothing while simulated.
   public func openAccessibilitySettings() {
     if isSimulated { return }
     guard
@@ -454,8 +1080,7 @@ public final class PermissionsService {
   }
 
   /// #4017: opens System Settings on Privacy & Security, Calendars, where EnviousMeet's calendar
-  /// access is allowed. Only on an explicit user action. NOT VERIFIED on hardware until #4017
-  /// Live UAT checks the pane anchor.
+  /// access is allowed. Only on an explicit user action.
   public func openCalendarSettings() {
     guard
       let url = URL(
@@ -493,13 +1118,20 @@ public final class PermissionsService {
   /// prompt.
   public func requestAccessibilityAccess() -> Bool {
     if isSimulated {
-      accessibilityGranted = readAccessibility()
+      #if DEBUG
+        if let simAX = simulated?.accessibility {
+          accessibilityGranted = simAX
+          return simAX
+        }
+      #endif
       return accessibilityGranted
     }
-    // #4532: read live first, then act on the same projection the warnings show, so the click
-    // always does what the (now refreshed) wording says. A denial first seen here is a real
-    // revocation: the read re-arms the warning and reports the flip.
-    refreshAccessibilityStatus()
+    // #4532: read live at the click (like the prompt below, an explicit user action), then act on
+    // the same projection the warnings show, so the click always does what the (now refreshed)
+    // wording says. A denial first seen here is a real revocation: the read re-arms the warning
+    // and reports the flip. A background read already running started before this one: drop it.
+    applyAccessibilityResult(accessibilityReader())
+    accessibilityLane.invalidate()
     if let selfHeal, let problem = accessibilityProblem, problem != .notAllowed {
       repairStuck(selfHeal)
       return false
@@ -511,9 +1143,10 @@ public final class PermissionsService {
       return false
     }
     let trusted = accessibilityPrompter()
-    applyAccessibilityRead(trusted)
-    TelemetryService.shared.permissionStatus(
-      permission: "accessibility", status: trusted ? "granted" : "denied", context: "request")
+    applyAccessibilityResult(trusted, emitChangeTelemetry: false)
+    accessibilityLane.invalidate()
+    accessibilityLane.trigger()
+    emitTelemetry("accessibility", trusted ? "granted" : "denied", "request")
     return trusted
   }
 
@@ -543,7 +1176,7 @@ public final class PermissionsService {
       { [weak self] in
         guard let self else { return false }
         // A debug simulation that started while it waited never turns into a real restart.
-        return !isSimulated && accessibilityStuck && stuckHealID == healID && readAccessibility()
+        return !isSimulated && accessibilityStuck && stuckHealID == healID && accessibilityGrantedLive
       })
   }
 
@@ -564,10 +1197,12 @@ public final class PermissionsService {
     let age = now().timeIntervalSince1970 - stamp
     guard age >= 0, age <= Self.healMarkerLifetime, !isSimulated else { return }
     repairRestartSpent = true
-    if !readAccessibility() {
+    // One live read, only on the launch after a repair restart (a valid marker is rare).
+    if !accessibilityReader() {
       // Not listed or switched off after the restart: Smart Grant, under the same id.
       if let selfHeal, !selfHealInFlight {
-        accessibilityGranted = false
+        applyAccessibilityResult(false, emitChangeTelemetry: false)
+        accessibilityLane.invalidate()
         runSelfHeal(selfHeal, healID: healID)
       }
       return
@@ -608,13 +1243,18 @@ public final class PermissionsService {
       // The press set the cached grant to false. If the user turned the switch on since then, a
       // reset would clear a working grant: skip it, send no outcome, and show the real state.
       guard !self.isSimulated else { return }
-      guard !self.readAccessibility() else { return self.refreshAccessibilityStatus() }
+      guard !self.accessibilityGrantedLive else { return self.refreshAccessibilityStatus() }
       let outcome = await selfHeal.reset(selfHeal.bundleID)
       // Simulation may have started while the reset ran: no prompt, pane or telemetry then.
       guard !self.isSimulated else { return }
       guard outcome != .skippedTrusted else { return self.refreshAccessibilityStatus() }
       selfHeal.report(outcome == .reset ? "reset" : "reset_failed", healID)
-      _ = self.accessibilityPrompter()
+      // A prompt that answers trusted is applied now (one `changed` flip), so the retry below is
+      // decided on its answer rather than on a background read that has not landed yet.
+      if self.accessibilityPrompter() {
+        self.applyAccessibilityResult(true)
+        self.accessibilityLane.invalidate()
+      }
       self.openAccessibilitySettings()
       self.refreshAccessibilityStatus()
       // One more prompt on the next poll, only while still untrusted; the monitor runs then.
@@ -625,51 +1265,30 @@ public final class PermissionsService {
     }
   }
 
-  /// Live Accessibility read for a telemetry SEAM that must observe the RESOLVED
-  /// value, not the lagging `accessibilityGranted` cache (Telemetry Bible Phase 7,
-  /// cloud Codex review r3). A pure `AXIsProcessTrusted()` read (no prompt) with NO
-  /// side effects — unlike `refreshAccessibilityStatus()`, it does not mutate the
-  /// cache, re-arm the warning, or emit a `permission.status` flip event. Use it at
-  /// emit points (e.g. the onboarding-abandon posture) where the cache may still be
-  /// false in the ~2 s window after a grant but before the next poll/launch/pre-record
-  /// refresh. Injectable via the same `accessibilityReader` the init/refresh use.
-  public var accessibilityGrantedLive: Bool { readAccessibility() }
-
-  /// Re-check Accessibility permission using `AXIsProcessTrusted()` (no prompt).
-  /// Detects revocation transitions (granted → revoked) and re-arms the warning.
+  /// Coalesced non-blocking Accessibility status refresh off `@MainActor`.
   public func refreshAccessibilityStatus() {
-    applyAccessibilityRead(readAccessibility())
+    #if DEBUG
+      if let simAX = simulated?.accessibility {
+        accessibilityGranted = simAX
+        return
+      }
+    #endif
+    accessibilityLane.trigger()
   }
 
-  /// Store one Accessibility answer and report a flip, if any (#4532: also the retry prompt's).
-  private func applyAccessibilityRead(_ nowGranted: Bool) {
-    let wasGranted = accessibilityGranted
-    accessibilityGranted = nowGranted
-
-    guard wasGranted != nowGranted else { return }
-
-    // Revocation detected: re-arm the warning so it shows again.
-    if wasGranted && !nowGranted {
-      resetAccessibilityWarningDismissal()
-      // #4532: a restart still waiting for its outcome did not fix the shortcut on its own; any
-      // later recovery needs a new grant, so it is not credited to that restart.
-      resolveRelaunchOutcome(fixed: false)
-      // Whoever observed the denial (a listener retry, Grant's first read), polling resumes so a
-      // later re-grant made outside the app is seen; a no-op inside a running monitor tick.
-      restartMonitoringIfNeeded()
+  #if DEBUG
+    /// Tests only: one background Accessibility read, returning once its result is applied
+    /// (the lane publishes before it resolves waiters), like `refreshMicrophoneStatusAsync`.
+    public func refreshAccessibilityStatusAsync(
+      deadline: ContinuousClock.Instant = .now + .seconds(2)
+    ) async {
+      if let simAX = simulated?.accessibility {
+        accessibilityGranted = simAX
+        return
+      }
+      _ = await accessibilityLane.fetch(deadline: deadline)
     }
-    // #4532: the single writer tells the menu bar on every flip, whichever path read it.
-    onPermissionChange?()
-
-    // Telemetry Bible Phase 3 (#1172): record the grant/revoke flip wherever the
-    // app already re-checks (background poll / onboarding / launch / pre-record).
-    // Limb: fire-and-forget metadata only, never blocks the heart path.
-    guard !isSimulated else { return }
-    TelemetryService.shared.permissionStatus(
-      permission: "accessibility",
-      status: nowGranted ? "granted" : "denied",
-      context: "changed")
-  }
+  #endif
 
   /// Mark the accessibility warning as dismissed by the user. While a stuck warning shows, only
   /// this stuck episode's History banner is dismissed (#4532 W1''): a later episode warns again.
@@ -691,92 +1310,156 @@ public final class PermissionsService {
     accessibilityGranted
   }
 
-  /// Check Accessibility permission on launch (no prompt, no polling side-effects).
-  /// If denied, reset warning dismissal (binary may have been rebuilt, invalidating TCC grant).
+  /// Check Accessibility permission on launch (off-main, no prompt).
+  /// When resolved denied, resets warning dismissal before releasing `afterInitialDictationSnapshot`.
   public func refreshOnLaunch() {
-    refreshAccessibilityStatus()
-    if !accessibilityGranted {
-      resetAccessibilityWarningDismissal()
+    defer { consumeRepairMarker() }  // #4532 W3''
+    if hasResolvedAccessibility {
+      if !realAccessibilityGranted {
+        resetAccessibilityWarningDismissal()
+      }
+      resolveInitialSnapshotGatesIfReady()
+      return
     }
-    consumeRepairMarker()
+    launchAXDismissalPending = true
+    refreshAccessibilityStatus()
   }
 
-  /// #2549: true while EITHER permission still needs the monitor watching it.
-  /// Shared by `startMonitoring()` and `restartMonitoringIfNeeded()` so they
-  /// can never disagree about when the monitor is needed.
-  ///
-  /// **Round-1 cloud-review finding: this must read "not yet AUTHORIZED", not
-  /// "denied".** `.notDetermined` — the ordinary state before the user has
-  /// ever been asked — is neither granted nor denied, so a denied-only check
-  /// never starts the monitor for it. A user whose very first system prompt
-  /// is a DENY is then watched by nothing: the monitor never ran, so nothing
-  /// notices the transition into denied, and nothing notices a later grant
-  /// via Open Settings either.
-  private var permissionMonitoringStillNeeded: Bool {
-    permissionMonitoringStillNeeded(microphoneAuthorized: readMicrophone() == .authorized)
+  private final class WeakServiceBox: @unchecked Sendable {
+    weak var value: PermissionsService?
+    init(_ value: PermissionsService) { self.value = value }
+  }
+
+  nonisolated private static func makeSnapshotExpireWorkItem(
+    service: WeakServiceBox,
+    id: UUID
+  ) -> DispatchWorkItem {
+    DispatchWorkItem {
+      Task { @MainActor in
+        service.value?.expireInitialSnapshotWaiter(id: id)
+      }
+    }
+  }
+
+  private func expireInitialSnapshotWaiter(id: UUID) {
+    initialSnapshotTimers.remove(id)
+    _ = initialSnapshotWaiters.removeValue(forKey: id)
+  }
+
+  /// Invokes `emit` once launch AX dismissal (if pending) and initial mic + AX resolution finish
+  /// before `deadline`; if either remains unresolved past `deadline`, skips `emit()`.
+  public func afterInitialDictationSnapshot(
+    deadline: ContinuousClock.Instant = .now + .seconds(2),
+    _ emit: @escaping @MainActor () -> Void
+  ) {
+    if !launchAXDismissalPending && resolvedMicrophoneStatus != nil
+      && resolvedAccessibilityGranted != nil
+    {
+      emit()
+      return
+    }
+    let remaining = deadline - ContinuousClock.now
+    guard let nanos = PermissionQueryLane<Bool>.clampedNanoseconds(remaining) else { return }
+
+    let id = UUID()
+    let workItem = Self.makeSnapshotExpireWorkItem(service: WeakServiceBox(self), id: id)
+    initialSnapshotWaiters[id] = SnapshotWaiter(id: id, deadline: deadline, emit: emit)
+    initialSnapshotTimers.insert(id, workItem: workItem)
+
+    DispatchQueue.global(qos: .userInitiated).asyncAfter(
+      deadline: .now() + .nanoseconds(nanos),
+      execute: workItem)
+  }
+
+  private func resolveInitialSnapshotGatesIfReady() {
+    guard !launchAXDismissalPending,
+      resolvedMicrophoneStatus != nil,
+      resolvedAccessibilityGranted != nil,
+      !initialSnapshotWaiters.isEmpty
+    else { return }
+    let now = ContinuousClock.now
+    let waiters = initialSnapshotWaiters
+    initialSnapshotWaiters.removeAll()
+    initialSnapshotTimers.cancelAll()
+    for waiter in waiters.values where now <= waiter.deadline {
+      waiter.emit()
+    }
   }
 
   /// #4532: also while the shortcut is stuck, so a switch-off is read within one poll.
-  private func permissionMonitoringStillNeeded(microphoneAuthorized: Bool) -> Bool {
-    !accessibilityGranted || !microphoneAuthorized || accessibilityStuck
+  private var accessibilityMonitoringNeeded: Bool {
+    !accessibilityGranted || accessibilityStuck
   }
 
-  /// Start smart polling for Accessibility AND Microphone permission (#2549:
-  /// generalized from Accessibility-only).
-  /// Polls every `permissionPollIntervalNanoseconds` (production: `TimingConstants.accessibilityPollIntervalSec`),
-  /// but ONLY while at least one permission is outstanding. Exits once BOTH are granted.
-  public func startMonitoring() {
-    guard permissionMonitorTask == nil || permissionMonitorTask?.isCancelled == true else {
-      return
-    }
-    guard permissionMonitoringStillNeeded else { return }
+  private var microphoneMonitoringNeeded: Bool {
+    microphoneStatus != .authorized
+  }
 
-    // Accessibility flips notify from `applyAccessibilityRead`; only the microphone is compared here.
-    var lastMicrophoneStatus = readMicrophone()
+  /// Start smart polling for Accessibility AND Microphone permission on independent tasks so a
+  /// stalled reader in one domain never delays monitoring of the other.
+  public func startMonitoring() {
     let pollInterval = permissionPollIntervalNanoseconds
 
-    permissionMonitorTask = Task { [weak self] in
-      while true {
-        try? await Task.sleep(nanoseconds: pollInterval)
-        guard let self, !Task.isCancelled else { return }
-        self.refreshAccessibilityStatus()
-        if self.promptRetryPending {
-          self.promptRetryPending = false
-          // A retry prompt that answers trusted is applied like a refresh read (one `changed`
-          // flip), so the grant edge and the listener install happen on this tick.
-          if !self.accessibilityGranted && !self.isSimulated && self.accessibilityPrompter() {
-            self.applyAccessibilityRead(true)
+    if accessibilityMonitoringNeeded
+      && (accessibilityMonitorTask == nil || accessibilityMonitorTask?.isCancelled == true)
+    {
+      accessibilityMonitorTask = Task { [weak self] in
+        while true {
+          try? await Task.sleep(nanoseconds: pollInterval)
+          guard let self, !Task.isCancelled else { return }
+          #if DEBUG
+            if let simAX = self.simulated?.accessibility {
+              self.accessibilityGranted = simAX
+              if simAX {
+                self.accessibilityMonitorTask = nil
+                return
+              }
+              continue
+            }
+          #endif
+          _ = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
+          guard !Task.isCancelled else { return }
+          if self.promptRetryPending {
+            self.promptRetryPending = false
+            // #4532 §16: a retry prompt that answers trusted is applied like a lane read (one
+            // `changed` flip), so the grant edge and the listener install happen on this tick.
+            if !self.accessibilityGranted && !self.isSimulated && self.accessibilityPrompter() {
+              self.applyAccessibilityResult(true)
+              self.accessibilityLane.invalidate()
+            }
+          }
+          if !self.accessibilityMonitoringNeeded {
+            self.promptRetryPending = false
+            self.accessibilityMonitorTask = nil
+            return
           }
         }
-        // #2549: read the mic status ONCE this tick and reuse the single
-        // snapshot for the assignment, the change-notification comparison,
-        // and the exit decision — never a second, independent
-        // `microphoneReader()` read in the same tick, which would be a
-        // separate OS call that could in principle disagree.
-        //
-        // Round-2 cloud-review finding: change-notification must compare the
-        // FULL STATUS VALUE, not a collapsed boolean. Round 1 fixed the
-        // LIFECYCLE question (keep running through `.notDetermined`) by
-        // tracking "authorized or not" — but that same boolean, reused for
-        // NOTIFICATION, is blind to a `.notDetermined` → `.denied` transition:
-        // both sides read `false`, so nothing looked like it changed, even
-        // though `microphonePermissionIsDenied` (what the warning reads) flips
-        // from false to true right there. Comparing the raw status closes the
-        // whole class at once — any transition between any two of the four
-        // states is caught, not just the ones that cross the authorized line.
-        let microphoneStatusNow = self.readMicrophone()
-        self.microphoneStatus = microphoneStatusNow
-        let microphoneAuthorizedNow = microphoneStatusNow == .authorized
+      }
+    }
 
-        if microphoneStatusNow != lastMicrophoneStatus {
-          lastMicrophoneStatus = microphoneStatusNow
-          self.onPermissionChange?()
-        }
-
-        if !self.permissionMonitoringStillNeeded(microphoneAuthorized: microphoneAuthorizedNow) {
-          self.promptRetryPending = false
-          self.permissionMonitorTask = nil
-          return
+    if microphoneMonitoringNeeded
+      && (microphoneMonitorTask == nil || microphoneMonitorTask?.isCancelled == true)
+    {
+      microphoneMonitorTask = Task { [weak self] in
+        while true {
+          try? await Task.sleep(nanoseconds: pollInterval)
+          guard let self, !Task.isCancelled else { return }
+          #if DEBUG
+            if let simMic = self.simulated?.microphone {
+              self.microphoneStatus = simMic
+              if simMic == .authorized {
+                self.microphoneMonitorTask = nil
+                return
+              }
+              continue
+            }
+          #endif
+          _ = await self.microphoneLane.fetch(deadline: .now + .seconds(2))
+          guard !Task.isCancelled else { return }
+          if self.microphoneStatus == .authorized {
+            self.microphoneMonitorTask = nil
+            return
+          }
         }
       }
     }
@@ -784,8 +1467,13 @@ public final class PermissionsService {
 
   /// Restart monitoring if not running and either permission is still missing.
   public func restartMonitoringIfNeeded() {
-    let taskDone = permissionMonitorTask == nil || permissionMonitorTask?.isCancelled == true
-    guard taskDone && permissionMonitoringStillNeeded else { return }
+    let axNeeds =
+      accessibilityMonitoringNeeded
+      && (accessibilityMonitorTask == nil || accessibilityMonitorTask?.isCancelled == true)
+    let micNeeds =
+      microphoneMonitoringNeeded
+      && (microphoneMonitorTask == nil || microphoneMonitorTask?.isCancelled == true)
+    guard axNeeds || micNeeds else { return }
     startMonitoring()
   }
 }

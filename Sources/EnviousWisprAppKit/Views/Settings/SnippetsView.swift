@@ -361,10 +361,10 @@ struct SnippetsView: View {
     Button {
       let vocabulary = coordinator.vocabulary
       Task {
-        exportMessage = SnippetsExportAction.message(
-          for: await SnippetsExportAction.run(
-            vocabulary: vocabulary,
-            currentVocabulary: { await coordinator.admitRefresh().result() }))
+        let outcome = await SnippetsExportAction.run(
+          vocabulary: vocabulary,
+          currentVocabulary: { await coordinator.admitRefresh().result() })
+        SnippetsExportAction.applyMessage(for: outcome, to: &exportMessage)
       }
     } label: {
       EnviousButtonLabel(

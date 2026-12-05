@@ -499,12 +499,9 @@ final class AppLifecycleCoordinator {
       cloudModelList: cloudModelList()
     )
 
-    // #2549: a permission revoked in System Settings while the app was
-    // backgrounded is otherwise invisible until the next poll tick.
-    // `accessibilityGranted` is a CACHED property (unlike mic, which reads
-    // live), so it must be refreshed before the restart decision reads it.
-    permissions.refreshAccessibilityStatus()
-    permissions.refreshCalendarStatus()
+    // #2549 / #4973: refresh microphone, Accessibility, and calendar posture off-main when
+    // returning from System Settings without blocking `@MainActor`.
+    permissions.refreshAllStatuses()
     permissions.restartMonitoringIfNeeded()
     menuBarController.updateIcon()
 

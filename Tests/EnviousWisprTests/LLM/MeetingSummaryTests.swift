@@ -691,6 +691,106 @@ struct MeetingSummaryTests {
     #expect(ended.prompts == ["cancelled"], "the call ended before the writer returned")
   }
 
+  @Test("an Apple summary call that ignores cancellation fails at its deadline without waiting (#5027)")
+  func stubbornAppleCallIsAbandonedAtDeadline() async throws {
+    let entered = AsyncStream<Void>.makeStream()
+    let deadline = AsyncStream<Void>.makeStream()
+    let release = AsyncStream<Void>.makeStream()
+    defer {
+      deadline.continuation.finish()
+      release.continuation.finish()
+    }
+    let window = MeetingSummaryProviders.prepareApple(contextTokens: 4_096).window
+    let calls = OSAllocatedUnfairLock(initialState: 0)
+    let writeTask = Task { () -> MeetingSummary.Failure? in
+      do {
+        _ = try await MeetingSummary.write(
+          transcript: "t", notes: "", facts: "", window: window, callTimeoutSeconds: 60,
+          waitForDeadline: { for await _ in deadline.stream {} }, admit: {},
+          complete: { _, _ in
+            calls.withLock { $0 += 1 }
+            entered.continuation.finish()
+            let stream = release.stream
+            // Ignore cancellation intentionally, matching macOS 26 FoundationModels.
+            await Task { for await _ in stream {} }.value
+            return "late"
+          })
+        return nil
+      } catch let failure as MeetingSummary.Failure {
+        return failure
+      } catch {
+        return nil
+      }
+    }
+    // Single deadline watchdog around entry, fired deadline, and completion (no task-group join).
+    let failure = await withDeadline(seconds: 2) {
+      for await _ in entered.stream {}
+      deadline.continuation.finish()
+      return await writeTask.value
+    }
+    if failure == nil {
+      Issue.record("stubborn Apple call stalled past deadline")
+    }
+    release.continuation.finish()
+    _ = await writeTask.value
+    #expect(failure == .timedOut)
+    #expect(calls.withLock { $0 } == 1)
+  }
+
+  @Test("an Apple summary call cancelled early wakes immediately without waiting for timeout (#5027)")
+  func appleCallWakesImmediatelyOnCancellation() async throws {
+    let entered = AsyncStream<Void>.makeStream()
+    let release = AsyncStream<Void>.makeStream()
+    defer { release.continuation.finish() }
+    let window = MeetingSummaryProviders.prepareApple(contextTokens: 4_096).window
+    let writeTask = Task { () -> MeetingSummary.Failure? in
+      do {
+        _ = try await MeetingSummary.write(
+          transcript: "t", notes: "", facts: "", window: window, callTimeoutSeconds: 60,
+          admit: {},
+          complete: { _, _ in
+            entered.continuation.finish()
+            let stream = release.stream
+            await Task { for await _ in stream {} }.value
+            return "late"
+          })
+        return nil
+      } catch let failure as MeetingSummary.Failure {
+        return failure
+      } catch {
+        return nil
+      }
+    }
+    let outcome = await withDeadline(seconds: 2) {
+      for await _ in entered.stream {}
+      writeTask.cancel()
+      return await writeTask.value
+    }
+    if outcome == nil { Issue.record("cancelled Apple summary call waited past cancellation") }
+    release.continuation.finish()
+    _ = await writeTask.value
+    #expect(outcome == .cancelled)
+  }
+
+  @Test("Apple context lookup routes positive and dropped-IPC 0 reads through usableContextWindow (#5027)")
+  func appleContextTokensRoutesThroughFloor() {
+    #expect(
+      MeetingSummaryProviders.appleContextTokens(isAvailable: true, reportedContextSize: { 0 })
+        == AppleIntelligenceConnector.afmContextWindowTokens)
+    #expect(
+      MeetingSummaryProviders.appleContextTokens(isAvailable: true, reportedContextSize: { 8_192 })
+        == 8_192)
+    var readWhenUnavailable = false
+    let unavailable = MeetingSummaryProviders.appleContextTokens(
+      isAvailable: false,
+      reportedContextSize: {
+        readWhenUnavailable = true
+        return 4_096
+      })
+    #expect(unavailable == nil)
+    #expect(readWhenUnavailable == false)
+  }
+
   @Test("the configuration fingerprint changes with the model and never carries a key")
   func fingerprint() {
     let a = MeetingSummary.configurationFingerprint(provider: .openAI, model: "gpt-4o-mini")

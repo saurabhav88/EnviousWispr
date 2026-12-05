@@ -1242,6 +1242,7 @@ private struct HistoryTranscriptLocate: ViewModifier {
   @Environment(TranscriptCoordinator.self) private var transcripts
   /// Asking before the panel (a legacy row), or after it with the chosen file.
   @State private var confirming: Confirmation?
+  @State private var chooseTask: Task<Void, Never>?
 
   private enum Confirmation: Equatable {
     case beforePanel
@@ -1254,6 +1255,10 @@ private struct HistoryTranscriptLocate: ViewModifier {
         guard requested else { return }
         isPresented = false
         begin()
+      }
+      .onDisappear {
+        chooseTask?.cancel()
+        chooseTask = nil
       }
       .confirmationDialog(
         Text(
@@ -1291,45 +1296,74 @@ private struct HistoryTranscriptLocate: ViewModifier {
   }
 
   private func begin() {
-    guard let row = transcripts.currentRow(id: rowID) else {
+    let targetRowID = rowID
+    guard let row = transcripts.currentRow(id: targetRowID) else {
       onResult(P.relocationLine(.removed) ?? "", true)
       return
     }
     if P.locateNeedsConfirmation(row) {
       confirming = .beforePanel
-    } else if let url = choose() {
-      relocate(url, userConfirmed: false)
+    } else {
+      pickAndRelocate(rowID: targetRowID, userConfirmed: false)
     }
   }
 
   private func confirmed(_ confirmation: Confirmation) {
     confirming = nil
+    let targetRowID = rowID
     switch confirmation {
     case .beforePanel:
-      if let url = choose() { relocate(url, userConfirmed: true) }
+      pickAndRelocate(rowID: targetRowID, userConfirmed: true)
     case .chosen(let url):
-      relocate(url, userConfirmed: true)
+      guard transcripts.currentRow(id: targetRowID) != nil else {
+        onResult(P.relocationLine(.removed) ?? "", true)
+        return
+      }
+      relocate(url, rowID: targetRowID, userConfirmed: true)
     }
   }
 
-  private func choose() -> URL? {
-    let panel = NSOpenPanel()
-    panel.canChooseFiles = true
-    panel.canChooseDirectories = false
-    panel.allowsMultipleSelection = false
-    panel.allowedContentTypes = [.audio, .movie]
-    panel.message = String(
-      localized: "Choose the original audio or video file for this transcript.",
-      comment: "History transcript, Locate original: the file chooser's message.")
-    guard panel.runModal() == .OK else { return nil }
-    return panel.url
+  private func pickAndRelocate(rowID targetRowID: UUID, userConfirmed: Bool) {
+    chooseTask?.cancel()
+    chooseTask = Task { @MainActor in
+      defer { chooseTask = nil }
+      guard let url = await choose(isEligible: { transcripts.currentRow(id: targetRowID) != nil })
+      else {
+        if !Task.isCancelled, targetRowID == rowID, transcripts.currentRow(id: targetRowID) == nil {
+          onResult(P.relocationLine(.removed) ?? "", true)
+        }
+        return
+      }
+      guard !Task.isCancelled, targetRowID == rowID else { return }
+      guard transcripts.currentRow(id: targetRowID) != nil else {
+        onResult(P.relocationLine(.removed) ?? "", true)
+        return
+      }
+      relocate(url, rowID: targetRowID, userConfirmed: userConfirmed)
+    }
   }
 
-  private func relocate(_ url: URL, userConfirmed: Bool) {
+  private func choose(isEligible: @escaping @MainActor () -> Bool) async -> URL? {
+    await MainRunLoopModal.runPanel(isEligible: isEligible) {
+      let panel = NSOpenPanel()
+      panel.canChooseFiles = true
+      panel.canChooseDirectories = false
+      panel.allowsMultipleSelection = false
+      panel.allowedContentTypes = [.audio, .movie]
+      panel.message = String(
+        localized: "Choose the original audio or video file for this transcript.",
+        comment: "History transcript, Locate original: the file chooser's message.")
+      return (panel, { response in
+        response == .OK ? panel.url : nil
+      })
+    }
+  }
+
+  private func relocate(_ url: URL, rowID targetRowID: UUID, userConfirmed: Bool) {
     Task {
       do {
         let outcome = try await sources.relocate(
-          rowID: rowID, to: url, userConfirmed: userConfirmed)
+          rowID: targetRowID, to: url, userConfirmed: userConfirmed)
         if outcome == .confirmationRequired {
           // Ask once; a confirmed request that still needs it is not asked again.
           if userConfirmed {

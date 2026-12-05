@@ -76,6 +76,9 @@ package final class KeyboardListenerIngress: Sendable {
     /// installation. Sent when it happens: the teardown row that totals disable episodes is often
     /// produced only at quit, when its capture is not guaranteed to leave.
     case tapReenabled
+    /// The first recovery boundary this installation whose reading had a positive
+    /// `KeyStateTracker.OrdinaryResync.unseen` count (#5234). Carries no key identity.
+    case unseenKeyIgnored
   }
 
   /// Which kind of held key a reading removed. Raw values are the telemetry strings.
@@ -130,6 +133,7 @@ package final class KeyboardListenerIngress: Sendable {
     var inputSequence: UInt64 = 0
     var closed = false
     /// The pending sweep's token (set when armed, cleared when it fires) and its handle.
+    /// `nextSweepToken` also names guard retries.
     var sweepPending: UInt64?
     var sweepHandle: RecordGestureEngine.TimerHandle?
     var nextSweepToken: UInt64 = 0
@@ -144,10 +148,11 @@ package final class KeyboardListenerIngress: Sendable {
     /// reading can never end a dictation (#3544 P3 hotfix). Cleared by any sign of missed events.
     var sweepReadUp: (sequence: UInt64, keys: Set<UInt16>) = (0, [])
     /// Ordinary-key state must be read before the next event acts (#3544 P4): set for a new
-    /// installation (keys held across a replacement have no keyDown to come), and requested at a
-    /// tap re-enable and Secure Input changing (keyDown and keyUp may have been lost), where the
-    /// read runs at once. `resyncEpoch` advances with each request, so a resync that raced a newer
-    /// one leaves it pending.
+    /// installation, and requested at a tap re-enable and Secure Input changing (keyDown and keyUp
+    /// may have been lost), where the read runs at once. What a reading changes is
+    /// `KeyStateTracker.resyncOrdinary`'s (#5234); a key held across a replacement enters the new
+    /// held map only at its next keyDown. `resyncEpoch` advances with each request, so a resync
+    /// that raced a newer one leaves it pending.
     var ordinaryResyncNeeded = true
     var resyncEpoch: UInt64 = 0
     /// Advanced by every ordinary key event. A reading of ordinary keys applies only if no ordinary
@@ -157,6 +162,12 @@ package final class KeyboardListenerIngress: Sendable {
     var staleReported: Set<StaleKind> = []
     /// Whether this installation already reported a tap re-enable (#3544 P6): one per installation.
     var reenableReported = false
+    /// Whether this installation already reported an unseen key (#5234): one per installation.
+    var unseenReported = false
+    /// The scheduled guard retry's token, deadline and handle (`armGuardRetry`, #5234): one at a
+    /// time, the earliest.
+    var guardRetry: (token: UInt64, deadline: TimeInterval)?
+    var guardRetryHandle: RecordGestureEngine.TimerHandle?
     /// #3517: the physical Space press now down, named by a fresh token at every non-autorepeat
     /// keyDown (even when the previous press's keyUp was missed). Nil while Space is up.
     var spacePress: UInt64?
@@ -220,21 +231,27 @@ package final class KeyboardListenerIngress: Sendable {
     armSweepIfNeeded()
   }
 
-  /// Every virtual key code that is not a standalone modifier, for an ordinary-key resync.
+  /// Boundary scan candidates: eligible virtual key codes (`ModifierKeyCodes.isHeldOrdinaryKey`)
+  /// in `0..<128`.
   private static let ordinaryKeyCodes: Set<UInt16> = Set(
     (0..<128).map(UInt16.init).filter { ModifierKeyCodes.isHeldOrdinaryKey($0) })
 
-  /// The installation ended: no further input or sweep acts, and a pending sweep is cancelled.
+  /// The installation ended: no further input or sweep acts, and a pending sweep or guard retry is
+  /// cancelled.
   package func close() {
-    let sweep = state.withLock { s -> RecordGestureEngine.TimerHandle? in
+    let timers = state.withLock { s -> [RecordGestureEngine.TimerHandle] in
       s.closed = true
       s.pending.removeAll()
       Self.forgetSpace(&s)
       s.sweepPending = nil
-      defer { s.sweepHandle = nil }
-      return s.sweepHandle
+      s.guardRetry = nil
+      defer {
+        s.sweepHandle = nil
+        s.guardRetryHandle = nil
+      }
+      return [s.sweepHandle, s.guardRetryHandle].compactMap { $0 }
     }
-    sweep?.cancel()
+    for timer in timers { timer.cancel() }
   }
 
   // MARK: - Input (listener thread)
@@ -286,9 +303,12 @@ package final class KeyboardListenerIngress: Sendable {
   }
 
   /// A reading that proves Space up ends its suppression in the same critical section that updates
-  /// the tracker, so a decision still in flight cannot recreate it afterwards (#3517).
-  private static func forgetSpaceIfUp(_ s: inout State) {
-    guard !s.tracker.ordinaryDown.contains(spaceKeyCode) else { return }
+  /// the tracker, so a decision still in flight cannot recreate it afterwards (#3517). `readUp` is
+  /// the applied reading's Space answer (false when Space is the event's own `except` key): a Space
+  /// `resyncOrdinary` keeps under `ordinaryReadUpGuard` still loses its suppression, as it did
+  /// before that guard (#5234).
+  private static func forgetSpaceIfUp(_ s: inout State, readUp: Bool) {
+    guard readUp || s.tracker.ordinaryDown[spaceKeyCode] == nil else { return }
     forgetSpace(&s)
   }
 
@@ -335,10 +355,11 @@ package final class KeyboardListenerIngress: Sendable {
     }
   }
 
-  /// At a recovery boundary, read every ordinary key outside every lock and apply it before the
-  /// event being handled acts (#3544 P4). The reading is the present: a key it removes still counts
-  /// as held for any event that occurred before it (`KeyStateTracker.isOrdinaryKeyHeld`). `except`
-  /// is the key of an ordinary event being handled, which applies itself.
+  /// At a recovery boundary, read `ordinaryKeyCodes` outside every lock and apply the answers
+  /// before the event being handled acts (#3544 P4). What the reading removes or counts is
+  /// `KeyStateTracker.resyncOrdinary`'s, and what still counts for an earlier event is
+  /// `KeyStateTracker.isOrdinaryKeyHeld`'s. `except` is the key of an ordinary event being handled,
+  /// which applies itself.
   private func resyncOrdinaryIfNeeded(except: UInt16?) {
     let captured = state.withLock { s -> (epoch: UInt64, sequence: UInt64)? in
       guard !s.closed, s.ordinaryResyncNeeded else { return nil }
@@ -347,15 +368,27 @@ package final class KeyboardListenerIngress: Sendable {
     guard let captured else { return }
     let answers = reader(Self.ordinaryKeyCodes)
     let readAt = clock()
-    let stale = state.withLock { s -> Observation? in
+    let (observations, guardEndsAt) = state.withLock {
+      s -> (observations: [Observation], guardEndsAt: TimeInterval?) in
       // A stale reading leaves the resync pending: the next event asks again.
-      guard !s.closed, s.ordinarySequence == captured.sequence else { return nil }
-      let removed = s.tracker.resyncOrdinary(answers, at: readAt, except: except)
-      Self.forgetSpaceIfUp(&s)
+      guard !s.closed, s.ordinarySequence == captured.sequence else { return ([], nil) }
+      let result = s.tracker.resyncOrdinary(
+        answers, asked: Self.ordinaryKeyCodes, at: readAt, except: except)
+      Self.forgetSpaceIfUp(
+        &s, readUp: except != Self.spaceKeyCode && answers[Self.spaceKeyCode] == .up)
       if s.resyncEpoch == captured.epoch { s.ordinaryResyncNeeded = false }
-      return Self.firstStale(&s, .ordinary, removed: removed)
+      var observations: [Observation] = []
+      if let stale = Self.firstStale(&s, .ordinary, removed: result.removed) {
+        observations.append(stale)
+      }
+      if result.unseen > 0, !s.unseenReported {
+        s.unseenReported = true
+        observations.append(.unseenKeyIgnored)
+      }
+      return (observations, result.guardEndsAt)
     }
-    if let stale { observe(stale) }
+    for observation in observations { observe(observation) }
+    armGuardRetry(at: guardEndsAt)
     armSweepIfNeeded()
   }
 
@@ -440,7 +473,7 @@ package final class KeyboardListenerIngress: Sendable {
           break
         }
       }
-      let fresh = s.tracker.ingestOrdinary(event)
+      let fresh = s.tracker.ingestOrdinary(event, handled: handled)
       guard fresh, !isChord else { return tail ? .tail : .none }
       let input = RecordGesture.InputTime.accepting(stamp: event.timestamp, handled: handled)
       if isFreshSpaceDown, !heldFlags.isEmpty, let press {
@@ -487,7 +520,7 @@ package final class KeyboardListenerIngress: Sendable {
       // lock.
       return state.withLock { s -> KeyboardEventDisposition in
         guard !s.closed, s.spacePress == press,
-          s.tracker.ordinaryDown.contains(Self.spaceKeyCode)
+          s.tracker.ordinaryDown[Self.spaceKeyCode] != nil
         else { return .pass }
         s.suppressedSpace = press
         return .consume
@@ -699,24 +732,83 @@ package final class KeyboardListenerIngress: Sendable {
   }
 
   /// The sweep's ordinary-key part (#3544 P4): a key the events still say is down but that reads
-  /// up lost its keyUp (Secure Input that came and went between samples, a tap that was off); it
-  /// is removed, remembered with the reading time so no event that occurred earlier is affected.
-  /// One reading suffices: ordinary keys read reliably, and a wrong answer can only allow a start.
-  private func reconcileOrdinary() {
+  /// up may have lost its keyUp (Secure Input that came and went between samples, a tap that was
+  /// off). `KeyStateTracker.resyncOrdinary` owns removal and read-up history; `forgetSpaceIfUp`
+  /// handles Space suppression in the same critical section (#5234). `guardRetry` marks the read
+  /// `armGuardRetry` schedules.
+  private func reconcileOrdinary(guardRetry: Bool = false) {
     let captured = state.withLock { s -> (keys: Set<UInt16>, sequence: UInt64) in
-      (s.closed ? [] : s.tracker.ordinaryDown, s.ordinarySequence)
+      (s.closed ? [] : Set(s.tracker.ordinaryDown.keys), s.ordinarySequence)
     }
     guard !captured.keys.isEmpty else { return }
     let answers = reader(captured.keys)
     let readAt = clock()
-    let stale = state.withLock { s -> Observation? in
-      // A stale reading is dropped, never applied: the next sweep asks again.
-      guard !s.closed, s.ordinarySequence == captured.sequence else { return nil }
-      let removed = s.tracker.resyncOrdinary(answers.filter { $0.value == .up }, at: readAt)
-      Self.forgetSpaceIfUp(&s)
-      return Self.firstStale(&s, .ordinary, removed: removed)
+    let (stale, retryAt) = state.withLock {
+      s -> (stale: Observation?, retryAt: TimeInterval?) in
+      guard !s.closed else { return (nil, nil) }
+      // A stale reading is dropped, never applied: the next sweep asks again, and a guard retry
+      // reads again after `guardRetryAfterStale` while a kept key still waits for a reading.
+      guard s.ordinarySequence == captured.sequence else {
+        guard guardRetry, let next = s.tracker.ordinaryGuardEnds.values.min() else {
+          return (nil, nil)
+        }
+        return (nil, max(next, readAt + Self.guardRetryAfterStale))
+      }
+      let result = s.tracker.resyncOrdinary(
+        answers.filter { $0.value == .up }, asked: captured.keys, at: readAt)
+      Self.forgetSpaceIfUp(&s, readUp: answers[Self.spaceKeyCode] == .up)
+      return (Self.firstStale(&s, .ordinary, removed: result.removed), result.guardEndsAt)
     }
     if let stale { observe(stale) }
+    armGuardRetry(at: retryAt)
+  }
+
+  /// How long a guard retry whose reading an ordinary key event made stale waits before it reads
+  /// again (#5234): long enough for that input to be handled, far inside the hold window.
+  private static let guardRetryAfterStale: TimeInterval = 0.05
+
+  /// Read the held keys again (`reconcileOrdinary`) at the earliest guard end still waiting in
+  /// `KeyStateTracker.ordinaryGuardEnds` (#5234). Without it, a keyUp hidden just after its keyDown
+  /// (a tap that was off for a moment) would keep refusing starts until the next sweep or the hold
+  /// window, although the boundary read the key up. One retry is pending at a time, at the earliest
+  /// deadline asked for: an earlier deadline replaces a later pending one. Every applied reading
+  /// asks for the next waiting guard end, and a retry whose reading went stale asks again while one
+  /// waits. `close` cancels it.
+  private func armGuardRetry(at deadline: TimeInterval?) {
+    guard let deadline else { return }
+    let (token, replaced) = state.withLock {
+      s -> (token: UInt64?, replaced: RecordGestureEngine.TimerHandle?) in
+      guard !s.closed else { return (nil, nil) }
+      if let pending = s.guardRetry, pending.deadline <= deadline { return (nil, nil) }
+      defer { s.guardRetryHandle = nil }
+      s.nextSweepToken &+= 1
+      s.guardRetry = (s.nextSweepToken, deadline)
+      return (s.nextSweepToken, s.guardRetryHandle)
+    }
+    // A replaced retry that fires anyway finds its token gone and does nothing.
+    replaced?.cancel()
+    guard let token else { return }
+    let handle = scheduler(max(0, deadline - clock())) { [weak self] in
+      self?.guardRetryFired(token)
+    }
+    // Kept only while this retry is still the pending one, as for the sweep.
+    let stale = state.withLock { s -> Bool in
+      guard s.guardRetry?.token == token else { return true }
+      s.guardRetryHandle = handle
+      return false
+    }
+    if stale { handle.cancel() }
+  }
+
+  private func guardRetryFired(_ token: UInt64) {
+    let current = state.withLock { s -> Bool in
+      guard !s.closed, s.guardRetry?.token == token else { return false }
+      s.guardRetry = nil
+      s.guardRetryHandle = nil
+      return true
+    }
+    guard current else { return }
+    reconcileOrdinary(guardRetry: true)
   }
 
   /// The observation for the first `removed` > 0 of `kind` in this installation, marking it

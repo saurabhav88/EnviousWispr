@@ -252,22 +252,32 @@ public enum MeetingSummaryProviders {
       execution: .local,
       window: MeetingSummary.Window(
         contextTokens: contextTokens, outputReserveTokens: MeetingSummary.outputTokens,
-        listTarget: .bullets),
+        listTarget: .bullets, abandonsTimedOutCall: true),
       complete: { instructions, prompt in
         try await apple(instructions: instructions, prompt: prompt)
       })
   }
 
   /// Apple Intelligence's live context window in tokens, or nil where it is unavailable.
+  /// Routes positive sizes and `0` IPC-drop reads through `usableContextWindow(reported:)` (#5027).
   public static func appleContextTokens() -> Int? {
     #if canImport(FoundationModels)
       if #available(macOS 26.0, *) {
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
-        guard case .available = model.availability else { return nil }
-        return model.contextSize
+        let isAvailable: Bool
+        if case .available = model.availability { isAvailable = true } else { isAvailable = false }
+        return appleContextTokens(
+          isAvailable: isAvailable, reportedContextSize: { model.contextSize })
       }
     #endif
     return nil
+  }
+
+  package static func appleContextTokens(
+    isAvailable: Bool, reportedContextSize: () -> Int
+  ) -> Int? {
+    guard isAvailable else { return nil }
+    return AppleIntelligenceConnector.usableContextWindow(reported: reportedContextSize())
   }
 
   /// The call through a connector. An answer the connector marks as stopped early is refused.
@@ -295,6 +305,8 @@ public enum MeetingSummaryProviders {
           throw LLMError.frameworkUnavailable("apple_intelligence_unavailable")
         }
         let session = LanguageModelSession(model: model, instructions: instructions)
+        try Task.checkCancellation()
+        if CancellableDeadlineScope.isAborted { throw TimeoutError(seconds: 0) }
         do {
           // No `maximumResponseTokens`: it truncates the answer without saying so.
           let response = try await session.respond(

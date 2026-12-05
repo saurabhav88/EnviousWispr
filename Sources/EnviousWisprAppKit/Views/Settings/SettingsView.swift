@@ -104,8 +104,8 @@ struct UnifiedWindowView: View {
       .onChange(of: navigationState.dictionaryTab) { _, _ in navigationState.noteTabChange() }
       .onChange(of: navigationState.meetingsTab) { _, _ in navigationState.noteTabChange() }
       .focusedSceneValue(\.settingsFind) {
-        search.reopenPanel()
         searchFocused = true
+        search.reopenPanel()
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color.stWindowBg)
@@ -534,7 +534,13 @@ struct UnifiedWindowView: View {
       .padding(.bottom, 10)
 
       // #3482 §3.3: Settings search, between the identity header and the divider.
-      SettingsSearchField(model: search, isFocused: $searchFocused) { request in
+      SettingsSearchField(
+        model: search,
+        isFocused: $searchFocused,
+        isBlocked: { [pendingLeave = $pendingLeave, pendingSpeechLeave = $pendingSpeechLeave] in
+          pendingLeave.wrappedValue != nil || pendingSpeechLeave.wrappedValue != nil
+        }
+      ) { request in
         navigate(.search(request))
       }
       .padding(.horizontal, 10)

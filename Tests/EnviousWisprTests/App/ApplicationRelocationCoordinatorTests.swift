@@ -26,16 +26,20 @@ struct ApplicationRelocationCoordinatorTests {
   }
 
   @MainActor final class FakePresenter: RelocationPresenting {
-    var choice: RelocationChoice = .move
+    var choice: RelocationChoice? = .move
     var progressShown = 0
     var progressDismissed = 0
     var presentations: [RelocationFailurePresentation] = []
     /// Convenience for the many existing assertions that only care about class.
     var failures: [RelocationFailure] { presentations.map(\.failure) }
-    func present() async -> RelocationChoice { choice }
+    func present() async -> RelocationChoice? { choice }
     func showProgress() { progressShown += 1 }
     func dismissProgress() { progressDismissed += 1 }
-    func showFailure(_ presentation: RelocationFailurePresentation) {
+    func showFailure(
+      _ presentation: RelocationFailurePresentation,
+      isEligible: @escaping @MainActor () -> Bool
+    ) async {
+      guard isEligible() else { return }
       presentations.append(presentation)
     }
   }
@@ -229,7 +233,7 @@ struct ApplicationRelocationCoordinatorTests {
     let outcome = try #require(
       await preflightBoundedValue(of: run),
       "launchOffer: runPreflight never completed", sourceLocation: sourceLocation)
-    if case .continueNormally(let card?) = outcome { h.coordinator.presentFailure(card) }
+    if case .continueNormally(let card?) = outcome { await h.coordinator.presentFailure(card) }
     return outcome
   }
 
@@ -825,5 +829,15 @@ struct ApplicationRelocationCoordinatorTests {
     #expect(h.handshake.writes.first?.stateLabel == "translocated")
     #expect(h.telemetry.completedEvents.isEmpty)
     #expect(h.terminate.count == 1)
+  }
+
+  @Test("skipped or cancelled prompt records neither decline cooldown nor declined telemetry")
+  func cancelledPromptDoesNotRecordDecline() async {
+    let h = Self.makeHarness(bundleURL: Self.translocatedURL)
+    h.presenter.choice = nil
+    let outcome = await h.coordinator.runPreflight(state: .translocated)
+    #expect(outcome == .continueNormally(failure: nil))
+    #expect(h.suppression.lastDecline() == nil)
+    #expect(h.telemetry.declinedEvents.isEmpty)
   }
 }

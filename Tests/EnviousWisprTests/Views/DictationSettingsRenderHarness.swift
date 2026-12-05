@@ -91,6 +91,16 @@ struct DictationSettingsRenderHarness {
     func readMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> { .unsupported }
     func setVolume(_ volume: Float, of device: AudioDeviceID) -> Bool { Issue.record("unexpected volume write"); return false }
     func setMute(_ muted: Bool, of device: AudioDeviceID) -> Bool { Issue.record("unexpected mute write"); return false }
+    func restore(
+      _ request: OutputRestoreRequest,
+      completion: @escaping @MainActor @Sendable (OutputRestoreResult) -> Void
+    ) {
+      Issue.record("unexpected restore")
+      completion(
+        OutputRestoreResult(
+          volume: request.volume, mute: request.mute, foundDevice: false,
+          wasAbandoned: request.phase.wasAbandoned, confirmedRestored: false))
+    }
   }
   final class NoMedia: MediaPlaybackControlling {
     func pause(holdID: UUID, completion: @escaping @MainActor (MediaPauseOutcome) -> Void) { Issue.record("unexpected media pause"); completion(.failed) }
@@ -99,6 +109,7 @@ struct DictationSettingsRenderHarness {
     func preflightConsent(completion: @escaping @MainActor (Bool) -> Void) { Issue.record("unexpected consent probe"); completion(false) }
   }
   final class NoTelemetry: OtherAudioTelemetrySink {
+    func recordKnownFacts(_ summary: OtherAudioTakeSummary) {}
     func recordTakeSummary(_ summary: OtherAudioTakeSummary) {}
     func recordMediaSettled(_ media: OtherAudioMediaDisposition, holdID: UUID, failure: String?, route: String?, adapterFailure: String?) {}
     func breadcrumb(_ message: String, data: [String: String]) {}

@@ -268,6 +268,9 @@ struct TranscriptCoordinatorTests {
       var deniedReply: LiveCommitQuitWait.Reply?
       /// The real dictionary as the quit owner (#4930 phase 6); nil keeps `dictionaryDenies`.
       var dictionary: CustomWordsCoordinator?
+      var confirmAsync = false
+      var confirmCalled = 0
+      var confirmFinish: LiveCommitQuitWait.Reply?
 
       /// Moves the clock the wait compares with its absolute deadline (the timer never runs here).
       final class ClockOffset { var seconds = 0.0 }
@@ -314,6 +317,12 @@ struct TranscriptCoordinatorTests {
             if let dictionary { return dictionary.requestQuit(reply: reply) }
             guard dictionaryDenies else { return true }
             deniedReply = reply
+            return false
+          },
+          confirm: { [self] _, finish in
+            confirmCalled += 1
+            guard confirmAsync else { return true }
+            confirmFinish = finish
             return false
           },
           reply: { [self] proceed in
@@ -439,6 +448,37 @@ struct TranscriptCoordinatorTests {
       rig.dictionaryDenies = false
       #expect(rig.ask(coordinator) == true, "no live commit now: the dictionary's answer stands")
       #expect(rig.closed == 2, "every pending Quit refuses new takes")
+    }
+
+    @Test("Quit keeps single pending state across async confirm and skips confirm when dictionary vetoes (#4971)")
+    func quitPendingStaysHeldThroughAsyncConfirmAndSkippedOnVeto() async throws {
+      let dir = Self.makeTempDir()
+      defer { Self.cleanup(dir) }
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: dir))
+      let rig = QuitRig()
+      rig.confirmAsync = true
+
+      // Nothing in flight + synchronous dictionary approval -> enters async confirm: stays pending!
+      #expect(rig.ask(coordinator) == false)
+      #expect(rig.confirmCalled == 1)
+      #expect(rig.replies.isEmpty)
+
+      // Duplicate Quit while confirm is in flight must join without re-entering forward/confirm.
+      #expect(rig.ask(coordinator) == false)
+      #expect(rig.confirmCalled == 1)
+
+      rig.confirmFinish?(true)
+      #expect(rig.replies == [true])
+
+      // Dictionary veto skips confirm entirely and reopens admission.
+      let vetoRig = QuitRig()
+      vetoRig.dictionaryDenies = true
+      vetoRig.confirmAsync = true
+      #expect(vetoRig.ask(coordinator) == false)
+      vetoRig.deniedReply?(false)
+      #expect(vetoRig.confirmCalled == 0)
+      #expect(vetoRig.replies == [false])
+      #expect(vetoRig.reopened == 1)
     }
 
     @Test(

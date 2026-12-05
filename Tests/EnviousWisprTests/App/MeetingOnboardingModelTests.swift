@@ -59,7 +59,7 @@ struct MeetingOnboardingModelTests {
         requestCalendar: { [unowned self] in
           if holdCalendar { await withCheckedContinuation { heldCalendar = $0 } }
           calendarStatus = calendarAnswer
-          return calendarAnswer
+          return .value(calendarAnswer)
         },
         openCallSoundSettings: {}, openCalendarSettings: {},
         callSoundSupported: { [unowned self] in callSoundSupported },
@@ -361,5 +361,197 @@ struct MeetingOnboardingModelTests {
     #expect(rig.model.screen == .welcome)
     rig.model.left()
     #expect(rig.emitted.first?.screen == .legal)
+  }
+
+  @Test("calendar timeout or unavailability preserves existing calendar state and switch choice")
+  func unavailableCalendarPreservesPriorState() async throws {
+    let rig = try Rig()
+    rig.model.begin()
+    rig.model.skipCalendar()
+    #expect(rig.model.calendar == .skipped)
+
+    let unavailableModel = MeetingOnboardingModel(
+      dependencies: .init(
+        microphoneStatus: { .authorized },
+        requestMicrophone: {},
+        callSoundStatus: { .granted },
+        requestCallSound: { .granted },
+        calendarStatus: { .denied },
+        requestCalendar: { .unavailable },
+        openCallSoundSettings: {}, openCalendarSettings: {},
+        callSoundSupported: { true },
+        settings: rig.settings,
+        emit: { _ in },
+        requestSpeakerLabelsModel: {}))
+    unavailableModel.begin()
+    unavailableModel.skipCalendar()
+    #expect(unavailableModel.calendar == .skipped)
+    await unavailableModel.allowCalendar()
+    #expect(unavailableModel.calendar == .skipped)
+    #expect(rig.settings.meetingUseCalendarForNames == false)
+  }
+
+  @Test("stalled calendar refresh does not delay independent microphone refresh")
+  func calendarStallDoesNotBlockMicRefresh() async throws {
+    let micAnswered = BoundedWait.Signal()
+    var heldCalendarRefresh: CheckedContinuation<Void, Never>?
+    let settings = SettingsManager(
+      defaults: try #require(TestDefaults.suite("ew.tests.4973.calstall.\(UUID().uuidString)")))
+    var micStatus: AVAuthorizationStatus = .notDetermined
+
+    let model = MeetingOnboardingModel(
+      dependencies: .init(
+        microphoneStatus: { micStatus },
+        requestMicrophone: {},
+        callSoundStatus: { .granted },
+        requestCallSound: { .granted },
+        calendarStatus: { .notAsked },
+        requestCalendar: { .unavailable },
+        refreshMicrophoneStatus: {
+          micStatus = .authorized
+          micAnswered.fire()
+        },
+        refreshCalendarStatus: {
+          await withCheckedContinuation { heldCalendarRefresh = $0 }
+        },
+        openCallSoundSettings: {}, openCalendarSettings: {},
+        callSoundSupported: { true },
+        settings: settings,
+        emit: { _ in },
+        requestSpeakerLabelsModel: {}))
+
+    model.begin()
+    try await BoundedWait.until(micAnswered)
+    #expect(model.microphone == .granted)
+    #expect(model.calendar == .notAsked)
+    heldCalendarRefresh?.resume()
+  }
+
+  @Test("independent microphone refresh still updates during an active calendar prompt")
+  func micRefreshLandingDuringCalendarPromptUpdatesRow() async throws {
+    let micAnswered = BoundedWait.Signal()
+    let micParked = BoundedWait.Signal()
+    let calParked = BoundedWait.Signal()
+    var releaseMicRefresh: CheckedContinuation<Void, Never>?
+    var releaseCalendarPrompt: CheckedContinuation<Void, Never>?
+    defer {
+      releaseMicRefresh?.resume()
+      releaseCalendarPrompt?.resume()
+    }
+    let settings = SettingsManager(
+      defaults: try #require(TestDefaults.suite("ew.tests.4973.micduringcal.\(UUID().uuidString)")))
+    var micStatus: AVAuthorizationStatus = .notDetermined
+
+    let model = MeetingOnboardingModel(
+      dependencies: .init(
+        microphoneStatus: { micStatus },
+        requestMicrophone: {},
+        callSoundStatus: { .granted },
+        requestCallSound: { .granted },
+        calendarStatus: { .notAsked },
+        requestCalendar: {
+          await withCheckedContinuation { continuation in
+            releaseCalendarPrompt = continuation
+            calParked.fire()
+          }
+          return .value(.granted)
+        },
+        refreshMicrophoneStatus: {
+          await withCheckedContinuation { continuation in
+            releaseMicRefresh = continuation
+            micParked.fire()
+          }
+          micStatus = .authorized
+          micAnswered.fire()
+        },
+        refreshCalendarStatus: nil,
+        openCallSoundSettings: {}, openCalendarSettings: {},
+        callSoundSupported: { true },
+        settings: settings,
+        emit: { _ in },
+        requestSpeakerLabelsModel: {}))
+
+    model.begin()
+    try await BoundedWait.until(micParked)
+
+    let calendarTask = Task { @MainActor in
+      await model.allowCalendar()
+    }
+    try await BoundedWait.until(calParked)
+    #expect(model.asking == true)
+
+    let micContinuation = releaseMicRefresh
+    releaseMicRefresh = nil
+    micContinuation?.resume()
+    try await BoundedWait.until(micAnswered)
+    await Task.yield()
+    #expect(model.microphone == .granted)
+
+    let calContinuation = releaseCalendarPrompt
+    releaseCalendarPrompt = nil
+    calContinuation?.resume()
+    await calendarTask.value
+    #expect(model.calendar == .granted)
+  }
+
+  @Test("late observable microphone grant after bounded wait timeout still unlocks setup")
+  func lateObservableMicrophoneGrantUpdatesModel() async throws {
+    final class LocalMicBox: @unchecked Sendable {
+      private let lock = NSLock()
+      private var stored: AVAuthorizationStatus = .notDetermined
+      func set(_ status: AVAuthorizationStatus) { lock.withLock { stored = status } }
+      func read() -> AVAuthorizationStatus { lock.withLock { stored } }
+    }
+    let micSem = DispatchSemaphore(value: 0)
+    let micEntered = BoundedWait.Signal()
+    let micResult = LocalMicBox()
+    let permissions = PermissionsService(
+      accessibilityReader: { true },
+      microphoneReader: {
+        micEntered.fire()
+        _ = micSem.wait(timeout: .now() + 2)
+        return micResult.read()
+      },
+      calendarReader: { .notAsked },
+      initialSnapshot: PermissionsService.Snapshot(
+        microphoneStatus: .notDetermined, calendarStatus: .notAsked, accessibilityGranted: true),
+      flagStore: TestDefaults.permissionFlags())
+    defer { micSem.signal() }
+
+    let settings = SettingsManager(
+      defaults: try #require(TestDefaults.suite("ew.tests.4973.latemic.\(UUID().uuidString)")))
+    let model = MeetingOnboardingModel(
+      dependencies: .init(
+        microphoneStatus: { permissions.microphoneStatus },
+        requestMicrophone: {},
+        callSoundStatus: { .granted },
+        requestCallSound: { .granted },
+        calendarStatus: { permissions.calendarStatus },
+        requestCalendar: { .value(.notAsked) },
+        refreshMicrophoneStatus: {
+          await permissions.refreshMicrophoneStatusAsync(deadline: .now + .milliseconds(25))
+        },
+        refreshCalendarStatus: nil,
+        openCallSoundSettings: {}, openCalendarSettings: {},
+        callSoundSupported: { true },
+        settings: settings,
+        emit: { _ in },
+        requestSpeakerLabelsModel: {}))
+
+    model.begin()
+    try await BoundedWait.until(micEntered)
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(model.microphone == .notAsked)
+
+    let micUpdated = BoundedWait.Signal()
+    permissions.onPermissionChange = {
+      if permissions.microphoneStatus == .authorized { micUpdated.fire() }
+    }
+    micResult.set(.authorized)
+    micSem.signal()
+
+    try await BoundedWait.until(micUpdated)
+    await Task.yield()
+    #expect(model.microphone == .granted)
   }
 }
