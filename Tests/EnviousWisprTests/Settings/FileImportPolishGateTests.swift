@@ -118,6 +118,7 @@ struct FileImportPolishGateTests {
   }
 
   @Test("a saved Ollama embedder blocks Continue; unknown capability stays allowed (#2884)")
+  @MainActor
   func savedEmbedderBlocksContinue() {
     let rows = OllamaSetupService.parseDownloadedModels(fromTagsModels: [
       ["name": "bge-m3:latest", "capabilities": ["embedding"]], ["name": "old:latest"],

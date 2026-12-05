@@ -82,12 +82,15 @@ enum OllamaModelFact: Equatable {
   /// #2884: the daemon has it but reports it cannot generate (an embedder), so polish skips it.
   case cannotGenerate
 
-  /// The fact for `model` against the daemon's rows: an installed row that cannot generate is
-  /// `.cannotGenerate`, whatever else matches.
+  /// The fact for `model` against the daemon's rows. Reads the FIRST row whose canonical name
+  /// matches, as the runtime probe does (`OllamaConnector.classifyReadiness`), then that row's
+  /// capability: a row that cannot generate is `.cannotGenerate`.
   static func from(model: String, models: [OllamaDownloadedModel]) -> OllamaModelFact {
-    let blocked = models.filter { !$0.facts.isGenerationChoice }.map(\.exactName)
-    if FileImportPolishGate.ollamaModelIsArmed(model, downloaded: blocked) { return .cannotGenerate }
-    return from(model: model, downloaded: models.map(\.exactName))
+    guard !model.isEmpty else { return .notChosen }
+    let target = OllamaSetupService.canonicalModelName(model)
+    guard let row = models.first(where: { OllamaSetupService.canonicalModelName($0.exactName) == target })
+    else { return .notInstalled }
+    return row.facts.isGenerationChoice ? .installed : .cannotGenerate
   }
 
   static func from(model: String, downloaded: [String]) -> OllamaModelFact {
