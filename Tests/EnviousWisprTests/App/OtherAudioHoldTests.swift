@@ -2,6 +2,7 @@ import CoreAudio
 import EnviousWisprCore
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 import EnviousWisprAppKitTestSupport
@@ -12,50 +13,200 @@ import EnviousWisprAppKitTestSupport
 
 @MainActor
 private final class FakeOutputVolume: OutputVolumeControlling {
-  var device: OutputDeviceIdentity? = OutputDeviceIdentity(
-    id: 7, uid: "out-7", transportTypeRaw: kAudioDeviceTransportTypeBuiltIn)
-  var volume: Float? = 0.5
-  var muted: Bool? = false
-  var volumeSettable = true
-  var muteSettable = true
-  var volumeUnreadable = false
-  var muteUnreadable = false
-  var refuseWrites = false
-  /// After a successful write, make the read-back fail (P4).
-  var unreadableAfterWrite = false
-  var present = true
-  var writes: [String] = []
-  var onWrite: (() -> Void)?
+  final class Backing: @unchecked Sendable {
+    private let lock = NSLock()
+    var device: OutputDeviceIdentity? = OutputDeviceIdentity(
+      id: 7, uid: "out-7", transportTypeRaw: kAudioDeviceTransportTypeBuiltIn)
+    var volume: Float? = 0.5
+    var muted: Bool? = false
+    var volumeSettable = true
+    var muteSettable = true
+    var volumeUnreadable = false
+    var muteUnreadable = false
+    var refuseWrites = false
+    /// After a successful write, make the read-back fail (P4).
+    var unreadableAfterWrite = false
+    /// Setter returns `true` without updating hardware value so immediate post-write read-back stays unconfirmed (#4971).
+    var simulateUnconfirmedReadBack = false
+    var present = true
+    var offMain = false
+    var writes: [String] = []
+    var onWrite: (@Sendable () -> Void)?
+    var onReadVolume: (@Sendable () -> Void)?
+    var onBeforePrepareVolume: (@Sendable () -> Void)?
+    var onRestore: ((OutputRestoreRequest, @escaping @MainActor @Sendable (OutputRestoreResult) -> Void) -> Bool)?
 
-  func identity(of id: AudioDeviceID) -> OutputDeviceIdentity? { device?.id == id ? device : nil }
-  func device(forUID uid: String) -> AudioDeviceID? {
-    present && uid == device?.uid ? device?.id : nil
+    func identity(of id: AudioDeviceID) -> OutputDeviceIdentity? {
+      lock.withLock { device?.id == id ? device : nil }
+    }
+    func device(forUID uid: String) -> AudioDeviceID? {
+      lock.withLock { present && uid == device?.uid ? device?.id : nil }
+    }
+    func currentUID(of id: AudioDeviceID) -> String? {
+      lock.withLock { present && device?.id == id ? device?.uid : nil }
+    }
+    func prepareVolume(_ id: AudioDeviceID) -> Bool {
+      let cb = lock.withLock { onBeforePrepareVolume }
+      cb?()
+      return lock.withLock { volume != nil && volumeSettable }
+    }
+    func prepareMute(_ id: AudioDeviceID) -> Bool {
+      lock.withLock { muted != nil && muteSettable }
+    }
+    func readVolume(of deviceID: AudioDeviceID) -> OutputPropertyRead<Float> {
+      let cb = lock.withLock { onReadVolume }
+      cb?()
+      return lock.withLock {
+        if volumeUnreadable { return .unreadable }
+        guard let volume, volumeSettable else { return .unsupported }
+        return .value(volume)
+      }
+    }
+    func readMute(of deviceID: AudioDeviceID) -> OutputPropertyRead<Bool> {
+      lock.withLock {
+        if muteUnreadable { return .unreadable }
+        guard let muted, muteSettable else { return .unsupported }
+        return .value(muted)
+      }
+    }
+    func setVolume(_ v: Float, of deviceID: AudioDeviceID) -> Bool {
+      let (canWrite, cb): (Bool, (@Sendable () -> Void)?) = lock.withLock {
+        guard volumeSettable, !refuseWrites else { return (false, nil) }
+        return (true, onWrite)
+      }
+      guard canWrite else { return false }
+      cb?()
+      lock.withLock {
+        writes.append("volume=\(v)")
+        if !simulateUnconfirmedReadBack {
+          volume = v
+        }
+        if unreadableAfterWrite { volumeUnreadable = true }
+      }
+      return true
+    }
+    func setMute(_ m: Bool, of deviceID: AudioDeviceID) -> Bool {
+      let (canWrite, cb): (Bool, (@Sendable () -> Void)?) = lock.withLock {
+        guard muteSettable, !refuseWrites else { return (false, nil) }
+        return (true, onWrite)
+      }
+      guard canWrite else { return false }
+      cb?()
+      lock.withLock {
+        writes.append("mute=\(m)")
+        if !simulateUnconfirmedReadBack {
+          muted = m
+        }
+        if unreadableAfterWrite { muteUnreadable = true }
+      }
+      return true
+    }
+    func performRestore(_ request: OutputRestoreRequest) -> OutputRestoreResult {
+      request.perform(
+        deviceForUID: { self.device(forUID: $0) },
+        currentUID: { self.currentUID(of: $0) },
+        prepareVolume: { self.prepareVolume($0) },
+        prepareMute: { self.prepareMute($0) },
+        readVolume: { self.readVolume(of: $0) },
+        readMute: { self.readMute(of: $0) },
+        setVolume: { self.setVolume($0, of: $1) },
+        setMute: { self.setMute($0, of: $1) })
+    }
+    func withLock<T>(_ body: (Backing) -> T) -> T { lock.withLock { body(self) } }
   }
-  func readVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float> {
-    if volumeUnreadable { return .unreadable }
-    guard let volume, volumeSettable else { return .unsupported }
-    return .value(volume)
+
+  let backing = Backing()
+  private let restoreQueue = DispatchQueue(label: "test.fake-output-restore", qos: .userInitiated)
+
+  var device: OutputDeviceIdentity? {
+    get { backing.withLock { $0.device } }
+    set { backing.withLock { $0.device = newValue } }
   }
-  func readMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> {
-    if muteUnreadable { return .unreadable }
-    guard let muted, muteSettable else { return .unsupported }
-    return .value(muted)
+  var volume: Float? {
+    get { backing.withLock { $0.volume } }
+    set { backing.withLock { $0.volume = newValue } }
   }
-  func setVolume(_ v: Float, of device: AudioDeviceID) -> Bool {
-    guard volumeSettable, !refuseWrites else { return false }
-    onWrite?()
-    writes.append("volume=\(v)")
-    volume = v
-    if unreadableAfterWrite { volumeUnreadable = true }
-    return true
+  var muted: Bool? {
+    get { backing.withLock { $0.muted } }
+    set { backing.withLock { $0.muted = newValue } }
   }
-  func setMute(_ m: Bool, of device: AudioDeviceID) -> Bool {
-    guard muteSettable, !refuseWrites else { return false }
-    onWrite?()
-    writes.append("mute=\(m)")
-    muted = m
-    if unreadableAfterWrite { muteUnreadable = true }
-    return true
+  var volumeSettable: Bool {
+    get { backing.withLock { $0.volumeSettable } }
+    set { backing.withLock { $0.volumeSettable = newValue } }
+  }
+  var muteSettable: Bool {
+    get { backing.withLock { $0.muteSettable } }
+    set { backing.withLock { $0.muteSettable = newValue } }
+  }
+  var volumeUnreadable: Bool {
+    get { backing.withLock { $0.volumeUnreadable } }
+    set { backing.withLock { $0.volumeUnreadable = newValue } }
+  }
+  var muteUnreadable: Bool {
+    get { backing.withLock { $0.muteUnreadable } }
+    set { backing.withLock { $0.muteUnreadable = newValue } }
+  }
+  var refuseWrites: Bool {
+    get { backing.withLock { $0.refuseWrites } }
+    set { backing.withLock { $0.refuseWrites = newValue } }
+  }
+  var unreadableAfterWrite: Bool {
+    get { backing.withLock { $0.unreadableAfterWrite } }
+    set { backing.withLock { $0.unreadableAfterWrite = newValue } }
+  }
+  var simulateUnconfirmedReadBack: Bool {
+    get { backing.withLock { $0.simulateUnconfirmedReadBack } }
+    set { backing.withLock { $0.simulateUnconfirmedReadBack = newValue } }
+  }
+  var present: Bool {
+    get { backing.withLock { $0.present } }
+    set { backing.withLock { $0.present = newValue } }
+  }
+  var offMain: Bool {
+    get { backing.withLock { $0.offMain } }
+    set { backing.withLock { $0.offMain = newValue } }
+  }
+  var writes: [String] {
+    get { backing.withLock { $0.writes } }
+    set { backing.withLock { $0.writes = newValue } }
+  }
+  var onWrite: (@Sendable () -> Void)? {
+    get { backing.withLock { $0.onWrite } }
+    set { backing.withLock { $0.onWrite = newValue } }
+  }
+  var onReadVolume: (@Sendable () -> Void)? {
+    get { backing.withLock { $0.onReadVolume } }
+    set { backing.withLock { $0.onReadVolume = newValue } }
+  }
+  var onRestore: ((OutputRestoreRequest, @escaping @MainActor @Sendable (OutputRestoreResult) -> Void) -> Bool)? {
+    get { backing.withLock { $0.onRestore } }
+    set { backing.withLock { $0.onRestore = newValue } }
+  }
+
+  func identity(of id: AudioDeviceID) -> OutputDeviceIdentity? { backing.identity(of: id) }
+  func device(forUID uid: String) -> AudioDeviceID? { backing.device(forUID: uid) }
+  func readVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float> { backing.readVolume(of: device) }
+  func readMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> { backing.readMute(of: device) }
+  func setVolume(_ v: Float, of device: AudioDeviceID) -> Bool { backing.setVolume(v, of: device) }
+  func setMute(_ m: Bool, of device: AudioDeviceID) -> Bool { backing.setMute(m, of: device) }
+
+  func restore(
+    _ request: OutputRestoreRequest,
+    completion: @escaping @MainActor @Sendable (OutputRestoreResult) -> Void
+  ) {
+    if let custom = backing.withLock({ $0.onRestore }), custom(request, completion) {
+      return
+    }
+    let offMain = backing.withLock { $0.offMain }
+    let backing = backing
+    if offMain {
+      restoreQueue.async {
+        let result = backing.performRestore(request)
+        DispatchQueue.main.async { completion(result) }
+      }
+    } else {
+      completion(backing.performRestore(request))
+    }
   }
 }
 
@@ -105,10 +256,12 @@ private final class FakeMedia: MediaPlaybackControlling {
 
 @MainActor
 private final class FakeSink: OtherAudioTelemetrySink {
+  var knownFacts: [OtherAudioTakeSummary] = []
   var summaries: [OtherAudioTakeSummary] = []
   var mediaSettled: [OtherAudioMediaDisposition] = []
   var crumbs: [String] = []
   var defects: [String] = []
+  func recordKnownFacts(_ summary: OtherAudioTakeSummary) { knownFacts.append(summary) }
   func recordTakeSummary(_ summary: OtherAudioTakeSummary) { summaries.append(summary) }
   var mediaSettledHolds: [UUID] = []
   var mediaSettledRoutes: [String?] = []
@@ -133,7 +286,7 @@ private struct Rig {
   let dir: URL
   let hold: OtherAudioHold
 
-  init(pid: Int32 = 4242, alive: @escaping (Int32) -> Bool = { _ in false }) {
+  init(pid: Int32 = 4242, alive: @escaping @Sendable (Int32) -> Bool = { _ in false }) {
     dir = TestTemporaryDirectory.url.appendingPathComponent(
       "other-audio-tests-\(UUID().uuidString)", isDirectory: true)
     store = OtherAudioHoldStore(directory: dir)
@@ -229,6 +382,25 @@ private struct Rig {
 
   func stop(backend: OtherAudioBackend = .parakeet) {
     hold.handle(.transcribing, backend: backend, mode: .nothing, startDelay: 0)
+  }
+
+  func waitUntilGateIdle() async {
+    await Self.waitUntilGateIdle(hold)
+  }
+
+  static func awaitSemaphore(_ semaphore: DispatchSemaphore, seconds: Double = 2) async -> Bool {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.global().async {
+        continuation.resume(returning: semaphore.wait(timeout: .now() + seconds) == .success)
+      }
+    }
+  }
+
+  static func waitUntilGateIdle(_ hold: OtherAudioHold, timeoutSeconds: Double = 3) async {
+    let deadline = ContinuousClock.now + .seconds(timeoutSeconds)
+    while hold.isGateOpenForTesting && ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
   }
 }
 
@@ -528,15 +700,19 @@ struct OtherAudioHoldTests {
 
   @Test("Orphan with a confirmed applied value is restored at launch and retired")
   func orphanAppliedRestored() async {
-    let dead = Rig(pid: 9999)
-    await dead.start(.turnDown)
-    // Process "dies": the record stays, the device stays lowered.
-    let record = dead.records().first!
-    #expect(record.volume == .applied)
+    var deadDir: URL!
+    do {
+      let dead = Rig(pid: 9999)
+      deadDir = dead.dir
+      await dead.start(.turnDown)
+      // Process "dies": the record stays, the device stays lowered.
+      let record = dead.records().first!
+      #expect(record.volume == .applied)
+    }
 
     let next = Rig(pid: 1)
     next.volume.volume = 0.25  // still at our applied level
-    let store = OtherAudioHoldStore(directory: dead.dir)
+    let store = OtherAudioHoldStore(directory: deadDir)
     let hold = OtherAudioHold(
       dependencies: OtherAudioHold.Dependencies(
         effects: OtherAudioEffects(volume: next.volume, media: next.media),
@@ -544,6 +720,7 @@ struct OtherAudioHoldTests {
         store: store, telemetry: next.sink, log: { _ in }, nowMicros: { 0 },
         sleep: { _ in }, pid: 1, isProcessAlive: { _ in false }))
     hold.adoptOrphans()
+    await Rig.waitUntilGateIdle(hold)
     #expect(next.volume.volume == 0.5)
     #expect(store.readAll().isEmpty)
   }
@@ -570,6 +747,7 @@ struct OtherAudioHoldTests {
         store: store, telemetry: rig.sink, log: { _ in }, nowMicros: { 0 },
         sleep: { _ in }, pid: 1, isProcessAlive: { $0 == 78 }))
     hold.adoptOrphans()
+    await Rig.waitUntilGateIdle(hold)
     #expect(rig.volume.muted == false, "P11: intended matched, original written back")
     #expect(store.readAll().count == 1, "the live-pid record is untouched")
     #expect(store.readAll().first?.pid == 78)
@@ -582,18 +760,31 @@ struct OtherAudioHoldTests {
       to: rig.dir.appendingPathComponent("\(UUID().uuidString).json"), atomically: true,
       encoding: .utf8)
     rig.hold.adoptOrphans()
+    await rig.waitUntilGateIdle()
     #expect(rig.volume.writes.isEmpty)
-    #expect(try! FileManager.default.contentsOfDirectory(atPath: rig.dir.path).isEmpty)
+    let remainingNonDot = try! FileManager.default.contentsOfDirectory(atPath: rig.dir.path)
+      .filter { !$0.hasPrefix(".") }
+    #expect(remainingNonDot.isEmpty)
     #expect(rig.sink.crumbs.contains("other_audio record_rejected"))
   }
 
-  @Test("Termination finishes the live hold from memory")
+  @Test("willTerminate performs zero HAL calls and preserves applied record on disk while clearing unapplied state")
   func terminationFinishesLive() async {
     let rig = Rig()
     await rig.start(.mute)
+    #expect(rig.volume.writes == ["mute=true"])
     rig.hold.finishForTermination()
-    #expect(rig.volume.muted == false)
-    #expect(rig.records().isEmpty)
+    #expect(rig.volume.writes == ["mute=true"], "willTerminate must issue zero HAL restore calls")
+    #expect(rig.volume.muted == true)
+    #expect(rig.records().count == 1, "applied record survives on disk for next launch adoption")
+
+    let unapplied = Rig()
+    unapplied.delayGate.arm()
+    unapplied.hold.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0.25)
+    #expect(await unapplied.delayGate.entered.wait())
+    unapplied.hold.finishForTermination()
+    #expect(unapplied.volume.writes.isEmpty)
+    #expect(unapplied.records().isEmpty, "unapplied .appliedUnconfirmed reverts to .notApplied and retires")
   }
 
   @Test("Two records never touch each other: retiring A leaves B on disk")
@@ -697,10 +888,13 @@ struct OtherAudioHoldTests {
   @Test("The record is on disk BEFORE the device is written (P1)")
   func recordPrecedesMutation() async {
     let rig = Rig()
-    var recordsAtWrite = -1
-    rig.volume.onWrite = { recordsAtWrite = rig.records().count }
+    let recordsAtWrite = OSAllocatedUnfairLock(initialState: -1)
+    let store = rig.store
+    rig.volume.onWrite = {
+      recordsAtWrite.withLock { $0 = store.readAll().count }
+    }
     await rig.start(.mute)
-    #expect(recordsAtWrite == 1)
+    #expect(recordsAtWrite.withLock { $0 } == 1)
   }
 
   @Test("An orphan whose properties are already final is left untouched (P12)")
@@ -724,6 +918,7 @@ struct OtherAudioHoldTests {
         store: store, telemetry: rig.sink, log: { _ in }, nowMicros: { 0 },
         sleep: { _ in }, pid: 1, isProcessAlive: { _ in false }))
     hold.adoptOrphans()
+    await Rig.waitUntilGateIdle(hold)
     #expect(rig.volume.writes.isEmpty)
     #expect(store.readAll().isEmpty, "final records retire without any device command")
   }
@@ -779,6 +974,506 @@ struct OtherAudioHoldTests {
     #expect(rig.volume.writes.isEmpty)
     #expect(rig.records().isEmpty)
     #expect(rig.sink.summaries.last?.mute == .notApplied)
+  }
+
+  @Test("take-end restore does not block the main queue while an output property read is parked (#4971 repro)")
+  func stopDoesNotBlockMainQueueWhileOutputReadBlocks() async {
+    let rig = Rig()
+    rig.volume.offMain = true
+    await rig.start(.turnDown)
+    #expect(rig.volume.volume == 0.25)
+
+    let lock = NSLock()
+    var mainRanWhileParked = false
+    let enteredRead = DispatchSemaphore(value: 0)
+    let releaseRead = DispatchSemaphore(value: 0)
+    let volumeBacking = rig.volume.backing
+    rig.volume.onReadVolume = {
+      volumeBacking.withLock { $0.onReadVolume = nil }
+      enteredRead.signal()
+      _ = releaseRead.wait(timeout: .now() + .seconds(2))
+    }
+
+    rig.stop()
+    #expect(await Rig.awaitSemaphore(enteredRead))
+
+    let heartbeatRan = DispatchSemaphore(value: 0)
+    DispatchQueue.main.async {
+      lock.withLock { mainRanWhileParked = true }
+      heartbeatRan.signal()
+    }
+    #expect(await Rig.awaitSemaphore(heartbeatRan, seconds: 1))
+    let ranDuringRestore = lock.withLock { mainRanWhileParked }
+    #expect(ranDuringRestore, "main queue must remain responsive while output read is parked")
+
+    releaseRead.signal()
+    await rig.waitUntilGateIdle()
+    #expect(rig.volume.volume == 0.5)
+  }
+
+  @Test("launch orphan adoption does not block the main queue while an output property read is parked (#4971 repro)")
+  func adoptOrphansDoesNotBlockMainQueueWhileOutputReadBlocks() async {
+    let dir = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-launch-repro-\(UUID().uuidString)", isDirectory: true)
+    let orphanID = UUID()
+    do {
+      let deadStore = OtherAudioHoldStore(directory: dir)
+      let orphan = OtherAudioHoldRecord(
+        id: orphanID, pid: 9999, mode: "turnDown", createdAt: Date(),
+        original: OutputVolumeSnapshot(deviceUID: "out-7", volume: 0.5, muted: false),
+        intendedVolume: 0.25, volume: .applied, mute: .notApplied, appliedVolume: 0.25,
+        media: .nothingPaused)
+      try! deadStore.write(orphan)
+    }
+
+    let nextVolume = FakeOutputVolume()
+    nextVolume.offMain = true
+    nextVolume.volume = 0.25
+    let nextSink = FakeSink()
+    let nextStore = OtherAudioHoldStore(directory: dir)
+    let lock = NSLock()
+    var mainRanWhileParked = false
+    let enteredRead = DispatchSemaphore(value: 0)
+    let releaseRead = DispatchSemaphore(value: 0)
+    let nextBacking = nextVolume.backing
+    nextVolume.onReadVolume = {
+      nextBacking.withLock { $0.onReadVolume = nil }
+      enteredRead.signal()
+      _ = releaseRead.wait(timeout: .now() + .seconds(2))
+    }
+
+    let hold = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: nextVolume, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: nextStore, telemetry: nextSink, log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 1, isProcessAlive: { _ in false }))
+
+    hold.adoptOrphans()
+    #expect(await Rig.awaitSemaphore(enteredRead))
+
+    let heartbeatRan = DispatchSemaphore(value: 0)
+    DispatchQueue.main.async {
+      lock.withLock { mainRanWhileParked = true }
+      heartbeatRan.signal()
+    }
+    #expect(await Rig.awaitSemaphore(heartbeatRan, seconds: 1))
+    let ranDuringAdopt = lock.withLock { mainRanWhileParked }
+    #expect(ranDuringAdopt, "main queue must remain responsive while adoptOrphans output read is parked")
+
+    releaseRead.signal()
+    await Rig.waitUntilGateIdle(hold)
+    #expect(nextVolume.volume == 0.5)
+    #expect(nextStore.read(id: orphanID) == nil)
+  }
+
+  @Test("Cross-process .speaker.lock blocks concurrent volume edits and stays held if read-back is unconfirmed")
+  func crossProcessSpeakerLeaseAndConfirmationGating() async {
+    let dir = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-lease-\(UUID().uuidString)", isDirectory: true)
+    let storeA = OtherAudioHoldStore(directory: dir)
+    let volumeA = FakeOutputVolume()
+    let sinkA = FakeSink()
+    let holdA = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volumeA, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: storeA, telemetry: sinkA, log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 101, isProcessAlive: { _ in false }))
+
+    let storeB = OtherAudioHoldStore(directory: dir)
+    let volumeB = FakeOutputVolume()
+    let sinkB = FakeSink()
+    let holdB = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volumeB, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: storeB, telemetry: sinkB, log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 102, isProcessAlive: { _ in true }))
+
+    holdA.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "tA")
+    await awaitApplyCompletion(holdA.pendingApplyForTesting)
+    #expect(storeA.hasSpeakerLease)
+    #expect(volumeA.volume == 0.25)
+
+    // Simulate OS setter returning true asynchronously while hardware still reads 0.25 on restore.
+    volumeA.simulateUnconfirmedReadBack = true
+
+    // Process B sees .speaker.lock held and skips speaker modification while allowing dictation.
+    holdB.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "tB")
+    await awaitApplyCompletion(holdB.pendingApplyForTesting)
+    #expect(volumeB.writes.isEmpty)
+    #expect(sinkB.summaries.last?.failure == "cross_process_owned")
+
+    // Process A stops: setter returns true while fake hardware still reads 0.5 -> unconfirmed!
+    holdA.handle(.transcribing, backend: .parakeet, mode: .nothing, startDelay: 0)
+    await Rig.waitUntilGateIdle(holdA)
+    #expect(storeA.hasSpeakerLease, "lease must remain held when read-back did not confirm original")
+
+    // Process B STILL cannot acquire while unconfirmed A stays alive.
+    holdB.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "tB2")
+    await awaitApplyCompletion(holdB.pendingApplyForTesting)
+    #expect(volumeB.writes.isEmpty)
+
+    // Confirmed restore releases lease so a second process can run.
+    let dirConfirmed = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-lease-ok-\(UUID().uuidString)", isDirectory: true)
+    let storeC = OtherAudioHoldStore(directory: dirConfirmed)
+    let volumeC = FakeOutputVolume()
+    let holdC = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volumeC, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: storeC, telemetry: FakeSink(), log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 103, isProcessAlive: { _ in false }))
+    holdC.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0)
+    await awaitApplyCompletion(holdC.pendingApplyForTesting)
+    holdC.handle(.transcribing, backend: .parakeet, mode: .nothing, startDelay: 0)
+    await Rig.waitUntilGateIdle(holdC)
+    #expect(!storeC.hasSpeakerLease, "confirmed restore releases .speaker.lock once idle")
+  }
+
+  @Test("Batch of 120 dead-PID orphans pumps iteratively, keeps gate continuous, and ignores repeated adoptOrphans")
+  func largeOrphanBatchAndRepeatedAdopt() async {
+    let dir = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-batch-\(UUID().uuidString)", isDirectory: true)
+    do {
+      let writer = OtherAudioHoldStore(directory: dir)
+      for i in 0..<120 {
+        let r = OtherAudioHoldRecord(
+          id: UUID(), pid: 9000 + Int32(i), mode: "turnDown", createdAt: Date(),
+          original: OutputVolumeSnapshot(deviceUID: "out-7", volume: 0.5, muted: false),
+          intendedVolume: 0.25, volume: .applied, mute: .notApplied, appliedVolume: 0.25,
+          media: .nothingPaused)
+        try! writer.write(r)
+      }
+    }
+    let vol = FakeOutputVolume()
+    vol.volume = 0.25
+    let store = OtherAudioHoldStore(directory: dir)
+    let hold = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: vol, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: store, telemetry: FakeSink(), log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 1, isProcessAlive: { _ in false }))
+    hold.adoptOrphans()
+    // Calling adoptOrphans again while claiming/pumping must be a safe no-op.
+    hold.adoptOrphans()
+    await Rig.waitUntilGateIdle(hold)
+    #expect(store.readAll().isEmpty)
+    #expect(vol.volume == 0.5)
+    #expect(!store.hasSpeakerLease)
+  }
+
+  @Test("Meeting timeout abandons stalled .reading probe without touching disk record, but refuses active .writing")
+  func meetingAbandonsReadingAndRefusesWriting() async {
+    // 1. Stalled .reading -> abandoned at timeout -> returns true, preserves .applied on disk, holds deferredBegin.
+    let rig = Rig()
+    rig.volume.offMain = true
+    await rig.start(.turnDown)
+    #expect(rig.volume.volume == 0.25)
+
+    let enteredRead = DispatchSemaphore(value: 0)
+    let releaseRead = DispatchSemaphore(value: 0)
+    let rigBacking = rig.volume.backing
+    rig.volume.onReadVolume = {
+      rigBacking.withLock { $0.onReadVolume = nil }
+      enteredRead.signal()
+      _ = releaseRead.wait(timeout: .now() + .seconds(3))
+    }
+
+    let admitted = await rig.hold.meetingRecordingWillStart(timeout: .milliseconds(60))
+    #expect(admitted, "stalled .reading must abandon within timeout so meeting can start")
+    #expect(rig.hold.isGateOpenForTesting, "gate remains held while abandoned worker is parked")
+
+    // New dictation starting while abandoned worker is parked defers speaker edit cleanly.
+    rig.hold.handle(.recording, backend: .parakeet, mode: .mute, startDelay: 0, takeID: "tDeferred")
+    #expect(rig.hold.pendingApplyForTesting == nil)
+
+    // Repeated meeting check while already abandoned admits cleanly without reopening stalled probe.
+    let retried = await rig.hold.meetingRecordingWillStart(timeout: .milliseconds(60))
+    #expect(retried)
+
+    // Worker returns late (even with device gone): persisted .applied record must remain untouched!
+    rig.volume.present = false
+    releaseRead.signal()
+    await rig.waitUntilGateIdle()
+    let surviving = rig.records()
+    #expect(surviving.count == 1)
+    #expect(surviving.first?.volume == .applied)
+
+    // 2. Active .writing -> returns false (.finishDictationFirst).
+    let writeRig = Rig()
+    writeRig.volume.offMain = true
+    await writeRig.start(.turnDown)
+    let enteredWrite = DispatchSemaphore(value: 0)
+    let releaseWrite = DispatchSemaphore(value: 0)
+    writeRig.volume.onWrite = {
+      enteredWrite.signal()
+      _ = releaseWrite.wait(timeout: .now() + .seconds(3))
+    }
+    let refused = await writeRig.hold.meetingRecordingWillStart(timeout: .milliseconds(60))
+    #expect(!refused, "active Hardware .writing must refuse meeting admission")
+    releaseWrite.signal()
+    await writeRig.waitUntilGateIdle()
+    #expect(writeRig.volume.volume == 0.5)
+  }
+
+  @Test("Confirmed quit waits cleanly up to deadline and expired deadline/claim dispatches zero fresh HAL work")
+  func confirmedQuitWaitAndExpiry() async {
+    let rig = Rig()
+    rig.volume.offMain = true
+    await rig.start(.turnDown)
+
+    let nowInstant = ContinuousClock.now
+    let releaseSleep = AsyncStream<Void>.makeStream()
+    let quitHold = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: rig.volume, media: rig.media),
+        defaultOutputDeviceID: { 7 },
+        store: rig.store, telemetry: rig.sink, log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 4242, isProcessAlive: { _ in false },
+        quitSleep: { _ in for await _ in releaseSleep.stream { break } }))
+    // Expired deadline right at entry: starts zero HAL restore, keeps record on disk.
+    var expiredReplied = false
+    let syncProceed = quitHold.confirmedQuit(
+      until: nowInstant, now: { nowInstant },
+      reply: { _ in expiredReplied = true })
+    #expect(syncProceed)
+    #expect(!expiredReplied)
+
+    // Active restore completing before deadline replies once.
+    let rig2 = Rig()
+    rig2.volume.offMain = true
+    await rig2.start(.turnDown)
+    let entered = DispatchSemaphore(value: 0)
+    let releaseRead = DispatchSemaphore(value: 0)
+    let vol2Backing = rig2.volume.backing
+    rig2.volume.onReadVolume = {
+      vol2Backing.withLock { $0.onReadVolume = nil }
+      entered.signal()
+      _ = releaseRead.wait(timeout: .now() + .seconds(2))
+    }
+    var asyncProceed: Bool?
+    let waitSignal = HoldTestSignal()
+    let futureDeadline = ContinuousClock.now + .seconds(10)
+    let immediate = rig2.hold.confirmedQuit(until: futureDeadline) { proceed in
+      asyncProceed = proceed
+      waitSignal.signal()
+    }
+    #expect(!immediate)
+    #expect(await Rig.awaitSemaphore(entered))
+    releaseRead.signal()
+    #expect(await waitSignal.wait())
+    #expect(asyncProceed == true)
+    #expect(rig2.volume.volume == 0.5)
+    #expect(rig2.records().isEmpty)
+  }
+
+  @Test("Orphan media resume keeps meetingRecordingWillStart waiting even after properties finished")
+  func orphanMediaResumeHoldsMeeting() async {
+    let dir = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-orphan-media-\(UUID().uuidString)", isDirectory: true)
+    do {
+      let writer = OtherAudioHoldStore(directory: dir)
+      let r = OtherAudioHoldRecord(
+        id: UUID(), pid: 8888, mode: "pauseMusic", createdAt: Date(),
+        original: OutputVolumeSnapshot(deviceUID: "out-7", volume: 0.5, muted: false),
+        volume: .notApplied, mute: .notApplied, media: .pending,
+        pausedTargets: ["com.apple.Music"])
+      try! writer.write(r)
+    }
+
+    @MainActor final class SlowOrphanMedia: MediaPlaybackControlling {
+      var completion: (@MainActor (MediaResumeOutcome) -> Void)?
+      func pause(holdID: UUID, completion: @escaping @MainActor (MediaPauseOutcome) -> Void) {
+        completion(.nothingPlaying)
+      }
+      func resume(holdID: UUID, completion: @escaping @MainActor (MediaResumeOutcome) -> Void) {
+        completion(.nothingToResume)
+      }
+      func resumeOrphan(
+        holdID: UUID, targets: [String],
+        completion: @escaping @MainActor (MediaResumeOutcome) -> Void
+      ) {
+        self.completion = completion
+      }
+      func preflightConsent(completion: @escaping @MainActor (Bool) -> Void) { completion(true) }
+    }
+
+    let media = SlowOrphanMedia()
+    let store = OtherAudioHoldStore(directory: dir)
+    let hold = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: FakeOutputVolume(), media: media),
+        defaultOutputDeviceID: { 7 },
+        store: store, telemetry: FakeSink(), log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 1, isProcessAlive: { _ in false }))
+    hold.adoptOrphans()
+    await Rig.waitUntilGateIdle(hold)
+    let blocked = await hold.meetingRecordingWillStart(timeout: .milliseconds(50))
+    #expect(!blocked, "pending orphan media resume must hold meeting start")
+    media.completion?(.resumed)
+    let admitted = await hold.meetingRecordingWillStart(timeout: .milliseconds(50))
+    #expect(admitted)
+  }
+
+  @Test("R1-1/R1-4: unconfirmed post-write restore keeps recovery record on disk; unresolved live hold keeps speaker lease")
+  func unconfirmedRestoreKeepsDiskRecordAndUnresolvedKeepsLease() async {
+    let dir = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-r1-1-\(UUID().uuidString)", isDirectory: true)
+    let store = OtherAudioHoldStore(directory: dir)
+    let volume = FakeOutputVolume()
+    let hold = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volume, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: store, telemetry: FakeSink(), log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 201, isProcessAlive: { _ in false }))
+
+    hold.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "r1-1")
+    await awaitApplyCompletion(hold.pendingApplyForTesting)
+    volume.simulateUnconfirmedReadBack = true
+    hold.handle(.transcribing, backend: .parakeet, mode: .nothing, startDelay: 0)
+    await Rig.waitUntilGateIdle(hold)
+
+    let surviving = store.readAll()
+    #expect(surviving.count == 1)
+    #expect(surviving.first?.volume == .applied, "recovery record stays persisted until confirmed")
+    #expect(store.hasSpeakerLease)
+
+    // Unresolved live hold (read-back failed on initial apply) must keep speaker lease too (R1-4).
+    let dirUnconfirmed = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-r1-4-\(UUID().uuidString)", isDirectory: true)
+    let storeUnconfirmed = OtherAudioHoldStore(directory: dirUnconfirmed)
+    let volUnconfirmed = FakeOutputVolume()
+    volUnconfirmed.unreadableAfterWrite = true
+    let holdUnconfirmed = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volUnconfirmed, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: storeUnconfirmed, telemetry: FakeSink(), log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 202, isProcessAlive: { _ in false }))
+    holdUnconfirmed.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0)
+    await awaitApplyCompletion(holdUnconfirmed.pendingApplyForTesting)
+    holdUnconfirmed.handle(.transcribing, backend: .parakeet, mode: .nothing, startDelay: 0)
+    await Rig.waitUntilGateIdle(holdUnconfirmed)
+    #expect(storeUnconfirmed.hasSpeakerLease, "unresolved live apply keeps cross-process speaker lease")
+  }
+
+  @Test("R1-2/R2-1: unconfirmed restore cancels its own stop cue without cancelling a later healthy take's cue")
+  func failedRestoreDoesNotCancelNextTakeStopCue() async throws {
+    let rig = Rig()
+    rig.volume.offMain = true
+    await rig.start(.turnDown)
+    rig.volume.present = false
+    let failedStopSubmitted = OSAllocatedUnfairLock(initialState: false)
+    let failedStopCancelled = OSAllocatedUnfairLock(initialState: false)
+    rig.stop()
+    let failedGate = try #require(rig.hold.outputRestoreGate)
+    failedGate.onRestore(
+      submit: { failedStopSubmitted.withLock { $0 = true } },
+      cancel: { failedStopCancelled.withLock { $0 = true } })
+    await rig.waitUntilGateIdle()
+    #expect(!failedStopSubmitted.withLock { $0 })
+    #expect(failedStopCancelled.withLock { $0 }, "unconfirmed take 1 must cancel its own gated cue")
+
+    // Reconnect speaker for take 2: its stop cue gated on outputRestoreGate must still submit.
+    rig.volume.present = true
+    await rig.start(.turnDown)
+    let stopCueSubmitted = OSAllocatedUnfairLock(initialState: false)
+    let stopCueCancelled = OSAllocatedUnfairLock(initialState: false)
+    rig.stop()
+    let gate = try #require(rig.hold.outputRestoreGate)
+    gate.onRestore(
+      submit: { stopCueSubmitted.withLock { $0 = true } },
+      cancel: { stopCueCancelled.withLock { $0 = true } })
+    await rig.waitUntilGateIdle()
+    #expect(stopCueSubmitted.withLock { $0 })
+    #expect(!stopCueCancelled.withLock { $0 })
+  }
+
+  @Test("R1-3/R1-5: contended launch retries orphan adoption on next dictation; unwritable lease blocks edits")
+  func contendedAdoptRetriesOnNextTakeAndMissingLeaseBlocksWrites() async {
+    let dir = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-r1-3-\(UUID().uuidString)", isDirectory: true)
+    // Dead orphan sits on disk while process A temporarily holds .speaker.lock.
+    do {
+      let writer = OtherAudioHoldStore(directory: dir)
+      let orphan = OtherAudioHoldRecord(
+        id: UUID(), pid: 9998, mode: "turnDown", createdAt: Date(),
+        original: OutputVolumeSnapshot(deviceUID: "out-7", volume: 0.5, muted: false),
+        intendedVolume: 0.25, volume: .applied, mute: .notApplied, appliedVolume: 0.25,
+        media: .nothingPaused)
+      try! writer.write(orphan)
+    }
+
+    let storeHolder = OtherAudioHoldStore(directory: dir)
+    #expect(storeHolder.tryAcquireSpeakerLease() == .acquired)
+
+    let volB = FakeOutputVolume()
+    volB.volume = 0.25
+    let storeB = OtherAudioHoldStore(directory: dir)
+    let holdB = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volB, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: storeB, telemetry: FakeSink(), log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 302, isProcessAlive: { _ in false }))
+
+    // Contended adopt defers without losing retry obligation.
+    holdB.adoptOrphans()
+    await Rig.waitUntilGateIdle(holdB)
+    #expect(volB.volume == 0.25)
+
+    // Next dictation on B while A STILL holds lock: retried adopt sees contention and MUST NOT
+    // queue deferredBegin even if A releases right before MainActor processes callback (R2-2).
+    #expect(storeHolder.tryAcquireSpeakerLease() == .acquired)
+    let sinkB = FakeSink()
+    let volB2 = FakeOutputVolume()
+    volB2.volume = 0.25
+    let holdB2 = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volB2, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: OtherAudioHoldStore(directory: dir), telemetry: sinkB, log: { _ in },
+        nowMicros: { 0 }, sleep: { _ in }, pid: 304, isProcessAlive: { _ in false }))
+    holdB2.adoptOrphans()
+    await Rig.waitUntilGateIdle(holdB2)
+    holdB2.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "r2-2a")
+    // Contended retry must skip speaker edit cleanly when deferred without ducking 0.25 again.
+    await Rig.waitUntilGateIdle(holdB2)
+    await awaitApplyCompletion(holdB2.pendingApplyForTesting)
+    #expect(volB2.writes.isEmpty)
+    #expect(sinkB.summaries.last?.failure == "cross_process_owned")
+    storeHolder.releaseSpeakerLeaseIfHeld()
+
+    // Once contending owner has released, the next dictation runs adoptOrphans FIRST and restores 0.5 before ducking.
+    holdB2.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "r2-2b")
+    await Rig.waitUntilGateIdle(holdB2)
+    await awaitApplyCompletion(holdB2.pendingApplyForTesting)
+    #expect(volB2.writes.first == "volume=0.5")
+    #expect(volB2.volume == 0.25)
+
+    // R1-5: directory squatting .speaker.lock blocks speaker edits even when JSON store is writable.
+    let dirBlocked = TestTemporaryDirectory.url.appendingPathComponent(
+      "other-audio-r1-5-\(UUID().uuidString)", isDirectory: true)
+    let storeBlocked = OtherAudioHoldStore(directory: dirBlocked)
+    try! FileManager.default.createDirectory(
+      at: dirBlocked.appendingPathComponent(".speaker.lock"), withIntermediateDirectories: false)
+    let volBlocked = FakeOutputVolume()
+    let sinkBlocked = FakeSink()
+    let holdBlocked = OtherAudioHold(
+      dependencies: OtherAudioHold.Dependencies(
+        effects: OtherAudioEffects(volume: volBlocked, media: FakeMedia()),
+        defaultOutputDeviceID: { 7 },
+        store: storeBlocked, telemetry: sinkBlocked, log: { _ in }, nowMicros: { 0 },
+        sleep: { _ in }, pid: 303, isProcessAlive: { _ in false }))
+    holdBlocked.handle(.recording, backend: .parakeet, mode: .mute, startDelay: 0)
+    await awaitApplyCompletion(holdBlocked.pendingApplyForTesting)
+    #expect(volBlocked.writes.isEmpty)
+    #expect(sinkBlocked.summaries.last?.failure == "record_failed")
   }
 }
 

@@ -8,7 +8,7 @@ import Foundation
 
 /// Per-property disposition, the closed vocabulary of plan §4. `applied` carries
 /// its confirmed read-back in the record's `appliedVolume` / `appliedMute`.
-enum OtherAudioPropertyDisposition: String, Codable, Equatable, Sendable {
+package enum OtherAudioPropertyDisposition: String, Codable, Equatable, Sendable {
   case notApplied = "not_applied"
   case appliedUnconfirmed = "applied_unconfirmed"
   case applied
@@ -62,6 +62,9 @@ struct OtherAudioHoldRecord: Codable, Equatable, Sendable {
 final class OtherAudioHoldStore: @unchecked Sendable {
   private let directory: URL
   private let lock = NSLock()
+  private let storeQueue = DispatchQueue(
+    label: "com.enviouswispr.other-audio-store", qos: .userInitiated)
+  private var speakerLeaseFD: Int32 = -1
 
   /// Production location: `~/Library/Application Support/EnviousWispr/other-audio-holds/`.
   convenience init() {
@@ -79,6 +82,56 @@ final class OtherAudioHoldStore: @unchecked Sendable {
     let fm = FileManager.default
     try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
     try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+  }
+
+  deinit {
+    if speakerLeaseFD >= 0 {
+      _ = flock(speakerLeaseFD, LOCK_UN)
+      _ = Darwin.close(speakerLeaseFD)
+      speakerLeaseFD = -1
+    }
+  }
+
+  private var speakerLockURL: URL { directory.appendingPathComponent(".speaker.lock") }
+  private var claimLockURL: URL { directory.appendingPathComponent(".claim.lock") }
+
+  enum SpeakerLeaseAttempt {
+    case acquired
+    case heldByOtherProcess
+    case storeUnavailable
+  }
+
+  /// Non-blocking cross-process advisory lock over the speaker directory (#4971).
+  func tryAcquireSpeakerLease() -> SpeakerLeaseAttempt {
+    lock.withLock { tryAcquireSpeakerLeaseUnlocked() }
+  }
+
+  /// Releases the process speaker lease only once the hold owner confirms hardware matches
+  /// `original` (or no property mutation remains active).
+  func releaseSpeakerLeaseIfHeld() {
+    lock.withLock {
+      guard speakerLeaseFD >= 0 else { return }
+      _ = flock(speakerLeaseFD, LOCK_UN)
+      _ = Darwin.close(speakerLeaseFD)
+      speakerLeaseFD = -1
+    }
+  }
+
+  var hasSpeakerLease: Bool {
+    lock.withLock { speakerLeaseFD >= 0 }
+  }
+
+  private func tryAcquireSpeakerLeaseUnlocked() -> SpeakerLeaseAttempt {
+    if speakerLeaseFD >= 0 { return .acquired }
+    let fd = Foundation.open(speakerLockURL.path, O_CREAT | O_RDWR, 0o600)
+    guard fd >= 0 else { return .storeUnavailable }
+    if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+      speakerLeaseFD = fd
+      return .acquired
+    }
+    let lockedByOther = (errno == EWOULDBLOCK)
+    _ = Darwin.close(fd)
+    return lockedByOther ? .heldByOtherProcess : .storeUnavailable
   }
 
   private func url(for id: UUID) -> URL {
@@ -112,13 +165,9 @@ final class OtherAudioHoldStore: @unchecked Sendable {
     let final = url(for: record.id)
     let tmp = directory.appendingPathComponent(".\(record.id.uuidString).json.tmp")
     let fm = FileManager.default
+    let fd = Foundation.open(tmp.path, O_CREAT | O_WRONLY | O_TRUNC, 0o600)
+    guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
     do {
-      // POSIX write + `Darwin.close`, not `FileHandle.close()`: this module's
-      // overlay freeze (`OverlayRetainedWindowTests.nothingClosesAWindow`) bans
-      // every `.close()` member call in AppKit sources, and a file descriptor is
-      // not a window.
-      let fd = Foundation.open(tmp.path, O_CREAT | O_WRONLY | O_TRUNC, 0o600)
-      guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
       var written = 0
       try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
         while written < buffer.count {
@@ -172,25 +221,88 @@ final class OtherAudioHoldStore: @unchecked Sendable {
     // The callback runs OUTSIDE the lock: it emits telemetry, and emission is a
     // limb that must never sit inside store serialization (plan §3.7).
     let result: (records: [OtherAudioHoldRecord], rejected: [String]) = lock.withLock {
-      let fm = FileManager.default
-      guard let names = try? fm.contentsOfDirectory(atPath: directory.path) else {
-        return ([], [])
-      }
-      var records: [OtherAudioHoldRecord] = []
-      var rejectedNames: [String] = []
-      for name in names.sorted() where name.hasSuffix(".json") && !name.hasPrefix(".") {
-        let fileURL = directory.appendingPathComponent(name)
-        if let record = try? Self.decode(at: fileURL) {
-          records.append(record)
-        } else {
-          try? fm.removeItem(at: fileURL)
-          rejectedNames.append(name)
-        }
-      }
-      return (records, rejectedNames)
+      readAndCleanUnlocked()
     }
     result.rejected.forEach(rejected)
     return result.records
+  }
+
+  enum OrphansClaimResult: Sendable {
+    case claimed([OtherAudioHoldRecord])
+    case deferredForLeaseContention
+  }
+
+  /// #4971: Claims eligible dead-PID orphans off the main thread under `.claim.lock` +
+  /// non-blocking `.speaker.lock`, atomically stamping the current PID before authorizing effects.
+  func claimOrphans(
+    forPID pid: Int32,
+    excluding alreadyOwned: Set<UUID>,
+    isProcessAlive: @escaping @Sendable (Int32) -> Bool,
+    rejected: @escaping @MainActor @Sendable (String) -> Void,
+    completion: @escaping @MainActor @Sendable (OrphansClaimResult) -> Void
+  ) {
+    storeQueue.async {
+      let (result, rejectedNames) = self.claimOrphansSync(
+        forPID: pid, excluding: alreadyOwned, isProcessAlive: isProcessAlive)
+      DispatchQueue.main.async {
+        for name in rejectedNames { rejected(name) }
+        completion(result)
+      }
+    }
+  }
+
+  private func claimOrphansSync(
+    forPID pid: Int32,
+    excluding alreadyOwned: Set<UUID>,
+    isProcessAlive: (Int32) -> Bool
+  ) -> (OrphansClaimResult, [String]) {
+    let claimFD = Foundation.open(claimLockURL.path, O_CREAT | O_RDWR, 0o600)
+    guard claimFD >= 0 else { return (.deferredForLeaseContention, []) }
+    defer {
+      _ = flock(claimFD, LOCK_UN)
+      _ = Darwin.close(claimFD)
+    }
+    guard flock(claimFD, LOCK_EX) == 0 else { return (.deferredForLeaseContention, []) }
+
+    return lock.withLock {
+      guard case .acquired = tryAcquireSpeakerLeaseUnlocked() else {
+        return (.deferredForLeaseContention, [])
+      }
+      let scanned = readAndCleanUnlocked()
+      var claimed: [OtherAudioHoldRecord] = []
+      for record in scanned.records {
+        guard !alreadyOwned.contains(record.id) else { continue }
+        guard record.pid == pid || !isProcessAlive(record.pid) else { continue }
+        var owned = record
+        owned.pid = pid
+        do {
+          try writeUnlocked(owned)
+          claimed.append(owned)
+        } catch {
+          // Stamp write failed: authorize zero effects for this record.
+        }
+      }
+      return (.claimed(claimed), scanned.rejected)
+    }
+  }
+
+  private func readAndCleanUnlocked() -> (records: [OtherAudioHoldRecord], rejected: [String]) {
+    let fm = FileManager.default
+    guard let names = try? fm.contentsOfDirectory(atPath: directory.path) else {
+      return ([], [])
+    }
+    var records: [OtherAudioHoldRecord] = []
+    var rejectedNames: [String] = []
+    for name in names.sorted() where name.hasSuffix(".json") && !name.hasPrefix(".") {
+      let fileURL = directory.appendingPathComponent(name)
+      if let record = try? Self.decode(at: fileURL) {
+        records.append(record)
+      } else {
+        try? fm.removeItem(at: fileURL)
+        rejectedNames.append(name)
+      }
+    }
+    return (records, rejectedNames)
   }
 
   /// nil when the file does not exist; throws when it exists and is not a

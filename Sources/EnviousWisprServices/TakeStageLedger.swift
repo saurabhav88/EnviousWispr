@@ -161,8 +161,8 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
 /// is nil and stays absent on the wire.
 public struct OtherAudioTerminalFacts: Equatable, Sendable {
   public var mode: String
-  public var volume: String
-  public var mute: String
+  public var volume: String?
+  public var mute: String?
   public var media: String
   public var outputTransport: String?
   public var applyMicros: Int?
@@ -177,9 +177,10 @@ public struct OtherAudioTerminalFacts: Equatable, Sendable {
   public var adapterFailure: String?
 
   public init(
-    mode: String, volume: String, mute: String, media: String, outputTransport: String? = nil,
-    applyMicros: Int? = nil, restoreMicros: Int? = nil, recordMicros: Int? = nil,
-    failure: String? = nil, mediaRoute: String? = nil, adapterFailure: String? = nil
+    mode: String, volume: String? = nil, mute: String? = nil, media: String,
+    outputTransport: String? = nil, applyMicros: Int? = nil, restoreMicros: Int? = nil,
+    recordMicros: Int? = nil, failure: String? = nil, mediaRoute: String? = nil,
+    adapterFailure: String? = nil
   ) {
     self.mode = mode
     self.volume = volume
@@ -194,11 +195,30 @@ public struct OtherAudioTerminalFacts: Equatable, Sendable {
     self.adapterFailure = adapterFailure
   }
 
+  mutating func merge(_ incoming: OtherAudioTerminalFacts) {
+    mode = incoming.mode
+    if let incomingVolume = incoming.volume { volume = incomingVolume }
+    if let incomingMute = incoming.mute { mute = incomingMute }
+    if incoming.media != "pending" || media == "pending" {
+      media = incoming.media
+    }
+    if let incomingTransport = incoming.outputTransport { outputTransport = incomingTransport }
+    if let incomingApply = incoming.applyMicros { applyMicros = incomingApply }
+    if let incomingRestore = incoming.restoreMicros { restoreMicros = incomingRestore }
+    if let incomingRecord = incoming.recordMicros { recordMicros = incomingRecord }
+    if let incomingFailure = incoming.failure { failure = incomingFailure }
+    if let incomingRoute = incoming.mediaRoute { mediaRoute = incomingRoute }
+    if let incomingAdapterFailure = incoming.adapterFailure {
+      adapterFailure = incomingAdapterFailure
+    }
+  }
+
   var terminalProperties: [String: Any] {
     var out: [String: Any] = [
-      "other_audio_mode": mode, "other_audio_volume": volume, "other_audio_mute": mute,
-      "other_audio_media": media,
+      "other_audio_mode": mode, "other_audio_media": media,
     ]
+    if let volume { out["other_audio_volume"] = volume }
+    if let mute { out["other_audio_mute"] = mute }
     if let outputTransport { out["other_audio_output_transport"] = outputTransport }
     if let applyMicros { out["other_audio_apply_us"] = applyMicros }
     if let restoreMicros { out["other_audio_restore_us"] = restoreMicros }
@@ -266,20 +286,6 @@ final class TakeStageLedger: @unchecked Sendable {
       mutate(&entry)
       entries[takeID] = entry
       return true
-    }
-  }
-
-  /// #1413: mutates the MOST RECENTLY OPENED entry and returns its take id, or nil
-  /// when nothing is open. The other-audio hold has no take id of its own (no
-  /// existing handoff carries one to the coordinator), and exactly one take is in
-  /// flight when its restore runs, so the newest open entry is that take.
-  @discardableResult
-  func updateNewest(_ mutate: (inout TakeStageSummary) -> Void) -> String? {
-    lock.withLock {
-      guard let takeID = order.last, var entry = entries[takeID] else { return nil }
-      mutate(&entry)
-      entries[takeID] = entry
-      return takeID
     }
   }
 
