@@ -1,3 +1,4 @@
+import AVFoundation
 import EnviousWisprServices
 import Foundation
 import Testing
@@ -29,13 +30,20 @@ import Testing
       var clock = Date(timeIntervalSince1970: 2_000_000_000)
       lazy var flags: UserDefaults = TestDefaults.suite(suite)!
 
-      func service(onboarded: Bool = true, poll: UInt64 = 60_000_000_000) -> PermissionsService {
+      /// `microphone` nil reads the live status (the default); set it to pin the monitor's exit.
+      func service(
+        onboarded: Bool = true, poll: UInt64 = 60_000_000_000,
+        microphone: AVAuthorizationStatus? = nil
+      ) -> PermissionsService {
         let outcome = outcome
         return PermissionsService(
           accessibilityReader: { [unowned self] in
             reads += 1
             tick()
             return trusted
+          },
+          microphoneReader: {
+            microphone ?? AVCaptureDevice.authorizationStatus(for: .audio)
           },
           openMicrophoneSettings: { [unowned self] _ in
             paneOpens += 1

@@ -253,6 +253,22 @@ import Testing
     typealias Harness = AccessibilitySmartGrantTests.Harness
     typealias Relauncher = AccessibilityRepairRelaunchTests.Relauncher
 
+    /// #4532: when this fails, a denial seen outside the monitor (a listener retry, Grant's first
+    /// read) leaves polling off, and a re-grant made in System Settings is never noticed.
+    @Test("an observed denial resumes polling, so a re-grant outside the app is seen")
+    func observedDenialResumesPolling() async {
+      let h = Harness()
+      h.trusted = true
+      let svc = h.service(poll: 2_000_000, microphone: .authorized)  // both granted: no polling
+      h.trusted = false
+      svc.refreshAccessibilityStatus()  // the denial, read once from outside the monitor
+      #expect(!svc.accessibilityGranted)
+      h.trusted = true  // turned back on in System Settings; nobody else reads
+      let reads = h.reads
+      #expect(await h.wait({ h.reads }, reaches: reads + 1))  // the resumed monitor's tick
+      #expect(svc.accessibilityGranted)
+    }
+
     @Test("stuck shows the restart warning; a dismissal hides that episode only")
     func stuckWarningAndEpisodeDismissal() {
       let h = Harness()

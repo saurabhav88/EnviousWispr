@@ -654,6 +654,9 @@ public final class PermissionsService {
       // #4532: a restart still waiting for its outcome did not fix the shortcut on its own; any
       // later recovery needs a new grant, so it is not credited to that restart.
       resolveRelaunchOutcome(fixed: false)
+      // Whoever observed the denial (a listener retry, Grant's first read), polling resumes so a
+      // later re-grant made outside the app is seen; a no-op inside a running monitor tick.
+      restartMonitoringIfNeeded()
     }
     // #4532: the single writer tells the menu bar on every flip, whichever path read it.
     onPermissionChange?()
