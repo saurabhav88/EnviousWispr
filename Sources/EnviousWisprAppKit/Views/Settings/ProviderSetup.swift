@@ -2997,7 +2997,8 @@ private var ollamaBrowseModelsCard: some View {
     default:
       PolishIconButton(
         systemName: "bolt",
-        help: String(localized: SettingsItemCopy.AIPolish.ollamaPrepareModel)
+        help: String(localized: SettingsItemCopy.AIPolish.ollamaPrepareModel),
+        isEnabled: !surfaceCloudModel.isEmpty
       ) {
         guard !surfaceCloudModel.isEmpty else { return }
         setup.ollamaSetup.warmUpModel(surfaceCloudModel)
