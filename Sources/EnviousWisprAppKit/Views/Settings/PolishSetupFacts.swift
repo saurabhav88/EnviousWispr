@@ -79,6 +79,16 @@ enum OllamaModelFact: Equatable {
   case installed
   /// A name is set but the daemon does not have it (removed with `ollama rm`, or never pulled).
   case notInstalled
+  /// #2884: the daemon has it but reports it cannot generate (an embedder), so polish skips it.
+  case cannotGenerate
+
+  /// The fact for `model` against the daemon's rows: an installed row that cannot generate is
+  /// `.cannotGenerate`, whatever else matches.
+  static func from(model: String, models: [OllamaDownloadedModel]) -> OllamaModelFact {
+    let blocked = models.filter { !$0.facts.isGenerationChoice }.map(\.exactName)
+    if FileImportPolishGate.ollamaModelIsArmed(model, downloaded: blocked) { return .cannotGenerate }
+    return from(model: model, downloaded: models.map(\.exactName))
+  }
 
   static func from(model: String, downloaded: [String]) -> OllamaModelFact {
     guard !model.isEmpty else { return .notChosen }
@@ -273,9 +283,7 @@ extension PolishSetupFacts {
       openAIKeySaved: openAIKeySaved, geminiKeySaved: geminiKeySaved,
       claudeKeySaved: claudeKeySaved,
       ollamaSetup: setup.ollamaSetup.setupState,
-      ollamaModel: .from(
-        model: ollamaModel,
-        downloaded: setup.ollamaSetup.downloadedModels.map(\.exactName)),
+      ollamaModel: .from(model: ollamaModel, models: setup.ollamaSetup.downloadedModels),
       selectedCloudModel: selectedCloudModel, cloudModelEvidence: cloudModelEvidence)
   }
 }
@@ -439,7 +447,7 @@ enum PolishSetupReadiness: Equatable {
     case .ready:
       switch model {
       case .installed: return .noProblem
-      case .notChosen: return .problem(.ollamaNoModel)
+      case .notChosen, .cannotGenerate: return .problem(.ollamaNoModel)
       case .notInstalled: return .problem(.ollamaModelNotInstalled)
       }
     }

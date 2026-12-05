@@ -117,6 +117,20 @@ struct FileImportPolishGateTests {
     }
   }
 
+  @Test("a saved Ollama embedder blocks Continue; unknown capability stays allowed (#2884)")
+  func savedEmbedderBlocksContinue() {
+    let rows = OllamaSetupService.parseDownloadedModels(fromTagsModels: [
+      ["name": "bge-m3:latest", "capabilities": ["embedding"]], ["name": "old:latest"],
+    ])
+    func gate(_ model: String) -> FileImportPolishReadiness {
+      Self.readiness(provider: .ollama, ollamaModel: .from(model: model, models: rows))
+    }
+    #expect(gate("bge-m3") == .blocked(.needsSetup))
+    #expect(gate("old") == .ready)
+    #expect(ProviderSetupSection.ollamaStepIndex(.ready, models: rows) == 4)
+    #expect(ProviderSetupSection.ollamaStepIndex(.ready, models: [rows[0]]) == 3)
+  }
+
   @Test("History drops an embedder from its choices while the inventory keeps it (#2884)")
   @MainActor
   func historyOllamaGenerationChoices() {
@@ -177,7 +191,8 @@ struct FileImportPolishGateTests {
     s1MiniHealth: EGOneHealth = .green,
     appleStatus: AIAvailabilityStatus? = .available,
     ollamaSetup: OllamaSetupState = .ready,
-    ollamaModelIsArmed: Bool = true
+    ollamaModelIsArmed: Bool = true,
+    ollamaModel: OllamaModelFact? = nil
   ) -> FileImportPolishReadiness {
     FileImportPolishGate.readiness(
       provider: provider,
@@ -190,7 +205,8 @@ struct FileImportPolishGateTests {
         validationProvider: provider, cloudValidation: keyValidation, credentialRevisions: [:], cloudVerdicts: [:],
         openAIKeySaved: savedKey.asSavedFlag, geminiKeySaved: savedKey.asSavedFlag,
         claudeKeySaved: savedKey.asSavedFlag,
-        ollamaSetup: ollamaSetup, ollamaModel: ollamaModelIsArmed ? .installed : .notInstalled),
+        ollamaSetup: ollamaSetup,
+        ollamaModel: ollamaModel ?? (ollamaModelIsArmed ? .installed : .notInstalled)),
       hasUnsavedKeyDraft: hasUnsavedKeyDraft)
   }
 
