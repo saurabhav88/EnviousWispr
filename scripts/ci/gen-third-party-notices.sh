@@ -294,7 +294,7 @@ if [[ "$MODE" == "check" ]]; then
   # (same reason), so the gate names it too; #3482 adds multilingual-e5-small's.
   # #4355 PR C: OpenMDW-1.1 requires its text and the notices of origin with the
   # speaker model, so the gate names the model, NVIDIA's origin and the agreement.
-  for needle in 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
+  for needle in 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
     if ! grep -qF "$needle" "$NOTICES"; then
       echo "error: THIRD-PARTY-NOTICES.txt is missing '$needle' — regenerate it (scripts/ci/gen-third-party-notices.sh > THIRD-PARTY-NOTICES.txt)." >&2
       stale=1
@@ -488,6 +488,39 @@ printf 'Envious Labs trained its correction judge on the mmBERT-small base weigh
 printf 'EnviousWispr downloads the judge from models.enviouswispr.com. The base\n'
 printf 'weights carry the following license.\n\n'
 cat "${PROJ_ROOT}/Sources/EnviousWispr/Resources/mmbert-small-LICENSE.txt"
+
+# #5141: the judge's tokenizer files are Google's Gemma 2 SentencePiece tokenizer.
+# Converting Google's Apache-2.0 tokenizer.model (google/gemma_pytorch at
+# 33b652c465537c6158f9a472ea5700e5e770ad3f, SHA-256 61a7b147...c8e2), applying
+# mmBERT-small's settings and running the training export step reproduces all three
+# shipped files byte for byte, so the Apache grant is the one we rely on and section 4
+# owes the licence text and a change notice. The licence file is that commit's LICENSE,
+# verbatim; gemma_pytorch has no NOTICE file.
+GEMMA_TOK_LICENSE="${PROJ_ROOT}/Sources/EnviousWispr/Resources/gemma-tokenizer-LICENSE.txt"
+if [[ ! -f "$GEMMA_TOK_LICENSE" ]]; then
+  echo "error: Gemma tokenizer licence text not found: ${GEMMA_TOK_LICENSE}" >&2
+  exit 1
+fi
+printf '\n'
+printf -- '--------------------------------------------------------------------------------\n'
+printf 'Gemma tokenizer by Google LLC (tokenizer of the correction judge, downloaded at runtime from Envious Labs)\n'
+printf '  License: Apache-2.0\n'
+printf '  Source:  https://github.com/google/gemma_pytorch/blob/33b652c465537c6158f9a472ea5700e5e770ad3f/tokenizer/tokenizer.model\n'
+printf -- '--------------------------------------------------------------------------------\n\n'
+printf 'The correction judge reads text with the Gemma 2 SentencePiece tokenizer,\n'
+printf 'Copyright 2024 Google LLC. Its files (tokenizer.json, tokenizer_config.json\n'
+printf 'and special_tokens_map.json) download with the judge from\n'
+printf 'models.enviouswispr.com.\n\n'
+printf 'Changes (Apache-2.0 section 4(b)): these three files are modified from\n'
+printf "Google's tokenizer.model. JHU CLSP's mmBERT-small release carries it in the\n"
+printf 'Hugging Face tokenizer format with the mmBERT-small special tokens and text\n'
+printf 'settings; Envious\n'
+printf "Labs exported JHU's files from the revision named in the mmBERT-small section\n"
+printf 'with Hugging Face Transformers 4.50.0. The vocabulary and merges are\n'
+printf "unchanged. Converting Google's file above, applying the same mmBERT-small\n"
+printf 'settings and running the same export produces these three files byte for\n'
+printf 'byte.\n\n'
+cat "$GEMMA_TOK_LICENSE"
 
 # #3482: the Settings search meaning model. Envious Labs fine-tuned it on the Settings search
 # keywords, but its base is multilingual-e5-small (Microsoft; MIT), and its tokenizer vocabulary,
