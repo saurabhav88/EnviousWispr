@@ -1500,27 +1500,36 @@ struct ObservedCorrectionWatcherTests {
     withExtendedLifetime(watcher) {}
   }
 
-  @Test("#5157: a correction kept just before the observation ended is learned at the end")
-  func keptJustBeforeEndIsLearned() async throws {
-    await memory.recordJudgeRefusal(Self.cenitKey)
+  @Test("#5157: a judged correction kept just before the observation ended is learned at the end, unless forgotten", arguments: [false, true])
+  func keptJustBeforeEndIsLearned(forget: Bool) async throws {
     let hold = QueueHold()
     library.holdNextAction = hold.wait
     let watcher = makeWatcher()
-    await watchedPaste(watcher, starts: 1, pasted: "Ask senate sarah today")
-    observer.fire(.settled(region: "Ask CENIT sarah today", evidence: .strong))
-    #expect(await waitUntil { hold.isWaiting })
+    defer {
+      hold.open()
+      judge.release()
+      withExtendedLifetime(watcher) {}
+    }
+    await watchedPaste(watcher, starts: 1, pasted: "Ask senate and sarah today")
+    observer.fire(.settled(region: "Ask CENIT and sarah today", evidence: .strong))
+    try #require(await waitUntil { hold.isWaiting })
     // S2's judge request (the Saira fix) shows S2 ran its release before it.
     judge.holdAnswers = true
-    observer.fire(.changed(region: "Ask CENIT Saira today"))
-    observer.fire(.settled(region: "Ask CENIT Saira today", evidence: .strong))
-    #expect(await waitUntil { judge.requests.count == 1 })
+    observer.fire(.changed(region: "Ask CENIT and Saira today"))
+    observer.fire(.settled(region: "Ask CENIT and Saira today", evidence: .strong))
+    try #require(await waitUntil { judge.requests.count == 2 })
+    #expect(judge.requests.last?.candidates.map(\.original) == ["sarah"])
     hold.open()
-    #expect(await waitUntil { watcher.keptForNextSettle == 1 }, "S1's learn was rejected and kept")
+    try #require(await waitUntil { watcher.keptForNextSettle == 1 }, "S1's learn was rejected and kept")
+    if forget { #expect(await memory.admitForgetAll().result()) }
     observer.fire(.ended(.focusChanged))
-    #expect(await waitUntil { presenter.offers.count == 1 }, "the kept correction was learned at the end")
-    #expect(library.saves.map(\.1) == ["senate"])
-    judge.release()
-    withExtendedLifetime(watcher) {}
+    if forget {
+      let replayed = await waitUntil(deadlineMs: 400) { library.performs > 1 }
+      #expect(!replayed && library.saves.isEmpty, "no release after a Forget")
+    } else {
+      #expect(await waitUntil { presenter.offers.count == 1 }, "the kept correction was learned at the end")
+      #expect(library.saves.map(\.1) == ["senate"])
+    }
   }
 
   @Test("#5157: an edit after the last strong settle, or an end that could not read the box, blocks the release", arguments: [false, true])
@@ -1529,6 +1538,7 @@ struct ObservedCorrectionWatcherTests {
     let hold = QueueHold()
     library.holdNextAction = hold.wait
     let watcher = makeWatcher()
+    defer { withExtendedLifetime(watcher) {} }
     await watchedPaste(watcher, starts: 1)
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
     #expect(await waitUntil { hold.isWaiting })
@@ -1557,6 +1567,7 @@ struct ObservedCorrectionWatcherTests {
   @Test("#5157: a kept correction after the end learns nothing once learning was turned off")
   func endReleaseAfterCancellationLearnsNothing() async throws {
     let (watcher, hold) = try await endedWhileFirstLearnWaits()
+    defer { withExtendedLifetime(watcher) {} }
     knobs.toggle = false
     watcher.learnFromEditsChanged(isOn: false)
     knobs.toggle = true

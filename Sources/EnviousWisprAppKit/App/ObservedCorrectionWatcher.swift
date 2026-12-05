@@ -197,6 +197,18 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// Cancelled (toggle off, model removed, capture never began). Kept with the watch's own
     /// books, so a newer paste that replaces the `Watch` cannot hide it from a settle still running.
     var cancelled = false
+    /// #5157: pairs already released once after the observation ended; kept again, they drop.
+    var releasedAfterEnd: Set<String> = []
+
+    /// Takes the holds and refusals for a release and clears them. After the end, only holds not
+    /// yet released after the end are taken, and they are marked released.
+    func takeWeakRelease(afterEnd: Bool = false) -> WeakRelease {
+      let held = afterEnd ? weakHeld.filter { releasedAfterEnd.insert($0.pairKey).inserted } : weakHeld
+      let release = WeakRelease(held: held, refusedKeys: weakRefusedKeys)
+      weakHeld = []
+      weakRefusedKeys = [:]
+      return release
+    }
   }
 
   /// What a strong settle releases, taken from the books when it runs.
@@ -226,6 +238,14 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let generation: UInt64
     let event: PasteCompletionEvent
     let pastedAtMs: Int
+    /// #5157: `LearnMemory.forgetEpoch` when the paste was booked. A Forget admitted since stops
+    /// the release after the end.
+    let bookedForgetEpoch: Int
+    /// #5157: the last settle accepted with strong evidence, the region of the last event, and
+    /// whether the end could still read the box (`PastedRegionEndReason.flushesPendingEdit`).
+    var lastStrong: Settle?
+    var latestRegion: String?
+    var releasesAfterEnd = false
     var selected: SelectedCorrectionJudge?
     var target: PastedRegionTarget?
     var appClass: TelemetryService.LearnFromEditsTelemetry.AppClass = .other
@@ -291,7 +311,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // task runs sees `watch_active`, never a duplicate deferred start.
     generation &+= 1
     let gen = generation
-    watch = Watch(generation: gen, event: event, pastedAtMs: deps.nowMs())
+    watch = Watch(
+      generation: gen, event: event, pastedAtMs: deps.nowMs(),
+      bookedForgetEpoch: deps.memory.forgetEpoch)
     Task { @MainActor [weak self] in
       await self?.begin(generation: gen)
     }
@@ -481,10 +503,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       return
     }
     switch event {
-    case .changed:
+    case .changed(let region):
       watch?.revision &+= 1
       watch?.strongRegion = nil
+      watch?.latestRegion = region
     case .settled(let region, let evidence):
+      watch?.latestRegion = region
       // #3101: strong evidence for text a weak settle already judged saves
       // what the weak evidence held back; no second judge call.
       // Strong evidence first releases what weak evidence held back (when it runs, in order,
@@ -515,17 +539,20 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           forgetEpoch: deps.memory.forgetEpoch))
     case .ended(let reason):
       watch?.ended = true
+      watch?.releasesAfterEnd = reason.flushesPendingEdit
       // Only an end the OBSERVER delivered carries its loss detail; a
       // capture-time end never started an observation (#3105). The row follows every settle
       // accepted before it, so its counts are final.
       emitEndedInOrder(
         reason: reason, watch: w, detail: Self.lossDetail(reason, from: deps.observer))
+      enqueueEndRelease(generation: gen)
     }
   }
 
   /// Queues an accepted settle behind the earlier ones; they run after the end of the
   /// observation too.
   private func accept(_ settle: Settle) {
+    if settle.evidence == .strong { watch?.lastStrong = settle }
     _ = settles.enqueue { [weak self] in await self?.process(settle) }
   }
 
@@ -552,9 +579,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       if deps.isLearnFromEditsOn(), !books.cancelled, !textMoved,
         !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty
       {
-        let release = WeakRelease(held: books.weakHeld, refusedKeys: books.weakRefusedKeys)
-        books.weakHeld = []
-        books.weakRefusedKeys = [:]
+        let release = books.takeWeakRelease()
         if releaseWeakHeld(release, presentIn: settle, target: target) { fresh = false }
       }
     }
@@ -838,19 +863,57 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   // released the wait) gives the reservation or the hold back, so the next settle can process
   // the pair.
   //
-  // Known limit (#5157): a give-back is consumed only by a LATER strong settle. When the watch
-  // ends around the give-back (just before or just after `.ended`), no settle remains and that
-  // correction goes unlearned. That is the fail-safe direction: never a wrong entry, never a write
-  // after Forget or cancellation. Any fix must act only on settled text whose revision matches its
-  // strong evidence and use the Forget epoch that settle captured, never the current one.
+  // After the end no settle follows (#5157). A correction kept just before or after `.ended` is
+  // released once by replaying the watch's own last strong settle (`releaseKeptAfterEnd`), only
+  // while that settle's revision and region are still the final text, the end could read the box
+  // and no Forget was admitted since the paste. The replay asks no judge; each refusal keeps the
+  // Forget epoch it was decided with. A judge request given back around the end is not judged
+  // again, as a release-only settle on the same text would not judge it.
 
   /// A decided-but-unsaved correction stays held for the next strong settle (its reservation stands).
   private func keepForNextSettle(_ held: HeldCorrection, generation gen: UInt64) {
-    guard let w = watch, w.generation == gen, !w.books.cancelled,
+    guard let w = watch, w.generation == gen, !w.cancelled, !w.books.cancelled,
+      !w.books.releasedAfterEnd.contains(held.pairKey),
       !w.books.weakHeld.contains(where: { $0.pairKey == held.pairKey })
     else { return }
     w.books.weakHeld.append(held)
     keptForNextSettle += 1
+    if w.ended { enqueueEndRelease(generation: gen) }
+  }
+
+  /// #5157: queued behind every settle accepted before it, like the ended row.
+  private func enqueueEndRelease(generation gen: UInt64) {
+    _ = settles.enqueue { [weak self] in await self?.releaseKeptAfterEnd(generation: gen) }
+  }
+
+  /// #5157: the watch's last strong settle while a release after the end may act for `gen`: the
+  /// same paste, ended on a readable box, not cancelled, no Forget since the paste, and that
+  /// settle's text still the final text. Otherwise nil.
+  private func endReleaseSnapshot(generation gen: UInt64) -> Settle? {
+    guard deps.isLearnFromEditsOn() else {
+      cancelForToggleOff(generation: gen)
+      return nil
+    }
+    guard let w = watch, w.generation == gen, w.ended, w.releasesAfterEnd,
+      !w.cancelled, !w.books.cancelled, w.bookedForgetEpoch == deps.memory.forgetEpoch,
+      let last = w.lastStrong, last.target != nil,
+      last.revision == w.revision, last.region == w.latestRegion
+    else { return nil }
+    return last
+  }
+
+  /// #5157: the release a strong settle runs, for corrections kept when no settle will follow,
+  /// after the verified read a learn makes. Each pair is released at most once after the end.
+  private func releaseKeptAfterEnd(generation gen: UInt64) async {
+    guard let initial = endReleaseSnapshot(generation: gen),
+      initial.books.weakHeld.contains(where: { !initial.books.releasedAfterEnd.contains($0.pairKey) })
+    else { return }
+    guard await deps.memory.wait(for: deps.memory.admitRefresh()) == true,
+      deps.memory.isVerified, let last = endReleaseSnapshot(generation: gen),
+      let target = last.target
+    else { return }
+    releaseWeakHeld(
+      last.books.takeWeakRelease(afterEnd: true), presentIn: last, target: target, afterEnd: true)
   }
 
   /// A judge request that was not asked or whose answer was dropped: its pairs may be judged
@@ -872,7 +935,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private func save(
     original: String, corrected: String, expectedTarget: LearnTargetState,
     via: TelemetryService.LearnFromEditsTelemetry.LearnVia, generation gen: UInt64,
-    revision: UInt64
+    revision: UInt64, afterEnd: Bool = false
   ) {
     Task { @MainActor [weak self] in
       guard let self else { return }
@@ -881,7 +944,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         stillWanted: { [weak self] in
           // Asked again after the learn's final read of the memory: a repeat is learned without
           // a judge only while that read still says the judge refused it.
-          guard let self, stillWanted(generation: gen, revision: revision) else { return false }
+          guard let self, stillWanted(generation: gen, revision: revision),
+            !afterEnd || endReleaseSnapshot(generation: gen) != nil
+          else { return false }
           return via != .repeat
             || deps.memory.isRepeat(CorrectionPairKey.make(original: original, corrected: corrected))
         })
@@ -939,7 +1004,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// discarded). Returns whether a refusal was admitted.
   @discardableResult
   private func releaseWeakHeld(
-    _ release: WeakRelease, presentIn settle: Settle, target: PastedRegionTarget
+    _ release: WeakRelease, presentIn settle: Settle, target: PastedRegionTarget,
+    afterEnd: Bool = false
   ) -> Bool {
     let (gen, region) = (settle.generation, settle.region)
     let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
@@ -1001,7 +1067,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }
       save(
         original: run.original, corrected: run.corrected, expectedTarget: h.expectedTarget,
-        via: h.via, generation: gen, revision: settle.revision)
+        via: h.via, generation: gen, revision: settle.revision, afterEnd: afterEnd)
     }
     return admitted
   }
