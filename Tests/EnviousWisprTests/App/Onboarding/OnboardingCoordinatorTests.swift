@@ -84,6 +84,8 @@ struct OnboardingCoordinatorTests {
     var engine: (ASRBackendType, ASREngineReadiness) = (.parakeet, .ready)
     var local: [LocalPolishModelID: OnboardingLocalPolishState] = [:]
     var permissions = (microphone: true, accessibility: true)
+    var freshPermissions:
+      (@MainActor @Sendable (ContinuousClock.Instant) async -> (microphone: Bool, accessibility: Bool)?)?
     var selected: ASRBackendType = .parakeet
     /// An upgrade-served Parakeet (P1): the base mirror stays `.notReady`, and only the owner's
     /// installed read settles the installation fact Setup's phase reads (as `SpeechModelLibrary`
@@ -224,7 +226,8 @@ struct OnboardingCoordinatorTests {
           uptime: { self.uptime },
           warmEngine: { self.warm?($0) ?? nil },
           onPracticeOutcome: { self.log.append("practice(\($0.rawValue))") },
-          onCompleted: { self.log.append("onCompleted") }),
+          onCompleted: { self.log.append("onCompleted") },
+          freshPermissions: self.freshPermissions),
         trackTasksForTests: true)
     }
 
@@ -716,7 +719,7 @@ struct OnboardingCoordinatorTests {
   }
 
   @Test("Skip ahead on a current offer opens Practice; a stale or ineligible press changes nothing")
-  func skipAheadAcceptsOnlyACurrentOffer() throws {
+  func skipAheadAcceptsOnlyACurrentOffer() async throws {
     // When this fails, a late press opens Practice for the wrong pick or while speech cannot work.
     let world = World()
     world.speechPhase[.parakeet] = .installed
@@ -724,30 +727,30 @@ struct OnboardingCoordinatorTests {
     let c = try Self.atGettingReady(world)
     let rows = Self.skipRows(c)
     let quiet = world.log.count
-    #expect(!c.acceptSkipAhead(pick: "eg1.full", secondsLeft: 300, waitedSeconds: 70))
+    #expect(await !c.acceptSkipAhead(pick: "eg1.full", secondsLeft: 300, waitedSeconds: 70))
     world.polishPhase[.egOne(.mini)] = .paused
-    #expect(!c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(await !c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
     world.polishPhase[.egOne(.mini)] = .downloading(fraction: 0.3)
     world.engine = (.parakeet, .warming)
-    #expect(!c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(await !c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
     world.engine = (.parakeet, .ready)
     world.permissions = (microphone: true, accessibility: false)
-    #expect(!c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(await !c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
     #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
     #expect(world.log.count == quiet && rows().isEmpty)
 
     world.permissions = (microphone: true, accessibility: true)
-    #expect(c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
     #expect(c.state.step == .practice && c.state.deferredPolish == "eg1.mini" && c.isPracticeUsable)
     #expect(OnboardingCheckpoint.decode(world.checkpoint)?.deferredPolish == "eg1.mini")
     // The poll had not counted the card: the press sends offered first.
     #expect(rows() == [.offered, .skipped])
-    #expect(!c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(await !c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
     #expect(rows() == [.offered, .skipped])
   }
 
   @Test("Skip ahead starts the polish waiting behind speech; a disk refusal keeps Practice open")
-  func skipAheadStartsTheQueuedPolish() throws {
+  func skipAheadStartsTheQueuedPolish() async throws {
     // When this fails, the polish download never starts after Skip ahead on a small Mac.
     for diskFull in [false, true] {
       let world = World()
@@ -762,7 +765,7 @@ struct OnboardingCoordinatorTests {
         world.free = 10
         world.bytes[.polish(.egOne(.mini))] = 1000
       }
-      #expect(c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: nil, waitedSeconds: 61))
+      #expect(await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: nil, waitedSeconds: 61))
       #expect(c.state.step == .practice, "\(diskFull)")
       #expect(world.log.contains("requestPolish(egOne.mini)") == !diskFull, "\(diskFull)")
       if diskFull {
@@ -817,7 +820,7 @@ struct OnboardingCoordinatorTests {
   }
 
   @Test("completion reports whether the person skipped ahead, also when it finishes on relaunch")
-  func completionCarriesTheSkip() throws {
+  func completionCarriesTheSkip() async throws {
     // When this fails, retention cannot be split by who skipped ahead.
     var practice = OnboardingFlowState()
     practice.step = .done
@@ -847,14 +850,14 @@ struct OnboardingCoordinatorTests {
     c.onObservation = {
       if case .completed(_, false, _, let polishDeferred, _) = $0 { reported = polishDeferred }
     }
-    #expect(c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
     c.send(.practiceSucceeded)
     c.send(.filmFinished)
     #expect(reported == true)
   }
 
   @Test("the first verified practice delivery is timed from this visit's offer, never a past visit's")
-  func skipAheadDeliveryIsVisitScoped() throws {
+  func skipAheadDeliveryIsVisitScoped() async throws {
     // When this fails, the Skip ahead metric times the wrong take, a reopened window inherits the
     // last visit's numbers, or a later visit's end row resolves an earlier visit's offer.
     let world = OnboardingCoordinatorTests.World()
@@ -874,7 +877,7 @@ struct OnboardingCoordinatorTests {
     c.noteSkipAheadOffered(polish: "eg1.mini", secondsLeft: 300, waitedSeconds: 61)
     #expect(summary() == (true, nil))
     world.uptime = 130
-    #expect(c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 91))
+    #expect(await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 91))
     world.uptime = 145  // a failed take sends nothing; this is the first verified one
     c.noteVerifiedPracticeDelivery()
     world.uptime = 200
@@ -897,7 +900,7 @@ struct OnboardingCoordinatorTests {
     c2.onObservation = { if case .completed(_, _, _, _, let s) = $0 { reported = s } }
     world2.uptime = 10
     c2.noteSkipAheadOffered(polish: "eg1.mini", secondsLeft: nil, waitedSeconds: 60)
-    #expect(c2.acceptSkipAhead(pick: "eg1.mini", secondsLeft: nil, waitedSeconds: 60))
+    #expect(await c2.acceptSkipAhead(pick: "eg1.mini", secondsLeft: nil, waitedSeconds: 60))
     world2.uptime = 25
     c2.noteVerifiedPracticeDelivery()
     c2.send(.practiceSucceeded)
@@ -1194,4 +1197,72 @@ struct OnboardingCoordinatorTests {
       #expect(c5.block == nil && w5.log.contains("request(whisper)"))
     }
   #endif
+
+  @Test("Skip ahead uses bounded fresh permissions and revalidates after the await")
+  func skipAheadFreshPermissionsAndPostAwaitRevalidation() async throws {
+    @MainActor
+    final class FreshProbe {
+      var handler: (ContinuousClock.Instant) async -> (microphone: Bool, accessibility: Bool)?
+      var resume: CheckedContinuation<(microphone: Bool, accessibility: Bool)?, Never>?
+      var started: CheckedContinuation<Void, Never>?
+
+      init(
+        _ handler: @escaping (ContinuousClock.Instant) async -> (
+          microphone: Bool, accessibility: Bool
+        )?
+      ) {
+        self.handler = handler
+      }
+    }
+
+    let world = World()
+    world.speechPhase[.parakeet] = .installed
+    world.polishPhase[.egOne(.mini)] = .downloading(fraction: 0.3)
+    let probe = FreshProbe { _ in (false, true) }
+    world.freshPermissions = { deadline in await probe.handler(deadline) }
+    let c = try Self.atGettingReady(world)
+
+    // Cached permissions read true, but bounded fresh check reports revoked -> stay on Getting Ready.
+    #expect(await !c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
+
+    // Bounded fresh check times out (nil) -> fail closed, stay on Getting Ready.
+    probe.handler = { _ in nil }
+    #expect(await !c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
+
+    // While fresh check awaits, polish finishes installing -> post-await revalidation must reject.
+    probe.handler = { _ in
+      await withCheckedContinuation { cont in
+        probe.resume = cont
+        probe.started?.resume()
+        probe.started = nil
+      }
+    }
+    let pending = Task {
+      await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70)
+    }
+    await withCheckedContinuation { cont in
+      if probe.resume != nil {
+        cont.resume()
+      } else {
+        probe.started = cont
+      }
+    }
+    // Single-flight guard rejects a concurrent second press while freshPermissions is in flight.
+    #expect(await !c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+
+    world.polishPhase[.egOne(.mini)] = .installed
+    probe.resume?.resume(returning: (true, true))
+    probe.resume = nil
+    let completed = await pending.value
+    #expect(!completed)
+    #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
+
+    // Fresh check succeeds while polish is still downloading -> transitions cleanly to Practice.
+    world.polishPhase[.egOne(.mini)] = .downloading(fraction: 0.3)
+    probe.handler = { _ in (true, true) }
+    #expect(await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
+    #expect(c.state.step == .practice && c.state.deferredPolish == "eg1.mini" && c.isPracticeUsable)
+  }
 }

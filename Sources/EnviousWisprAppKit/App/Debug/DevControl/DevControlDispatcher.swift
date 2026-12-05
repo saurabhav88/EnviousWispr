@@ -336,10 +336,10 @@
         return onboardingCommand(args, allowed: ["step"]) { $0.goto(args) }
       case .onboardingSend:
         // #4845: `pick` and `visit` target a Skip ahead or Keep waiting press.
-        return onboardingCommand(
+        return await onboardingAsyncCommand(
           args, allowed: ["event", "value", "provider", "model", "pick", "visit"]
         ) {
-          $0.send(args)
+          await $0.send(args)
         }
       case .dictationStart:
         return await dictation.start(args)
@@ -811,6 +811,17 @@
         return .failure(.badArgs, "unexpected arguments for this onboarding command")
       }
       return run(onboarding)
+    }
+
+    private func onboardingAsyncCommand(
+      _ args: [String: Any], allowed: Set<String>,
+      _ run: @MainActor (DevControlOnboarding) async -> Result
+    ) async -> Result {
+      guard let onboarding else { return .failure(.notWired, "onboarding is not wired") }
+      guard !unexpectedKeys(args, allowed: allowed) else {
+        return .failure(.badArgs, "unexpected arguments for this onboarding command")
+      }
+      return await run(onboarding)
     }
 
     private static func project(_ state: EGOneInstallState?) -> [String: Any] {

@@ -227,12 +227,12 @@
       return .ok(snapshot(extra: ["positioned": true]))
     }
 
-    func send(_ args: [String: Any]) -> Result {
+    func send(_ args: [String: Any]) async -> Result {
       guard let session = activeSession() else { return notRunning() }
       // #4845: Getting ready's two offer buttons go through the runtime's own press checks, the
       // same calls the visible buttons make; `skipAheadAccepted` is never sendable on its own.
       if let name = args["event"] as? String, Self.offerPresses.contains(name) {
-        return offerPress(name, args: args, session: session)
+        return await offerPress(name, args: args, session: session)
       }
       let event: OnboardingEvent
       switch Self.event(from: args) {
@@ -261,7 +261,7 @@
     /// stale button would be); omitted, they are the offer showing now.
     private func offerPress(
       _ name: String, args: [String: Any], session: SetupSession.Components
-    ) -> Result {
+    ) async -> Result {
       // A supplied field of the wrong type is refused before anything runs; only an absent field
       // means "the offer showing now".
       if let raw = args["pick"], !(raw is String) {
@@ -282,10 +282,12 @@
       }
       let pick = args["pick"] as? String ?? shownPick
       let visit = (args["visit"] as? Int) ?? runtime.offerVisit
-      let accepted =
-        name == "skipAhead"
-        ? runtime.skipAhead(visit: visit, pick: pick)
-        : runtime.keepWaiting(visit: visit, pick: pick)
+      let accepted: Bool
+      if name == "skipAhead" {
+        accepted = await runtime.skipAhead(visit: visit, pick: pick)
+      } else {
+        accepted = runtime.keepWaiting(visit: visit, pick: pick)
+      }
       guard accepted else {
         if pick != shownPick { return refused("the offer is for \(shownPick), not \(pick)") }
         if visit != runtime.offerVisit { return refused("the offer belongs to another window visit") }

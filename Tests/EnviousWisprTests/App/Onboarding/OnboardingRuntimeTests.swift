@@ -458,14 +458,14 @@ struct OnboardingRuntimeTests {
 
     r.beginOfferVisit()  // window closed and reopened
     #expect(r.skipOffer == .hidden && r.offerVisit != firstVisit && r.skipOfferPick == nil)
-    #expect(!r.skipAhead(visit: firstVisit, pick: "eg1.mini"))
+    #expect(await !r.skipAhead(visit: firstVisit, pick: "eg1.mini"))
     world.uptime = 61
     r.tick()
     #expect(r.skipOffer == .hidden)
     world.uptime = 121
     r.tick()
     #expect(r.skipOffer == .card && rows == [.offered, .keptWaiting, .offered])
-    #expect(r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
+    #expect(await r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
     #expect(c.state.step == .practice && rows.last == .skipped)
     r.stop()
   }
@@ -496,11 +496,11 @@ struct OnboardingRuntimeTests {
     let visit = r.offerVisit
     r.endOfferVisit()  // the window closed
     #expect(r.skipOffer == .hidden && r.offerVisit != visit)
-    #expect(!r.skipAhead(visit: visit, pick: "eg1.mini"))
+    #expect(await !r.skipAhead(visit: visit, pick: "eg1.mini"))
     world.uptime = 200
     r.tick()  // polling goes on while the window is closed
     #expect(r.skipOffer == .hidden)
-    #expect(!r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
+    #expect(await !r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
     #expect(!r.keepWaiting(visit: r.offerVisit, pick: "eg1.mini"))
     #expect(c.state.step == .gettingReady && c.state.deferredPolish == nil)
     r.beginOfferVisit()  // reopened at 200: a new minute
@@ -577,7 +577,7 @@ struct OnboardingRuntimeTests {
     // The transfer moves on to verifying: the press is refused and the button leaves at once.
     world.polishPhase[.egOne(.mini)] = .verifying
     phase = .verifying
-    #expect(!r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
+    #expect(await !r.skipAhead(visit: r.offerVisit, pick: "eg1.mini"))
     #expect(r.skipOffer == .hidden, "a button that cannot work stayed on screen")
     r.stop()
   }

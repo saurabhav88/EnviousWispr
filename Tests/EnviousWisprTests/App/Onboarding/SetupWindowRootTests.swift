@@ -567,109 +567,157 @@ struct SetupWindowRootTests {
     #expect(calls.last == false, "detaching left the countdown armed")
   }
 
-  @Test("SetupSession.endVisit consumes synchronously off-main and emits granted/denied/unknown safely")
-  func setupSessionEndVisitDoesNotBlockMainActor() async throws {
+  @Test(
+    "SetupSession.endVisit finalizes visitEnded before releasing ownsVisit, handles close->quit flush, and suppresses unresolved states"
+  )
+  func setupSessionEndVisitAndUnresolvedGuards() async {
     let readerSem = DispatchSemaphore(value: 0)
+    let enteredLatch = OSAllocatedUnfairLock(initialState: false)
+    let enteredWaiters = OSAllocatedUnfairLock(initialState: [CheckedContinuation<Void, Never>]())
     let axReads = OSAllocatedUnfairLock(initialState: 0)
+    let axReturn = OSAllocatedUnfairLock(initialState: true)
     defer {
-      readerSem.signal()
-      readerSem.signal()
+      for _ in 0..<6 { readerSem.signal() }
     }
     let permissions = PermissionsService(
       accessibilityReader: {
         axReads.withLock { $0 += 1 }
-        _ = readerSem.wait(timeout: .now() + .milliseconds(350))
-        return true
+        let continuations = enteredWaiters.withLock { list -> [CheckedContinuation<Void, Never>] in
+          enteredLatch.withLock { $0 = true }
+          let copy = list
+          list.removeAll()
+          return copy
+        }
+        for cont in continuations { cont.resume() }
+        _ = readerSem.wait(timeout: .now() + .milliseconds(450))
+        return axReturn.withLock { $0 }
       },
-      initialSnapshot: .authorized)
+      microphoneReader: { .authorized },
+      initialSnapshot: nil)
     let progress = OnboardingProgress()
     var emitted: [(reason: String, mic: String, ax: String)] = []
     progress.onAbandonEmit = { reason, mic, ax in
       emitted.append((reason, mic, ax))
     }
+    let recorder = OnboardingTelemetryObserverTests.Recorder()
     let world = OnboardingCoordinatorTests.World()
+    weak var weakSession: SetupSession?
     func makeSession() -> SetupSession {
-      SetupSession(progress: progress, permissions: permissions) { _ in
+      let session = SetupSession(progress: progress, permissions: permissions) { sessionRef in
         let coordinator = world.coordinator()
+        var observerInputs = recorder.observerInputs()
+        observerInputs.visitStart = { progress.isInFlight ? progress.sessionStart : nil }
+        observerInputs.visitOwned = { [weak sessionRef] in sessionRef?.ownsVisit ?? false }
+        let telemetry = OnboardingTelemetryObserver(inputs: observerInputs)
+        var runtimeInputs = OnboardingRuntime.Inputs(
+          readObservedFacts: { AnyHashable(0) }, downloadSnapshot: { nil },
+          downloadsFinished: { false }, sampleAppleIntelligence: { .available },
+          recheckAppleIntelligence: {}, now: { .now },
+          sleep: { _ in try? await Task.sleep(for: .seconds(3600)) },
+          pollInterval: .seconds(3600))
+        runtimeInputs.observeTelemetry = telemetry.attach(to: coordinator)
         let runtime = OnboardingRuntime(
-          coordinator: coordinator, facts: OnboardingLiveFacts(),
-          inputs: .init(
-            readObservedFacts: { AnyHashable(0) }, downloadSnapshot: { nil },
-            downloadsFinished: { false }, sampleAppleIntelligence: { .available },
-            recheckAppleIntelligence: {}, now: { .now },
-            sleep: { _ in try? await Task.sleep(for: .seconds(3600)) },
-            pollInterval: .seconds(3600)))
-        return .init(coordinator: coordinator, runtime: runtime)
+          coordinator: coordinator, facts: OnboardingLiveFacts(), inputs: runtimeInputs)
+        return .init(coordinator: coordinator, runtime: runtime, telemetry: telemetry)
       }
+      weakSession = session
+      _ = weakSession
+      return session
     }
-    let session = makeSession()
-    _ = session.begin()
-    session.present()
+
+    // 1. Close -> app_quit while close AX reader is still blocked emits exactly 1 synchronous
+    //    abandon ("unknown" while unresolved) AND records final visit choices via visitEnded().
+    let s1 = makeSession()
+    _ = s1.begin()
+    s1.present()
+    s1.components?.coordinator.send(.next)
+    s1.components?.coordinator.send(.chooseLanguage(.locked("de")))
     #expect(progress.isInFlight)
-    let start = ContinuousClock.now
-    session.stop(reason: "window_closed")
-    let elapsed = ContinuousClock.now - start
+    let closeStart = ContinuousClock.now
+    s1.stop(reason: "window_closed")
+    let closeElapsed = ContinuousClock.now - closeStart
     #expect(!progress.isInFlight)
     #expect(
-      elapsed < .milliseconds(150),
-      "@MainActor stalled for \(elapsed) on blocked accessibilityReader")
+      closeElapsed < .milliseconds(150),
+      "@MainActor stalled for \(closeElapsed) on blocked accessibilityReader")
+    // Telemetry observer must have run while ownsVisit was still true.
+    #expect(recorder.choices.contains { $0.0.kind == .language && $0.0.value == "de" })
+    // Wait for the off-main reader to enter, then preempt with app_quit before releasing.
+    await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+      let already = enteredLatch.withLock { $0 }
+      if already {
+        cont.resume()
+      } else {
+        enteredWaiters.withLock { $0.append(cont) }
+      }
+    }
+    s1.stop(reason: "app_quit")
     readerSem.signal()
-    await session.settleAbandonTelemetry()
+    await s1.settleAbandonTelemetry()
     #expect(emitted.count == 1)
     if let first = emitted.first {
       #expect(first.reason == "window_closed")
-      #expect(first.ax == "granted")
+      #expect(first.ax == "unknown")
     }
 
-    // app_quit abandons must stay strictly synchronous and never issue an OS AX read.
-    let beforeQuitReads = axReads.withLock { $0 }
-    let session2 = makeSession()
-    _ = session2.begin()
-    session2.present()
-    #expect(progress.isInFlight)
-    session2.stop(reason: "app_quit")
-    #expect(!progress.isInFlight)
-    #expect(axReads.withLock { $0 } == beforeQuitReads)
+    // 2. Denied AX on non-quit close emits "denied" off-main after reader releases, and app_quit
+    //    fires visitEnded() + abandon synchronously without invoking accessibilityReader.
+    axReturn.withLock { $0 = false }
+    let s2 = makeSession()
+    _ = s2.begin()
+    s2.present()
+    s2.stop(reason: "window_closed")
+    readerSem.signal()
+    await s2.settleAbandonTelemetry()
     #expect(emitted.count == 2)
     if emitted.count >= 2 {
-      #expect(emitted[1].reason == "app_quit")
-      #expect(emitted[1].ax == "granted")
+      #expect(emitted[1].reason == "window_closed")
+      #expect(emitted[1].ax == "denied")
     }
-  }
 
-  @Test("SetupPracticeRoute suppresses microphoneOff and accessibilityOff while unresolved")
-  func setupPracticeSuppressesOffStatesWhileUnresolved() {
-    let readerSem = DispatchSemaphore(value: 0)
-    defer {
-      readerSem.signal()
-      readerSem.signal()
+    let readsBeforeQuit = axReads.withLock { $0 }
+    let s3 = makeSession()
+    _ = s3.begin()
+    s3.present()
+    s3.stop(reason: "app_quit")
+    #expect(axReads.withLock { $0 } == readsBeforeQuit)
+    #expect(emitted.count == 3)
+    if emitted.count >= 3 {
+      #expect(emitted[2].reason == "app_quit")
     }
-    let permissions = PermissionsService(
-      accessibilityReader: {
-        _ = readerSem.wait(timeout: .now() + .milliseconds(350))
-        return true
-      },
-      microphoneReader: {
-        _ = readerSem.wait(timeout: .now() + .milliseconds(350))
-        return .authorized
-      },
-      initialSnapshot: nil)
-    #expect(permissions.resolvedMicrophoneStatus == nil)
-    #expect(permissions.resolvedAccessibilityGranted == nil)
-    let sources = SetupPermissionsSources(
-      microphone: { permissions.resolvedMicrophoneStatus },
-      accessibilityAllowed: { permissions.resolvedAccessibilityGranted },
+
+    // 3. Real production Practice flags + Permissions screen unresolved state remain non-blocking
+    //    and suppress refusal/actionable rows while unresolved.
+    let unresolvedSources = SetupPermissionsSources(
+      microphone: { nil },
+      accessibilityAllowed: { nil },
       dictationKey: { "Right ⌥" },
       actions: .live(permissions))
-    let micOff = sources.microphone().map { $0 != .authorized } ?? false
-    let axOff = sources.accessibilityAllowed().map { !$0 } ?? false
+    let flags = SetupPracticeRoute.permissionOffFlags(from: unresolvedSources)
+    #expect(flags.microphoneOff == false && flags.accessibilityOff == false)
     let shown = SetupPracticeRoute.displayed(
       SetupPracticeTake(id: "t1", phase: .idle, locked: false, terminal: nil),
-      microphoneOff: micOff,
-      accessibilityOff: axOff,
+      microphoneOff: flags.microphoneOff,
+      accessibilityOff: flags.accessibilityOff,
       usable: false,
       attempt: SetupPracticeAttempt(),
       polishOn: false)
     #expect(shown == .preparing)
+
+    let deniedSources = SetupPermissionsSources(
+      microphone: { .denied },
+      accessibilityAllowed: { false },
+      dictationKey: { "Right ⌥" },
+      actions: .live(permissions))
+    let deniedFlags = SetupPracticeRoute.permissionOffFlags(from: deniedSources)
+    #expect(deniedFlags.microphoneOff && deniedFlags.accessibilityOff)
+
+    #expect(SetupPermissions.Microphone(nil) == .checking)
+    #expect(SetupPermissions.microphoneRow(.checking) == .checking)
+    #expect(
+      SetupPermissions.accessibilityRow(
+        microphone: .allowed, accessibilityAllowed: false, accessibilityResolved: false) == .later)
+    #expect(
+      SetupPermissions.bothAllowed(.allowed, true, accessibilityResolved: false) == false)
   }
 }

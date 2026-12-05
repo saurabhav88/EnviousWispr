@@ -221,11 +221,42 @@ import Testing
       #expect(svc.resolvedAccessibilityGranted == false)
       #expect(telemetryCount == 0)
 
-      svc.refreshAccessibilityStatus()
-      let deadline = ContinuousClock.now + .seconds(2)
-      while !svc.accessibilityGranted && ContinuousClock.now < deadline {
-        try? await Task.sleep(for: .milliseconds(10))
+      final class ChangeBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Bool, Never>?
+        private var result: Bool?
+
+        func complete(_ value: Bool) {
+          let cont: CheckedContinuation<Bool, Never>? = lock.withLock {
+            guard result == nil else { return nil }
+            result = value
+            let pending = continuation
+            continuation = nil
+            return pending
+          }
+          cont?.resume(returning: value)
+        }
+
+        func wait() async -> Bool {
+          await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+            let existing: Bool? = lock.withLock {
+              if let result { return result }
+              continuation = cont
+              return nil
+            }
+            if let existing { cont.resume(returning: existing) }
+          }
+        }
       }
+
+      let changeBox = ChangeBox()
+      svc.onPermissionChange = { changeBox.complete(true) }
+      svc.refreshAccessibilityStatus()
+      DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: DispatchTime.now() + 2) {
+        changeBox.complete(false)
+      }
+      let updated = await changeBox.wait()
+      #expect(updated)
       #expect(svc.accessibilityGranted == true)
       #expect(svc.resolvedAccessibilityGranted == true)
       #expect(telemetryCount == 1)

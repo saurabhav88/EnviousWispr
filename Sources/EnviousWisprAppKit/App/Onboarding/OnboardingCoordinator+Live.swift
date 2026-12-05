@@ -132,7 +132,16 @@ extension OnboardingCoordinator.Dependencies {
         #endif
       },
       onPracticeOutcome: onPracticeOutcome,
-      onCompleted: onCompleted)
+      onCompleted: onCompleted,
+      freshPermissions: { deadline in
+        async let micOutcome = owners.permissions.liveMicrophoneStatus(deadline: deadline)
+        async let axOutcome = owners.permissions.liveAccessibilityGranted(deadline: deadline)
+        let (mic, ax) = await (micOutcome, axOutcome)
+        guard case .value(let status) = mic, case .value(let granted) = ax else {
+          return nil
+        }
+        return (status == .authorized, granted)
+      })
   }
 }
 

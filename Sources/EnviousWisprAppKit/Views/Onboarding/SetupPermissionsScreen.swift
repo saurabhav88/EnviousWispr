@@ -9,6 +9,7 @@ import SwiftUI
 struct SetupPermissionsScreen: View {
   let microphone: SetupPermissions.Microphone
   let accessibilityAllowed: Bool
+  let accessibilityResolved: Bool
   /// The dictation key's name for the Accessibility card ("such as Right Option").
   let dictationKey: String
   let actions: SetupPermissionsActions
@@ -23,12 +24,14 @@ struct SetupPermissionsScreen: View {
 
   /// `waiting` seeds the view-local waiting rows (render checks); a live screen starts with none.
   init(
-    microphone: SetupPermissions.Microphone, accessibilityAllowed: Bool, dictationKey: String,
+    microphone: SetupPermissions.Microphone, accessibilityAllowed: Bool,
+    accessibilityResolved: Bool = true, dictationKey: String,
     actions: SetupPermissionsActions, onContinue: @escaping () -> Void,
     onBack: @escaping () -> Void, waiting: SetupPermissions.Waiting = .init()
   ) {
     self.microphone = microphone
     self.accessibilityAllowed = accessibilityAllowed
+    self.accessibilityResolved = accessibilityResolved
     self.dictationKey = dictationKey
     self.actions = actions
     self.onContinue = onContinue
@@ -42,25 +45,37 @@ struct SetupPermissionsScreen: View {
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
   private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
-  private var both: Bool { SetupPermissions.bothAllowed(microphone, accessibilityAllowed) }
+  private var both: Bool {
+    SetupPermissions.bothAllowed(
+      microphone, accessibilityAllowed, accessibilityResolved: accessibilityResolved)
+  }
   private var isWaiting: Bool { waiting.isEmpty == false }
 
   var body: some View {
     VStack(spacing: 0) {
       RainbowLipsView(
         animationState: SetupPermissions.mood(
-          microphone, accessibilityAllowed: accessibilityAllowed),
+          microphone, accessibilityAllowed: accessibilityAllowed,
+          accessibilityResolved: accessibilityResolved),
         size: SetupMetrics.screenLips, burst: burst
       )
       .padding(.bottom, DesignSpacing.lg)
       .accessibilityHidden(true)
-      Text(SetupPermissions.title(microphone, accessibilityAllowed: accessibilityAllowed))
+      Text(
+        SetupPermissions.title(
+          microphone, accessibilityAllowed: accessibilityAllowed,
+          accessibilityResolved: accessibilityResolved)
+      )
         .font(.firstRunDisplay)
         .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
         .multilineTextAlignment(.center)
         .foregroundStyle(Color.obTextPrimary)
         .accessibilityAddTraits(.isHeader)
-      Text(SetupPermissions.subtitle(microphone, accessibilityAllowed: accessibilityAllowed))
+      Text(
+        SetupPermissions.subtitle(
+          microphone, accessibilityAllowed: accessibilityAllowed,
+          accessibilityResolved: accessibilityResolved)
+      )
         .font(.firstRunBody)
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.center)
@@ -99,6 +114,23 @@ struct SetupPermissionsScreen: View {
 
   @ViewBuilder private var microphoneRow: some View {
     switch SetupPermissions.microphoneRow(microphone) {
+    case .checking:
+      HStack(spacing: DesignSpacing.xl) {
+        SetupPermissionTile(symbol: "mic.fill", allowed: false)
+        rowText(title: "Microphone", detail: "Checking microphone access…")
+        Text("Checking…")
+          .textCase(.uppercase)
+          .font(.firstRunEyebrow)
+          .tracking(0.8)
+          .foregroundStyle(Color.firstRunTextTertiary)
+          .fixedSize()
+      }
+      .padding(.vertical, DesignSpacing.xl)
+      .padding(.horizontal, DesignSpacing.xxl)
+      .background(
+        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obSurface)
+      )
+      .accessibilityElement(children: .combine)
     case .allowed:
       SetupPermissionAllowedRow(
         symbol: "mic.fill", title: "Microphone", detail: "Allowed. Your audio stays on this Mac.",
@@ -144,7 +176,8 @@ struct SetupPermissionsScreen: View {
 
   @ViewBuilder private var accessibilityRow: some View {
     switch SetupPermissions.accessibilityRow(
-      microphone: microphone, accessibilityAllowed: accessibilityAllowed)
+      microphone: microphone, accessibilityAllowed: accessibilityAllowed,
+      accessibilityResolved: accessibilityResolved)
     {
     case .allowed:
       SetupPermissionAllowedRow(
@@ -241,7 +274,8 @@ struct SetupPermissionsScreen: View {
     HStack(spacing: DesignSpacing.sm) {
       Text(
         SetupPermissions.note(
-          microphone, accessibilityAllowed: accessibilityAllowed, waiting: isWaiting)
+          microphone, accessibilityAllowed: accessibilityAllowed, waiting: isWaiting,
+          accessibilityResolved: accessibilityResolved)
       )
       .font(.firstRunCaption)
       .foregroundStyle(Color.obTextSecondary)

@@ -111,7 +111,9 @@ final class SetupSession {
           form: current ? runtime.skipOffer : .hidden, visit: runtime.offerVisit,
           pick: current ? pick : nil, secondsLeft: runtime.secondsLeft)
       },
-      skip: { [weak runtime] visit, pick in runtime?.skipAhead(visit: visit, pick: pick) },
+      skip: { [weak runtime] visit, pick in
+        Task { @MainActor in _ = await runtime?.skipAhead(visit: visit, pick: pick) }
+      },
       keepWaiting: { [weak runtime] visit, pick in runtime?.keepWaiting(visit: visit, pick: pick) })
     sources.practiceDelivered = { [weak coordinator] in coordinator?.noteVerifiedPracticeDelivery() }
     presenter.show(
@@ -166,6 +168,7 @@ final class SetupSession {
   }
 
   private func beginVisit() {
+    flushPendingAbandon()
     guard let progress, !ownsVisit, !progress.isInFlight else { return }
     progress.begin(source: everCompleted() ? "diagnostics_restart" : "first_run")
     ownsVisit = true
@@ -200,13 +203,27 @@ final class SetupSession {
     // #4845: the Skip ahead offer ends with the window, whoever owns the telemetry visit.
     components?.runtime.endOfferVisit()
     guard ownsVisit else { return }
-    ownsVisit = false
+    // Telemetry observer gates `visitEnded()` on `SetupSession.ownsVisit`, so finalize it BEFORE
+    // relinquishing ownership (`#4973` PR 2B R1).
     components?.telemetry?.visitEnded()
+    ownsVisit = false
     guard let progress, let snapshot = progress.takeAbandonIfInFlight() else { return }
     let micStatus = cachedMicStatusString()
     let skipAhead = components?.coordinator.skipAheadVisitSummary()
 
+    #if DEBUG
+      let simulatedAX = permissions?.simulated?.accessibility
+    #else
+      let simulatedAX: Bool? = nil
+    #endif
+
     flushPendingAbandon()
+    if let simulatedAX {
+      progress.emitAbandonSnapshot(
+        snapshot, reason: reason, micStatus: micStatus,
+        accessibilityStatus: simulatedAX ? "granted" : "denied", skipAhead: skipAhead)
+      return
+    }
     if reason == "app_quit" || permissions == nil {
       progress.emitAbandonSnapshot(
         snapshot, reason: reason, micStatus: micStatus,

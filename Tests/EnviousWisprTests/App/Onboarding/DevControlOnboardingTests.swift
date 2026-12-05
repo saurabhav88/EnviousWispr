@@ -63,13 +63,13 @@
     }
 
     @Test("status reads the flow's recommendation and download phases")
-    func launchHoldAndStatusFields() {
+    func launchHoldAndStatusFields() async {
       let (door, world) = Self.make()
       world.speechPhase[.parakeet] = .installed
       _ = door.begin()
-      _ = door.send(["event": "next"])
-      _ = door.send(["event": "next"])
-      _ = door.send(["event": "chooseSpeech", "value": "parakeet"])
+      _ = await door.send(["event": "next"])
+      _ = await door.send(["event": "next"])
+      _ = await door.send(["event": "chooseSpeech", "value": "parakeet"])
       let status = Self.payload(door.status())
       let recommended = status?["recommended"] as? [String: Any]
       #expect(recommended?["speech"] as? String == "parakeet")
@@ -136,13 +136,13 @@
 
     @Test(
       "present needs the running backend session, refocuses one window, and stop closes it (D0)")
-    func presentLifecycle() {
+    func presentLifecycle() async {
       let (door, _) = Self.make()
       #expect(Self.code(door.present()) == "rejected", "presented with no session")
       _ = door.begin()
       let first = Self.payload(door.present())
       #expect(first?["presented"] as? Bool == true && first?["step"] as? String == "welcome")
-      _ = door.send(["event": "next"])
+      _ = await door.send(["event": "next"])
       let again = Self.payload(door.present())  // refocus: same flow, not restarted
       #expect(again?["presented"] as? Bool == true && again?["step"] as? String == "language")
       #expect(NSApp.windows.filter { $0.title == "Setup" && $0.isVisible }.count == 1)
@@ -152,7 +152,7 @@
     }
 
     @Test("Skip ahead and Keep waiting go through the runtime's checks; refusals say why (#4845)")
-    func skipAheadPresses() throws {
+    func skipAheadPresses() async throws {
       // When this fails, a DEBUG run can open Practice where the screen would refuse, or a
       // refusal is reported as something it is not.
       let world = OnboardingCoordinatorTests.World()
@@ -175,45 +175,45 @@
       defer { _ = door.stop() }
       _ = door.begin()
       _ = door.present()  // the window opens on Getting ready: a new offer visit at 0
-      func send(_ args: [String: Any]) -> [String: Any]? { Self.payload(door.send(args)) }
+      func send(_ args: [String: Any]) async -> [String: Any]? { Self.payload(await door.send(args)) }
 
-      var reply = send(["event": "skipAhead"])
+      var reply = await send(["event": "skipAhead"])
       #expect(reply?["outcome"] as? String == "refused")
       #expect(reply?["reason"] as? String == "no Skip ahead offer is showing")
       world.uptime = 61  // a minute on Getting ready: the card shows
-      reply = send(["event": "skipAhead", "pick": "eg1.full"])
+      reply = await send(["event": "skipAhead", "pick": "eg1.full"])
       #expect(reply?["reason"] as? String == "the offer is for eg1.mini, not eg1.full")
-      reply = send(["event": "keepWaiting", "visit": 999])
+      reply = await send(["event": "keepWaiting", "visit": 999])
       #expect(reply?["reason"] as? String == "the offer belongs to another window visit")
       #expect(reply?["step"] as? String == "gettingReady")
       // A malformed field is refused outright, never read as "the offer showing now".
-      #expect(Self.code(door.send(["event": "skipAhead", "visit": "999"])) == "badArgs")
-      #expect(Self.code(door.send(["event": "skipAhead", "pick": 7])) == "badArgs")
+      #expect(Self.code(await door.send(["event": "skipAhead", "visit": "999"])) == "badArgs")
+      #expect(Self.code(await door.send(["event": "skipAhead", "pick": 7])) == "badArgs")
       #expect(Self.payload(door.status())?["step"] as? String == "gettingReady")
 
-      reply = send(["event": "keepWaiting"])
+      reply = await send(["event": "keepWaiting"])
       #expect(reply?["outcome"] as? String == "stayed")
       let offer = reply?["skipAhead"] as? [String: Any]
       #expect(offer?["form"] as? String == "line" && offer?["pick"] as? String == "eg1.mini")
-      reply = send(["event": "skipAhead"])
+      reply = await send(["event": "skipAhead"])
       #expect(reply?["outcome"] as? String == "moved" && reply?["step"] as? String == "practice")
       #expect((reply?["skipAhead"] as? [String: Any])?["deferredPolish"] as? String == "eg1.mini")
 
       // The reducer's event itself is never sendable.
-      #expect(Self.code(door.send(["event": "skipAheadAccepted"])) == "badArgs")
+      #expect(Self.code(await door.send(["event": "skipAheadAccepted"])) == "badArgs")
     }
 
     @Test("closing the Setup window keeps the flow; placeholders send no screen rows (D0, M67)")
-    func closeKeepsFlowAndPlaceholdersSendNothing() throws {
+    func closeKeepsFlowAndPlaceholdersSendNothing() async throws {
       let recorder = OnboardingTelemetryObserverTests.Recorder()
       let observer = recorder.observer()
       let (door, _) = Self.make(telemetry: observer)
       _ = door.begin()
-      _ = door.send(["event": "next"])
-      _ = door.send(["event": "chooseLanguage", "value": "auto"])
-      _ = door.send(["event": "next"])  // Speech pick: still a placeholder
+      _ = await door.send(["event": "next"])
+      _ = await door.send(["event": "chooseLanguage", "value": "auto"])
+      _ = await door.send(["event": "next"])  // Speech pick: still a placeholder
       _ = door.present()
-      _ = door.send(["event": "compareSpeech"])  // another placeholder
+      _ = await door.send(["event": "compareSpeech"])  // another placeholder
       let window = try #require(NSApp.windows.first { $0.title == "Setup" && $0.isVisible })
       window.close()
       let status = Self.payload(door.status())
@@ -226,13 +226,13 @@
     }
 
     @Test("steps moved with no window shown send no screen rows (D1, M67)")
-    func hiddenStepsReportNothing() {
+    func hiddenStepsReportNothing() async {
       let recorder = OnboardingTelemetryObserverTests.Recorder()
       let observer = recorder.observer()
       let (door, _) = Self.make(telemetry: observer)
       _ = door.begin()
-      _ = door.send(["event": "next"])  // Language, no window
-      _ = door.send(["event": "back"])  // Welcome, still no window
+      _ = await door.send(["event": "next"])  // Language, no window
+      _ = await door.send(["event": "back"])  // Welcome, still no window
       #expect(recorder.rows.isEmpty, "a hidden step sent a screen row")
       _ = door.stop()
     }
@@ -297,20 +297,20 @@
     }
 
     @Test("send reports moved, stayed and refused honestly; readiness cannot be sent")
-    func sendOutcomes() {
+    func sendOutcomes() async {
       let (door, _) = Self.make()
-      #expect(Self.code(door.send(["event": "next"])) == "rejected")  // No session yet.
+      #expect(Self.code(await door.send(["event": "next"])) == "rejected")  // No session yet.
       _ = door.begin()
-      #expect(Self.payload(door.send(["event": "next"]))?["outcome"] as? String == "moved")
+      #expect(Self.payload(await door.send(["event": "next"]))?["outcome"] as? String == "moved")
       #expect(
-        Self.payload(door.send(["event": "chooseLanguage", "value": "de"]))?["outcome"] as? String
+        Self.payload(await door.send(["event": "chooseLanguage", "value": "de"]))?["outcome"] as? String
           == "stayed")
       _ = door.goto(["step": "permissions"])
-      let refused = Self.payload(door.send(["event": "next"]))
+      let refused = Self.payload(await door.send(["event": "next"]))
       #expect(refused?["outcome"] as? String == "refused")
       #expect(refused?["reason"] as? String == "microphone and accessibility are not both granted")
-      #expect(Self.code(door.send(["event": "readinessChanged"])) == "badArgs")
-      #expect(Self.code(door.send(["event": "chooseSpeech", "value": "dragon"])) == "badArgs")
+      #expect(Self.code(await door.send(["event": "readinessChanged"])) == "badArgs")
+      #expect(Self.code(await door.send(["event": "chooseSpeech", "value": "dragon"])) == "badArgs")
     }
 
     @Test("goto positions and saves the step but proves nothing; done is refused")
@@ -325,11 +325,11 @@
     }
 
     @Test("reset starts at Welcome through the runtime and the session is built once")
-    func resetBuildsOnce() {
+    func resetBuildsOnce() async {
       let box = Box()
       let (door, world) = Self.make(box: box)
       _ = door.begin()
-      _ = door.send(["event": "next"])
+      _ = await door.send(["event": "next"])
       let reply = Self.payload(door.reset())
       #expect(reply?["step"] as? String == "welcome" && world.log.contains("restart"))
       _ = door.reset()
@@ -360,7 +360,7 @@
     }
 
     @Test("Restart Onboarding resets the same session and presents Welcome")
-    func restartRouting() {
+    func restartRouting() async {
       let world = OnboardingCoordinatorTests.World()
       let (door, _) = Self.make(world)
       let windows = AppWindowCoordinator(
@@ -370,7 +370,7 @@
       windows.setupSession = door.setupSession
       defer { _ = door.stop() }
       _ = door.begin()
-      _ = door.send(["event": "next"])
+      _ = await door.send(["event": "next"])
       windows.restartOnboarding()
       #expect(door.session?.coordinator.state.step == .welcome)
       #expect(door.setupSession.presenter.isVisible)

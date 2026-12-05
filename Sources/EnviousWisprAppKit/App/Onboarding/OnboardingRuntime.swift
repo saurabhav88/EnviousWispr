@@ -394,6 +394,7 @@ final class OnboardingRuntime {
   @ObservationIgnored private var pollTask: Task<Void, Never>?
   @ObservationIgnored private var sampleTask: Task<Void, Never>?
   @ObservationIgnored private var advanceTask: Task<Void, Never>?
+  @ObservationIgnored private var skipAheadInFlight = false
   @ObservationIgnored private var advanceScheduled = false
   @ObservationIgnored private var lastSnapshot: AnyHashable?
   @ObservationIgnored private var lastOfferStage: AnyHashable?
@@ -508,15 +509,27 @@ final class OnboardingRuntime {
   }
 
   /// #4845 D-B: Getting ready's Skip ahead button. `visit` and `pick` are what the screen showed;
-  /// the coordinator re-reads every fact before anything changes.
+  /// runs bounded off-main permission verification before re-reading every fact.
   @discardableResult
-  func skipAhead(visit: Int, pick: String) -> Bool {
-    guard isRunning, offerVisitOpen, visit == offerVisit, offer.shownPick == pick,
-      coordinator.state.choices.polish == pick
+  func skipAhead(visit: Int, pick: String) async -> Bool {
+    guard !skipAheadInFlight, isRunning, offerVisitOpen, visit == offerVisit,
+      offer.shownPick == pick, coordinator.state.choices.polish == pick
     else { return false }
-    let accepted = coordinator.acceptSkipAhead(
+    let generation = runGeneration
+    skipAheadInFlight = true
+    defer { skipAheadInFlight = false }
+    let accepted = await coordinator.acceptSkipAhead(
       pick: pick, secondsLeft: estimator.secondsLeft,
-      waitedSeconds: offer.waitedSeconds(at: inputs.uptime()))
+      waitedSeconds: offer.waitedSeconds(at: inputs.uptime()),
+      stillCurrent: { [weak self] in
+        guard let self else { return false }
+        return self.isRunning && self.runGeneration == generation && self.offerVisitOpen
+          && self.offerVisit == visit && self.offer.shownPick == pick
+          && self.coordinator.state.choices.polish == pick
+      })
+    guard isRunning, runGeneration == generation, offerVisitOpen, offerVisit == visit else {
+      return accepted
+    }
     if accepted {
       skipOffer = .hidden
       skipOfferPick = nil

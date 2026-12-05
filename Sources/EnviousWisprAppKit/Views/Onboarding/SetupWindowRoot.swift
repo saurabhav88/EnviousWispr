@@ -434,9 +434,12 @@ private struct SetupPermissionsRoute: View {
     // Reading the flow's grants subscribes this route to them, so a change re-renders it with
     // fresh live states (the screen keeps its own waiting rows and bounce).
     let _ = (model.state.readiness.microphoneGranted, model.state.readiness.accessibilityGranted)
+    let micStatus = sources?.microphone()
+    let axStatus = sources?.accessibilityAllowed()
     SetupPermissionsScreen(
-      microphone: .init(sources?.microphone() ?? .notDetermined),
-      accessibilityAllowed: sources?.accessibilityAllowed() ?? false,
+      microphone: .init(micStatus),
+      accessibilityAllowed: axStatus ?? false,
+      accessibilityResolved: axStatus != nil,
       dictationKey: sources?.dictationKey() ?? "",
       actions: sources?.actions ?? SetupPermissionsActions(microphone: {}, accessibility: { _ in }),
       onContinue: { if model.state.step == .permissions { model.send(.next) } },
