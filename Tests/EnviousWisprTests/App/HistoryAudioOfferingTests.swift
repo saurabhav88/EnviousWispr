@@ -17,7 +17,9 @@ struct HistoryAudioOfferingTests {
   private func export(destination: URL? = nil) -> HistoryAudioExport {
     HistoryAudioExport(
       effects: HistoryAudioExport.Effects(
-        chooseURL: { _ in destination }, reveal: { _ in }, notify: { _, _ in }))
+        chooseURL: { _ in
+          destination.map { (url: $0, approved: DictationRecordings.FileStamp.read($0)) }
+        }, reveal: { _ in }, notify: { _, _ in }))
   }
 
   @Test("no audio to save: no Save audio row")

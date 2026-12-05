@@ -32,11 +32,16 @@ enum HistoryDelivery {
 
   /// Save as… for text read AFTER the panel closes: the row can change or be deleted while it is
   /// open. A failed write reports Foundation's localized sentence (#3908), never the NSError dump.
-  static func save(defaultName: String, text: () -> String?, onError: (String) -> Void) {
-    guard let url = chooseSaveURL(defaultName: defaultName, types: [.plainText]),
-      let text = text()
-    else { return }
-    if let message = write(.text(text), to: url) { onError(message) }
+  static func save(
+    defaultName: String, text: @escaping @MainActor () -> String?,
+    onError: @escaping @MainActor (String) -> Void
+  ) {
+    Task { @MainActor in
+      guard let url = await chooseSaveURL(defaultName: defaultName, types: [.plainText]),
+        let text = text()
+      else { return }
+      if let message = write(.text(text), to: url) { onError(message) }
+    }
   }
 
   /// What a Save as… whose document is put together after the panel closes has to write.
@@ -55,8 +60,10 @@ enum HistoryDelivery {
     defaultName: String, document: @escaping @MainActor () async -> Document,
     onError: @escaping @MainActor (String) -> Void
   ) {
-    guard let url = chooseSaveURL(defaultName: defaultName, types: [.plainText]) else { return }
-    Task {
+    Task { @MainActor in
+      guard let url = await chooseSaveURL(defaultName: defaultName, types: [.plainText]) else {
+        return
+      }
       if let message = write(await document(), to: url) { onError(message) }
     }
   }
@@ -79,15 +86,42 @@ enum HistoryDelivery {
     }
   }
 
-  /// History's save panel, run modally, for one kind of file: plain text for Save as…, M4A
-  /// audio for Save audio (#4799). Only those types may be chosen. Nil when cancelled.
-  static func chooseSaveURL(defaultName: String, types: [UTType]) -> URL? {
-    let panel = NSSavePanel()
-    panel.allowedContentTypes = types
-    panel.allowsOtherFileTypes = false
-    panel.nameFieldStringValue = defaultName
-    guard panel.runModal() == .OK else { return nil }
-    return panel.url
+  private struct StampedSelection<Stamp: Sendable>: Sendable {
+    let url: URL
+    let stamp: Stamp?
+  }
+
+  /// History's save panel, run off the main-queue job, for one kind of file: plain text for
+  /// Save as…, M4A audio for Save audio (#4799, #4898). Only those types may be chosen.
+  static func chooseSaveURL(defaultName: String, types: [UTType]) async -> URL? {
+    await MainRunLoopModal.runPanel {
+      let panel = NSSavePanel()
+      panel.allowedContentTypes = types
+      panel.allowsOtherFileTypes = false
+      panel.nameFieldStringValue = defaultName
+      return (panel, { response in
+        response == .OK ? panel.url : nil
+      })
+    }
+  }
+
+  /// Runs History's save panel off the main-queue job and captures `stampOnOK(url)` on OK
+  /// before the modal reservation is released.
+  static func chooseSaveDestination<Stamp: Sendable>(
+    defaultName: String, types: [UTType],
+    stampOnOK: @escaping @MainActor (URL) -> Stamp?
+  ) async -> (url: URL, stamp: Stamp?)? {
+    let selection: StampedSelection<Stamp>? = await MainRunLoopModal.runPanel {
+      let panel = NSSavePanel()
+      panel.allowedContentTypes = types
+      panel.allowsOtherFileTypes = false
+      panel.nameFieldStringValue = defaultName
+      return (panel, { response in
+        guard response == .OK, let url = panel.url else { return nil }
+        return StampedSelection(url: url, stamp: stampOnOK(url))
+      })
+    }
+    return selection.map { ($0.url, $0.stamp) }
   }
 
   /// Submenu row shared by History Transcript and EnviousMeet More menus (#5044).
@@ -140,47 +174,76 @@ enum HistoryDelivery {
     return utType
   }
 
-  struct SubtitlePanelChoice {
+  struct SubtitlePanelChoice: Sendable {
+    enum StampCapture: Sendable {
+      case captured(SubtitleDestinationStamp?)
+      case lazy
+    }
+
     let url: URL
     let includeSpeakerNames: Bool
+    let stampCapture: StampCapture
+
+    init(
+      url: URL, includeSpeakerNames: Bool, stampCapture: StampCapture = .lazy
+    ) {
+      self.url = url
+      self.includeSpeakerNames = includeSpeakerNames
+      self.stampCapture = stampCapture
+    }
+
+    @MainActor
+    var resolvedApprovedStamp: SubtitleDestinationStamp? {
+      switch stampCapture {
+      case .captured(let stamp): return stamp
+      case .lazy: return SubtitleDestinationStamp.read(url)
+      }
+    }
   }
 
   private static func chooseSubtitleSaveURL(
     defaultName: String?, fallbackTitle: String, format: SubtitleFormat,
     hasMultipleSpeakers: Bool
-  ) -> SubtitlePanelChoice? {
+  ) async -> SubtitlePanelChoice? {
     guard let utType = subtitleUTType(for: format) else { return nil }
-    let panel = NSSavePanel()
-    panel.allowedContentTypes = [utType]
-    panel.allowsOtherFileTypes = false
-    panel.nameFieldStringValue = SubtitleExporter.defaultFileStem(
-      for: defaultName, fallback: fallbackTitle)
+    return await MainRunLoopModal.runPanel {
+      let panel = NSSavePanel()
+      panel.allowedContentTypes = [utType]
+      panel.allowsOtherFileTypes = false
+      panel.nameFieldStringValue = SubtitleExporter.defaultFileStem(
+        for: defaultName, fallback: fallbackTitle)
 
-    var speakerCheckbox: NSButton?
-    if hasMultipleSpeakers {
-      let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 34))
-      let checkbox = NSButton(
-        checkboxWithTitle: String(
-          localized: "Include speaker names",
-          comment: "Subtitle save panel checkbox: prefix subtitle cues with each speaker's name."),
-        target: nil, action: nil)
-      checkbox.state = .on
-      checkbox.translatesAutoresizingMaskIntoConstraints = false
-      container.addSubview(checkbox)
-      NSLayoutConstraint.activate([
-        checkbox.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
-        checkbox.trailingAnchor.constraint(
-          lessThanOrEqualTo: container.trailingAnchor, constant: -12),
-        checkbox.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-      ])
-      panel.accessoryView = container
-      speakerCheckbox = checkbox
+      var speakerCheckbox: NSButton?
+      if hasMultipleSpeakers {
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 34))
+        let checkbox = NSButton(
+          checkboxWithTitle: String(
+            localized: "Include speaker names",
+            comment: "Subtitle save panel checkbox: prefix subtitle cues with each speaker's name."),
+          target: nil, action: nil)
+        checkbox.state = .on
+        checkbox.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(checkbox)
+        NSLayoutConstraint.activate([
+          checkbox.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+          checkbox.trailingAnchor.constraint(
+            lessThanOrEqualTo: container.trailingAnchor, constant: -12),
+          checkbox.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+        ])
+        panel.accessoryView = container
+        speakerCheckbox = checkbox
+      }
+
+      return (panel, { response in
+        guard response == .OK, let url = panel.url else { return nil }
+        guard url.pathExtension.lowercased() == format.fileExtension else { return nil }
+        let includeSpeakerNames = speakerCheckbox.map { $0.state == .on } ?? false
+        let approvedStamp = SubtitleDestinationStamp.read(url)
+        return SubtitlePanelChoice(
+          url: url, includeSpeakerNames: includeSpeakerNames,
+          stampCapture: .captured(approvedStamp))
+      })
     }
-
-    guard panel.runModal() == .OK, let url = panel.url else { return nil }
-    guard url.pathExtension.lowercased() == format.fileExtension else { return nil }
-    let includeSpeakerNames = speakerCheckbox.map { $0.state == .on } ?? false
-    return SubtitlePanelChoice(url: url, includeSpeakerNames: includeSpeakerNames)
   }
 
   struct VerifiedSubtitleCapabilities: Sendable, Equatable {
@@ -325,15 +388,28 @@ enum HistoryDelivery {
     case exact(UUID?)
   }
 
+  private static func presentSubtitleError(
+    _ message: String,
+    isPresentationCurrent: @MainActor () -> Bool,
+    onError: @MainActor (String) -> Void
+  ) async {
+    await MainRunLoopModal.waitUntilClosed(reason: "subtitleFeedback")
+    guard !Task.isCancelled, isPresentationCurrent() else { return }
+    onError(message)
+  }
+
   private static func surfaceSubtitlePrepareFailure(
     reason: SubtitleUnavailableReason, precheck: PublishPrecheck,
-    onError: @escaping @MainActor (String) -> Void
-  ) {
+    isPresentationCurrent: @MainActor () -> Bool,
+    onError: @MainActor (String) -> Void
+  ) async {
     switch precheck {
     case .allow:
-      onError(reason.userFacingMessage)
+      await presentSubtitleError(
+        reason.userFacingMessage, isPresentationCurrent: isPresentationCurrent, onError: onError)
     case .retryMessage(let message):
-      onError(message)
+      await presentSubtitleError(
+        message, isPresentationCurrent: isPresentationCurrent, onError: onError)
     case .silentCancel:
       break
     }
@@ -352,7 +428,7 @@ enum HistoryDelivery {
         SubtitleExporter.PreparedExport, SubtitleUnavailableReason
       >
     )? = nil,
-    chooseSaveURL: (@MainActor (Bool) -> SubtitlePanelChoice?)? = nil,
+    chooseSaveURL: (@MainActor (Bool) async -> SubtitlePanelChoice?)? = nil,
     onError: @escaping @MainActor (String) -> Void
   ) -> Task<Void, Never>? {
     let textMode: SubtitleTextMode = mode == .original ? .original : .cleaned
@@ -371,13 +447,17 @@ enum HistoryDelivery {
       case .missing:
         return
       case .changedOrUnreadable:
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       if case .exact(let expectedAttempt) = expectedAttemptID,
         verified.row.importAttemptID != expectedAttempt
       {
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       guard isPresentationCurrent(),
@@ -409,11 +489,12 @@ enum HistoryDelivery {
           resolvedCapabilities = prepared.capabilities
           preparedExport = prepared
         case .failure(let reason):
-          surfaceSubtitlePrepareFailure(
+          await surfaceSubtitlePrepareFailure(
             reason: reason,
             precheck: historySubtitlePublishPrecheck(
               rowID: rowID, versions: verified.versions, timingProof: verified.timingProof,
               transcripts: transcripts, isPresentationCurrent: isPresentationCurrent),
+            isPresentationCurrent: isPresentationCurrent,
             onError: onError)
           return
         }
@@ -425,22 +506,24 @@ enum HistoryDelivery {
       case .allow:
         break
       case .retryMessage(let message):
-        onError(message)
+        await presentSubtitleError(
+          message, isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       case .silentCancel:
         return
       }
-      let choice =
-        chooseSaveURL?(resolvedCapabilities.hasMultipleSpeakers)
-        ?? (chooseSaveURL == nil
-          ? chooseSubtitleSaveURL(
-            defaultName: defaultName,
-            fallbackTitle: String(
-              localized: "Transcript", comment: "Default subtitle filename stem."),
-            format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
-          : nil)
+      let choice: SubtitlePanelChoice?
+      if let chooseSaveURL {
+        choice = await chooseSaveURL(resolvedCapabilities.hasMultipleSpeakers)
+      } else {
+        choice = await chooseSubtitleSaveURL(
+          defaultName: defaultName,
+          fallbackTitle: String(
+            localized: "Transcript", comment: "Default subtitle filename stem."),
+          format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
+      }
       guard let choice else { return }
-      let approvedStamp = SubtitleDestinationStamp.read(choice.url)
+      let approvedStamp = choice.resolvedApprovedStamp
       let includeSpeakers = choice.includeSpeakerNames
       let destination = choice.url
       let outcome = await stageAndPublishSubtitle(
@@ -459,7 +542,8 @@ enum HistoryDelivery {
             rowID: rowID, versions: verified.versions, timingProof: verified.timingProof,
             transcripts: transcripts, isPresentationCurrent: isPresentationCurrent)
         })
-      guard isPresentationCurrent() else { return }
+      await MainRunLoopModal.waitUntilClosed(reason: "subtitleFeedback")
+      guard !Task.isCancelled, isPresentationCurrent() else { return }
       surfaceHistorySubtitleOutcome(outcome, onError: onError)
     }
   }
@@ -472,7 +556,7 @@ enum HistoryDelivery {
     meetings: MeetingCoordinator, transcripts: TranscriptCoordinator,
     isPresentationCurrent: @escaping @MainActor () -> Bool = { true },
     isCommandAllowed: @escaping @MainActor () -> Bool = { true },
-    chooseSaveURL: (@MainActor (Bool) -> SubtitlePanelChoice?)? = nil,
+    chooseSaveURL: (@MainActor (Bool) async -> SubtitlePanelChoice?)? = nil,
     onError: @escaping @MainActor (String) -> Void
   ) -> Task<Void, Never>? {
     guard subtitleUTType(for: format) != nil else {
@@ -484,13 +568,17 @@ enum HistoryDelivery {
     return Task { @MainActor in
       guard isPresentationCurrent() else { return }
       guard isCommandAllowed() else {
-        onError(transcriptChangedWhilePreparingMessage)
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       await meetings.retryPendingTimingSettlements(only: meetingID)
       guard isPresentationCurrent() else { return }
       guard isCommandAllowed() else {
-        onError(transcriptChangedWhilePreparingMessage)
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       let verified: HistoryTransactionExecutor.VerifiedHistoryRowWithTiming
@@ -500,17 +588,23 @@ enum HistoryDelivery {
       case .missing:
         return
       case .changedOrUnreadable:
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       if case .exact(let expectedAttempt) = expectedAttemptID,
         verified.row.meetingTranscriptGeneration != expectedAttempt
       {
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       guard let meetingDiskSnapshot = meetings.verifiedOnDiskMeetingRecord(for: meetingID) else {
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       let meetingRecordProof = meetingDiskSnapshot.proof
@@ -521,7 +615,9 @@ enum HistoryDelivery {
       if let memoryRecord = meetings.record(id: meetingID),
         diskRecord.committedTranscriptGeneration != memoryRecord.committedTranscriptGeneration
       {
-        if isPresentationCurrent() { onError(transcriptChangedWhilePreparingMessage) }
+        await presentSubtitleError(
+          transcriptChangedWhilePreparingMessage,
+          isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       }
       guard isPresentationCurrent(),
@@ -553,7 +649,7 @@ enum HistoryDelivery {
           resolvedCapabilities = prepared.capabilities
           preparedExport = prepared
         case .failure(let reason):
-          surfaceSubtitlePrepareFailure(
+          await surfaceSubtitlePrepareFailure(
             reason: reason,
             precheck: meetingSubtitlePublishPrecheck(
               meetingID: meetingID, row: row, visibleTurnIDs: visibleTurnIDs,
@@ -561,6 +657,7 @@ enum HistoryDelivery {
               meetingRecordProof: meetingRecordProof,
               meetings: meetings, transcripts: transcripts,
               isPresentationCurrent: isPresentationCurrent, isCommandAllowed: isCommandAllowed),
+            isPresentationCurrent: isPresentationCurrent,
             onError: onError)
           return
         }
@@ -575,22 +672,24 @@ enum HistoryDelivery {
       case .allow:
         break
       case .retryMessage(let message):
-        onError(message)
+        await presentSubtitleError(
+          message, isPresentationCurrent: isPresentationCurrent, onError: onError)
         return
       case .silentCancel:
         return
       }
-      let choice =
-        chooseSaveURL?(resolvedCapabilities.hasMultipleSpeakers)
-        ?? (chooseSaveURL == nil
-          ? chooseSubtitleSaveURL(
-            defaultName: defaultName,
-            fallbackTitle: String(
-              localized: "Meeting", comment: "Default meeting subtitle filename stem."),
-            format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
-          : nil)
+      let choice: SubtitlePanelChoice?
+      if let chooseSaveURL {
+        choice = await chooseSaveURL(resolvedCapabilities.hasMultipleSpeakers)
+      } else {
+        choice = await chooseSubtitleSaveURL(
+          defaultName: defaultName,
+          fallbackTitle: String(
+            localized: "Meeting", comment: "Default meeting subtitle filename stem."),
+          format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
+      }
       guard let choice else { return }
-      let approvedStamp = SubtitleDestinationStamp.read(choice.url)
+      let approvedStamp = choice.resolvedApprovedStamp
       let includeSpeakers = choice.includeSpeakerNames
       let destination = choice.url
       let outcome = await stageAndPublishSubtitle(
@@ -612,7 +711,8 @@ enum HistoryDelivery {
             meetings: meetings, transcripts: transcripts,
             isPresentationCurrent: isPresentationCurrent, isCommandAllowed: isCommandAllowed)
         })
-      guard isPresentationCurrent() else { return }
+      await MainRunLoopModal.waitUntilClosed(reason: "subtitleFeedback")
+      guard !Task.isCancelled, isPresentationCurrent() else { return }
       surfaceHistorySubtitleOutcome(outcome, onError: onError)
     }
   }
@@ -640,17 +740,21 @@ enum HistoryDelivery {
       coordinator.noteSubtitleSaveFailed(message: subtitleFormatUnavailableMessage)
       return
     }
-    guard
-      let choice = chooseSubtitleSaveURL(
-        defaultName: snapshot.suggestedName,
-        fallbackTitle: TranscribeFileExport.defaultName,
-        format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
-    else { return }
-    let approvedStamp = SubtitleDestinationStamp.read(choice.url)
-    let includeSpeakers = choice.includeSpeakerNames
-    let destination = choice.url
 
     Task { @MainActor in
+      guard
+        let choice = await chooseSubtitleSaveURL(
+          defaultName: snapshot.suggestedName,
+          fallbackTitle: TranscribeFileExport.defaultName,
+          format: format, hasMultipleSpeakers: resolvedCapabilities.hasMultipleSpeakers)
+      else { return }
+      guard coordinator.subtitleSnapshotPublishState(snapshot) != .dismissedOrReplaced else {
+        return
+      }
+      let approvedStamp = choice.resolvedApprovedStamp
+      let includeSpeakers = choice.includeSpeakerNames
+      let destination = choice.url
+
       let outcome = await stageAndPublishSubtitle(
         destination: destination, approvedStamp: approvedStamp,
         build: {
@@ -667,6 +771,8 @@ enum HistoryDelivery {
           case .editedInPlace: return .retryMessage(transcriptChangedWhilePreparingMessage)
           }
         })
+      await MainRunLoopModal.waitUntilClosed(reason: "subtitleFeedback")
+      guard !Task.isCancelled else { return }
       let publishState = coordinator.subtitleSnapshotPublishState(snapshot)
       guard publishState != .dismissedOrReplaced else { return }
       switch outcome {
@@ -798,6 +904,7 @@ enum HistoryDelivery {
         }
       }
     }
+    await MainRunLoopModal.waitUntilClosed(reason: "subtitlePublish")
     guard !Task.isCancelled else {
       if case .staged(let cancelledStaged) = stagedResult {
         try? FileManager.default.removeItem(at: cancelledStaged.directory)
