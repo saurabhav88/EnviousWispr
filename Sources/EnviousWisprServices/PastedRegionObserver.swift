@@ -737,6 +737,72 @@ package protocol PastedRegionAXOperations: AnyObject {
 }
 
 @MainActor
+extension PastedRegionAXOperations {
+  package func focusedElement(
+    pid: pid_t, application: AXUIElement, budget: PasteLandingPrepareBudget
+  ) -> PastedRegionFocus {
+    guard budget.admit(application) else { return .queryFailed(.cannotComplete) }
+    return focusedElement(pid: pid)
+  }
+
+  package func supportsManualAccessibility(
+    _ application: AXUIElement, budget: PasteLandingPrepareBudget?
+  ) -> Bool? {
+    supportsManualAccessibility(application)
+  }
+
+  package func enableManualAccessibility(
+    _ application: AXUIElement, budget: PasteLandingPrepareBudget?
+  ) -> Bool {
+    enableManualAccessibility(application)
+  }
+
+  package func subrole(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> SelectionReader.SubroleOutcome
+  {
+    subrole(of: element)
+  }
+
+  package func selectedRange(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> PastedRegionSelectedRange
+  {
+    selectedRange(of: element)
+  }
+
+  package func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
+    role(of: element)
+  }
+
+  package func title(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
+    title(of: element)
+  }
+
+  package func placeholderAttribute(
+    of element: AXUIElement, attribute: CFString, budget: PasteLandingPrepareBudget?
+  ) -> String? {
+    let texts = placeholderTexts(of: element)
+    if attribute as String == kAXPlaceholderValueAttribute as String { return texts.first }
+    if attribute as String == kAXDescriptionAttribute as String { return texts.dropFirst().first }
+    return nil
+  }
+
+  package func window(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> PastedRegionWindowRead
+  {
+    window(of: element)
+  }
+
+  package func register(
+    pid: pid_t, element: AXUIElement, application: AXUIElement,
+    admit: @MainActor (AXUIElement) -> Bool,
+    handler: @escaping @MainActor (PastedRegionAXNotification) -> Void
+  ) -> (any PastedRegionAXRegistration)? {
+    guard admit(application) else { return nil }
+    return register(pid: pid, element: element, application: application, handler: handler)
+  }
+}
+
+@MainActor
 package protocol PastedRegionScheduledWork: AnyObject {
   func cancel()
 }
@@ -1509,6 +1575,8 @@ package final class PastedRegionObserver: PastedRegionObserving {
     case destinationMismatch
     /// A messaging timeout could not be installed on the application or the field.
     case timeoutNotInstalled
+    /// Cumulative preparation budget exhausted or an AX call timed out (`.cannotComplete`).
+    case budgetExhausted
     case noFocus
     case focusQueryFailed(AXError)
     case secureField
@@ -1519,69 +1587,88 @@ package final class PastedRegionObserver: PastedRegionObserving {
   ///   session enables it once after dispatch and then only reads (#3106 PR A).
   private func readFocusedField(
     pid: pid_t, enableManualAccessibility: Bool,
-    preferredReader: PastedRegionReaderPreference? = nil
+    preferredReader: PastedRegionReaderPreference? = nil,
+    budget suppliedBudget: PasteLandingPrepareBudget? = nil
   ) -> FocusedFieldRead {
     guard ax.isTrusted() else { return .permissionLost }
     guard pid > 0, ax.isProcessRunning(pid) else { return .appTerminated }
-    // A process-local focused element survives an app switch, so the ACTIVE
-    // application is checked separately, here and on every observation. Active
-    // means front or the keyboard-focus owner (#3423).
-    guard
-      ax.destinationActivity(
-        pid: pid, capturedElement: nil, mode: .full, budget: nil) != .notActive
-    else { return .destinationMismatch }
-    let application = ax.applicationElement(pid: pid)
-    // A read behind a failed bound is unbounded: refuse rather than hang.
-    guard ax.setMessagingTimeout(application, seconds: PasteService.axMessagingTimeoutSeconds)
-    else { return .timeoutNotInstalled }
+    let budget = suppliedBudget ?? PasteLandingPrepareBudget(scheduler: scheduler, ax: ax)
+    let activity = ax.destinationActivity(
+      pid: pid, capturedElement: nil, mode: .full, budget: budget)
+    if budget.isExhaustedOrRefused {
+      return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+    }
+    guard activity != .notActive else { return .destinationMismatch }
 
-    // Electron/Chromium hosts expose nothing until asked, INCLUDING the focused
-    // element: asked after the focus query, the opt-in would never run for a
-    // host that answers `.noFocus` until it is on. Asked on EVERY capture, not
-    // once per pid: a pid cache outlives the process it names and macOS reuses
-    // pids, so a later Electron process under a remembered number would never
-    // be asked; one attribute write per paste is nothing (cloud review of
-    // PR #3054, both rounds).
-    let manualAccessibility = ax.supportsManualAccessibility(application)
+    let application = ax.applicationElement(pid: pid)
+    guard budget.admit(application) else {
+      return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+    }
+
+    let manualAccessibility = ax.supportsManualAccessibility(application, budget: budget)
+    if budget.isExhaustedOrRefused {
+      return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+    }
     if enableManualAccessibility, manualAccessibility ?? false {
-      _ = ax.enableManualAccessibility(application)
+      guard budget.admit(application) else {
+        return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+      }
+      _ = ax.enableManualAccessibility(application, budget: budget)
+      if budget.isExhaustedOrRefused {
+        return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+      }
     }
 
     let element: AXUIElement
-    switch ax.focusedElement(pid: pid) {
-    case .element(let focused): element = focused
-    case .noFocus: return .noFocus
-    case .queryFailed(let error): return .focusQueryFailed(error)
+    switch ax.focusedElement(pid: pid, application: application, budget: budget) {
+    case .element(let focused):
+      if budget.isExhaustedOrRefused {
+        return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+      }
+      element = focused
+    case .noFocus:
+      if budget.isExhaustedOrRefused {
+        return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+      }
+      return .noFocus
+    case .queryFailed(let error):
+      if budget.refusal == .timeoutNotInstalled { return .timeoutNotInstalled }
+      if budget.isExhaustedOrRefused { return .budgetExhausted }
+      return .focusQueryFailed(error)
     }
-    // A descendant does not inherit the application's timeout (#1332).
-    guard ax.setMessagingTimeout(element, seconds: PasteService.axMessagingTimeoutSeconds)
-    else { return .timeoutNotInstalled }
 
-    // Secure fields are never observed. `unreadable` is secure (fail closed).
-    if SelectionReader.isSecureField(ax.subrole(of: element)) { return .secureField }
+    guard budget.admit(element) else {
+      return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+    }
 
-    // Default selection tries `AXValue` first. An editor that has none, or answers with something
-    // that is not a string, may still expose its text through the
-    // parameterized range attribute (#3073; Excel in edit mode is the
-    // measured candidate). A FAILED value read is the host not answering,
-    // not "no value", and is not retried through the other reader.
-    // A before-image stays comparable when the same field starts exposing another attribute
-    // after a paste (#4426: WhatsApp and Messages expose an empty composer only through the range
-    // reader and a filled one through AXValue). A failed, unstable or over-limit preferred read is
-    // not an absent attribute: preserve it rather than rescuing it through a different view.
+    let subroleOutcome = ax.subrole(of: element, budget: budget)
+    if budget.isExhaustedOrRefused {
+      return budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted
+    }
+    if SelectionReader.isSecureField(subroleOutcome) { return .secureField }
+
     var preferred: (reader: PastedRegionTextReader, read: PastedRegionValueRead)?
     if let preferredReader, CFEqual(element, preferredReader.element) {
-      let read = readText(of: element, using: preferredReader.reader)
-      switch read {
-      case .absent, .notText: break
-      case .text, .failed, .tooLong, .unstable: preferred = (preferredReader.reader, read)
+      let read = Self.readText(
+        of: element, using: preferredReader.reader, ax: ax, admit: budget.admit)
+      if budget.refusal == .timeoutNotInstalled { return .timeoutNotInstalled }
+      if budget.isExhaustedOrRefused || read == nil { return .budgetExhausted }
+      if let read {
+        switch read {
+        case .absent, .notText: break
+        case .text, .failed, .tooLong, .unstable: preferred = (preferredReader.reader, read)
+        }
       }
     }
-    // `admit` never refuses here, so the optional is always a choice. The ordinary selector
-    // remains the one owner of fallback priority for every read without a usable preference.
-    let (reader, read) =
-      preferred ?? Self.selectTextReader(of: element, ax: ax, admit: { _ in true })
-      ?? (.value, .absent)
+    let chosen: (reader: PastedRegionTextReader, read: PastedRegionValueRead)?
+    if let preferred {
+      chosen = preferred
+    } else {
+      chosen = Self.selectTextReader(of: element, ax: ax, admit: budget.admit)
+      if budget.refusal == .timeoutNotInstalled { return .timeoutNotInstalled }
+      if budget.isExhaustedOrRefused || chosen == nil { return .budgetExhausted }
+    }
+    let (reader, read) = chosen ?? (.value, .absent)
     return .field(
       application: application, element: element, reader: reader, read: read,
       manualAccessibility: manualAccessibility)
@@ -1599,7 +1686,7 @@ package final class PastedRegionObserver: PastedRegionObserving {
     case .permissionLost: return .ended(.permissionLost)
     case .appTerminated: return .ended(.appTerminated)
     case .destinationMismatch: return .skipped(.destinationMismatch)
-    case .timeoutNotInstalled: return .ended(.captureUnsupported)
+    case .timeoutNotInstalled, .budgetExhausted: return .ended(.captureUnsupported)
     case .noFocus: return .skipped(.noFocusedElement)
     case .focusQueryFailed(let error): return .ended(Self.endReason(forQueryFailure: error))
     case .secureField: return .skipped(.secureField)
@@ -1650,15 +1737,17 @@ package final class PastedRegionObserver: PastedRegionObserving {
   /// stable absence; a repeated phrase is a readable field with several positions, not an
   /// ambiguity.
   package func attemptArrival(
-    pid: pid_t, pastedText: String, preferredReader: PastedRegionReaderPreference? = nil
+    pid: pid_t, pastedText: String, preferredReader: PastedRegionReaderPreference? = nil,
+    budget: PasteLandingPrepareBudget? = nil
   ) -> PastedRegionArrivalAttempt {
     switch readFocusedField(
-      pid: pid, enableManualAccessibility: false, preferredReader: preferredReader)
+      pid: pid, enableManualAccessibility: false, preferredReader: preferredReader, budget: budget)
     {
     case .permissionLost: return .permissionLost
     case .appTerminated: return .appTerminated
     case .destinationMismatch: return .destinationMismatch
     case .timeoutNotInstalled: return .unsupported(.timeoutNotInstalled)
+    case .budgetExhausted: return .queryFailed(.cannotComplete)
     case .noFocus: return .noFocus
     case .focusQueryFailed(let error): return .queryFailed(error)
     case .secureField: return .secureField
@@ -1706,12 +1795,17 @@ package final class PastedRegionObserver: PastedRegionObserving {
   /// field.
   package static func readText(
     of element: AXUIElement, using reader: PastedRegionTextReader,
-    ax: any PastedRegionAXOperations, admit: @MainActor (AXUIElement) -> Bool
+    ax: any PastedRegionAXOperations, admit: @MainActor (AXUIElement) -> Bool,
+    onError: (@MainActor (AXError) -> Void)? = nil
   ) -> PastedRegionValueRead? {
+    func forwardFailure(_ read: PastedRegionValueRead) -> PastedRegionValueRead {
+      if case .failed(let error) = read { onError?(error) }
+      return read
+    }
     switch reader {
     case .value:
       guard admit(element) else { return nil }
-      let read = ax.readValue(of: element)
+      let read = forwardFailure(ax.readValue(of: element))
       if case .text(let value) = read, value.utf16.count > PastedRegionTiming.maxValueUTF16 {
         return .tooLong
       }
@@ -1719,35 +1813,34 @@ package final class PastedRegionObserver: PastedRegionObserving {
     case .range:
       guard admit(element) else { return nil }
       switch ax.characterCount(of: element) {
-      case .failed(let error): return .failed(error)
+      case .failed(let error):
+        onError?(error)
+        return .failed(error)
       case .absent: return .absent
       case .count(let count):
         guard count >= 0 else { return .absent }
         guard count <= PastedRegionTiming.maxValueUTF16 else { return .tooLong }
         guard count > 0 else { return .text("") }
         guard admit(element) else { return nil }
-        let read = ax.string(of: element, location: 0, length: count)
+        let read = forwardFailure(ax.string(of: element, location: 0, length: count))
         if read == .notText { return read }
-        // The host can change between the calls: a range read of the OLD
-        // count then returns an exact-length PREFIX of the new text, a
-        // different length, or fails because the range no longer exists
-        // (Codex grounded review r1, cloud review of PR #3077). The count is
-        // read again after the text; a different count is one class,
-        // `unstable`, and never a verdict on the host. A length mismatch under
-        // a STABLE count is the host's own answer disagreeing with its count
-        // (measured on other hosts, accessibility-macos.md) and stays `absent`.
         guard admit(element) else { return nil }
         switch ax.characterCount(of: element) {
         case .count(let current) where current > PastedRegionTiming.maxValueUTF16:
+          if case .failed = read { return read }
           return .tooLong
         case .count(let current) where current != count:
           return .unstable
         case .count:
+          if case .failed = read { return read }
           if case .text(let value) = read, value.utf16.count != count { return .absent }
           return read
         case .absent:
+          if case .failed = read { return read }
           return .absent
         case .failed(let error):
+          if case .failed = read { return read }
+          onError?(error)
           return .failed(error)
         }
       }
@@ -1757,51 +1850,50 @@ package final class PastedRegionObserver: PastedRegionObserving {
       switch ax.textMarkerRange(of: element) {
       case .range(let marked): range = marked
       case .absent: return .absent
-      case .failed(let error): return .failed(error)
+      case .failed(let error):
+        onError?(error)
+        return .failed(error)
       }
       guard admit(element) else { return nil }
-      let read = ax.string(of: element, textMarkerRange: range)
-      // The size is known only once the string arrives, so the cap rejects it after receipt.
+      let read = forwardFailure(ax.string(of: element, textMarkerRange: range))
       if case .text(let value) = read, value.utf16.count > PastedRegionTiming.maxValueUTF16 {
         return .tooLong
       }
       guard case .text = read else { return read }
-      // As the range reader re-reads its count: a paste landing between the two calls leaves the
-      // saved range describing the OLD text, so the string is a prefix of the new one. The range is
-      // read again after the text; a different range is `unstable` (retryable), never a verdict
-      // (second-pass review of #3863).
       guard admit(element) else { return nil }
       switch ax.textMarkerRange(of: element) {
       case .range(let current): return CFEqual(current, range) ? read : .unstable
       case .absent: return .absent
-      case .failed(let error): return .failed(error)
+      case .failed(let error):
+        onError?(error)
+        return .failed(error)
       }
     }
   }
 
-  /// The ONE choice of reader for a field, shared by the arrival session's baseline and every
-  /// focused read (#3863). Returns the reader and what it read, or nil when `admit` refused (not
-  /// an answer about the field).
-  /// - `AXValue` first.
-  /// - An absent or non-text value falls through to the range reader (#3073), unchanged.
-  /// - A successful EMPTY value on an `AXWebArea` is read again through text markers. A marker
-  ///   answer that is text (empty included), too long or failed is kept; a host without marker
-  ///   support (absent or non-text) keeps the value read. Other roles keep the value read.
   package static func selectTextReader(
     of element: AXUIElement, ax: any PastedRegionAXOperations,
-    admit: @MainActor (AXUIElement) -> Bool
+    admit: @MainActor (AXUIElement) -> Bool,
+    onError: (@MainActor (AXError) -> Void)? = nil
   ) -> (reader: PastedRegionTextReader, read: PastedRegionValueRead)? {
-    guard let read = readText(of: element, using: .value, ax: ax, admit: admit) else { return nil }
+    guard
+      let read = readText(of: element, using: .value, ax: ax, admit: admit, onError: onError)
+    else { return nil }
     switch read {
     case .absent, .notText:
-      guard let ranged = readText(of: element, using: .range, ax: ax, admit: admit) else {
+      guard
+        let ranged = readText(of: element, using: .range, ax: ax, admit: admit, onError: onError)
+      else {
         return nil
       }
       return (.range, ranged)
     case .text(let value) where value.isEmpty:
       guard admit(element) else { return nil }
       guard ax.role(of: element) == "AXWebArea" else { return (.value, read) }
-      guard let marked = readText(of: element, using: .textMarkers, ax: ax, admit: admit) else {
+      guard
+        let marked = readText(
+          of: element, using: .textMarkers, ax: ax, admit: admit, onError: onError)
+      else {
         return nil
       }
       switch marked {
@@ -1838,22 +1930,35 @@ package final class PastedRegionObserver: PastedRegionObserving {
     // that time is not added, and an already-expired deadline ends at once,
     // before anything is registered.
     let deadline = target.pastedAtMs + PastedRegionTiming.ceilingMs
-    guard scheduler.nowMs < deadline else {
+    let initialRemaining = deadline - scheduler.nowMs
+    guard initialRemaining > 0 else {
       watch = w
       end(.ceilingElapsed)
       return
     }
-    // #3368: the window read goes to the field handle capture already bounded; the window handle
-    // it returns gets its own timeout before its title is read (a timeout binds only the handle it
-    // was set on). A failed read or install turns off only the replaced-box check.
-    if case .window(let window) = ax.window(of: target.element),
-      ax.setMessagingTimeout(window, seconds: PasteService.axMessagingTimeoutSeconds)
+    let startBudget = PasteLandingPrepareBudget(
+      totalMs: min(PasteLandingPrepareBudget.defaultMs, initialRemaining),
+      scheduler: scheduler, ax: ax)
+    // Snapshot the starting window & title without letting a window-timeout failure poison the
+    // registration budget on the watched target element/application.
+    if startBudget.admit(target.element),
+      case .window(let window) = ax.window(of: target.element, budget: startBudget),
+      !startBudget.isExhaustedOrRefused
     {
-      w.startWindow = window
-      w.startWindowTitle = ax.title(of: window)
+      let remSeconds = min(
+        PasteService.axMessagingTimeoutSeconds,
+        Double(max(0, startBudget.remainingMs)) / 1000.0)
+      if remSeconds > 0, ax.setMessagingTimeout(window, seconds: remSeconds) {
+        let title = ax.title(of: window, budget: nil)
+        if !startBudget.isExhaustedOrRefused {
+          w.startWindow = window
+          w.startWindowTitle = title
+        }
+      }
     }
     w.registration = ax.register(
-      pid: target.pid, element: target.element, application: target.application
+      pid: target.pid, element: target.element, application: target.application,
+      admit: startBudget.admit
     ) { [weak self] notification in
       self?.handle(notification, generation: gen)
     }
@@ -1966,11 +2071,10 @@ package final class PastedRegionObserver: PastedRegionObserving {
   /// re-validates the destination; value-changed notifications included,
   /// because an inactive application keeps its focused element.
   @discardableResult
-  /// `source` names what triggered this read, for the `learn_read_changed`
-  /// log line that measures which hosts deliver per-keystroke notifications.
-  private func evaluate(generation gen: UInt64, checkIdentity: Bool, source: String = "poll")
-    -> Observation
-  {
+  private func evaluate(
+    generation gen: UInt64, checkIdentity: Bool, source: String = "poll",
+    budget suppliedBudget: PasteLandingPrepareBudget? = nil
+  ) -> Observation {
     guard let w = watch, w.generation == gen else { return .ended }
     if endIfPastDeadline(generation: gen) { return .ended }
     let target = w.target
@@ -1982,17 +2086,30 @@ package final class PastedRegionObserver: PastedRegionObserving {
       end(.appTerminated)
       return .ended
     }
+    let budget = suppliedBudget ?? PasteLandingPrepareBudget(scheduler: scheduler, ax: ax)
     if checkIdentity {
-      guard
-        ax.destinationActivity(
-          pid: target.pid, capturedElement: nil, mode: .full, budget: nil)
-          != .notActive
-      else {
+      let activity = ax.destinationActivity(
+        pid: target.pid, capturedElement: nil, mode: .full, budget: budget)
+      if endIfPastDeadline(generation: gen) { return .ended }
+      if budget.isExhaustedOrRefused {
+        return recordReadFailure(
+          error: .cannotComplete, kind: "budgetExhausted", permitsLostBoxFlush: false,
+          generation: gen)
+      }
+      guard activity != .notActive else {
         end(.focusChanged)
         return .ended
       }
-      switch ax.focusedElement(pid: target.pid) {
+      let focusedResult = ax.focusedElement(
+        pid: target.pid, application: target.application, budget: budget)
+      if endIfPastDeadline(generation: gen) { return .ended }
+      switch focusedResult {
       case .element(let focused):
+        if budget.isExhaustedOrRefused {
+          return recordReadFailure(
+            error: .cannotComplete, kind: "budgetExhausted", permitsLostBoxFlush: false,
+            generation: gen)
+        }
         if CFEqual(focused, target.element) {
           watch?.focusAwayAtMs = nil
         } else if focusAwayTooLong(generation: gen) {
@@ -2000,49 +2117,56 @@ package final class PastedRegionObserver: PastedRegionObserving {
           return .ended
         }
       case .noFocus:
+        if budget.isExhaustedOrRefused {
+          return recordReadFailure(
+            error: .cannotComplete, kind: "budgetExhausted", permitsLostBoxFlush: false,
+            generation: gen)
+        }
         if focusAwayTooLong(generation: gen) {
           end(.focusChanged)
           return .ended
         }
       case .queryFailed(let error):
-        // Discovering the focused element failed; the watched box itself was
-        // never read, so this says nothing about it (cloud review of #3087).
         return recordReadFailure(
           error: error, kind: "focusQueryFailed(\(error.rawValue))", permitsLostBoxFlush: false,
           generation: gen)
       }
     }
-    let read = readText(of: target.element, using: target.reader)
-    // The read took time (up to three bounded AX calls on the range path); a
-    // deadline that passed meanwhile beats every reason the read could name,
-    // including an emptied box or a failed read (second-pass review of
-    // #3073; this check used to sit after the region was located, where it
-    // could not reach those ends).
+    let readResult = Self.readText(
+      of: target.element, using: target.reader, ax: ax, admit: budget.admit)
     if endIfPastDeadline(generation: gen) { return .ended }
+    guard let read = readResult else {
+      return recordReadFailure(
+        error: .cannotComplete, kind: "budgetExhausted", permitsLostBoxFlush: false,
+        generation: gen)
+    }
     switch read {
     case .failed(let error):
-      // #3368: a chat app that replaces its composer on send (Codex) answers the old handle with
-      // `invalidUIElement` while focus already sits on the new, empty composer. That box went
-      // away: end as `elementDestroyed`, whose pending fix is strong evidence, instead of three
-      // failed reads ending `captureUnsupported` with weak evidence.
-      if error == .invalidUIElement, checkIdentity {
-        let replaced = replacedBoxRole(of: w)
-        // The candidate reads took time, whichever way they answered.
+      if error == .invalidUIElement, checkIdentity, !budget.isExhaustedOrRefused {
+        let replaced = replacedBoxRole(of: w, budget: budget)
         if endIfPastDeadline(generation: gen) { return .ended }
         if case .failure(let refusal) = replaced {
+          if refusal == .budgetExhausted {
+            return recordReadFailure(
+              error: .cannotComplete, kind: "budgetExhausted", permitsLostBoxFlush: false,
+              generation: gen)
+          }
           log?("learn_box_kept reason=\(refusal.rawValue)")
           if refusal == .notATextBox, deferBoxCheck(generation: gen) { return .failed }
         }
         if case .success(let role) = replaced {
-          guard
-            ax.destinationActivity(
-              pid: target.pid, capturedElement: nil, mode: .full, budget: nil)
-              != .notActive
-          else {
+          let replacedActivity = ax.destinationActivity(
+            pid: target.pid, capturedElement: nil, mode: .full, budget: budget)
+          if endIfPastDeadline(generation: gen) { return .ended }
+          if budget.isExhaustedOrRefused {
+            return recordReadFailure(
+              error: .cannotComplete, kind: "budgetExhausted", permitsLostBoxFlush: false,
+              generation: gen)
+          }
+          guard replacedActivity != .notActive else {
             end(.focusChanged)
             return .ended
           }
-          if endIfPastDeadline(generation: gen) { return .ended }
           log?("learn_box_replaced role=\(role)")
           end(.elementDestroyed)
           return .ended
@@ -2128,7 +2252,7 @@ package final class PastedRegionObserver: PastedRegionObserving {
           if w.weakSettleAwaitingUpgrade, !w.changedSinceSettled {
             let deadline = watch?.caretDeadlineMs
             watch?.caretDeadlineMs = nil
-            let trigger = settleTrigger(generation: gen)
+            let trigger = settleTrigger(generation: gen, budget: budget)
             watch?.caretDeadlineMs = deadline
             // The caret read took time: an expired watch ends, it does not upgrade.
             if endIfPastDeadline(generation: gen) { return .ended }
@@ -2188,53 +2312,84 @@ package final class PastedRegionObserver: PastedRegionObserving {
   /// fix then New chat); the window title is what tells them apart: a send keeps the conversation
   /// and its title, a switch changes it, so a changed or unreadable title refuses and the
   /// half-typed fix keeps today's weak lost-box path.
-  private func replacedBoxRole(of w: Watch) -> Result<String, ReplacedBoxRefusal> {
-    // An empty title names no conversation, so it cannot tell a switch from a send.
+  private func replacedBoxRole(
+    of w: Watch, budget: PasteLandingPrepareBudget
+  ) -> Result<String, ReplacedBoxRefusal> {
     guard let startWindow = w.startWindow, let startTitle = w.startWindowTitle, !startTitle.isEmpty
     else {
       return .failure(.startWindowUnknown)
     }
     let target = w.target
-    guard case .element(let candidate) = ax.focusedElement(pid: target.pid) else {
+    let focusResult = ax.focusedElement(
+      pid: target.pid, application: target.application, budget: budget)
+    if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+    guard case .element(let candidate) = focusResult else {
       return .failure(.noFocus)
     }
     guard !CFEqual(candidate, target.element) else { return .failure(.sameElement) }
-    // A fresh handle does not inherit any timeout; install it before the first call on it.
-    guard ax.setMessagingTimeout(candidate, seconds: PasteService.axMessagingTimeoutSeconds) else {
-      return .failure(.timeoutNotInstalled)
+    guard budget.admit(candidate) else {
+      return .failure(
+        budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted)
     }
     guard ax.pid(of: candidate) == target.pid else { return .failure(.otherProcess) }
-    guard !SelectionReader.isSecureField(ax.subrole(of: candidate)) else {
+    guard budget.admit(candidate) else {
+      return .failure(
+        budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted)
+    }
+    let subroleOutcome = ax.subrole(of: candidate, budget: budget)
+    if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+    guard !SelectionReader.isSecureField(subroleOutcome) else {
       return .failure(.secure)
     }
-    guard let role = ax.role(of: candidate), role == "AXTextArea" || role == "AXTextField" else {
+    guard budget.admit(candidate) else {
+      return .failure(
+        budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted)
+    }
+    let candidateRole = ax.role(of: candidate, budget: budget)
+    if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+    guard let role = candidateRole, role == "AXTextArea" || role == "AXTextField" else {
       return .failure(.notATextBox)
     }
-    guard case .window(let window) = ax.window(of: candidate), CFEqual(window, startWindow) else {
+    guard budget.admit(candidate) else {
+      return .failure(
+        budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted)
+    }
+    let windowResult = ax.window(of: candidate, budget: budget)
+    if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+    guard case .window(let window) = windowResult, CFEqual(window, startWindow) else {
       return .failure(.otherWindow)
     }
-    // This window handle is new too: bound it before asking for its title.
-    guard ax.setMessagingTimeout(window, seconds: PasteService.axMessagingTimeoutSeconds) else {
-      return .failure(.timeoutNotInstalled)
+    guard budget.admit(window) else {
+      return .failure(
+        budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted)
     }
-    guard ax.title(of: window) == startTitle else { return .failure(.titleChanged) }
-    // `.value` only: the roles above answer AXValue, and an unreadable value refuses.
-    guard case .text(let value) = readText(of: candidate, using: .value) else {
+    let windowTitle = ax.title(of: window, budget: budget)
+    if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+    guard windowTitle == startTitle else { return .failure(.titleChanged) }
+    let valueRead = Self.readText(
+      of: candidate, using: .value, ax: ax, admit: budget.admit,
+      onError: { budget.noteAXError($0) })
+    if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+    guard case .text(let value) = valueRead else {
       return .failure(.unreadable)
     }
-    // A send leaves the new box EMPTY: no text, or only its placeholder. A box rebuilt with text
-    // in it (a composer re-rendered mid-edit that kept a newer edit than `lastRegion`) is not a
-    // send, whatever that text is (cloud review of PR #3957).
-    // Only line breaks are ignored (Codex appends one to its placeholder); spaces a person typed
-    // are text.
     let shown = value.trimmingCharacters(in: .newlines)
-    guard
-      shown.isEmpty
-        || ax.placeholderTexts(of: candidate).contains(where: {
-          !$0.isEmpty && $0.trimmingCharacters(in: .newlines) == shown
-        })
-    else { return .failure(.notEmpty) }
-    return .success(role)
+    if shown.isEmpty { return .success(role) }
+
+    for attribute in [kAXPlaceholderValueAttribute as CFString, kAXDescriptionAttribute as CFString] {
+      guard budget.admit(candidate) else {
+        return .failure(
+          budget.refusal == .timeoutNotInstalled ? .timeoutNotInstalled : .budgetExhausted)
+      }
+      let placeholder = ax.placeholderAttribute(of: candidate, attribute: attribute, budget: budget)
+      if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+      if let placeholder, !placeholder.isEmpty,
+        placeholder.trimmingCharacters(in: .newlines) == shown
+      {
+        return .success(role)
+      }
+    }
+    return .failure(.notEmpty)
   }
 
   /// #3368: focus is mid-way through a rebuilt composer: check again shortly instead of counting
@@ -2260,6 +2415,7 @@ package final class PastedRegionObserver: PastedRegionObserving {
     case noFocus = "no_focus"
     case sameElement = "same_element"
     case timeoutNotInstalled = "timeout_not_installed"
+    case budgetExhausted = "budget_exhausted"
     case otherProcess = "other_process"
     case secure
     case notATextBox = "not_a_text_box"
@@ -2327,12 +2483,16 @@ package final class PastedRegionObserver: PastedRegionObserving {
       else { return }
       // This timer has fired; a fresh interval must be armed explicitly.
       self.watch?.settle = nil
-      guard self.evaluate(generation: gen, checkIdentity: true, source: "settle") == .unchanged,
+      let settleBudget = PasteLandingPrepareBudget(scheduler: self.scheduler, ax: self.ax)
+      guard
+        self.evaluate(
+          generation: gen, checkIdentity: true, source: "settle", budget: settleBudget)
+          == .unchanged,
         let fresh = self.watch, fresh.generation == gen, fresh.changeRevision == revision,
         fresh.changedSinceSettled
       else { return }
       if self.endIfPastDeadline(generation: gen) { return }
-      let trigger = self.settleTrigger(generation: gen)
+      let trigger = self.settleTrigger(generation: gen, budget: settleBudget)
       // The caret read is another pair of AX calls: the ceiling may have
       // passed meanwhile (Codex r32).
       if self.endIfPastDeadline(generation: gen) { return }
@@ -2381,46 +2541,75 @@ package final class PastedRegionObserver: PastedRegionObserving {
   /// another element of the same app (an autocomplete popup), no focus, or a
   /// failed second focus query all wait; the existing focus grace ends the
   /// watch if focus stays away, and `caretCapMs` bounds every wait.
-  private func settleTrigger(generation gen: UInt64) -> SettleTrigger? {
+  private func settleTrigger(
+    generation gen: UInt64, budget: PasteLandingPrepareBudget
+  ) -> SettleTrigger? {
     guard let w = watch, w.generation == gen else { return nil }
     let now = scheduler.nowMs
     if let deadline = w.caretDeadlineMs, now >= deadline { return .cap }
-    let stillEditing: Bool
-    switch ax.focusedElement(pid: w.target.pid) {
-    case .element(let focused) where CFEqual(focused, w.target.element):
-      switch ax.selectedRange(of: focused) {
-      case .unavailable:
-        return .fallbackQuiet
-      case .range(let location, let length):
-        // A foreign implementation's range: negative, overflowing or past the
-        // field's last good length is malformed, never "outside".
-        guard location >= 0, length >= 0 else { return .fallbackQuiet }
-        let (selectionEnd, overflow) = location.addingReportingOverflow(length)
-        guard !overflow, selectionEnd <= w.lastValueUTF16Count else { return .fallbackQuiet }
-        let envelope = PastedRegionLocator.changedEnvelope(
-          pasted: w.target.renderedText, region: w.lastRegion)
-        let spanStart = w.lastRegionStart + envelope.lowerBound
-        let spanEnd = w.lastRegionStart + envelope.upperBound
-        if length == 0 {
-          // A caret inside the span, or immediately after it (typing appends there).
-          stillEditing = location >= spanStart && location <= spanEnd
-        } else {
-          // A selection that overlaps the span.
-          stillEditing = location < spanEnd && selectionEnd > spanStart
+    var resolvedTrigger: SettleTrigger? = nil
+    var deferStillEditing = false
+    if budget.isExhaustedOrRefused {
+      deferStillEditing = true
+    } else {
+      switch ax.focusedElement(pid: w.target.pid, application: w.target.application, budget: budget) {
+      case .element(let focused)
+      where !budget.isExhaustedOrRefused && CFEqual(focused, w.target.element):
+        guard budget.admit(focused) else {
+          deferStillEditing = true
+          break
         }
+        let range = ax.selectedRange(of: focused, budget: budget)
+        if budget.isExhaustedOrRefused {
+          deferStillEditing = true
+          break
+        }
+        switch range {
+        case .unavailable:
+          resolvedTrigger = .fallbackQuiet
+        case .range(let location, let length):
+          // A foreign implementation's range: negative, overflowing or past the
+          // field's last good length is malformed, never "outside".
+          guard location >= 0, length >= 0 else {
+            resolvedTrigger = .fallbackQuiet
+            break
+          }
+          let (selectionEnd, overflow) = location.addingReportingOverflow(length)
+          guard !overflow, selectionEnd <= w.lastValueUTF16Count else {
+            resolvedTrigger = .fallbackQuiet
+            break
+          }
+          let envelope = PastedRegionLocator.changedEnvelope(
+            pasted: w.target.renderedText, region: w.lastRegion)
+          let spanStart = w.lastRegionStart + envelope.lowerBound
+          let spanEnd = w.lastRegionStart + envelope.upperBound
+          let stillEditing: Bool
+          if length == 0 {
+            // A caret inside the span, or immediately after it (typing appends there).
+            stillEditing = location >= spanStart && location <= spanEnd
+          } else {
+            // A selection that overlaps the span.
+            stillEditing = location < spanEnd && selectionEnd > spanStart
+          }
+          if stillEditing {
+            deferStillEditing = true
+          } else {
+            resolvedTrigger = .caretLeft
+          }
+        }
+      case .element, .noFocus:
+        // Focus is elsewhere in the same app for now (a popup): wait; the poll's
+        // focus grace decides whether it stays away.
+        deferStillEditing = true
+      case .queryFailed(let error):
+        if error == .cannotComplete { budget.noteAXError(error) }
+        deferStillEditing = true
       }
-    case .element, .noFocus:
-      // Focus is elsewhere in the same app for now (a popup): wait; the poll's
-      // focus grace decides whether it stays away.
-      stillEditing = true
-    case .queryFailed:
-      // The identity check moments ago succeeded; a failure now is a
-      // transient second-sample disagreement, not proof the host lacks a
-      // caret. Wait under the same bounded cap (Codex r32).
-      stillEditing = true
     }
-    guard stillEditing else { return .caretLeft }
-    // The AX calls above took time: re-sample before deciding the cap.
+    if let resolvedTrigger { return resolvedTrigger }
+    guard deferStillEditing else { return nil }
+    // The AX calls above took time: re-sample before deciding/initializing the cap so repeated
+    // exhausted ticks never bypass `caretCapMs`.
     let afterCaretRead = scheduler.nowMs
     if let deadline = w.caretDeadlineMs, afterCaretRead >= deadline { return .cap }
     if w.caretDeadlineMs == nil {
@@ -2527,7 +2716,27 @@ package final class TaskPastedRegionScheduler: PastedRegionScheduling {
 /// the documented Electron opt-in.
 @MainActor
 package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
-  package init() {}
+  package struct ObserverOperations {
+    package var onCreateAttempt: (@MainActor () -> Void)?
+    package var onAddAttempt: (@MainActor () -> Void)?
+    package var beforeRemoveHook: (@Sendable () -> Void)?
+
+    package init(
+      onCreateAttempt: (@MainActor () -> Void)? = nil,
+      onAddAttempt: (@MainActor () -> Void)? = nil,
+      beforeRemoveHook: (@Sendable () -> Void)? = nil
+    ) {
+      self.onCreateAttempt = onCreateAttempt
+      self.onAddAttempt = onAddAttempt
+      self.beforeRemoveHook = beforeRemoveHook
+    }
+  }
+
+  private let observerOperations: ObserverOperations
+
+  package init(observerOperations: ObserverOperations = ObserverOperations()) {
+    self.observerOperations = observerOperations
+  }
 
   package func isTrusted() -> Bool { AXIsProcessTrusted() }
 
@@ -2550,6 +2759,13 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
     case .none: return .noFocus
     case .queryFailed(let error): return .queryFailed(error)
     }
+  }
+
+  package func focusedElement(
+    pid: pid_t, application: AXUIElement, budget: PasteLandingPrepareBudget
+  ) -> PastedRegionFocus {
+    guard budget.admit(application) else { return .queryFailed(.cannotComplete) }
+    return focusedElement(ofApplication: application, budget: budget)
   }
 
   package func setMessagingTimeout(_ element: AXUIElement, seconds: Double) -> Bool {
@@ -2589,7 +2805,8 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
       admit = { handle, cap in budget.admit(handle, cappedAt: cap) }
     }
     return PasteService.readKeyboardFocus(
-      cap: PasteService.keyboardFocusReadCapSeconds, admit: admit)
+      cap: PasteService.keyboardFocusReadCapSeconds, admit: admit,
+      onFailure: { error in budget?.noteAXError(error) })
   }
 
   package func destinationActivity(
@@ -2609,22 +2826,54 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
   }
 
   package func subrole(of element: AXUIElement) -> SelectionReader.SubroleOutcome {
+    subrole(of: element, budget: nil)
+  }
+
+  package func subrole(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> SelectionReader.SubroleOutcome
+  {
     var ref: CFTypeRef?
     let error = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &ref)
+    if error == .cannotComplete { budget?.noteAXError(error) }
     return SelectionReader.resolveSubrole(error: error, value: ref)
   }
 
   // The Electron opt-in has one owner (#3986); this adapter keeps the seam its tests fake.
   package func supportsManualAccessibility(_ application: AXUIElement) -> Bool? {
-    AccessibilityWake.supportsManualAccessibility(application)
+    supportsManualAccessibility(application, budget: nil)
+  }
+
+  package func supportsManualAccessibility(
+    _ application: AXUIElement, budget: PasteLandingPrepareBudget?
+  ) -> Bool? {
+    let result = AccessibilityWake.supportsManualAccessibilityResult(application)
+    if result.error == .cannotComplete { budget?.noteAXError(result.error) }
+    return result.supported
   }
 
   package func enableManualAccessibility(_ application: AXUIElement) -> Bool {
-    AccessibilityWake.enableManualAccessibility(application)
+    enableManualAccessibility(application, budget: nil)
+  }
+
+  package func enableManualAccessibility(
+    _ application: AXUIElement, budget: PasteLandingPrepareBudget?
+  ) -> Bool {
+    let result = AccessibilityWake.enableManualAccessibilityResult(application)
+    if result.error == .cannotComplete { budget?.noteAXError(result.error) }
+    return result.enabled
   }
 
   package func selectedRange(of element: AXUIElement) -> PastedRegionSelectedRange {
-    guard let range = PasteService.selectedRange(of: element) else { return .unavailable }
+    selectedRange(of: element, budget: nil)
+  }
+
+  package func selectedRange(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> PastedRegionSelectedRange
+  {
+    guard
+      let range = PasteService.selectedRange(
+        of: element, onError: { error in budget?.noteAXError(error) })
+    else { return .unavailable }
     return .range(location: range.location, length: range.length)
   }
 
@@ -2691,27 +2940,44 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
   }
 
   package func title(of element: AXUIElement) -> String? {
+    title(of: element, budget: nil)
+  }
+
+  package func title(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
     var ref: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &ref) == .success,
-      let value = ref, CFGetTypeID(value) == CFStringGetTypeID()
+    let error = AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &ref)
+    if error == .cannotComplete { budget?.noteAXError(error) }
+    guard error == .success, let value = ref, CFGetTypeID(value) == CFStringGetTypeID()
     else { return nil }
     return value as? String
   }
 
   package func placeholderTexts(of element: AXUIElement) -> [String] {
-    [kAXPlaceholderValueAttribute, kAXDescriptionAttribute].compactMap { attribute in
-      var ref: CFTypeRef?
-      guard AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success,
-        let value = ref, CFGetTypeID(value) == CFStringGetTypeID()
-      else { return nil }
-      return value as? String
+    [kAXPlaceholderValueAttribute as CFString, kAXDescriptionAttribute as CFString].compactMap {
+      placeholderAttribute(of: element, attribute: $0, budget: nil)
     }
   }
 
-  package func role(of element: AXUIElement) -> String? {
+  package func placeholderAttribute(
+    of element: AXUIElement, attribute: CFString, budget: PasteLandingPrepareBudget?
+  ) -> String? {
     var ref: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &ref) == .success,
-      let value = ref, CFGetTypeID(value) == CFStringGetTypeID()
+    let error = AXUIElementCopyAttributeValue(element, attribute, &ref)
+    if error == .cannotComplete { budget?.noteAXError(error) }
+    guard error == .success, let value = ref, CFGetTypeID(value) == CFStringGetTypeID()
+    else { return nil }
+    return value as? String
+  }
+
+  package func role(of element: AXUIElement) -> String? {
+    role(of: element, budget: nil)
+  }
+
+  package func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
+    var ref: CFTypeRef?
+    let error = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &ref)
+    if error == .cannotComplete { budget?.noteAXError(error) }
+    guard error == .success, let value = ref, CFGetTypeID(value) == CFStringGetTypeID()
     else { return nil }
     return value as? String
   }
@@ -2755,9 +3021,16 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
   }
 
   package func focusedElement(ofApplication application: AXUIElement) -> PastedRegionFocus {
+    focusedElement(ofApplication: application, budget: nil)
+  }
+
+  package func focusedElement(
+    ofApplication application: AXUIElement, budget: PasteLandingPrepareBudget?
+  ) -> PastedRegionFocus {
     var ref: CFTypeRef?
     let error = AXUIElementCopyAttributeValue(
       application, kAXFocusedUIElementAttribute as CFString, &ref)
+    if error == .cannotComplete { budget?.noteAXError(error) }
     // The same mapping as `PasteService.focusedElement`: `.noValue` is the ordinary unfocused
     // answer; a successful call with nothing usable is an absence, not a failure.
     if PasteService.isUnfocusedResponse(error) { return .noFocus }
@@ -2772,7 +3045,15 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
   }
 
   package func window(of element: AXUIElement) -> PastedRegionWindowRead {
-    Self.windowRead(element, attribute: kAXWindowAttribute as CFString)
+    window(of: element, budget: nil)
+  }
+
+  package func window(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
+    -> PastedRegionWindowRead
+  {
+    let result = Self.windowRead(element, attribute: kAXWindowAttribute as CFString)
+    if case .failed(let error) = result, error == .cannotComplete { budget?.noteAXError(error) }
+    return result
   }
 
   package func focusedWindow(of application: AXUIElement) -> PastedRegionWindowRead {
@@ -2802,7 +3083,8 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
     handler: @escaping @MainActor (PastedRegionAXNotification, AXUIElement) -> Void
   ) -> (any PastedRegionAXRegistration)? {
     Registration.make(
-      pid: pid, element: element, application: application, admit: admit, handler: handler)
+      pid: pid, element: element, application: application, admit: admit,
+      observerOperations: observerOperations, handler: handler)
   }
 
   /// One `AXObserver` per watch. The C callback receives the registration as
@@ -2812,46 +3094,85 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
     pid: pid_t, element: AXUIElement, application: AXUIElement,
     handler: @escaping @MainActor (PastedRegionAXNotification) -> Void
   ) -> (any PastedRegionAXRegistration)? {
-    Registration.make(
+    register(
       pid: pid, element: element, application: application, admit: { _ in true },
-      handler: { kind, _ in handler(kind) })
+      handler: handler)
+  }
+
+  package func register(
+    pid: pid_t, element: AXUIElement, application: AXUIElement,
+    admit: @MainActor (AXUIElement) -> Bool,
+    handler: @escaping @MainActor (PastedRegionAXNotification) -> Void
+  ) -> (any PastedRegionAXRegistration)? {
+    Registration.make(
+      pid: pid, element: element, application: application, admit: admit,
+      observerOperations: observerOperations, handler: { kind, _ in handler(kind) })
+  }
+
+  private struct ObserverRemovalPayload: @unchecked Sendable {
+    let observer: AXObserver
+    let removals: [(AXUIElement, CFString)]
+    let beforeRemoveHook: (@Sendable () -> Void)?
   }
 
   @MainActor
   final class Registration: PastedRegionAXRegistration {
+    private static let teardownQueue = DispatchQueue(
+      label: "com.enviouswispr.ax-observer-teardown", qos: .userInitiated)
+
     private let observer: AXObserver
-    private let element: AXUIElement?
-    private let application: AXUIElement
     private var handler: (@MainActor (PastedRegionAXNotification, AXUIElement) -> Void)?
     private var registered: [(AXUIElement, CFString)] = []
     private var sourceAdded = false
+    private let beforeRemoveHook: (@Sendable () -> Void)?
 
-    private init(observer: AXObserver, element: AXUIElement?, application: AXUIElement) {
+    private init(observer: AXObserver, beforeRemoveHook: (@Sendable () -> Void)?) {
       self.observer = observer
-      self.element = element
-      self.application = application
+      self.beforeRemoveHook = beforeRemoveHook
     }
 
-    /// `admit` is asked before each `AXObserverAddNotification`; a refusal stops registering and
-    /// keeps what already succeeded (the learn watcher passes an `admit` that never refuses).
+    /// `admit` is asked before each `AXObserverAddNotification` using registration-owned handles
+    /// so teardown never shares a handle with a subsequent watch. If a distinct field handle cannot
+    /// be verified within budget, element notifications are skipped in favor of app-only partial
+    /// registration + polling.
     static func make(
       pid: pid_t, element: AXUIElement?, application: AXUIElement,
       admit: @MainActor (AXUIElement) -> Bool,
+      observerOperations: ObserverOperations = ObserverOperations(),
       handler: @escaping @MainActor (PastedRegionAXNotification, AXUIElement) -> Void
     ) -> Registration? {
-      // The budget is asked before the observer exists: a spent budget creates nothing.
-      guard admit(application) else { return nil }
+      let registrationApp = AXUIElementCreateApplication(pid)
+      guard admit(registrationApp) else { return nil }
+      var registrationField: AXUIElement? = nil
+      if let sourceElement = element, admit(registrationApp) {
+        var focusedRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(
+          registrationApp, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
+          let focusedValue = focusedRef,
+          CFGetTypeID(focusedValue) == AXUIElementGetTypeID()
+        {
+          // swift-format-ignore: NeverForceUnwrap — guarded by CFGetTypeID check above.
+          let candidate = focusedValue as! AXUIElement
+          if CFEqual(candidate, sourceElement), candidate !== sourceElement {
+            registrationField = candidate
+          }
+        }
+      }
+      guard admit(registrationApp) else { return nil }
+      observerOperations.onCreateAttempt?()
       var observerRef: AXObserver?
       let created = AXObserverCreate(pid, Registration.callback, &observerRef)
       guard created == .success, let observer = observerRef else { return nil }
       let registration = Registration(
-        observer: observer, element: element, application: application)
+        observer: observer, beforeRemoveHook: observerOperations.beforeRemoveHook)
       registration.handler = handler
       let refcon = Unmanaged.passUnretained(registration).toOpaque()
-      let wanted = PastedRegionRegistrationPlan.wanted(element: element, application: application)
+      let wanted = PastedRegionRegistrationPlan.wanted(
+        element: registrationField, application: registrationApp)
       registration.registered = PastedRegionRegistrationPlan.register(wanted, admit: admit) {
         target, kind in
-        AXObserverAddNotification(observer, target, Self.name(of: kind), refcon) == .success
+        observerOperations.onAddAttempt?()
+        return AXObserverAddNotification(observer, target, Self.name(of: kind), refcon) == .success
       }.map { ($0.0, Self.name(of: $0.1)) }
       guard !registration.registered.isEmpty else { return nil }
       CFRunLoopAddSource(
@@ -2880,9 +3201,9 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
 
     private static func kind(of name: String) -> PastedRegionAXNotification? {
       switch name {
-      case kAXValueChangedNotification as String: .valueChanged
-      case kAXUIElementDestroyedNotification as String: .elementDestroyed
-      case kAXFocusedUIElementChangedNotification as String: .focusedElementChanged
+      case kAXValueChangedNotification: .valueChanged
+      case kAXUIElementDestroyedNotification: .elementDestroyed
+      case kAXFocusedUIElementChangedNotification: .focusedElementChanged
       default: nil
       }
     }
@@ -2896,15 +3217,27 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
     }
 
     func invalidate() {
+      guard handler != nil || sourceAdded || !registered.isEmpty else { return }
+      // Detach the run-loop source and clear `handler` synchronously on @MainActor FIRST so no
+      // queued or future callback can dereference the retired watch. Remote Mach IPC removal then
+      // runs asynchronously on `teardownQueue` using strongly owned detached handles (#5015
+      // ENVIOUSWISPR-BX).
       handler = nil
-      for (target, name) in registered {
-        AXObserverRemoveNotification(observer, target, name)
-      }
-      registered.removeAll()
       if sourceAdded {
         CFRunLoopRemoveSource(
           CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), CFRunLoopMode.defaultMode)
         sourceAdded = false
+      }
+      let removals = registered
+      registered.removeAll()
+      guard !removals.isEmpty else { return }
+      let payload = ObserverRemovalPayload(
+        observer: observer, removals: removals, beforeRemoveHook: beforeRemoveHook)
+      Self.teardownQueue.async {
+        payload.beforeRemoveHook?()
+        for (target, name) in payload.removals {
+          _ = AXObserverRemoveNotification(payload.observer, target, name)
+        }
       }
     }
   }

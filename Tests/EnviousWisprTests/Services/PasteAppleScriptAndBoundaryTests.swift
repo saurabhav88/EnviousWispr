@@ -1,0 +1,394 @@
+import AppKit
+import ApplicationServices
+import Foundation
+import Testing
+
+@testable import EnviousWisprPipeline
+@testable import EnviousWisprServices
+
+/// Deterministic unit tests for AppleScript timeout parsing and `#2705` Finding 4 / Comment 10
+/// unresolved-submission clipboard protection. Runs unconditionally in CI using an isolated
+/// `NSPasteboard.withUniqueName()` board (compliant with `ClipboardIsolationFreezeTests`).
+@MainActor
+@Suite(
+  "AppleScript paste bounds & unresolved-submission policy (#2705 Finding 4)",
+  .tags(.productOutcome), .serialized, .clipboardCleanupExclusive)
+struct PasteAppleScriptAndUnresolvedPolicyTests {
+
+  @Test("pasteViaAppleScript wraps system-events click in `with timeout of 1 seconds` and distinguishes -1712 timeout from refusal")
+  func appleScriptTimeoutWrapperAndOutcomeMapping() {
+    var capturedScript = ""
+    let timedOut = PasteService.pasteViaAppleScript(pid: 4242) { source in
+      capturedScript = source
+      return [NSAppleScript.errorNumber: NSNumber(value: Int(errAETimeout))]
+    }
+    #expect(timedOut == .timedOut)
+    #expect(capturedScript.contains("with timeout of 1 seconds"))
+    #expect(capturedScript.contains("end timeout"))
+    #expect(capturedScript.contains("whose unix id is 4242"))
+
+    let succeeded = PasteService.pasteViaAppleScript(pid: 4242) { _ in nil }
+    #expect(succeeded == .succeeded)
+
+    let refused = PasteService.pasteViaAppleScript(pid: 4242) { _ in
+      [NSAppleScript.errorNumber: NSNumber(value: -1728)]
+    }
+    #expect(refused == .refused)
+
+    #expect(PasteService.pasteViaAppleScript(pid: 0) { _ in nil } == .refused)
+  }
+
+  private static func writeBoard(_ text: String, to board: NSPasteboard, transient: Bool = false)
+    -> Int
+  {
+    board.clearContents()
+    board.setString(text, forType: .string)
+    if transient {
+      board.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+    }
+    return board.changeCount
+  }
+
+  @Test("unresolved AppleScript timeout & AXPress possiblyApplied schedule zero restore/legacy-rewrite and preserve exact payload text")
+  func unresolvedPolicyNeverRestoresAndPreservesExactText() {
+    let board = NSPasteboard.withUniqueName()
+    let priorCount = Self.writeBoard("repaired contextual text", to: board)
+    ClipboardCleanup.resetPendingForTests()
+
+    let submission = PasteCascadeExecutor.UnresolvedClipboardSubmission(
+      text: "repaired contextual text",
+      submittedKind: .repaired,
+      submittedChangeCount: priorCount,
+      markedTransient: false)
+
+    var restoreCalls = 0
+    var legacyRewriteCalls = 0
+    let (action, unresolved) = PasteCascadeExecutor.applyPostAttemptPolicy(
+      outcome: .unresolved,
+      submission: submission,
+      board: board,
+      legacyText: "legacy raw text",
+      scheduleRestore: { restoreCalls += 1 },
+      scheduleLegacyRewrite: { legacyRewriteCalls += 1 })
+
+    #expect(restoreCalls == 0, "must never restore user's old clipboard over an unresolved paste")
+    #expect(legacyRewriteCalls == 0, "must never rewrite contextual text back to legacy after timeout")
+    #expect(ClipboardCleanup.pendingTaskForTests() == nil)
+    #expect(!ClipboardCleanup.isBoardHeldForManualWrite(board))
+    #expect(unresolved == submission)
+    #expect(
+      action == .retainInPlace(changeCount: priorCount, submittedKind: .repaired),
+      "unmarked exact contextual payload must stay in place with current receipt")
+
+    // When the initial write carried the transient marker, Tier 3 republishes exact `submission.text`
+    // as `.kept` instead of downgrading to `request.legacyText`.
+    let transientCount = Self.writeBoard("repaired contextual text", to: board, transient: true)
+    let transientSubmission = PasteCascadeExecutor.UnresolvedClipboardSubmission(
+      text: "repaired contextual text",
+      submittedKind: .repaired,
+      submittedChangeCount: transientCount,
+      markedTransient: true)
+    var transientRestoreCalls = 0
+    var transientRewriteCalls = 0
+    let (transientAction, _) = PasteCascadeExecutor.applyPostAttemptPolicy(
+      outcome: .unresolved,
+      submission: transientSubmission,
+      board: board,
+      legacyText: "legacy raw text",
+      scheduleRestore: { transientRestoreCalls += 1 },
+      scheduleLegacyRewrite: { transientRewriteCalls += 1 })
+    #expect(transientRestoreCalls == 0)
+    #expect(transientRewriteCalls == 0)
+    #expect(transientAction == .publishKept(text: "repaired contextual text", submittedKind: .repaired))
+  }
+
+  @Test("newer user clipboard write during an unresolved attempt is left completely untouched")
+  func unresolvedPolicyYieldsToNewerClipboardWrite() {
+    let board = NSPasteboard.withUniqueName()
+    let submittedCount = Self.writeBoard("repaired contextual text", to: board)
+    _ = Self.writeBoard("user copied this", to: board)
+
+    let submission = PasteCascadeExecutor.UnresolvedClipboardSubmission(
+      text: "repaired contextual text",
+      submittedKind: .repaired,
+      submittedChangeCount: submittedCount,
+      markedTransient: false)
+
+    var restoreCalls = 0
+    var rewriteCalls = 0
+    let (action, _) = PasteCascadeExecutor.applyPostAttemptPolicy(
+      outcome: .unresolved,
+      submission: submission,
+      board: board,
+      legacyText: "legacy raw text",
+      scheduleRestore: { restoreCalls += 1 },
+      scheduleLegacyRewrite: { rewriteCalls += 1 })
+
+    #expect(restoreCalls == 0)
+    #expect(rewriteCalls == 0)
+    #expect(action == .suppressedByNewerWrite)
+    #expect(board.string(forType: .string) == "user copied this")
+  }
+
+  @Test("tier3FallbackDecision distinguishes refused kept-Tier2 from unresolved vs clean legacy fallback")
+  func tier3FallbackDecisionMatrix() {
+    #expect(
+      PasteCascadeExecutor.tier3FallbackDecision(
+        unresolved: nil,
+        legacyText: "legacy raw text",
+        clipboardAlreadyKeptByTier2: true,
+        submittedClipboardChangeCount: 77,
+        currentBoardChangeCount: 77)
+        == .keepExistingTier2(changeCount: 77))
+
+    #expect(
+      PasteCascadeExecutor.tier3FallbackDecision(
+        unresolved: nil,
+        legacyText: "legacy raw text",
+        clipboardAlreadyKeptByTier2: false,
+        submittedClipboardChangeCount: nil,
+        currentBoardChangeCount: 77)
+        == .publishKept(text: "legacy raw text", submittedKind: .legacy))
+
+    #expect(PasteCascadeExecutor.shouldRunLegacyRewrite(unresolved: nil))
+    let shouldRewrite = PasteCascadeExecutor.shouldRunLegacyRewrite(
+      unresolved: PasteCascadeExecutor.UnresolvedClipboardSubmission(
+        text: "repaired contextual text",
+        submittedKind: .repaired,
+        submittedChangeCount: 77,
+        markedTransient: false))
+    #expect(!shouldRewrite)
+  }
+}
+
+/// Real frozen-target boundary tests for `#2705` / `#5015` (PR 7B), using `FrozenAppHelper.swift`.
+@Suite(
+  "Paste AX & AppleScript frozen-target bounds (#2705 / #5015)",
+  .tags(.productOutcome, .realBoundary), .realBoundaryRun)
+struct PasteAppleScriptAndBoundaryTests {
+
+  static var runsOnThisMachine: Bool {
+    AXIsProcessTrusted() && (ProcessInfo.processInfo.environment["CI"] ?? "").isEmpty
+  }
+
+  private static var fixtureURL: URL {
+    URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()  // Services
+      .deletingLastPathComponent()  // EnviousWisprTests
+      .deletingLastPathComponent()  // Tests
+      .appendingPathComponent("Fixtures/frozen-app/FrozenAppHelper.swift")
+  }
+
+  @MainActor
+  private static func launchHelper(arguments: [String]) throws -> (Process, Pipe) {
+    let process = Process()
+    let stdout = Pipe()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    process.arguments = ["swift", fixtureURL.path] + arguments
+    process.standardOutput = stdout
+    try process.run()
+
+    var registered = false
+    for _ in 0..<40 {
+      Thread.sleep(forTimeInterval: 0.1)  // deadline-fallback: poll interval; loop exits on AX registration
+      let axApp = AXUIElementCreateApplication(process.processIdentifier)
+      var roleRef: CFTypeRef?
+      if AXUIElementCopyAttributeValue(axApp, kAXRoleAttribute as CFString, &roleRef) == .success {
+        if arguments.contains("--with-editor") {
+          if case .found = PasteService.findPasteMenuItem(pid: process.processIdentifier) {
+            registered = true
+            break
+          }
+        } else if arguments.contains("--no-paste-menu") {
+          var menuBarRef: CFTypeRef?
+          if AXUIElementCopyAttributeValue(axApp, kAXMenuBarAttribute as CFString, &menuBarRef)
+            == .success
+          {
+            registered = true
+            break
+          }
+        } else {
+          registered = true
+          break
+        }
+      }
+    }
+    guard registered else {
+      process.terminate()
+      throw HelperError.neverRegistered
+    }
+    return (process, stdout)
+  }
+
+  private static func freeze(_ process: Process) throws {
+    guard kill(process.processIdentifier, SIGSTOP) == 0 else {
+      throw HelperError.couldNotFreeze
+    }
+  }
+
+  private static func unfreeze(_ process: Process) {
+    _ = kill(process.processIdentifier, SIGCONT)
+  }
+
+  private static func killHelper(_ process: Process) {
+    kill(process.processIdentifier, SIGCONT)
+    kill(process.processIdentifier, SIGKILL)
+    process.waitUntilExit()
+  }
+
+  private enum HelperError: Error {
+    case neverRegistered
+    case couldNotFreeze
+  }
+
+  @MainActor
+  @Test(
+    "findPasteMenuItem, isMenuItemEnabled, and pressMenuItem bound cleanly against a real frozen target (#2705)",
+    .enabled(if: runsOnThisMachine))
+  func menuProbeAndPressBoundsAgainstFrozenTarget() throws {
+    // 1. Multi-menu walk without Paste item bounds < 1.0s when frozen.
+    let (noPasteProc, _) = try Self.launchHelper(arguments: ["--no-paste-menu"])
+    defer { Self.killHelper(noPasteProc) }
+    try Self.freeze(noPasteProc)
+
+    let walkStart = Date()
+    let probe = PasteService.findPasteMenuItem(pid: noPasteProc.processIdentifier)
+    let walkElapsed = Date().timeIntervalSince(walkStart)
+    if case .found = probe { Issue.record("--no-paste-menu helper has no Paste menu item") }
+    #expect(walkElapsed < 1.0, "findPasteMenuItem took \(walkElapsed)s against frozen helper")
+
+    // 2. Acquire known Edit > Paste item while responsive, then freeze and test enabled + press bounds.
+    let (editorProc, _) = try Self.launchHelper(arguments: ["--with-editor"])
+    defer { Self.killHelper(editorProc) }
+    guard case .found(let pasteItem) = PasteService.findPasteMenuItem(pid: editorProc.processIdentifier) else {
+      Issue.record("expected live Paste menu item on --with-editor helper")
+      return
+    }
+    #expect(PasteService.isMenuItemEnabled(pasteItem) == .enabled)
+    try Self.freeze(editorProc)
+
+    let enabledStart = Date()
+    let enabled = PasteService.isMenuItemEnabled(pasteItem)
+    let enabledElapsed = Date().timeIntervalSince(enabledStart)
+    #expect(enabled == .unreadable)
+    #expect(enabledElapsed < 1.0, "isMenuItemEnabled took \(enabledElapsed)s against frozen target")
+
+    let pressStart = Date()
+    let pressed = PasteService.pressMenuItem(pasteItem)
+    let pressElapsed = Date().timeIntervalSince(pressStart)
+    #expect(pressed == .possiblyApplied)
+    #expect(pressElapsed < 1.0, "pressMenuItem took \(pressElapsed)s against frozen target")
+  }
+
+  @MainActor
+  @Test(
+    "pasteViaAppleScript times out cleanly (< 2.0s) and late click lands once after SIGCONT (#2705 Finding 4)",
+    .enabled(if: runsOnThisMachine))
+  func appleScriptBoundsAndLateDeliveryAfterResume() throws {
+    let (process, stdout) = try Self.launchHelper(arguments: ["--with-editor"])
+    defer { Self.killHelper(process) }
+    try Self.freeze(process)
+
+    let pid = process.processIdentifier
+    let safetyCont = DispatchWorkItem { _ = kill(pid, SIGCONT) }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 3.0, execute: safetyCont)
+    defer { safetyCont.cancel() }
+
+    let started = Date()
+    let outcome = PasteService.pasteViaAppleScript(pid: pid)
+    let elapsed = Date().timeIntervalSince(started)
+
+    #expect(outcome == .timedOut)
+    #expect(elapsed < 2.0, "pasteViaAppleScript took \(elapsed)s (expected < 2.0s)")
+
+    // Resume target and verify the in-flight AppleScript click still executes once.
+    Self.unfreeze(process)
+    let deadline = Date().addingTimeInterval(2.0)
+    var sawPasteInvoked = false
+    var outputBuffer = ""
+    while Date() < deadline {
+      let chunk = stdout.fileHandleForReading.availableData
+      if !chunk.isEmpty, let text = String(data: chunk, encoding: .utf8) {
+        outputBuffer += text
+        if outputBuffer.contains("PASTE_INVOKED count=1") {
+          sawPasteInvoked = true
+          break
+        }
+      }
+      Thread.sleep(forTimeInterval: 0.05)  // deadline-fallback: polling stdout of helper after SIGCONT
+    }
+    #expect(sawPasteInvoked, "expected late AppleScript click after SIGCONT; output=\(outputBuffer)")
+  }
+
+  @MainActor
+  @Test(
+    "observer frozen setup enters create+add and pre-registered teardown returns <0.2s + supports concurrent restart (#5015 ENVIOUSWISPR-BX)",
+    .enabled(if: runsOnThisMachine))
+  func observerSetupAndPreRegisteredTeardownAgainstFrozenTarget() throws {
+    // Case 1: Frozen setup enters create & add cleanly.
+    let (frozenSetupProc, _) = try Self.launchHelper(arguments: ["--with-editor"])
+    defer { Self.killHelper(frozenSetupProc) }
+    let frozenApp = AXUIElementCreateApplication(frozenSetupProc.processIdentifier)
+    var createEntered = false
+    var addEntered = false
+    let frozenAX = LivePastedRegionAXOperations(
+      observerOperations: .init(
+        onCreateAttempt: { createEntered = true },
+        onAddAttempt: { addEntered = true }))
+    guard case .element(let frozenFocus) = frozenAX.focusedElement(pid: frozenSetupProc.processIdentifier)
+    else {
+      Issue.record("expected live focused element before freeze")
+      return
+    }
+    try Self.freeze(frozenSetupProc)
+    let setupStart = Date()
+    let frozenReg = frozenAX.register(
+      pid: frozenSetupProc.processIdentifier, element: frozenFocus, application: frozenApp
+    ) { _ in }
+    let setupElapsed = Date().timeIntervalSince(setupStart)
+    frozenReg?.invalidate()
+    #expect(createEntered && addEntered, "frozen setup test must enter both create and add")
+    #expect(setupElapsed < 0.8, "observer setup against frozen host took \(setupElapsed)s")
+
+    // Case 2: Pre-registered -> freeze -> invalidate() <0.2s -> teardownQueue paused -> SIGCONT -> concurrent restart.
+    let (process, _) = try Self.launchHelper(arguments: ["--with-editor"])
+    defer { Self.killHelper(process) }
+    let pid = process.processIdentifier
+    let teardownEntered = DispatchSemaphore(value: 0)
+    let releaseTeardown = DispatchSemaphore(value: 0)
+    let ops = LivePastedRegionAXOperations(
+      observerOperations: .init(
+        beforeRemoveHook: {
+          teardownEntered.signal()
+          releaseTeardown.wait()
+        }))
+    let app = ops.applicationElement(pid: pid)
+    guard case .element(let focused) = ops.focusedElement(pid: pid) else {
+      Issue.record("expected live focused element")
+      return
+    }
+    guard let reg = ops.register(pid: pid, element: focused, application: app, handler: { _ in }),
+      !reg.registeredNotifications.isEmpty
+    else {
+      Issue.record("expected live registration notifications before freeze")
+      return
+    }
+
+    try Self.freeze(process)
+    let stopStart = Date()
+    reg.invalidate()
+    let stopElapsed = Date().timeIntervalSince(stopStart)
+    #expect(stopElapsed < 0.2, "invalidate() stalled @MainActor for \(stopElapsed)s")
+    reg.invalidate()  // Repeated invalidation must be inert.
+
+    #expect(teardownEntered.wait(timeout: .now() + 1.0) == .success, "teardownQueue never entered")
+
+    // Unfreeze helper and verify a new Registration succeeds BEFORE releasing the old teardown latch.
+    Self.unfreeze(process)
+    let restartAX = LivePastedRegionAXOperations()
+    let restartReg = restartAX.register(pid: pid, element: focused, application: app) { _ in }
+    #expect(restartReg != nil, "fresh registration must succeed while prior teardown is blocked")
+    releaseTeardown.signal()
+    restartReg?.invalidate()
+  }
+}

@@ -61,18 +61,32 @@ package enum AccessibilityWake {
   }
 
   /// Nil when the attribute names could not be read: "could not tell" is not "unsupported".
-  package static func supportsManualAccessibility(_ application: AXUIElement) -> Bool? {
+  package static func supportsManualAccessibilityResult(_ application: AXUIElement) -> (
+    supported: Bool?, error: AXError
+  ) {
     var names: CFArray?
-    guard AXUIElementCopyAttributeNames(application, &names) == .success,
-      let list = names as? [String]
-    else { return nil }
-    return list.contains(manualAccessibilityAttribute as String)
+    let error = AXUIElementCopyAttributeNames(application, &names)
+    guard error == .success, let list = names as? [String] else { return (nil, error) }
+    return (list.contains(manualAccessibilityAttribute as String), .success)
+  }
+
+  /// Nil when the attribute names could not be read: "could not tell" is not "unsupported".
+  package static func supportsManualAccessibility(_ application: AXUIElement) -> Bool? {
+    supportsManualAccessibilityResult(application).supported
+  }
+
+  /// Returns whether the attribute write succeeded alongside the underlying AX error.
+  package static func enableManualAccessibilityResult(_ application: AXUIElement) -> (
+    enabled: Bool, error: AXError
+  ) {
+    let error = AXUIElementSetAttributeValue(
+      application, manualAccessibilityAttribute, kCFBooleanTrue)
+    return (error == .success, error)
   }
 
   /// Returns whether the attribute write succeeded.
   package static func enableManualAccessibility(_ application: AXUIElement) -> Bool {
-    AXUIElementSetAttributeValue(
-      application, manualAccessibilityAttribute, kCFBooleanTrue) == .success
+    enableManualAccessibilityResult(application).enabled
   }
 
   /// Both wakes for one pid, every call bounded by `messagingTimeout`: the role read first, then

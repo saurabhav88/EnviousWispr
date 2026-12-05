@@ -44,6 +44,12 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
     if focusOnlyAfterOptIn.contains(pid), !enabledPIDs.contains(pid) { return .noFocus }
     return focused[pid] ?? .noFocus
   }
+  func focusedElement(
+    pid: pid_t, application: AXUIElement, budget: PasteLandingPrepareBudget
+  ) -> PastedRegionFocus {
+    guard budget.admit(application) else { return .queryFailed(.cannotComplete) }
+    return focusedElement(pid: pid)
+  }
   func setMessagingTimeout(_ element: AXUIElement, seconds: Double) -> Bool {
     var pid: pid_t = 0
     AXUIElementGetPid(element, &pid)
@@ -52,6 +58,7 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
   }
   /// #3423: the system-wide keyboard-focus answer, and how many times it was read.
   var keyboardFocus: KeyboardFocusRead = .unreadable
+  var onKeyboardFocusRead: ((PasteLandingPrepareBudget?) -> Void)?
   private(set) var keyboardFocusReads = 0
   func keyboardFocusRead(budget: PasteLandingPrepareBudget?) -> KeyboardFocusRead {
     if let budget,
@@ -61,6 +68,7 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
       return .unreadable
     }
     keyboardFocusReads += 1
+    onKeyboardFocusRead?(budget)
     return keyboardFocus
   }
   func destinationActivity(
@@ -154,10 +162,12 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
   /// `reads`; the last one repeats. Empty means the host has no such attribute.
   var counts: [PastedRegionCountRead] = []
   var countCalls = 0
+  var onCountRead: (() -> Void)?
   var rangeReads: [PastedRegionValueRead] = []
   var rangeCalls: [(location: Int, length: Int)] = []
   func characterCount(of element: AXUIElement) -> PastedRegionCountRead {
     countCalls += 1
+    onCountRead?()
     guard !counts.isEmpty else { return .absent }
     return counts.count > 1 ? counts.removeFirst() : counts[0]
   }
@@ -801,8 +811,8 @@ struct PastedRegionObserverCaptureTests {
     #expect(target.anchors == PastedRegionAnchors(before: "Ask ", after: " today"))
     #expect(target.isManualAccessibilityHost == false)
     #expect(CFEqual(target.element, PastedRegionFakeAX.field(pid)))
-    // The application and the focused element are bounded separately (#1332).
-    #expect(ax.timeoutsSet.map(\.1) == [0.5, 0.5])
+    // The application and the focused element are both bounded with the cumulative 500 ms budget (#1332 / #5015).
+    #expect(Set(ax.timeoutsSet.map(\.1)) == [0.5])
     #expect(Set(ax.timeoutsSet.map(\.0)) == [pid, pid + 10_000])
   }
 
@@ -2203,10 +2213,11 @@ struct PastedRegionObserverWatchTests {
     start()
     let registration = try #require(ax.registrations.first)
     ax.reads = [.text("Note: Ask Saira today please")]
-    // Four `nowMs` reads on the notification path (handle entry, evaluate
-    // entry, post-read, pre-emission) at one tick each. Starting at D-3 the
-    // first three see D-3, D-2, D-1 and only the pre-emission check sees D.
-    scheduler.jump(ms: 60_000 - 3)
+    // Eleven `nowMs` reads on the budgeted notification path before emission (handle entry,
+    // evaluate entry, budget init, post-activity, activity budget check, admit(application),
+    // post-focus, focus budget check, admit(element), post-read, pre-emission) at one tick each.
+    // Starting at D-10, post-read sees D-1 and only the pre-emission check sees D.
+    scheduler.jump(ms: 60_000 - 10)
     scheduler.tickPerNowRead = 1
     registration.fire(.valueChanged)
     #expect(events.list == [.ended(.ceilingElapsed)], "\(events.list)")
@@ -2230,7 +2241,7 @@ struct PastedRegionObserverWatchTests {
     o2.start(late) { e2.list.append($0) }
     let r2 = try #require(ax.registrations.last)
     ax.reads = [.text("Note: Ask Saira today please")]
-    scheduler.jump(ms: 60_000 - 4)
+    scheduler.jump(ms: 60_000 - 11)
     scheduler.tickPerNowRead = 1
     r2.fire(.valueChanged)
     scheduler.tickPerNowRead = 0
@@ -2935,5 +2946,280 @@ struct PastedRegionRangeReaderDeadlineTests {
     registration.fire(.valueChanged)
     scheduler.tickPerNowRead = 0
     #expect(events.list == [.ended(.ceilingElapsed)], "\(events.list)")
+  }
+}
+
+@MainActor
+@Suite("PastedRegionObserver cumulative AX budget (#5015)", .tags(.productOutcome))
+struct PastedRegionCumulativeBudgetTests {
+  private static let pid: pid_t = 42
+
+  @Test(
+    "readFocusedField stops once cumulative 500ms budget is spent across calls instead of running 6x0.5s"
+  )
+  func readFocusedFieldStopsWhenBudgetSpent() {
+    let ax = PastedRegionFakeAX()
+    let scheduler = PastedRegionFakeScheduler()
+    ax.manualHosts = [Self.pid]
+    ax.focused[Self.pid] = .element(PastedRegionFakeAX.field(Self.pid))
+    ax.reads = [.text("Ask Sarah today")]
+    // Subrole read spends 600ms (exceeds 500ms cumulative budget): readValue must NOT run.
+    ax.onSubroleRead = { scheduler.jump(ms: 600) }
+    let observer = PastedRegionObserver(ax: ax, scheduler: scheduler)
+
+    let outcome = observer.capture(pid: Self.pid, pastedText: "Sarah", pastedAtMs: 0)
+    #expect(outcome == .ended(.captureUnsupported))
+    #expect(ax.readCount == 0, "text read must be skipped once cumulative 500ms budget is spent")
+  }
+
+  @Test(
+    "readFocusedField shrinks setMessagingTimeout as clock advances across steps"
+  )
+  func readFocusedFieldShrinksTimeouts() {
+    let ax = PastedRegionFakeAX()
+    let scheduler = PastedRegionFakeScheduler()
+    ax.manualHosts = [Self.pid]
+    ax.focused[Self.pid] = .element(PastedRegionFakeAX.field(Self.pid))
+    ax.reads = [.text("Ask Sarah today")]
+    ax.onSubroleRead = { scheduler.jump(ms: 200) }
+    let observer = PastedRegionObserver(ax: ax, scheduler: scheduler)
+
+    let outcome = observer.capture(pid: Self.pid, pastedText: "Sarah", pastedAtMs: 0)
+    guard case .captured = outcome else {
+      Issue.record("expected capture within remaining 300ms, got \(outcome)")
+      return
+    }
+    let elementTimeouts = ax.timeoutsSet.filter { $0.0 == Self.pid + 10_000 }.map(\.1)
+    #expect(elementTimeouts.contains(0.5))
+    #expect(elementTimeouts.contains(0.3), "readValue after 200ms subrole must admit 0.3s, got \(elementTimeouts)")
+  }
+
+  @Test(
+    "evaluate shares cumulative 500ms budget across range fallback and does not mark exhaustion as lost-box flush"
+  )
+  func evaluateStopsWhenRangeBudgetSpent() {
+    let ax = PastedRegionFakeAX()
+    let scheduler = PastedRegionFakeScheduler()
+    ax.focused[Self.pid] = .element(PastedRegionFakeAX.field(Self.pid))
+    ax.reads = [.absent]
+    let host = "Ask Sarah today"
+    ax.counts = [.count(host.utf16.count)]
+    ax.rangeReads = [.text(host)]
+    let observer = PastedRegionObserver(ax: ax, scheduler: scheduler)
+    guard
+      case .captured(let target) = observer.capture(
+        pid: Self.pid, pastedText: "Sarah", pastedAtMs: 0)
+    else {
+      Issue.record("expected capture")
+      return
+    }
+    final class Events { var list: [PastedRegionEvent] = [] }
+    let events = Events()
+    observer.start(target) { events.list.append($0) }
+
+    // Spend 600ms inside subrole/caret or count read before string(of:location:length:) runs.
+    let countBefore = ax.countCalls
+    ax.rangeCalls = []
+    ax.counts = [.count(host.utf16.count)]
+    ax.onSubroleRead = nil
+    ax.onSelectedRangeRead = nil
+    ax.keyboardFocus = .unreadable
+    // Force destinationActivity non-front check to spend 600ms via keyboardFocusRead.
+    ax.frontmost = 99
+    ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(Self.pid), ownerPID: Self.pid)
+    scheduler.tickPerNowRead = 200
+    scheduler.advance(ms: 750)
+    scheduler.tickPerNowRead = 0
+    #expect(ax.countCalls == countBefore, "range read must be skipped once evaluation budget expires")
+    #expect(
+      !events.list.contains {
+        if case .ended(.focusChanged) = $0 { return true }
+        return false
+      }, "budget exhaustion must not become .focusChanged")
+  }
+
+  @Test(
+    "range reader preserves failed string read instead of overwriting with .absent"
+  )
+  func rangeReaderPreservesFailedStringRead() {
+    let ax = PastedRegionFakeAX()
+    ax.counts = [.count(10), .absent]
+    ax.rangeReads = [.failed(.cannotComplete)]
+    let read = PastedRegionObserver.readText(
+      of: PastedRegionFakeAX.field(Self.pid), using: .range, ax: ax, admit: { _ in true })
+    #expect(read == .failed(.cannotComplete))
+  }
+
+  @Test(
+    "250ms keyboard focus timeout inside 500ms budget prevents false .appSwitched in PasteArrivalCapture"
+  )
+  func keyboardFocusTimeoutPreservesBudgetSpent() {
+    // Case A: Initial prepare()-time keyboardFocus timeout (e.g., 250ms cap hits .cannotComplete
+    // while total 500ms budget still has 250ms remaining) yields switchTokenBefore == nil -> .budgetSpent.
+    do {
+      let ax = PastedRegionFakeAX()
+      let scheduler = PastedRegionFakeScheduler()
+      ax.frontmost = 99  // force destinationSwitchToken -> keyboardFocusRead
+      ax.focusedByApplication[Self.pid] = .noFocus
+      ax.onKeyboardFocusRead = { budget in
+        scheduler.jump(ms: 250)
+        budget?.noteAXError(.cannotComplete)
+      }
+      let context = PasteArrivalCapture.Context(
+        tier: .cgEvent, pid: Self.pid, takeID: nil, bundleID: "com.example.app", payload: "hello")
+      var observations: [PasteArrivalObservation] = []
+      guard
+        let session = PasteArrivalCapture.prepare(
+          context, capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
+          patience: nil, report: { observations.append($0) })
+      else {
+        Issue.record("expected armed session")
+        return
+      }
+      session.commit()
+      scheduler.advance(ms: PasteLandingPolicy.landingDeadlineMs(bundleID: context.bundleID))
+      #expect(observations.first?.landing == .inconclusive(.budgetSpent))
+    }
+
+    // Case B: Initial prepare() succeeds, then deadline destinationSwitchToken's keyboardFocusRead
+    // hits .cannotComplete within 250ms (<500ms budget) -> must publish .inconclusive(.budgetSpent), never .appSwitched.
+    do {
+      let ax = PastedRegionFakeAX()
+      let scheduler = PastedRegionFakeScheduler()
+      ax.frontmost = 99
+      ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(Self.pid), ownerPID: Self.pid)
+      ax.focusedByApplication[Self.pid] = .noFocus
+      let context = PasteArrivalCapture.Context(
+        tier: .cgEvent, pid: Self.pid, takeID: nil, bundleID: "com.example.app", payload: "hello")
+      var observations: [PasteArrivalObservation] = []
+      guard
+        let session = PasteArrivalCapture.prepare(
+          context, capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
+          patience: nil, report: { observations.append($0) })
+      else {
+        Issue.record("expected armed session")
+        return
+      }
+      session.commit()
+      ax.onKeyboardFocusRead = { budget in
+        scheduler.jump(ms: 250)
+        budget?.noteAXError(.cannotComplete)
+      }
+      scheduler.advance(ms: PasteLandingPolicy.landingDeadlineMs(bundleID: context.bundleID))
+      #expect(observations.first?.landing == .inconclusive(.budgetSpent))
+    }
+  }
+
+  @Test(
+    "PasteArrivalCapture shares one 500ms budget across opt-in, double arrivalAttempt, and deadline switch token"
+  )
+  func arrivalSessionSharesBudgetAcrossOptInAndDoubleAttempt() {
+    // Part 1: When destinationActivity spends 500ms before opt-in, enableManualAccessibility is skipped.
+    do {
+      let ax = PastedRegionFakeAX()
+      let scheduler = PastedRegionFakeScheduler()
+      ax.manualHosts = [Self.pid]
+      ax.frontmost = 99
+      ax.keyboardFocus = .focused(element: PastedRegionFakeAX.field(Self.pid), ownerPID: Self.pid)
+      ax.focused[Self.pid] = .noFocus
+      ax.focusedByApplication[Self.pid] = .noFocus
+      let context = PasteArrivalCapture.Context(
+        tier: .cgEvent, pid: Self.pid, takeID: nil, bundleID: "com.example.app", payload: "hello")
+      var observations: [PasteArrivalObservation] = []
+      guard
+        let session = PasteArrivalCapture.prepare(
+          context, capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
+          patience: nil, report: { observations.append($0) })
+      else {
+        Issue.record("expected armed session")
+        return
+      }
+      let initialEnableCount = ax.enableCalls.count
+      ax.onKeyboardFocusRead = { _ in scheduler.jump(ms: 500) }
+      session.commit()
+      scheduler.advance(ms: PasteLandingPolicy.landingDeadlineMs(bundleID: context.bundleID))
+      #expect(ax.enableCalls.count == initialEnableCount)
+      #expect(observations.first?.landing == .inconclusive(.budgetSpent))
+    }
+
+    // Part 2: Non-AXValue baseline invokes preferred arrivalAttempt; when it spends 500ms without
+    // a new occurrence at deadline, the second unpreferred attemptArrival fallback MUST NOT run.
+    do {
+      let ax = PastedRegionFakeAX()
+      let scheduler = PastedRegionFakeScheduler()
+      let field = PastedRegionFakeAX.field(Self.pid)
+      ax.focused[Self.pid] = .element(field)
+      ax.focusedByApplication[Self.pid] = .element(field)
+      ax.reads = [.absent]
+      let host = "before only"
+      ax.counts = [.count(host.utf16.count)]
+      ax.rangeReads = [.text(host)]
+      let context = PasteArrivalCapture.Context(
+        tier: .cgEvent, pid: Self.pid, takeID: nil, bundleID: "com.example.app", payload: "hello")
+      var observations: [PasteArrivalObservation] = []
+      guard
+        let session = PasteArrivalCapture.prepare(
+          context, capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
+          patience: nil, report: { observations.append($0) })
+      else {
+        Issue.record("expected armed session")
+        return
+      }
+      session.commit()
+      let deadlineMs = PasteLandingPolicy.landingDeadlineMs(bundleID: context.bundleID)
+      scheduler.advance(ms: deadlineMs - 1)
+      let readCountBefore = ax.readCount
+      ax.onCountRead = { scheduler.jump(ms: 500) }
+      scheduler.advance(ms: 1)
+      #expect(
+        ax.readCount == readCountBefore,
+        "second unpreferred attemptArrival (which reads AXValue first) must be skipped after 500ms spent")
+      #expect(observations.first?.landing == .inconclusive(.budgetSpent))
+    }
+  }
+
+  @Test(
+    "armSettle -> evaluate -> settleTrigger respects caret cap on budget exhaustion without .fallbackQuiet"
+  )
+  func settleTriggerCaretExhaustionHonorsCapWithoutFallbackQuiet() {
+    let ax = PastedRegionFakeAX()
+    let scheduler = PastedRegionFakeScheduler()
+    ax.focused[Self.pid] = .element(PastedRegionFakeAX.field(Self.pid))
+    ax.reads = [.text("Ask Sarah today")]
+    let observer = PastedRegionObserver(ax: ax, scheduler: scheduler)
+    guard
+      case .captured(let target) = observer.capture(
+        pid: Self.pid, pastedText: "Sarah", pastedAtMs: 0)
+    else {
+      Issue.record("expected capture")
+      return
+    }
+    final class Events { var list: [PastedRegionEvent] = [] }
+    let events = Events()
+    observer.start(target) { events.list.append($0) }
+
+    // Trigger an edit -> arms 1500ms settle.
+    ax.reads = [.text("Ask Zara today")]
+    scheduler.advance(ms: 750)
+    #expect(events.list == [.changed(region: "Zara")])
+
+    // On settle: selectedRange stalls (600ms) -> must defer (NOT settle .fallbackQuiet) and initialize caretCapMs.
+    ax.onSelectedRangeRead = { scheduler.jump(ms: 600) }
+    ax.selectedRange = .unavailable
+    scheduler.advance(ms: 1500)
+    let settledAfterFirstSettle = events.list.contains {
+      if case .settled = $0 { return true }
+      return false
+    }
+    #expect(!settledAfterFirstSettle, "budget exhaustion on caret read must defer, never emit .fallbackQuiet")
+
+    // Once caretCapMs elapses, subsequent settle fires `.cap` (.weak).
+    ax.onSelectedRangeRead = nil
+    scheduler.advance(ms: PastedRegionTiming.caretCapMs)
+    let settledWeak = events.list.contains {
+      if case .settled("Zara", .weak) = $0 { return true }
+      return false
+    }
+    #expect(settledWeak, "repeated caret exhaustion must still hit caretCapMs and settle .weak")
   }
 }
