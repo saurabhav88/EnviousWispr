@@ -346,12 +346,15 @@ protocol RelocationSuppressionStore: Sendable {
 }
 
 /// Presents the one-click prompt and (later) progress/failure surfaces. Live
-/// impl uses `NSAlert`; tests inject a scripted choice.
+/// impl uses centered modal panels; tests inject a scripted choice.
 @MainActor protocol RelocationPresenting {
-  func present() async -> RelocationChoice
+  func present() async -> RelocationChoice?
   func showProgress()
   func dismissProgress()
-  func showFailure(_ presentation: RelocationFailurePresentation)
+  func showFailure(
+    _ presentation: RelocationFailurePresentation,
+    isEligible: @escaping @MainActor () -> Bool
+  ) async
 }
 
 /// Copies + installs the bundle into the destination, resolving any existing
@@ -538,9 +541,15 @@ final class ApplicationRelocationCoordinator {
   /// cancellation is not what keeps a late result inert, the released authority is.
   private(set) var preflightWorker: Task<Void, Never>?
 
-  /// The authority of the most recent pre-flight move, exposed for the same reason as
-  /// `preflightWorker`: tests read its final state; production never does.
+  /// The authority of the most recent pre-flight move, exposed for tests and preflight
+  /// share-notice gating.
   private(set) var preflightAuthority: HandoffAuthority?
+
+  /// True once `executePreflight` has finished waiting on the Move prompt (or found no offer due).
+  private(set) var hasOfferResolved = false
+
+  /// True once a move has committed to handing off to the relocated copy.
+  package var isHandoffCommitted: Bool { preflightAuthority?.state == .committed }
 
   init(
     env: RelocationEnvironment,
@@ -755,8 +764,11 @@ final class ApplicationRelocationCoordinator {
 
   /// Shows the failure card `runPreflight` returned. The caller runs it only AFTER the app has
   /// started, on a later run-loop turn: the card is modal and its copy says the app keeps working.
-  func presentFailure(_ presentation: RelocationFailurePresentation) {
-    presenter.showFailure(presentation)
+  func presentFailure(
+    _ presentation: RelocationFailurePresentation,
+    isEligible: @escaping @MainActor () -> Bool = { true }
+  ) async {
+    await presenter.showFailure(presentation, isEligible: isEligible)
   }
 
   /// How one move attempt resolved. Resolved exactly once, by the worker or the watchdog,
@@ -808,12 +820,22 @@ final class ApplicationRelocationCoordinator {
   }
 
   private func executePreflight(state: ApplicationLocationState) async -> PreflightOutcome {
-    guard let reason = state.reasonLabel else { return .continueNormally(failure: nil) }
+    guard let reason = state.reasonLabel else {
+      hasOfferResolved = true
+      MainRunLoopModal.notifyStateWaiters()
+      return .continueNormally(failure: nil)
+    }
 
     let destination = chooseDestination(env.bundleURL.lastPathComponent)
     telemetry.offered(reason: reason, destinationScope: destination.scope)
 
-    switch await presenter.present() {
+    let choice = await presenter.present()
+    hasOfferResolved = true
+    MainRunLoopModal.notifyStateWaiters()
+
+    switch choice {
+    case .none:
+      return .continueNormally(failure: nil)
     case .notNow:
       suppression.recordDecline(at: now(), version: env.currentVersion)
       telemetry.declined(reason: reason)
@@ -938,6 +960,7 @@ final class ApplicationRelocationCoordinator {
     }
     // No suspension from here to terminate(): commit, then the success events, then quit.
     guard authority.commit() else { return .abandoned }
+    MainRunLoopModal.notifyStateWaiters()
     telemetry.relaunched(
       reason: reason, destinationScope: destination.scope, relaunchConfirmed: true,
       attemptID: attemptID, installResolution: resolution.telemetryLabel)
@@ -993,6 +1016,7 @@ final class ApplicationRelocationCoordinator {
     }
     // No suspension from here to terminate().
     guard authority.commit() else { return .abandoned }
+    MainRunLoopModal.notifyStateWaiters()
     telemetry.relaunched(
       reason: reason, destinationScope: destination.scope, relaunchConfirmed: true,
       attemptID: attemptID, installResolution: resolution.telemetryLabel)

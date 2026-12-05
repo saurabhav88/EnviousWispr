@@ -33,6 +33,9 @@ package final class LiveApplication {
   /// starts (#3252): a download copy running from a temporary or read-only location whose offer
   /// is due. A healthy launch has none and runs none of that code.
   private let offerDriver: LaunchOfferDriver<WisprBootstrapper>?
+  private let relocationPlan: RelocationLaunchPlan
+  private let preflightShareNotices = PreflightShareNoticeGate()
+  private var pendingPreflightClaims: [SharedMediaTransfer.Claim] = []
 
   package init() {
     // Construction stays synchronous and in this order for the same reason it
@@ -71,8 +74,12 @@ package final class LiveApplication {
         otherAudioEffects: OtherAudioEffects(
           volume: LiveOutputVolumeEffects(), media: LiveMediaPlaybackEffects()))
     }
+    self.relocationPlan = relocation
     self.sequencer = sequencer
     offerDriver = LaunchOfferDriver(sequencer: sequencer, plan: relocation)
+    sequencer.onStart { [weak self] target in
+      self?.deliverPendingPreflightClaims(to: target)
+    }
   }
 
   // MARK: - Scene surface
@@ -159,14 +166,51 @@ package final class LiveApplication {
     else { return }
     guard let claim = transfer.claim(url) else {
       // The original URL is gone after a cancellation or another delivery claimed it.
-      if FileManager.default.fileExists(atPath: url.path) { SharedMediaNotice.unavailable.present() }
+      if FileManager.default.fileExists(atPath: url.path) {
+        if sequencer.phase == .started {
+          SharedMediaNotice.unavailable.present()
+        } else {
+          enqueuePreflightShareNotice(.unavailable)
+        }
+      }
       return
     }
     guard sequencer.phase == .started, let target = sequencer.target else {
-      SharedMediaNotice.moveToApplications.present()
+      guard !relocationPlan.isHandoffCommitted, sequencer.phase != .terminal else { return }
+      pendingPreflightClaims.append(claim)
+      enqueuePreflightShareNotice(.moveToApplications)
       return
     }
     target.openSharedMedia(claim)
+  }
+
+  private func deliverPendingPreflightClaims(to target: WisprBootstrapper) {
+    guard !pendingPreflightClaims.isEmpty, !relocationPlan.isHandoffCommitted else {
+      pendingPreflightClaims.removeAll()
+      return
+    }
+    let claims = pendingPreflightClaims
+    pendingPreflightClaims.removeAll()
+    preflightShareNotices.cancelPending(.moveToApplications)
+    for claim in claims {
+      target.openSharedMedia(claim)
+    }
+  }
+
+  private func enqueuePreflightShareNotice(_ notice: SharedMediaNotice) {
+    preflightShareNotices.enqueue(notice) { [sequencer, relocationPlan] queuedNotice in
+      guard !relocationPlan.isHandoffCommitted else { return .ineligible }
+      switch sequencer.phase {
+      case .waiting:
+        return relocationPlan.isOfferPending ? .awaitOfferOrProgress : .eligibleStandalone
+      case .started:
+        // If startup finished normally before an `.unavailable` notice opened, still show it;
+        // `.moveToApplications` is suppressed once `deliverPendingPreflightClaims` imports claims.
+        return queuedNotice == .unavailable ? .eligibleStandalone : .ineligible
+      case .starting, .terminal:
+        return .ineligible
+      }
+    }
   }
 
   package func applicationShouldHandleReopen() -> Bool {
@@ -179,6 +223,7 @@ package final class LiveApplication {
     sequencer.applicationShouldTerminate(reply: reply)
   }
   package func applicationWillTerminate() {
+    pendingPreflightClaims.removeAll()
     sequencer.applicationWillTerminate()
   }
 }
