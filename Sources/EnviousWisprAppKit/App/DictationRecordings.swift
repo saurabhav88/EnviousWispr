@@ -300,11 +300,33 @@ import Foundation
 
   // MARK: - Commands for History, Settings and retention
 
+  struct SilenceTimeoutError: Error {}
+
   /// Deletes one recording and keeps its text, recording `reason`.
   func deleteRecording(rowID: UUID, reason: RecordingAbsence) async throws {
+    let hold = await beginDeletionSilencePreflight(rowID: rowID)
+    if arbiter != nil, hold == nil {
+      changes.changed(rowID)
+      throw SilenceTimeoutError()
+    }
+    defer { hold?.release() }
     try await executor.admit { [self] in
       await executor.capture { try await deleteRecordingInCommand(rowID: rowID, reason: reason) }
     }.get()
+  }
+
+  func beginDeletionSilencePreflight(rowID: UUID) async -> PlaybackArbiter.DeletionHoldToken? {
+    await arbiter?.beginSilencePreflight(for: .dictation(rowID))
+  }
+
+  func beginAllDictationsSilencePreflight() async -> (
+    token: PlaybackArbiter.AllDictationsHoldToken, unsilenced: Set<UUID>
+  )? {
+    await arbiter?.beginAllDictationsSilencePreflight()
+  }
+
+  func hasSilencingDictation() -> Bool {
+    !(arbiter?.silencingDictationIDs().isEmpty ?? true)
   }
 
   /// Why retention removes a recording on its own.
@@ -336,33 +358,61 @@ import Foundation
     stillNeeded: @escaping @MainActor () async -> Bool = { true },
     stillEligible: @escaping @MainActor () -> Bool
   ) async -> AutomaticRemovalOutcome {
-    let result = await executor.admit { [self] () async -> Result<AutomaticRemovalOutcome, any Error> in
-      await executor.capture {
-        guard await archive.url(for: rowID) != nil, try await !archive.isPinned(rowID),
-          await stillNeeded()
-        else { return AutomaticRemovalOutcome.skipped }
-        #if DEBUG
-          await automaticRemovalWillDecideForTesting?()
-        #endif
-        // No suspension from here to the deletion's first step (ticket withdrawn, playback
-        // stopped): a policy change or a Play after this point waits for the command.
-        guard generations[rowID] == nil, stillEligible(),
-          arbiter?.isPlaying(.dictation(rowID)) != true, !isExporting(rowID)
-        else { return AutomaticRemovalOutcome.skipped }
-        switch removal {
-        case .expired(let days):
-          try await deleteRecordingInCommand(rowID: rowID, reason: .expired, expiredAfterDays: days)
-        case .removedForSpace:
-          try await deleteRecordingInCommand(rowID: rowID, reason: .removedForSpace)
+    if arbiter?.isSilencing(.dictation(rowID)) == true {
+      guard await arbiter?.waitForSilence(for: .dictation(rowID)) ?? true else { return .failed }
+    }
+    enum Step {
+      case outcome(AutomaticRemovalOutcome)
+      case needsSilenceWait(PlaybackArbiter.DeletionHoldToken?)
+    }
+    func attempt() async -> Step {
+      let result = await executor.admit { [self] () async -> Result<Step, any Error> in
+        await executor.capture {
+          guard await archive.url(for: rowID) != nil, try await !archive.isPinned(rowID),
+            await stillNeeded()
+          else { return Step.outcome(.skipped) }
+          #if DEBUG
+            await automaticRemovalWillDecideForTesting?()
+          #endif
+          // No suspension from here to the deletion's first step (ticket withdrawn, playback
+          // stopped): a policy change or a Play after this point waits for the command.
+          guard generations[rowID] == nil, stillEligible(),
+            arbiter?.isPlaying(.dictation(rowID)) != true, !isExporting(rowID)
+          else { return Step.outcome(.skipped) }
+          let hold = arbiter?.beginDeletionHold(.dictation(rowID))
+          arbiter?.stopForDeletion(.dictation(rowID))
+          if arbiter?.isSilencing(.dictation(rowID)) == true {
+            return Step.needsSilenceWait(hold)
+          }
+          defer { hold?.release() }
+          switch removal {
+          case .expired(let days):
+            try await deleteRecordingInCommand(rowID: rowID, reason: .expired, expiredAfterDays: days)
+          case .removedForSpace:
+            try await deleteRecordingInCommand(rowID: rowID, reason: .removedForSpace)
+          }
+          return Step.outcome(.removed)
         }
-        return .removed
+      }
+      switch result {
+      case .success(let step): return step
+      case .failure(let error):
+        log("automatic recording removal failed: \(type(of: error))")
+        return .outcome(.failed)
       }
     }
-    switch result {
-    case .success(let outcome): return outcome
-    case .failure(let error):
-      log("automatic recording removal failed: \(type(of: error))")
-      return .failed
+
+    switch await attempt() {
+    case .outcome(let outcome): return outcome
+    case .needsSilenceWait(let hold):
+      defer { hold?.release() }
+      guard await arbiter?.waitForSilence(for: .dictation(rowID)) ?? true else { return .failed }
+      switch await attempt() {
+      case .outcome(let outcome): return outcome
+      case .needsSilenceWait(let secondHold):
+        secondHold?.release()
+        return .failed
+      }
     }
   }
 
@@ -385,19 +435,28 @@ import Foundation
   /// and each noted row whose text still exists records `.deleted` too, so History never shows
   /// it as unexplained. Other recorded reasons (recordings off) stay. Any failure is reported.
   func deleteAllRecordingsKeepingText() async -> BulkDeletion {
-    await executor.admit { [self] () async -> BulkDeletion in
-      let inFlight = Set(generations.keys)
-      generations.removeAll()
+    let preflight = await beginAllDictationsSilencePreflight()
+    defer { preflight?.token.release() }
+    return await executor.admit { [self] () async -> BulkDeletion in
       arbiter?.stopAllDictationsForDeletion()
+      var excluded = preflight?.unsilenced ?? []
+      if let liveSilencing = arbiter?.silencingDictationIDs() {
+        excluded.formUnion(liveSilencing)
+      }
+      var inFlight: Set<UUID> = []
+      for rowID in Array(generations.keys) where !excluded.contains(rowID) {
+        generations.removeValue(forKey: rowID)
+        inFlight.insert(rowID)
+      }
       defer {
         changes.changedAll()
         Task { await loadPresence() }
       }
       let before = try? await archive.index().count
-      var failed = false
+      var failed = !excluded.isEmpty
       var removed: Int?
       do {
-        removed = try await archive.deleteAll(reason: .deleted)
+        removed = try await archive.deleteAll(reason: .deleted, excluding: excluded)
       } catch {
         failed = true
         log("delete all recordings failed: \(type(of: error))")
@@ -552,9 +611,10 @@ import Foundation
   func deleteRecordingInCommand(
     rowID: UUID, reason: RecordingAbsence, expiredAfterDays: Int? = nil
   ) async throws {
-    generations[rowID] = nil
-    // Playback stops before any file goes, and never resumes from this file.
     arbiter?.stopForDeletion(.dictation(rowID))
+    guard arbiter?.isSilencing(.dictation(rowID)) != true else { throw SilenceTimeoutError() }
+    generations[rowID] = nil
+    // Playback stops and goes silent before any file goes, and never resumes from this file.
     defer { changes.changed(rowID) }
     try await archive.delete(rowID: rowID, reason: reason, expiredAfterDays: expiredAfterDays)
   }
@@ -562,24 +622,32 @@ import Foundation
   /// The text row was removed (or was already gone): its recording, Keep mark and recorded
   /// reason go too.
   func forgetInCommand(rowID: UUID) async throws {
-    generations[rowID] = nil
     arbiter?.stopForDeletion(.dictation(rowID))
+    guard arbiter?.isSilencing(.dictation(rowID)) != true else { throw SilenceTimeoutError() }
+    generations[rowID] = nil
     defer { changes.changed(rowID) }
     try await archive.forget(rowID: rowID)
   }
 
   /// Delete All removed every text row: every ticket is withdrawn and the archive emptied.
-  func removeAllInCommand() async throws {
+  func removeAllInCommand(excluding: Set<UUID> = []) async throws {
     #if DEBUG
       await allRemovalWillRunForTesting?()
     #endif
-    generations.removeAll()
     arbiter?.stopAllDictationsForDeletion()
+    var excluded = excluding
+    if let liveSilencing = arbiter?.silencingDictationIDs() {
+      excluded.formUnion(liveSilencing)
+    }
+    for rowID in Array(generations.keys) where !excluded.contains(rowID) {
+      generations.removeValue(forKey: rowID)
+    }
     defer {
       changes.changedAll()
       Task { await loadPresence() }
     }
-    try await archive.removeEverything()
+    try await archive.removeEverything(excluding: excluded)
+    if !excluded.isEmpty { throw SilenceTimeoutError() }
   }
 
   #if DEBUG

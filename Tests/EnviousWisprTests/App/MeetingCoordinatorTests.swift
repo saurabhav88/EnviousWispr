@@ -4282,4 +4282,144 @@ struct MeetingCoordinatorTests {
       MeetingCoordinator.confirmedAbsent(harness.root.appendingPathComponent("nothing-here")))
     #expect(harness.removedRows == [orphanRow])
   }
+
+  @Test("concurrent meeting delete shares bounded silence failure and keeps audio intact (#4891)")
+  func concurrentDeleteSharesSilenceTimeoutAndPreservesMeeting() async throws {
+    @MainActor
+    final class WedgedOutput: MeetingPlaybackOutput {
+      private(set) var stops = 0
+      var pendingSilenced: (@MainActor () -> Void)?
+      func start(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
+      func activate(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
+      func flush(_ resumed: @escaping @MainActor (Bool) -> Void) { resumed(true) }
+      func suspend() {}
+      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+      func stop(_ silenced: @escaping @MainActor () -> Void) {
+        stops += 1
+        pendingSilenced = silenced
+      }
+      func setRate(_ rate: Float) {}
+    }
+
+    final class SleepGate: @unchecked Sendable {
+      private let entered = AsyncStream<Void>.makeStream()
+      private let lock = NSLock()
+      private var continuation: CheckedContinuation<Void, Never>?
+      func sleep() async {
+        entered.continuation.yield()
+        await withCheckedContinuation { continuation = $0 }
+      }
+      func waitUntilEntered() async {
+        var iterator = entered.stream.makeAsyncIterator()
+        _ = await iterator.next()
+      }
+      func triggerTimeout() {
+        let cont = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+          defer { continuation = nil }
+          return continuation
+        }
+        cont?.resume()
+      }
+    }
+
+    let sleepGate = SleepGate()
+    let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
+      await sleepGate.sleep()
+    }
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    coordinator.playbackArbiter = arbiter
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.eventually("ready") {
+      coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
+    }
+
+    let source = try #require(coordinator.playbackSource(meetingID: meetingID))
+    let wedgedOutput = WedgedOutput()
+    defer { wedgedOutput.pendingSilenced?() }
+    let player = MeetingPlaybackController(
+      source: source, output: wedgedOutput, meetingID: meetingID, arbiter: arbiter)
+    player.play()
+    #expect(player.state == .playing)
+
+    let first = Task { await coordinator.delete(meetingID: meetingID) }
+    await sleepGate.waitUntilEntered()
+    let second = Task { await coordinator.delete(meetingID: meetingID) }
+
+    sleepGate.triggerTimeout()
+    #expect(await first.value == false)
+    #expect(await second.value == false)
+    #expect(wedgedOutput.stops == 1)
+    #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
+    #expect(try !harness.store.segmentFiles(meeting: meetingID).isEmpty)
+  }
+
+  @Test("Delete All holds meeting playback across late mark and releases when it fails (#4891)")
+  func deleteForHistoryDeleteAllHoldsPlaybackAcrossLateFailure() async throws {
+    let arbiter = PlaybackArbiter()
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    coordinator.playbackArbiter = arbiter
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.eventually("ready") {
+      coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
+    }
+    await Self.drainMeetingFiles()
+
+    let gate = harness.writeGate
+    gate.arm()
+    gate.failNext(1)
+    defer { gate.release.signal() }
+
+    let deletingAll = Task { await coordinator.deleteForHistoryDeleteAll(meetingIDs: [meetingID]) }
+    try #require(
+      await Task.detached { Self.waitBlocking(gate.entered) }.value == .success,
+      "the mark never started")
+    #expect(await deletingAll.value == false)
+    // Playback remains blocked while the bounded write is still in flight.
+    #expect(arbiter.mayStart(.meeting(meetingID)) == false)
+
+    gate.release.signal()
+    await Self.eventually("failed late mark rolls back and releases deletion hold") {
+      coordinator.notice == .storageFailed
+    }
+    #expect(arbiter.mayStart(.meeting(meetingID)))
+    #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
+  }
+
+  @Test("retention skips playing meetings without stopping them and removes paused ones (#4891)")
+  func removeAudioForRetentionSkipsPlayingAndRemovesPaused() async throws {
+    let arbiter = PlaybackArbiter()
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    coordinator.playbackArbiter = arbiter
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.eventually("ready") {
+      coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
+    }
+
+    let source = try #require(coordinator.playbackSource(meetingID: meetingID))
+    let output = MeetingPlaybackControllerTests.FakeOutput()
+    let player = MeetingPlaybackController(
+      source: source, output: output, meetingID: meetingID, arbiter: arbiter)
+    player.play()
+    #expect(player.state == .playing)
+
+    #expect(await coordinator.removeAudioForRetention(meetingID: meetingID, stillEligible: { _ in true }) == .skipped)
+    #expect(output.stops == 0, "playing meeting must not be stopped by retention")
+    #expect(player.state == .playing)
+
+    player.pause()
+    #expect(player.state == .paused)
+    #expect(await coordinator.removeAudioForRetention(meetingID: meetingID, stillEligible: { _ in true }) == .removed)
+    #expect(output.stops >= 1)
+    #expect(player.state == .unavailable)
+    #expect(try harness.store.segmentFiles(meeting: meetingID).isEmpty)
+  }
 }

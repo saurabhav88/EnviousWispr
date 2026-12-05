@@ -930,6 +930,185 @@ struct DictationRecordingsTests {
 
     #expect(try await rig.archive.recordedRowIDs() == [orphan])
   }
+
+  @Test("closing view before delete keeps recording until driver finishes silencing (#4891)")
+  func viewCloseBeforeDeleteKeepsAudioUntilSilenced() async throws {
+    nonisolated final class SlowGraph: MeetingPlaybackGraph, @unchecked Sendable {
+      let onSilence: @Sendable () -> Void
+      init(onSilence: @escaping @Sendable () -> Void) { self.onSilence = onSilence }
+      func setRate(_ rate: Float) {}
+      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+      func activate() throws {}
+      func transport(playing: Bool) throws {}
+      func silence() { onSilence() }
+      func close() {}
+    }
+
+    let rig = rig()
+    defer { rig.gate.releaseAll() }
+    let arbiter = PlaybackArbiter()
+    rig.recordings.arbiter = arbiter
+    let row = try savedRow(rig, "close before delete")
+    try await storeRealRecording(rig, rowID: row.id)
+
+    let silenceEntered = AsyncStream<Void>.makeStream()
+    let releaseSilence = DispatchSemaphore(value: 0)
+    let device = MeetingPlaybackDevice()
+    let silent: MeetingPlaybackController.Reader = { _, loaded, _, count in
+      (
+        loaded ?? (DictationPlaybackTests.SilentAudio() as any PlaybackWindowAudio),
+        [Float](repeating: 0, count: count * 16)
+      )
+    }
+
+    do {
+      let output = MeetingPlaybackEngineOutput(device: device) {
+        SlowGraph {
+          silenceEntered.continuation.yield()
+          silenceEntered.continuation.finish()
+          releaseSilence.wait()
+        }
+      }
+      let player = MeetingPlaybackController(
+        media: .dictation(URL(filePath: "/dev/null")), durationMs: 5_000, output: output,
+        read: silent, sourceID: .dictation(row.id), arbiter: arbiter)
+      player.play()
+      await MeetingCoordinatorTests.eventually("playing before view closes") {
+        player.state == .playing
+      }
+      // Drop player + output as if the History view closed before deletion begins.
+    }
+
+    var iterator = silenceEntered.stream.makeAsyncIterator()
+    _ = await iterator.next()
+    #expect(arbiter.isSilencing(.dictation(row.id)))
+
+    let deleting = Task { await rig.coordinator.delete(row) }
+    await Task.yield()
+    // Recording and History row remain intact while implicit deinit teardown is still silencing.
+    #expect(await rig.archive.url(for: row.id) != nil)
+    #expect(rig.coordinator.currentRow(id: row.id) != nil)
+
+    releaseSilence.signal()
+    await deleting.value
+    #expect(rig.coordinator.actionFailure == nil)
+    #expect(await rig.archive.url(for: row.id) == nil)
+    #expect(rig.coordinator.currentRow(id: row.id) == nil)
+  }
+
+  @Test("wedged output times out deletion cleanly without blocking unrelated History writes (#4891)")
+  func wedgedOutputTimesOutWithoutBlockingHistoryWrites() async throws {
+    @MainActor
+    final class WedgedOutput: MeetingPlaybackOutput {
+      private(set) var stops = 0
+      var pendingSilenced: (@MainActor () -> Void)?
+      func start(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
+      func activate(_ ready: @escaping @MainActor (Bool) -> Void) { ready(true) }
+      func flush(_ resumed: @escaping @MainActor (Bool) -> Void) { resumed(true) }
+      func suspend() {}
+      func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {}
+      func stop(_ silenced: @escaping @MainActor () -> Void) {
+        stops += 1
+        pendingSilenced = silenced
+      }
+      func setRate(_ rate: Float) {}
+    }
+
+    final class SleepController: @unchecked Sendable {
+      private let entered = AsyncStream<Void>.makeStream()
+      private let lock = NSLock()
+      private var continuation: CheckedContinuation<Void, Never>?
+      private var shouldResumeImmediately = false
+
+      func sleep() async {
+        entered.continuation.yield()
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+          let immediate = lock.withLock { () -> Bool in
+            if shouldResumeImmediately {
+              shouldResumeImmediately = false
+              return true
+            }
+            continuation = cont
+            return false
+          }
+          if immediate { cont.resume() }
+        }
+      }
+
+      func waitUntilEntered() async {
+        var iterator = entered.stream.makeAsyncIterator()
+        _ = await iterator.next()
+      }
+
+      func triggerTimeout() {
+        let cont = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+          if let existing = continuation {
+            continuation = nil
+            return existing
+          }
+          shouldResumeImmediately = true
+          return nil
+        }
+        cont?.resume()
+      }
+    }
+
+    let sleepController = SleepController()
+    let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
+      await sleepController.sleep()
+    }
+    let rig = rig()
+    defer { rig.gate.releaseAll() }
+    rig.recordings.arbiter = arbiter
+
+    let wedgedRow = try savedRow(rig, "wedged")
+    let unrelatedRow = try savedRow(rig, "unrelated")
+    let newTakeRow = try savedRow(rig, "new take")
+    try await storeRealRecording(rig, rowID: wedgedRow.id)
+    try await storeRealRecording(rig, rowID: unrelatedRow.id)
+
+    let wedgedOutput = WedgedOutput()
+    defer { wedgedOutput.pendingSilenced?() }
+    let silent: MeetingPlaybackController.Reader = { _, loaded, _, count in
+      (
+        loaded ?? (DictationPlaybackTests.SilentAudio() as any PlaybackWindowAudio),
+        [Float](repeating: 0, count: count * 16)
+      )
+    }
+    let wedgedPlayer = MeetingPlaybackController(
+      media: .dictation(URL(filePath: "/dev/null")), durationMs: 5_000, output: wedgedOutput,
+      read: silent, sourceID: .dictation(wedgedRow.id), arbiter: arbiter)
+    wedgedPlayer.play()
+    #expect(wedgedPlayer.state == .playing)
+
+    // Delete wedgedRow off-FIFO; wait until preflight enters bounded silence timeout.
+    let failingDelete = Task { await rig.coordinator.delete(wedgedRow) }
+    await sleepController.waitUntilEntered()
+    #expect(wedgedOutput.stops == 1)
+
+    // While wedgedRow is blocked waiting on its driver, unrelated History writes proceed immediately.
+    rig.gate.release(1)
+    #expect(await rig.recordings.record(rowID: newTakeRow.id, samples: [0, 0], timing: nil) == .stored)
+    await rig.coordinator.delete(unrelatedRow)
+    #expect(rig.coordinator.currentRow(id: unrelatedRow.id) == nil)
+    #expect(await rig.archive.url(for: unrelatedRow.id) == nil)
+
+    // Now expire the silence timeout on wedgedRow: fails cleanly, preserves row and audio.
+    sleepController.triggerTimeout()
+    await failingDelete.value
+    #expect(rig.coordinator.actionFailure == .delete)
+    #expect(rig.coordinator.currentRow(id: wedgedRow.id) != nil)
+    #expect(await rig.archive.url(for: wedgedRow.id) != nil)
+
+    // Delete All also refuses before mutating rows/files when any dictation is unsilenced.
+    let deletingAll = Task { await rig.coordinator.deleteAll() }
+    await sleepController.waitUntilEntered()
+    sleepController.triggerTimeout()
+    await deletingAll.value
+    #expect(rig.coordinator.actionFailure == .deleteAll)
+    #expect(rig.coordinator.currentRow(id: wedgedRow.id) != nil)
+    #expect(await rig.archive.url(for: wedgedRow.id) != nil)
+  }
 }
 
 /// #4799: the ids a test says Save audio is exporting, read by the retention predicate.

@@ -641,9 +641,11 @@ final class MeetingCoordinator {
   /// deleting the meeting removes it whatever it holds).
   @ObservationIgnored private var unknownCommits: Set<UUID> = []
   private var deleting: Set<UUID> = []
+  private var inFlightSilenceDeletes: [UUID: Task<PlaybackArbiter.DeletionHoldToken?, Never>] = [:]
   /// Meetings whose Delete audio is under way, from its guard until its files are gone (#3994):
   /// claimed synchronously, so no pass can start on audio that is being removed.
   private var removingAudio: Set<UUID> = []
+  private var inFlightAudioDeletions: [UUID: Task<Bool, Never>] = [:]
   /// #4799: whether History's Save audio is mixing this meeting's audio now. Retention skips
   /// such a meeting (the next sweep takes it); the user's own deletions still win. Set by the
   /// composition root; the default exports nothing.
@@ -3262,31 +3264,69 @@ final class MeetingCoordinator {
   /// is false.
   @discardableResult
   func deleteAudio(meetingID: UUID) async -> Bool {
+    await deleteAudio(meetingID: meetingID, hold: nil, ownsAudioRemovalClaim: false)
+  }
+
+  private func deleteAudio(
+    meetingID: UUID,
+    hold existingHold: PlaybackArbiter.DeletionHoldToken?,
+    ownsAudioRemovalClaim: Bool
+  ) async -> Bool {
+    if !ownsAudioRemovalClaim, let active = inFlightAudioDeletions[meetingID] {
+      existingHold?.release()
+      return await active.value
+    }
     // #3973 C2: an unknown commit outcome blocks every record edit until the next launch.
-    guard !unknownCommits.contains(meetingID), var record = live[meetingID],
-      !isActive(meetingID), !closeOwned.contains(meetingID)
-    else { return false }
+    guard !unknownCommits.contains(meetingID), live[meetingID] != nil,
+      !isActive(meetingID, ignoringAudioRemovalClaim: ownsAudioRemovalClaim),
+      !closeOwned.contains(meetingID)
+    else {
+      existingHold?.release()
+      if ownsAudioRemovalClaim {
+        removingAudio.remove(meetingID)
+        workChanged()
+      }
+      return false
+    }
     // Claimed in the same turn as the guard (#3994): a pass cannot start on this audio while
-    // its removal is saved and carried out.
-    removingAudio.insert(meetingID)
-    // #3147 PR4B: publication authority is withdrawn in the same turn as the claim.
-    withdrawAudioCompaction(meetingID)
-    workChanged()
+    // silence settles and its removal is saved and carried out.
+    if !ownsAudioRemovalClaim {
+      removingAudio.insert(meetingID)
+      // #3147 PR4B: publication authority is withdrawn in the same turn as the claim.
+      withdrawAudioCompaction(meetingID)
+      workChanged()
+    }
+    let task = Task<Bool, Never> { @MainActor in
+      var hold = existingHold
+      defer { hold?.release() }
+      if hold == nil, let playbackArbiter {
+        guard let acquired = await playbackArbiter.beginSilencePreflight(for: .meeting(meetingID))
+        else { return false }
+        hold = acquired
+      }
+      guard !unknownCommits.contains(meetingID), var record = live[meetingID],
+        !isActive(meetingID, ignoringAudioRemovalClaim: true),
+        !closeOwned.contains(meetingID)
+      else { return false }
+      // The decision is durable before any file goes: `audioKept == false` is the marker, so an
+      // exit or a failed removal part-way never leaves a record that still offers the audio, and
+      // the next launch finishes the removal (`finishAudioDeletion`).
+      record.audioKept = false
+      if record.state == .queued || record.state == .interrupted {
+        record.state = .failed
+        record.failureCode = "audio_deleted"
+      }
+      guard await persist(record) else { return false }
+      wordSnapshots.removeValue(forKey: meetingID)
+      return await finishAudioDeletion(meetingID)
+    }
+    inFlightAudioDeletions[meetingID] = task
     defer {
+      inFlightAudioDeletions.removeValue(forKey: meetingID)
       removingAudio.remove(meetingID)
       workChanged()
     }
-    // The decision is durable before any file goes: `audioKept == false` is the marker, so an
-    // exit or a failed removal part-way never leaves a record that still offers the audio, and
-    // the next launch finishes the removal (`finishAudioDeletion`).
-    record.audioKept = false
-    if record.state == .queued || record.state == .interrupted {
-      record.state = .failed
-      record.failureCode = "audio_deleted"
-    }
-    guard await persist(record) else { return false }
-    wordSnapshots.removeValue(forKey: meetingID)
-    return await finishAudioDeletion(meetingID)
+    return await task.value
   }
 
   // MARK: - Recording retention (#3147)
@@ -3389,17 +3429,42 @@ final class MeetingCoordinator {
       let endedAt = record.endedAt, stillEligible(endedAt),
       playbackArbiter?.isPlaying(.meeting(meetingID)) != true, !isExportingAudio(meetingID)
     else { return .skipped }
-    return await deleteAudio(meetingID: meetingID) ? .removed : .failed
+    guard let playbackArbiter else {
+      return await deleteAudio(meetingID: meetingID) ? .removed : .failed
+    }
+    removingAudio.insert(meetingID)
+    withdrawAudioCompaction(meetingID)
+    workChanged()
+    guard let hold = await playbackArbiter.beginSilencePreflight(for: .meeting(meetingID)) else {
+      removingAudio.remove(meetingID)
+      workChanged()
+      return .failed
+    }
+    guard let refreshed = live[meetingID],
+      isRetentionEligible(refreshed, ignoringAudioRemovalClaim: true),
+      let refreshedEndedAt = refreshed.endedAt, stillEligible(refreshedEndedAt),
+      !isExportingAudio(meetingID)
+    else {
+      hold.release()
+      removingAudio.remove(meetingID)
+      workChanged()
+      return .skipped
+    }
+    return await deleteAudio(
+      meetingID: meetingID, hold: hold, ownsAudioRemovalClaim: true) ? .removed : .failed
   }
 
-  private func isRetentionEligible(_ record: MeetingRecord) -> Bool {
+  private func isRetentionEligible(
+    _ record: MeetingRecord, ignoringAudioRemovalClaim: Bool = false
+  ) -> Bool {
     let saved: Bool
     switch record.state {
     case .ready, .failed, .interrupted: saved = true
     case .recording, .stopping, .queued, .processing, .notesOnly: saved = false
     }
     return saved && record.audioKept && !record.deletionRequested
-      && !isActive(record.id) && !closeOwned.contains(record.id)
+      && !isActive(record.id, ignoringAudioRemovalClaim: ignoringAudioRemovalClaim)
+      && !closeOwned.contains(record.id)
       && !unknownCommits.contains(record.id)
   }
 
@@ -3431,11 +3496,38 @@ final class MeetingCoordinator {
   /// close that still owns the files, is not a failure.
   @discardableResult
   func delete(meetingID: UUID) async -> Bool {
+    await delete(meetingID: meetingID, hold: nil)
+  }
+
+  private func delete(
+    meetingID: UUID, hold existingHold: PlaybackArbiter.DeletionHoldToken?
+  ) async -> Bool {
     // History can ask before the launch listing finished; the meeting is known after it.
     if live[meetingID] == nil, let launchTask { await launchTask.value }
+    if let activeSilence = inFlightSilenceDeletes[meetingID] {
+      existingHold?.release()
+      return await activeSilence.value != nil
+    }
+    guard !deleting.contains(meetingID) else {
+      existingHold?.release()
+      return true
+    }
     guard live[meetingID] != nil else {
+      existingHold?.release()
       return await deleteOrphan(meetingID: meetingID)
     }
+    var hold = existingHold
+    if hold == nil, let playbackArbiter {
+      let silenceTask = Task<PlaybackArbiter.DeletionHoldToken?, Never> { @MainActor in
+        await playbackArbiter.beginSilencePreflight(for: .meeting(meetingID))
+      }
+      inFlightSilenceDeletes[meetingID] = silenceTask
+      let acquired = await silenceTask.value
+      inFlightSilenceDeletes.removeValue(forKey: meetingID)
+      guard let acquired else { return false }
+      hold = acquired
+    }
+    defer { hold?.release() }
     guard !deleting.contains(meetingID), var record = live[meetingID] else { return true }
     deleting.insert(meetingID)
     // #3147 PR4B: publication authority is withdrawn before the first suspension.
@@ -3478,6 +3570,17 @@ final class MeetingCoordinator {
     return await finishDeletion(record)
   }
 
+  func playbackPreflightForDeleteAll() async -> (
+    token: PlaybackArbiter.AllMeetingsHoldToken, unsilenced: Set<UUID>
+  )? {
+    guard let playbackArbiter else { return nil }
+    return await playbackArbiter.beginAllMeetingsSilencePreflight()
+  }
+
+  func hasSilencingMeeting() -> Bool {
+    playbackArbiter?.silencingMeetingIDs().isEmpty == false
+  }
+
   /// History's Delete All (R19): marks every listed meeting for deletion DURABLY before
   /// returning (History empties its own store right after), then finishes each deletion.
   /// Each mark waits behind queued writes, all within one second shared by every meeting; the
@@ -3487,7 +3590,7 @@ final class MeetingCoordinator {
   /// deleted one by one, rows included.
   func deleteForHistoryDeleteAll(meetingIDs: [UUID]) async -> Bool {
     let deadline = DispatchTime.now() + 1
-    var marked: [UUID] = []
+    var marked: [(UUID, PlaybackArbiter.DeletionHoldToken?)] = []
     var allMarked = true
     for meetingID in meetingIDs {
       // The live copy now, not one read before another meeting's mark suspended (#4102).
@@ -3504,21 +3607,32 @@ final class MeetingCoordinator {
       #if DEBUG
         deleteAllMarkDeadlinesForTesting.append(deadline)
       #endif
-      if await persistWithin(
+      let token = playbackArbiter?.beginDeletionHold(.meeting(meetingID))
+      switch await persistWithinStatus(
         record, until: deadline,
-        lateSuccess: { [weak self] in
+        lateOutcome: { [weak self] saved in
           // Marked after all: finish its deletion (History refused its bulk handoff this time).
-          Task { await self?.delete(meetingID: meetingID) }
+          guard let self, saved else {
+            token?.release()
+            return
+          }
+          Task { await self.delete(meetingID: meetingID, hold: token) }
         })
       {
-        marked.append(meetingID)
-      } else {
+      case .saved:
+        marked.append((meetingID, token))
+      case .inFlight:
+        allMarked = false
+      case .failed:
+        token?.release()
         allMarked = false
       }
     }
     // Marked meetings are deleted either way, each on its own task: its row removal joins
     // History's queue, which this Delete All still holds, so it is never awaited here.
-    for meetingID in marked { Task { await delete(meetingID: meetingID) } }
+    for (meetingID, token) in marked {
+      Task { await delete(meetingID: meetingID, hold: token) }
+    }
     return allMarked
   }
 
@@ -3621,8 +3735,12 @@ final class MeetingCoordinator {
   }
 
   func isActive(_ meetingID: UUID) -> Bool {
+    isActive(meetingID, ignoringAudioRemovalClaim: false)
+  }
+
+  private func isActive(_ meetingID: UUID, ignoringAudioRemovalClaim: Bool) -> Bool {
     if processing?.meetingID == meetingID || deleting.contains(meetingID)
-      || removingAudio.contains(meetingID)
+      || (!ignoringAudioRemovalClaim && removingAudio.contains(meetingID))
     {
       return true
     }
@@ -3889,11 +4007,30 @@ final class MeetingCoordinator {
       !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
       !hasUnresolvedTranscriptReceipt(meetingID), compactionClaims[meetingID] == nil,
       compactionWork[meetingID] == nil,
-      playbackArbiter?.hasPlayer(.meeting(meetingID)) != true, !isExportingAudio(meetingID)
+      playbackArbiter?.hasPlayer(.meeting(meetingID)) != true,
+      playbackArbiter?.isSilencing(.meeting(meetingID)) != true,
+      !isExportingAudio(meetingID)
     else { return .refused }
+    let hold = playbackArbiter?.beginDeletionHold(.meeting(meetingID))
+    defer { hold?.release() }
+    if let playbackArbiter {
+      playbackArbiter.stopForDeletion(.meeting(meetingID))
+      guard await playbackArbiter.waitForSilence(for: .meeting(meetingID)) else {
+        return .failed(removed: 0)
+      }
+      guard launched, launchTask == nil, !quitting,
+        let currentInventory = committedAudio[meetingID], currentInventory.id == inventory.id,
+        let currentRecord = live[meetingID], currentRecord.compressedAudio?.id == inventory.id,
+        records[meetingID]?.compressedAudio?.id == inventory.id,
+        currentRecord.isWritableByThisBuild, currentRecord.audioKept,
+        !currentRecord.deletionRequested,
+        !isActive(meetingID), !closeOwned.contains(meetingID), !unknownCommits.contains(meetingID),
+        !hasUnresolvedTranscriptReceipt(meetingID), compactionClaims[meetingID] == nil,
+        compactionWork[meetingID] == nil,
+        !isExportingAudio(meetingID)
+      else { return .refused }
+    }
     let generation = record.committedTranscriptGeneration
-    // Playback stops before any file of this meeting is removed.
-    playbackArbiter?.stopForDeletion(.meeting(meetingID))
     do {
       let removed = try await writer.run { store in
         try store.removeSupersededPCM(
@@ -4126,6 +4263,14 @@ final class MeetingCoordinator {
   ) async -> Bool {
     await persistence.saveWithin(
       recordingCheckpoint(record), until: deadline, lateSuccess: lateSuccess)
+  }
+
+  private func persistWithinStatus(
+    _ record: MeetingRecord, until deadline: DispatchTime,
+    lateOutcome: (@MainActor (Bool) -> Void)? = nil
+  ) async -> MeetingRecordPersistence.BoundedSaveStatus {
+    await persistence.saveWithinStatus(
+      recordingCheckpoint(record), until: deadline, lateOutcome: lateOutcome)
   }
 
   /// #4118: a meeting still recording is saved with its checkpoint (the newest segment per

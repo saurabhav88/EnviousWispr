@@ -1,24 +1,39 @@
-@preconcurrency import AVFoundation
 import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprStorage
 import Foundation
+import os
 
 /// Where meeting playback sends its audio (#3972 §3.8). One output per open meeting, separate
 /// from capture and transcription: it never takes the engine lease or the microphone.
 @MainActor
 protocol MeetingPlaybackOutput: AnyObject {
-  /// Prepares the output to play; throws when it cannot.
-  func start() throws
+  /// Requests a silent, prepared output. A native error reports false. Cancelled opens never report ready.
+  func start(_ ready: @escaping @MainActor (Bool) -> Void)
+  /// Revalidates/restarts the prepared output on its worker right before playback begins.
+  func activate(_ ready: @escaping @MainActor (Bool) -> Void)
+  /// Discards scheduled audio for an in-place seek, keeping the working device open.
+  func flush(_ resumed: @escaping @MainActor (Bool) -> Void)
+  /// Pauses the incumbent's audio emission while retaining its running engine for instant replay.
+  func suspend()
   /// Plays `samples` (mono, `MeetingAudioFormat.sampleRate`) after everything already queued,
   /// and calls `played` once they have played. A call that arrives after `stop()` is ignored by
   /// the controller, which fences every completion by generation.
   func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void)
-  /// Stops at once and drops anything queued.
-  func stop()
+  /// Invalidates queued audio immediately. Calls back when the hardware has stopped emitting it.
+  func stop(_ silenced: @escaping @MainActor () -> Void)
   /// Plays at `rate` times normal speed with the pitch kept (#3147 PR3); kept across stop and
   /// start. 1 is normal.
   func setRate(_ rate: Float)
+  /// Connects implicit teardown (`deinit`) to the arbiter's `SilenceReceipt`. Returns true when
+  /// the output will invoke `onSilence` itself on `deinit`.
+  nonisolated func installImplicitSilence(_ onSilence: @escaping @Sendable () -> Void) -> Bool
+}
+
+extension MeetingPlaybackOutput {
+  nonisolated func installImplicitSilence(_ onSilence: @escaping @Sendable () -> Void) -> Bool {
+    false
+  }
 }
 
 /// What a player reads (#3147): a meeting's track files on the meeting timeline, or one saved
@@ -61,6 +76,7 @@ enum PlaybackSourceID: Hashable, Sendable {
 final class MeetingPlaybackController {
   enum State: Equatable {
     case idle
+    case starting
     case playing
     case paused
     case finished
@@ -97,6 +113,12 @@ final class MeetingPlaybackController {
   @ObservationIgnored private var nextReadMs = 0
   @ObservationIgnored private var queued = 0
   @ObservationIgnored private var reading = false
+  @ObservationIgnored private var waitingForFlush = false
+  @ObservationIgnored private var ownsPreparedOutput = false
+  @ObservationIgnored private var activeReceipt: PlaybackArbiter.SilenceReceipt?
+  private nonisolated let deinitReceipt = OSAllocatedUnfairLock<
+    (receipt: PlaybackArbiter.SilenceReceipt?, deferToOutput: Bool)
+  >(initialState: (nil, false))
   nonisolated static let samplesPerMs = Int(MeetingAudioFormat.sampleRate) / 1_000
 
   /// Reads one window off the main actor: the audio (opened on the first window, then reused)
@@ -124,6 +146,19 @@ final class MeetingPlaybackController {
     self.sourceID = sourceID
     self.arbiter = arbiter
     if let sourceID { arbiter?.register(self, as: sourceID) }
+  }
+
+  deinit {
+    let (receipt, deferredToOutput) = deinitReceipt.withLock { state in
+      defer { state = (nil, false) }
+      return state
+    }
+    guard let receipt else { return }
+    if deferredToOutput {
+      receipt.markImplicitDeinitStarted()
+    } else {
+      receipt.acknowledgeFromDeinit()
+    }
   }
 
   /// A meeting player for `files` (the original meeting-only entry).
@@ -163,55 +198,113 @@ final class MeetingPlaybackController {
   }
 
   func play() {
-    guard state != .playing, state != .unavailable, durationMs > 0 else { return }
-    // #3147 PR4B: no start while the recording's files are being switched.
+    guard state != .starting, state != .playing, state != .unavailable, durationMs > 0 else { return }
+    // #3147 PR4B / #4891: no start while files are switching or being deleted.
     if let sourceID, arbiter?.mayStart(sourceID) == false { return }
     if state == .finished { positionMs = 0 }
-    hasPosition = true
-    do {
-      try output.start()
-    } catch {
-      becomeUnavailable()
-      return
-    }
     generation += 1
-    nextReadMs = positionMs
-    queued = 0
-    state = .playing
-    // #3147: one recording plays at a time; whatever played before pauses.
-    arbiter?.didStartPlaying(self)
-    fill()
+    let attempt = generation
+    state = .starting
+    waitingForFlush = false
+    if activeReceipt == nil, let arbiter {
+      let receipt = arbiter.beginSession(for: self)
+      activeReceipt = receipt
+      let deferToOutput = output.installImplicitSilence { receipt.acknowledgeFromDeinit() }
+      deinitReceipt.withLock { $0 = (receipt, deferToOutput) }
+    }
+    arbiter?.request(self)
+    output.start { [weak self] ready in
+      guard let self, generation == attempt, state == .starting else { return }
+      guard ready else {
+        becomeUnavailable()
+        return
+      }
+      if let sourceID, arbiter?.mayStart(sourceID) == false {
+        pause()
+        return
+      }
+      let receipt = activeReceipt
+      let finishStart = { @MainActor [weak self] in
+        guard let self, generation == attempt, state == .starting else { return }
+        if let sourceID, arbiter?.mayStart(sourceID) == false {
+          pause()
+          return
+        }
+        output.activate { [weak self] active in
+          guard let self, generation == attempt, state == .starting else { return }
+          guard active else {
+            becomeUnavailable()
+            return
+          }
+          if let sourceID, arbiter?.mayStart(sourceID) == false {
+            pause()
+            return
+          }
+          arbiter?.commitPlaying(self, receipt: receipt)
+          hasPosition = true
+          ownsPreparedOutput = true
+          nextReadMs = positionMs
+          state = .playing
+          fill()
+        }
+      }
+      if let arbiter {
+        arbiter.handoff(to: self, currentReceipt: receipt, begin: finishStart)
+      } else {
+        finishStart()
+      }
+    }
   }
 
   func pause() {
-    guard state == .playing else { return }
+    guard state == .playing || state == .starting else { return }
+    park(at: .paused)
+  }
+
+  /// Hardware work can outlive the user intent that requested it. Keep a healthy incumbent's
+  /// engine running across Pause and EOF (flushing queued buffers) so Replay never has to wait
+  /// behind a cancelled route open.
+  private func park(at destination: State) {
+    if ownsPreparedOutput {
+      arbiter?.withdraw(self)
+      generation += 1
+      queued = 0
+      output.suspend()
+    } else {
+      halt()
+    }
+    state = destination
+  }
+
+  /// A ready replacement can retire a paused graph held for replay as well as a playing one.
+  func yieldToReplacement() {
+    guard ownsPreparedOutput else { return }
     halt()
-    state = .paused
+    if state != .finished { state = .paused }
   }
 
   /// Moves to `ms` (clamped to the meeting); playing goes on from there, paused stays paused.
   /// The end of the meeting is `.finished` in every state, so the next Play starts over.
   func seek(toMs ms: Int) {
     guard state != .unavailable else { return }
-    let wasPlaying = state == .playing
-    halt()
     positionMs = min(max(0, ms), durationMs)
     hasPosition = true
     guard positionMs < durationMs else {
-      state = .finished
+      park(at: .finished)
       return
     }
-    if wasPlaying {
-      // Play on from the new place, in a new generation; the stop above emptied the output.
-      do {
-        try output.start()
-      } catch {
-        becomeUnavailable()
-        return
-      }
+    if state == .playing {
+      generation += 1
+      let attempt = generation
+      queued = 0
+      waitingForFlush = true
       nextReadMs = positionMs
-      fill()
-    } else if state == .finished, positionMs < durationMs {
+      output.flush { [weak self] resumed in
+        guard let self, generation == attempt, state == .playing else { return }
+        waitingForFlush = false
+        if resumed { fill() } else { becomeUnavailable() }
+      }
+    } else if state == .finished {
       state = .paused
     }
   }
@@ -306,13 +399,20 @@ final class MeetingPlaybackController {
   /// next read starts from wherever playback is now, however many seeks came in between.
   private func halt() {
     generation += 1
-    output.stop()
+    waitingForFlush = false
+    ownsPreparedOutput = false
+    let receipt = activeReceipt
+    activeReceipt = nil
+    deinitReceipt.withLock { $0 = (nil, false) }
+    output.stop(arbiter?.willStop(self, receipt: receipt) ?? { @MainActor in })
     queued = 0
   }
 
   /// Reads and queues windows until two are waiting or the meeting ends.
   private func fill() {
-    guard state == .playing, !reading, queued < 2, nextReadMs < durationMs else { return }
+    guard state == .playing, !waitingForFlush, !reading, queued < 2, nextReadMs < durationMs else {
+      return
+    }
     reading = true
     let generation = generation
     let startMs = nextReadMs
@@ -361,8 +461,7 @@ final class MeetingPlaybackController {
     queued -= 1
     positionMs = endMs
     if queued == 0, nextReadMs >= durationMs {
-      halt()
-      state = .finished
+      park(at: .finished)
       return
     }
     fill()
@@ -582,68 +681,5 @@ struct MeetingPlaybackSource: Hashable, Sendable {
   static func change(from current: MeetingPlaybackSource?, to new: MeetingPlaybackSource?) -> Change {
     guard let new else { return .drop }
     return current == new ? .keep : .replace
-  }
-}
-
-/// The real output: its own small `AVAudioEngine` with one player node, never the capture
-/// engine. Built only when the user presses Play.
-@MainActor
-final class MeetingPlaybackEngineOutput: MeetingPlaybackOutput {
-  private var engine: AVAudioEngine?
-  private var player: AVAudioPlayerNode?
-  /// Speed with the pitch kept (#3147 PR3), between the player and the mixer.
-  private var timePitch: AVAudioUnitTimePitch?
-  private var rate: Float = 1
-  private let format = AVAudioFormat(
-    commonFormat: .pcmFormatFloat32, sampleRate: MeetingAudioFormat.sampleRate, channels: 1,
-    interleaved: false)!
-
-  func start() throws {
-    if let engine, engine.isRunning, let player {
-      player.play()
-      return
-    }
-    let engine = AVAudioEngine()
-    let player = AVAudioPlayerNode()
-    let timePitch = AVAudioUnitTimePitch()
-    timePitch.rate = rate
-    engine.attach(player)
-    engine.attach(timePitch)
-    engine.connect(player, to: timePitch, format: format)
-    engine.connect(timePitch, to: engine.mainMixerNode, format: format)
-    try engine.start()
-    player.play()
-    self.engine = engine
-    self.player = player
-    self.timePitch = timePitch
-  }
-
-  func setRate(_ rate: Float) {
-    self.rate = rate
-    timePitch?.rate = rate
-  }
-
-  func enqueue(_ samples: [Float], played: @escaping @MainActor () -> Void) {
-    guard let player,
-      let buffer = AVAudioPCMBuffer(
-        pcmFormat: format, frameCapacity: AVAudioFrameCount(max(1, samples.count)))
-    else { return }
-    buffer.frameLength = AVAudioFrameCount(samples.count)
-    samples.withUnsafeBufferPointer { source in
-      buffer.floatChannelData![0].update(from: source.baseAddress!, count: samples.count)
-    }
-    player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in
-      Task { @MainActor in played() }
-    }
-  }
-
-  func stop() {
-    player?.stop()
-    engine?.stop()
-    if let player { engine?.detach(player) }
-    if let timePitch { engine?.detach(timePitch) }
-    player = nil
-    timePitch = nil
-    engine = nil
   }
 }

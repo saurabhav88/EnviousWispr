@@ -483,7 +483,11 @@ struct HistoryDictationCard: View {
 
   private func togglePlay() {
     guard let player = ensurePlayer() else { return }
-    if player.state == .playing { player.pause() } else { player.play() }
+    if HistoryTranscriptPresentation.playAction(for: player.state) == .pause {
+      player.pause()
+    } else {
+      player.play()
+    }
   }
 
   /// Show edits, Copy and More, always in this place (#4611): fewer buttons, so a card is light

@@ -1,8 +1,10 @@
-@preconcurrency import AVFoundation
+import AVFoundation
+import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprStorage
 import Foundation
 import Observation
+import os
 
 /// One saved dictation recording read in fixed windows (#3147 §3.1): AAC decoded by Apple's
 /// reader into mono 16 kHz Float32, the format the shared playback output plays. The file's own
@@ -57,8 +59,9 @@ final class DictationPlaybackAudio: PlaybackWindowAudio, @unchecked Sendable {
 
 /// The one now-playing owner across History's windows (#3147 §3.1, §3.8): starting any meeting
 /// or dictation recording pauses the one that was playing, and a deletion stops every player of
-/// that recording before its files go. Players register when they are made; the owner holds them
-/// weakly, so a closed view's player simply disappears.
+/// that recording and confirms physical silence before its files go. Players register when they
+/// are made; the owner holds them weakly, while strong `SilenceReceipt`s track active/retiring
+/// hardware sessions across view drops and implicit deallocation.
 @MainActor
 final class PlaybackArbiter {
   private final class Entry {
@@ -66,11 +69,150 @@ final class PlaybackArbiter {
     init(_ player: MeetingPlaybackController) { self.player = player }
   }
 
+  /// Tokenized hold preventing playback of `id` from starting while deletion or retirement runs.
+  @MainActor
+  final class DeletionHoldToken {
+    fileprivate let id: PlaybackSourceID
+    private weak var arbiter: PlaybackArbiter?
+    private var released = false
+
+    fileprivate init(id: PlaybackSourceID, arbiter: PlaybackArbiter) {
+      self.id = id
+      self.arbiter = arbiter
+    }
+
+    func release() {
+      guard !released else { return }
+      released = true
+      arbiter?.releaseDeletionHold(id)
+    }
+  }
+
+  @MainActor
+  final class AllDictationsHoldToken {
+    private weak var arbiter: PlaybackArbiter?
+    private var released = false
+
+    fileprivate init(arbiter: PlaybackArbiter) { self.arbiter = arbiter }
+
+    func release() {
+      guard !released else { return }
+      released = true
+      arbiter?.releaseAllDictationsHold()
+    }
+  }
+
+  @MainActor
+  final class AllMeetingsHoldToken {
+    private weak var arbiter: PlaybackArbiter?
+    private var released = false
+
+    fileprivate init(arbiter: PlaybackArbiter) { self.arbiter = arbiter }
+
+    func release() {
+      guard !released else { return }
+      released = true
+      arbiter?.releaseAllMeetingsHold()
+    }
+  }
+
+  /// Strong per-session silence acknowledgment shared by explicit `halt()` and implicit `deinit`.
+  final class SilenceReceipt: @unchecked Sendable {
+    let sourceID: PlaybackSourceID?
+    @MainActor weak var owner: MeetingPlaybackController?
+    private weak var arbiter: PlaybackArbiter?
+    private let state = OSAllocatedUnfairLock<(acknowledged: Bool, implicitDeinitPending: Bool)>(
+      initialState: (false, false))
+    private var mainSettled = false
+
+    @MainActor
+    fileprivate init(
+      sourceID: PlaybackSourceID?, owner: MeetingPlaybackController, arbiter: PlaybackArbiter
+    ) {
+      self.sourceID = sourceID
+      self.owner = owner
+      self.arbiter = arbiter
+    }
+
+    var isAcknowledged: Bool { state.withLock { $0.acknowledged } }
+    var isImplicitDeinitPending: Bool {
+      state.withLock { $0.implicitDeinitPending && !$0.acknowledged }
+    }
+
+    func markImplicitDeinitStarted() {
+      state.withLock {
+        if !$0.acknowledged { $0.implicitDeinitPending = true }
+      }
+    }
+
+    func acknowledgeFromDeinit() {
+      let shouldNotify = state.withLock { s -> Bool in
+        s.implicitDeinitPending = false
+        guard !s.acknowledged else { return false }
+        s.acknowledged = true
+        return true
+      }
+      if shouldNotify {
+        DispatchQueue.main.async { [self] in
+          settleOnMain(wasExplicitStop: false)
+        }
+      }
+    }
+
+    @MainActor
+    func acknowledgeOnMain(wasExplicitStop: Bool) {
+      state.withLock { s in
+        s.implicitDeinitPending = false
+        s.acknowledged = true
+      }
+      settleOnMain(wasExplicitStop: wasExplicitStop)
+    }
+
+    @MainActor
+    private func settleOnMain(wasExplicitStop: Bool) {
+      guard !mainSettled else { return }
+      mainSettled = true
+      arbiter?.receiptSettled(self, wasExplicitStop: wasExplicitStop)
+    }
+  }
+
+  private struct SilenceWaiter {
+    let id: UUID
+    let matches: (PlaybackSourceID) -> Bool
+    let resume: @MainActor (Bool) -> Void
+  }
+
   private var players: [PlaybackSourceID: [Entry]] = [:]
   private weak var nowPlaying: MeetingPlaybackController?
+  private weak var requested: MeetingPlaybackController?
+  private var activeHandoffReceipt: SilenceReceipt?
+  private var handoffWaitingReceipts: [ObjectIdentifier: SilenceReceipt] = [:]
+  private var beginWhenSilent: (@MainActor () -> Void)?
+
+  private var liveReceipts: [PlaybackSourceID: [ObjectIdentifier: SilenceReceipt]] = [:]
+  private var pendingExplicitSilence: [PlaybackSourceID: Int] = [:]
+  private var silenceWaiters: [UUID: SilenceWaiter] = [:]
+
   /// Bumped for a recording whenever its audio is being deleted, so a view that began looking up
   /// that recording earlier never builds a player from the stale answer.
   private var deletions: [PlaybackSourceID: Int] = [:]
+  private var heldStarts: Set<PlaybackSourceID> = []
+  private var deletionHolds: [PlaybackSourceID: Int] = [:]
+  private var allDictationHolds = 0
+  private var allMeetingHolds = 0
+
+  /// Precedent: `AudioUnitLane.retireLimit` (5s bounded audio-driver teardown limit).
+  static let defaultSilenceTimeout: Duration = AudioUnitLane.retireLimit
+  private let silenceTimeout: Duration
+  private let sleep: @Sendable (Duration) async throws -> Void
+
+  init(
+    silenceTimeout: Duration = PlaybackArbiter.defaultSilenceTimeout,
+    sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) {
+    self.silenceTimeout = silenceTimeout
+    self.sleep = sleep
+  }
 
   func register(_ player: MeetingPlaybackController, as id: PlaybackSourceID) {
     var entries = players[id, default: []].filter { $0.player != nil }
@@ -80,29 +222,290 @@ final class PlaybackArbiter {
 
   /// #3147 PR4B: recordings whose files are being switched (a meeting's compacted copy being
   /// committed): their players may not start until the switch ends.
-  private var heldStarts: Set<PlaybackSourceID> = []
-
   func holdStarts(_ id: PlaybackSourceID) { heldStarts.insert(id) }
   func releaseStarts(_ id: PlaybackSourceID) { heldStarts.remove(id) }
-  /// Whether a player of `id` may start playing now.
-  func mayStart(_ id: PlaybackSourceID) -> Bool { !heldStarts.contains(id) }
 
-  func didStartPlaying(_ player: MeetingPlaybackController) {
-    if let previous = nowPlaying, previous !== player { previous.pause() }
-    nowPlaying = player
+  /// Whether a player of `id` may start playing now.
+  func mayStart(_ id: PlaybackSourceID) -> Bool {
+    guard !heldStarts.contains(id), deletionHolds[id, default: 0] == 0 else { return false }
+    switch id {
+    case .dictation: return allDictationHolds == 0
+    case .meeting: return allMeetingHolds == 0
+    case .transcript: return true
+    }
   }
 
-  /// Whether a player of `id` is the one playing now. Retention never removes a recording
-  /// someone is listening to; the next sweep takes it.
-  /// #3147 PR4B: whether any player of `id` is open (playing, paused or idle), so background
-  /// compaction never changes a recording under a page that is showing it.
+  func beginDeletionHold(_ id: PlaybackSourceID) -> DeletionHoldToken {
+    deletionHolds[id, default: 0] += 1
+    return DeletionHoldToken(id: id, arbiter: self)
+  }
+
+  private func releaseDeletionHold(_ id: PlaybackSourceID) {
+    let next = deletionHolds[id, default: 0] - 1
+    if next > 0 { deletionHolds[id] = next } else { deletionHolds.removeValue(forKey: id) }
+  }
+
+  func beginAllDictationsHold() -> AllDictationsHoldToken {
+    allDictationHolds += 1
+    return AllDictationsHoldToken(arbiter: self)
+  }
+
+  private func releaseAllDictationsHold() {
+    allDictationHolds = max(0, allDictationHolds - 1)
+  }
+
+  func beginAllMeetingsHold() -> AllMeetingsHoldToken {
+    allMeetingHolds += 1
+    return AllMeetingsHoldToken(arbiter: self)
+  }
+
+  private func releaseAllMeetingsHold() {
+    allMeetingHolds = max(0, allMeetingHolds - 1)
+  }
+
+  func beginSession(for player: MeetingPlaybackController) -> SilenceReceipt {
+    let receipt = SilenceReceipt(sourceID: player.sourceID, owner: player, arbiter: self)
+    if let id = player.sourceID {
+      liveReceipts[id, default: [:]][ObjectIdentifier(receipt)] = receipt
+    }
+    return receipt
+  }
+
+  func request(_ player: MeetingPlaybackController) {
+    if let previous = requested, previous !== player { previous.pause() }
+    requested = player
+  }
+
+  func handoff(
+    to player: MeetingPlaybackController, currentReceipt: SilenceReceipt?,
+    begin: @escaping @MainActor () -> Void
+  ) {
+    guard requested === player else { return }
+    if let active = activeHandoffReceipt, active !== currentReceipt, active.owner !== player {
+      activeHandoffReceipt = nil
+      if !active.isAcknowledged {
+        handoffWaitingReceipts[ObjectIdentifier(active)] = active
+      }
+      active.owner?.yieldToReplacement()
+    } else if let old = nowPlaying, old !== player {
+      old.yieldToReplacement()
+    }
+    beginWhenSilent = { [weak self, weak player] in
+      guard let self, let player, requested === player else { return }
+      begin()
+    }
+    startIfSilent()
+  }
+
+  func commitPlaying(_ player: MeetingPlaybackController, receipt: SilenceReceipt?) {
+    if requested === player { requested = nil }
+    nowPlaying = player
+    if let receipt, !receipt.isAcknowledged {
+      activeHandoffReceipt = receipt
+    } else {
+      activeHandoffReceipt = nil
+    }
+  }
+
+  func withdraw(_ player: MeetingPlaybackController) {
+    if requested === player {
+      requested = nil
+      beginWhenSilent = nil
+    }
+  }
+
+  func willStop(_ player: MeetingPlaybackController, receipt: SilenceReceipt?) -> @MainActor () -> Void
+  {
+    withdraw(player)
+    if nowPlaying === player { nowPlaying = nil }
+    if let receipt, activeHandoffReceipt === receipt {
+      activeHandoffReceipt = nil
+      if !receipt.isAcknowledged {
+        handoffWaitingReceipts[ObjectIdentifier(receipt)] = receipt
+      }
+    }
+    if let id = player.sourceID {
+      pendingExplicitSilence[id, default: 0] += 1
+    }
+    var finished = false
+    let sourceID = player.sourceID
+    return { [weak self, receipt] in
+      guard !finished else { return }
+      finished = true
+      if let receipt {
+        receipt.acknowledgeOnMain(wasExplicitStop: true)
+      } else if let self, let sourceID {
+        self.decrementExplicitSilence(for: sourceID)
+      }
+    }
+  }
+
+  private func decrementExplicitSilence(for id: PlaybackSourceID) {
+    let next = pendingExplicitSilence[id, default: 0] - 1
+    if next > 0 {
+      pendingExplicitSilence[id] = next
+    } else {
+      pendingExplicitSilence.removeValue(forKey: id)
+    }
+    notifyWaitersIfSilent()
+  }
+
+  private func receiptSettled(_ receipt: SilenceReceipt, wasExplicitStop: Bool) {
+    if activeHandoffReceipt === receipt { activeHandoffReceipt = nil }
+    handoffWaitingReceipts.removeValue(forKey: ObjectIdentifier(receipt))
+    if let id = receipt.sourceID {
+      liveReceipts[id]?.removeValue(forKey: ObjectIdentifier(receipt))
+      if liveReceipts[id]?.isEmpty == true { liveReceipts.removeValue(forKey: id) }
+      if wasExplicitStop {
+        let next = pendingExplicitSilence[id, default: 0] - 1
+        if next > 0 {
+          pendingExplicitSilence[id] = next
+        } else {
+          pendingExplicitSilence.removeValue(forKey: id)
+        }
+      }
+    }
+    notifyWaitersIfSilent()
+    startIfSilent()
+  }
+
+  private func startIfSilent() {
+    guard handoffWaitingReceipts.isEmpty else { return }
+    let begin = beginWhenSilent
+    beginWhenSilent = nil
+    begin?()
+  }
+
+  func isSilencing(_ id: PlaybackSourceID) -> Bool {
+    if pendingExplicitSilence[id, default: 0] > 0 { return true }
+    return liveReceipts[id]?.values.contains { $0.isImplicitDeinitPending } ?? false
+  }
+
+  func silencingDictationIDs() -> Set<UUID> {
+    var ids: Set<UUID> = []
+    for (source, count) in pendingExplicitSilence where count > 0 {
+      if case .dictation(let rowID) = source { ids.insert(rowID) }
+    }
+    for (source, receipts) in liveReceipts
+    where receipts.values.contains(where: { $0.isImplicitDeinitPending }) {
+      if case .dictation(let rowID) = source { ids.insert(rowID) }
+    }
+    return ids
+  }
+
+  func silencingMeetingIDs() -> Set<UUID> {
+    var ids: Set<UUID> = []
+    for (source, count) in pendingExplicitSilence where count > 0 {
+      if case .meeting(let meetingID) = source { ids.insert(meetingID) }
+    }
+    for (source, receipts) in liveReceipts
+    where receipts.values.contains(where: { $0.isImplicitDeinitPending }) {
+      if case .meeting(let meetingID) = source { ids.insert(meetingID) }
+    }
+    return ids
+  }
+
+  private func hasAnySilencing(matching predicate: (PlaybackSourceID) -> Bool) -> Bool {
+    for (source, count) in pendingExplicitSilence where count > 0 && predicate(source) {
+      return true
+    }
+    for (source, receipts) in liveReceipts
+    where predicate(source) && receipts.values.contains(where: { $0.isImplicitDeinitPending }) {
+      return true
+    }
+    return false
+  }
+
+  private func notifyWaitersIfSilent() {
+    let ids = Array(silenceWaiters.keys)
+    for waiterID in ids {
+      guard let waiter = silenceWaiters[waiterID], !hasAnySilencing(matching: waiter.matches) else {
+        continue
+      }
+      silenceWaiters.removeValue(forKey: waiterID)
+      waiter.resume(true)
+    }
+  }
+
+  /// Waits up to `silenceTimeout` until every active/retiring session matching `predicate` is silent.
+  private func waitForSilence(matching predicate: @escaping (PlaybackSourceID) -> Bool) async -> Bool {
+    guard hasAnySilencing(matching: predicate) else { return true }
+    let waiterID = UUID()
+    let sleep = sleep
+    let timeout = silenceTimeout
+    return await withCheckedContinuation { continuation in
+      var settled = false
+      let finish: @MainActor (Bool) -> Void = { [weak self] ok in
+        guard !settled else { return }
+        settled = true
+        self?.silenceWaiters.removeValue(forKey: waiterID)
+        continuation.resume(returning: ok)
+      }
+      silenceWaiters[waiterID] = SilenceWaiter(id: waiterID, matches: predicate, resume: finish)
+      if !hasAnySilencing(matching: predicate) {
+        finish(true)
+        return
+      }
+      Task { @MainActor in
+        try? await sleep(timeout)
+        finish(!hasAnySilencing(matching: predicate))
+      }
+    }
+  }
+
+  func waitForSilence(for id: PlaybackSourceID) async -> Bool {
+    await waitForSilence { $0 == id }
+  }
+
+  /// Acquires a deletion start gate, stops players of `id`, and waits boundedly for physical
+  /// silence. Returns the held token when silent; releases and returns `nil` on timeout.
+  func beginSilencePreflight(for id: PlaybackSourceID) async -> DeletionHoldToken? {
+    let token = beginDeletionHold(id)
+    stopForDeletion(id)
+    let silent = await waitForSilence(for: id)
+    if !silent {
+      token.release()
+      return nil
+    }
+    return token
+  }
+
+  func beginAllDictationsSilencePreflight() async -> (
+    token: AllDictationsHoldToken, unsilenced: Set<UUID>
+  ) {
+    let token = beginAllDictationsHold()
+    stopAllDictationsForDeletion()
+    _ = await waitForSilence {
+      if case .dictation = $0 { return true }
+      return false
+    }
+    return (token, silencingDictationIDs())
+  }
+
+  func beginAllMeetingsSilencePreflight() async -> (
+    token: AllMeetingsHoldToken, unsilenced: Set<UUID>
+  ) {
+    let token = beginAllMeetingsHold()
+    stopAllMeetingsForDeletion()
+    _ = await waitForSilence {
+      if case .meeting = $0 { return true }
+      return false
+    }
+    return (token, silencingMeetingIDs())
+  }
+
+  /// Whether a player of `id` is open (playing, paused or idle), so background compaction
+  /// never changes a recording under a page that is showing it.
   func hasPlayer(_ id: PlaybackSourceID) -> Bool {
     players[id]?.contains { $0.player != nil } ?? false
   }
 
   func isPlaying(_ id: PlaybackSourceID) -> Bool {
-    guard let nowPlaying, nowPlaying.state == .playing else { return false }
-    return players[id]?.contains { $0.player === nowPlaying } ?? false
+    players[id]?.contains { entry in
+      guard let player = entry.player else { return false }
+      return (player === nowPlaying && player.state == .playing)
+        || (player === requested && player.state == .starting)
+    } ?? false
   }
 
   /// The deletion count for `id`; a lookup that began under an older count is stale.
@@ -119,6 +522,13 @@ final class PlaybackArbiter {
     dictationEpoch += 1
     for id in Array(players.keys) {
       if case .dictation = id { stopForDeletion(id) }
+    }
+  }
+
+  /// Delete All: stops every meeting player for good.
+  func stopAllMeetingsForDeletion() {
+    for id in Array(players.keys) {
+      if case .meeting = id { stopForDeletion(id) }
     }
   }
 

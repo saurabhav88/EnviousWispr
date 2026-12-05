@@ -802,7 +802,8 @@ struct HistoryTranscriptView: View {
 
   /// The tinted turn: only while Follow playback is on and playback has started.
   private var shownActiveTurnID: String? {
-    guard follow != .off, let player = activePlayer, player.state != .idle else { return nil }
+    guard follow != .off, let player = activePlayer, player.state != .idle, player.state != .starting
+    else { return nil }
     return activeTurnID
   }
 

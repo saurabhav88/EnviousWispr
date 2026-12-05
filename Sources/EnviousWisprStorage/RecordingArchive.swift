@@ -238,16 +238,17 @@ public actor RecordingArchive {
     try writeAbsences(absences)
   }
 
-  /// Deletes every recording, each recorded as `reason`. Returns how many recordings were
-  /// removed. Stops at the first failure and throws, having recorded only what was removed.
+  /// Deletes every recording, each recorded as `reason` (skipping any IDs in `excluding`).
+  /// Returns how many recordings were removed. Stops at the first failure and throws, having
+  /// recorded only what was removed.
   @discardableResult
-  public func deleteAll(reason: RecordingAbsence) throws -> Int {
+  public func deleteAll(reason: RecordingAbsence, excluding: Set<UUID> = []) throws -> Int {
     let ids = try index()
     var pins = try readPins()
     var absences = try readAbsences()
     var removed = 0
     do {
-      for id in ids.sorted(by: { $0.uuidString < $1.uuidString }) {
+      for id in ids.sorted(by: { $0.uuidString < $1.uuidString }) where !excluding.contains(id) {
         try removeFiles(of: id)
         pins.remove(id)
         absences[id] = RecordedAbsence(reason)
@@ -306,12 +307,20 @@ public actor RecordingArchive {
   }
 
   /// Every text row was deleted (History's Delete All): removes every recording, timing file,
-  /// Keep mark and recorded reason, leaving an empty archive. Recordings go first; metadata is
-  /// cleared only after all of them are gone.
-  public func removeEverything() throws {
-    for id in try recordedRowIDs().sorted(by: { $0.uuidString < $1.uuidString }) {
+  /// Keep mark and recorded reason, leaving an empty archive (or keeping any `excluding` IDs
+  /// and metadata files when excluded IDs remain). Recordings go first; metadata is cleared only
+  /// after all of them are gone.
+  public func removeEverything(excluding: Set<UUID> = []) throws {
+    let ids = try recordedRowIDs().sorted(by: { $0.uuidString < $1.uuidString })
+    var keptExcluded = false
+    for id in ids {
+      if excluding.contains(id) {
+        keptExcluded = true
+        continue
+      }
       try removeFiles(of: id)
     }
+    guard !keptExcluded else { return }
     let fm = FileManager.default
     for name in [Self.pinsFileName, Self.absencesFileName] {
       let url = directory.appendingPathComponent(name)

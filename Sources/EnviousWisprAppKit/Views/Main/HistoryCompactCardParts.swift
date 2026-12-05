@@ -308,7 +308,8 @@ struct HistoryInlinePlayback<Meta: View>: View {
 
   var body: some View {
     let state = player?.state ?? .idle
-    let action: HistoryTranscriptPresentation.PlayAction = state == .playing ? .pause : .play
+    let action: HistoryTranscriptPresentation.PlayAction =
+      HistoryTranscriptPresentation.playAction(for: state) == .pause ? .pause : .play
     HStack(spacing: DesignSpacing.md) {
       Button(action: toggle) {
         Image(systemName: HistoryTranscriptPresentation.playSymbol(action))
@@ -322,7 +323,7 @@ struct HistoryInlinePlayback<Meta: View>: View {
       .disabled(state == .unavailable)
       .accessibilityLabel(Text(verbatim: HistoryTranscriptPresentation.playLabel(action)))
       .accessibilityIdentifier("history.card.recording.play")
-      if let player, state == .playing || state == .paused {
+      if let player, action == .pause || state == .paused {
         progress(player)
       } else if state == .unavailable {
         Text(MeetingPlaybackControls.unavailableMessage)
