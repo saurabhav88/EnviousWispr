@@ -1164,18 +1164,18 @@ final class MeetingCoordinator {
     var committed: [MeetingTranscriptReplacement] = []
     for meetingID in meetingIDs {
       guard let record = live[meetingID], record.isWritableByThisBuild else { continue }
-      guard !record.deletionRequested else {
-        // #5232: its receipt is not read. If the mark then fails to save and rolls back, the
-        // meeting waits for the next launch's reconciliation instead of a pass writing over a
-        // receipt nobody read.
-        unresolvedReceipts.insert(meetingID)
-        continue
-      }
       let loaded: MeetingStore.ReplacementLoad
       do {
         loaded = try await writer.run { $0.loadTranscriptReplacement(meeting: meetingID) }
       } catch {
         loaded = .unusable
+      }
+      if record.deletionRequested {
+        // #5232: a meeting being deleted is not reconciled. If its mark then fails to save and
+        // rolls back, a receipt it holds waits for the next launch's reconciliation instead of
+        // a pass writing over it; a meeting with no receipt is not held.
+        if case .none = loaded {} else { unresolvedReceipts.insert(meetingID) }
+        continue
       }
       switch loaded {
       case .none:
