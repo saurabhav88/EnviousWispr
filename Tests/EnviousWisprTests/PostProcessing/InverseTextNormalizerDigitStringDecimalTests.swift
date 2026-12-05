@@ -86,4 +86,26 @@ struct InverseTextNormalizerDigitStringDecimalTests {
   func controlRows(row: (dictated: String, expected: String)) {
     #expect(itn(row.dictated) == row.expected, "\"\(row.dictated)\"")
   }
+
+  /// #2049: the final tightening pass pulled a decimal point's left neighbour away, so a
+  /// recognizer's ".567" lost the space before it. The first two rows are the real recognizer
+  /// strings measured 2026-12-01; the rest pin the punctuation tightening that must stay.
+  nonisolated static let leadingDotRows: [(dictated: String, expected: String)] = [
+    ("The tolerance is .567 O'Neill checked it.", "The tolerance is .567 O'Neill checked it."),
+    ("For the row marked .567 O'Connor entered the raw data.", "For the row marked .567 O'Connor entered the raw data."),
+    ("The tolerance is 0.567 O'Neill checked it.", "The tolerance is 0.567 O'Neill checked it."),
+    ("the end .", "the end."),
+    ("items , then", "items, then"),
+    ("items ,5", "items,5"),
+    ("items period 5 more", "items. 5 more"),
+    ("twenty.5 more", "20.5 more"),
+    ("Use version 1 .2 .3.", "Use version 1.2.3."),
+    ("It costs $ .50 now", "It costs $.50 now"),
+  ]
+
+  @Test("a leading-dot decimal keeps its space; stray spaces before punctuation still close up (#2049)", arguments: leadingDotRows)
+  func leadingDotDecimal(row: (dictated: String, expected: String)) {
+    let got = itn(row.dictated)
+    #expect(got == row.expected, "\"\(row.dictated)\" gave \"\(got)\"")
+  }
 }
