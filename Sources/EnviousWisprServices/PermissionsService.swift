@@ -4,6 +4,9 @@ import ApplicationServices
 import EnviousWisprCore
 import os
 
+/// Bounded off-main permission query deadline (#4973 / #4974).
+public typealias PermissionDeadline = ContinuousClock.Instant
+
 /// Bounded off-main permission query outcome (#4973 / #4974).
 public enum PermissionQueryOutcome<Value: Sendable>: Sendable {
   case value(Value)

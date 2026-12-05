@@ -314,7 +314,7 @@ final class KernelRecordingSession: RecordingSessionDriving {
     /// 37-scenario inventory is unchanged. A scenario that wants to exercise
     /// the denied-mic preflight passes `{ _ in .value(true) }` explicitly.
     checkMicrophonePermissionDenied:
-      @escaping @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<
+      @escaping @MainActor (_ deadline: PermissionDeadline) async -> PermissionQueryOutcome<
         Bool
       > = { _ in .value(false) },
     /// #1946 chunk 2: the retry-deadline observation seams. Defaulted to no-ops
