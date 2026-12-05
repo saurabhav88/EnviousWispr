@@ -651,6 +651,9 @@ public final class PermissionsService {
     // Revocation detected: re-arm the warning so it shows again.
     if wasGranted && !nowGranted {
       resetAccessibilityWarningDismissal()
+      // #4532: a restart still waiting for its outcome did not fix the shortcut on its own; any
+      // later recovery needs a new grant, so it is not credited to that restart.
+      resolveRelaunchOutcome(fixed: false)
     }
     // #4532: the single writer tells the menu bar on every flip, whichever path read it.
     onPermissionChange?()

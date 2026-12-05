@@ -164,6 +164,20 @@ import Testing
       #expect(h.reports.first?.healID == id)
     }
 
+    @Test("access switched off and on by hand after the restart: the restart is not credited")
+    func manualRegrantIsNotCreditedToTheRestart() {
+      let h = Harness()
+      let id = UUID().uuidString
+      let svc = launch(h, marker: ["t": h.clock.timeIntervalSince1970, "id": id], trusted: true)
+      h.trusted = false
+      svc.refreshAccessibilityStatus()  // the switch-off is observed before any install
+      h.trusted = true
+      svc.refreshAccessibilityStatus()
+      svc.noteListenerInstalled()  // the install after the manual grant
+      #expect(h.reports.map(\.status) == ["relaunch_still_stuck"])
+      #expect(h.reports.first?.healID == id)
+    }
+
     @Test("not trusted after the restart: Smart Grant repairs under the same id")
     func untrustedRunsSmartGrant() async {
       let h = Harness()
