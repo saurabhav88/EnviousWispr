@@ -2473,10 +2473,10 @@ struct MeetingCoordinatorTests {
     }
 
     @Test(
-      "#5232: a Delete or Delete audio whose save fails while the queue skipped the meeting still gets it transcribed",
+      "#5232: a Delete, Delete audio or Delete All whose save fails while the queue skipped the meeting still gets it transcribed",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/5232", "failed delete strands a queued meeting"),
-      arguments: [false, true], [false, true])
-    func failedRemovalDuringDrainRequeues(audioOnly: Bool, busy: Bool) async throws {
+      arguments: ["delete", "audio", "all"], [false, true])
+    func failedRemovalDuringDrainRequeues(removal: String, busy: Bool) async throws {
       let harness = try Harness()
       func recovered(_ createdAt: Date) throws -> MeetingRecord {
         var record = MeetingRecord(
@@ -2511,9 +2511,12 @@ struct MeetingCoordinatorTests {
       let coordinator = harness.coordinator
       coordinator.launch()
       await Self.eventually("queue read parked") { disk.parked }
-      let removal = Task {
-        audioOnly
-          ? await coordinator.deleteAudio(meetingID: id) : await coordinator.delete(meetingID: id)
+      let removing = Task {
+        switch removal {
+        case "audio": await coordinator.deleteAudio(meetingID: id)
+        case "all": await coordinator.deleteForHistoryDeleteAll(meetingIDs: [id])
+        default: await coordinator.delete(meetingID: id)
+        }
       }
       let entered = await withCheckedContinuation { continuation in
         DispatchQueue.global().async {
@@ -2533,7 +2536,7 @@ struct MeetingCoordinatorTests {
       }
       gate.release.signal()
       #expect(entered == .success)
-      #expect(await removal.value == false)
+      #expect(await removing.value == false)
       #expect(gate.timedOut.withLock { $0 } == false)
       if busy { await Self.eventually("other pass held") { hold.parked } }
       hold.open()
