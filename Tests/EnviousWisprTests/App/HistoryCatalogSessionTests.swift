@@ -289,8 +289,8 @@ struct HistoryCatalogSessionTests {
 
   @Test(
     "An outside notice for a dictation that did not change never shows the label",
-    .timeLimit(.minutes(1)))
-  func unchangedNoticeStaysQuiet() async throws {
+    .timeLimit(.minutes(1)), arguments: [false, true])
+  func unchangedNoticeStaysQuiet(throughSymlinkedParent: Bool) async throws {
     let created = root()
     defer { try? FileManager.default.removeItem(at: created) }
     // Resolve the temporary folder's symlinked /var first: a scoped refresh names a file by the
@@ -299,7 +299,14 @@ struct HistoryCatalogSessionTests {
     // `resolvingSymlinksInPath` maps /private/var back to /var, so ask the system for the real path.
     let resolved = try #require(realpath(created.path, nil))
     defer { free(resolved) }
-    let root = URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
+    var root = URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
+    if throughSymlinkedParent {
+      // #4689: the same store reached through a symlinked parent. Enumeration returns the real
+      // path while a scoped refresh keeps the alias, so one file must still have one path.
+      let alias = TestTemporaryDirectory.url.appendingPathComponent(UUID().uuidString)
+      try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: root)
+      root = alias
+    }
     let (changes, store, meetings) = sources(root)
     try save(5, into: store)
     let known = Transcript(
@@ -314,8 +321,12 @@ struct HistoryCatalogSessionTests {
       try FileManager.default.setAttributes(
         [.modificationDate: Date(timeIntervalSinceNow: -86_400)], ofItemAtPath: file.path)
     }
+    let catalogSources = store.historyCatalogSources(meetings: meetings)
+    let scanned = try catalogSources.paths(requireMeetings: false).map(\.path)
+    let scoped = try #require(catalogSources.path(for: .transcript(known.id))).path
+    #expect(scanned.contains(scoped), "scan and scoped refresh name one file differently: \(scoped)")
     let session = HistoryCatalogSession(
-      changes: changes, sources: store.historyCatalogSources(meetings: meetings),
+      changes: changes, sources: catalogSources,
       directory: root.appendingPathComponent("catalog"))
     let coordinator = TranscriptCoordinator(store: store)
     coordinator.catalogSession = session
