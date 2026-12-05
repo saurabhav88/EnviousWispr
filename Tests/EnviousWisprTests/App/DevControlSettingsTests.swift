@@ -1453,6 +1453,11 @@
         cache.set(
           try JSONEncoder().encode([Self.model(id, provider)]),
           forKey: "cachedModels_\(provider.rawValue)")
+        // #2884: a saved Ollama list written since the update is capability-filtered; an
+        // unmarked one is the legacy cache the first load drops.
+        if provider == .ollama {
+          cache.set(true, forKey: LLMModelDiscoveryCoordinator.ollamaCacheFilteredKey)
+        }
 
         var loads = 0
         var context = Self.context()

@@ -225,7 +225,7 @@ final class LLMModelDiscoveryCoordinator {
   /// default and is unchanged. Found by Codex.
   private let cacheDefaults: UserDefaults
   /// #2884: set once the Ollama cache can only hold capability-filtered rows.
-  private static let ollamaCacheFilteredKey = "ollamaCacheFilteredV1"
+  static let ollamaCacheFilteredKey = "ollamaCacheFilteredV1"
 
   /// The saved-key owner whose credential revision a typed verdict is tied to. nil in tests
   /// that do not exercise the typed verdict; production always injects it.
