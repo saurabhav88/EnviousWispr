@@ -425,7 +425,7 @@ public final class PermissionsService {
 
     /// The running app's own id with the real reset.
     public static var live: AccessibilitySelfHeal? {
-      AccessibilitySelfHeal(bundleID: Bundle.main.bundleIdentifier, reset: liveReset)
+      AccessibilitySelfHeal(bundleID: Bundle.main.bundleIdentifier, reset: { await liveReset($0) })
     }
 
     /// Runs `/usr/bin/tccutil reset Accessibility <id>` off the main actor as the logged-in user
@@ -434,10 +434,12 @@ public final class PermissionsService {
     /// right before the launch; what remains is the OS race between that read and the launch.
     /// A reset that has not exited after `resetDeadline` is ended and counts as `.failed`, so a
     /// stalled `tccutil` still reaches the failure path (the pane opens) and frees the repair.
-    @concurrent @Sendable static func liveReset(_ bundleID: String) async -> Outcome {
+    @concurrent static func liveReset(
+      _ bundleID: String, isTrusted: @Sendable () -> Bool = { AXIsProcessTrusted() }
+    ) async -> Outcome {
       // Off the main actor, in the caller's task, so a cancelled (expired) repair launches no
-      // reset.
-      if AXIsProcessTrusted() { return .skippedTrusted }
+      // reset. The trust check is injected like the service's readers (#5236 off-main guard).
+      if isTrusted() { return .skippedTrusted }
       if Task.isCancelled { return .failed }
       let process = Process()
       process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")

@@ -238,15 +238,18 @@ import Testing
       let h = Harness()
       h.promptAnswers = [false]
       let svc = h.service(poll: 2_000_000)
-      // While the reset runs, a background read from before it publishes granted (stale).
+      // While the reset runs, a read publishes granted. The switch reads on until the prompt, so
+      // a 2 ms poll cannot replace that value early. The prompt's no is the real state.
       var staleRead: PermissionQueryOutcome<Bool>?
       h.onReset = { [unowned h] in
         h.trusted = true
         staleRead = await svc.refreshAccessibilityStatusAsync()
-        h.trusted = false
       }
       var grantedAtPrompt: Bool?
-      h.onPrompt = { grantedAtPrompt = svc.accessibilityGranted }
+      h.onPrompt = { [unowned h] in
+        grantedAtPrompt = svc.accessibilityGranted
+        h.trusted = false
+      }
       var grantedAtPaneOpen: Bool?
       h.onPaneOpen = { grantedAtPaneOpen = svc.accessibilityGranted }
       _ = svc.requestAccessibilityAccess()
@@ -257,7 +260,8 @@ import Testing
       #expect(await h.wait({ h.prompts }, reaches: 2))  // the retry still comes
     }
 
-    @Test("a repair's retry prompt ends when Accessibility returns, so a later switch-off gets none")
+    @Test(
+      "a repair's retry prompt ends when Accessibility returns, so a later switch-off gets none")
     func retryEndsWhenTrustReturns() async {
       let h = Harness()
       h.promptAnswers = [false]
