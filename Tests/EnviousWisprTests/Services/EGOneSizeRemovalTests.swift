@@ -96,7 +96,12 @@ struct EGOneSizeRemovalTests {
     #expect(moved.llmProvider == .egOne && moved.fileImportLLMProvider == .egOne)
 
     let left = settings()
+    var dictationSawReset = false
+    left.onChange = { [unowned left] _ in
+      if left.llmProvider == .egOne && left.egOneSize == .mini { dictationSawReset = true }
+    }
     EGOneSizeActions.apply(.leaveEGOne(resetPreferenceTo: .mini), to: left)
+    #expect(!dictationSawReset, "dictation left EG-1 after the reset, cancelling a Remove (#4911)")
     #expect(left.egOneSize == .mini)
     #expect(left.llmProvider == .appleIntelligence)
     #expect(left.fileImportLLMProvider == .appleIntelligence)

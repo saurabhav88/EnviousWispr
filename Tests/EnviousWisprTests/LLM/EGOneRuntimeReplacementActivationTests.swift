@@ -406,8 +406,7 @@ import EnviousWisprAppKitTestSupport
     func next() -> Bool { list.count > 1 ? list.removeFirst() : list[0] }
   }
 
-  /// #4911 item 3: a removal an import deferred keeps a model the user picked again for
-  /// Transcribe a File (dictation elsewhere). The control must see the same task delete it.
+  /// #4911 item 3: a deferred removal keeps a model re-picked for imports; the control deletes.
   @MainActor
   @Test(
     "#4911: a deferred removal keeps a model the import selects again",
@@ -426,16 +425,15 @@ import EnviousWisprAppKitTestSupport
     h.runtime.isPinnedInFlight = { [pin] in pin.next() }
     #expect(h.runtime.removeModel() == nil, "a removal during an import must defer")
     #expect(h.runtime.isRemovalOutstanding)
-
     settings.fileImportLLMProvider = importSelectsIt ? .egOne : .appleIntelligence
     pin.list = [false]  // The import ends; its release retries the removal.
     let removal = try #require(h.runtime.retryPendingRemoval(), "the retry must start")
     await removal.value
-    #expect(Self.shardExists(h) == importSelectsIt, "kept must equal selected again")
+    let shard = h.registration.installDirectory.appendingPathComponent("eg-1-00001-of-00002.gguf")
+    #expect(FileManager.default.fileExists(atPath: shard.path) == importSelectsIt)
   }
 
-  /// #4911: a selection made between the pre-claim and pre-delete reads keeps the files, and a
-  /// started removal stays outstanding until its task ends. The control deletes them.
+  /// #4911: a selection between the claim and the delete keeps the files without activating.
   @MainActor
   @Test(
     "#4911: a selection made after the removal claimed keeps the files",
@@ -446,16 +444,16 @@ import EnviousWisprAppKitTestSupport
     try stageValidShards(h.registration)
     let selection = Answers(selectedAfterClaim ? [false, true] : [false])
     h.runtime.isSelectedOnAnySurface = { [selection] in selection.next() }
+    h.runtime.isBlockedByOtherPinnedSession = {
+      Issue.record("keeping an import-only model must not activate it for dictation")
+      return true
+    }
     let removal = try #require(h.runtime.removeModel(), "an unpinned removal must start")
     #expect(h.runtime.isRemovalOutstanding)
     await removal.value
     #expect(!h.runtime.isRemovalOutstanding)
-    #expect(Self.shardExists(h) == selectedAfterClaim, "kept must equal selected after the claim")
-  }
-
-  private static func shardExists(_ h: Harness) -> Bool {
     let shard = h.registration.installDirectory.appendingPathComponent("eg-1-00001-of-00002.gguf")
-    return FileManager.default.fileExists(atPath: shard.path)
+    #expect(FileManager.default.fileExists(atPath: shard.path) == selectedAfterClaim)
   }
 
   /// Bounded settle. Used only to let a fire-and-forget task run, never as the

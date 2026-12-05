@@ -43,8 +43,7 @@ struct MeetingSummarySurfaceRoutingTests {
     #expect(settings.fileImportLLMModel == importModel)
   }
 
-  /// #4911: Remove Model keeps the exact local model a saved summary choice selects. A summary
-  /// choice summaries refuse (S1-mini) keeps nothing, so a stale value cannot block a Remove.
+  /// #4911: a stale S1-mini summary choice never blocks a Remove (dictation S1-mini: control).
   @Test("a summary choice keeps its exact local model from Remove, unless summaries refuse it")
   func summaryChoiceSelectsALocalModel() {
     let s = Self.freshSettings()

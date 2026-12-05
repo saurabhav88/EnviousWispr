@@ -54,8 +54,10 @@ struct EGOneSizeActions {
     case .preferenceUnchanged: break
     case .moveTo(let size): settings.selectEGOneSize(size)
     case .leaveEGOne(let reset):
-      settings.selectEGOneSize(reset)
+      // #4911: surfaces leave EG-1 first. A reset while dictation is still on EG-1 re-selects
+      // that size, which cancels its pending Remove.
       BundledEngineRemoval.moveSurfaces(off: .egOne, in: settings)
+      settings.selectEGOneSize(reset)
     }
   }
 }
