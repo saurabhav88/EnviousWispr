@@ -224,6 +224,8 @@ final class LLMModelDiscoveryCoordinator {
   /// fails on what happens to be on disk rather than on the code. Production takes the
   /// default and is unchanged. Found by Codex.
   private let cacheDefaults: UserDefaults
+  /// #2884: set once the Ollama cache can only hold capability-filtered rows.
+  static let ollamaCacheFilteredKey = "ollamaCacheFilteredV1"
 
   /// The saved-key owner whose credential revision a typed verdict is tied to. nil in tests
   /// that do not exercise the typed verdict; production always injects it.
@@ -768,6 +770,14 @@ final class LLMModelDiscoveryCoordinator {
       return
     }
     let key = "cachedModels_\(provider.rawValue)"
+    // #2884: rows cached before the capability filter carry no capability to prune by, so
+    // the first load drops the Ollama cache once; live discovery refills it filtered.
+    if provider == .ollama, !cacheDefaults.bool(forKey: Self.ollamaCacheFilteredKey) {
+      cacheDefaults.removeObject(forKey: key)
+      cacheDefaults.set(true, forKey: Self.ollamaCacheFilteredKey)
+      discoveredModels = []
+      return
+    }
     guard let data = cacheDefaults.data(forKey: key),
       let models = try? JSONDecoder().decode([LLMModelInfo].self, from: data)
     else {
@@ -791,6 +801,8 @@ final class LLMModelDiscoveryCoordinator {
     let key = "cachedModels_\(provider.rawValue)"
     if let data = try? JSONEncoder().encode(models) {
       cacheDefaults.set(data, forKey: key)
+      // A fresh Ollama list is already filtered; never let the one-time drop delete it.
+      if provider == .ollama { cacheDefaults.set(true, forKey: Self.ollamaCacheFilteredKey) }
     }
   }
 }

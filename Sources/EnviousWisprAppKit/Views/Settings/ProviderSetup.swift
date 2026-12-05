@@ -1981,7 +1981,7 @@ private var whyBlock: some View {
 @ViewBuilder
 private var ollamaSetupContent: some View {
   let state = setup.ollamaSetup.setupState
-  if let step = Self.ollamaStepIndex(state) {
+  if let step = Self.ollamaStepIndex(state, models: setup.ollamaSetup.downloadedModels) {
     OllamaStepper(current: step)
   }
   switch state {
@@ -2166,12 +2166,15 @@ private var ollamaSetupContent: some View {
 
 /// Which of the three steps is current: Install, Start, Model; 4 when all are done. nil
 /// where no step applies yet (still checking) or the state is an error.
-static func ollamaStepIndex(_ state: OllamaSetupState) -> Int? {
+static func ollamaStepIndex(
+  _ state: OllamaSetupState, models: [OllamaDownloadedModel] = []
+) -> Int? {
   switch state {
   case .notInstalled: return 1
   case .installedNotRunning: return 2
   case .runningNoModels, .pullingModel: return 3
-  case .ready: return 4
+  // #2884: Model is done only when a model the picker offers is installed.
+  case .ready: return models.isEmpty || models.contains(where: \.facts.isGenerationChoice) ? 4 : 3
   case .detecting, .error: return nil
   }
 }
@@ -2994,7 +2997,8 @@ private var ollamaBrowseModelsCard: some View {
     default:
       PolishIconButton(
         systemName: "bolt",
-        help: String(localized: SettingsItemCopy.AIPolish.ollamaPrepareModel)
+        help: String(localized: SettingsItemCopy.AIPolish.ollamaPrepareModel),
+        isEnabled: !surfaceCloudModel.isEmpty
       ) {
         guard !surfaceCloudModel.isEmpty else { return }
         setup.ollamaSetup.warmUpModel(surfaceCloudModel)

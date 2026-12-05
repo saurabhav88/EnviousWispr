@@ -117,6 +117,32 @@ struct FileImportPolishGateTests {
     }
   }
 
+  @Test("a saved Ollama embedder blocks Continue; unknown capability stays allowed (#2884)")
+  @MainActor
+  func savedEmbedderBlocksContinue() {
+    let rows = OllamaSetupService.parseDownloadedModels(fromTagsModels: [
+      ["name": "bge-m3:latest", "capabilities": ["embedding"]], ["name": "old:latest"],
+    ])
+    func gate(_ model: String) -> FileImportPolishReadiness {
+      Self.readiness(provider: .ollama, ollamaModel: .from(model: model, models: rows))
+    }
+    #expect(gate("bge-m3") == .blocked(.needsSetup))
+    #expect(gate("old") == .ready)
+    #expect(ProviderSetupSection.ollamaStepIndex(.ready, models: rows) == 4)
+    #expect(ProviderSetupSection.ollamaStepIndex(.ready, models: [rows[0]]) == 3)
+  }
+
+  @Test("History drops an embedder from its choices while the inventory keeps it (#2884)")
+  @MainActor
+  func historyOllamaGenerationChoices() {
+    let models = OllamaSetupService.parseDownloadedModels(fromTagsModels: [
+      ["name": "bge-m3:latest", "capabilities": ["embedding"]],
+      ["name": "qwen3:8b", "capabilities": ["completion"]],
+    ])
+    #expect(models.map(\.exactName) == ["bge-m3:latest", "qwen3:8b"])
+    #expect(HistoryPolishChoices.ollamaChoiceNames(from: models) == ["qwen3:8b"])
+  }
+
   // A user who chose Mini would be told EG-1 is ready from the full size's files, then get no polish.
   @Test("setup facts read the chosen EG-1 size's own install state")
   @MainActor
@@ -166,7 +192,8 @@ struct FileImportPolishGateTests {
     s1MiniHealth: EGOneHealth = .green,
     appleStatus: AIAvailabilityStatus? = .available,
     ollamaSetup: OllamaSetupState = .ready,
-    ollamaModelIsArmed: Bool = true
+    ollamaModelIsArmed: Bool = true,
+    ollamaModel: OllamaModelFact? = nil
   ) -> FileImportPolishReadiness {
     FileImportPolishGate.readiness(
       provider: provider,
@@ -179,7 +206,8 @@ struct FileImportPolishGateTests {
         validationProvider: provider, cloudValidation: keyValidation, credentialRevisions: [:], cloudVerdicts: [:],
         openAIKeySaved: savedKey.asSavedFlag, geminiKeySaved: savedKey.asSavedFlag,
         claudeKeySaved: savedKey.asSavedFlag,
-        ollamaSetup: ollamaSetup, ollamaModel: ollamaModelIsArmed ? .installed : .notInstalled),
+        ollamaSetup: ollamaSetup,
+        ollamaModel: ollamaModel ?? (ollamaModelIsArmed ? .installed : .notInstalled)),
       hasUnsavedKeyDraft: hasUnsavedKeyDraft)
   }
 

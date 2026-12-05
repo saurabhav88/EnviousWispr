@@ -79,6 +79,19 @@ enum OllamaModelFact: Equatable {
   case installed
   /// A name is set but the daemon does not have it (removed with `ollama rm`, or never pulled).
   case notInstalled
+  /// #2884: the daemon has it but reports it cannot generate (an embedder), so polish skips it.
+  case cannotGenerate
+
+  /// The fact for `model` against the daemon's rows. Reads the FIRST row whose canonical name
+  /// matches, as the runtime probe does (`OllamaConnector.classifyReadiness`), then that row's
+  /// capability: a row that cannot generate is `.cannotGenerate`.
+  static func from(model: String, models: [OllamaDownloadedModel]) -> OllamaModelFact {
+    guard !model.isEmpty else { return .notChosen }
+    let target = OllamaSetupService.canonicalModelName(model)
+    guard let row = models.first(where: { OllamaSetupService.canonicalModelName($0.exactName) == target })
+    else { return .notInstalled }
+    return row.facts.isGenerationChoice ? .installed : .cannotGenerate
+  }
 
   static func from(model: String, downloaded: [String]) -> OllamaModelFact {
     guard !model.isEmpty else { return .notChosen }
@@ -273,9 +286,7 @@ extension PolishSetupFacts {
       openAIKeySaved: openAIKeySaved, geminiKeySaved: geminiKeySaved,
       claudeKeySaved: claudeKeySaved,
       ollamaSetup: setup.ollamaSetup.setupState,
-      ollamaModel: .from(
-        model: ollamaModel,
-        downloaded: setup.ollamaSetup.downloadedModels.map(\.exactName)),
+      ollamaModel: .from(model: ollamaModel, models: setup.ollamaSetup.downloadedModels),
       selectedCloudModel: selectedCloudModel, cloudModelEvidence: cloudModelEvidence)
   }
 }
@@ -439,7 +450,7 @@ enum PolishSetupReadiness: Equatable {
     case .ready:
       switch model {
       case .installed: return .noProblem
-      case .notChosen: return .problem(.ollamaNoModel)
+      case .notChosen, .cannotGenerate: return .problem(.ollamaNoModel)
       case .notInstalled: return .problem(.ollamaModelNotInstalled)
       }
     }

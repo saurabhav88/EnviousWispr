@@ -1066,6 +1066,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       setupObservation.probeAnsweredAt = .now
       switch readiness {
       case .ready(let facts):
+        // #2884: the daemon reports this model cannot generate (an embedder). Discovery
+        // hides it from the picker, so the picker shows no selection and "no polish model
+        // is selected" is the true sentence; `.modelUnavailable` would wrongly say it is
+        // not downloaded. Unknown (`nil`) stays allowed.
+        if facts.generates == false { throw LLMError.localPolishNotReady(.noModelSelected) }
         ollamaThinks = facts.thinks
         ollamaRemote = facts.isRemote
       case .serverDown, .daemonUnreachable:

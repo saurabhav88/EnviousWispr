@@ -155,6 +155,19 @@ struct OllamaReadinessGateTests {
     #expect(factoryCalls() == 0)
   }
 
+  /// #2884: an installed embedder passes the installed-model probe but cannot polish.
+  @Test("a model the daemon says cannot generate is skipped as noModelSelected, no request sent")
+  func nonGeneratingModelIsSkipped() async {
+    let (step, factoryCalls) = makeStep(probe: { _ in
+      .ready(facts: OllamaModelFacts(isRemote: false, thinks: nil, generates: false))
+    })
+
+    await #expect(throws: LLMError.localPolishNotReady(.noModelSelected)) {
+      _ = try await step.process(context())
+    }
+    #expect(factoryCalls() == 0)
+  }
+
   @Test("ready proceeds to the polisher exactly as before")
   func readyProceedsToPolisher() async throws {
     let invocationCounter = InvocationCounter()
