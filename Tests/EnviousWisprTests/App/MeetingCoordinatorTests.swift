@@ -4305,7 +4305,7 @@ struct MeetingCoordinatorTests {
       private let lock = NSLock()
       private var enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
       private var continuations: [CheckedContinuation<Void, Never>] = []
-      private var unconsumedTriggers = 0
+      private var isOpen = false
       private var totalSleeps = 0
 
       var sleepCount: Int { lock.withLock { totalSleeps } }
@@ -4316,10 +4316,7 @@ struct MeetingCoordinatorTests {
             () -> (Bool, MeetingPlaybackControllerTests.SignalLatch) in
             totalSleeps += 1
             let currentLatch = enteredWaiter
-            if unconsumedTriggers > 0 {
-              unconsumedTriggers -= 1
-              return (true, currentLatch)
-            }
+            if isOpen { return (true, currentLatch) }
             continuations.append(cont)
             return (false, currentLatch)
           }
@@ -4335,11 +4332,18 @@ struct MeetingCoordinatorTests {
 
       func triggerTimeout() {
         let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+          isOpen = true
           enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
-          if continuations.isEmpty {
-            unconsumedTriggers += 1
-            return []
-          }
+          defer { continuations.removeAll() }
+          return continuations
+        }
+        for cont in pending { cont.resume() }
+      }
+
+      func resetAndDrain() {
+        let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+          isOpen = false
+          enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
           defer { continuations.removeAll() }
           return continuations
         }
@@ -4348,13 +4352,30 @@ struct MeetingCoordinatorTests {
 
       func drainAll() {
         let pending = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+          isOpen = true
           enteredWaiter = MeetingPlaybackControllerTests.SignalLatch()
-          unconsumedTriggers = 0
           defer { continuations.removeAll() }
           return continuations
         }
         for cont in pending { cont.resume() }
       }
+    }
+
+    func boundedResult(
+      _ task: Task<Bool, Never>,
+      label: String,
+      sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws -> Bool {
+      let latch = MeetingPlaybackControllerTests.SignalLatch()
+      let resultBox = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+      let driver = Task {
+        let value = await task.value
+        resultBox.withLock { $0 = value }
+        latch.fire()
+      }
+      defer { driver.cancel() }
+      try await latch.wait(label, sourceLocation: sourceLocation)
+      return try #require(resultBox.withLock { $0 }, sourceLocation: sourceLocation)
     }
 
     let sleepGate = SleepGate()
@@ -4390,16 +4411,17 @@ struct MeetingCoordinatorTests {
     try await secondJoined.wait("second concurrent delete joined")
     await Task.yield()
 
-    try #require(sleepGate.sleepCount == 1, "concurrent delete callers must share one preflight timer")
     sleepGate.triggerTimeout()
-    #expect(await first.value == false)
-    #expect(await second.value == false)
+    #expect(try await boundedResult(first, label: "first concurrent delete") == false)
+    #expect(try await boundedResult(second, label: "second concurrent delete") == false)
+    #expect(sleepGate.sleepCount == 1, "concurrent delete callers must share one preflight timer")
     #expect(wedgedOutput.stops == 1)
     #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
     #expect(try !harness.store.segmentFiles(meeting: meetingID).isEmpty)
 
     // When a second caller joins during silence or mark persistence and the mark write fails,
     // both callers receive false instead of the second returning true prematurely.
+    sleepGate.resetAndDrain()
     let gate = harness.writeGate
     gate.arm()
     gate.failNext(1)
@@ -4422,8 +4444,8 @@ struct MeetingCoordinatorTests {
     await Task.yield()
 
     gate.release.signal()
-    #expect(await failingFirst.value == false)
-    #expect(await failingSecond.value == false)
+    #expect(try await boundedResult(failingFirst, label: "first mark-write delete") == false)
+    #expect(try await boundedResult(failingSecond, label: "second mark-write delete") == false)
     #expect(coordinator.record(id: meetingID)?.deletionRequested == false)
   }
 

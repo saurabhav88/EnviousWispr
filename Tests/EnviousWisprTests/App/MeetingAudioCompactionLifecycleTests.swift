@@ -974,10 +974,31 @@ struct MeetingAudioCompactionLifecycleTests {
       func close() {}
     }
 
+    let waitEntered = MeetingPlaybackControllerTests.SignalLatch()
+    let waitState = OSAllocatedUnfairLock<(cont: CheckedContinuation<Void, Never>?, drained: Bool)>(
+      initialState: (nil, false))
+    defer {
+      let pending = waitState.withLock { state -> CheckedContinuation<Void, Never>? in
+        state.drained = true
+        defer { state.cont = nil }
+        return state.cont
+      }
+      pending?.resume()
+    }
     let harness = try Harness()
     let record = try Self.readyMeeting(harness)
     let coordinator = harness.coordinator
-    let arbiter = PlaybackArbiter()
+    let arbiter = PlaybackArbiter(silenceTimeout: .seconds(5)) { _ in
+      await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+        let alreadyDrained = waitState.withLock { state -> Bool in
+          if state.drained { return true }
+          state.cont = cont
+          return false
+        }
+        waitEntered.fire()
+        if alreadyDrained { cont.resume() }
+      }
+    }
     coordinator.playbackArbiter = arbiter
     await Self.launched(harness, record.id)
     #expect(
@@ -1005,7 +1026,8 @@ struct MeetingAudioCompactionLifecycleTests {
 
     try await silenceEntered.wait("implicit silence entered")
     let retirement = Task { await coordinator.retireSupersededAudio(meetingID: record.id) }
-    await Task.yield()
+    // Prove retirement passed the initial guard and is blocked inside waitForSilence before reopening.
+    try await waitEntered.wait("retirement entered waitForSilence")
 
     // Reopening the meeting registers a new player while compaction is awaiting old driver silence.
     let reopened = MeetingPlaybackController(
