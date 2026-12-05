@@ -80,6 +80,14 @@ package final class LiveApplication {
     sequencer.onStart { [weak self] target in
       self?.deliverPendingPreflightClaims(to: target)
     }
+    preflightShareNotices.setWillPresent { [weak self] notice in
+      // Once the user is explicitly shown the Move-to-Applications refusal asking them to
+      // share again, drop retained preflight claims so declining Move does not later import
+      // behind their back and collide with a retry (.importInUse).
+      if notice == .moveToApplications {
+        self?.pendingPreflightClaims.removeAll()
+      }
+    }
   }
 
   // MARK: - Scene surface

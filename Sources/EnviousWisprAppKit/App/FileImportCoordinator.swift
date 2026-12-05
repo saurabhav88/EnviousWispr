@@ -1424,7 +1424,7 @@ final class FileImportCoordinator {
 
   /// Bumped when `TranscribeFileView` leaves the screen so an async export started before
   /// closing Settings cannot still write a file or post an error later (#5044).
-  @ObservationIgnored private var wizardPresentationGeneration = 0
+  @ObservationIgnored private(set) var wizardPresentationGeneration = 0
 
   func noteWizardDismissed() {
     wizardPresentationGeneration &+= 1
