@@ -551,5 +551,84 @@ import os
       #expect(sources.simulation == nil)
       #expect(!sources.watching)
     }
+
+    @Test("#5034: idle discovery does not arm a 1 s repeating poll timer")
+    func idleDiscoveryDoesNotArmOneSecondRepeatingTimer() async throws {
+      var now = Date(timeIntervalSince1970: 2_000_000)
+      let scan = Scan([.init(complete: true, holders: [])])
+      scan.hold.withLock { $0 = true }
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, _, _ in .init(startEvidence: .unknown) },
+          now: { now },
+          scan: { scan.read() },
+          listens: false))
+      defer { scan.letGo(); sources.shutDown() }
+      sources.promptDemand = true
+      await eventually("startup scan parked") { scan.calls.withLock { $0 } == 1 }
+      #expect(sources.watching)
+      #expect(sources.pollTimerIntervalForTesting != 1.0)
+      #expect(sources.pollTimerDelayForTesting == CallSourceDiscovery.pollInterval)
+      // Startup scan held open: advancing less than 1 s does not queue an extra scan on timer fire.
+      now = now.addingTimeInterval(0.4)
+      sources.firePollTimerForTesting()
+      #expect(scan.calls.withLock { $0 } == 1)
+      // Once the empty complete reading arrives, schedule shifts to unlistenedPollInterval (10 s)
+      // and keeps the existing timer when reconciled without a deadline change.
+      scan.letGo()
+      await eventually("startup scan completed") { !sources.holders.isEmpty || sources.complete }
+      #expect(sources.pollTimerDelayForTesting == CallSourceDiscovery.unlistenedPollInterval)
+      let generation = sources.pollTimerGenerationForTesting
+      sources.reconcilePollSchedule()
+      #expect(sources.pollTimerGenerationForTesting == generation)
+    }
+
+    @Test("#5034: poll timer handles forced refresh, tracking change, delayed completion, stale generation, and simulation stop")
+    func pollDeadlineLifecycle() async {
+      var now = Date(timeIntervalSince1970: 2_000_000)
+      var tracking = false
+      var polls = 0
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, _, _ in .init(startEvidence: .unknown) },
+          now: { now },
+          listens: false,
+          pollMicrophone: { polls += 1 }))
+      defer { sources.shutDown() }
+      sources.keepPolling = { tracking }
+      sources.promptDemand = true
+      sources.deliverWatcherReading([])
+      let idleDeadline = sources.pollTimerDeadlineForTesting
+      #expect(sources.pollTimerDelayForTesting == CallSourceDiscovery.unlistenedPollInterval)
+
+      // Tracking flips 10 s -> 1 s without an intervening reading.
+      tracking = true
+      sources.reconcilePollSchedule()
+      #expect(sources.pollTimerDelayForTesting == CallSourceDiscovery.pollInterval)
+      #expect(sources.pollTimerDeadlineForTesting != idleDeadline)
+
+      // Stale generation callback is ignored; valid deadline callback triggers poll; delayed
+      // completion resets lastPoll; forced refresh advances deadline.
+      now = now.addingTimeInterval(1.0)
+      sources.firePollTimerForTesting(stale: true)
+      #expect(polls == 0)
+      sources.firePollTimerForTesting()
+      #expect(polls == 1)
+
+      now = now.addingTimeInterval(0.3)
+      tracking = false
+      sources.deliverWatcherReading([])
+      #expect(sources.pollTimerDeadlineForTesting == now.addingTimeInterval(CallSourceDiscovery.unlistenedPollInterval))
+
+      let beforeForce = polls
+      now = now.addingTimeInterval(0.5)
+      await sources.refreshNow()
+      #expect(polls == beforeForce + 1)
+      #expect(
+        sources.pollTimerDeadlineForTesting
+          == now.addingTimeInterval(CallSourceDiscovery.unlistenedPollInterval))
+      sources.simulate([.init(holder: Self.zoom, evidence: .call(family: .zoom, room: "sim"))])
+      #expect(sources.pollTimerDeadlineForTesting == nil)
+    }
   }
 #endif

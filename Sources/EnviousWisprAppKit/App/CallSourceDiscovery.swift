@@ -62,6 +62,8 @@ final class CallSourceDiscovery {
     listens: deps.listens,
     onReading: { [weak self] reading in self?.received(reading) })
   private var timer: Timer?
+  private var timerGeneration = 0
+  private var timerDeadline: Date?
   private(set) var watching = false
 
   var promptDemand = false {
@@ -222,8 +224,15 @@ final class CallSourceDiscovery {
     if wanted {
       watching = true
       readStopped = false
-      if deps.pollMicrophone == nil { watcher.start() }
-      startTimer()
+      // Real watcher startup immediately scans via `watcher.start()`; stamp `lastPoll` before
+      // arming the deadline timer so startup does not enqueue a duplicate scan before the interval.
+      // Test fixtures using `deps.pollMicrophone` omit `watcher.start()` and expect `.distantPast`
+      // until their first poll runs.
+      if deps.pollMicrophone == nil {
+        lastPoll = deps.now()
+        watcher.start()
+      }
+      reconcilePollSchedule()
     } else {
       stopReal()
     }
@@ -240,6 +249,7 @@ final class CallSourceDiscovery {
     complete = false
     ambiguous = false
     takenAt = .distantPast
+    lastPoll = .distantPast
     observe()
   }
 
@@ -249,17 +259,54 @@ final class CallSourceDiscovery {
     invalidateSharedWork()
     if watching { watcher.stop() }
     watching = false
-    timer?.invalidate()
-    timer = nil
+    clearPollTimer()
   }
 
-  private func startTimer() {
-    guard timer == nil else { return }
-    let clock = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-      Task { @MainActor in self?.tick() }
+  private var currentPollInterval: TimeInterval {
+    let mayBeOn = !holders.isEmpty || !complete || ambiguous || keepPolling() || recordingDemand > 0
+    return mayBeOn ? Self.pollInterval : Self.unlistenedPollInterval
+  }
+
+  private func clearPollTimer() {
+    timerGeneration += 1
+    timer?.invalidate()
+    timer = nil
+    timerDeadline = nil
+  }
+
+  /// Arms or updates the single `.common` one-shot timer for `lastPoll + interval`, keeping any
+  /// existing timer whose deadline matches.
+  func reconcilePollSchedule() {
+    guard watching, !readStopped else {
+      clearPollTimer()
+      return
+    }
+    let now = deps.now()
+    let deadline = lastPoll.addingTimeInterval(currentPollInterval)
+    if let timerDeadline, abs(timerDeadline.timeIntervalSince(deadline)) < 1e-6, timer != nil {
+      return
+    }
+    clearPollTimer()
+    timerDeadline = deadline
+    let generation = timerGeneration
+    let delay = max(0.01, deadline.timeIntervalSince(now))
+    let clock = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+      Task { @MainActor in self?.timerFired(generation: generation) }
     }
     RunLoop.main.add(clock, forMode: .common)
     timer = clock
+  }
+
+  private func timerFired(generation: Int) {
+    guard generation == timerGeneration, watching, !readStopped else { return }
+    timer?.invalidate()
+    timer = nil
+    timerDeadline = nil
+    if deps.now().timeIntervalSince(lastPoll) >= currentPollInterval {
+      pollNow()
+    } else {
+      reconcilePollSchedule()
+    }
   }
 
   /// App quit: the watcher and its timer go away.
@@ -295,23 +342,21 @@ final class CallSourceDiscovery {
   // MARK: - Readings
 
   private func tick() {
-    guard watching else { return }
-    let mayBeOn = !holders.isEmpty || !complete || ambiguous || keepPolling() || recordingDemand > 0
-    let interval = mayBeOn ? Self.pollInterval : Self.unlistenedPollInterval
-    // Microphone facts keep moving during UI work; the faster presentation tick does not
-    // itself request AX work. Even listener-backed no-call checks remain conservative.
-    if deps.now().timeIntervalSince(lastPoll) >= interval { pollNow() }
+    timerFired(generation: timerGeneration)
   }
 
   private func pollNow() {
     // Counted from the ask, so a slow read is not asked for again on every tick.
     lastPoll = deps.now()
+    reconcilePollSchedule()
     if let poll = deps.pollMicrophone { poll() } else { watcher.poll() }
   }
 
   private func pollAndWait() async {
     lastPoll = deps.now()
+    reconcilePollSchedule()
     if let poll = deps.pollMicrophone { poll() } else { await watcher.pollAndWait() }
+    reconcilePollSchedule()
   }
 
   private func received(_ reading: CallMicrophoneWatcher.Reading, injected: Bool = false) {
@@ -324,6 +369,7 @@ final class CallSourceDiscovery {
     record(holders: reading.holders, complete: reading.complete, ambiguous: reading.ambiguous)
     readEvidence()
     onChange()
+    reconcilePollSchedule()
   }
 
   /// Keeps a reading and hands it to the policy with the evidence of its processes.
@@ -387,34 +433,48 @@ final class CallSourceDiscovery {
     #if DEBUG
       if simulation != nil { eligible = promptDemand }
     #endif
-    let mapped: [CallDetectionPolicy.Holder] = holders.compactMap { holder in
-      guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID) else { return nil }
-      let input: CallDetectionPolicy.Input =
-        switch holder.input {
-        case .active: .active
-        case .inactive: .inactive
-        case .unknown: .unknown
+    let mappedHolders: [CallDetectionPolicy.Holder]
+    let mappedSources: [CallDetectionPolicy.Source]
+    if eligible {
+      var list: [CallDetectionPolicy.Holder] = []
+      var sourceList: [CallDetectionPolicy.Source] = []
+      list.reserveCapacity(holders.count)
+      sourceList.reserveCapacity(holders.count)
+      for holder in holders {
+        if let source = sources[holder.pid]?.source { sourceList.append(source) }
+        guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID) else { continue }
+        let input: CallDetectionPolicy.Input =
+          switch holder.input {
+          case .active: .active
+          case .inactive: .inactive
+          case .unknown: .unknown
+          }
+        let read = evidence[holder.pid].flatMap { cached -> CallEvidenceReader.Evidence? in
+          guard Self.sameProcess(cached.holder, holder) else { return nil }
+          #if DEBUG
+            if simulation != nil { return cached.reading == sequence ? cached.value : nil }
+          #endif
+          guard cached.policyEpoch == policyEpoch,
+            let state = sources[holder.pid], cached.source == state.source,
+            cached.activityRevision == state.activityRevision
+          else { return nil }
+          let age = projectionTime.timeIntervalSince(cached.beganAt)
+          return age >= 0 && age <= CallDetectionPolicy.staleAfter ? cached.value : nil
         }
-      let read = evidence[holder.pid].flatMap { cached -> CallEvidenceReader.Evidence? in
-        guard Self.sameProcess(cached.holder, holder) else { return nil }
-        #if DEBUG
-          if simulation != nil { return cached.reading == sequence ? cached.value : nil }
-        #endif
-        guard cached.policyEpoch == policyEpoch,
-          let state = sources[holder.pid], cached.source == state.source,
-          cached.activityRevision == state.activityRevision
-        else { return nil }
-        let age = projectionTime.timeIntervalSince(cached.beganAt)
-        return age >= 0 && age <= CallDetectionPolicy.staleAfter ? cached.value : nil
+        list.append(
+          .init(pid: holder.pid, rule: rule, input: input, evidence: read, ownerPID: holder.ownerPID))
       }
-      return .init(pid: holder.pid, rule: rule, input: input, evidence: read, ownerPID: holder.ownerPID)
+      mappedHolders = list
+      mappedSources = sourceList
+    } else {
+      mappedHolders = []
+      mappedSources = []
     }
     return .init(
-        sequence: sequence, takenAt: takenAt, complete: complete && eligible, holders: eligible ? mapped : [],
-        ambiguous: ambiguous,
-        sources: eligible ? holders.compactMap { sources[$0.pid]?.source } : [],
-        continuity: promptDemand ? continuity.sorted { $0.id < $1.id } : [],
-        pendingSources: promptDemand ? pendingSources.filter { sources[$0.pid]?.source == $0 } : [])
+      sequence: sequence, takenAt: takenAt, complete: complete && eligible, holders: mappedHolders,
+      ambiguous: ambiguous, sources: mappedSources,
+      continuity: promptDemand ? continuity : [],
+      pendingSources: promptDemand ? pendingSources.filter { sources[$0.pid]?.source == $0 } : [])
   }
 
   /// Speaker admission is exact-frame, even when policy continuity can use an older query.
@@ -1014,6 +1074,15 @@ final class CallSourceDiscovery {
     func enablePollingForTesting() { readStopped = false; watching = true }
     var recordingDemandForTesting: Int { recordingDemand }
     var waitingForNextScanForTesting: Int { watcher.waitingForNextScanForTesting }
+    var pollTimerIntervalForTesting: TimeInterval? { timer?.timeInterval }
+    var pollTimerDeadlineForTesting: Date? { timerDeadline }
+    var pollTimerDelayForTesting: TimeInterval? {
+      timerDeadline.map { $0.timeIntervalSince(lastPoll) }
+    }
+    var pollTimerGenerationForTesting: Int { timerGeneration }
+    func firePollTimerForTesting(stale: Bool = false) {
+      timerFired(generation: stale ? timerGeneration - 1 : timerGeneration)
+    }
   #endif
 
   // MARK: - Helpers

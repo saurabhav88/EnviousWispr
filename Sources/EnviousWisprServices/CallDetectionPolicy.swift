@@ -635,17 +635,35 @@ public struct CallDetectionPolicy: Sendable {
     }
   }
 
+  /// True while any timer-driven call detection state exists (live episodes, active prompt/note,
+  /// or post-wake holdoff). Idle/quiet state needs no recurring 0.5 s ticks.
+  package var needsClock: Bool { !episodes.isEmpty || interaction != .none || holdoffUntil != nil }
+
   /// #4249: one content-free line saying what the call rules see now, so `app.log` can explain why
   /// a call's end did or did not start the countdown. Only words for states and small counts: no
   /// room, title, URL, bundle or process id. The coordinator writes it when it changes.
-  public func diagnosticLine(_ c: Context) -> String {
+  public func diagnosticLine(_ c: Context) -> String { diagnosticLine(c, includeAge: true) }
+
+  /// Age-free state key matching `diagnosticLine(_:)` with `age_ms=<N>` omitted.
+  package func diagnosticKey(_ c: Context) -> String { diagnosticLine(c, includeAge: false) }
+
+  private func diagnosticLine(_ c: Context, includeAge: Bool) -> String {
     var parts: [String] = ["meeting=\(Self.word(c.meeting))", "mode=\(c.mode.rawValue)"]
     if let reading {
-      let age = max(0, Int(c.now.timeIntervalSince(reading.takenAt) * 1000))
+      var micOn = 0
+      var micUnknown = 0
+      for holder in reading.holders {
+        switch holder.input {
+        case .active: micOn += 1
+        case .unknown: micUnknown += 1
+        case .inactive: break
+        }
+      }
+      let ageField =
+        includeAge ? " age_ms=\(max(0, Int(c.now.timeIntervalSince(reading.takenAt) * 1000)))" : ""
       parts.append(
-        "reading=\(reading.complete ? "complete" : "partial") age_ms=\(age) holders=\(reading.holders.count)"
-          + " mic_on=\(reading.holders.filter { $0.input == .active }.count)"
-          + " mic_unknown=\(reading.holders.filter { $0.input == .unknown }.count)"
+        "reading=\(reading.complete ? "complete" : "partial")\(ageField)"
+          + " holders=\(reading.holders.count) mic_on=\(micOn) mic_unknown=\(micUnknown)"
           + " ambiguous=\(reading.ambiguous)")
     } else {
       parts.append("reading=none")
@@ -733,6 +751,9 @@ public struct CallDetectionPolicy: Sendable {
   /// The rules for this moment: ends, timeouts, new calls, questions.
   public mutating func step(_ c: Context) -> [Command] {
     var out: [Command] = []
+    if let holdoffUntil, c.now >= holdoffUntil {
+      self.holdoffUntil = nil
+    }
     // #4342: provenance lives exactly as long as its recording, also across Off.
     if let hand = handStart, c.meeting != .recording(meetingID: hand.recordingID) {
       handStart = nil

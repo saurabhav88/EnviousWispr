@@ -494,6 +494,8 @@ final class MeetingCoordinator {
     var writeRecord: @Sendable (MeetingStore, MeetingRecord) throws -> Void = { try $0.save($1) }
     /// The wait between the last notes change and its save (#3972 R46).
     var notesDebounce: @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
+    /// Notifies call detection when `phase` transitions so its presentation clock can arm or park.
+    var onPhaseChange: @MainActor () -> Void = {}
   }
 
   // MARK: - Observable state
@@ -528,7 +530,12 @@ final class MeetingCoordinator {
     var waitingForDictation = false
   }
 
-  private(set) var phase: Phase = .idle
+  private(set) var phase: Phase = .idle {
+    didSet {
+      guard phase != oldValue else { return }
+      deps.onPhaseChange()
+    }
+  }
   /// Every meeting, newest first: `records`, published.
   private(set) var meetings: [MeetingRecord] = []
   private(set) var newerFormatMeetings: [MeetingRecord.Header] = []

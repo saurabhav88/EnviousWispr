@@ -1594,6 +1594,13 @@ package final class WisprBootstrapper {
       if key == .meetingFollowsCallMute {
         meetingBox.coordinator?.muteFollowingChanged()
       }
+      // #5034: call-detection setting changes arm or park the demand-driven presentation clock.
+      if key == .meetingOnboardingComplete || key == .meetingCallDetection
+        || key == .meetingCallAppsOff || key == .meetingCallNoCounts
+        || key == .meetingCallFirstTipShown
+      {
+        meetingBox.callDetection?.settingsChanged()
+      }
       // #3441: the update-alert switch changes the menu bar icon now.
       if key == .showMenuBarUpdateAlert {
         menuBarControllerHolder.controller?.updateIcon()
@@ -3268,6 +3275,9 @@ package final class WisprBootstrapper {
       cloudModelList: { [cloudModelList] in cloudModelList.snapshot?.list },
       detectedStartWanted: { [meetingBox] in
         await meetingBox.callDetection?.detectedStartStillWanted() ?? false
+      },
+      onPhaseChange: { [meetingBox] in
+        meetingBox.callDetection?.meetingPhaseChanged()
       })
     meetingInputs.liveWords = meetingLiveWords
     meetingInputs.neuralSpeakersAvailable = { [modelDelivery] in
