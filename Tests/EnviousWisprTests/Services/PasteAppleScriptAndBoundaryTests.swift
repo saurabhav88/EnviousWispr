@@ -156,6 +156,25 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
         currentBoardChangeCount: 77)
         == .publishKept(text: "legacy raw text", submittedKind: .legacy))
 
+    // Tier 2a/2b/2c wrote changeCount 77 without restoring (e.g., menu probe exhausted after
+    // user copied 78): Tier 3 must suppress instead of overwriting the newer user copy (#2705).
+    #expect(
+      PasteCascadeExecutor.tier3FallbackDecision(
+        unresolved: nil,
+        legacyText: "legacy raw text",
+        clipboardAlreadyKeptByTier2: false,
+        submittedClipboardChangeCount: 77,
+        currentBoardChangeCount: 78)
+        == .suppressedByNewerWrite)
+    #expect(
+      PasteCascadeExecutor.tier3FallbackDecision(
+        unresolved: nil,
+        legacyText: "legacy raw text",
+        clipboardAlreadyKeptByTier2: true,
+        submittedClipboardChangeCount: 77,
+        currentBoardChangeCount: 78)
+        == .suppressedByNewerWrite)
+
     #expect(PasteCascadeExecutor.shouldRunLegacyRewrite(unresolved: nil))
     let shouldRewrite = PasteCascadeExecutor.shouldRunLegacyRewrite(
       unresolved: PasteCascadeExecutor.UnresolvedClipboardSubmission(
@@ -267,6 +286,7 @@ struct PasteAppleScriptAndUnresolvedPolicyTests {
     let deliverText = deliver.trimmedDescription
     #expect(deliverText.contains("Self.tier3FallbackDecision("))
     #expect(deliverText.contains("unresolved: unresolvedSubmission"))
+    #expect(deliverText.contains("submittedClipboardChangeCount: submittedClipboardChangeCount"))
     #expect(deliverText.contains("Self.shouldRunLegacyRewrite(unresolved: unresolvedSubmission)"))
     #expect(deliverText.contains("if preWriteCount != decisionBoardCount"))
   }
@@ -412,52 +432,68 @@ struct PasteAppleScriptAndBoundaryTests {
     #expect(outcome == .timedOut)
     #expect(elapsed < 2.0, "pasteViaAppleScript took \(elapsed)s (expected < 2.0s)")
 
-    // Resume target and verify the in-flight AppleScript click still executes once without blocking.
+    // Resume target and verify the in-flight AppleScript click executes once (never twice).
     Self.unfreeze(process)
     let handle = stdout.fileHandleForReading
     final class StdoutLatch: @unchecked Sendable {
       let lock = NSLock()
       var buffer = ""
       var matched = false
-      let done = DispatchSemaphore(value: 0)
+      var eofOrDuplicate = false
+      let firstDone = DispatchSemaphore(value: 0)
+      let drainDone = DispatchSemaphore(value: 0)
     }
     let latch = StdoutLatch()
     handle.readabilityHandler = { fh in
       let data = fh.availableData
       if data.isEmpty {
         fh.readabilityHandler = nil
-        latch.done.signal()
+        latch.lock.lock()
+        latch.eofOrDuplicate = true
+        latch.lock.unlock()
+        latch.firstDone.signal()
+        latch.drainDone.signal()
         return
       }
       if let text = String(data: data, encoding: .utf8) {
         latch.lock.lock()
         latch.buffer += text
-        let hit = latch.buffer.contains("PASTE_INVOKED count=1")
-        if hit && !latch.matched {
+        let hitFirst = latch.buffer.contains("PASTE_INVOKED count=1")
+        let hitSecond = latch.buffer.contains("PASTE_INVOKED count=2")
+        var signalFirst = false
+        var signalDrain = false
+        if hitFirst && !latch.matched {
           latch.matched = true
-          latch.lock.unlock()
-          fh.readabilityHandler = nil
-          latch.done.signal()
-          return
+          signalFirst = true
+        }
+        if hitSecond && !latch.eofOrDuplicate {
+          latch.eofOrDuplicate = true
+          signalDrain = true
         }
         latch.lock.unlock()
+        if signalFirst { latch.firstDone.signal() }
+        if signalDrain { latch.drainDone.signal() }
       }
     }
     defer { handle.readabilityHandler = nil }
-    _ = latch.done.wait(timeout: .now() + 2.0)
+    if latch.firstDone.wait(timeout: .now() + 2.0) == .success {
+      _ = latch.drainDone.wait(timeout: .now() + 0.25)
+    }
+    handle.readabilityHandler = nil
     latch.lock.lock()
     let sawPasteInvoked = latch.matched
     let outputBuffer = latch.buffer
     latch.lock.unlock()
     #expect(sawPasteInvoked, "expected late AppleScript click after SIGCONT; output=\(outputBuffer)")
+    #expect(!outputBuffer.contains("PASTE_INVOKED count=2"), "late AppleScript click must not fire twice; output=\(outputBuffer)")
   }
 
   @MainActor
   @Test(
-    "observer frozen setup enters create+add and pre-registered teardown returns <0.2s + supports concurrent restart (#5015 ENVIOUSWISPR-BX)",
+    "observer frozen setup enters create+add (unbudgeted bounded) and cumulative budget caps total duration, plus teardown <0.2s + concurrent restart (#5015 ENVIOUSWISPR-BX)",
     .enabled(if: runsOnThisMachine))
   func observerSetupAndPreRegisteredTeardownAgainstFrozenTarget() throws {
-    // Case 1: Frozen setup enters create & add cleanly.
+    // Case 1a: Unbudgeted frozen setup still installs `axMessagingTimeoutSeconds` and bounds cleanly.
     let (frozenSetupProc, _) = try Self.launchHelper(arguments: ["--with-editor"])
     defer { Self.killHelper(frozenSetupProc) }
     let frozenApp = AXUIElementCreateApplication(frozenSetupProc.processIdentifier)
@@ -480,7 +516,19 @@ struct PasteAppleScriptAndBoundaryTests {
     let setupElapsed = Date().timeIntervalSince(setupStart)
     frozenReg?.invalidate()
     #expect(createEntered && addEntered, "frozen setup test must enter both create and add")
-    #expect(setupElapsed < 0.8, "observer setup against frozen host took \(setupElapsed)s")
+    #expect(setupElapsed < 1.3, "bounded unbudgeted observer setup against frozen host took \(setupElapsed)s")
+
+    // Case 1b: Budgeted `PasteLandingPrepareBudget` overload stops before AXObserverCreate once focus read spends 500ms.
+    let budget = PasteLandingPrepareBudget(
+      scheduler: TaskPastedRegionScheduler(), ax: frozenAX)
+    let budgetedStart = Date()
+    let budgetedReg = frozenAX.register(
+      pid: frozenSetupProc.processIdentifier, element: frozenFocus, application: frozenApp,
+      admit: budget.admit
+    ) { _ in }
+    let budgetedElapsed = Date().timeIntervalSince(budgetedStart)
+    #expect(budgetedReg == nil, "budgeted registration must fail closed after frozen focus read spends budget")
+    #expect(budgetedElapsed < 0.8, "budgeted observer setup against frozen host took \(budgetedElapsed)s")
 
     // Case 2: Pre-registered -> freeze -> invalidate() <0.2s -> teardownQueue paused -> SIGCONT -> concurrent restart.
     let (process, _) = try Self.launchHelper(arguments: ["--with-editor"])

@@ -3159,7 +3159,8 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
     handler: @escaping @MainActor (PastedRegionAXNotification) -> Void
   ) -> (any PastedRegionAXRegistration)? {
     register(
-      pid: pid, element: element, application: application, admit: { _ in true },
+      pid: pid, element: element, application: application,
+      admit: { self.setMessagingTimeout($0, seconds: PasteService.axMessagingTimeoutSeconds) },
       handler: handler)
   }
 

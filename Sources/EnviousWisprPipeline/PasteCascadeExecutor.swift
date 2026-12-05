@@ -2328,6 +2328,9 @@ internal final class PasteCascadeExecutor {
         changeCount: unresolved.submittedChangeCount,
         submittedKind: unresolved.submittedKind)
     }
+    if let submittedClipboardChangeCount, currentBoardChangeCount != submittedClipboardChangeCount {
+      return .suppressedByNewerWrite
+    }
     if clipboardAlreadyKeptByTier2, let submittedClipboardChangeCount {
       return .keepExistingTier2(changeCount: submittedClipboardChangeCount)
     }
