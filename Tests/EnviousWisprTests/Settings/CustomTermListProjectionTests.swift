@@ -197,17 +197,29 @@ struct CustomTermListProjectionTests {
 
   @Test("the export snapshot is the whole library's own words, whatever the search, pills and page show")
   func exportIgnoresSearchFiltersAndPaging() {
-    let many = (0..<120).map {
+    // 200 "word" entries, every other one a Person: the search and the Person pill leave 100
+    // matches, two pages. "zeta" is a Person the search hides; the Brand words the pill hides.
+    let many = (0..<200).map {
       CustomWord(canonical: String(format: "word%03d", $0), category: $0.isMultiple(of: 2) ? .person : .brand)
     }
-    let library = many + [Self.shipped]
+    let zeta = CustomWord(canonical: "zeta", category: .person)
+    let library = many + [zeta, Self.shipped]
     let (list, _) = loaded(library)
-    list.query = "word1"
+    list.query = "word"
     list.category = .person
     list.currentPage = 1
-    #expect(list.prepared.words.count < many.count)
+    #expect(list.prepared.words.count == 100)
+    #expect(list.currentPage == 1)
+    let pageTwo = list.pagedWords
+    #expect(pageTwo.first?.canonical == "word100" && pageTwo.count == 50)
+    let pageOne = list.prepared.words.prefix(50)
+
     #expect(list.exportableWords == CustomWordsExportAction.exportableWords(from: library))
-    #expect(list.exportableWords.count == 120)
-    #expect(!list.exportableWords.contains { $0.id == Self.shipped.id })
+    #expect(list.exportableWords.count == 201)
+    let exported = Set(list.exportableWords.map(\.id))
+    #expect(pageOne.allSatisfy { exported.contains($0.id) })  // the page not on screen
+    #expect(exported.contains(zeta.id))  // hidden by the search
+    #expect(exported.contains(many[1].id))  // a Brand word, hidden by the pill
+    #expect(!exported.contains(Self.shipped.id))  // built-in, never exported
   }
 }
