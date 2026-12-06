@@ -1,0 +1,9 @@
+{
+  "language": "en",
+  "words": [
+    "dictionary guide"
+  ],
+  "phrases": [
+    "how do i use the dictionary"
+  ]
+}

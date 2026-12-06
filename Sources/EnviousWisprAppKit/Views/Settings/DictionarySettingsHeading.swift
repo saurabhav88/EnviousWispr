@@ -5,7 +5,7 @@ import SwiftUI
 /// (tracker A5: no page headers; the Enable switch keeps a home in the heading row). Fixed
 /// above the rail and the scrolling detail pane.
 ///
-/// Stateless: `YourWordsView` hands it the one binding, `settings.wordCorrectionEnabled`.
+/// Stateless: `DictionaryPageView` hands it the one binding, `settings.wordCorrectionEnabled`.
 struct DictionarySettingsHeading: View {
   @Binding var isEnabled: Bool
 

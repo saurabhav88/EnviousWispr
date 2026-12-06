@@ -1,0 +1,11 @@
+{
+  "language": "lt",
+  "title": "automatinis mokymasis",
+  "words": [
+    "mokymosi nustatymai"
+  ],
+  "phrases": [
+    "kur rasti automatinio mokymosi nustatymus",
+    "kaip nustatyti, kad programa mokytųsi iš mano pataisymų ir naudotų išmoktus žodžius"
+  ]
+}

@@ -105,6 +105,10 @@
       "fontSize" : 1,
       "radius" : 4
     },
+    "Sources\/EnviousWisprAppKit\/Views\/Settings\/DictionaryPageView.swift" : {
+      "fontSize" : 2,
+      "radius" : 2
+    },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/EngineSummaryPresentation.swift" : {
       "fontSize" : 1,
       "radius" : 2
@@ -125,9 +129,6 @@
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/LanguageLockSheet.swift" : {
       "fontSize" : 3,
       "radius" : 5
-    },
-    "Sources\/EnviousWisprAppKit\/Views\/Settings\/LearningSection.swift" : {
-      "radius" : 2
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/LivePreviewPackCatalogSheet.swift" : {
       "fontSize" : 1,
@@ -180,6 +181,9 @@
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/RecordingPillAppearancePanel.swift" : {
       "fontSize" : 1
+    },
+    "Sources\/EnviousWisprAppKit\/Views\/Settings\/SelfLearningSection.swift" : {
+      "radius" : 2
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SettingsArrival.swift" : {
       "radius" : 2
@@ -245,15 +249,11 @@
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/WhatsNewMenuView.swift" : {
       "color" : 6,
       "fontSize" : 2
-    },
-    "Sources\/EnviousWisprAppKit\/Views\/Settings\/YourWordsView.swift" : {
-      "fontSize" : 4,
-      "radius" : 6
     }
   },
   "total" : {
     "color" : 88,
-    "fontSize" : 243,
-    "radius" : 228
+    "fontSize" : 241,
+    "radius" : 224
   }
 }

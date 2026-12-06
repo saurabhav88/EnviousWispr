@@ -82,7 +82,8 @@ struct SettingsSearchMatchingTests {
       alsoInTopFive: ["apiKey.openAI"]),
     Row(language: "en", query: "parakeet", first: "transcriptionEngine.fast"),
     Row(language: "en", query: "parakeat", first: "transcriptionEngine.fast"),
-    Row(language: "en", query: "self-learning", first: "selfLearningDictionary"),
+    // #5007: the Self-Learning tab's own title now answers this; its first row is the switch.
+    Row(language: "en", query: "self-learning", first: "dictionary.tab.selfLearning"),
     Row(language: "en", query: "ollama", first: "aiPolishProvider.ollama"),
     Row(language: "en", query: "microfone", first: "inputDevice"),
     Row(language: "de", query: "parakeet", first: "transcriptionEngine.fast"),
@@ -182,7 +183,10 @@ struct SettingsSearchMatchingTests {
     let mic = try Self.search("mic", "en").map(\.entryID)
     #expect(try Self.search("MIC", "en").map(\.entryID) == mic)
     #expect(try Self.search("Mic ", "en").map(\.entryID) == mic)
-    #expect(try Self.search("self learning", "en").first?.entryID == "selfLearningDictionary")
+    #expect(try Self.search("self learning", "en").first?.entryID == "dictionary.tab.selfLearning")
+    #expect(
+      try Self.search("self learning", "en").map(\.entryID)
+        == Self.search("self-learning", "en").map(\.entryID))
     #expect(SearchText.words("Größe") == SearchText.words("grosse"))
     #expect(SearchText.words("self-learning") == ["self", "learning"])
   }
@@ -282,9 +286,14 @@ struct SettingsSearchMatchingTests {
     let parakeet = try #require(try Self.search("parakeet", "en").first)
     #expect(parakeet.entryID == "transcriptionEngine.fast")
     #expect(parakeet.hint == "Parakeet")
-    let selfLearning = try #require(try Self.search("self-learning", "en").first)
+    // #5007: "self-learning" is now the Self-Learning tab's visible title, so the hidden
+    // word is reached by its own one-word spelling.
+    let selfLearning = try #require(try Self.search("selflearning", "en").first)
     #expect(selfLearning.entryID == "selfLearningDictionary")
     #expect(selfLearning.hint == "selflearning")
+    let selfLearningTab = try #require(try Self.search("self-learning", "en").first)
+    #expect(selfLearningTab.entryID == "dictionary.tab.selfLearning")
+    #expect(selfLearningTab.hint == nil)
     let learningTitle = try #require(try Self.search("learn new words", "en").first)
     #expect(learningTitle.entryID == "selfLearningDictionary")
     #expect(learningTitle.hint == nil)

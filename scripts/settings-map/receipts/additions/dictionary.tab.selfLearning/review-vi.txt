@@ -1,0 +1,9 @@
+{
+  "language": "vi",
+  "title": "tự học từ",
+  "words": [],
+  "phrases": [
+    "mở mục tự học từ trong từ điển",
+    "xem cách từ điển học từ mình sửa và dùng lại khi nhập bằng giọng nói"
+  ]
+}

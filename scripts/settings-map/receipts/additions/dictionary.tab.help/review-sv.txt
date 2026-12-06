@@ -1,0 +1,6 @@
+{
+  "language": "sv",
+  "title": "hjälp",
+  "words": ["ordbokshjälp"],
+  "phrases": ["hur fungerar ordboken"]
+}

@@ -1,0 +1,6 @@
+{
+  "language": "hr",
+  "title": "pomoć",
+  "words": ["upute za rječnik"],
+  "phrases": ["kako radi rječnik za diktiranje"]
+}

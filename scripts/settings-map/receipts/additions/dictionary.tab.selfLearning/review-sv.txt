@@ -1,0 +1,9 @@
+{
+  "language": "sv",
+  "title": "automatisk inlärning",
+  "words": [],
+  "phrases": [
+    "var finns inställningarna för automatisk inlärning",
+    "hur fungerar automatisk inlärning i ordlistan"
+  ]
+}

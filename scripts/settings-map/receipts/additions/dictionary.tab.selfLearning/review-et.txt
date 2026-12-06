@@ -1,0 +1,6 @@
+{
+  "language": "et",
+  "title": "automaatne õppimine",
+  "words": ["iseõppimine", "õppimise seaded"],
+  "phrases": ["kust leian dikteerimise automaatse õppimise seaded"]
+}

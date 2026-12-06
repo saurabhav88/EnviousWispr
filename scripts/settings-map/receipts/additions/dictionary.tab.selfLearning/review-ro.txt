@@ -1,0 +1,11 @@
+{
+  "language": "ro",
+  "title": "învățare automată a cuvintelor",
+  "words": [
+    "setări de învățare"
+  ],
+  "phrases": [
+    "unde găsesc setările de învățare din dicționar",
+    "unde setez cum învață dictarea din corecturile mele și cum folosește cuvintele învățate"
+  ]
+}

@@ -16,7 +16,7 @@ private enum YourWordsSheetRoute: String, Identifiable {
 
 /// Scrolls the Dictionary page's content pane back to its first row.
 ///
-/// Set by `YourWordsView`, which owns the scroll view; read by every paged
+/// Set by `DictionaryPageView`, which owns the scroll view; read by every paged
 /// list inside it. The default is a no-op, so a list rendered outside that
 /// pane — a preview, a test — simply does nothing rather than needing a
 /// different code path. Mirrors `settingsNavigate`, the settings window's
@@ -32,116 +32,14 @@ extension EnvironmentValues {
   }
 }
 
-/// #2492: the Dictionary page's fixed left sub-menu, one case per tab. Owned
-/// here (not a nested type) so a later phase (#2497, the Quick Add tab) adds
-/// exactly one case rather than inventing a second tab mechanism — the
-/// shared-plumbing seam the Gate 2 plan on #2491 calls out explicitly.
-enum DictionaryTab: String, CaseIterable, Identifiable {
-  case yourWords
-  case vocabularyPacks
-  case learnFrom
-  // #2497: the fourth catalog entry the Phase 1 plan called for — no second
-  // tab mechanism, no change to `DictionaryTabRail`/`DictionaryTabRow`.
-  case quickAdd
-
-  var id: Self { self }
-
-  /// The tab's Settings Map identity (#3482). Exhaustive, so a new tab must be given a node.
-  var mapID: SettingsMapID {
-    switch self {
-    case .yourWords: .dictionaryTabYourWords
-    case .vocabularyPacks: .dictionaryTabVocabularyPacks
-    case .learnFrom: .dictionaryTabLearnFrom
-    case .quickAdd: .dictionaryTabQuickAdd
-    }
-  }
-
-  /// The tab's name as a resource, so the side rail and the Settings Map (#3482) share one owner.
-  var labelResource: LocalizedStringResource {
-    switch self {
-    case .yourWords:
-      return LocalizedStringResource("Your Words", comment: "Your Words: a tab in the side rail.")
-    case .vocabularyPacks:
-      return LocalizedStringResource(
-        "Vocabulary Packs", comment: "Your Words: a tab in the side rail.")
-    case .learnFrom:
-      return LocalizedStringResource(
-        "Learn from...",
-        comment: "Your Words: a tab in the side rail, for learning words from contacts and edits.")
-    case .quickAdd:
-      return LocalizedStringResource(
-        "Quick Add",
-        comment:
-          "Your Words: a tab in the side rail, the feature that adds a selected word from any app.")
-    }
-  }
-
-  var label: String {
-    String(localized: labelResource)
-  }
-
-  var icon: String {
-    switch self {
-    case .yourWords: return "textformat.abc"
-    case .vocabularyPacks: return "shippingbox"
-    case .learnFrom: return "sparkle.magnifyingglass"
-    case .quickAdd: return "bolt"
-    }
-  }
-
-  /// One line under the tab name, the way every AI Polish rail row carries a
-  /// tagline under its engine name (`PolishRailProvider.tagline`). A rail row
-  /// that is a bare word makes the reader open each tab to learn what is in
-  /// it; a tagline answers that from the rail.
-  ///
-  /// **Kept to about sixteen characters, and that is a measurement rather than
-  /// a style preference.** The rail is 216pt; after the card's padding, the
-  /// row's padding, the 32pt tile and the gap, a tagline gets roughly 132pt,
-  /// which is about eighteen characters at this size. Longer copy truncates —
-  /// measured 2026-08-29, when "Ready-made word lists" rendered as "Ready-made
-  /// word l...". The shorter phrasing is just as true, so there is no reason to
-  /// live with a truncated line.
-  var taglineResource: LocalizedStringResource {
-    switch self {
-    case .yourWords:
-      return LocalizedStringResource("Words you added",
-        comment:
-          "Your Words: a tab in the side rail: the line under Your Words. Keep it short, about 16 characters."
-      )
-    case .vocabularyPacks:
-      return LocalizedStringResource("Ready-made lists",
-        comment:
-          "Your Words: a tab in the side rail: the line under Vocabulary Packs. Keep it short, about 16 characters."
-      )
-    case .learnFrom:
-      return LocalizedStringResource("Learn as you go",
-        comment:
-          "Your Words: a tab in the side rail: the line under Learn from. Keep it short, about 16 characters."
-      )
-    case .quickAdd:
-      return LocalizedStringResource("Add from any app",
-        comment:
-          "Your Words: a tab in the side rail: the line under Quick Add. Keep it short, about 16 characters."
-      )
-    }
-  }
-
-    var tagline: String { String(localized: taglineResource) }
-}
-
-/// #2492 — the Dictionary page (was "Your Words"). Rebuilt onto a fixed
-/// banner + fixed left sub-menu + independently-scrolling right pane,
-/// mirroring AI Polish's rail/detail visual language without reusing its
-/// container: `SettingsContentView` puts its whole page (header included)
-/// inside ONE `ScrollView`, and the founder's ask here is the opposite — the
-/// banner and the tab list never move, only the selected tab's content does.
-/// (#3385: the banner is now `DictionarySettingsHeading`, the DICTIONARY heading
-/// and the Enable Dictionary row; it stays fixed above the rail the same way, and
-/// `SettingsContentView` no longer carries a page header.)
-/// Internal type name is unchanged from the pre-redesign `YourWordsView`
-/// (#2493 explicitly scopes the terminology pass to user-facing copy, not
-/// Swift symbols).
-struct YourWordsView: View {
+/// #2492 — the Dictionary page (was "Your Words"): a fixed heading and tab strip
+/// above an independently-scrolling pane. `SettingsContentView` puts its whole page
+/// (header included) inside ONE `ScrollView`, and the founder's ask here is the
+/// opposite — the heading and the tabs never move, only the selected tab's content
+/// does. (#3385: the heading is `DictionarySettingsHeading`, the DICTIONARY heading
+/// and the Enable Dictionary row.) #5007 replaced the left rail with the shared
+/// `SettingsTabStrip` every other tabbed Settings page uses.
+struct DictionaryPageView: View {
   /// Identity of the zero-height anchor at the top of the scrolling pane.
   fileprivate static let topAnchor = "dictionaryPaneTop"
 
@@ -181,17 +79,17 @@ struct YourWordsView: View {
       // #3385: the banner became the shared heading and row (tracker A5).
       DictionarySettingsHeading(isEnabled: $settings.wordCorrectionEnabled)
 
-      HStack(alignment: .top, spacing: DictionaryRailMetrics.columnGap) {
-        DictionaryTabRail(selection: $selection)
-          // 216pt, the width the AI Polish rail used (until #3385 made that
-          // list a dropdown), because these rows carry the same content it
-          // did: a 32pt tile, a name, and a tagline. The previous 168pt was chosen
-          // for a row that was an icon and one word, and it truncated the
-          // longest tab to "Vocabulary P..." at the window size the founder
-          // actually runs (measured 2026-08-29 at 1115pt wide, nowhere near
-          // the 750pt minimum the narrower value was defending).
-          .frame(width: DictionaryRailMetrics.railWidth, alignment: .leading)
+      // #5007: the shared strip, as on Dictation, App Settings and Meetings. Each item carries
+      // its map id, so search arrival focuses the tab and the map registers it.
+      SettingsTabStrip(
+        items: DictionaryTab.allCases.map {
+          SettingsTabItem(id: $0, icon: $0.icon, label: $0.labelResource, map: $0.mapID)
+        },
+        selection: $selection
+      )
+      .frame(maxWidth: .infinity)
 
+      Group {
         // `ScrollViewReader` so a paged list can return to its first row.
         //
         // The scroll offset belongs to THIS view — there is one scroll view
@@ -327,11 +225,25 @@ struct YourWordsView: View {
       // the pane's `LazyVStack` for its header to pin.
       CustomTermsSection(initialSearchQuery: initialSearchQuery) { actionButtons }
     case .vocabularyPacks:
-      VocabPacksSection()
-    case .learnFrom:
-      LearningSection()
-    case .quickAdd:
+      tabWithPausedNotice { VocabPacksSection() }
+    case .selfLearning:
+      tabWithPausedNotice { SelfLearningSection() }
+    case .contacts:
+      tabWithPausedNotice { ContactsSection() }
+    case .help:
       QuickAddTeachingSection()
+    }
+  }
+
+  /// A non-Your-Words tab under its paused line (#5007): one notice while Enable Dictionary
+  /// is off, above the tab's own content. Your Words carries its notice in `yourWordsBanners`,
+  /// because its list section must stay a direct child of the pane's `LazyVStack` to pin.
+  private func tabWithPausedNotice<Content: View>(@ViewBuilder _ content: () -> Content)
+    -> some View
+  {
+    VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+      DictionaryPausedNotice(tab: selection, dictionaryEnabled: settings.wordCorrectionEnabled)
+      content()
     }
   }
 
@@ -339,6 +251,8 @@ struct YourWordsView: View {
   /// controls are what stay pinned.
   private var yourWordsBanners: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+      DictionaryPausedNotice(tab: .yourWords, dictionaryEnabled: settings.wordCorrectionEnabled)
+
       // #3034: always shown, above any notice.
       SwitchingFromAnotherAppCard(
         subtitle: SwitchingFromAnotherAppCopy.wordsSubtitle(names: SmartImportRegistry.v1.displayNames)
@@ -452,133 +366,44 @@ struct YourWordsView: View {
   }
 }
 
-/// #2492: the Dictionary page's fixed left sub-menu, drawn as a CARD.
-///
-/// **The card is the whole point, and shipping without it is what made this
-/// rail read as unfinished beside AI Polish's** (founder, 2026-08-29: "the sub
-/// menu for dictionary looks janky compared to the ai polish sub menue"). Four
-/// pills floating directly on the page background have no container, so the
-/// empty space beneath the last tab belongs to nothing and the rail stops
-/// looking like an object. The AI Polish provider rail solved the identical
-/// problem with a `stSectionBg` fill, a `stDivider` border, radius 14 and 10pt of
-/// padding, and the approved mockup (`.subnav-card`, `height:fit-content`) draws
-/// exactly that. These are the same four values.
-/// Fixed measurements for the Dictionary tab rail and the gap beside it. The settings window's
-/// 750pt minimum guarantees both columns fit, so the layout needs no adaptive measurement.
-enum DictionaryRailMetrics {
-  static let railWidth: CGFloat = 216
-  static let columnGap: CGFloat = 16
-}
-
-private struct DictionaryTabRail: View {
-  @Binding var selection: DictionaryTab
-  /// One highlight that GLIDES between rows rather than four that blink,
-  /// as the AI Polish provider rail did.
-  @Namespace private var selectionNS
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 5) {
-      ForEach(DictionaryTab.allCases) { tab in
-        DictionaryTabRow(tab: tab, isSelected: selection == tab, namespace: selectionNS) {
-          withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.82)) {
-            selection = tab
-          }
-        }
-        .settingsMapRegistration(tab.mapID)
-      }
-    }
-    .padding(10)
-    .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius, style: .continuous)
-        .fill(Color.stSectionBg)
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius, style: .continuous)
-        .strokeBorder(Color.stDivider, lineWidth: 1)
-        // A decoration is never in the hit path. `strokeBorder` covers only
-        // the 1pt ring, not the interior, so the tab buttons underneath stay
-        // reachable either way — this is the house rule applied rather than a
-        // defect repaired.
-        .allowsHitTesting(false)
-    )
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Dictionary section")
-  }
-}
-
-private struct DictionaryTabRow: View {
+/// The one line a Dictionary tab shows while Enable Dictionary is off (#5007). It owns the copy:
+/// one sentence per tab saying that dictation stops using what the tab holds, never that the
+/// tab's own switches stop (learning and Contacts sync keep their own switches). Help has none.
+struct DictionaryPausedNotice: View {
   let tab: DictionaryTab
-  let isSelected: Bool
-  let namespace: Namespace.ID
-  let onSelect: () -> Void
+  let dictionaryEnabled: Bool
+
+  static func text(for tab: DictionaryTab) -> LocalizedStringResource? {
+    switch tab {
+    case .yourWords:
+      LocalizedStringResource(
+        "Dictionary is off, so dictation doesn't use these words. Turn on Enable Dictionary to use them again.",
+        comment:
+          "Dictionary, Your Words tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
+    case .vocabularyPacks:
+      LocalizedStringResource(
+        "Dictionary is off, so dictation doesn't use your packs. Turn on Enable Dictionary to use them again.",
+        comment:
+          "Dictionary, Vocabulary Packs tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
+    case .selfLearning:
+      LocalizedStringResource(
+        "Dictionary is off, so dictation doesn't fix learned words. Turn on Enable Dictionary to use them again.",
+        comment:
+          "Dictionary, Self-Learning tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
+    case .contacts:
+      LocalizedStringResource(
+        "Dictionary is off, so dictation doesn't use imported names. Turn on Enable Dictionary to use them again.",
+        comment:
+          "Dictionary, Contacts tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
+    case .help:
+      nil
+    }
+  }
 
   var body: some View {
-    Button(action: onSelect) {
-      HStack(spacing: 12) {
-        // A 32pt rounded tile, the same object `ProviderLogoTile` draws at the
-        // same size in the AI Polish rail. A bare 15pt glyph beside 14pt text
-        // has no weight of its own, which is the other half of why these rows
-        // read as a list of links rather than a list of destinations.
-        Image(systemName: tab.icon)
-          .font(.system(size: 15, weight: .semibold))
-          .foregroundStyle(isSelected ? Color.white : Color.stAccent)
-          .frame(width: 32, height: 32)
-          .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-              .fill(isSelected ? Color.stAccentSolid : Color.stAccentLight)
-          )
-          .accessibilityHidden(true)
-
-        VStack(alignment: .leading, spacing: 2) {
-          Text(tab.label)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(isSelected ? Color.stAccent : Color.stTextPrimary)
-            .lineLimit(1)
-            // The rail is sized for the longest label, but a user can shrink
-            // the window; shrink the text a little before truncating it.
-            .minimumScaleFactor(0.85)
-          Text(tab.tagline)
-            .font(.stHelper)
-            .foregroundStyle(Color.stTextSecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-        }
-        Spacer(minLength: 0)
-      }
-      .padding(.horizontal, 10)
-      .padding(.vertical, 9)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background {
-        if isSelected {
-          RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color.stAccentLight)
-            .overlay(
-              RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.stAccent, lineWidth: 1.5)
-            )
-            .matchedGeometryEffect(id: "dictionaryTabSelection", in: namespace)
-        }
-      }
-      // The shared hover treatment rather than a fifth hand-rolled one. It
-      // paints the button's own rectangle, reads the environment's `isEnabled`,
-      // and is not disabled by Reduce Motion — see `SettingsHover`.
-      .settingsHoverRow(cornerRadius: 10)
-      .contentShape(Rectangle())
+    if !dictionaryEnabled, let text = Self.text(for: tab) {
+      InsetNotice(text: text, systemImage: "pause.circle")
     }
-    .buttonStyle(.plain)
-    .settingsArrivalFocusControl()
-    .accessibilityElement(children: .combine)
-    .accessibilityLabel(tab.label)
-    .accessibilityValue(
-      isSelected
-        ? SettingsCopy.selectedValue
-        : String(
-          localized: "Not selected",
-          comment: "VoiceOver: the value of an option that is not chosen.")
-    )
-    .accessibilityHint("Shows the \(tab.label) Dictionary tab")
-    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
   }
 }
 

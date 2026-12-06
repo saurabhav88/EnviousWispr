@@ -1,0 +1,10 @@
+{
+  "language": "en",
+  "words": [
+    "contact names",
+    "contacts tab"
+  ],
+  "phrases": [
+    "where are the contact name settings in the dictionary"
+  ]
+}

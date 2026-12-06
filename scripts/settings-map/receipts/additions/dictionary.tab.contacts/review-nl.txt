@@ -1,0 +1,6 @@
+{
+  "language": "nl",
+  "title": "Contacten",
+  "words": ["tabblad contacten"],
+  "phrases": ["waar staan mijn contacten in het woordenboek?"]
+}

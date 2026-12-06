@@ -1,0 +1,11 @@
+{
+  "language": "fi",
+  "title": "automaattinen oppiminen",
+  "words": [
+    "oppimisasetukset"
+  ],
+  "phrases": [
+    "missä sanelun oppimisasetukset ovat",
+    "avaa sanakirjan automaattisen oppimisen välilehti"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "language": "fr",
+  "title": "Contacts",
+  "words": [
+    "onglet contacts",
+    "réglages des contacts"
+  ],
+  "phrases": [
+    "où trouver l’onglet contacts dans le dictionnaire"
+  ]
+}

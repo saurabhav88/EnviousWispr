@@ -1,0 +1,6 @@
+{
+  "language": "pl",
+  "title": "kontakty",
+  "words": ["zakładka kontaktów"],
+  "phrases": ["gdzie w słowniku są ustawienia kontaktów"]
+}

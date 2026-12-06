@@ -1,0 +1,9 @@
+{
+  "language": "da",
+  "title": "hjælp",
+  "words": [],
+  "phrases": [
+    "hvordan virker ordbogen",
+    "ofte stillede spørgsmål om ordbogen"
+  ]
+}

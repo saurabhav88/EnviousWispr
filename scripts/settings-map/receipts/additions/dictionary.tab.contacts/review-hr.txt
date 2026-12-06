@@ -1,0 +1,6 @@
+{
+  "language": "hr",
+  "title": "Kontakti",
+  "words": ["kartica s kontaktima", "kontakti u rječniku"],
+  "phrases": ["gdje su postavke kontakata u rječniku"]
+}

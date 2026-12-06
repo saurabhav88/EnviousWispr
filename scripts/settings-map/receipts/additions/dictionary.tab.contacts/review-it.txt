@@ -1,0 +1,6 @@
+{
+  "language": "it",
+  "title": "Contatti",
+  "words": ["scheda contatti", "contatti nel dizionario"],
+  "phrases": ["dove trovo la scheda dei contatti nel dizionario?"]
+}

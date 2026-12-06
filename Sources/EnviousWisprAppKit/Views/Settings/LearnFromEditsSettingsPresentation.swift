@@ -131,9 +131,6 @@ struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
   static let sectionTitle = LocalizedStringResource(
     "Self-Learning Dictionary",
     comment: "Dictionary, Learn from: heading over the Learn new words and Fix words it learned switches.")
-  static let dictionaryOffLine = LocalizedStringResource(
-    "Dictionary is off in Your Words.",
-    comment: "Dictionary, Learn from: line under Fix words it learned while Enable Dictionary is off. Your Words is a tab name.")
   static let memoryTitle = LocalizedStringResource(
     "Learning memory",
     comment: "Dictionary, Learn from: the row that opens the list of blocked fixes.")
@@ -382,7 +379,7 @@ struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
 
 /// The ONE owner of the row's live picture (phase D grounded review Q3d):
 /// `LearnFromEditsWiring` writes it as the delivery state, the load and the
-/// selection change; `LearningSection` observes it and nothing else. Also
+/// selection change; `SelfLearningSection` observes it and nothing else. Also
 /// carries the row's actions, so the view never reaches the delivery layer.
 @Observable @MainActor
 final class LearnFromEditsAvailability {

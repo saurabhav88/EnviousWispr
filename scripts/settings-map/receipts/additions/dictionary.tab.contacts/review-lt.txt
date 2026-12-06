@@ -1,0 +1,10 @@
+{
+  "language": "lt",
+  "title": "kontaktai",
+  "words": [
+    "kontaktų skiltis"
+  ],
+  "phrases": [
+    "kur žodyne rasti kontaktų skiltį"
+  ]
+}

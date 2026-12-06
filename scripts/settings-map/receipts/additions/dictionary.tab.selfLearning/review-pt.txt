@@ -1,0 +1,6 @@
+{
+  "language": "pt",
+  "title": "aprendizagem automática",
+  "words": ["aba de aprendizagem"],
+  "phrases": ["onde ficam as opções de aprendizagem do ditado", "abrir a aba de aprendizagem automática do dicionário"]
+}

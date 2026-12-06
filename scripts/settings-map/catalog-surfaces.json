@@ -498,11 +498,13 @@
    "dictionary.tab.vocabularyPacks"
   ],
   "mac-sec-dict-learn-from": [
-   "dictionary.tab.learnFrom",
-   "learnFrom"
+   "dictionary.tab.selfLearning"
+  ],
+  "mac-sec-dict-contacts": [
+   "dictionary.tab.contacts"
   ],
   "mac-sec-dict-quick-add": [
-   "dictionary.tab.quickAdd",
+   "dictionary.tab.help",
    "quickAdd.step1",
    "quickAdd.step2",
    "quickAdd.step3",
@@ -775,6 +777,11 @@
   ]
  },
  "newSurfaces": {
+  "mac-sec-dict-contacts": {
+   "kind": "section",
+   "parent": "mac-page-dictionary",
+   "label": "Contacts [tab]"
+  },
   "mac-ctl-record-unpolished-keybind": {
    "kind": "control",
    "parent": "mac-sec-kb-recording",

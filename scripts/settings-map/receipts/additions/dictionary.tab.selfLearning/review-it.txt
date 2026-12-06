@@ -1,0 +1,9 @@
+{
+  "language": "it",
+  "title": "apprendimento dalle correzioni",
+  "words": ["autoapprendimento", "scheda apprendimento"],
+  "phrases": [
+    "dove sono le impostazioni per imparare dalle correzioni della dettatura",
+    "apri la scheda di apprendimento del dizionario"
+  ]
+}

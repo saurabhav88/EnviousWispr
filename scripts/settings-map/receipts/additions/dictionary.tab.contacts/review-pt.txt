@@ -1,0 +1,11 @@
+{
+  "language": "pt",
+  "title": "contatos",
+  "words": [
+    "aba de contatos",
+    "contatos no dicionário"
+  ],
+  "phrases": [
+    "abrir a aba de contatos do dicionário"
+  ]
+}

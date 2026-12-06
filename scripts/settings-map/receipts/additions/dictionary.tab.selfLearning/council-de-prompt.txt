@@ -1,0 +1,14 @@
+You are reviewing German Settings-search vocabulary for a macOS dictation app (EnviousWispr). Each block lists short "words" and everyday "phrases" a German user might type into the app's Settings search to find one place. Use du-form, no dashes, lowercase except nouns. The interface title is supplied separately and is not part of the block. Search phrases may use words people type even when the interface avoids them.
+
+The places are three tabs at the top of the Dictionary page („Wörterbuch“), beside „Deine Wörter“ (words the user added, with word-file import and export) and „Wortschatzpakete“ (ready-made word lists).
+
+1. Place: the tab „Selbstlernen“ (description „Nebenbei lernen“): the switch „Learn new words“ (when the user edits a dictation after it was pasted, the app saves eligible corrections as new or updated words), the switch „Fix words it learned“ (use learned corrections in new dictations), a Learn More link, and a list of blocked words where the learning memory can be cleared. It does NOT learn every word the user says. Not Contacts import, not adding words by hand, not Quick Add.
+   Block: {"words": ["automatisches Wortlernen", "Lerneinstellungen"], "phrases": ["wo finde ich die Einstellungen fürs Selbstlernen im Wörterbuch"]}
+
+2. Place: the tab „Kontakte“ (description „Namen aus Kontakten“): import the names of people from the Mac's Contacts app into the user's words so dictation spells them right, and a switch to check for new contacts each time the app starts. Not importing a word file, not self-learning, not an address book editor.
+   Block: {"words": ["Kontaktnamen"], "phrases": ["wo finde ich den Reiter für Kontakte im Wörterbuch"]}
+
+3. Place: the tab „Hilfe“ (description „So funktioniert das Wörterbuch“): explains how the dictionary works: a short self-learning demo, how to add words yourself, how Quick Add adds a selected word from any app (shortcut or menu bar), and frequently asked questions. Explanations, not settings. Not the Send Feedback form, not the help website.
+   Block: {"words": ["FAQ"], "phrases": ["wie funktioniert das Wörterbuch"]}
+
+For each block answer "N. OK" or "N. <corrected JSON block>" plus a one-sentence reason. Keep 0 to 6 words and 1 to 3 phrases.

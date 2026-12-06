@@ -1,0 +1,6 @@
+{
+  "language": "sl",
+  "title": "pomoč",
+  "words": ["navodila za slovar", "pogosta vprašanja o slovarju"],
+  "phrases": ["kako deluje slovar"]
+}

@@ -1,0 +1,9 @@
+{
+  "language": "sl",
+  "title": "samodejno učenje",
+  "words": ["nastavitve učenja"],
+  "phrases": [
+    "kje so nastavitve samodejnega učenja v slovarju",
+    "kako slovar uporabi popravke iz prejšnjih narekovanj"
+  ]
+}

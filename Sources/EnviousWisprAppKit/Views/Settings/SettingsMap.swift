@@ -1122,30 +1122,10 @@ enum SettingsMap {
       description: .resource(SettingsShellCopy.Dictionary.enableShort),
       parent: .pageDictionary, destination: .dictionary, dictionaryTab: nil,
       visibility: .always, target: .enableDictionary, fallbacks: []),
-    SettingsMapNode(
-      id: .dictionaryTabYourWords, structure: .tab, item: .feature,
-      title: .resource(DictionaryTab.yourWords.labelResource),
-      description: .resource(DictionaryTab.yourWords.taglineResource),
-      parent: .pageDictionary, destination: .dictionary, dictionaryTab: .yourWords,
-      visibility: .always, target: .dictionaryTabYourWords, fallbacks: []),
-    SettingsMapNode(
-      id: .dictionaryTabVocabularyPacks, structure: .tab, item: .feature,
-      title: .resource(DictionaryTab.vocabularyPacks.labelResource),
-      description: .resource(DictionaryTab.vocabularyPacks.taglineResource),
-      parent: .pageDictionary, destination: .dictionary, dictionaryTab: .vocabularyPacks,
-      visibility: .always, target: .dictionaryTabVocabularyPacks, fallbacks: []),
-    SettingsMapNode(
-      id: .dictionaryTabLearnFrom, structure: .tab, item: .feature,
-      title: .resource(DictionaryTab.learnFrom.labelResource),
-      description: .resource(DictionaryTab.learnFrom.taglineResource),
-      parent: .pageDictionary, destination: .dictionary, dictionaryTab: .learnFrom,
-      visibility: .always, target: .dictionaryTabLearnFrom, fallbacks: []),
-    SettingsMapNode(
-      id: .dictionaryTabQuickAdd, structure: .tab, item: .feature,
-      title: .resource(DictionaryTab.quickAdd.labelResource),
-      description: .resource(DictionaryTab.quickAdd.taglineResource),
-      parent: .pageDictionary, destination: .dictionary, dictionaryTab: .quickAdd,
-      visibility: .always, target: .dictionaryTabQuickAdd, fallbacks: []),
+  ]
+    // #5007: one tab node per `DictionaryTab` case, in strip order, generated from the enum.
+    + dictionaryTabNodes
+    + [
     SettingsMapNode(
       id: .yourWordsAdd, structure: .item, item: .action,
       title: .resource(SettingsItemCopy.Dictionary.addWord),
@@ -1189,77 +1169,71 @@ enum SettingsMap {
       parent: .dictionaryTabYourWords, destination: .dictionary, dictionaryTab: .yourWords,
       visibility: .wordsListed, target: .yourWordsMassEdit, fallbacks: [.yourWordsSearch]),
     SettingsMapNode(
-      id: .learnFrom, structure: .item, item: .feature,
-      title: .resource(SettingsItemCopy.Dictionary.learnFromPanel),
-      description: .resource(SettingsItemCopy.Dictionary.learnFromShort),
-      parent: .dictionaryTabLearnFrom, destination: .dictionary, dictionaryTab: .learnFrom,
-      visibility: .always, target: .learnFrom, fallbacks: []),
-    SettingsMapNode(
       id: .selfLearningDictionary, structure: .item, item: .setting,
       title: .resource(LearnFromEditsSettingsPresentation.rowTitleResource),
       description: .resource(LearnFromEditsSettingsPresentation.rowCopyResource),
-      parent: .dictionaryTabLearnFrom, destination: .dictionary, dictionaryTab: .learnFrom,
+      parent: .dictionaryTabSelfLearning, destination: .dictionary, dictionaryTab: .selfLearning,
       visibility: .always, target: .selfLearningDictionary, fallbacks: []),
     SettingsMapNode(
       id: .fixLearnedWords, structure: .item, item: .setting,
       title: .resource(LearnFromEditsSettingsPresentation.fixesTitle),
       description: .resource(LearnFromEditsSettingsPresentation.fixesHelp),
-      parent: .dictionaryTabLearnFrom, destination: .dictionary, dictionaryTab: .learnFrom,
+      parent: .dictionaryTabSelfLearning, destination: .dictionary, dictionaryTab: .selfLearning,
       visibility: .always, target: .fixLearnedWords, fallbacks: [.selfLearningDictionary]),
     SettingsMapNode(
       id: .selfLearningDictionaryLearnMore, structure: .item, item: .action,
       title: .resource(LearnFromEditsSettingsPresentation.learnMoreLabelResource),
       description: nil,
-      parent: .selfLearningDictionary, destination: .dictionary, dictionaryTab: .learnFrom,
+      parent: .selfLearningDictionary, destination: .dictionary, dictionaryTab: .selfLearning,
       visibility: .always, target: .selfLearningDictionaryLearnMore, fallbacks: []),
     SettingsMapNode(
       id: .selfLearningDictionaryForgetMemory, structure: .item, item: .action,
       title: .resource(LearnFromEditsSettingsPresentation.forgetMemoryTitleResource),
       description: nil,
-      parent: .selfLearningDictionary, destination: .dictionary, dictionaryTab: .learnFrom,
+      parent: .selfLearningDictionary, destination: .dictionary, dictionaryTab: .selfLearning,
       visibility: .learnMemoryStored, target: .selfLearningDictionaryForgetMemory,
       fallbacks: [.selfLearningDictionary]),
     SettingsMapNode(
       id: .importContacts, structure: .item, item: .feature,
       title: .resource(SettingsItemCopy.Dictionary.importContacts),
       description: .resource(SettingsItemCopy.Dictionary.importContactsShort),
-      parent: .dictionaryTabLearnFrom, destination: .dictionary, dictionaryTab: .learnFrom,
+      parent: .dictionaryTabContacts, destination: .dictionary, dictionaryTab: .contacts,
       visibility: .always, target: .importContacts, fallbacks: []),
     SettingsMapNode(
       id: .contactsSyncOnLaunch, structure: .item, item: .setting,
       title: .resource(SettingsItemCopy.Dictionary.syncOnLaunch),
       description: .resource(SettingsItemCopy.Dictionary.syncOnLaunchShort),
-      parent: .importContacts, destination: .dictionary, dictionaryTab: .learnFrom,
+      parent: .importContacts, destination: .dictionary, dictionaryTab: .contacts,
       visibility: .always, target: .contactsSyncOnLaunch, fallbacks: []),
     SettingsMapNode(
       id: .quickAddStep1, structure: .item, item: .feature,
       title: .resource(SettingsItemCopy.Dictionary.quickAddStep1),
       description: .resource(SettingsItemCopy.Dictionary.quickAddStep1Body),
-      parent: .dictionaryTabQuickAdd, destination: .dictionary, dictionaryTab: .quickAdd,
+      parent: .dictionaryTabHelp, destination: .dictionary, dictionaryTab: .help,
       visibility: .always, target: .quickAddStep1, fallbacks: []),
     SettingsMapNode(
       id: .quickAddStep2, structure: .item, item: .feature,
       title: .resource(SettingsItemCopy.Dictionary.quickAddStep2),
       description: .runtime,
-      parent: .dictionaryTabQuickAdd, destination: .dictionary, dictionaryTab: .quickAdd,
+      parent: .dictionaryTabHelp, destination: .dictionary, dictionaryTab: .help,
       visibility: .always, target: .quickAddStep2, fallbacks: []),
     SettingsMapNode(
       id: .quickAddStep3, structure: .item, item: .feature,
       title: .resource(SettingsItemCopy.Dictionary.quickAddStep3),
       description: .resource(SettingsItemCopy.Dictionary.quickAddStep3Body),
-      parent: .dictionaryTabQuickAdd, destination: .dictionary, dictionaryTab: .quickAdd,
+      parent: .dictionaryTabHelp, destination: .dictionary, dictionaryTab: .help,
       visibility: .always, target: .quickAddStep3, fallbacks: []),
     SettingsMapNode(
       id: .quickAddShortcut, structure: .item, item: .action,
       title: .resource(SettingsItemCopy.Dictionary.quickAddShortcut),
       description: .runtime,
-      parent: .dictionaryTabQuickAdd, destination: .dictionary, dictionaryTab: .quickAdd,
+      parent: .dictionaryTabHelp, destination: .dictionary, dictionaryTab: .help,
       visibility: .always, target: .quickAddShortcut, fallbacks: []),
     SettingsMapNode(
       id: .quickAddMenuBar, structure: .item, item: .feature,
       title: .resource(SettingsItemCopy.Dictionary.quickAddMenuBar),
       description: .resource(SettingsItemCopy.Dictionary.quickAddMenuBarBody),
-      parent: .dictionaryTabQuickAdd, destination: .dictionary, dictionaryTab: .quickAdd,
+      parent: .dictionaryTabHelp, destination: .dictionary, dictionaryTab: .help,
       visibility: .always, target: .quickAddMenuBar, fallbacks: []),
     SettingsMapNode(
       id: .snippets, structure: .item, item: .feature,
@@ -1551,6 +1525,16 @@ enum SettingsMap {
       parent: .licenseNotices, destination: .appSettings(.licenses), dictionaryTab: nil,
       visibility: .always, target: .licenseNoticesView, fallbacks: []),
   ]
+
+  /// The Dictionary tabs' nodes, generated so the strip and the map cannot disagree (#5007).
+  private static let dictionaryTabNodes: [SettingsMapNode] = DictionaryTab.allCases.map { tab in
+    SettingsMapNode(
+      id: tab.mapID, structure: .tab, item: .feature,
+      title: .resource(tab.labelResource),
+      description: .resource(tab.searchDescriptionResource),
+      parent: .pageDictionary, destination: .dictionary, dictionaryTab: tab,
+      visibility: .always, target: tab.mapID, fallbacks: [])
+  }
 
   /// Each picker's choices, mapped from the collection the picker itself iterates.
   private static let choiceNodes: [SettingsMapNode] =

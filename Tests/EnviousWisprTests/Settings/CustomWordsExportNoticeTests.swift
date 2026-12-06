@@ -4,7 +4,7 @@ import Testing
 @testable import EnviousWisprAppKit
 
 /// #1703 — pins the outcome-to-message mapping extracted from
-/// `YourWordsView`'s previously private `ExportNotice`, shared with
+/// `DictionaryPageView`'s previously private `ExportNotice`, shared with
 /// `BulkDeleteConfirmSheet`.
 @Suite("CustomWordsExportNotice")
 struct CustomWordsExportNoticeTests {

@@ -1,0 +1,324 @@
+{
+ "id": "dictionary.tab.selfLearning",
+ "blocks": {
+  "ar": {
+   "title": "التعلّم التلقائي",
+   "words": [
+    "إعدادات التعلّم",
+    "التعلّم الذاتي"
+   ],
+   "phrases": [
+    "أين أجد إعدادات التعلّم التلقائي في القاموس؟"
+   ]
+  },
+  "bg": {
+   "title": "самообучение",
+   "words": [
+    "настройки за самообучение"
+   ],
+   "phrases": [
+    "къде са настройките за самообучение на речника",
+    "как работи самообучението при диктовка"
+   ]
+  },
+  "cs": {
+   "title": "automatické učení",
+   "words": [
+    "nastavení učení"
+   ],
+   "phrases": [
+    "otevřít nastavení automatického učení ve slovníku",
+    "kde nastavím, jak se diktování učí z oprav a používá naučená slova"
+   ]
+  },
+  "da": {
+   "title": "automatisk læring",
+   "words": [
+    "selvlæring"
+   ],
+   "phrases": [
+    "indstillinger for automatisk læring i ordbogen"
+   ]
+  },
+  "de": {
+   "words": [
+    "Lernfunktion",
+    "gelernte Wörter",
+    "Lerneinstellungen"
+   ],
+   "phrases": [
+    "aus meinen Korrekturen lernen",
+    "wo finde ich die Einstellungen fürs Selbstlernen im Wörterbuch"
+   ]
+  },
+  "el": {
+   "title": "αυτόματη εκμάθηση",
+   "words": [
+    "ρυθμίσεις εκμάθησης"
+   ],
+   "phrases": [
+    "πού είναι η καρτέλα αυτόματης εκμάθησης στο λεξικό",
+    "πού ρυθμίζω πώς η υπαγόρευση μαθαίνει από τις διορθώσεις μου και χρησιμοποιεί τις λέξεις που έμαθε"
+   ]
+  },
+  "en": {
+   "words": [],
+   "phrases": [
+    "where are the dictionary self-learning settings",
+    "how does self-learning work in dictation"
+   ]
+  },
+  "es": {
+   "words": [
+    "pestaña de aprendizaje",
+    "aprendizaje del diccionario"
+   ],
+   "phrases": [
+    "dónde están los ajustes de aprendizaje del diccionario",
+    "cómo funciona el aprendizaje de palabras en el dictado"
+   ]
+  },
+  "et": {
+   "title": "automaatne õppimine",
+   "words": [
+    "iseõppimine",
+    "õppimise seaded"
+   ],
+   "phrases": [
+    "kust leian dikteerimise automaatse õppimise seaded"
+   ]
+  },
+  "fi": {
+   "title": "automaattinen oppiminen",
+   "words": [
+    "oppimisasetukset"
+   ],
+   "phrases": [
+    "missä sanelun oppimisasetukset ovat",
+    "avaa sanakirjan automaattisen oppimisen välilehti"
+   ]
+  },
+  "fr": {
+   "words": [
+    "onglet apprentissage",
+    "réglages d’apprentissage du dictionnaire"
+   ],
+   "phrases": [
+    "où régler la façon dont le dictionnaire apprend de mes corrections",
+    "ouvrir les réglages d’apprentissage à partir de mes corrections de dictée"
+   ]
+  },
+  "hi": {
+   "title": "अपने आप सीखना",
+   "words": [],
+   "phrases": [
+    "डिक्शनरी में अपने आप सीखने वाला टैब",
+    "नए शब्द सीखने और सीखे हुए सुधार इस्तेमाल करने की सेटिंग"
+   ]
+  },
+  "hr": {
+   "title": "automatsko učenje",
+   "words": [
+    "postavke učenja",
+    "samoučenje"
+   ],
+   "phrases": [
+    "gdje su postavke automatskog učenja u rječniku",
+    "kako funkcionira učenje iz mojih ispravaka diktata"
+   ]
+  },
+  "hu": {
+   "title": "automatikus tanulás",
+   "words": [
+    "öntanulás",
+    "tanulási beállítások"
+   ],
+   "phrases": [
+    "hol találom a szótár automatikus tanulási beállításait"
+   ]
+  },
+  "it": {
+   "title": "apprendimento dalle correzioni",
+   "words": [
+    "autoapprendimento",
+    "scheda apprendimento"
+   ],
+   "phrases": [
+    "dove sono le impostazioni per imparare dalle correzioni della dettatura",
+    "apri la scheda di apprendimento del dizionario"
+   ]
+  },
+  "ja": {
+   "title": "自動学習",
+   "words": [
+    "自動学習タブ"
+   ],
+   "phrases": [
+    "辞書の自動学習タブを開く",
+    "音声入力の自動学習の設定を確認する"
+   ]
+  },
+  "ko": {
+   "title": "자동 학습",
+   "words": [
+    "자동 학습 탭",
+    "자동 학습 설정"
+   ],
+   "phrases": [
+    "받아쓰기 단어 자동 학습 설정 어디 있어",
+    "사전의 자동 학습은 어떻게 작동해"
+   ]
+  },
+  "lt": {
+   "title": "automatinis mokymasis",
+   "words": [
+    "mokymosi nustatymai"
+   ],
+   "phrases": [
+    "kur rasti automatinio mokymosi nustatymus",
+    "kaip nustatyti, kad programa mokytųsi iš mano pataisymų ir naudotų išmoktus žodžius"
+   ]
+  },
+  "lv": {
+   "title": "automātiskā mācīšanās",
+   "words": [
+    "mācīšanās iestatījumi"
+   ],
+   "phrases": [
+    "kur ir vārdnīcas automātiskās mācīšanās iestatījumi",
+    "kur iestatīt, kā vārdnīca mācās no labojumiem un lieto apgūtos vārdus"
+   ]
+  },
+  "mt": {
+   "title": "tagħlim awtomatiku",
+   "words": [
+    "tab tat-tagħlim"
+   ],
+   "phrases": [
+    "fejn insib is-settings tat-tagħlim awtomatiku?",
+    "fejn nista’ nibdel kif l-app titgħallem mill-korrezzjonijiet tiegħi?"
+   ]
+  },
+  "nl": {
+   "title": "automatisch leren",
+   "words": [
+    "zelflerend woordenboek"
+   ],
+   "phrases": [
+    "waar staan de instellingen voor automatisch leren bij dicteren",
+    "hoe werkt het zelflerende woordenboek"
+   ]
+  },
+  "pl": {
+   "title": "automatyczna nauka słów",
+   "words": [
+    "ustawienia nauki słów"
+   ],
+   "phrases": [
+    "gdzie w słowniku są ustawienia automatycznej nauki słów",
+    "gdzie ustawić, jak słownik uczy się z moich poprawek i kiedy ich używa"
+   ]
+  },
+  "pt": {
+   "title": "aprendizagem automática",
+   "words": [
+    "aba de aprendizagem"
+   ],
+   "phrases": [
+    "onde ficam as opções de aprendizagem do ditado",
+    "abrir a aba de aprendizagem automática do dicionário"
+   ]
+  },
+  "ro": {
+   "title": "învățare automată a cuvintelor",
+   "words": [
+    "setări de învățare"
+   ],
+   "phrases": [
+    "unde găsesc setările de învățare din dicționar",
+    "unde setez cum învață dictarea din corecturile mele și cum folosește cuvintele învățate"
+   ]
+  },
+  "ru": {
+   "title": "самообучение",
+   "words": [
+    "вкладка самообучения",
+    "настройки самообучения"
+   ],
+   "phrases": [
+    "где настроить самообучение словаря",
+    "открыть вкладку самообучения в словаре"
+   ]
+  },
+  "sk": {
+   "title": "automatické učenie",
+   "words": [
+    "samoučenie",
+    "nastavenia učenia"
+   ],
+   "phrases": [
+    "kde nájdem nastavenia automatického učenia v slovníku",
+    "ako funguje automatické učenie z opráv po diktovaní"
+   ]
+  },
+  "sl": {
+   "title": "samodejno učenje",
+   "words": [
+    "nastavitve učenja"
+   ],
+   "phrases": [
+    "kje so nastavitve samodejnega učenja v slovarju",
+    "kako slovar uporabi popravke iz prejšnjih narekovanj"
+   ]
+  },
+  "sv": {
+   "title": "automatisk inlärning",
+   "words": [],
+   "phrases": [
+    "var finns inställningarna för automatisk inlärning",
+    "hur fungerar automatisk inlärning i ordlistan"
+   ]
+  },
+  "tr": {
+   "title": "otomatik öğrenme",
+   "words": [
+    "öğrenme ayarları",
+    "otomatik öğrenme sekmesi"
+   ],
+   "phrases": [
+    "sözlükte otomatik öğrenme ayarları nerede",
+    "sözlükte otomatik öğrenme nasıl çalışıyor"
+   ]
+  },
+  "uk": {
+   "title": "самонавчання",
+   "words": [
+    "вкладка самонавчання",
+    "налаштування самонавчання"
+   ],
+   "phrases": [
+    "де налаштувати самонавчання словника",
+    "як працює самонавчання на моїх виправленнях після диктування"
+   ]
+  },
+  "vi": {
+   "title": "tự học từ",
+   "words": [],
+   "phrases": [
+    "mở mục tự học từ trong từ điển",
+    "xem cách từ điển học từ mình sửa và dùng lại khi nhập bằng giọng nói"
+   ]
+  },
+  "zh": {
+   "title": "自动学习",
+   "words": [
+    "听写自学习",
+    "词典自动学习"
+   ],
+   "phrases": [
+    "听写的自动学习设置在哪",
+    "打开词典的自动学习选项卡"
+   ]
+  }
+ }
+}

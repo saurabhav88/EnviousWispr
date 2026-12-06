@@ -1,0 +1,9 @@
+{
+  "language": "hu",
+  "title": "súgó",
+  "words": [],
+  "phrases": [
+    "hogyan működik a szótár",
+    "gyakori kérdések a szótárról"
+  ]
+}

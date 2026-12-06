@@ -1,0 +1,6 @@
+{
+  "language": "tr",
+  "title": "Yardım",
+  "words": ["sözlük kılavuzu"],
+  "phrases": ["sözlük nasıl çalışır", "sözlükle ilgili sık sorulan sorular"]
+}

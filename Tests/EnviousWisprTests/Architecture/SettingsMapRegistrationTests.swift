@@ -112,7 +112,7 @@ struct SettingsMapRegistrationTests {
     ".apiKeyReveal", ".apiKeySave", ".appLanguageRelaunch", ".appleIntelligenceRecheck",
     ".autoDetectLanguageResetSuggestions", ".bluetoothGuideLearnMore", ".contactsSyncOnLaunch",
     ".enableAIPolish", ".enableDictionary", ".fixLearnedWords", ".importContacts",
-    ".learnFrom", ".licenseGplView", ".licenseNoticesView", ".livePreviewBrowseDownloads",
+    ".licenseGplView", ".licenseNoticesView", ".livePreviewBrowseDownloads",
     ".livePreviewLanguage", ".localModelCancel", ".localModelDownload", ".localModelResume",
     ".localModelTestLive", ".localModelTryAgain", ".lockedLanguageChange",
     ".ollamaBrowseModels",
@@ -179,7 +179,7 @@ struct SettingsMapRegistrationTests {
     (DictationTab.allCases.map(\.mapID), "DictationSettingsView.swift", "map: $0.mapID"),
     (AppSettingsTab.allCases.map(\.mapID), "AppSettingsView.swift", "map: $0.mapID"),
     (MeetingsTab.allCases.map(\.mapID), "MeetingsView.swift", "map: $0.mapID"),
-    (DictionaryTab.allCases.map(\.mapID), "YourWordsView.swift", ".settingsMapRegistration(tab.mapID)"),
+    (DictionaryTab.allCases.map(\.mapID), "DictionaryPageView.swift", "map: $0.mapID"),
     (EngineChoicePresentation.choices.map(\.mapID), "SpeechEngineSettingsView.swift", "map: .id(choice.mapID)"),
     (
       LivePreviewEngineChoice.allCases.map { LivePreviewSettingsView.mapID(for: $0) },

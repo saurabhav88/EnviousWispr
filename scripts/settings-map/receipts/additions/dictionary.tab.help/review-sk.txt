@@ -1,0 +1,12 @@
+{
+  "language": "sk",
+  "title": "pomocník",
+  "words": [
+    "návod na prácu so slovníkom",
+    "časté otázky o slovníku"
+  ],
+  "phrases": [
+    "ako funguje slovník pri diktovaní",
+    "ako sa slovník učí nové slová"
+  ]
+}

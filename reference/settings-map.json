@@ -5,9 +5,9 @@
     "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "e77c5f7946caa4085cba2a7c82bcf7cb03c8204ffe160d277b2219d597ae60b8",
+    "mapSHA256" : "1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de49d02e931",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84"
+    "vocabularySHA256" : "32f40a4a8368179efd9898713721e1c95fa2b66a332e8b7860522c948a67c5c0"
   },
   "interfaceLanguages" : [
     "en",
@@ -63656,23 +63656,23 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "learnFrom",
+      "dictionaryTab" : "selfLearning",
       "fallbacks" : [
 
       ],
-      "id" : "dictionary.tab.learnFrom",
+      "id" : "dictionary.tab.selfLearning",
       "kind" : "feature",
       "parent" : "page.dictionary",
       "searchable" : true,
       "structure" : "tab",
-      "target" : "dictionary.tab.learnFrom",
+      "target" : "dictionary.tab.selfLearning",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Lernen aus...",
-        "en" : "Learn from...",
-        "es" : "Aprender de…",
-        "fr" : "Apprendre de…",
-        "key" : "Learn from...",
+        "de" : "Selbstlernen",
+        "en" : "Self-Learning",
+        "es" : "Autoaprendizaje",
+        "fr" : "Autoapprentissage",
+        "key" : "Self-Learning",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -63680,69 +63680,68 @@
       "vocabulary" : {
         "ar" : {
           "phrases" : [
-            "افتح تبويب التعلم من"
+            "أين أجد إعدادات التعلّم التلقائي في القاموس؟"
           ],
-          "title" : "تبويب التعلم من…",
+          "title" : "التعلّم التلقائي",
           "words" : [
-            "تبويب التعلم",
-            "صفحة التعلم"
+            "إعدادات التعلّم",
+            "التعلّم الذاتي"
           ]
         },
         "bg" : {
           "phrases" : [
-            "отвори раздела за научаване на нови думи"
+            "къде са настройките за самообучение на речника",
+            "как работи самообучението при диктовка"
           ],
-          "title" : "Научаване на думи от…",
+          "title" : "самообучение",
           "words" : [
-            "раздел обучение",
-            "таб обучение"
+            "настройки за самообучение"
           ]
         },
         "cs" : {
           "phrases" : [
-            "otevřít kartu učení nových slov"
+            "otevřít nastavení automatického učení ve slovníku",
+            "kde nastavím, jak se diktování učí z oprav a používá naučená slova"
           ],
-          "title" : "Učit se z…",
+          "title" : "automatické učení",
           "words" : [
-            "karta učení",
-            "nastavení učení slov"
+            "nastavení učení"
           ]
         },
         "da" : {
           "phrases" : [
-            "åbn fanen hvor ordbogen kan lære nye ord"
+            "indstillinger for automatisk læring i ordbogen"
           ],
-          "title" : "Lær fra…",
+          "title" : "automatisk læring",
           "words" : [
-            "ordlæringsfane",
-            "læringsfane"
+            "selvlæring"
           ]
         },
         "de" : {
           "phrases" : [
-            "lerne neue Wörter aus meinen Korrekturen",
-            "merk dir Wörter, die ich nach dem Diktieren korrigiere",
-            "lerne Namen aus meinen Kontakten"
+            "aus meinen Korrekturen lernen",
+            "wo finde ich die Einstellungen fürs Selbstlernen im Wörterbuch"
           ],
           "words" : [
-
+            "Lernfunktion",
+            "gelernte Wörter",
+            "Lerneinstellungen"
           ]
         },
         "el" : {
           "phrases" : [
-            "άνοιξε την καρτέλα Μάθηση από στο λεξικό"
+            "πού είναι η καρτέλα αυτόματης εκμάθησης στο λεξικό",
+            "πού ρυθμίζω πώς η υπαγόρευση μαθαίνει από τις διορθώσεις μου και χρησιμοποιεί τις λέξεις που έμαθε"
           ],
-          "title" : "Μάθηση από…",
+          "title" : "αυτόματη εκμάθηση",
           "words" : [
-            "καρτέλα μάθησης",
-            "σελίδα μάθησης"
+            "ρυθμίσεις εκμάθησης"
           ]
         },
         "en" : {
           "phrases" : [
-            "learn new words from my corrections",
-            "learn words I correct after dictating",
-            "learn names from my contacts"
+            "where are the dictionary self-learning settings",
+            "how does self-learning work in dictation"
           ],
           "words" : [
 
@@ -63750,250 +63749,260 @@
         },
         "es" : {
           "phrases" : [
-            "abrir la pestaña Aprender de del diccionario"
+            "dónde están los ajustes de aprendizaje del diccionario",
+            "cómo funciona el aprendizaje de palabras en el dictado"
           ],
           "words" : [
-            "pestaña Learn from",
-            "pestaña de aprendizaje"
+            "pestaña de aprendizaje",
+            "aprendizaje del diccionario"
           ]
         },
         "et" : {
           "phrases" : [
-            "ava sõnade õppimise vahekaart"
+            "kust leian dikteerimise automaatse õppimise seaded"
           ],
-          "title" : "Õpi sõnu…",
+          "title" : "automaatne õppimine",
           "words" : [
-            "õppimise vahekaart",
-            "õppimisallikate seaded"
+            "iseõppimine",
+            "õppimise seaded"
           ]
         },
         "fi" : {
           "phrases" : [
-            "avaa sanakirjan sanojen oppimista käsittelevä välilehti"
+            "missä sanelun oppimisasetukset ovat",
+            "avaa sanakirjan automaattisen oppimisen välilehti"
           ],
-          "title" : "Sanojen oppimisen välilehti",
+          "title" : "automaattinen oppiminen",
           "words" : [
-            "oppimisvälilehti",
-            "sanaston oppimissivu"
+            "oppimisasetukset"
           ]
         },
         "fr" : {
           "phrases" : [
-            "ouvrir l’onglet Apprendre à partir de"
+            "où régler la façon dont le dictionnaire apprend de mes corrections",
+            "ouvrir les réglages d’apprentissage à partir de mes corrections de dictée"
           ],
           "words" : [
             "onglet apprentissage",
-            "onglet sources"
+            "réglages d’apprentissage du dictionnaire"
           ]
         },
         "hi" : {
           "phrases" : [
-            "डिक्शनरी में सीखने वाले विकल्पों का टैब खोलो"
+            "डिक्शनरी में अपने आप सीखने वाला टैब",
+            "नए शब्द सीखने और सीखे हुए सुधार इस्तेमाल करने की सेटिंग"
           ],
-          "title" : "इनसे सीखें…",
+          "title" : "अपने आप सीखना",
           "words" : [
-            "सीखने का टैब",
-            "लर्न फ्रॉम टैब"
+
           ]
         },
         "hr" : {
           "phrases" : [
-            "otvori karticu za učenje novih riječi"
+            "gdje su postavke automatskog učenja u rječniku",
+            "kako funkcionira učenje iz mojih ispravaka diktata"
           ],
-          "title" : "Uči iz…",
+          "title" : "automatsko učenje",
           "words" : [
-            "kartica učenja",
-            "learn from tab"
+            "postavke učenja",
+            "samoučenje"
           ]
         },
         "hu" : {
           "phrases" : [
-            "nyisd meg a szótár tanulási forrásainak lapját"
+            "hol találom a szótár automatikus tanulási beállításait"
           ],
-          "title" : "Tanulás ebből…",
+          "title" : "automatikus tanulás",
           "words" : [
-            "tanulás lap",
-            "learn from lap"
+            "öntanulás",
+            "tanulási beállítások"
           ]
         },
         "it" : {
           "phrases" : [
-            "apri la scheda Impara da del dizionario"
+            "dove sono le impostazioni per imparare dalle correzioni della dettatura",
+            "apri la scheda di apprendimento del dizionario"
           ],
-          "title" : "Impara da…",
+          "title" : "apprendimento dalle correzioni",
           "words" : [
-            "scheda apprendimento",
-            "tab apprendimento"
+            "autoapprendimento",
+            "scheda apprendimento"
           ]
         },
         "ja" : {
           "phrases" : [
-            "辞書の単語学習のタブを開く"
+            "辞書の自動学習タブを開く",
+            "音声入力の自動学習の設定を確認する"
           ],
-          "title" : "単語を学習",
+          "title" : "自動学習",
           "words" : [
-            "単語学習タブ",
-            "学習画面"
+            "自動学習タブ"
           ]
         },
         "ko" : {
           "phrases" : [
-            "단어를 배워 오는 설정 탭 열기"
+            "받아쓰기 단어 자동 학습 설정 어디 있어",
+            "사전의 자동 학습은 어떻게 작동해"
           ],
-          "title" : "단어 학습",
+          "title" : "자동 학습",
           "words" : [
-            "학습 탭",
-            "학습 페이지"
+            "자동 학습 탭",
+            "자동 학습 설정"
           ]
         },
         "lt" : {
           "phrases" : [
-            "atidaryti žodyno mokymosi skiltį"
+            "kur rasti automatinio mokymosi nustatymus",
+            "kaip nustatyti, kad programa mokytųsi iš mano pataisymų ir naudotų išmoktus žodžius"
           ],
-          "title" : "Mokytis iš…",
+          "title" : "automatinis mokymasis",
           "words" : [
-            "mokymosi skiltis",
-            "Learn from skiltis"
+            "mokymosi nustatymai"
           ]
         },
         "lv" : {
           "phrases" : [
-            "atvērt jaunu vārdu apguves sadaļu"
+            "kur ir vārdnīcas automātiskās mācīšanās iestatījumi",
+            "kur iestatīt, kā vārdnīca mācās no labojumiem un lieto apgūtos vārdus"
           ],
-          "title" : "Mācīties no…",
+          "title" : "automātiskā mācīšanās",
           "words" : [
-            "apguves cilne",
-            "mācīšanās sadaļa"
+            "mācīšanās iestatījumi"
           ]
         },
         "mt" : {
           "phrases" : [
-            "iftaħ it-tab fejn l-app titgħallem kliem ġdid"
+            "fejn insib is-settings tat-tagħlim awtomatiku?",
+            "fejn nista’ nibdel kif l-app titgħallem mill-korrezzjonijiet tiegħi?"
           ],
-          "title" : "Tgħallem minn…",
+          "title" : "tagħlim awtomatiku",
           "words" : [
-            "tab tat-tagħlim",
-            "paġna tat-tagħlim"
+            "tab tat-tagħlim"
           ]
         },
         "nl" : {
           "phrases" : [
-            "open het tabblad voor het leren van nieuwe woorden"
+            "waar staan de instellingen voor automatisch leren bij dicteren",
+            "hoe werkt het zelflerende woordenboek"
           ],
-          "title" : "Tabblad Leren van…",
+          "title" : "automatisch leren",
           "words" : [
-            "leertabblad",
-            "leerinstellingen"
+            "zelflerend woordenboek"
           ]
         },
         "pl" : {
           "phrases" : [
-            "otwórz zakładkę uczenia nowych słów"
+            "gdzie w słowniku są ustawienia automatycznej nauki słów",
+            "gdzie ustawić, jak słownik uczy się z moich poprawek i kiedy ich używa"
           ],
-          "title" : "Ucz się z…",
+          "title" : "automatyczna nauka słów",
           "words" : [
-            "zakładka uczenia",
-            "strona uczenia"
+            "ustawienia nauki słów"
           ]
         },
         "pt" : {
           "phrases" : [
-            "abrir a aba Aprender com no dicionário"
+            "onde ficam as opções de aprendizagem do ditado",
+            "abrir a aba de aprendizagem automática do dicionário"
           ],
-          "title" : "Aprender com…",
+          "title" : "aprendizagem automática",
           "words" : [
-            "aba de aprendizado",
-            "página de aprendizado"
+            "aba de aprendizagem"
           ]
         },
         "ro" : {
           "phrases" : [
-            "deschide pagina de unde dicționarul poate învăța cuvinte"
+            "unde găsesc setările de învățare din dicționar",
+            "unde setez cum învață dictarea din corecturile mele și cum folosește cuvintele învățate"
           ],
-          "title" : "Învață din…",
+          "title" : "învățare automată a cuvintelor",
           "words" : [
-            "pagina învățării",
-            "fila Learn from"
+            "setări de învățare"
           ]
         },
         "ru" : {
           "phrases" : [
-            "открыть вкладку с источниками новых слов для словаря"
+            "где настроить самообучение словаря",
+            "открыть вкладку самообучения в словаре"
           ],
-          "title" : "Откуда учить новые слова",
+          "title" : "самообучение",
           "words" : [
-            "вкладка обучения",
-            "раздел обучения словаря"
+            "вкладка самообучения",
+            "настройки самообучения"
           ]
         },
         "sk" : {
           "phrases" : [
-            "otvor kartu učenia nových slov"
+            "kde nájdem nastavenia automatického učenia v slovníku",
+            "ako funguje automatické učenie z opráv po diktovaní"
           ],
-          "title" : "Učiť sa z…",
+          "title" : "automatické učenie",
           "words" : [
-            "karta učenia",
-            "prehľad učenia"
+            "samoučenie",
+            "nastavenia učenia"
           ]
         },
         "sl" : {
           "phrases" : [
-            "odpri zavihek z možnostmi učenja novih besed"
+            "kje so nastavitve samodejnega učenja v slovarju",
+            "kako slovar uporabi popravke iz prejšnjih narekovanj"
           ],
-          "title" : "Učenje iz …",
+          "title" : "samodejno učenje",
           "words" : [
-            "zavihek učenja",
-            "pregled učenja"
+            "nastavitve učenja"
           ]
         },
         "sv" : {
           "phrases" : [
-            "öppna fliken där appen kan lära sig nya ord"
+            "var finns inställningarna för automatisk inlärning",
+            "hur fungerar automatisk inlärning i ordlistan"
           ],
-          "title" : "Lär dig ord från…",
+          "title" : "automatisk inlärning",
           "words" : [
-            "inlärningsflik",
-            "ordkällsflik"
+
           ]
         },
         "tr" : {
           "phrases" : [
-            "sözlüğün öğrenme sekmesini aç"
+            "sözlükte otomatik öğrenme ayarları nerede",
+            "sözlükte otomatik öğrenme nasıl çalışıyor"
           ],
-          "title" : "Öğrenme Kaynakları",
+          "title" : "otomatik öğrenme",
           "words" : [
-            "öğrenme sekmesi",
-            "öğrenme sayfası"
+            "öğrenme ayarları",
+            "otomatik öğrenme sekmesi"
           ]
         },
         "uk" : {
           "phrases" : [
-            "відкрити вкладку джерел навчання словника"
+            "де налаштувати самонавчання словника",
+            "як працює самонавчання на моїх виправленнях після диктування"
           ],
-          "title" : "Звідки вчити слова",
+          "title" : "самонавчання",
           "words" : [
-            "вкладка навчання",
-            "огляд навчання"
+            "вкладка самонавчання",
+            "налаштування самонавчання"
           ]
         },
         "vi" : {
           "phrases" : [
-            "mở trang các cách để ứng dụng học thêm từ"
+            "mở mục tự học từ trong từ điển",
+            "xem cách từ điển học từ mình sửa và dùng lại khi nhập bằng giọng nói"
           ],
-          "title" : "Trang học thêm từ",
+          "title" : "tự học từ",
           "words" : [
-            "tab học từ",
-            "trang học từ"
+
           ]
         },
         "zh" : {
           "phrases" : [
-            "打开词典的学习来源页面"
+            "听写的自动学习设置在哪",
+            "打开词典的自动学习选项卡"
           ],
-          "title" : "词汇学习页面",
+          "title" : "自动学习",
           "words" : [
-            "学词页面",
-            "学习来源页"
+            "听写自学习",
+            "词典自动学习"
           ]
         }
       }
@@ -64006,34 +64015,34 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Aus jeder App",
-        "en" : "Add from any app",
-        "es" : "Desde cualquier app",
-        "fr" : "Depuis toute app",
-        "key" : "Add from any app",
+        "de" : "Namen aus Kontakten",
+        "en" : "Names from Contacts",
+        "es" : "Nombres de Contactos",
+        "fr" : "Noms issus de Contacts",
+        "key" : "Names from Contacts",
         "source" : "resource",
         "table" : "Localizable"
       },
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "quickAdd",
+      "dictionaryTab" : "contacts",
       "fallbacks" : [
 
       ],
-      "id" : "dictionary.tab.quickAdd",
+      "id" : "dictionary.tab.contacts",
       "kind" : "feature",
       "parent" : "page.dictionary",
       "searchable" : true,
       "structure" : "tab",
-      "target" : "dictionary.tab.quickAdd",
+      "target" : "dictionary.tab.contacts",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Schnell hinzufügen",
-        "en" : "Quick Add",
-        "es" : "Añadir rápidamente",
-        "fr" : "Ajout rapide",
-        "key" : "Quick Add",
+        "de" : "Kontakte",
+        "en" : "Contacts",
+        "es" : "Contactos",
+        "fr" : "Contacts",
+        "key" : "Contacts",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -64041,329 +64050,660 @@
       "vocabulary" : {
         "ar" : {
           "phrases" : [
-            "كيف أضيف كلمة للقاموس من تطبيق ثاني"
+            "أين أجد تبويب جهات الاتصال في القاموس؟"
           ],
-          "title" : "دليل الإضافة السريعة",
+          "title" : "جهات الاتصال",
           "words" : [
-            "شرح الإضافة السريعة",
-            "دليل Quick Add"
+            "تبويب جهات الاتصال",
+            "إعدادات أسماء جهات الاتصال"
           ]
         },
         "bg" : {
           "phrases" : [
-            "как се добавят думи от друго приложение"
+            "къде в речника са настройките за имената от Контакти"
           ],
-          "title" : "Бързо добавяне",
+          "title" : "Контакти",
           "words" : [
-            "Quick Add",
-            "упътване добавяне"
+            "раздел „Контакти“",
+            "настройки за имената от Контакти"
           ]
         },
         "cs" : {
           "phrases" : [
-            "ukázat návod k přidávání slov z jiných aplikací"
+            "kde jsou kontakty ve slovníku"
           ],
-          "title" : "Rychlé přidání",
+          "title" : "kontakty",
           "words" : [
-            "návod Quick Add"
+            "karta kontaktů"
           ]
         },
         "da" : {
           "phrases" : [
-            "hvordan tilføjer jeg ord fra en anden app",
-            "vis vejledningen til Quick Add"
+            "hvor finder jeg fanen med kontakter i ordbogen?"
           ],
-          "title" : "Hurtig tilføjelse",
+          "title" : "kontakter",
           "words" : [
-            "Quick Add-guide",
-            "ordtilføjelseshjælp"
+            "kontaktfanen",
+            "kontakter i ordbogen"
           ]
         },
         "de" : {
           "phrases" : [
-            "wie füge ich Wörter aus anderen Apps hinzu",
-            "wie funktioniert Schnell hinzufügen"
+            "Namen aus dem Adressbuch ins Wörterbuch übernehmen"
           ],
           "words" : [
-            "Anleitung"
+            "Kontaktnamen",
+            "Kontaktimport",
+            "Adressbuch"
           ]
         },
         "el" : {
           "phrases" : [
-            "πώς προσθέτω λέξεις στο λεξικό από άλλη εφαρμογή"
+            "πού θα βρω την καρτέλα επαφών στο λεξικό;"
           ],
-          "title" : "Γρήγορη προσθήκη",
+          "title" : "Επαφές",
           "words" : [
-            "οδηγός Quick Add",
-            "οδηγίες προσθήκης"
+            "καρτέλα επαφών"
           ]
         },
         "en" : {
           "phrases" : [
-            "how do I add words from another app",
-            "show me how Quick Add works"
+            "where are the contact name settings in the dictionary"
           ],
           "words" : [
-            "guide",
-            "instructions"
+            "contact names",
+            "contacts tab"
           ]
         },
         "es" : {
           "phrases" : [
-            "cómo añadir palabras al diccionario desde otra app"
+            "dónde están los ajustes de contactos en el diccionario"
           ],
           "words" : [
-            "guía Quick Add",
-            "instrucciones Quick Add"
+            "pestaña de contactos",
+            "contactos del Mac"
           ]
         },
         "et" : {
           "phrases" : [
-            "kuidas lisada sõnu teisest rakendusest",
-            "näita, kuidas kiirlisamine töötab"
+            "ava sõnastikus kontaktide vahekaart"
           ],
-          "title" : "Kiirlisamine",
+          "title" : "Kontaktid",
           "words" : [
-            "kiirlisamise juhend",
-            "Quick Add juhend"
+            "kontaktide vahekaart"
           ]
         },
         "fi" : {
           "phrases" : [
-            "miten lisään sanoja toisesta sovelluksesta",
-            "näytä miten pikalisäys toimii"
+            "missä sanakirjan yhteystiedot ovat",
+            "avaa yhteystietojen välilehti"
           ],
-          "title" : "Pikalisäys",
+          "title" : "Yhteystiedot",
           "words" : [
-            "pikalisäysohje",
-            "Quick Add -ohje"
+            "yhteystietovälilehti",
+            "yhteystietoasetukset"
           ]
         },
         "fr" : {
           "phrases" : [
-            "ouvrir le guide de l’ajout de mots depuis une autre application"
+            "où trouver l’onglet contacts dans le dictionnaire"
           ],
           "words" : [
-            "guide Quick Add",
-            "aide ajout rapide"
+            "onglet contacts",
+            "réglages des contacts"
           ]
         },
         "hi" : {
           "phrases" : [
-            "दूसरे ऐप से शब्द कैसे जोड़ूँ",
-            "क्विक ऐड इस्तेमाल करने का तरीका दिखाओ"
+            "डिक्शनरी में कॉन्टैक्ट्स वाला टैब कहाँ है"
           ],
-          "title" : "झटपट जोड़ें",
+          "title" : "संपर्क",
           "words" : [
-            "क्विक ऐड गाइड",
-            "Quick Add तरीका"
+            "कॉन्टैक्ट्स",
+            "संपर्क टैब",
+            "कॉन्टैक्ट्स टैब"
           ]
         },
         "hr" : {
           "phrases" : [
-            "kako dodati riječ iz druge aplikacije",
-            "pokaži kako radi brzo dodavanje"
+            "gdje su postavke kontakata u rječniku"
           ],
-          "title" : "Brzo dodavanje",
+          "title" : "Kontakti",
           "words" : [
-            "Quick Add",
-            "upute za dodavanje"
+            "kartica s kontaktima",
+            "kontakti u rječniku"
           ]
         },
         "hu" : {
           "phrases" : [
-            "hogyan adhatok hozzá szót egy másik appból",
-            "hogyan működik a gyors hozzáadás"
+            "hol van a kontaktok fül a szótárban"
           ],
-          "title" : "Gyors hozzáadás",
+          "title" : "kontaktok",
           "words" : [
-            "Quick Add útmutató",
-            "gyors hozzáadás súgó"
+            "kontaktok fül",
+            "névjegyek lapja"
           ]
         },
         "it" : {
           "phrases" : [
-            "come aggiungo parole da un'altra app",
-            "mostra come funziona l'aggiunta rapida"
+            "dove trovo la scheda dei contatti nel dizionario?"
           ],
-          "title" : "Aggiunta rapida",
+          "title" : "Contatti",
           "words" : [
-            "guida Quick Add",
-            "istruzioni aggiunta rapida"
+            "scheda contatti",
+            "contatti nel dizionario"
           ]
         },
         "ja" : {
           "phrases" : [
-            "他のアプリから単語を辞書に追加する方法を見る"
+            "辞書の連絡先タブを開く"
           ],
-          "title" : "クイック追加",
+          "title" : "連絡先",
           "words" : [
-            "クイック追加ガイド",
-            "Quick Addガイド"
+            "連絡先タブ"
           ]
         },
         "ko" : {
           "phrases" : [
-            "다른 앱에서 단어를 추가하는 방법 보기"
+            "받아쓰기 사전에서 연락처 탭 열기"
           ],
-          "title" : "빠른 추가",
+          "title" : "연락처",
           "words" : [
-            "빠른 추가 사용법",
-            "Quick Add 안내"
+            "연락처 탭",
+            "연락처 설정"
           ]
         },
         "lt" : {
           "phrases" : [
-            "kaip pridėti žodžius iš kitos programos",
-            "parodyti, kaip veikia greitas pridėjimas"
+            "kur žodyne rasti kontaktų skiltį"
           ],
-          "title" : "Greitas pridėjimas",
+          "title" : "kontaktai",
           "words" : [
-            "Quick Add pagalba",
-            "pridėjimo instrukcija",
-            "greito pridėjimo vadovas"
+            "kontaktų skiltis"
           ]
         },
         "lv" : {
           "phrases" : [
-            "kā pievienot vārdus no citas lietotnes",
-            "parādīt, kā darbojas ātrā pievienošana"
+            "kur vārdnīcā ir kontaktu cilne"
           ],
-          "title" : "Ātrā pievienošana",
+          "title" : "kontakti",
           "words" : [
-            "Quick Add",
-            "pievienošanas pamācība"
+            "kontaktu cilne",
+            "kontakti vārdnīcā"
           ]
         },
         "mt" : {
           "phrases" : [
-            "kif inżid kelma minn app oħra mad-dizzjunarju?"
+            "fejn insib it-tab tal-kuntatti fid-dizzjunarju"
           ],
-          "title" : "Żieda rapida",
+          "title" : "kuntatti",
           "words" : [
-            "Quick Add",
-            "gwida Quick Add",
-            "istruzzjonijiet Quick Add"
+            "tab tal-kuntatti",
+            "kuntatti fid-dizzjunarju"
           ]
         },
         "nl" : {
           "phrases" : [
-            "hoe werkt het toevoegen van woorden vanuit een andere app"
+            "waar staan mijn contacten in het woordenboek?"
           ],
-          "title" : "Uitleg over Snel toevoegen",
+          "title" : "Contacten",
           "words" : [
-            "Quick Add-handleiding",
-            "toevoeguitleg"
+            "tabblad contacten"
           ]
         },
         "pl" : {
           "phrases" : [
-            "pokaż instrukcję dodawania słów z innych aplikacji"
+            "gdzie w słowniku są ustawienia kontaktów"
           ],
-          "title" : "Szybkie dodawanie",
+          "title" : "kontakty",
           "words" : [
-            "poradnik Quick Add",
-            "instrukcja dodawania"
+            "zakładka kontaktów"
           ]
         },
         "pt" : {
           "phrases" : [
-            "como funciona a adição rápida de palavras a partir de outro app"
+            "abrir a aba de contatos do dicionário"
           ],
-          "title" : "Adição rápida",
+          "title" : "contatos",
           "words" : [
-            "guia Quick Add",
-            "ajuda Quick Add"
+            "aba de contatos",
+            "contatos no dicionário"
           ]
         },
         "ro" : {
           "phrases" : [
-            "cum adaug un cuvânt din altă aplicație"
+            "unde găsesc fila de contacte din dicționar?"
           ],
-          "title" : "Adăugare rapidă",
+          "title" : "contacte",
           "words" : [
-            "ghid Quick Add",
-            "instrucțiuni Quick Add"
+            "fila de contacte",
+            "contacte în dicționar"
           ]
         },
         "ru" : {
           "phrases" : [
-            "как добавлять слова из другого приложения"
+            "где в словаре настройки контактов"
           ],
-          "title" : "Быстрое добавление",
+          "title" : "контакты",
           "words" : [
-            "Quick Add",
-            "инструкция добавления"
+            "вкладка контактов",
+            "раздел контактов"
           ]
         },
         "sk" : {
           "phrases" : [
-            "ako pridám slovo z inej aplikácie",
-            "ukáž návod na rýchle pridanie slov"
+            "kde v slovníku nájdem kontakty"
           ],
-          "title" : "Rýchle pridanie",
+          "title" : "kontakty",
           "words" : [
-            "Quick Add",
-            "návod pridávania"
+            "karta kontaktov"
           ]
         },
         "sl" : {
           "phrases" : [
-            "pokaži navodila za dodajanje besed iz drugih aplikacij",
-            "kako deluje hitro dodajanje besed"
+            "kje v slovarju najdem zavihek s stiki"
           ],
-          "title" : "Hitro dodajanje",
+          "title" : "Stiki",
           "words" : [
-            "Quick Add navodila"
+            "zavihek stiki",
+            "nastavitve stikov"
           ]
         },
         "sv" : {
           "phrases" : [
-            "visa guiden för att lägga till ord från andra appar"
+            "var hittar jag inställningarna för kontaktnamn i ordboken?"
           ],
-          "title" : "Lägg till ord snabbt",
+          "title" : "Kontakter",
           "words" : [
-            "Quick Add-guide",
-            "snabbtilläggsguide"
+            "kontaktfliken",
+            "kontakter i ordboken"
           ]
         },
         "tr" : {
           "phrases" : [
-            "başka uygulamadan sözlüğe kelime ekleme rehberini göster"
+            "sözlükteki kişiler sekmesini aç"
           ],
-          "title" : "Hızlı Ekle",
+          "title" : "kişiler",
           "words" : [
-            "hızlı ekleme rehberi",
-            "Quick Add rehberi"
+            "kişiler sekmesi",
+            "sözlükteki kişiler"
           ]
         },
         "uk" : {
           "phrases" : [
-            "показати інструкцію додавання слів з інших програм"
+            "відкрити вкладку контактів у словнику"
           ],
-          "title" : "Швидке додавання",
+          "title" : "Контакти",
           "words" : [
-            "довідка Quick Add",
-            "інструкція швидкого додавання"
+            "вкладка контактів"
           ]
         },
         "vi" : {
           "phrases" : [
-            "xem hướng dẫn thêm từ từ ứng dụng khác"
+            "mở tab danh bạ trong phần từ điển"
           ],
-          "title" : "Hướng dẫn thêm nhanh",
+          "title" : "danh bạ",
           "words" : [
-            "hướng dẫn Quick Add",
-            "cách thêm nhanh"
+            "tab danh bạ",
+            "danh bạ trong từ điển"
           ]
         },
         "zh" : {
           "phrases" : [
-            "怎么从别的应用快速添加词语"
+            "听写词典里的通讯录设置在哪"
           ],
-          "title" : "快速添加指南",
+          "title" : "通讯录",
           "words" : [
-            "跨应用加词"
+            "联系人",
+            "通讯录设置"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictionary"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "So funktioniert das Wörterbuch",
+        "en" : "How the dictionary works",
+        "es" : "Cómo funciona el Diccionario",
+        "fr" : "Fonctionnement du Dictionnaire",
+        "key" : "How the dictionary works",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "dictionary"
+      },
+      "dictionaryTab" : "help",
+      "fallbacks" : [
+
+      ],
+      "id" : "dictionary.tab.help",
+      "kind" : "feature",
+      "parent" : "page.dictionary",
+      "searchable" : true,
+      "structure" : "tab",
+      "target" : "dictionary.tab.help",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Hilfe",
+        "en" : "Help",
+        "es" : "Ayuda",
+        "fr" : "Aide",
+        "key" : "Help",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "كيف يعمل القاموس؟"
+          ],
+          "title" : "مساعدة",
+          "words" : [
+            "دليل القاموس"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "как работи речникът",
+            "често задавани въпроси за речника"
+          ],
+          "title" : "помощ",
+          "words" : [
+
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "jak funguje slovník"
+          ],
+          "title" : "nápověda",
+          "words" : [
+            "návod ke slovníku"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "hvordan virker ordbogen",
+            "ofte stillede spørgsmål om ordbogen"
+          ],
+          "title" : "hjælp",
+          "words" : [
+
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "wie funktioniert das Wörterbuch",
+            "wie funktioniert das Selbstlernen"
+          ],
+          "words" : [
+            "FAQ",
+            "Anleitung",
+            "häufige Fragen"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "πώς λειτουργεί το λεξικό",
+            "συχνές ερωτήσεις για το λεξικό"
+          ],
+          "title" : "βοήθεια",
+          "words" : [
+            "βοήθεια για το λεξικό"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "how do i use the dictionary"
+          ],
+          "words" : [
+            "dictionary guide"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "cómo funciona el diccionario"
+          ],
+          "words" : [
+            "guía del diccionario",
+            "preguntas frecuentes del diccionario"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "kuidas sõnastik töötab"
+          ],
+          "title" : "abi",
+          "words" : [
+            "sõnastiku juhend",
+            "sõnastiku korduma kippuvad küsimused"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "miten sanakirja toimii"
+          ],
+          "title" : "ohjeet",
+          "words" : [
+            "sanakirjan käyttöohje"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "comment fonctionne le dictionnaire",
+            "questions fréquentes sur le dictionnaire"
+          ],
+          "words" : [
+            "guide du dictionnaire"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "डिक्शनरी कैसे काम करती है"
+          ],
+          "title" : "मदद",
+          "words" : [
+            "डिक्शनरी की मदद",
+            "डिक्शनरी के आम सवाल"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "kako radi rječnik za diktiranje"
+          ],
+          "title" : "pomoć",
+          "words" : [
+            "upute za rječnik"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "hogyan működik a szótár",
+            "gyakori kérdések a szótárról"
+          ],
+          "title" : "súgó",
+          "words" : [
+
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "come si usa il dizionario"
+          ],
+          "title" : "aiuto",
+          "words" : [
+            "guida al dizionario"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "辞書はどうやって使うの"
+          ],
+          "title" : "ヘルプ",
+          "words" : [
+            "辞書の使い方"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "사전은 어떻게 써요"
+          ],
+          "title" : "도움말",
+          "words" : [
+            "사전 사용법"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "kaip veikia žodynas",
+            "dažniausi klausimai apie žodyną"
+          ],
+          "title" : "pagalba",
+          "words" : [
+
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "kā darbojas vārdnīca",
+            "biežāk uzdotie jautājumi par vārdnīcu"
+          ],
+          "title" : "palīdzība",
+          "words" : [
+            "vārdnīcas pamācība"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "kif nuża d-dizzjunarju"
+          ],
+          "title" : "għajnuna",
+          "words" : [
+
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "hoe gebruik ik het woordenboek"
+          ],
+          "title" : "help",
+          "words" : [
+            "uitleg woordenboek"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "jak działa słownik",
+            "jak korzystać ze słownika"
+          ],
+          "title" : "pomoc",
+          "words" : [
+            "pomoc ze słownikiem"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "como usar o dicionário"
+          ],
+          "title" : "ajuda",
+          "words" : [
+            "guia do dicionário"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "cum funcționează dicționarul",
+            "cum se folosește dicționarul"
+          ],
+          "title" : "ajutor",
+          "words" : [
+            "întrebări frecvente"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "как работает словарь"
+          ],
+          "title" : "справка",
+          "words" : [
+            "справка по словарю",
+            "частые вопросы о словаре"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "ako funguje slovník pri diktovaní",
+            "ako sa slovník učí nové slová"
+          ],
+          "title" : "pomocník",
+          "words" : [
+            "návod na prácu so slovníkom",
+            "časté otázky o slovníku"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "kako deluje slovar"
+          ],
+          "title" : "pomoč",
+          "words" : [
+            "navodila za slovar",
+            "pogosta vprašanja o slovarju"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "hur fungerar ordboken"
+          ],
+          "title" : "hjälp",
+          "words" : [
+            "ordbokshjälp"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "sözlük nasıl çalışır",
+            "sözlükle ilgili sık sorulan sorular"
+          ],
+          "title" : "Yardım",
+          "words" : [
+            "sözlük kılavuzu"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "як користуватися словником"
+          ],
+          "title" : "довідка",
+          "words" : [
+            "інструкція до словника"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "từ điển hoạt động thế nào"
+          ],
+          "title" : "trợ giúp",
+          "words" : [
+            "hướng dẫn dùng từ điển"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "词典怎么用"
+          ],
+          "title" : "帮助",
+          "words" : [
+            "词典用法",
+            "词典指南"
           ]
         }
       }
@@ -66761,378 +67101,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.learnFrom"
-      ],
-      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Lass EnviousWispr neue Wörter aus deinen vorhandenen Inhalten selbst lernen.",
-        "en" : "Let EnviousWispr pick up new words on its own, from things you already have.",
-        "es" : "Deja que EnviousWispr detecte por sí solo palabras nuevas a partir de lo que ya tienes.",
-        "fr" : "Laissez EnviousWispr apprendre de lui-même de nouveaux mots à partir de ce que vous avez déjà.",
-        "key" : "Let EnviousWispr pick up new words on its own, from things you already have.",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
-      "destination" : {
-        "page" : "dictionary"
-      },
-      "dictionaryTab" : "learnFrom",
-      "fallbacks" : [
-
-      ],
-      "id" : "learnFrom",
-      "kind" : "feature",
-      "parent" : "dictionary.tab.learnFrom",
-      "searchable" : true,
-      "structure" : "item",
-      "target" : "learnFrom",
-      "title" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Lernen aus...",
-        "en" : "Learn from...",
-        "es" : "Aprender de…",
-        "fr" : "Apprendre de…",
-        "key" : "Learn from...",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
-      "visibility" : "always",
-      "vocabulary" : {
-        "ar" : {
-          "phrases" : [
-            "كيف يتعلم التطبيق كلمات جديدة من الأشياء الموجودة عندي"
-          ],
-          "title" : "مصادر تعلّم الكلمات",
-          "words" : [
-            "مصادر التعلم",
-            "اكتشاف مفردات"
-          ]
-        },
-        "bg" : {
-          "phrases" : [
-            "от какво може приложението само да научава нови думи"
-          ],
-          "title" : "Източници за научаване на думи",
-          "words" : [
-            "източници думи",
-            "откриване думи"
-          ]
-        },
-        "cs" : {
-          "phrases" : [
-            "z čeho se aplikace může sama naučit nová slova"
-          ],
-          "title" : "Zdroje nových slov",
-          "words" : [
-            "zdroje slov",
-            "získávání slovní zásoby"
-          ]
-        },
-        "da" : {
-          "phrases" : [
-            "lad appen lære nye ord fra ting jeg allerede har"
-          ],
-          "title" : "Kilder til nye ord",
-          "words" : [
-            "ordkilder",
-            "læringskilder"
-          ]
-        },
-        "de" : {
-          "phrases" : [
-            "welche Quellen kann die App zum Wörterlernen nutzen",
-            "neue Wörter aus vorhandenen Quellen übernehmen lassen"
-          ],
-          "words" : [
-            "Lernquellen",
-            "Wortquellen"
-          ]
-        },
-        "el" : {
-          "phrases" : [
-            "από πού μπορεί να μάθει νέες λέξεις η εφαρμογή"
-          ],
-          "title" : "Μάθηση από…",
-          "words" : [
-            "πηγές λεξιλογίου",
-            "εκμάθηση λέξεων"
-          ]
-        },
-        "en" : {
-          "phrases" : [
-            "find ways for the app to learn new words",
-            "let the app pick up vocabulary from things I already have"
-          ],
-          "words" : [
-            "sources",
-            "discovery"
-          ]
-        },
-        "es" : {
-          "phrases" : [
-            "ver de dónde puede aprender palabras nuevas la app"
-          ],
-          "words" : [
-            "fuentes de vocabulario",
-            "descubrir palabras"
-          ]
-        },
-        "et" : {
-          "phrases" : [
-            "kust saab rakendus uusi sõnu õppida",
-            "lase rakendusel õppida sõnu sellest, mis mul juba olemas on"
-          ],
-          "title" : "Sõnade õppimise allikad",
-          "words" : [
-            "õppimisallikad",
-            "sõnavara allikad",
-            "uute sõnade leidmine"
-          ]
-        },
-        "fi" : {
-          "phrases" : [
-            "mistä sovellus voi oppia uusia sanoja",
-            "anna sovelluksen oppia jo olemassa olevista tiedoista"
-          ],
-          "title" : "Mistä uusia sanoja opitaan",
-          "words" : [
-            "oppimislähteet",
-            "sanaston kartuttaminen"
-          ]
-        },
-        "fr" : {
-          "phrases" : [
-            "voir les façons d’apprendre de nouveaux mots à partir de ce que j’ai déjà"
-          ],
-          "words" : [
-            "sources de vocabulaire",
-            "découverte de mots"
-          ]
-        },
-        "hi" : {
-          "phrases" : [
-            "ऐप नए शब्द कहाँ से सीख सकता है",
-            "मेरे पास मौजूद चीज़ों से शब्द सीखने के तरीके दिखाओ"
-          ],
-          "title" : "नई शब्दावली सीखने के स्रोत",
-          "words" : [
-            "सीखने के स्रोत",
-            "शब्द सीखने के तरीके"
-          ]
-        },
-        "hr" : {
-          "phrases" : [
-            "odakle aplikacija može sama naučiti nove riječi"
-          ],
-          "title" : "Izvori novih riječi",
-          "words" : [
-            "izvori riječi",
-            "otkrivanje riječi"
-          ]
-        },
-        "hu" : {
-          "phrases" : [
-            "miből tud új szavakat tanulni az app",
-            "a már meglévő adataimból bővítse a szókincsét"
-          ],
-          "title" : "Miből tanuljon a szótár?",
-          "words" : [
-            "tanulási források",
-            "szókincsforrások"
-          ]
-        },
-        "it" : {
-          "phrases" : [
-            "quali fonti può usare l'app per imparare nuove parole",
-            "impara vocaboli dalle cose che ho già"
-          ],
-          "title" : "Impara da…",
-          "words" : [
-            "fonti vocaboli",
-            "scoperta parole"
-          ]
-        },
-        "ja" : {
-          "phrases" : [
-            "手元の情報から新しい単語を覚えさせる方法を見る"
-          ],
-          "title" : "手元の情報から単語を学習",
-          "words" : [
-            "学習元",
-            "単語の収集元"
-          ]
-        },
-        "ko" : {
-          "phrases" : [
-            "이미 가진 정보에서 앱이 새 단어를 배우는 방법 보기"
-          ],
-          "title" : "단어를 배워 오는 방법",
-          "words" : [
-            "단어 학습 방법",
-            "학습 소스"
-          ]
-        },
-        "lt" : {
-          "phrases" : [
-            "iš ko programa gali išmokti naujų žodžių",
-            "mokytis žodžių iš to, ką jau turiu"
-          ],
-          "title" : "Mokytis iš…",
-          "words" : [
-            "žodžių šaltiniai",
-            "naujų žodžių atradimas"
-          ]
-        },
-        "lv" : {
-          "phrases" : [
-            "kā lietotne var apgūt vārdus no lietām, kas man jau ir"
-          ],
-          "title" : "Jaunu vārdu apguves avoti",
-          "words" : [
-            "vārdu avoti",
-            "vārdnīcas papildināšana"
-          ]
-        },
-        "mt" : {
-          "phrases" : [
-            "ħalli l-app titgħallem kliem ġdid minn affarijiet li diġà għandi"
-          ],
-          "title" : "Tgħallem minn…",
-          "words" : [
-            "sorsi tal-kliem",
-            "skoperta tal-vokabularju"
-          ]
-        },
-        "nl" : {
-          "phrases" : [
-            "laat de app nieuwe woorden leren uit dingen die ik al heb"
-          ],
-          "title" : "Bronnen om woorden van te leren",
-          "words" : [
-            "leerbronnen",
-            "woordbronnen"
-          ]
-        },
-        "pl" : {
-          "phrases" : [
-            "skąd aplikacja może sama poznawać nowe słowa"
-          ],
-          "title" : "Źródła nowych słów",
-          "words" : [
-            "źródła słownictwa",
-            "poznawanie słów"
-          ]
-        },
-        "pt" : {
-          "phrases" : [
-            "ver de onde o app pode aprender novas palavras"
-          ],
-          "title" : "Fontes de novas palavras",
-          "words" : [
-            "fontes de palavras",
-            "descobrir vocabulário"
-          ]
-        },
-        "ro" : {
-          "phrases" : [
-            "din ce poate învăța aplicația cuvinte noi"
-          ],
-          "title" : "Surse pentru cuvinte noi",
-          "words" : [
-            "surse vocabular",
-            "descoperire cuvinte"
-          ]
-        },
-        "ru" : {
-          "phrases" : [
-            "откуда приложение может само узнавать новые слова"
-          ],
-          "title" : "Источники новых слов",
-          "words" : [
-            "источники слов",
-            "пополнение словаря"
-          ]
-        },
-        "sk" : {
-          "phrases" : [
-            "z čoho sa môže aplikácia naučiť nové slová",
-            "nech sa aplikácia učí slová z toho, čo už mám"
-          ],
-          "title" : "Zdroje učenia nových slov",
-          "words" : [
-            "zdroje slov",
-            "získavanie slov"
-          ]
-        },
-        "sl" : {
-          "phrases" : [
-            "od kod se lahko aplikacija nauči novih besed",
-            "naj aplikacija pridobi besede iz stvari, ki jih že imam"
-          ],
-          "title" : "Učenje iz …",
-          "words" : [
-            "viri besed",
-            "odkrivanje besed"
-          ]
-        },
-        "sv" : {
-          "phrases" : [
-            "låt appen lära sig nya ord från sådant jag redan har"
-          ],
-          "title" : "Lär dig ord från…",
-          "words" : [
-            "ordkällor",
-            "vokabulärkällor"
-          ]
-        },
-        "tr" : {
-          "phrases" : [
-            "uygulamanın mevcut içeriklerimden yeni kelimeler öğrenme yollarını göster"
-          ],
-          "title" : "Kelime Öğrenme Kaynakları",
-          "words" : [
-            "öğrenme kaynakları",
-            "kelime keşfi"
-          ]
-        },
-        "uk" : {
-          "phrases" : [
-            "звідки програма може сама вивчати нові слова"
-          ],
-          "title" : "Джерела нових слів",
-          "words" : [
-            "джерела слів",
-            "поповнення словника"
-          ]
-        },
-        "vi" : {
-          "phrases" : [
-            "cho ứng dụng học từ những thứ tôi đã có"
-          ],
-          "title" : "Nguồn học thêm từ",
-          "words" : [
-            "nguồn học từ",
-            "học từ dữ liệu"
-          ]
-        },
-        "zh" : {
-          "phrases" : [
-            "应用能从我已有的哪些东西里学到新词"
-          ],
-          "title" : "词汇学习来源",
-          "words" : [
-            "学词来源",
-            "已有内容学词"
-          ]
-        }
-      }
-    },
-    {
-      "context" : [
-        "window.settings",
-        "page.dictionary",
-        "dictionary.tab.learnFrom"
+        "dictionary.tab.selfLearning"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -67148,13 +67117,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "learnFrom",
+      "dictionaryTab" : "selfLearning",
       "fallbacks" : [
 
       ],
       "id" : "selfLearningDictionary",
       "kind" : "setting",
-      "parent" : "dictionary.tab.learnFrom",
+      "parent" : "dictionary.tab.selfLearning",
       "searchable" : true,
       "structure" : "item",
       "target" : "selfLearningDictionary",
@@ -67482,7 +67451,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.learnFrom"
+        "dictionary.tab.selfLearning"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -67498,13 +67467,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "learnFrom",
+      "dictionaryTab" : "selfLearning",
       "fallbacks" : [
         "selfLearningDictionary"
       ],
       "id" : "fixLearnedWords",
       "kind" : "setting",
-      "parent" : "dictionary.tab.learnFrom",
+      "parent" : "dictionary.tab.selfLearning",
       "searchable" : true,
       "structure" : "item",
       "target" : "fixLearnedWords",
@@ -67840,7 +67809,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.learnFrom",
+        "dictionary.tab.selfLearning",
         "selfLearningDictionary"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
@@ -67848,7 +67817,7 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "learnFrom",
+      "dictionaryTab" : "selfLearning",
       "fallbacks" : [
 
       ],
@@ -68161,7 +68130,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.learnFrom",
+        "dictionary.tab.selfLearning",
         "selfLearningDictionary"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
@@ -68169,7 +68138,7 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "learnFrom",
+      "dictionaryTab" : "selfLearning",
       "fallbacks" : [
         "selfLearningDictionary"
       ],
@@ -68582,7 +68551,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.learnFrom"
+        "dictionary.tab.contacts"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -68598,13 +68567,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "learnFrom",
+      "dictionaryTab" : "contacts",
       "fallbacks" : [
 
       ],
       "id" : "importContacts",
       "kind" : "feature",
-      "parent" : "dictionary.tab.learnFrom",
+      "parent" : "dictionary.tab.contacts",
       "searchable" : true,
       "structure" : "item",
       "target" : "importContacts",
@@ -68959,7 +68928,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.learnFrom",
+        "dictionary.tab.contacts",
         "importContacts"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
@@ -68976,7 +68945,7 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "learnFrom",
+      "dictionaryTab" : "contacts",
       "fallbacks" : [
 
       ],
@@ -69344,7 +69313,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.quickAdd"
+        "dictionary.tab.help"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -69360,13 +69329,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "quickAdd",
+      "dictionaryTab" : "help",
       "fallbacks" : [
 
       ],
       "id" : "quickAdd.step1",
       "kind" : "feature",
-      "parent" : "dictionary.tab.quickAdd",
+      "parent" : "dictionary.tab.help",
       "searchable" : true,
       "structure" : "item",
       "target" : "quickAdd.step1",
@@ -69707,7 +69676,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.quickAdd"
+        "dictionary.tab.help"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -69718,13 +69687,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "quickAdd",
+      "dictionaryTab" : "help",
       "fallbacks" : [
 
       ],
       "id" : "quickAdd.step2",
       "kind" : "feature",
-      "parent" : "dictionary.tab.quickAdd",
+      "parent" : "dictionary.tab.help",
       "searchable" : true,
       "structure" : "item",
       "target" : "quickAdd.step2",
@@ -70060,7 +70029,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.quickAdd"
+        "dictionary.tab.help"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -70076,13 +70045,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "quickAdd",
+      "dictionaryTab" : "help",
       "fallbacks" : [
 
       ],
       "id" : "quickAdd.step3",
       "kind" : "feature",
-      "parent" : "dictionary.tab.quickAdd",
+      "parent" : "dictionary.tab.help",
       "searchable" : true,
       "structure" : "item",
       "target" : "quickAdd.step3",
@@ -70427,7 +70396,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.quickAdd"
+        "dictionary.tab.help"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -70438,13 +70407,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "quickAdd",
+      "dictionaryTab" : "help",
       "fallbacks" : [
 
       ],
       "id" : "quickAdd.shortcut",
       "kind" : "action",
-      "parent" : "dictionary.tab.quickAdd",
+      "parent" : "dictionary.tab.help",
       "searchable" : true,
       "structure" : "item",
       "target" : "quickAdd.shortcut",
@@ -70756,7 +70725,7 @@
       "context" : [
         "window.settings",
         "page.dictionary",
-        "dictionary.tab.quickAdd"
+        "dictionary.tab.help"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -70772,13 +70741,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : "quickAdd",
+      "dictionaryTab" : "help",
       "fallbacks" : [
 
       ],
       "id" : "quickAdd.menuBar",
       "kind" : "feature",
-      "parent" : "dictionary.tab.quickAdd",
+      "parent" : "dictionary.tab.help",
       "searchable" : true,
       "structure" : "item",
       "target" : "quickAdd.menuBar",

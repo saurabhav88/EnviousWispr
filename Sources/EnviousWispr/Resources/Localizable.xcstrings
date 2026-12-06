@@ -1530,16 +1530,16 @@
             "value" : "%@ ist für dein nächstes Diktat aktiv."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ está activado para tu próximo dictado."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ est activé pour votre prochaine dictée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está activado para tu próximo dictado."
           }
         }
       }
@@ -5319,16 +5319,16 @@
             "value" : "Die KI-Nachbearbeitung konnte nicht starten. In dieser Übung werden deshalb nur Füllwörter und Formatierung bearbeitet. Das kannst du nach der Einrichtung in den Einstellungen prüfen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El Pulido con IA no ha podido iniciarse, así que esta práctica solo corrige las muletillas y el formato. Puedes revisarlo en Ajustes después de la configuración."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La retouche IA n’a pas pu démarrer : cet essai corrige donc uniquement les mots de remplissage et la mise en forme. Vous pourrez la vérifier dans Réglages après la configuration."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Pulido con IA no ha podido iniciarse, así que esta práctica solo corrige las muletillas y el formato. Puedes revisarlo en Ajustes después de la configuración."
           }
         }
       }
@@ -5387,16 +5387,16 @@
             "value" : "Download der KI-Nachbearbeitung abgeschlossen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descarga del Pulido con IA completada"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Téléchargement de la retouche IA terminé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga del Pulido con IA completada"
           }
         }
       }
@@ -5410,16 +5410,16 @@
             "value" : "Download der KI-Nachbearbeitung pausiert · Fortsetzen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descarga del Pulido con IA en pausa · Reanudar"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Téléchargement de la retouche IA en pause · Reprendre"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga del Pulido con IA en pausa · Reanudar"
           }
         }
       }
@@ -5433,16 +5433,16 @@
             "value" : "Download der KI-Nachbearbeitung · %@"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descargando Pulido con IA · %@"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Téléchargement de la retouche IA · %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando Pulido con IA · %@"
           }
         }
       }
@@ -5986,16 +5986,16 @@
             "value" : "Die KI-Nachbearbeitung wird gerade vorbereitet. In dieser Übung werden deshalb nur Füllwörter und Formatierung bearbeitet. Die KI-Nachbearbeitung aktiviert sich gleich automatisch."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El Pulido con IA se está preparando, así que esta práctica solo corrige las muletillas y el formato. Se activará automáticamente en un momento."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La retouche IA est en cours de préparation : cet essai corrige donc uniquement les mots de remplissage et la mise en forme. Elle s’activera automatiquement dans un instant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Pulido con IA se está preparando, así que esta práctica solo corrige las muletillas y el formato. Se activará automáticamente en un momento."
           }
         }
       }
@@ -6030,16 +6030,16 @@
             "value" : "Die KI-Nachbearbeitung wird noch heruntergeladen. In dieser Übung werden deshalb nur Füllwörter und Formatierung bearbeitet. Die volle KI-Nachbearbeitung aktiviert sich automatisch, sobald der Download abgeschlossen ist."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El Pulido con IA aún se está descargando, así que esta práctica solo corrige las muletillas y el formato. El Pulido con IA completo se activará automáticamente cuando termine la descarga."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La retouche IA est encore en cours de téléchargement : cet essai corrige donc uniquement les mots de remplissage et la mise en forme. La retouche IA complète s’activera automatiquement une fois le téléchargement terminé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Pulido con IA aún se está descargando, así que esta práctica solo corrige las muletillas y el formato. El Pulido con IA completo se activará automáticamente cuando termine la descarga."
           }
         }
       }
@@ -6601,16 +6601,16 @@
             "value" : "Noch etwa %lld Minuten."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quedan unos %lld minutos."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il reste environ %lld minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan unos %lld minutos."
           }
         }
       }
@@ -6739,16 +6739,16 @@
             "value" : "Noch etwa eine Minute."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Queda cerca de un minuto."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il reste environ une minute."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda cerca de un minuto."
           }
         }
       }
@@ -7296,29 +7296,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir un error de reconocimiento (p. ej., “clawed”)"
-          }
-        }
-      }
-    },
-    "Add from any app" : {
-      "comment" : "Your Words: a tab in the side rail: the line under Quick Add. Keep it short, about 16 characters.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aus jeder App"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Depuis toute app"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desde cualquier app"
           }
         }
       }
@@ -11618,16 +11595,16 @@
             "value" : "Vorerst nur einfache Korrekturen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por ahora, correcciones básicas"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Corrections de base pour l’instant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por ahora, correcciones básicas"
           }
         }
       }
@@ -14025,16 +14002,16 @@
             "value" : "Mikrofonzugriff wird geprüft…"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobando el acceso al micrófono…"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérification de l’accès au micro…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando el acceso al micrófono…"
           }
         }
       }
@@ -14047,16 +14024,16 @@
             "value" : "Berechtigungen werden geprüft…"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobando los permisos…"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérification des autorisations…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando los permisos…"
           }
         }
       }
@@ -14069,16 +14046,16 @@
             "value" : "Wird geprüft…"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobando…"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérification…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando…"
           }
         }
       }
@@ -17013,6 +16990,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¡Enhorabuena! Todo está listo. Modelo de voz: %1$@. Pulido con IA: %2$@. Tecla de dictado: %3$@."
+          }
+        }
+      }
+    },
+    "Contacts" : {
+      "comment" : "Dictionary: a tab at the top of the page, for importing names from the Contacts app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contacts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contactos"
           }
         }
       }
@@ -21126,24 +21126,94 @@
         }
       }
     },
-    "Dictionary section" : {
+    "Dictionary is off, so dictation doesn't fix learned words. Turn on Enable Dictionary to use them again." : {
+      "comment" : "Dictionary, Self-Learning tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bereich „Wörterbuch“"
+            "value" : "Das Wörterbuch ist aus, daher korrigiert das Diktat keine gelernten Wörter. Schalte „Wörterbuch aktivieren“ ein, um sie wieder zu nutzen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Section « Dictionnaire »"
+            "value" : "Le Dictionnaire est désactivé : la dictée ne corrige pas les mots appris. Activez « Activer le Dictionnaire » pour les utiliser à nouveau."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sección Diccionario"
+            "value" : "El Diccionario está desactivado, así que el dictado no corrige las palabras aprendidas. Activa «Activar el Diccionario» para volver a usarlas."
+          }
+        }
+      }
+    },
+    "Dictionary is off, so dictation doesn't use imported names. Turn on Enable Dictionary to use them again." : {
+      "comment" : "Dictionary, Contacts tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Wörterbuch ist aus, daher nutzt das Diktat keine importierten Namen. Schalte „Wörterbuch aktivieren“ ein, um sie wieder zu nutzen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Dictionnaire est désactivé : la dictée n’utilise pas les noms importés. Activez « Activer le Dictionnaire » pour les utiliser à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Diccionario está desactivado, así que el dictado no usa los nombres importados. Activa «Activar el Diccionario» para volver a usarlos."
+          }
+        }
+      }
+    },
+    "Dictionary is off, so dictation doesn't use these words. Turn on Enable Dictionary to use them again." : {
+      "comment" : "Dictionary, Your Words tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Wörterbuch ist aus, daher nutzt das Diktat diese Wörter nicht. Schalte „Wörterbuch aktivieren“ ein, um sie wieder zu nutzen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Dictionnaire est désactivé : la dictée n’utilise pas ces mots. Activez « Activer le Dictionnaire » pour les utiliser à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Diccionario está desactivado, así que el dictado no usa estas palabras. Activa «Activar el Diccionario» para volver a usarlas."
+          }
+        }
+      }
+    },
+    "Dictionary is off, so dictation doesn't use your packs. Turn on Enable Dictionary to use them again." : {
+      "comment" : "Dictionary, Vocabulary Packs tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Wörterbuch ist aus, daher nutzt das Diktat deine Wortschatzpakete nicht. Schalte „Wörterbuch aktivieren“ ein, um sie wieder zu nutzen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Dictionnaire est désactivé : la dictée n’utilise pas vos lexiques. Activez « Activer le Dictionnaire » pour les utiliser à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Diccionario está desactivado, así que el dictado no usa tus vocabularios. Activa «Activar el Diccionario» para volver a usarlos."
           }
         }
       }
@@ -26952,16 +27022,16 @@
             "value" : "Gibt den Speicher des Polish-Modells auf diesem Mac nach der gewählten Zeit frei. Dein nächstes Diktat weckt es wieder auf; das erste kann etwas länger dauern."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libera la memoria del modelo de Pulido de este Mac tras el tiempo que elijas. Tu próximo dictado lo reactiva; el primero puede tardar un poco más."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Libère la mémoire du modèle de retouche de ce Mac après le délai choisi. Votre prochaine dictée le réveille ; la première peut prendre un peu plus de temps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera la memoria del modelo de Pulido de este Mac tras el tiempo que elijas. Tu próximo dictado lo reactiva; el primero puede tardar un poco más."
           }
         }
       }
@@ -26975,16 +27045,16 @@
             "value" : "Gibt den Speicher des Polish-Modells frei, wenn du nicht diktierst."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libera la memoria del modelo de Pulido cuando no estás dictando."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Libère la mémoire du modèle de retouche quand vous ne dictez pas."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera la memoria del modelo de Pulido cuando no estás dictando."
           }
         }
       }
@@ -28179,6 +28249,29 @@
         }
       }
     },
+    "Help" : {
+      "comment" : "Dictionary: a tab at the top of the page that explains how the dictionary works.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda"
+          }
+        }
+      }
+    },
     "Help Center" : {
       "comment" : "Menu bar menu: opens the help website in the browser.",
       "localizations" : {
@@ -28947,6 +29040,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuánto tiempo esperar después de que dejes de hablar antes de terminar la grabación."
+          }
+        }
+      }
+    },
+    "How the dictionary works" : {
+      "comment" : "Dictionary, Help tab: a short description that Settings search shows for the tab.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So funktioniert das Wörterbuch"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionnement du Dictionnaire"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo funciona el Diccionario"
           }
         }
       }
@@ -30424,16 +30540,16 @@
             "value" : "Die Optionen findest du auch im EnviousWispr-Menü in der Menüleiste."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "También encontrarás las opciones de esta tarjeta en el menú de EnviousWispr, en la barra de menús."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous trouverez aussi les options de cette carte dans le menu EnviousWispr de la barre des menus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También encontrarás las opciones de esta tarjeta en el menú de EnviousWispr, en la barra de menús."
           }
         }
       }
@@ -31231,16 +31347,16 @@
             "value" : "Weiter warten"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguir esperando"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continuer d’attendre"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir esperando"
           }
         }
       }
@@ -32250,29 +32366,6 @@
         }
       }
     },
-    "Learn from..." : {
-      "comment" : "Your Words: a tab in the side rail, for learning words from contacts and edits.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lernen aus..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apprendre de…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aprender de…"
-          }
-        }
-      }
-    },
     "Learn more" : {
       "comment" : "Speech engine settings, spoken punctuation help: link to the Help Center article.\nYour Words, Learn from: the self-learning dictionary row: link to the help article.",
       "localizations" : {
@@ -32579,38 +32672,16 @@
             "value" : "Noch weniger als eine Minute."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Queda menos de un minuto."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il reste moins d’une minute."
           }
-        }
-      }
-    },
-    "Let EnviousWispr pick up new words on its own, from things you already have." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lass EnviousWispr neue Wörter aus deinen vorhandenen Inhalten selbst lernen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laissez EnviousWispr apprendre de lui-même de nouveaux mots à partir de ce que vous avez déjà."
-          }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deja que EnviousWispr detecte por sí solo palabras nuevas a partir de lo que ya tienes."
+            "value" : "Queda menos de un minuto."
           }
         }
       }
@@ -36568,6 +36639,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombres"
+          }
+        }
+      }
+    },
+    "Names from Contacts" : {
+      "comment" : "Dictionary, Contacts tab: a short description that Settings search shows for the tab.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen aus Kontakten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms issus de Contacts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres de Contactos"
           }
         }
       }
@@ -45304,16 +45398,16 @@
             "value" : "Datenschutz & Sicherheit"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacidad y seguridad"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confidentialité et sécurité"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidad y seguridad"
           }
         }
       }
@@ -45348,16 +45442,16 @@
             "value" : "Datenschutz & Sicherheit › Gerätesteuerung und Datenzugriff"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacidad y seguridad › Control de dispositivos y acceso a datos"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confidentialité et sécurité › Contrôle de l’appareil et accès aux données"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidad y seguridad › Control de dispositivos y acceso a datos"
           }
         }
       }
@@ -45635,7 +45729,7 @@
       }
     },
     "Quick Add" : {
-      "comment" : "Clipboard settings: section heading for Quick Add, shown in capitals.\nYour Words: a tab in the side rail, the feature that adds a selected word from any app.",
+      "comment" : "Clipboard settings: section heading for Quick Add, shown in capitals.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45778,16 +45872,16 @@
             "value" : "Lieber nicht warten? **Überspringen**"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Prefieres no esperar? **Saltar este paso**"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous préférez ne pas attendre ? **Passer cette étape**"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Prefieres no esperar? **Saltar este paso**"
           }
         }
       }
@@ -45801,16 +45895,16 @@
             "value" : "Lieber nicht warten? Überspringen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Prefieres no esperar? Saltar este paso"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous préférez ne pas attendre ? Passer cette étape"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Prefieres no esperar? Saltar este paso"
           }
         }
       }
@@ -50716,16 +50810,16 @@
             "value" : "Wörter suchen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar palabras"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechercher des mots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar palabras"
           }
         }
       }
@@ -51255,7 +51349,7 @@
       }
     },
     "Self-Learning" : {
-      "comment" : "Quick Add panel: choice segment. Saves the spelling so it is changed only when the sentence fits. Same feature as the Self-Learning Dictionary.",
+      "comment" : "Dictionary: a tab at the top of the page, for the self-learning dictionary switches.\nQuick Add panel: choice segment. Saves the spelling so it is changed only when the sentence fits. Same feature as the Self-Learning Dictionary.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52560,28 +52654,6 @@
         }
       }
     },
-    "Shows the %@ Dictionary tab" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeigt den Wörterbuch-Tab für %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Affiche l’onglet Dictionnaire de %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Muestra la pestaña Diccionario de %@"
-          }
-        }
-      }
-    },
     "Shows the reminder popover once per launch. This guide always stays." : {
       "localizations" : {
         "de" : {
@@ -52795,16 +52867,16 @@
             "value" : "Überspringen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saltar este paso"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passer cette étape"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltar este paso"
           }
         }
       }
@@ -57500,16 +57572,16 @@
             "value" : "Der Download der KI-Nachbearbeitung wurde unterbrochen. In dieser Übung werden deshalb nur Füllwörter und Formatierung bearbeitet. Öffne nach der Einrichtung „KI-Nachbearbeitung“ in den Einstellungen, um den Download abzuschließen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La descarga del Pulido con IA se ha detenido, así que esta práctica solo corrige las muletillas y el formato. Abre “Pulido con IA” en Ajustes después de la configuración para terminar la descarga."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le téléchargement de la retouche IA s’est arrêté : cet essai corrige donc uniquement les mots de remplissage et la mise en forme. Ouvrez « Retouche IA » dans Réglages après la configuration pour terminer le téléchargement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga del Pulido con IA se ha detenido, así que esta práctica solo corrige las muletillas y el formato. Abre “Pulido con IA” en Ajustes después de la configuración para terminar la descarga."
           }
         }
       }
@@ -57522,16 +57594,16 @@
             "value" : "Der Download der KI-Nachbearbeitung wurde unterbrochen. In dieser Übung werden deshalb nur Füllwörter und Formatierung bearbeitet. Du kannst den Download nach der Einrichtung über die Menüleiste fortsetzen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La descarga del Pulido con IA se ha detenido, así que esta práctica solo corrige las muletillas y el formato. Puedes reanudarla desde la barra de menús después de la configuración."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le téléchargement de la retouche IA s’est arrêté : cet essai corrige donc uniquement les mots de remplissage et la mise en forme. Vous pourrez le reprendre depuis la barre des menus après la configuration."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga del Pulido con IA se ha detenido, así que esta práctica solo corrige las muletillas y el formato. Puedes reanudarla desde la barra de menús después de la configuración."
           }
         }
       }
@@ -59081,16 +59153,16 @@
             "value" : "Das Polish-Modell wird nach etwa 10 Sekunden ohne Anfrage freigegeben. Beim nächsten Diktat musst du kurz warten."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El modelo de Pulido se libera tras unos 10 segundos sin ninguna solicitud. Habrá una breve espera en el próximo dictado."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le modèle de retouche est libéré après environ 10 secondes sans requête. Prévoyez une courte attente à la prochaine dictée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo de Pulido se libera tras unos 10 segundos sin ninguna solicitud. Habrá una breve espera en el próximo dictado."
           }
         }
       }
@@ -60472,16 +60544,16 @@
             "value" : "Dieser Download dauert länger als erwartet."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta descarga está tardando más de lo previsto."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce téléchargement prend plus de temps que prévu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta descarga está tardando más de lo previsto."
           }
         }
       }
@@ -61454,16 +61526,16 @@
             "value" : "Das sind deine Worte, mit einfachen Korrekturen.\nDie KI-Nachbearbeitung übernimmt von selbst, sobald sie bereit ist."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estas son tus palabras, con correcciones básicas.\nEl Pulido con IA tomará el relevo automáticamente en cuanto esté listo."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voici vos mots, avec des corrections de base.\nLa retouche IA prendra le relais automatiquement dès qu’elle sera prête."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas son tus palabras, con correcciones básicas.\nEl Pulido con IA tomará el relevo automáticamente en cuanto esté listo."
           }
         }
       }
@@ -63796,16 +63868,16 @@
             "value" : "Polish-Modell entladen nach"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar modelo de Pulido de la RAM tras"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Décharger le modèle de retouche après"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar modelo de Pulido de la RAM tras"
           }
         }
       }
@@ -67949,16 +68021,16 @@
             "value" : "Du hast alle diese Wörter bereits. Es wurde nichts geändert."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya tienes todas estas palabras, así que no se ha cambiado nada."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous avez déjà tous ces mots. Aucune modification n’a été effectuée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya tienes todas estas palabras, así que no se ha cambiado nada."
           }
         }
       }
@@ -67972,16 +68044,16 @@
             "value" : "Du hast für jeden dieser Auslöser bereits einen Textbaustein. Es wurde nichts geändert."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya tienes un fragmento de texto para cada uno de estos activadores, así que no se ha cambiado nada."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous avez déjà un extrait pour chacun de ces déclencheurs. Aucune modification n’a été effectuée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya tienes un fragmento de texto para cada uno de estos activadores, así que no se ha cambiado nada."
           }
         }
       }
@@ -68201,16 +68273,16 @@
             "value" : "Du kannst diesen Schritt überspringen und jetzt schon diktieren. Die KI-Nachbearbeitung wird weiter heruntergeladen, solange EnviousWispr geöffnet ist, und schaltet sich automatisch ein, sobald der Download abgeschlossen ist."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puedes saltar este paso y empezar a dictar ya. El Pulido con IA sigue descargándose mientras EnviousWispr esté abierto y se activará automáticamente cuando termine la descarga."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous pouvez passer cette étape et commencer à dicter dès maintenant. La retouche IA continue de se télécharger tant qu’EnviousWispr est ouvert et s’activera automatiquement une fois le téléchargement terminé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes saltar este paso y empezar a dictar ya. El Pulido con IA sigue descargándose mientras EnviousWispr esté abierto y se activará automáticamente cuando termine la descarga."
           }
         }
       }
@@ -89978,30 +90050,6 @@
             }
           }
         },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld bloqueadas"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld bloqueada"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld bloqueadas"
-                }
-              }
-            }
-          }
-        },
         "fr" : {
           "variations" : {
             "plural" : {
@@ -90025,6 +90073,30 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bloqueadas"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bloqueada"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bloqueadas"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -90037,16 +90109,16 @@
             "value" : "Blockierte Wörter"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palabras bloqueadas"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mots bloqués"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras bloqueadas"
           }
         }
       }
@@ -90060,16 +90132,16 @@
             "value" : "Blockierte Wörter: %lld, Liste öffnen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palabras bloqueadas: %lld, abrir la lista"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mots bloqués : %lld, ouvrir la liste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras bloqueadas: %lld, abrir la lista"
           }
         }
       }
@@ -90083,16 +90155,16 @@
             "value" : "Entfernen fehlgeschlagen. Erneut versuchen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido eliminar. Inténtalo de nuevo."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de supprimer. Réessayez."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar. Inténtalo de nuevo."
           }
         }
       }
@@ -90106,39 +90178,16 @@
             "value" : "Rückgängigmachen fehlgeschlagen. Erneut versuchen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido deshacer. Inténtalo de nuevo."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’annuler. Réessayez."
           }
-        }
-      }
-    },
-    "Dictionary is off in Your Words." : {
-      "comment" : "Dictionary, Learn from: line under Fix words it learned while Enable Dictionary is off. Your Words is a tab name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Wörterbuch ist unter „Deine Wörter“ ausgeschaltet."
-          }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Diccionario está desactivado en «Tus palabras»."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le Dictionnaire est désactivé dans « Vos mots »."
+            "value" : "No se ha podido deshacer. Inténtalo de nuevo."
           }
         }
       }
@@ -90152,16 +90201,16 @@
             "value" : "EnviousWispr lernt diese Korrekturen nicht mehr. Entferne eine, damit sie wieder gelernt werden kann."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr no volverá a aprender estas correcciones. Elimina una para que pueda volver a aprenderse."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "EnviousWispr n’apprendra plus ces corrections. Supprimez-en une pour qu’EnviousWispr puisse l’apprendre à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr no volverá a aprender estas correcciones. Elimina una para que pueda volver a aprenderse."
           }
         }
       }
@@ -90175,16 +90224,16 @@
             "value" : "Alles vergessen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Olvidar todo"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tout oublier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidar todo"
           }
         }
       }
@@ -90198,16 +90247,16 @@
             "value" : "Mehr über das selbstlernende Wörterbuch erfahren"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más información sobre el diccionario de autoaprendizaje"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En savoir plus sur le dictionnaire autoapprenant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más información sobre el diccionario de autoaprendizaje"
           }
         }
       }
@@ -90221,16 +90270,16 @@
             "value" : "Lerngedächtnis"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memoria de aprendizaje"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mémoire d’apprentissage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria de aprendizaje"
           }
         }
       }
@@ -90244,16 +90293,16 @@
             "value" : "Keine blockierten Wörter für „%@“ gefunden."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ninguna palabra bloqueada coincide con «%@»."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun mot bloqué ne correspond à « %@ »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna palabra bloqueada coincide con «%@»."
           }
         }
       }
@@ -90267,16 +90316,16 @@
             "value" : "Nicht verfügbar"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No disponible"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non disponible"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No disponible"
           }
         }
       }
@@ -90290,16 +90339,16 @@
             "value" : "Es ist nichts blockiert."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay nada bloqueado."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun mot n’est bloqué."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada bloqueado."
           }
         }
       }
@@ -90313,16 +90362,16 @@
             "value" : "Pausiert"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pausa"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En pause"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa"
           }
         }
       }
@@ -90342,16 +90391,16 @@
             "value" : "%1$@ entfernen, korrigiert zu %2$@"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar %1$@, corregido como %2$@"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer %1$@, corrigé en %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %1$@, corregido como %2$@"
           }
         }
       }
@@ -90365,16 +90414,16 @@
             "value" : "Blockierte Wörter suchen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar palabras bloqueadas"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechercher des mots bloqués"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar palabras bloqueadas"
           }
         }
       }
@@ -90388,16 +90437,16 @@
             "value" : "Selbstlernendes Wörterbuch"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diccionario de autoaprendizaje"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dictionnaire autoapprenant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diccionario de autoaprendizaje"
           }
         }
       }
@@ -90411,16 +90460,16 @@
             "value" : "Rückgängigmachen ist nicht mehr möglich."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya no se puede deshacer."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’annulation n’est plus possible."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no se puede deshacer."
           }
         }
       }
@@ -90434,16 +90483,16 @@
             "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, blockiert EnviousWispr sie und lernt sie nie wieder. In der Liste kannst du eine entfernen, damit sie wieder gelernt werden kann, oder alles vergessen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea y no vuelve a aprenderla. En la lista puedes eliminar una para que pueda volver a aprenderse, u olvidarlo todo."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque et ne l’apprend plus jamais. Dans la liste, vous pouvez en supprimer une pour qu’EnviousWispr puisse l’apprendre à nouveau, ou tout oublier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea y no vuelve a aprenderla. En la lista puedes eliminar una para que pueda volver a aprenderse, u olvidarlo todo."
           }
         }
       }
@@ -90457,16 +90506,16 @@
             "value" : "„%@“ kann wieder gelernt werden."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@» puede volver a aprenderse."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "« %@ » peut être appris à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» puede volver a aprenderse."
           }
         }
       }
@@ -90480,16 +90529,16 @@
             "value" : "Die Bildschirmfreigabe von Apple fügt automatisch ein, wenn die geteilte Zwischenablage aktiviert ist. Andere Remote-Desktop- und VM-Apps kopieren nur in die Zwischenablage, bis du hier Strg+V oder Cmd+V wählst, und benötigen eine aktivierte Gast-Zwischenablage (z. B. SPICE-Tools in einer Linux-VM). Diktate bleiben nach dem Einfügen in ein Remote-Fenster in deiner Zwischenablage. „Letztes Diktat einfügen“ und „Einfügen aus dem Verlauf“ übernehmen deine Auswahl sofort."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compartir Pantalla de Apple pega automáticamente cuando el portapapeles compartido está activado. Otras apps de escritorio remoto y máquinas virtuales solo copian al portapapeles hasta que elijas Ctrl+V o Cmd+V aquí, y necesitan el portapapeles compartido del invitado activado (como las herramientas SPICE en una VM Linux). Los dictados permanecen en el portapapeles tras pegar en una ventana remota. «Pegar el último dictado» y «Pegar desde el historial» usan tu elección actual de inmediato."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partage d’écran d’Apple colle automatiquement lorsque le presse-papiers partagé est activé. Les autres apps de bureau à distance et de machine virtuelle copient uniquement tant que vous ne choisissez pas Ctrl+V ou Cmd+V ici, et nécessitent le partage du presse-papiers invité (comme les outils SPICE dans une VM Linux). Les dictées restent dans votre presse-papiers après un collage dans une fenêtre distante. « Coller la dernière dictée » et « Coller depuis l’historique » utilisent immédiatement votre choix actuel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir Pantalla de Apple pega automáticamente cuando el portapapeles compartido está activado. Otras apps de escritorio remoto y máquinas virtuales solo copian al portapapeles hasta que elijas Ctrl+V o Cmd+V aquí, y necesitan el portapapeles compartido del invitado activado (como las herramientas SPICE en una VM Linux). Los dictados permanecen en el portapapeles tras pegar en una ventana remota. «Pegar el último dictado» y «Pegar desde el historial» usan tu elección actual de inmediato."
           }
         }
       }
@@ -90503,13 +90552,13 @@
             "value" : "Cmd+V (Mac)"
           }
         },
-        "es" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cmd+V (Mac)"
           }
         },
-        "fr" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cmd+V (Mac)"
@@ -90526,16 +90575,16 @@
             "value" : "Kopiert. Geteilte Zwischenablage in der Bildschirmfreigabe konnte nicht geprüft werden"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiado. No se pudo comprobar el portapapeles compartido en Compartir Pantalla"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copié. Impossible de vérifier le presse-papiers partagé dans Partage d’écran"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. No se pudo comprobar el portapapeles compartido en Compartir Pantalla"
           }
         }
       }
@@ -90549,16 +90598,16 @@
             "value" : "Kopiert. Aktiviere die geteilte Zwischenablage in der Bildschirmfreigabe"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiado. Activa el portapapeles compartido en Compartir Pantalla"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copié. Activez le presse-papiers partagé dans Partage d’écran"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. Activa el portapapeles compartido en Compartir Pantalla"
           }
         }
       }
@@ -90572,13 +90621,13 @@
             "value" : "Strg+V (Windows / Linux)"
           }
         },
-        "es" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ctrl+V (Windows / Linux)"
           }
         },
-        "fr" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ctrl+V (Windows / Linux)"
@@ -90595,16 +90644,16 @@
             "value" : "Aus (nur kopieren)"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivado (solo copiar)"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Désactivé (copier uniquement)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado (solo copiar)"
           }
         }
       }
@@ -90618,16 +90667,16 @@
             "value" : "In virtuelle Maschinen und Remote-Desktops einfügen."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pega en máquinas virtuales y escritorios remotos."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coller dans des machines virtuelles et bureaux à distance."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega en máquinas virtuales y escritorios remotos."
           }
         }
       }
@@ -90641,16 +90690,16 @@
             "value" : "Einfügen im Remote-Desktop"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pegado en escritorio remoto"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Collage sur bureau à distance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pegado en escritorio remoto"
           }
         }
       }
@@ -90664,16 +90713,16 @@
             "value" : "Für %@ kopiert"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiado para %@"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copié pour %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado para %@"
           }
         }
       }
@@ -90687,16 +90736,16 @@
             "value" : "Für Remote-Desktop kopiert"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiado para escritorio remoto"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copié pour le bureau à distance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado para escritorio remoto"
           }
         }
       }
@@ -90710,16 +90759,16 @@
             "value" : "Nicht mehr anzeigen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No volver a mostrar"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ne plus afficher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No volver a mostrar"
           }
         }
       }
@@ -90733,16 +90782,16 @@
             "value" : "EnviousWispr kopiert in Remote-Desktop-Apps standardmäßig, statt einzufügen. Du kannst das experimentelle automatische Einfügen in den Einstellungen ausprobieren."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De forma predeterminada, EnviousWispr copia en lugar de pegar en apps de escritorio remoto. Puedes probar el pegado automático experimental en Ajustes."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Par défaut, EnviousWispr copie au lieu de coller dans les apps de bureau à distance. Vous pouvez essayer le collage automatique expérimental dans Réglages."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De forma predeterminada, EnviousWispr copia en lugar de pegar en apps de escritorio remoto. Puedes probar el pegado automático experimental en Ajustes."
           }
         }
       }
@@ -90756,16 +90805,16 @@
             "value" : "Dieses Tastenkürzel ist erforderlich und kann nicht entfernt werden."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este atajo es obligatorio y no se puede quitar."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce raccourci est obligatoire et ne peut pas être supprimé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este atajo es obligatorio y no se puede quitar."
           }
         }
       }
@@ -90779,16 +90828,16 @@
             "value" : "Bereits für „Ohne KI-Nachbearbeitung aufnehmen“ verwendet. Wähle ein anderes Tastenkürzel."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya lo usa “Grabar sin Pulido con IA”. Elige otro."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Déjà utilisé par « Enregistrer sans Retouche IA ». Choisissez-en un autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya lo usa “Grabar sin Pulido con IA”. Elige otro."
           }
         }
       }
@@ -90802,16 +90851,16 @@
             "value" : "Konflikt mit „Ohne KI-Nachbearbeitung aufnehmen“: Ein Tastenkürzel benötigt eine Taste, die das andere allein verwendet."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entra en conflicto con “Grabar sin Pulido con IA”: uno de los atajos usa por separado una tecla que el otro necesita."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conflit avec « Enregistrer sans Retouche IA » : l’un nécessite une touche que l’autre utilise seul."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entra en conflicto con “Grabar sin Pulido con IA”: uno de los atajos usa por separado una tecla que el otro necesita."
           }
         }
       }
@@ -90824,16 +90873,16 @@
             "value" : "Tastenkürzel für „Ohne KI-Nachbearbeitung aufnehmen“"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atajo para “Grabar sin Pulido con IA”"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Raccourci pour « Enregistrer sans Retouche IA »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo para “Grabar sin Pulido con IA”"
           }
         }
       }
@@ -90847,16 +90896,16 @@
             "value" : "Nicht aktiv: „Ohne KI-Nachbearbeitung aufnehmen“ (%@) verwendet diese Tasten. Wähle andere."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No está activo: “Grabar sin Pulido con IA” (%@) usa estas teclas. Elige otras."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inactif : « Enregistrer sans Retouche IA » (%@) utilise ces touches. Choisissez-en d’autres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está activo: “Grabar sin Pulido con IA” (%@) usa estas teclas. Elige otras."
           }
         }
       }
@@ -90870,16 +90919,16 @@
             "value" : "Das Tastenkürzel für „Ohne KI-Nachbearbeitung aufnehmen“ (%@) funktioniert nicht. macOS meldet, dass diese Tastenkombination bereits vergeben ist. Wähle eine andere."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El atajo para “Grabar sin Pulido con IA” (%@) no funciona. macOS indica que esta combinación de teclas ya está en uso. Elige otra."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le raccourci pour « Enregistrer sans Retouche IA » (%@) ne fonctionne pas. macOS indique que cette combinaison de touches est déjà utilisée. Choisissez-en une autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El atajo para “Grabar sin Pulido con IA” (%@) no funciona. macOS indica que esta combinación de teclas ya está en uso. Elige otra."
           }
         }
       }
@@ -90892,16 +90941,16 @@
             "value" : "Ohne KI-Nachbearbeitung aufnehmen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grabar sin Pulido con IA"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrer sans Retouche IA"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar sin Pulido con IA"
           }
         }
       }
@@ -90915,16 +90964,16 @@
             "value" : "Nicht festgelegt"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin asignar"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non défini"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin asignar"
           }
         }
       }
@@ -90938,16 +90987,16 @@
             "value" : "Festlegen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Asignar"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Définir"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignar"
           }
         }
       }
@@ -90961,16 +91010,16 @@
             "value" : "Tastenkürzel entfernen"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar atajo"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer le raccourci"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar atajo"
           }
         }
       }
@@ -90983,16 +91032,16 @@
             "value" : "Optional. Überspringt die KI-Nachbearbeitung für ein einzelnes Diktat."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opcional. Omite el Pulido con IA en un solo dictado."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Facultatif. Ignore la Retouche IA pour une seule dictée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Omite el Pulido con IA en un solo dictado."
           }
         }
       }
@@ -91005,16 +91054,16 @@
             "value" : "Startet und stoppt das Diktat mit deinem oben gewählten Aufnahmemodus. Für dieses Diktat entfallen KI-Nachbearbeitung und KI-Übersetzung. Füllwörter werden weiterhin entfernt, eigene Wörter berücksichtigt und der Text formatiert. Lass die Einstellung leer, wenn du kein zweites Tastenkürzel brauchst."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicia y detiene el dictado con el Modo de grabación que elegiste arriba. Omite el Pulido con IA y la traducción con IA en ese dictado. Se siguen eliminando las muletillas, aplicando tus palabras personalizadas y dando formato al texto. Déjalo sin asignar si no necesitas un segundo atajo de teclado."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lance et arrête la dictée selon votre Mode d’enregistrement défini ci-dessus. La Retouche IA et la traduction par IA sont ignorées pour cette dictée. Les mots de remplissage sont toujours supprimés, vos mots personnalisés sont pris en compte et le texte est mis en forme. Si vous n’avez pas besoin d’un deuxième raccourci clavier, n’en attribuez pas ici."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia y detiene el dictado con el Modo de grabación que elegiste arriba. Omite el Pulido con IA y la traducción con IA en ese dictado. Se siguen eliminando las muletillas, aplicando tus palabras personalizadas y dando formato al texto. Déjalo sin asignar si no necesitas un segundo atajo de teclado."
           }
         }
       }
@@ -91068,6 +91117,12 @@
     "Kept on this Mac (%lld of %lld)" : {
       "comment" : "Live Preview languages sheet: kept section title, kept count and limit.",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Kept on this Mac (%1$lld of %2$lld)"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -91084,12 +91139,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conservados en este Mac (%1$lld de %2$lld)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Kept on this Mac (%1$lld of %2$lld)"
           }
         }
       }

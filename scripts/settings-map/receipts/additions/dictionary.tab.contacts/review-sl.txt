@@ -1,0 +1,6 @@
+{
+  "language": "sl",
+  "title": "Stiki",
+  "words": ["zavihek stiki", "nastavitve stikov"],
+  "phrases": ["kje v slovarju najdem zavihek s stiki"]
+}

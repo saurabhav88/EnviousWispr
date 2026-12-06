@@ -1,0 +1,11 @@
+{
+  "language": "da",
+  "title": "kontakter",
+  "words": [
+    "kontaktfanen",
+    "kontakter i ordbogen"
+  ],
+  "phrases": [
+    "hvor finder jeg fanen med kontakter i ordbogen?"
+  ]
+}

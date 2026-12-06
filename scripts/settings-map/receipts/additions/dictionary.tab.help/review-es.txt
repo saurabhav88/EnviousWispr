@@ -1,0 +1,11 @@
+{
+  "language": "es",
+  "title": "ayuda",
+  "words": [
+    "guía del diccionario",
+    "preguntas frecuentes del diccionario"
+  ],
+  "phrases": [
+    "cómo funciona el diccionario"
+  ]
+}

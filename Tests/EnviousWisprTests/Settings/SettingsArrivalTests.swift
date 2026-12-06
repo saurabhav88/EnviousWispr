@@ -108,7 +108,7 @@ struct SettingsArrivalTests {
     let content = reveal.content
     let lazy = SettingsArrivalLazyTop(scrollID: "top", content: content)
     let other = SettingsArrivalLazyTop(
-      scrollID: "top", content: SettingsArrivalContent(page: .dictionary, dictionaryTab: .learnFrom))
+      scrollID: "top", content: SettingsArrivalContent(page: .dictionary, dictionaryTab: .selfLearning))
     let tab = try #require(reveal.ladder.last?.id)
     let strip = Self.places(content.pageOnly, tab, .enableDictionary)
     // Some of the tab's content is on screen, not the target.
@@ -208,7 +208,7 @@ struct SettingsArrivalTests {
     var state = SettingsNavigationState()
     let request = try #require(SettingsSearchRequest(entryID: "quickAdd.shortcut"))
     state.apply(request)
-    #expect(state.dictionaryTab == .quickAdd)
+    #expect(state.dictionaryTab == .help)
     #expect(state.isShowing(request.destination, dictionaryTab: request.dictionaryTab))
     state.dictionaryTab = .yourWords
     #expect(state.isShowing(request.destination, dictionaryTab: request.dictionaryTab) == false)
@@ -260,13 +260,13 @@ struct SettingsArrivalTests {
         Color.clear.frame(height: 2_000)
         Toggle("Copy to clipboard", isOn: .constant(false))
           .settingsMapRegistration(.autoCopyToClipboard)
-        // A row inside a card that is itself registered, like Self-Learning Dictionary inside
-        // the Learn From panel (#3545).
+        // A row inside a card that is itself registered, like Keep in sync on launch inside
+        // the Import from Contacts card (#3545).
         VStack {
-          Toggle("Self-Learning Dictionary", isOn: .constant(false))
-            .settingsMapRegistration(.selfLearningDictionary)
+          Toggle("Keep in sync on launch", isOn: .constant(false))
+            .settingsMapRegistration(.contactsSyncOnLaunch)
         }
-        .settingsMapRegistration(.learnFrom)
+        .settingsMapRegistration(.importContacts)
       }
       // The scrolling content is the reveal's own tab; the strip above it is the page's (#3545).
       .environment(\.settingsArrivalContent, reveal.content)
@@ -302,9 +302,9 @@ struct SettingsArrivalTests {
     #expect(tab.token == 7 && tab.landed == .dictationTabMicrophone, "the tab strip: \(tab)")
     let row = try await Self.arrival(at: "autoCopyToClipboard")
     #expect(row.token == 7 && row.landed == .autoCopyToClipboard, "below the fold: \(row)")
-    let nested = try await Self.arrival(at: "selfLearningDictionary")
+    let nested = try await Self.arrival(at: "contactsSyncOnLaunch")
     #expect(
-      nested.token == 7 && nested.landed == .selfLearningDictionary,
+      nested.token == 7 && nested.landed == .contactsSyncOnLaunch,
       "a row inside a registered card: \(nested)")
     #expect(SettingsMap.takeRecordedFaults().isEmpty)
   }
@@ -1072,8 +1072,8 @@ struct SettingsArrivalTests {
     let environment: (AnyView) -> AnyView
 
     var body: some View {
-      environment(AnyView(YourWordsView(selection: $tab)))
-        // What the window's `page { }` sets; YourWordsView tags its own tab inside (#3545).
+      environment(AnyView(DictionaryPageView(selection: $tab)))
+        // What the window's `page { }` sets; DictionaryPageView tags its own tab inside (#3545).
         .environment(\.settingsArrivalContent, SettingsArrivalContent(page: .dictionary))
         .onPreferenceChange(SettingsRevealAnchorKey.self) { places in
           MainActor.assumeIsolated { box.mounted = Set(places.keys) }
@@ -1301,8 +1301,8 @@ struct SettingsArrivalTests {
       unpinned.scrolledAfter < unpinned.scrolledBefore,
       "the list scrolled back toward the controls: \(unpinned.scrolledBefore) to \(unpinned.scrolledAfter)")
     let learn = try await Self.dictionaryArrival(
-      at: "selfLearningDictionary", tab: .learnFrom, height: 700, scrolledToBottom: false)
-    #expect(learn.acknowledged == 9, "a Learn From row")
+      at: "selfLearningDictionary", tab: .selfLearning, height: 700, scrolledToBottom: false)
+    #expect(learn.acknowledged == 9, "a Self-Learning row")
     #expect(learn.landed == SettingsArrivalRung(id: .selfLearningDictionary, kind: .target))
     #expect(SettingsMap.takeRecordedFaults().isEmpty)
   }

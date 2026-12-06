@@ -1,0 +1,6 @@
+{
+  "language": "et",
+  "title": "Kontaktid",
+  "words": ["kontaktide vahekaart"],
+  "phrases": ["ava sõnastikus kontaktide vahekaart"]
+}

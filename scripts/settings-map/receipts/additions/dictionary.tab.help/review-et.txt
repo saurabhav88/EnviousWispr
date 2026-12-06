@@ -1,0 +1,6 @@
+{
+  "language": "et",
+  "title": "abi",
+  "words": ["sõnastiku juhend", "sõnastiku korduma kippuvad küsimused"],
+  "phrases": ["kuidas sõnastik töötab"]
+}

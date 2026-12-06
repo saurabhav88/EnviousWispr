@@ -1,0 +1,6 @@
+{
+  "language": "ro",
+  "title": "contacte",
+  "words": ["fila de contacte", "contacte în dicționar"],
+  "phrases": ["unde găsesc fila de contacte din dicționar?"]
+}

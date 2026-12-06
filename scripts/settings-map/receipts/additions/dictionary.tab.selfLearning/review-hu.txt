@@ -1,0 +1,11 @@
+{
+  "language": "hu",
+  "title": "automatikus tanulás",
+  "words": [
+    "öntanulás",
+    "tanulási beállítások"
+  ],
+  "phrases": [
+    "hol találom a szótár automatikus tanulási beállításait"
+  ]
+}

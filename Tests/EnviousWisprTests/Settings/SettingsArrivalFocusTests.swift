@@ -354,11 +354,8 @@ struct SettingsArrivalFocusTests {
        .remoteDesktopPaste, .smartInsertion, .quickAddClipboardFallback],
       [.sectionClipboard, .sectionQuickAddClipboard]
     ),
-    (
-      "dictionary.learnFrom",
-      [.selfLearningDictionary, .fixLearnedWords, .contactsSyncOnLaunch, .importContacts],
-      [.learnFrom]
-    ),
+    ("dictionary.selfLearning", [.selfLearningDictionary, .fixLearnedWords], []),
+    ("dictionary.contacts", [.contactsSyncOnLaunch, .importContacts], []),
     ("appSettings.permissions", [], [.sectionPermissions]),
     ("transcribeFile", [], [.transcribeFileSteps]),
     (
@@ -447,16 +444,13 @@ struct SettingsArrivalFocusTests {
     }
   }
 
-  /// The Learn From row offers an action button only while its model is missing, a state the default
-  /// `.unwired` picture never shows. That button opts out of the panel's place; if it did not, the
-  /// whole panel would publish as a control and a search result for it would land on the button.
-  @Test("the Learn From panel stays read-only while its row offers an action button")
-  func learnFromActionButtonDoesNotClaimThePanel() async throws {
-    let page = try await Self.render("dictionary.learnFrom.download")
-    #expect(page.kinds[.learnFrom] == .readOnly, "the panel is published as \(String(describing: page.kinds[.learnFrom]))")
-    let controls: Set<SettingsMapID> = [
-      .selfLearningDictionary, .fixLearnedWords, .contactsSyncOnLaunch, .importContacts,
-    ]
+  /// The Learn new words row offers an action button only while its model is missing, a state the
+  /// default `.unwired` picture never shows. That button opts out of the place it sits in; if it did
+  /// not, it would publish as a second control and a search result would land on the button.
+  @Test("the Self-Learning tab publishes no extra control while its row offers an action button")
+  func selfLearningActionButtonClaimsNoPlace() async throws {
+    let page = try await Self.render("dictionary.selfLearning.download")
+    let controls: Set<SettingsMapID> = [.selfLearningDictionary, .fixLearnedWords]
     let published = Set(page.kinds.filter { $0.value == .control }.keys)
     let extra = published.subtracting(controls).filter { !Self.otherRealControls.contains($0.rawValue) }
     #expect(extra.isEmpty, "unexpected controls \(extra.map(\.rawValue).sorted())")
@@ -471,7 +465,8 @@ struct SettingsArrivalFocusTests {
     // #4216: the engine page's one key view was the Start word field, now in the Spoken punctuation
     // window, so the page has none (a decrease; the rule is that adapters never ADD one).
     "dictation.microphone": 0, "dictation.engine.switchesOn": 0, "dictation.chimes": 0,
-    "dictation.pill": 0, "dictionary.learnFrom": 0, "appSettings.privacy": 0,
+    "dictation.pill": 0, "dictionary.selfLearning": 0, "dictionary.contacts": 0,
+    "appSettings.privacy": 0,
   ]
 
   @Test("no page gains a key view (a tab stop) from the adapters")

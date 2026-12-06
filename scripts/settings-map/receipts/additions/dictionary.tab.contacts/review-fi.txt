@@ -1,0 +1,12 @@
+{
+  "language": "fi",
+  "title": "Yhteystiedot",
+  "words": [
+    "yhteystietovälilehti",
+    "yhteystietoasetukset"
+  ],
+  "phrases": [
+    "missä sanakirjan yhteystiedot ovat",
+    "avaa yhteystietojen välilehti"
+  ]
+}

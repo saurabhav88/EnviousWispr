@@ -126,7 +126,7 @@ struct WordsCopyTests {
           == (n == 1 ? "Add 1 word" : "Add \(n) words"))
     }
     for n in Self.counts {
-      #expect(LearningSection.addedFeedback(n) == (n == 1 ? "Added 1 name" : "Added \(n) names"))
+      #expect(ContactsSection.addedFeedback(n) == (n == 1 ? "Added 1 name" : "Added \(n) names"))
     }
     // Usage 0 shows only the category; any use keeps the old "used N times", 1 included.
     #expect(

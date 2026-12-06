@@ -336,13 +336,44 @@
       "id": "recordUnpolishedKeybind",
       "review": "additions/recordUnpolishedKeybind.json",
       "reviewSHA256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+    },
+    {
+      "id": "dictionary.tab.selfLearning",
+      "review": "additions/dictionary.tab.selfLearning.json",
+      "reviewSHA256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+    },
+    {
+      "id": "dictionary.tab.contacts",
+      "review": "additions/dictionary.tab.contacts.json",
+      "reviewSHA256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+    },
+    {
+      "id": "dictionary.tab.help",
+      "review": "additions/dictionary.tab.help.json",
+      "reviewSHA256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
     }
   ],
-  "retiredIDs": [],
+  "retiredIDs": [
+    {
+      "id": "dictionary.tab.learnFrom",
+      "reason": "#5007: the Learn from tab was split into the Self-Learning and Contacts tabs (dictionary.tab.selfLearning, dictionary.tab.contacts).",
+      "issue": 5007
+    },
+    {
+      "id": "dictionary.tab.quickAdd",
+      "reason": "#5007: the Quick Add tab became the Help tab (dictionary.tab.help); the Quick Add steps moved there unchanged.",
+      "issue": 5007
+    },
+    {
+      "id": "learnFrom",
+      "reason": "#5007: the Learn from panel heading was removed; its switches now sit directly on the Self-Learning and Contacts tabs.",
+      "issue": 5007
+    }
+  ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84",
-    "bytes": 1995609
+    "sha256": "32f40a4a8368179efd9898713721e1c95fa2b66a332e8b7860522c948a67c5c0",
+    "bytes": 1994485
   },
   "sources": [
     {
@@ -626,7 +657,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "1f62bd9914f9ace9078a75b4e824b974d4613aebd3114f9d5d4cee5c21ca2f4d",
+      "contentSHA256": "661ee91f3df7c170c7c213913182736fc9c7db58e6cab2e030bb70fb5a248fdf",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -1973,13 +2004,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "aeb714a091e9caf55f9abc5b6b676e255abd5144a2ed0cc68ded767899561c0d",
+      "contentSHA256": "467208a0b163810979d1233d2f3b996e3edea3d36c885fc9f0b009faa1ccfa2b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3317,13 +3384,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "b07b2eb7b19510c7617a13c5a2d59b7f61e5ba5f3145058570d29bc9122a2e57",
+      "contentSHA256": "147d6fbab7207bd10c1be8b90cc570519a8d89812422b4685124d250b4cfd11c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4661,13 +4764,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "699f48e95ebd73ef137b80bc845d139cf89920ed176a1555ed9b88d33ca9c6f8",
+      "contentSHA256": "191768b795d389c75ebdcf7fb8fd0e8a5a087b3450e832d5a2d3b58f29d2bcdf",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6005,13 +6144,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "14fdeadb0daffdda277a3a016ed9503408946083f720da64cd45bfd919396f41",
+      "contentSHA256": "6b999862329597ffa5801eeb5a04a672e3e5a301912548d30065b13db1cc622b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7661,13 +7836,61 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-council-de",
+          "id": "dictionary.tab.selfLearning, dictionary.tab.contacts, dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "GPT + Gemini council checked German search vocabulary (session ew-5007-dictionary-tabs-vocab-de-2026-12-06).",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning/council-de-digest.md",
+            "sha256": "01f01edd9bbf04c8a6d6761b9059eb75f7c9ea32e13cc139ad066cf9a9265039"
+          },
+          "disposition": "Adopted the council changes the digest lists; rejected terms that copy a sibling control's own place."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "3723aeb5969f6c7c3dcff8e0e3735b235dfab3d9a0bba816c5f36666f53b0e46",
+      "contentSHA256": "95477a615849b3fefdd7bd104e26a0e50aee45461424159ee6c42088a1948db5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9014,13 +9237,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "0df4916f66a281b62f3a0aafe51e7598ea18b3d5e55dd8fe5412ce193576faf8",
+      "contentSHA256": "1f5b73fe42536f58f3d64a4f0941045b222894fc5f06325b7e1d3ddef1000627",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10392,13 +10651,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "162261bc4cd10a288d34c41cf106f7a69ec3ad1ed0245236322b19d6765989d7",
+      "contentSHA256": "4b0c0c181e9fa082c26dece0081a03d5f4f719f27c93c4ef2747f8f64799a392",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11770,13 +12065,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "a43d2aaee290ab563925b3e7d0ee87fe9d432bebaed166f850299d90f8c1b89b",
+      "contentSHA256": "a372b6362f6bbdafe0531d98d79884e6fec78475c838e38738618e72460b207f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13114,13 +13445,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "ca4554c66c1e5f2b417a7e1db20546b50e84ce1e615bb873f8bdaaef69370c05",
+      "contentSHA256": "ec29954981e22d27c8828d7f19d08de52eed69c274811d9550b7dfd76dbf034e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14458,13 +14825,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "452e999d9728f466aba3fa44f9c35ca2236ff0ef88243cd48e20c8c67831ca83",
+      "contentSHA256": "270ac3243894680e398cb9a7e721287bf9bab2fec3c1cd451f90f6e67a10e48e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15827,13 +16230,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "a8db26e1677a29c372034b2bba723a987ad04152af1df0262a4cc8f2ea7b1301",
+      "contentSHA256": "7ffff954b1d7167d1edeaeb18f6c58f32d769c4fa0150c21f9761d25c459c8c1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17171,13 +17610,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "570d03d16c3862f2725a6d7394d55b1837e04736f4a480649605913527a2b1c1",
+      "contentSHA256": "77c85256f6c8a79c511c495a64dc68ab47123d06055ec254f02ad6e990f98b5a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18515,13 +18990,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "84d6fc7aa4c8037d8371d8122d3f0788d38b878e541819bc4b3b3e2b0a7aa807",
+      "contentSHA256": "359fe023c9dd33795c8ee7acc62c8d6db5344e6ec45625eb9e435970496de43a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19859,13 +20370,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "618051558b669ad0662e488265d8cebb21bedf718b485a1b43dc8d01b524b016",
+      "contentSHA256": "380919eec00cc6bd408f2495729acc9cda72fcdef54b789ed0456dc62f1ba679",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21212,13 +21759,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "2da0ab8bdd26432bccdb83b80207762ffa9cda1e869b1d7dfe48f4df8b5528b3",
+      "contentSHA256": "d37df5e869576f8aed620a42bbc0fa11a583629d9d8a01c6d399be4fa27bc82d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22556,13 +23139,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "3edfb98dd541e4c4eca100bfa9b20bb8884c1bddf9addef750b983e2b3539c69",
+      "contentSHA256": "59fbc272ab1af754e400fe62cae3d44a9f74f04cb9dd74383258b32c990bad86",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23900,13 +24519,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "bbbff99fd5d217e688bcc0ec077b8e2e4b3503b0b2dcd2253be3af95aae36c5d",
+      "contentSHA256": "d6b26e2cb794a5b2d0f4c13f9a10d43963ad7eb366c6c4e39966747d60648e25",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25253,13 +25908,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "6df48353c300b65caea865f9fcbd38e2359b3b85140bf0560d4263ad9d1a8944",
+      "contentSHA256": "c106c84f9cdb7c83fa7521d8316798f9532c7344a458bba1f7e9591bfa75a6fa",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26597,13 +27288,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "71e3a9987a1a2fba023a18a1f4539eacfaf02fd1d27113745a78b5ca4eb67058",
+      "contentSHA256": "1ae6e1f1b69a16d25d2f1c514e959589522f4b53ea2b19d5c94abd7b80ffba02",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27950,13 +28677,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "0a135b2a4a598141a21bf22ca48a38fe224f801eafbcf0a6bc2ede843428b552",
+      "contentSHA256": "4e1b4270cb16fa098ec2c27b2ab5e4aa494677d26affdd57246f2c5a6618e764",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29294,13 +30057,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "89c8f8ef9e71397b3e0999f2bebdd494bb293dc9d78641141373b5a0d213e0f4",
+      "contentSHA256": "4c9858cc5f4fa9ea99c84a17fd3cb40cc955874e10744234e524ea7147389a13",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30638,13 +31437,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "1711c741aaff4074218e1965d7fe733c80b19c72b08861237e8525de37e10f23",
+      "contentSHA256": "d2600e58b6468edc279ade5d63654dbfac2aae7c0fab75dc8105e9e31110a9d8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31990,13 +32825,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "655fc9eadf9d5953fc09f427827d1506b4984514e9c62346afe1d033786a4c96",
+      "contentSHA256": "fe56eb100b384d815b6621136bd6b6564c382674d0a29507087340228c127a6e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33334,13 +34205,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "2fc9e88c5f086feefd5c603baa73e124a4052d80b5798278ac33a6751e0ebd7c",
+      "contentSHA256": "a5c4560e421d7472218b0cf3af5935f7ae9939c632b3798b6bcd555c64c4a7fb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34678,13 +35585,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "26db27fd82d511fde7bbe6235ebff6b5b0a981a6f4bcdcc8e1074ba5da0afe71",
+      "contentSHA256": "5437bed660e9a667537950cffa247a8a811bae3bde94ea6bac8870826ecb2948",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36022,13 +36965,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "390dc4f072ffd01d64ed9953b6e2e74061e475c69d70346bdab5a572a1a32450",
+      "contentSHA256": "a8df32c6992e34667f2917c9589c4344d5f226ebceea88809eaaf9069e69fbaf",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37375,13 +38354,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "910e816d902e2c7b6be1b7718afccdd5e395bf4c168ced9da9ba4ca16d95ab09",
+      "contentSHA256": "5ab8a547d5aa324649117c8859fa9d575b98d82a77fbe2e641c6f18d442b1244",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38719,13 +39734,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "85187d6e12f9e20a79c2e0de4f3c091bd3cbe6583f4ca1dd5a0d7f663fd12da6",
+      "contentSHA256": "5cbf14b27de99004a2bac727f383f09510311e96d09019f46e12795f8650c90a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40063,13 +41114,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "00ec2063c58ff0b3cb65331c9ea012bf9c1c5ed483052735e5c9cd68f474ae47",
+      "contentSHA256": "9773bf70f7f6a138232bad9318b9a397bb052ab5fe2dae17227c053e4cbf6f34",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41416,13 +42503,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "8705bd64270160f003b4474b0dae5eb762e8945befa16dcbe6bfc6d20fe48756",
+      "contentSHA256": "a6f69e7bbb0dd37c9d715ab2103352c347b4617c0f90f0cafdbdbe0024bb45f7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42760,13 +43883,49 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "b148a04b5726e348b0439912a037e4780a6f0d48cced6d8942fd1158c244bb02",
+      "contentSHA256": "ce685f6e4c295e8a8327d470e42ff54a4c68c3256b284cf5b8103d26f7fb0829",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44104,6 +45263,42 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.selfLearning",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.selfLearning.json",
+            "sha256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.selfLearning.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.contacts",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.contacts.json",
+            "sha256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.contacts.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "dictionary.tab.help",
+          "issue": 5007,
+          "date": "2026-12-06",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, then reviewed by one fresh isolated Codex session per language for accuracy, naturalness, and sibling separation (driver: additions/dictionary.tab.selfLearning/review-driver.py.txt); a Codex session with repo access checked the place descriptions against the code.",
+          "output": {
+            "path": "additions/dictionary.tab.help.json",
+            "sha256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/dictionary.tab.help.json; the fr and es titles the reviewers added were dropped, because the interface supplies those titles (draft-brief.md)."
         }
       ],
       "phraseExemptions": []
@@ -44146,11 +45341,13 @@
     "appSettings.tab.licenses": "cfc14a32ff5dc47b5517b7e21420ac5708cdea8be7221d1ea6a2a6d0f3d7e7b1",
     "appSettings.tab.permissions": "659b60cb068e578a1d1dad89d85db0622749e04467fcbbd65dbb456c912351f6",
     "appSettings.tab.privacy": "8e464e9327bd3bfa87b3aeb0c81c8e65f545fdc2f1cbc02248399b4767407ab5",
+    "appSettings.tab.recordings": "3698555fe77cd778b5e6b8b992029f6a5131624b10148b8a0be32a74f96ccbbc",
     "appleIntelligence.recheck": "eec7ad42218237b24ff14188f7a600f0bca66b5e030be71b8d2961947a140375",
     "appleIntelligence.status": "77b70c96cbf39f586a2efbee749aff59f2366f35bed9ddcc72491ed396df9c26",
     "autoCopyToClipboard": "a79e49f63eb9f51103413a33d246930ecb0d2be70a5974ec7a83661b3d0bc6f4",
     "autoDetectLanguage": "ae4d80aeca2c3acbaed28e1eeab1b16876224090a7ac994dfc2f566dbcc80a67",
     "autoDetectLanguage.resetSuggestions": "acd2a3a42acddd72cddac4fed0cde27604103aca16fa45485137a86be4ce52bf",
+    "automaticDictationPaste": "b672f5f91a9715f212c55a07f5770fe119fcda154813dd9746e2abc04389e1c6",
     "bluetoothGuide": "445ed828d0133e5a218c100eb2df93a59830fe4d69da484e25869c4425145a79",
     "bluetoothGuide.learnMore": "4d312e93ce5f0565e9506db62ecc1c6a42894567ec5476e1abbce81f4b47cd16",
     "cancelKeybind": "d82570c24238ed8c67c1c190172fc861780259d58cb6ec5fdfe3b1643c5dec92",
@@ -44158,14 +45355,20 @@
     "contactsSyncOnLaunch": "41f77f2ec9b9c551568bc1ded19f36e24b7d844e9f406a7ee519cc6c26939817",
     "copyLastKeybind": "3ff3f188f9d78c347cab688632896ab567441680766f5314ff72f6a7eed13a33",
     "currentEngineSection": "76daf8b646e233495d835a44f589ce2ace17612e55d4614c5478aaa740b5601e",
+    "deleteRecordings": "3294b429b076389395b6dd8b2b147252c21009ab4af4606a931ab4c55df70f29",
+    "deleteRecordings.dictations": "8efaa6b9d5b4502cb87f8c29b394180162c17d6cd5b31d515cfbb986d5df61f0",
+    "deleteRecordings.meetings": "17febef770d146d3e30bfb8bca80931a4b391ebc466d2f51490b0b81e94ce0c2",
     "dictation.tab.chimes": "b53a2626ef3c31b1717016622c2a9ac0cec8607cb9ffc5fa5a9fc3871165c2ca",
     "dictation.tab.clipboard": "9f32997b7590e008d8d6c57565e061bdf110e3cfbb9d0e7959cd47bfcb64d866",
     "dictation.tab.engine": "d1d8e08b1e101d5b5fa037998dc8d50c2002a3b537fc2f33608f95664c323dec",
     "dictation.tab.livePreview": "77a8928ba6b1bded6ac4e7ca91903f69570e119a807c6a1c06f6b506cf7d7405",
     "dictation.tab.microphone": "de630504481bebf1bcefc10165160c78c47b1d714b243e5c4bfa41455b521613",
     "dictation.tab.pill": "ac8eb7bb71f80fe1b1f7d2956f4a5583b225c58cdb0373a0d248db4e375b02ac",
-    "dictionary.tab.learnFrom": "a110a0c8cec8fa7178830d6be79544649518ca8aee2aed64502e01b7e0b8157a",
-    "dictionary.tab.quickAdd": "507afd49c9f5b7397fcbc0dc30e8292bb0b323ce71b8a84a2904adf3b6ad81a2",
+    "dictationOutputLanguage": "9e149372fb352030a5d520bdd80b2f92c7f26d88bbcf87f385b6b9baf57de396",
+    "dictationRecordingRetention": "165068ed4e54c222b41cd2286ebc81d33ff8912c326260020e864e21f47af8f1",
+    "dictionary.tab.contacts": "06082115f5dccc99f1c61f99aa0111eb056fda7195d8b38ae45f7f99a414e3db",
+    "dictionary.tab.help": "5b4ab7e1ce64a76277d83137b59557b91e3f8fb4eb1af8d82a4694144117eeaa",
+    "dictionary.tab.selfLearning": "3c466e7b707ac9d7eb98bcb12d94f4a7691b68cd78d1ba48106e35aaa4537db8",
     "dictionary.tab.vocabularyPacks": "401bfbf8999761b42550fcfb8b1ed731bd9141fa3241473f95b7628b862cfc8f",
     "dictionary.tab.yourWords": "0b2564b622300db7cec729a5e82eb2be580be1252e56d1c87a48c017a8ee910e",
     "enableAIPolish": "fb1a22e6f3a7c668a31d4b9f0fa3717e347b9cdefc6f541aef4138c1589536ae",
@@ -44176,6 +45379,7 @@
     "fastModel.tryAgain": "a88ec339bac021ca409ffd2cb8d7db62f1346f2cc55c0d029844705c740b3c2c",
     "fasterTranscription": "4d6f99017de5e7ad13a3ed2ca0e6280f30bc94171cb7a2e6f20988dcb2d69da4",
     "fillerRemoval": "7008e29d3b1dda21236631518a5cd0fe64f645dc451fcc10362ebdde45740977",
+    "fixLearnedWords": "974b844c17efb198324180a5e5fd890282108fbeaa0512d9077fa73694a9c0e3",
     "importContacts": "b99c0c0311f740a3d2f8ff9de06982759ad4282c95780e61d034383b9d665281",
     "inputDevice": "d3c15300c0b4ff3591eee60e4ea386cb5b62494ced79e01c011a4e02f4d1ea4e",
     "inputDevice.auto": "2ddd5e16524529d1cc4ab03962034666919d1282c188f11d3a40eecaad44f5e4",
@@ -44184,7 +45388,6 @@
     "inputSocket.input": "d0dc92af4c11b261bb8523ee339d31ed5bd602f6388f49037ceb6b3157c23258",
     "keepOutOfClipboardHistory": "ede29bca55183392f14b9986e3c6e481d2ca1d2fe2873db79a4d8aaea71e3703",
     "keybind.resetToDefault": "765eac97bf622e1ddb30d0dace76ef3b942c0e0f72be5b6a7b56ca42ae14405e",
-    "learnFrom": "132dbd5d38d7d6a1fd18907912195b6d47bfb9fc25556e31f49b081286f3d2ed",
     "license.gpl": "0b55c18a302405e180a46395765c7a2c5f6e5b6bb9d8e69a8e21530109fdbf77",
     "license.gpl.view": "9fdc7e7e5d7a2cb53e42bb5438ce939b58e3050ef2975a03206cfff566d6aea7",
     "license.notices": "1b34797de589398abeb2682c96c3a481e032dde8fbeb9a0d96582fc0b5a39d93",
@@ -44216,6 +45419,7 @@
     "meetingLiveWords.keepCurrent": "284df1fa1b783db5f51ecf0e302045d22e19fe57ecddd7e6f96406e5b50325a8",
     "meetingLiveWords.universal": "c1acb29da84332b353c621c52d433c95655b48cfc27b5dedcd0832d5a7642028",
     "meetingLiveWordsLanguage": "77c308e505fe0f714e82151342dc2dd27b4cea356418b1c3e424ed5a4590f54c",
+    "meetingRecordingRetention": "0983399705a58e0919d4ce75fb0ddc72cd3f8efced669859e3d88b7f0ec87d2d",
     "meetingSpeakerLabels": "ced92b6aea5468858dc4aca36461b08589e2f1d4e8c73d18b7acc125f4074ca9",
     "meetingSummaryEngine": "a3e8025b87c7365d0648535e036b67256175573bc95b22dec330e897d6498cd1",
     "meetingSummaryEngine.appleIntelligence": "edd6d793908512b37d4e975095884986eb2a2f29e7caaa96f307310151d79c46",
@@ -44294,6 +45498,7 @@
     "quickAddClipboardFallback": "4f2689a0c7de167f85115b21f331f7cb7561d25ffa5854de85df2ae4c398eb02",
     "quickAddKeybind": "2358cc5e806b39f658aecb9e7c3e3ebf851121787c3e33387defb4c59b18c2b6",
     "recordKeybind": "ef34c279d293bca87e1730a3fdebdec2b793bf4651739aaed2a4ee51ec361ed8",
+    "recordUnpolishedKeybind": "705fe55534d39774f67fdbcb9da1d0de9de68e2154fee03927c996eb9604e18f",
     "recordingChime": "f934dd94f0427b06764a34b39033f06d6e0db52c7be787a07749a31aad7f8307",
     "recordingChime.airGlint": "5c886c07c049563f9ca89ef7794f50c949295e16759b675ed69bf4a297b1d9db",
     "recordingChime.cloudPop": "5609af537a2820bc238f2ccc25b2c15aa29a69bb54039bc41dc10dc1ae143114",
@@ -44312,6 +45517,10 @@
     "recordingMode": "cbf4b1b486a8197a54377454cfa94f48ba2c6a399d036169f5f89c8097c6c9fa",
     "recordingMode.pushToTalk": "0efcf017d5b1c701e79b2ee80e469b27bbf8ccad15ff3c6e499721f340f69826",
     "recordingMode.toggle": "80bbb2f2cf09f64a6eef01f5f5c3b94277075750dff8fad1581d1f8817d4f3a0",
+    "recordingStorageUsage": "40f22ae273a32f95b6228e03dc72dc5036062c0cab82597035792fa98494ca65",
+    "recordingStorageWarningThreshold": "e2876cc89fcd3a19a4e00d19487f4e52686af550015b92a4b6f2f89fe0a562a7",
+    "recordingThresholdBehavior": "bac4c37e3af597722bd55e5ba70d1becf7e718a9e97d8f3e3a9ffdcd9e6afc9b",
+    "remoteDesktopPaste": "632566df9734570e883db72e8ae5245f795982c35e466ca9267ef8bcb9006f54",
     "restoreClipboard": "782991e80ddc9a976b8b7a8a4f2adfbf86546daa4e09004a08e8032df58c40c3",
     "s1Context": "c33b98cb2169bce9a11a9919c55d92216ab70384e307dd9a3eb5db3423c28245",
     "s1Context.email": "066a2a85cb401ebaf72f3bc8cc0d257ea09a3aafc39bcfddb0e6be8d6bee0f25",
@@ -44324,6 +45533,7 @@
     "s1Tone.formal": "8b1761ddec33a303628a3535d90a6cfeefe275beddcf73326375e03ca75ac731",
     "s1Tone.semiCasual": "062153676d7f17313d101d61ab2d6b69134b61f1f28d224e85655a10c41f32f4",
     "s1Tone.semiFormal": "1502974d8ccf74f594f04a3000e8a3166aaadb5daac96b6e37153d5541318fe2",
+    "saveDictationRecordings": "fb9f5d70b2b05c69625cab3cb03ef8bdf678aa90f6b6e6e2f813390fe8ea0b3d",
     "selfLearningDictionary": "c34c3d5e98acbd760c647bc2f105ca4f9bf902440a1aa08defbddef8c4a5ebaf",
     "selfLearningDictionary.forgetMemory": "df6f4cc0a6d055a0e8f95ed369832bb56bb7f738c3aad4f3a30c81e0bb909e1b",
     "selfLearningDictionary.learnMore": "4d312e93ce5f0565e9506db62ecc1c6a42894567ec5476e1abbce81f4b47cd16",
@@ -44331,6 +45541,7 @@
     "sendCrashReports.restart": "911ab31429bc7eb2356eb03182acba8cdb51e0da68f9babbcd0dc043fadb35b9",
     "shareUsageMetrics": "88936d8c74fdd8f951596d6a2dfd0832cc213f40af48fecde642b6e4aef1255b",
     "showInDock": "91d874f84f77ea2f3b56545f717f3c89650d9c4b90e2b88539b7d91e08ad8696",
+    "silentMicWarning": "1ca0df570a1b90116e23622263e988143f6c051d712e87662265ac1c5f4ee6db",
     "smartInsertion": "5be37d3e8bf84fb768bf634705329f6518cbfdc7b767979f221a75cf1f1ec8ed",
     "snippetKeyword": "f5af256a35ad6a750e84f6258a4464a1b4f60570b28eb20eb50a339a2ab07b5e",
     "snippets": "4ad7eb841a5a2025eafede63e75aaed354504a6b7155313c3e2f8d987328dcc9",
@@ -44351,6 +45562,9 @@
     "startWordLanguage.es": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
     "startWordLanguage.fr": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
     "startWordLanguage.it": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
+    "startWordLanguage.pl": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
+    "startWordLanguage.pt": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
+    "startWordLanguage.ru": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
     "stopOnSilence": "f5f903eb76fb6d02c99bff23889c4f05660644eea8e74068ae113adb2fc93666",
     "theme": "319c3ff571caa2431792fe5d6d9dde2dd93fa04348b44db0d6c5bd32700ed53d",
     "theme.dark": "2f0c1a25e288e68489589b4f011dc3dcedec57760d5a92663974bd04467e04cc",
@@ -44371,6 +45585,14 @@
     "unloadModel.oneHour": "c11199edb99d5c1e76481169a9aa231aedcfda664f08deaa68a4b1fb88596afe",
     "unloadModel.tenMinutes": "b7a0941e864bff62da072c0a8af80ca8d5b418cc5ba5fb7922ed4693628ade2a",
     "unloadModel.twoMinutes": "290e7be3f9c1fc6b19c8f30f05019c078524be8bd23e09e65893812e89b0218a",
+    "unloadPolishModel": "46834ff70c40d0e3476f9ce29c35b4c3b363412845730b1310fc3b5b2294bfcb",
+    "unloadPolishModel.fifteenMinutes": "2cb52811de2c70c38a9f0f9c8d6f2c1dd3ae81af44e105b57587777276d8cb17",
+    "unloadPolishModel.fiveMinutes": "b121e837b5608cf69ce624794373389f93664cde3bc81daa6c5bedc374014022",
+    "unloadPolishModel.immediately": "6e212d5e64693304c1a229ca47318dda098a9101729acec4dd51f5ff0abf234d",
+    "unloadPolishModel.never": "85a20521cb8350d88c3f74cf6b8ce0463dc31bc12974376bd7307427f0b56fac",
+    "unloadPolishModel.oneHour": "c11199edb99d5c1e76481169a9aa231aedcfda664f08deaa68a4b1fb88596afe",
+    "unloadPolishModel.tenMinutes": "b7a0941e864bff62da072c0a8af80ca8d5b418cc5ba5fb7922ed4693628ade2a",
+    "unloadPolishModel.twoMinutes": "290e7be3f9c1fc6b19c8f30f05019c078524be8bd23e09e65893812e89b0218a",
     "updateAlertInMenuBar": "0924b9964a6893062db6ae8f834f53e491b41bef35006f6072c47191090d1096",
     "whatWeCollect": "29c9a652cb34adfc14e305b04700f4f9e57ccf9f7dd053cd3aadd5b4c41c9b00",
     "whatWeCollect.seeDetails": "6568dd444b02e076aaddc7908e4591710d6fa8dfad1ff19f52b5e29edfee3865",
@@ -44394,34 +45616,7 @@
     "yourWords.export": "d28e07ce3afffe4cb87d63ae1280d03854e7c90d3da8c047b593b356f77121ef",
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
-    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
-    "appSettings.tab.recordings": "3698555fe77cd778b5e6b8b992029f6a5131624b10148b8a0be32a74f96ccbbc",
-    "deleteRecordings": "3294b429b076389395b6dd8b2b147252c21009ab4af4606a931ab4c55df70f29",
-    "deleteRecordings.dictations": "8efaa6b9d5b4502cb87f8c29b394180162c17d6cd5b31d515cfbb986d5df61f0",
-    "deleteRecordings.meetings": "17febef770d146d3e30bfb8bca80931a4b391ebc466d2f51490b0b81e94ce0c2",
-    "dictationRecordingRetention": "165068ed4e54c222b41cd2286ebc81d33ff8912c326260020e864e21f47af8f1",
-    "meetingRecordingRetention": "0983399705a58e0919d4ce75fb0ddc72cd3f8efced669859e3d88b7f0ec87d2d",
-    "recordingStorageUsage": "40f22ae273a32f95b6228e03dc72dc5036062c0cab82597035792fa98494ca65",
-    "recordingStorageWarningThreshold": "e2876cc89fcd3a19a4e00d19487f4e52686af550015b92a4b6f2f89fe0a562a7",
-    "recordingThresholdBehavior": "bac4c37e3af597722bd55e5ba70d1becf7e718a9e97d8f3e3a9ffdcd9e6afc9b",
-    "saveDictationRecordings": "fb9f5d70b2b05c69625cab3cb03ef8bdf678aa90f6b6e6e2f813390fe8ea0b3d",
-    "fixLearnedWords": "974b844c17efb198324180a5e5fd890282108fbeaa0512d9077fa73694a9c0e3",
-    "automaticDictationPaste": "b672f5f91a9715f212c55a07f5770fe119fcda154813dd9746e2abc04389e1c6",
-    "dictationOutputLanguage": "9e149372fb352030a5d520bdd80b2f92c7f26d88bbcf87f385b6b9baf57de396",
-    "silentMicWarning": "1ca0df570a1b90116e23622263e988143f6c051d712e87662265ac1c5f4ee6db",
-    "unloadPolishModel": "46834ff70c40d0e3476f9ce29c35b4c3b363412845730b1310fc3b5b2294bfcb",
-    "unloadPolishModel.fifteenMinutes": "2cb52811de2c70c38a9f0f9c8d6f2c1dd3ae81af44e105b57587777276d8cb17",
-    "unloadPolishModel.fiveMinutes": "b121e837b5608cf69ce624794373389f93664cde3bc81daa6c5bedc374014022",
-    "unloadPolishModel.immediately": "6e212d5e64693304c1a229ca47318dda098a9101729acec4dd51f5ff0abf234d",
-    "unloadPolishModel.never": "85a20521cb8350d88c3f74cf6b8ce0463dc31bc12974376bd7307427f0b56fac",
-    "unloadPolishModel.oneHour": "c11199edb99d5c1e76481169a9aa231aedcfda664f08deaa68a4b1fb88596afe",
-    "unloadPolishModel.tenMinutes": "b7a0941e864bff62da072c0a8af80ca8d5b418cc5ba5fb7922ed4693628ade2a",
-    "unloadPolishModel.twoMinutes": "290e7be3f9c1fc6b19c8f30f05019c078524be8bd23e09e65893812e89b0218a",
-    "startWordLanguage.pl": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
-    "startWordLanguage.ru": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
-    "startWordLanguage.pt": "7eaded7d0e470f09bf1bba06a5d144f33cb260c14ea4caa0f71dfb6154d632b9",
-    "remoteDesktopPaste": "632566df9734570e883db72e8ae5245f795982c35e466ca9267ef8bcb9006f54",
-    "recordUnpolishedKeybind": "705fe55534d39774f67fdbcb9da1d0de9de68e2154fee03927c996eb9604e18f"
+    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

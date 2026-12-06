@@ -6923,22 +6923,6 @@
         ]
       }
     },
-    "dictionary.tab.learnFrom": {
-      "en": {
-        "phrases": [
-          "learn new words from my corrections",
-          "learn words I correct after dictating",
-          "learn names from my contacts"
-        ]
-      },
-      "de": {
-        "phrases": [
-          "lerne neue Wörter aus meinen Korrekturen",
-          "merk dir Wörter, die ich nach dem Diktieren korrigiere",
-          "lerne Namen aus meinen Kontakten"
-        ]
-      }
-    },
     "dictionary.tab.vocabularyPacks": {
       "en": {
         "phrases": [
@@ -27907,6 +27891,953 @@
       },
       "review": "additions/recordUnpolishedKeybind.json",
       "reviewSHA256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
+    },
+    "dictionary.tab.selfLearning": {
+      "blocks": {
+        "ar": {
+          "title": "التعلّم التلقائي",
+          "words": [
+            "إعدادات التعلّم",
+            "التعلّم الذاتي"
+          ],
+          "phrases": [
+            "أين أجد إعدادات التعلّم التلقائي في القاموس؟"
+          ]
+        },
+        "bg": {
+          "title": "самообучение",
+          "words": [
+            "настройки за самообучение"
+          ],
+          "phrases": [
+            "къде са настройките за самообучение на речника",
+            "как работи самообучението при диктовка"
+          ]
+        },
+        "cs": {
+          "title": "automatické učení",
+          "words": [
+            "nastavení učení"
+          ],
+          "phrases": [
+            "otevřít nastavení automatického učení ve slovníku",
+            "kde nastavím, jak se diktování učí z oprav a používá naučená slova"
+          ]
+        },
+        "da": {
+          "title": "automatisk læring",
+          "words": [
+            "selvlæring"
+          ],
+          "phrases": [
+            "indstillinger for automatisk læring i ordbogen"
+          ]
+        },
+        "de": {
+          "words": [
+            "Lernfunktion",
+            "gelernte Wörter",
+            "Lerneinstellungen"
+          ],
+          "phrases": [
+            "aus meinen Korrekturen lernen",
+            "wo finde ich die Einstellungen fürs Selbstlernen im Wörterbuch"
+          ]
+        },
+        "el": {
+          "title": "αυτόματη εκμάθηση",
+          "words": [
+            "ρυθμίσεις εκμάθησης"
+          ],
+          "phrases": [
+            "πού είναι η καρτέλα αυτόματης εκμάθησης στο λεξικό",
+            "πού ρυθμίζω πώς η υπαγόρευση μαθαίνει από τις διορθώσεις μου και χρησιμοποιεί τις λέξεις που έμαθε"
+          ]
+        },
+        "en": {
+          "words": [],
+          "phrases": [
+            "where are the dictionary self-learning settings",
+            "how does self-learning work in dictation"
+          ]
+        },
+        "es": {
+          "words": [
+            "pestaña de aprendizaje",
+            "aprendizaje del diccionario"
+          ],
+          "phrases": [
+            "dónde están los ajustes de aprendizaje del diccionario",
+            "cómo funciona el aprendizaje de palabras en el dictado"
+          ]
+        },
+        "et": {
+          "title": "automaatne õppimine",
+          "words": [
+            "iseõppimine",
+            "õppimise seaded"
+          ],
+          "phrases": [
+            "kust leian dikteerimise automaatse õppimise seaded"
+          ]
+        },
+        "fi": {
+          "title": "automaattinen oppiminen",
+          "words": [
+            "oppimisasetukset"
+          ],
+          "phrases": [
+            "missä sanelun oppimisasetukset ovat",
+            "avaa sanakirjan automaattisen oppimisen välilehti"
+          ]
+        },
+        "fr": {
+          "words": [
+            "onglet apprentissage",
+            "réglages d’apprentissage du dictionnaire"
+          ],
+          "phrases": [
+            "où régler la façon dont le dictionnaire apprend de mes corrections",
+            "ouvrir les réglages d’apprentissage à partir de mes corrections de dictée"
+          ]
+        },
+        "hi": {
+          "title": "अपने आप सीखना",
+          "words": [],
+          "phrases": [
+            "डिक्शनरी में अपने आप सीखने वाला टैब",
+            "नए शब्द सीखने और सीखे हुए सुधार इस्तेमाल करने की सेटिंग"
+          ]
+        },
+        "hr": {
+          "title": "automatsko učenje",
+          "words": [
+            "postavke učenja",
+            "samoučenje"
+          ],
+          "phrases": [
+            "gdje su postavke automatskog učenja u rječniku",
+            "kako funkcionira učenje iz mojih ispravaka diktata"
+          ]
+        },
+        "hu": {
+          "title": "automatikus tanulás",
+          "words": [
+            "öntanulás",
+            "tanulási beállítások"
+          ],
+          "phrases": [
+            "hol találom a szótár automatikus tanulási beállításait"
+          ]
+        },
+        "it": {
+          "title": "apprendimento dalle correzioni",
+          "words": [
+            "autoapprendimento",
+            "scheda apprendimento"
+          ],
+          "phrases": [
+            "dove sono le impostazioni per imparare dalle correzioni della dettatura",
+            "apri la scheda di apprendimento del dizionario"
+          ]
+        },
+        "ja": {
+          "title": "自動学習",
+          "words": [
+            "自動学習タブ"
+          ],
+          "phrases": [
+            "辞書の自動学習タブを開く",
+            "音声入力の自動学習の設定を確認する"
+          ]
+        },
+        "ko": {
+          "title": "자동 학습",
+          "words": [
+            "자동 학습 탭",
+            "자동 학습 설정"
+          ],
+          "phrases": [
+            "받아쓰기 단어 자동 학습 설정 어디 있어",
+            "사전의 자동 학습은 어떻게 작동해"
+          ]
+        },
+        "lt": {
+          "title": "automatinis mokymasis",
+          "words": [
+            "mokymosi nustatymai"
+          ],
+          "phrases": [
+            "kur rasti automatinio mokymosi nustatymus",
+            "kaip nustatyti, kad programa mokytųsi iš mano pataisymų ir naudotų išmoktus žodžius"
+          ]
+        },
+        "lv": {
+          "title": "automātiskā mācīšanās",
+          "words": [
+            "mācīšanās iestatījumi"
+          ],
+          "phrases": [
+            "kur ir vārdnīcas automātiskās mācīšanās iestatījumi",
+            "kur iestatīt, kā vārdnīca mācās no labojumiem un lieto apgūtos vārdus"
+          ]
+        },
+        "mt": {
+          "title": "tagħlim awtomatiku",
+          "words": [
+            "tab tat-tagħlim"
+          ],
+          "phrases": [
+            "fejn insib is-settings tat-tagħlim awtomatiku?",
+            "fejn nista’ nibdel kif l-app titgħallem mill-korrezzjonijiet tiegħi?"
+          ]
+        },
+        "nl": {
+          "title": "automatisch leren",
+          "words": [
+            "zelflerend woordenboek"
+          ],
+          "phrases": [
+            "waar staan de instellingen voor automatisch leren bij dicteren",
+            "hoe werkt het zelflerende woordenboek"
+          ]
+        },
+        "pl": {
+          "title": "automatyczna nauka słów",
+          "words": [
+            "ustawienia nauki słów"
+          ],
+          "phrases": [
+            "gdzie w słowniku są ustawienia automatycznej nauki słów",
+            "gdzie ustawić, jak słownik uczy się z moich poprawek i kiedy ich używa"
+          ]
+        },
+        "pt": {
+          "title": "aprendizagem automática",
+          "words": [
+            "aba de aprendizagem"
+          ],
+          "phrases": [
+            "onde ficam as opções de aprendizagem do ditado",
+            "abrir a aba de aprendizagem automática do dicionário"
+          ]
+        },
+        "ro": {
+          "title": "învățare automată a cuvintelor",
+          "words": [
+            "setări de învățare"
+          ],
+          "phrases": [
+            "unde găsesc setările de învățare din dicționar",
+            "unde setez cum învață dictarea din corecturile mele și cum folosește cuvintele învățate"
+          ]
+        },
+        "ru": {
+          "title": "самообучение",
+          "words": [
+            "вкладка самообучения",
+            "настройки самообучения"
+          ],
+          "phrases": [
+            "где настроить самообучение словаря",
+            "открыть вкладку самообучения в словаре"
+          ]
+        },
+        "sk": {
+          "title": "automatické učenie",
+          "words": [
+            "samoučenie",
+            "nastavenia učenia"
+          ],
+          "phrases": [
+            "kde nájdem nastavenia automatického učenia v slovníku",
+            "ako funguje automatické učenie z opráv po diktovaní"
+          ]
+        },
+        "sl": {
+          "title": "samodejno učenje",
+          "words": [
+            "nastavitve učenja"
+          ],
+          "phrases": [
+            "kje so nastavitve samodejnega učenja v slovarju",
+            "kako slovar uporabi popravke iz prejšnjih narekovanj"
+          ]
+        },
+        "sv": {
+          "title": "automatisk inlärning",
+          "words": [],
+          "phrases": [
+            "var finns inställningarna för automatisk inlärning",
+            "hur fungerar automatisk inlärning i ordlistan"
+          ]
+        },
+        "tr": {
+          "title": "otomatik öğrenme",
+          "words": [
+            "öğrenme ayarları",
+            "otomatik öğrenme sekmesi"
+          ],
+          "phrases": [
+            "sözlükte otomatik öğrenme ayarları nerede",
+            "sözlükte otomatik öğrenme nasıl çalışıyor"
+          ]
+        },
+        "uk": {
+          "title": "самонавчання",
+          "words": [
+            "вкладка самонавчання",
+            "налаштування самонавчання"
+          ],
+          "phrases": [
+            "де налаштувати самонавчання словника",
+            "як працює самонавчання на моїх виправленнях після диктування"
+          ]
+        },
+        "vi": {
+          "title": "tự học từ",
+          "words": [],
+          "phrases": [
+            "mở mục tự học từ trong từ điển",
+            "xem cách từ điển học từ mình sửa và dùng lại khi nhập bằng giọng nói"
+          ]
+        },
+        "zh": {
+          "title": "自动学习",
+          "words": [
+            "听写自学习",
+            "词典自动学习"
+          ],
+          "phrases": [
+            "听写的自动学习设置在哪",
+            "打开词典的自动学习选项卡"
+          ]
+        }
+      },
+      "review": "additions/dictionary.tab.selfLearning.json",
+      "reviewSHA256": "131ac230e3d7255c98c2030f011291fe1d017b47da7982e8fd2377e0e94ea888"
+    },
+    "dictionary.tab.contacts": {
+      "blocks": {
+        "ar": {
+          "title": "جهات الاتصال",
+          "words": [
+            "تبويب جهات الاتصال",
+            "إعدادات أسماء جهات الاتصال"
+          ],
+          "phrases": [
+            "أين أجد تبويب جهات الاتصال في القاموس؟"
+          ]
+        },
+        "bg": {
+          "title": "Контакти",
+          "words": [
+            "раздел „Контакти“",
+            "настройки за имената от Контакти"
+          ],
+          "phrases": [
+            "къде в речника са настройките за имената от Контакти"
+          ]
+        },
+        "cs": {
+          "title": "kontakty",
+          "words": [
+            "karta kontaktů"
+          ],
+          "phrases": [
+            "kde jsou kontakty ve slovníku"
+          ]
+        },
+        "da": {
+          "title": "kontakter",
+          "words": [
+            "kontaktfanen",
+            "kontakter i ordbogen"
+          ],
+          "phrases": [
+            "hvor finder jeg fanen med kontakter i ordbogen?"
+          ]
+        },
+        "de": {
+          "words": [
+            "Kontaktnamen",
+            "Kontaktimport",
+            "Adressbuch"
+          ],
+          "phrases": [
+            "Namen aus dem Adressbuch ins Wörterbuch übernehmen"
+          ]
+        },
+        "el": {
+          "title": "Επαφές",
+          "words": [
+            "καρτέλα επαφών"
+          ],
+          "phrases": [
+            "πού θα βρω την καρτέλα επαφών στο λεξικό;"
+          ]
+        },
+        "en": {
+          "words": [
+            "contact names",
+            "contacts tab"
+          ],
+          "phrases": [
+            "where are the contact name settings in the dictionary"
+          ]
+        },
+        "es": {
+          "words": [
+            "pestaña de contactos",
+            "contactos del Mac"
+          ],
+          "phrases": [
+            "dónde están los ajustes de contactos en el diccionario"
+          ]
+        },
+        "et": {
+          "title": "Kontaktid",
+          "words": [
+            "kontaktide vahekaart"
+          ],
+          "phrases": [
+            "ava sõnastikus kontaktide vahekaart"
+          ]
+        },
+        "fi": {
+          "title": "Yhteystiedot",
+          "words": [
+            "yhteystietovälilehti",
+            "yhteystietoasetukset"
+          ],
+          "phrases": [
+            "missä sanakirjan yhteystiedot ovat",
+            "avaa yhteystietojen välilehti"
+          ]
+        },
+        "fr": {
+          "words": [
+            "onglet contacts",
+            "réglages des contacts"
+          ],
+          "phrases": [
+            "où trouver l’onglet contacts dans le dictionnaire"
+          ]
+        },
+        "hi": {
+          "title": "संपर्क",
+          "words": [
+            "कॉन्टैक्ट्स",
+            "संपर्क टैब",
+            "कॉन्टैक्ट्स टैब"
+          ],
+          "phrases": [
+            "डिक्शनरी में कॉन्टैक्ट्स वाला टैब कहाँ है"
+          ]
+        },
+        "hr": {
+          "title": "Kontakti",
+          "words": [
+            "kartica s kontaktima",
+            "kontakti u rječniku"
+          ],
+          "phrases": [
+            "gdje su postavke kontakata u rječniku"
+          ]
+        },
+        "hu": {
+          "title": "kontaktok",
+          "words": [
+            "kontaktok fül",
+            "névjegyek lapja"
+          ],
+          "phrases": [
+            "hol van a kontaktok fül a szótárban"
+          ]
+        },
+        "it": {
+          "title": "Contatti",
+          "words": [
+            "scheda contatti",
+            "contatti nel dizionario"
+          ],
+          "phrases": [
+            "dove trovo la scheda dei contatti nel dizionario?"
+          ]
+        },
+        "ja": {
+          "title": "連絡先",
+          "words": [
+            "連絡先タブ"
+          ],
+          "phrases": [
+            "辞書の連絡先タブを開く"
+          ]
+        },
+        "ko": {
+          "title": "연락처",
+          "words": [
+            "연락처 탭",
+            "연락처 설정"
+          ],
+          "phrases": [
+            "받아쓰기 사전에서 연락처 탭 열기"
+          ]
+        },
+        "lt": {
+          "title": "kontaktai",
+          "words": [
+            "kontaktų skiltis"
+          ],
+          "phrases": [
+            "kur žodyne rasti kontaktų skiltį"
+          ]
+        },
+        "lv": {
+          "title": "kontakti",
+          "words": [
+            "kontaktu cilne",
+            "kontakti vārdnīcā"
+          ],
+          "phrases": [
+            "kur vārdnīcā ir kontaktu cilne"
+          ]
+        },
+        "mt": {
+          "title": "kuntatti",
+          "words": [
+            "tab tal-kuntatti",
+            "kuntatti fid-dizzjunarju"
+          ],
+          "phrases": [
+            "fejn insib it-tab tal-kuntatti fid-dizzjunarju"
+          ]
+        },
+        "nl": {
+          "title": "Contacten",
+          "words": [
+            "tabblad contacten"
+          ],
+          "phrases": [
+            "waar staan mijn contacten in het woordenboek?"
+          ]
+        },
+        "pl": {
+          "title": "kontakty",
+          "words": [
+            "zakładka kontaktów"
+          ],
+          "phrases": [
+            "gdzie w słowniku są ustawienia kontaktów"
+          ]
+        },
+        "pt": {
+          "title": "contatos",
+          "words": [
+            "aba de contatos",
+            "contatos no dicionário"
+          ],
+          "phrases": [
+            "abrir a aba de contatos do dicionário"
+          ]
+        },
+        "ro": {
+          "title": "contacte",
+          "words": [
+            "fila de contacte",
+            "contacte în dicționar"
+          ],
+          "phrases": [
+            "unde găsesc fila de contacte din dicționar?"
+          ]
+        },
+        "ru": {
+          "title": "контакты",
+          "words": [
+            "вкладка контактов",
+            "раздел контактов"
+          ],
+          "phrases": [
+            "где в словаре настройки контактов"
+          ]
+        },
+        "sk": {
+          "title": "kontakty",
+          "words": [
+            "karta kontaktov"
+          ],
+          "phrases": [
+            "kde v slovníku nájdem kontakty"
+          ]
+        },
+        "sl": {
+          "title": "Stiki",
+          "words": [
+            "zavihek stiki",
+            "nastavitve stikov"
+          ],
+          "phrases": [
+            "kje v slovarju najdem zavihek s stiki"
+          ]
+        },
+        "sv": {
+          "title": "Kontakter",
+          "words": [
+            "kontaktfliken",
+            "kontakter i ordboken"
+          ],
+          "phrases": [
+            "var hittar jag inställningarna för kontaktnamn i ordboken?"
+          ]
+        },
+        "tr": {
+          "title": "kişiler",
+          "words": [
+            "kişiler sekmesi",
+            "sözlükteki kişiler"
+          ],
+          "phrases": [
+            "sözlükteki kişiler sekmesini aç"
+          ]
+        },
+        "uk": {
+          "title": "Контакти",
+          "words": [
+            "вкладка контактів"
+          ],
+          "phrases": [
+            "відкрити вкладку контактів у словнику"
+          ]
+        },
+        "vi": {
+          "title": "danh bạ",
+          "words": [
+            "tab danh bạ",
+            "danh bạ trong từ điển"
+          ],
+          "phrases": [
+            "mở tab danh bạ trong phần từ điển"
+          ]
+        },
+        "zh": {
+          "title": "通讯录",
+          "words": [
+            "联系人",
+            "通讯录设置"
+          ],
+          "phrases": [
+            "听写词典里的通讯录设置在哪"
+          ]
+        }
+      },
+      "review": "additions/dictionary.tab.contacts.json",
+      "reviewSHA256": "60652758f4b92a8f97b09c6be8bf8687bde4654928e2279626ddb5848754dc7d"
+    },
+    "dictionary.tab.help": {
+      "blocks": {
+        "ar": {
+          "title": "مساعدة",
+          "words": [
+            "دليل القاموس"
+          ],
+          "phrases": [
+            "كيف يعمل القاموس؟"
+          ]
+        },
+        "bg": {
+          "title": "помощ",
+          "words": [],
+          "phrases": [
+            "как работи речникът",
+            "често задавани въпроси за речника"
+          ]
+        },
+        "cs": {
+          "title": "nápověda",
+          "words": [
+            "návod ke slovníku"
+          ],
+          "phrases": [
+            "jak funguje slovník"
+          ]
+        },
+        "da": {
+          "title": "hjælp",
+          "words": [],
+          "phrases": [
+            "hvordan virker ordbogen",
+            "ofte stillede spørgsmål om ordbogen"
+          ]
+        },
+        "de": {
+          "words": [
+            "FAQ",
+            "Anleitung",
+            "häufige Fragen"
+          ],
+          "phrases": [
+            "wie funktioniert das Wörterbuch",
+            "wie funktioniert das Selbstlernen"
+          ]
+        },
+        "el": {
+          "title": "βοήθεια",
+          "words": [
+            "βοήθεια για το λεξικό"
+          ],
+          "phrases": [
+            "πώς λειτουργεί το λεξικό",
+            "συχνές ερωτήσεις για το λεξικό"
+          ]
+        },
+        "en": {
+          "words": [
+            "dictionary guide"
+          ],
+          "phrases": [
+            "how do i use the dictionary"
+          ]
+        },
+        "es": {
+          "words": [
+            "guía del diccionario",
+            "preguntas frecuentes del diccionario"
+          ],
+          "phrases": [
+            "cómo funciona el diccionario"
+          ]
+        },
+        "et": {
+          "title": "abi",
+          "words": [
+            "sõnastiku juhend",
+            "sõnastiku korduma kippuvad küsimused"
+          ],
+          "phrases": [
+            "kuidas sõnastik töötab"
+          ]
+        },
+        "fi": {
+          "title": "ohjeet",
+          "words": [
+            "sanakirjan käyttöohje"
+          ],
+          "phrases": [
+            "miten sanakirja toimii"
+          ]
+        },
+        "fr": {
+          "words": [
+            "guide du dictionnaire"
+          ],
+          "phrases": [
+            "comment fonctionne le dictionnaire",
+            "questions fréquentes sur le dictionnaire"
+          ]
+        },
+        "hi": {
+          "title": "मदद",
+          "words": [
+            "डिक्शनरी की मदद",
+            "डिक्शनरी के आम सवाल"
+          ],
+          "phrases": [
+            "डिक्शनरी कैसे काम करती है"
+          ]
+        },
+        "hr": {
+          "title": "pomoć",
+          "words": [
+            "upute za rječnik"
+          ],
+          "phrases": [
+            "kako radi rječnik za diktiranje"
+          ]
+        },
+        "hu": {
+          "title": "súgó",
+          "words": [],
+          "phrases": [
+            "hogyan működik a szótár",
+            "gyakori kérdések a szótárról"
+          ]
+        },
+        "it": {
+          "title": "aiuto",
+          "words": [
+            "guida al dizionario"
+          ],
+          "phrases": [
+            "come si usa il dizionario"
+          ]
+        },
+        "ja": {
+          "title": "ヘルプ",
+          "words": [
+            "辞書の使い方"
+          ],
+          "phrases": [
+            "辞書はどうやって使うの"
+          ]
+        },
+        "ko": {
+          "title": "도움말",
+          "words": [
+            "사전 사용법"
+          ],
+          "phrases": [
+            "사전은 어떻게 써요"
+          ]
+        },
+        "lt": {
+          "title": "pagalba",
+          "words": [],
+          "phrases": [
+            "kaip veikia žodynas",
+            "dažniausi klausimai apie žodyną"
+          ]
+        },
+        "lv": {
+          "title": "palīdzība",
+          "words": [
+            "vārdnīcas pamācība"
+          ],
+          "phrases": [
+            "kā darbojas vārdnīca",
+            "biežāk uzdotie jautājumi par vārdnīcu"
+          ]
+        },
+        "mt": {
+          "title": "għajnuna",
+          "words": [],
+          "phrases": [
+            "kif nuża d-dizzjunarju"
+          ]
+        },
+        "nl": {
+          "title": "help",
+          "words": [
+            "uitleg woordenboek"
+          ],
+          "phrases": [
+            "hoe gebruik ik het woordenboek"
+          ]
+        },
+        "pl": {
+          "title": "pomoc",
+          "words": [
+            "pomoc ze słownikiem"
+          ],
+          "phrases": [
+            "jak działa słownik",
+            "jak korzystać ze słownika"
+          ]
+        },
+        "pt": {
+          "title": "ajuda",
+          "words": [
+            "guia do dicionário"
+          ],
+          "phrases": [
+            "como usar o dicionário"
+          ]
+        },
+        "ro": {
+          "title": "ajutor",
+          "words": [
+            "întrebări frecvente"
+          ],
+          "phrases": [
+            "cum funcționează dicționarul",
+            "cum se folosește dicționarul"
+          ]
+        },
+        "ru": {
+          "title": "справка",
+          "words": [
+            "справка по словарю",
+            "частые вопросы о словаре"
+          ],
+          "phrases": [
+            "как работает словарь"
+          ]
+        },
+        "sk": {
+          "title": "pomocník",
+          "words": [
+            "návod na prácu so slovníkom",
+            "časté otázky o slovníku"
+          ],
+          "phrases": [
+            "ako funguje slovník pri diktovaní",
+            "ako sa slovník učí nové slová"
+          ]
+        },
+        "sl": {
+          "title": "pomoč",
+          "words": [
+            "navodila za slovar",
+            "pogosta vprašanja o slovarju"
+          ],
+          "phrases": [
+            "kako deluje slovar"
+          ]
+        },
+        "sv": {
+          "title": "hjälp",
+          "words": [
+            "ordbokshjälp"
+          ],
+          "phrases": [
+            "hur fungerar ordboken"
+          ]
+        },
+        "tr": {
+          "title": "Yardım",
+          "words": [
+            "sözlük kılavuzu"
+          ],
+          "phrases": [
+            "sözlük nasıl çalışır",
+            "sözlükle ilgili sık sorulan sorular"
+          ]
+        },
+        "uk": {
+          "title": "довідка",
+          "words": [
+            "інструкція до словника"
+          ],
+          "phrases": [
+            "як користуватися словником"
+          ]
+        },
+        "vi": {
+          "title": "trợ giúp",
+          "words": [
+            "hướng dẫn dùng từ điển"
+          ],
+          "phrases": [
+            "từ điển hoạt động thế nào"
+          ]
+        },
+        "zh": {
+          "title": "帮助",
+          "words": [
+            "词典用法",
+            "词典指南"
+          ],
+          "phrases": [
+            "词典怎么用"
+          ]
+        }
+      },
+      "review": "additions/dictionary.tab.help.json",
+      "reviewSHA256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
     }
+  },
+  "retired": {
+    "dictionary.tab.learnFrom": "#5007: the Learn from tab was split into the Self-Learning and Contacts tabs (dictionary.tab.selfLearning, dictionary.tab.contacts).",
+    "dictionary.tab.quickAdd": "#5007: the Quick Add tab became the Help tab (dictionary.tab.help); the Quick Add steps moved there unchanged.",
+    "learnFrom": "#5007: the Learn from panel heading was removed; its switches now sit directly on the Self-Learning and Contacts tabs."
   }
 }

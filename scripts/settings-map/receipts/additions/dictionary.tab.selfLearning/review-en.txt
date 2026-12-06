@@ -1,0 +1,8 @@
+{
+  "language": "en",
+  "words": [],
+  "phrases": [
+    "where are the dictionary self-learning settings",
+    "how does self-learning work in dictation"
+  ]
+}

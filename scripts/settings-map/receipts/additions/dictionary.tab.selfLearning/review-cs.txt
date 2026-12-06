@@ -1,0 +1,9 @@
+{
+  "language": "cs",
+  "title": "automatické učení",
+  "words": ["nastavení učení"],
+  "phrases": [
+    "otevřít nastavení automatického učení ve slovníku",
+    "kde nastavím, jak se diktování učí z oprav a používá naučená slova"
+  ]
+}

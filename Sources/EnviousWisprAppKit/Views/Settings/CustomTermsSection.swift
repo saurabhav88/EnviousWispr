@@ -4,7 +4,7 @@ import SwiftUI
 /// A pending bulk-delete confirmation, keyed by request rather than a bare
 /// boolean (#1703) — the confirmation's content depends on which IDs were
 /// selected, so `.sheet(item:)` is the correct presentation, matching the
-/// data-dependent sheet pattern this repo already uses (`YourWordsView`).
+/// data-dependent sheet pattern this repo already uses (`DictionaryPageView`).
 private struct BulkDeleteRequest: Identifiable {
   let id = UUID()
   let ids: Set<UUID>
@@ -22,7 +22,7 @@ private enum CustomTermsToolbarMetrics {
 struct CustomTermsSection<Actions: View>: View {
   /// The page-level actions (Add word / Import / Export), rendered on the same
   /// line as the word count instead of in a band above this card. Passed in
-  /// rather than built here because they belong to `YourWordsView` — they open
+  /// rather than built here because they belong to `DictionaryPageView` — they open
   /// its sheets and use its export plumbing — while the count they sit beside
   /// is this view's own projection. Taking them as a view keeps that ownership
   /// and still puts them on one line.
@@ -165,7 +165,7 @@ struct CustomTermsSection<Actions: View>: View {
         }
       }
     }
-    // The pane pins this header only while it fits (`YourWordsView`), so it
+    // The pane pins this header only while it fits (`DictionaryPageView`), so it
     // reports its own height.
     .background(
       GeometryReader { proxy in

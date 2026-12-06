@@ -1,0 +1,10 @@
+{
+  "language": "de",
+  "words": [
+    "automatisches Wortlernen",
+    "Lerneinstellungen"
+  ],
+  "phrases": [
+    "wo finde ich die Einstellungen fürs Selbstlernen im Wörterbuch"
+  ]
+}

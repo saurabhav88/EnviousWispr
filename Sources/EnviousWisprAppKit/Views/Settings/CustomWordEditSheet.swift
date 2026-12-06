@@ -8,7 +8,7 @@ import SwiftUI
 /// Phase 1 (#637): `noSuggestionsAvailable` flag surfaces AFM degeneration
 /// instead of silently leaving the chip area empty.
 /// Phase 4 (#634) extracted from `WordFixSettingsView.swift`. Visibility raised
-/// to `internal` so `YourWordsView` and `CustomTermsSection` can both present
+/// to `internal` so `DictionaryPageView` and `CustomTermsSection` can both present
 /// it. Match Strictness picker added (bible §19 Q4) wired to
 /// `CustomWord.minSimilarityOverride`. Empty-canonical guard added on `.task`
 /// AFM call to prevent degenerate input on the Add path.

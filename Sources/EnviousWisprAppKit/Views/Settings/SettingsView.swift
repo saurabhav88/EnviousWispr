@@ -642,7 +642,7 @@ struct UnifiedWindowView: View {
     case .aiPolish:
       page(.aiPolish) { AIPolishSettingsView() }
     case .dictionary:
-      page(.dictionary) { YourWordsView(selection: $navigationState.dictionaryTab) }
+      page(.dictionary) { DictionaryPageView(selection: $navigationState.dictionaryTab) }
     case .snippets:
       page(.snippets) { SnippetsView() }
     case .appSettings:

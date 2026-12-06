@@ -1,0 +1,11 @@
+{
+  "language": "lv",
+  "title": "kontakti",
+  "words": [
+    "kontaktu cilne",
+    "kontakti vārdnīcā"
+  ],
+  "phrases": [
+    "kur vārdnīcā ir kontaktu cilne"
+  ]
+}
