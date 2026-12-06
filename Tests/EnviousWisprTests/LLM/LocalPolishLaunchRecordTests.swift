@@ -326,7 +326,7 @@ struct LocalPolishLaunchRecordTests {
     let manager = LocalPolishProcessManager()
     let recorder = Recorder()
     await manager.setStateObserver { recorder.record($0.lifecycle) }
-    let starting = Task { await manager.start(configuration: configuration) }
+    let starting = Task { await manager.startAndReport(configuration: configuration) }
     try await BoundedWait.until(watchPending)
     let leaf = try #require(fixture.launchFolders().first)
     let socket = fixture.launchParent + "/" + leaf + "/s.sock"
@@ -334,7 +334,7 @@ struct LocalPolishLaunchRecordTests {
     try #require(FileManager.default.fileExists(atPath: socket))
     try #require(unlink(socket) == 0)
     parked.activate()
-    await starting.value
+    let startup = await starting.value
     // The first launch was promoted, found without its socket, and restarted once.
     let ready = await recorder.first(from: 0) { state in
       guard case .ready(let endpoint) = state.state else { return false }
@@ -342,7 +342,242 @@ struct LocalPolishLaunchRecordTests {
     }
     #expect(ready != nil, "\(recorder.states)")
     #expect(try fixture.launches().count == 2)
+    if case .ready(let reported) = startup.event.lifecycle.state {
+      #expect(reported.socketPath != socket)
+      #expect(await manager.probeHealth(expecting: reported) { _ in .green } == .green)
+    } else {
+      Issue.record("startup did not return the replacement connection")
+    }
     await manager.stop()
+  }
+
+  @Test(
+    "equivalent checks share inference within one selection and download",
+    arguments: ["equivalent", "reselected", "new_download"])
+  func servingProbeCoalesces(request: String) async throws {
+    let fixture = try Fixture()
+    defer { fixture.cleanup() }
+    let manager = LocalPolishProcessManager()
+    var configuration = fixture.configuration()
+    configuration.owningModel = .egOne
+    await manager.start(configuration: configuration)
+    let (go, release) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    defer { release.finish() }
+    let calls = OSAllocatedUnfairLock(initialState: 0)
+    let probe: LocalPolishHealthProbe = { _ in
+      calls.withLock { $0 += 1 }
+      for await _ in go {}
+      return .green
+    }
+
+    guard case .admitted(let original, let first) = await manager.admitServingProbe(
+      for: .egOne, selection: 1, epoch: 1, operation: probe)
+    else {
+      Issue.record("the live helper did not admit its check")
+      return
+    }
+    let checkAgain: LocalPolishHealthProbe = { _ in
+      calls.withLock { $0 += 1 }
+      return .yellow(reason: "second_check")
+    }
+    let secondSelection = request == "reselected" ? 2 : 1
+    let downloadID: UUID? = request == "new_download" ? UUID() : nil
+    let next = try #require(await withDeadline(seconds: 5) {
+      await manager.admitServingProbe(
+        for: .egOne, selection: secondSelection, epoch: 1, downloadID: downloadID,
+        operation: checkAgain)
+    })
+    release.finish()
+    #expect(await first.value == .green)
+    if request == "equivalent" {
+      guard case .admitted(let restated, let second) = next else {
+        Issue.record("an equivalent check did not join the in-flight inference")
+        return
+      }
+      #expect(original == restated)
+      #expect(await second.value == .green)
+      #expect(calls.withLock { $0 } == 1)
+    } else {
+      guard case .draining = next,
+        case .admitted(_, let second) = await manager.admitServingProbe(
+          for: .egOne, selection: secondSelection, epoch: 1, downloadID: downloadID,
+          operation: checkAgain)
+      else {
+        Issue.record("the old check did not drain before a fresh inference")
+        return
+      }
+      #expect(await second.value == .yellow(reason: "second_check"))
+      #expect(calls.withLock { $0 } == 2)
+    }
+    await manager.stop()
+  }
+
+  #if DEBUG
+    @Test("a refresh without admitted files leaves repair with the startup owner")
+    func unadmittedRefreshKeepsStartupRepairOwner() async throws {
+      let fixture = try Fixture()
+      defer { fixture.cleanup() }
+      try Data().write(to: fixture.root.appendingPathComponent("hold_ready"))
+      let (polls, started) = AsyncStream<Int32>.makeStream(bufferingPolicy: .bufferingOldest(1))
+      var configuration = fixture.configuration()
+      configuration.onReadinessPollForTesting = { pid in started.yield(pid); started.finish() }
+      let target = LocalPolishTarget(configuration: configuration)
+      let coordinator = LocalPolishServerCoordinator()
+      let first = coordinator.claimActivationIntent(for: .egOne)
+      let startup = Task {
+        await coordinator.startForDictation(target, intent: first, canRepair: true, onHold: {})
+      }
+      let pid = try #require(await withDeadline(seconds: 5) {
+        for await pid in polls { return Optional(pid) }
+        return nil
+      } ?? nil)
+      try FileManager.default.removeItem(at: fixture.model)
+      let refresh = coordinator.claimActivationIntent(for: .egOne)
+      guard case .deferred? = await coordinator.reuseResidentSelection(.egOne, intent: refresh) else {
+        Issue.record("the refresh took over a launch it could not repair")
+        return
+      }
+      await coordinator.dictationSelectionFinished(intent: refresh)
+      try #require(kill(pid, SIGTERM) == 0)
+      guard case .failed(let evidence?)? = await withDeadline(seconds: 8, operation: { await startup.value }),
+        case .granted = await coordinator.claimCacheRepair(.egOne, intent: first, evidence: evidence)
+      else {
+        Issue.record("the original startup lost its one repair attempt")
+        return
+      }
+      await coordinator.cacheRepairReadFinished(intent: first, admitted: false)
+      await coordinator.dictationSelectionFinished(intent: first)
+      await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+    }
+  #endif
+
+  @Test("a missing EG-1 draft folder is a repairable model miss, before spawning")
+  func missingDraftKeepsRepairEligibility() async throws {
+    let fixture = try Fixture()
+    defer { fixture.cleanup() }
+    var configuration = fixture.configuration()
+    configuration.spec = LocalPolishLaunchSpec(
+      engineKind: .enviousDecode, modelID: .egOne,
+      artifactIdentity: configuration.spec.artifactIdentity,
+      serverBinaryURL: fixture.binary, modelURL: fixture.root,
+      contextTokens: 4096, learnedWordAdapterURL: nil,
+      extraArguments: [], learnedWordAdapterArguments: [],
+      draftModelURL: fixture.root.appendingPathComponent("missing-draft"))
+    let manager = LocalPolishProcessManager()
+    let attempt = await manager.startAndReport(configuration: configuration)
+    #expect(attempt.event.lifecycle.state == .failed(reason: "model_missing"))
+    #expect(attempt.repairable)
+    #expect(try fixture.launches().isEmpty)
+    await manager.stop()
+  }
+
+  @Test(
+    "usage exit only repairs when an admitted location disappeared",
+    arguments: [false, true], [false, true])
+  func missingLocationDuringStartupKeepsRepairEligibility(
+    removeDraft: Bool, sendingPreamble: Bool
+  ) async throws {
+    let fixture = try Fixture()
+    defer { fixture.cleanup() }
+    let draft = fixture.root.appendingPathComponent("draft")
+    try FileManager.default.createDirectory(at: draft, withIntermediateDirectories: false)
+    let preExit = removeDraft ? "/bin/rmdir \"$1\"\n" : ""
+    try Data("#!/bin/sh\n\(preExit)exit 64\n".utf8).write(to: fixture.binary)
+    let spec = LocalPolishLaunchSpec(
+      engineKind: .enviousDecode, modelID: .egOne,
+      artifactIdentity: fixture.configuration().spec.artifactIdentity,
+      serverBinaryURL: fixture.binary, modelURL: fixture.root,
+      contextTokens: 4096, learnedWordAdapterURL: nil,
+      extraArguments: [], learnedWordAdapterArguments: [], draftModelURL: draft)
+    let configuration = LocalPolishProcessManager.Configuration(
+      spec: spec, makeLaunch: { _, _ in
+        // The fixture never reads stdin. More than a pipe buffer ensures the
+        // helper's exit is seen by the parent during the preamble write.
+        .init(arguments: [draft.path], stdinPreamble: sendingPreamble ? Data(count: 1_048_576) : nil)
+      }
+    ).inLaunchHome(fixture.launchHome)
+    let manager = LocalPolishProcessManager()
+    let result = await manager.startAndReport(configuration: configuration)
+    #expect(FileManager.default.fileExists(atPath: draft.path) != removeDraft)
+    if sendingPreamble { #expect(result.event.lifecycle.state == .failed(reason: "spawn_failed")) }
+    #expect(result.repairable == removeDraft)
+    await manager.stop()
+  }
+
+  @Test("a refresh inherits the repair allowance regardless of checker retry", arguments: [false, true])
+  func preparingRefreshKeepsSpentRepairAllowance(retryChecker: Bool) async throws {
+    let fixture = try Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let target = LocalPolishTarget(configuration: fixture.configuration())
+    let request = LocalPolishTarget(
+      configuration: target.configuration, retriesAdapterFallback: retryChecker)
+    let first = coordinator.claimActivationIntent(for: .egOne)
+    try FileManager.default.removeItem(at: fixture.model)
+    guard case .failed(let evidence?) = await coordinator.startForDictation(
+      request, intent: first, canRepair: true, onHold: {})
+    else {
+      Issue.record("the first missing model did not produce repair evidence")
+      return
+    }
+    try #require(await coordinator.beginRemoval(
+      for: .s1Mini, intent: coordinator.claimIntent(), stillWanted: { true }))
+    let claimDuringRemoval = await coordinator.claimCacheRepair(.egOne, intent: first, evidence: evidence)
+    await coordinator.endRemoval()
+    guard case .granted = claimDuringRemoval else {
+      Issue.record("a removal on another model discarded this model's repair evidence")
+      return
+    }
+
+    let refresh = coordinator.claimActivationIntent(for: .egOne)
+    await coordinator.cacheRepairReadFinished(intent: first, admitted: true)
+    await coordinator.dictationSelectionFinished(intent: first)
+    guard case .failed(let refreshedEvidence?) = await coordinator.startForDictation(
+      target, intent: refresh, canRepair: true, onHold: {})
+    else {
+      Issue.record("the refreshed launch did not reach the missing-model case")
+      return
+    }
+    switch await coordinator.claimCacheRepair(.egOne, intent: refresh, evidence: refreshedEvidence) {
+    case .spent: break
+    case .stale, .granted: Issue.record("preparation renewed the spent cache repair allowance")
+    }
+    await coordinator.dictationSelectionFinished(intent: refresh)
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+  }
+
+  @Test("a summary replacement cannot leave an older startup eligible for repair")
+  func replacedLaunchCannotAuthorizeOldRepair() async throws {
+    let fixture = try Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let target = LocalPolishTarget(configuration: fixture.configuration())
+    let intent = coordinator.claimIntent()
+    try FileManager.default.removeItem(at: fixture.model)
+    let failed = await coordinator.startForDictation(
+      target, intent: intent, canRepair: true, onHold: {})
+    guard case .failed(let evidence?) = failed else {
+      Issue.record("the deliberately missing model never produced eligible failure evidence")
+      return
+    }
+
+    // This holder does not change the dictation selection stamp. Its new launch is nevertheless
+    // live by the time the old runtime asks whether it may recheck the files.
+    try Data("base".utf8).write(to: fixture.model)
+    guard case .granted(let token) = await coordinator.reserveForSummary(.egOne) else {
+      Issue.record("summary could not reserve the failed engine")
+      return
+    }
+    await coordinator.transition(to: .run(target), intent: coordinator.claimIntent(), reservation: token)
+    #expect(await coordinator.endpoint(for: .egOne) != nil)
+    let claim = await coordinator.claimCacheRepair(.egOne, intent: intent, evidence: evidence)
+    switch claim {
+    case .stale: break
+    case .spent, .granted:
+      Issue.record("startup failure was not invalidated by the serving replacement")
+    }
+    await coordinator.releaseSummaryReservation(token)
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
   }
 
   @Test("a launch replaced while its watch registration is pending leaves the successor alone")
@@ -366,8 +601,8 @@ struct LocalPolishLaunchRecordTests {
     await manager.stop()
   }
 
-  @Test("a helper that dies while its watch registration is pending takes its own startup exit")
-  func diesWhileRegistrationIsPending() async throws {
+  @Test("a startup death keeps its repair eligibility before watch registration", arguments: [0, SIGBUS, SIGTERM])
+  func diesWhileRegistrationIsPending(signal: Int32) async throws {
     let fixture = try Fixture()
     defer { fixture.cleanup() }
     let (configuration, parked, watchPending) = Self.parked(fixture)
@@ -375,16 +610,22 @@ struct LocalPolishLaunchRecordTests {
     let manager = LocalPolishProcessManager()
     let recorder = Recorder()
     await manager.setStateObserver { recorder.record($0.lifecycle) }
-    let starting = Task { await manager.start(configuration: configuration) }
+    let starting = Task { await manager.startAndReport(configuration: configuration) }
     try await BoundedWait.until(watchPending)
-    EGOneOutsideStopRecoveryTests.Ending.nonzeroExit.apply(to: try fixture.lastPID())
+    let pid = try fixture.lastPID()
+    if signal == 0 {
+      EGOneOutsideStopRecoveryTests.Ending.nonzeroExit.apply(to: pid)
+    } else {
+      try #require(kill(pid, signal) == 0)
+    }
     let failed = await recorder.first(from: 0) {
       if case .failed = $0.state { true } else { false }
     }
     #expect(
       failed?.state == .failed(reason: "crashed_during_start"), "\(String(describing: failed))")
     parked.activate()
-    await starting.value
+    let result = await starting.value
+    #expect(result.repairable == (signal != SIGTERM))
     #expect(await manager.activeEndpoint() == nil)
     #expect(recorder.states.contains { Self.isReady($0) } == false)
     #expect(fixture.launchFolders().isEmpty)

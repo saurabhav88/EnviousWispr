@@ -2,6 +2,7 @@ import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
+import Observation
 import Testing
 import os
 
@@ -61,12 +62,18 @@ struct DictationActivationOutcomeTests {
     /// Builds another model's runtime over the same fake server, delivery and coordinator.
     let sibling: @MainActor (LocalPolishModelID) -> (LocalPolishRuntime, Facts, ReleaseRecorder)
     let coordinator: LocalPolishServerCoordinator
+    let controller: ModelDeliveryController
+    let fixture: EGOneAdapterLifecycleTests.Fixture
     let cleanup: () -> Void
   }
 
   /// An admitted EG-1 over the shared fake server (the `EGOneRecordingRecoveryTests` rig), with
   /// the probe answered by `ProbeScript`.
-  func makeRig() async throws -> Rig {
+  func makeRig(
+    prepareRepair: (@MainActor @Sendable () async -> Bool)? = nil,
+    withAdapter: Bool = false,
+    launch: @escaping LocalPolishLaunchConfigurationFactory = TestLocalPolishEngine.launch
+  ) async throws -> Rig {
     let fixture = try Fixture()
     let suite = "eg1-activation-outcome-\(UUID().uuidString)"
     let store = try #require(TestDefaults.suite(suite))
@@ -81,13 +88,18 @@ struct DictationActivationOutcomeTests {
     let controller = ModelDeliveryController(defaults: TestDefaults.suite(suite)!)
     let delivery = EGOneDeliveryAdapter(
       controller: controller, registration: registration, version: nil, defaults: store)
+    if let prepareRepair {
+      delivery.installLegacyUpgradeHooks(
+        beforeEnsure: prepareRepair, beforeDecline: { _ in true }, onAdmitted: {})
+    }
     try #require(await delivery.adoptIfPresent(), "fixture model was not admitted")
     let manifest = EGOneManifest(
       modelName: LLMProvider.egOneModelName, version: "v2-sharded",
       contextTokens: 4096, promptTemplateID: "eg1-v1", minAppVersion: "0",
       downloadURL: URL(string: "https://example.invalid/eg1.gguf")!)
     let probe = ProbeScript()
-    let engine = TestLocalPolishEngine(makeHealthProbe: { _, _ in { _ in probe.answer() } })
+    let engine = TestLocalPolishEngine(
+      makeLaunchConfiguration: launch, makeHealthProbe: { _, _ in { _ in probe.answer() } })
     let coordinator = LocalPolishServerCoordinator()
     let make: @MainActor (LocalPolishModelID) -> (LocalPolishRuntime, Facts, ReleaseRecorder) = {
       model in
@@ -95,7 +107,8 @@ struct DictationActivationOutcomeTests {
       let runtime = LocalPolishRuntime(
         manifest: manifest.runtimeFacts(expectedModelName: LLMProvider.egOneModelName),
         serverBinaryURL: fixture.binary, delivery: delivery,
-        engine: fixture.engine(engine), defaults: store, coordinator: coordinator, modelID: model)
+        engine: fixture.engine(engine), defaults: store, coordinator: coordinator, modelID: model,
+        learnedWordAdapterProvider: { withAdapter ? fixture.adapter : nil })
       runtime.isActiveProvider = { facts.active }
       runtime.isSharedEngineBusy = { facts.busy }
       runtime.downloadConfirmationQuietPeriod = .zero
@@ -106,7 +119,7 @@ struct DictationActivationOutcomeTests {
     let (runtime, facts, releases) = make(.egOne(.full))
     return Rig(
       runtime: runtime, probe: probe, facts: facts, releases: releases, sibling: make,
-      coordinator: coordinator,
+      coordinator: coordinator, controller: controller, fixture: fixture,
       cleanup: {
         runtime.terminateServerForAppQuit()
         store.removePersistentDomain(forName: suite)
@@ -323,6 +336,344 @@ struct DictationActivationOutcomeTests {
       rig.coordinator.dictationAdmissionOpenNow(for: .egOne(.mini), endpoint: second) == false)
   }
 
+  #if DEBUG
+  enum HandoffEnding: CaseIterable, Sendable { case finish, cancel, quit }
+
+  @Test("a requested switch only probes when it completes", arguments: HandoffEnding.allCases)
+  func modelSwitchDuringChangeFinishesItsOwnProbe(ending: HandoffEnding) async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    let checks = ReleaseRecorder(), settled = ReleaseRecorder()
+    var terminal: DictationActivationOutcome?
+    rig.runtime.onDictationActivationSettledForTesting = { terminal = $0; settled.record() }
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await checks.record() }
+    let queued = ReleaseRecorder(), dequeued = ReleaseRecorder(), resumeReplay = ReleaseRecorder()
+    await rig.coordinator.observePendingStartsForTesting { phase in
+      if phase == .queued { await queued.record() }
+      if phase == .dequeued, ending == .quit {
+        await dequeued.record()
+        #expect(await resumeReplay.reach(1))
+      }
+    }
+    try #require(await rig.coordinator.beginRemoval(for: .s1Mini, intent: 0) { true })
+    let activation = rig.runtime.activateForDictation()
+    let sawStart = await queued.reach(1)
+    var replay: Task<Void, Never>?
+    if ending == .quit {
+      replay = Task { await rig.coordinator.endRemoval() }
+      try #require(await dequeued.reach(1), "quit after the drain took the run")
+      rig.runtime.terminateServerForAppQuit()
+    } else if ending == .cancel {
+      activation.cancel()
+    }
+    if ending != .finish {
+      let cancelled = await withDeadline(seconds: 5) { await activation.value }
+      #expect(cancelled == .deferred, "ending the wait should not require the physical change to finish")
+    }
+    resumeReplay.record()
+    if let replay { await replay.value } else { await rig.coordinator.endRemoval() }
+    try #require(sawStart)
+    try #require(await settled.reach(1), "the queued work did not settle after replay")
+    #expect(checks.count == 0)
+    if ending == .quit {
+      #expect(rig.probe.calls == 0)
+      #expect(terminal == .deferred)
+      return
+    }
+    #expect(rig.probe.calls == 1)
+    #expect(rig.runtime.health == .green)
+    let serving = try #require(await rig.runtime.activeEndpoint())
+    #expect(terminal == .ready(serving))
+    if ending == .finish { #expect(await activation.value == .ready(serving)) }
+  }
+
+  @Test("leaving local polish during a Full boot with Mini queued stops both sizes")
+  func switchToCloudDuringBoot() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    let (mini, _, _) = rig.sibling(.egOne(.mini))
+    let starting = ReleaseRecorder()
+    rig.runtime.onLifecycleAppliedForTesting = { if case .starting = $0.state { starting.record() } }
+    let queued = ReleaseRecorder()
+    await rig.coordinator.observePendingStartsForTesting { if $0 == .queued { await queued.record() } }
+    let checks = ReleaseRecorder()
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await checks.record() }
+    try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
+    let first = rig.runtime.activateForDictation()
+    try #require(await starting.reach(1))
+    let next = mini.activateForDictation()
+    try #require(await queued.reach(1))
+    for model in [rig.runtime.modelID, mini.modelID] {
+      await rig.coordinator.transition(to: .idle(model), intent: rig.coordinator.claimIntent())
+    }
+    try Data().write(to: rig.fixture.root.appendingPathComponent("release_ready"))
+    #expect(await withDeadline(seconds: 5) { await first.value } == .deferred)
+    #expect(await withDeadline(seconds: 5) { await next.value } == .deferred)
+    #expect(await rig.coordinator.residentModelForTesting == nil)
+    #expect(try rig.fixture.launches().count == 1, "the deselected Mini was never launched")
+    #expect(rig.probe.calls == 0)
+    #expect(checks.count == 0)
+  }
+
+  enum ReplayHold: CaseIterable, Sendable { case lease, summary }
+
+  @Test("a rejected replay still owns its single cache repair", arguments: ReplayHold.allCases)
+  func rejectedReplayRepairsOnce(hold: ReplayHold) async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    let (mini, _, _) = rig.sibling(.egOne(.mini))
+    guard case .ready = await rig.runtime.activateForDictation().value else {
+      Issue.record("the outgoing model did not become ready")
+      return
+    }
+    let release: @MainActor () async -> Void
+    switch hold {
+    case .lease:
+      guard case .granted(let lease) = await rig.runtime.acquireLocalServerLease() else {
+        Issue.record("the outgoing model did not grant a lease")
+        return
+      }
+      release = { await rig.runtime.releaseLocalServerLease(lease) }
+    case .summary:
+      guard case .granted(let reservation) = await rig.coordinator.reserveForSummary(.egOne) else {
+        Issue.record("the coordinator did not grant the summary hold")
+        return
+      }
+      release = { await rig.coordinator.releaseSummaryReservation(reservation) }
+    }
+    let settled = ReleaseRecorder(), checks = ReleaseRecorder()
+    var terminal: DictationActivationOutcome?
+    mini.onDictationActivationSettledForTesting = { terminal = $0; settled.record() }
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await checks.record() }
+    // Script a real pre-ready exit on the next child for this fixture's requested model, not
+    // a launch timeout or an injected manager outcome. The succeeding retry uses the same bytes.
+    let args = try #require(try rig.fixture.launches().last)
+    let modelIndex = try #require(args.firstIndex(of: "-m"))
+    let modelPath = try #require(args.indices.contains(modelIndex + 1) ? args[modelIndex + 1] : nil)
+    try Data(modelPath.utf8).write(to: rig.fixture.root.appendingPathComponent("reject_model_once"))
+    let activation = mini.activateForDictation()
+    #expect(await withDeadline(seconds: 5) { await activation.value } == .deferred)
+    #expect(checks.count == 0)
+    await release()
+    try #require(await settled.reach(1))
+    let endpoint = try #require(await mini.activeEndpoint())
+    #expect(terminal == .ready(endpoint))
+    #expect(checks.count == 1)
+    #expect(try rig.fixture.launches().count == 3)
+    #expect(rig.probe.calls == 2)
+  }
+  @Test("a replay that starts before a summary still owes its probe after release")
+  func replayedStartupWaitsForSummaryRelease() async throws {
+    let polling = ReleaseRecorder(), queued = ReleaseRecorder(), settled = ReleaseRecorder()
+    let rig = try await makeRig(withAdapter: true, launch: { model, artifact, binary, path, tokens, adapter in
+      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens, adapter)
+      configuration.onReadinessPollForTesting = { _ in Task { @MainActor in polling.record() } }
+      return configuration
+    })
+    defer { rig.cleanup() }
+    await rig.coordinator.observePendingStartsForTesting { phase in
+      if phase == .queued { await queued.record() }
+    }
+    rig.runtime.onDictationActivationSettledForTesting = { _ in settled.record() }
+    try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
+    try Data().write(to: rig.fixture.root.appendingPathComponent("fail_adapter"))
+    try #require(await rig.coordinator.beginRemoval(for: .s1Mini, intent: 0) { true })
+    let activation = rig.runtime.activateForDictation(retriesAdapterFallback: true)
+    try #require(await queued.reach(1))
+    let replay = Task { await rig.coordinator.endRemoval() }
+    try #require(await polling.reach(1))
+
+    let reserve = Task { await rig.runtime.reserveServerForSummary() }
+    try #require(await rig.coordinator.awaitDrainWaitForTesting())
+    try Data().write(to: rig.fixture.root.appendingPathComponent("release_ready"))
+    let reservation = try #require(await withDeadline(seconds: 5) { await reserve.value })
+    guard case .granted(let token) = reservation else {
+      Issue.record("the summary never reserved the replaying server")
+      return
+    }
+    try #require(await withDeadline(seconds: 5) { await replay.value } != nil)
+    #expect(await withDeadline(seconds: 5) { await activation.value } == .deferred)
+    #expect(rig.probe.calls == 0)
+    let serving = try #require(await rig.runtime.activeEndpoint())
+    #expect(serving.hasLearnedWordAdapter == false)
+    await rig.runtime.releaseServerReservation(token)
+    try #require(await settled.reach(1))
+    #expect(rig.probe.calls == 1)
+    #expect(rig.runtime.health == .green)
+    #expect(await rig.runtime.activeEndpoint() == serving)
+    #expect(try rig.fixture.launches().count == 2)
+  }
+
+  @Test("a stopped helper is unavailable even if activation had reached the probe")
+  func stoppedHelperIsNotReadyUnchecked() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    rig.runtime.isSharedEngineBusy = { [runtime = rig.runtime] in
+      runtime.terminateServerForAppQuit()
+      return true
+    }
+    defer { rig.runtime.isSharedEngineBusy = nil }
+
+    #expect(await rig.runtime.activateForDictation().value == .deferred)
+    #expect(rig.probe.calls == 0)
+  }
+
+  @Test("a queued refresh waits to probe until the summary releases the server")
+  func queuedRefreshWaitsForSummaryRelease() async throws {
+    let polling = ReleaseRecorder(), settled = ReleaseRecorder()
+    let rig = try await makeRig(launch: { model, artifact, binary, path, tokens, adapter in
+      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens, adapter)
+      configuration.onReadinessPollForTesting = { _ in Task { @MainActor in polling.record() } }
+      return configuration
+    })
+    defer { rig.cleanup() }
+    rig.runtime.onDictationActivationSettledForTesting = { _ in settled.record() }
+    try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
+    let starting = rig.runtime.activateForDictation()
+    try #require(await polling.reach(1))
+    let reserve = Task { await rig.runtime.reserveServerForSummary() }
+    try #require(await rig.coordinator.awaitDrainWaitForTesting())
+    let refresh = rig.runtime.activateForDictation()
+    #expect(await withDeadline(seconds: 5) { await refresh.value } == .deferred)
+    try Data().write(to: rig.fixture.root.appendingPathComponent("release_ready"))
+    let reservation = try #require(await withDeadline(seconds: 5) { await reserve.value })
+    guard case .granted(let token) = reservation else {
+      Issue.record("the summary did not reserve the starting server")
+      return
+    }
+    #expect(await withDeadline(seconds: 5) { await starting.value } == .deferred)
+    #expect(rig.probe.calls == 0)
+    // The summary does not actually load its model, as when the caller cancels after reserving.
+    await rig.runtime.releaseServerReservation(token)
+    try #require(await settled.reach(2))
+    #expect(rig.probe.calls == 1)
+    #expect(rig.runtime.health == .green)
+    #expect(try rig.fixture.launches().count == 1)
+  }
+
+  @Test("a same-model refresh waits for cache repair and owns the one retry")
+  func equivalentRefreshJoinsRepairPreparation() async throws {
+    let preparing = ReleaseRecorder(), permitRepair = ReleaseRecorder()
+    let rig = try await makeRig(prepareRepair: {
+      preparing.record()
+      return await permitRepair.reach(1)
+    })
+    defer {
+      permitRepair.record()
+      rig.cleanup()
+    }
+    let queued = ReleaseRecorder(), checks = ReleaseRecorder()
+    await rig.coordinator.observePendingStartsForTesting { phase in
+      if phase == .queued { await queued.record() }
+    }
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await checks.record() }
+    let marker = rig.fixture.root.appendingPathComponent("reject_model_once")
+    let model = rig.fixture.root.appendingPathComponent("base-install/eg-1-00001-of-00002.gguf")
+    try Data(model.path.utf8).write(to: marker)
+    let original = rig.runtime.activateForDictation()
+    try #require(await preparing.reach(1), "the first launch did not reach repair preparation")
+    try Data(model.path.utf8).write(to: marker)
+    let refresh = rig.runtime.activateForDictation()
+    try #require(await queued.reach(1, deadline: .seconds(5)), "the refresh did not wait for the repair")
+    #expect(try rig.fixture.launches().count == 1)
+    try FileManager.default.removeItem(at: marker)
+    permitRepair.record()
+
+    let outcome = try #require(await withDeadline(seconds: 5) { await refresh.value })
+    let live = try #require(await rig.runtime.activeEndpoint())
+    #expect(outcome == .ready(live))
+    #expect(await withDeadline(seconds: 5) { await original.value } == .deferred)
+    #expect(checks.count == 1)
+    #expect(try rig.fixture.launches().count == 2)
+    #expect(rig.probe.calls == 1)
+  }
+
+  @Test("a refresh of a held retry does not spend a second cache repair")
+  func refreshDoesNotRenewRepairAllowance() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    let reading = ReleaseRecorder(), letRepairFinish = ReleaseRecorder(), settled = ReleaseRecorder()
+    await rig.controller.setBeforeExistingCacheValidationForTesting {
+      await reading.record()
+      if await reading.count == 1 { #expect(await letRepairFinish.reach(1)) }
+    }
+    defer { letRepairFinish.record() }
+    rig.runtime.onDictationActivationSettledForTesting = { _ in settled.record() }
+    let marker = rig.fixture.root.appendingPathComponent("reject_model_once")
+    let fixtureModel = rig.fixture.root.appendingPathComponent("base-install/eg-1-00001-of-00002.gguf")
+    try Data(fixtureModel.path.utf8).write(to: marker)
+    let original = rig.runtime.activateForDictation()
+    try #require(await reading.reach(1), "the first rejected child did not begin repair")
+    guard case .granted(let summary) = await rig.coordinator.reserveForSummary(.egOne) else {
+      Issue.record("the summary could not hold the retry")
+      return
+    }
+    letRepairFinish.record()
+    #expect(await withDeadline(seconds: 5) { await original.value } == .deferred)
+    try Data(fixtureModel.path.utf8).write(to: marker)
+    let refresh = rig.runtime.activateForDictation()
+    #expect(await withDeadline(seconds: 5) { await refresh.value } == .deferred)
+    await rig.coordinator.releaseSummaryReservation(summary)
+    try #require(await settled.reach(2))
+    #expect(reading.count == 1)
+    #expect(try rig.fixture.launches().count == 2)
+    #expect(rig.probe.calls == 0)
+  }
+
+  enum StartupObserver: CaseIterable, Sendable { case outcome, void }
+
+  // The live child waits for the test, crossing two normal 500 ms readiness-poll intervals.
+  @Test("cancelling a caller leaves its selected startup paced and owned", arguments: StartupObserver.allCases)
+  func cancellingStartupObservation(observer: StartupObserver) async throws {
+    let receivedPoll = ReleaseRecorder()
+    let polls = OSAllocatedUnfairLock<[(Int32, ContinuousClock.Instant)]>(initialState: [])
+    let rig = try await makeRig(launch: { model, artifact, binary, path, tokens, adapter in
+      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens, adapter)
+      configuration.onReadinessPollForTesting = { pid in
+        polls.withLock { $0.append((pid, .now)) }
+        Task { @MainActor in receivedPoll.record() }
+      }
+      return configuration
+    })
+    defer { rig.cleanup() }
+    let settled = ReleaseRecorder(), checks = ReleaseRecorder()
+    var terminal: DictationActivationOutcome?
+    rig.runtime.onDictationActivationSettledForTesting = { terminal = $0; settled.record() }
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await checks.record() }
+    try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
+    let cancel: () -> Void
+    let returned: @Sendable () async -> Bool
+    switch observer {
+    case .outcome:
+      let handle = rig.runtime.activateForDictation()
+      cancel = { handle.cancel() }
+      returned = { await handle.value == .deferred }
+    case .void:
+      let handle = try #require(rig.runtime.activateAndProbe())
+      cancel = { handle.cancel() }
+      returned = { await handle.value; return true }
+    }
+
+    try #require(await receivedPoll.reach(1))
+    let pid = polls.withLock { $0[0].0 }
+    cancel()
+    #expect(await withDeadline(seconds: 5) { await returned() } == true)
+    try #require(await receivedPoll.reach(3))
+    let observations = polls.withLock { Array($0.prefix(3)) }
+    #expect(observations.allSatisfy { $0.0 == pid })
+    #expect(observations[0].1.duration(to: observations[1].1) >= .milliseconds(500))
+    #expect(observations[1].1.duration(to: observations[2].1) >= .milliseconds(500))
+    try Data().write(to: rig.fixture.root.appendingPathComponent("release_ready"))
+    try #require(await settled.reach(1))
+    let endpoint = try #require(await rig.runtime.activeEndpoint())
+    #expect(terminal == .ready(endpoint))
+    #expect(try rig.fixture.lastPID() == pid)
+    #expect(try rig.fixture.launches().count == 1)
+    #expect(rig.probe.calls == 1)
+    #expect(checks.count == 0)
+  }
+  #endif
+
   @Test("a selection change while the confirmation runs keeps the notice back")
   func selectionChangeDuringConfirmation() async throws {
     let rig = try await makeRig()
@@ -367,18 +718,30 @@ struct DictationActivationOutcomeTests {
     rig.facts.active = false
     miniFacts.active = true
     rig.runtime.deactivate()
-    _ = await mini.activateForDictation().value
+    let fullCacheChecks = ReleaseRecorder()
+    await rig.controller.setBeforeExistingCacheValidationForTesting { await fullCacheChecks.record() }
+    let activation = mini.activateForDictation()
+    #expect(await withDeadline(seconds: 5) { await activation.value } == .deferred)
+    #expect(fullCacheChecks.count == 0, "the awaited summary still owns the server, so no load failed")
+    #expect(rig.probe.calls == 1, "only the initial Full activation probed")
     #expect(mini.serverActivity != .ready, "the summary did not defer the switch")
     mini.transferCompleted()
     #expect(mini.pendingDownloadNotice == nil)
 
+    let noticePublished = ReleaseRecorder()
+    withObservationTracking {
+      _ = mini.pendingDownloadNotice
+    } onChange: {
+      Task { @MainActor in noticePublished.record() }
+    }
     await rig.runtime.releaseServerReservation(reservation)
     await rig.coordinator.awaitSelectionAfterSummaryForTesting()
-    // Told once at the release and once after the deferred start ran.
+    // The release announces residency before the owning activation finishes its probe.
     #expect(await miniReleases.reach(2), "the deferred start was never announced")
-    await mini.awaitDownloadConfirmationForTesting()
-    let notice = try #require(mini.pendingDownloadNotice, "the booted model was never confirmed")
+    try #require(await noticePublished.reach(1), "the booted model was never confirmed")
+    let notice = try #require(mini.pendingDownloadNotice)
     #expect(await mini.isCurrent(notice))
+    #expect(rig.probe.calls == 2, "the handoff reused its probe to confirm the download")
   }
 
   @Test("a confirmation stands aside when a take used the engine, and the next release asks again")
@@ -409,6 +772,126 @@ struct DictationActivationOutcomeTests {
     await rig.runtime.awaitDownloadConfirmationForTesting()
     #expect(rig.probe.calls == callsBefore + 1)
     #expect(rig.runtime.pendingDownloadNotice != nil, "the pill stayed stuck after a cancelled take")
+  }
+
+  @Test("work admitted after inference keeps the notice and ready verdict waiting")
+  func contentionBeforePublicationDiscardsTheGreenResult() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    rig.facts.busy = true
+    #expect(await rig.runtime.activateForDictation().value == .readyUnchecked)
+    #expect(await completeTransfer(rig) != nil)
+    rig.facts.busy = false
+
+    // The first epoch belongs to the quiet inference. Once the runtime has applied the
+    // measurement, a workload claims the helper before that result can leave activation.
+    rig.runtime.sharedEngineAdmissionEpoch = { [runtime = rig.runtime] in
+      runtime.health == .green ? 2 : 1
+    }
+    defer { rig.runtime.sharedEngineAdmissionEpoch = nil }
+    #expect(await rig.runtime.activateForDictation().value == .readyUnchecked)
+    #expect(rig.probe.calls == 1)
+    #expect(rig.runtime.pendingDownloadNotice == nil)
+
+    rig.runtime.sharedEngineAdmissionEpoch = { 2 }
+    rig.runtime.confirmPendingDownload()
+    await rig.runtime.awaitDownloadConfirmationForTesting()
+    #expect(rig.runtime.pendingDownloadNotice != nil)
+  }
+
+  @Test("the presenter requires a fresh check when work used the helper after a notice queued")
+  func queuedNoticeRetainsItsOriginalAdmissionEpoch() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    rig.runtime.sharedEngineAdmissionEpoch = { 1 }
+    _ = await rig.runtime.activateForDictation().value
+    _ = await completeTransfer(rig)
+    let queued = try #require(rig.runtime.pendingDownloadNotice)
+    #expect(rig.runtime.isLive(queued))
+
+    rig.runtime.sharedEngineAdmissionEpoch = { 2 }
+    #expect(rig.runtime.isLive(queued) == false)
+    let priorChecks = rig.probe.calls
+    rig.runtime.confirmPendingDownload()
+    await rig.runtime.awaitDownloadConfirmationForTesting()
+    let confirmed = try #require(rig.runtime.pendingDownloadNotice)
+    #expect(rig.probe.calls == priorChecks + 1)
+    #expect(rig.runtime.isLive(confirmed))
+  }
+
+  #if DEBUG
+    @Test("a helper replaced before publication gets the selected check")
+    func lateRecoveryKeepsSelectionProbe() async throws {
+      let rig = try await makeRig()
+      defer { rig.cleanup() }
+      guard case .ready(let original) = await rig.runtime.activateForDictation().value else {
+        Issue.record("the fixture did not start")
+        return
+      }
+      let coordinator = rig.coordinator
+      let (events, recovered) = AsyncStream<LocalPolishEndpoint>.makeStream(
+        bufferingPolicy: .bufferingOldest(1))
+      await coordinator.setStateObserver(for: rig.runtime.modelID) { event in
+        if case .ready(let endpoint) = event.lifecycle.state, endpoint != original {
+          recovered.yield(endpoint)
+          recovered.finish()
+        }
+      }
+      var replacement: LocalPolishEndpoint?
+      rig.runtime.beforeProbePublicationForTesting = { tested in
+        guard tested == original else { return }
+        do {
+          try FileManager.default.removeItem(atPath: tested.socketPath)
+        } catch {
+          Issue.record("could not remove the fixture socket")
+          return
+        }
+        replacement = await withDeadline(seconds: 8) {
+          for await endpoint in events { return Optional(endpoint) }
+          return nil
+        } ?? nil
+      }
+      defer { rig.runtime.beforeProbePublicationForTesting = nil }
+      let checks = rig.probe.calls
+      let refreshed = await rig.runtime.activateForDictation().value
+      let live = try #require(replacement)
+      #expect(refreshed == .ready(live))
+      #expect(rig.probe.calls == checks + 2)
+    }
+  #endif
+
+  @Test("a queued download notice waits for dictation admission after an unrelated removal")
+  func noticeWaitsForOtherModelRemoval() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    _ = await rig.runtime.activateForDictation().value
+    _ = await completeTransfer(rig)
+    let notice = try #require(rig.runtime.pendingDownloadNotice)
+    let checks = rig.probe.calls
+
+    try #require(await rig.coordinator.beginRemoval(for: .s1Mini, intent: 0) { true })
+    #expect(rig.runtime.isLive(notice) == false)
+    await rig.coordinator.endRemoval()
+    #expect(rig.runtime.isLive(notice))
+    await rig.runtime.awaitDownloadConfirmationForTesting()
+    #expect(rig.probe.calls == checks)
+  }
+
+  @Test("a refresh checks a still-serving helper after its installed model disappears")
+  func existingHelperCanBeCheckedWhenFilesAreMissing() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    guard case .ready(let original) = await rig.runtime.activateForDictation().value else {
+      Issue.record("the fixture did not start")
+      return
+    }
+    let modelFile = rig.fixture.root.appendingPathComponent(
+      "base-install/eg-1-00001-of-00002.gguf")
+    try FileManager.default.removeItem(at: modelFile)
+    let checks = rig.probe.calls
+    #expect(await rig.runtime.activateForDictation().value == .ready(original))
+    #expect(rig.probe.calls == checks + 1)
+    #expect(try rig.fixture.launches().count == 1)
   }
 
   @Test("claiming the engine cancels a waiting confirmation; the next release asks again")

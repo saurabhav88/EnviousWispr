@@ -93,6 +93,7 @@ struct LocalPolishSummaryHoldTests {
   @Test("the projection is up while earlier requests drain, and withdrawn if cancelled")
   func projectionDuringDrainAndCancel() async throws {
     let f = Fixture()
+    let epoch = f.set.summaryAdmissionEpoch
     await f.makeResident(.egOne)
     guard
       case .granted(let check) = await f.coordinator.acquireLease(
@@ -110,6 +111,8 @@ struct LocalPolishSummaryHoldTests {
     holding.cancel()
     #expect(await holding.value == .cancelled)
     #expect(f.set.summaryHeldProvider == nil)
+    #expect(f.set.summaryAdmissionEpoch == epoch)
+
     await f.coordinator.releaseLease(check)
 
     // And granted once the drain ends.
