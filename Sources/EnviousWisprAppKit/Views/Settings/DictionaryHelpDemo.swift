@@ -79,21 +79,20 @@ struct DictionaryHelpDemo: View {
     .task(id: PlaybackKey(isOnScreen: isOnScreen, reduceMotion: reduceMotion)) { await play() }
   }
 
-  /// One pass of the loop per cycle until the task is cancelled.
+  /// One pass each time the demo comes into view, then it rests on the final frame. About
+  /// 3.7 seconds of motion, under the 5 seconds after which a reader needs a way to stop it
+  /// (WCAG 2.2.2 Pause, Stop, Hide; #5007 whole-diff review).
   private func play() async {
     // Reduce Motion: `shownPhase` already draws the final frame; nothing to play.
     guard !reduceMotion, isOnScreen else { return }
     do {
-      while true {
-        phase = .heard
-        try await Task.sleep(for: .seconds(1.4))
-        withAnimation(.easeInOut(duration: 0.25)) { phase = .selected }
-        try await Task.sleep(for: .seconds(1.2))
-        withAnimation(.easeInOut(duration: 0.2)) { phase = .fixed }
-        try await Task.sleep(for: .seconds(0.7))
-        withAnimation(.easeOut(duration: 0.35)) { phase = .learned }
-        try await Task.sleep(for: .seconds(3.2))
-      }
+      phase = .heard
+      try await Task.sleep(for: .seconds(1.4))
+      withAnimation(.easeInOut(duration: 0.25)) { phase = .selected }
+      try await Task.sleep(for: .seconds(1.2))
+      withAnimation(.easeInOut(duration: 0.2)) { phase = .fixed }
+      try await Task.sleep(for: .seconds(0.7))
+      withAnimation(.easeOut(duration: 0.35)) { phase = .learned }
     } catch {
       // Cancelled: Help left the screen or Reduce Motion changed. Expected, nothing to report.
     }

@@ -131,6 +131,9 @@ struct DictionaryPageView: View {
   /// The Your Words list's search on opening; empty in the app. Lets the render tests reach the
   /// searching state through the real page (#3545).
   var initialSearchQuery = ""
+  /// The Your Words export outcome. Here, not in `YourWordsTab`, because the tab unmounts on a
+  /// tab switch while an export can still be writing; its late outcome must still show (#5007).
+  @State private var exportNotice: CustomWordsExportNotice?
 
   var body: some View {
     @Bindable var settings = settings
@@ -166,6 +169,17 @@ struct DictionaryPageView: View {
     // directive 2026-07-03) — this page opts out of that container's ONE
     // shared ScrollView, not out of its type scale.
     .font(.stBody)
+    .alert(
+      exportNotice?.title ?? "",
+      isPresented: Binding(
+        get: { exportNotice != nil },
+        set: { if !$0 { exportNotice = nil } }
+      )
+    ) {
+      Button("OK", role: .cancel) { exportNotice = nil }
+    } message: {
+      Text(exportNotice?.message ?? "")
+    }
   }
 
   /// The tab this view draws, as arrival identifies content (#3545).
@@ -178,7 +192,7 @@ struct DictionaryPageView: View {
   @ViewBuilder
   private var selectedTabPane: some View {
     if selection == .yourWords {
-      YourWordsTab(initialSearchQuery: initialSearchQuery)
+      YourWordsTab(exportNotice: $exportNotice, initialSearchQuery: initialSearchQuery)
     } else {
       DictionaryTabScroller(arrivalContent: drawnTab) {
         otherTabContent

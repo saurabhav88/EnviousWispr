@@ -16,7 +16,7 @@ private enum YourWordsSheetRoute: String, Identifiable {
 
 /// The Your Words tab of the Dictionary page (#5007; the body `DictionaryPageView` drew
 /// before). It owns the tab's one `CustomTermListProjection`, handed to the list and to
-/// the Export button, so both read the same prepared library; its sheets, export notice,
+/// the Export button, so both read the same prepared library; its sheets,
 /// notices and switching card; and its own pane, whose pinned lazy stack keeps the list's
 /// controls in view (`DictionaryTabScroller`). Mounted only while its tab is selected, so
 /// its state resets on a tab switch, as it always has.
@@ -28,12 +28,15 @@ struct YourWordsTab: View {
   @State private var list: CustomTermListProjection
   @State private var sheetRoute: YourWordsSheetRoute?
   // Outcome-to-message mapping is shared with `BulkDeleteConfirmSheet` so both
-  // export entry points present the identical copy (#1703).
-  @State private var exportNotice: CustomWordsExportNotice?
+  // export entry points present the identical copy (#1703). Owned and shown by
+  // `DictionaryPageView`, which stays mounted across tab switches: an export that
+  // finishes after the user left Your Words still reports its outcome (#5007).
+  @Binding var exportNotice: CustomWordsExportNotice?
 
   /// `initialSearchQuery` lets a render test show the list mid-search (the Clear button,
   /// #3482, #3545); the app always opens it empty.
-  init(initialSearchQuery: String = "") {
+  init(exportNotice: Binding<CustomWordsExportNotice?>, initialSearchQuery: String = "") {
+    _exportNotice = exportNotice
     _list = State(initialValue: CustomTermListProjection(initialQuery: initialSearchQuery))
   }
 
@@ -53,18 +56,7 @@ struct YourWordsTab: View {
       // the pane's `LazyVStack` for its header to pin.
       CustomTermsSection(list: list) { actionButtons }
     }
-    // Outside the pane, so a sheet or notice never depends on a lazy row being drawn.
-    .alert(
-      exportNotice?.title ?? "",
-      isPresented: Binding(
-        get: { exportNotice != nil },
-        set: { if !$0 { exportNotice = nil } }
-      )
-    ) {
-      Button("OK", role: .cancel) { exportNotice = nil }
-    } message: {
-      Text(exportNotice?.message ?? "")
-    }
+    // Outside the pane, so a sheet never depends on a lazy row being drawn.
     .sheet(item: $sheetRoute) { route in
       switch route {
       case .addTerm:
