@@ -171,8 +171,8 @@ enum LanePartitioner {
         terms: words.compactMap { word in
           guard word.source != .pack, word.learnedAt == nil else { return nil }
           var promptWord = word
-          let learned = Set(word.learnedAliases)
-          promptWord.aliases.removeAll { learned.contains($0) }
+          let learned = word.learnedAliasKeys
+          promptWord.aliases.removeAll { learned.contains(CustomWord.persistedSpellingKey($0)) }
           return promptWord
         }, generation: generation)
     )

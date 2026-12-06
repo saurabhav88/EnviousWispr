@@ -366,7 +366,7 @@ enum CustomWordsMutationPolicy {
   /// This type's own dedup rule, named so the import path cannot accidentally
   /// reach for the compare engine's stronger matching key (PR-F2a).
   static func importPersistenceKey(_ s: String) -> String {
-    s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    CustomWord.persistedSpellingKey(s)
   }
 
   /// The ONE rule for valid persisted learned provenance (#996 §3c): aliases

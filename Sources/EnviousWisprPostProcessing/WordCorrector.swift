@@ -4,7 +4,7 @@ import os
 
 /// Pure, Sendable word correction engine.
 ///
-/// Six-pass replacement:
+/// Literal Hard swaps reserve their spans first. The remaining text uses six passes:
 /// 0. **N-gram compound match** -- concatenate 1-3 adjacent words, match against canonicals
 ///    with spaces removed. Catches "Chat G P T" -> "ChatGPT", "Open A I" -> "OpenAI".
 /// 1. **Exact multi-word alias** -- O(1) lookup for multi-word aliases (longest match first).
@@ -40,18 +40,17 @@ public struct WordCorrector: Sendable {
   /// alias for them. See plan §3.4 global-behavior caveat.
   static let emojiTriggerReservedWords: Set<String> = ["emoji", "emoticon"]
 
-  /// #3105: a placeholder written by `maskCheckerOnlySurfaces`.
-  static func isMaskedLearnedSurface(_ token: String) -> Bool {
+  /// An inert token carrying protected original text or a selected Hard swap.
+  static func isProtectedToken(_ token: String) -> Bool {
     token.unicodeScalars.first == "\u{E000}" && token.unicodeScalars.last == "\u{E001}"
   }
 
   /// True if any token in the slice (after punctuation strip + lowercase) is a
-  /// reserved trigger word, or a masked learned surface (#3105,
-  /// `maskCheckerOnlySurfaces`). Used by Pass 0/1/2 to skip multi-word
-  /// substitutions that would consume either.
+  /// reserved trigger word or a protected token. Compound and multi-word
+  /// correction must leave either intact.
   static func sliceContainsReservedTriggerWord(_ slice: ArraySlice<String>) -> Bool {
     for token in slice {
-      if isMaskedLearnedSurface(token) { return true }
+      if isProtectedToken(token) { return true }
       let core = stripPunctuationStatic(token).lowercased()
       if emojiTriggerReservedWords.contains(core) { return true }
     }
@@ -220,12 +219,15 @@ public struct WordCorrector: Sendable {
     /// single and multi-word keys whose winning claim is checker-only (a learned
     /// sound-alike, or a born-learned word's own spelling) plus every
     /// born-learned multi-word canonical (which has no exact self-entry).
-    /// `correct` masks each occurrence before Pass 0 and restores it after the
-    /// last pass, so NO pass can rewrite it or any word inside it: not a fuzzy
-    /// match to a nearby manual alias ("microphones" learned, "microphone"
-    /// manual), not a manual alias on a word inside a learned phrase, not the
-    /// domain-peeled form ("microphones.com"). Codex PR-1 review rounds 1-2.
+    /// Deterministic correction leaves these surfaces intact except where an
+    /// explicit Hard swap has already claimed part or all of the original span.
     public let checkerOnlyKeys: Set<String>
+    let checkerOnlyMaxSpan: Int
+    let learnedCanonicalKeys: Set<String>
+    let learnedCanonicalMaxSpan: Int
+    let hardSwaps: [String: TriggerOwner]
+    let compoundOwners: [String: TriggerOwner]
+    let hardSwapLengthsByFirstToken: [String: [Int]]
 
     /// #5177: scorer features for every fuzzy pool entry, computed once per lookup
     /// build instead of once per scored pair. Each array is index-parallel to the
@@ -335,6 +337,8 @@ public struct WordCorrector: Sendable {
     /// checker-only winner leaves its key with no swap rather than reviving the
     /// claim it shadowed.
     package var checkerOnly: Bool = false
+    var literalAliasKey: String? = nil
+    var isUserAlias: Bool = false
   }
 
   /// A key claimed twice in an ordinary namespace, recorded rather than logged.
@@ -578,9 +582,14 @@ public struct WordCorrector: Sendable {
     let packWords = words.filter { $0.source == .pack }
     let nonPackWords = words.filter { $0.source != .pack }
     var index = ExactTriggerIndex()
+    let claimsByWord = nonPackWords.map { (word: $0, learnedKeys: $0.learnedAliasKeys) }
+    func isCheckerOnly(_ alias: String, word: CustomWord, learnedKeys: Set<String>) -> Bool {
+      word.learnedAt != nil || (!learnedKeys.isEmpty
+        && learnedKeys.contains(CustomWord.persistedSpellingKey(alias)))
+    }
 
     // Non-pack aliases: last writer wins in the ordinary namespaces.
-    for word in nonPackWords {
+    for (word, learnedKeys) in claimsByWord {
       // Empty keys are NOT filtered, here or below. The construction this
       // replaces inserted them, and a refactor that quietly drops entries is
       // not a refactor. They are inert at runtime (Pass 0 requires three
@@ -599,7 +608,8 @@ public struct WordCorrector: Sendable {
         }
         let owner = TriggerOwner(
           wordID: word.id, canonical: word.canonical, isPack: false,
-          checkerOnly: word.isCheckerOnly(alias: alias))
+          checkerOnly: isCheckerOnly(alias, word: word, learnedKeys: learnedKeys),
+          literalAliasKey: key, isUserAlias: word.source == .user)
         if namespace == .multi { index.multi[key] = owner } else { index.single[key] = owner }
       }
     }
@@ -626,7 +636,7 @@ public struct WordCorrector: Sendable {
     // FIRST-wins here while canonical-vs-canonical is last-wins, and a later
     // canonical can overwrite an earlier alias. Three rules, one map — the
     // reason a hand-rolled mirror kept getting this wrong.
-    for word in nonPackWords {
+    for (word, learnedKeys) in claimsByWord {
       let nospace = word.canonical.replacingOccurrences(of: " ", with: "").lowercased()
       index.nospace[nospace] = TriggerOwner(
         wordID: word.id, canonical: word.canonical, isPack: false,
@@ -636,7 +646,8 @@ public struct WordCorrector: Sendable {
         guard index.nospace[aliasNospace] == nil else { continue }
         index.nospace[aliasNospace] = TriggerOwner(
           wordID: word.id, canonical: word.canonical, isPack: false,
-          checkerOnly: word.isCheckerOnly(alias: alias))
+          checkerOnly: isCheckerOnly(alias, word: word, learnedKeys: learnedKeys),
+          literalAliasKey: alias.lowercased(), isUserAlias: word.source == .user)
       }
     }
 
@@ -817,6 +828,21 @@ public struct WordCorrector: Sendable {
     let preparedPackSingleFuzzy = packSingleFuzzyCandidates.map { preparer.prepare($0.surface) }
     let preparedPackCanonicals = packLowercasedCanonicals.map { preparer.prepare($0) }
 
+    let learnedCanonicalKeys = Set(nonPackWords.filter { $0.learnedAt != nil }.map { $0.canonical.lowercased() })
+    let checkerOnlyKeys = Set(triggerIndex.single.filter(\.value.checkerOnly).keys)
+      .union(triggerIndex.multi.filter(\.value.checkerOnly).keys)
+      .union(
+        nonPackWords.filter { $0.learnedAt != nil && $0.canonical.contains(" ") }
+          .map { $0.canonical.lowercased() })
+    let hardSwaps = triggerIndex.single.merging(triggerIndex.multi) { _, multi in multi }
+      .filter { $0.value.isUserAlias && !$0.value.checkerOnly }
+    var lengths: [String: Set<Int>] = [:]
+    for key in hardSwaps.keys {
+      let parts = key.split(separator: " ", omittingEmptySubsequences: false)
+      guard let first = parts.first, !first.isEmpty else { continue }
+      lengths[String(first), default: []].insert(parts.count)
+    }
+
     return Lookups(
       singleAliasMap: singleAliasMap,
       multiAliasMap: multiAliasMap,
@@ -832,11 +858,13 @@ public struct WordCorrector: Sendable {
       packCanonicals: packCanonicals,
       packLowercasedCanonicals: packLowercasedCanonicals,
       nonPackExactKeys: nonPackExactKeys,
-      checkerOnlyKeys: Set(triggerIndex.single.filter(\.value.checkerOnly).keys)
-        .union(triggerIndex.multi.filter(\.value.checkerOnly).keys)
-        .union(
-          nonPackWords.filter { $0.learnedAt != nil && $0.canonical.contains(" ") }
-            .map { $0.canonical.lowercased() }),
+      checkerOnlyKeys: checkerOnlyKeys,
+      checkerOnlyMaxSpan: checkerOnlyKeys.map { $0.split(separator: " ").count }.max() ?? 0,
+      learnedCanonicalKeys: learnedCanonicalKeys,
+      learnedCanonicalMaxSpan: learnedCanonicalKeys.map { $0.split(separator: " ").count }.max() ?? 0,
+      hardSwaps: hardSwaps,
+      compoundOwners: triggerIndex.nospace.filter { !$0.value.checkerOnly },
+      hardSwapLengthsByFirstToken: lengths.mapValues { $0.sorted(by: >) },
       preparedSingleFuzzy: preparedSingleFuzzy,
       preparedCanonicals: preparedCanonicals,
       preparedMultiAliasByCount: preparedMultiAliasByCount,
@@ -875,6 +903,13 @@ public struct WordCorrector: Sendable {
   public func correct(_ text: String, using lookups: Lookups) -> (
     corrected: String, replacements: [Replacement]
   ) {
+    let result = correctProtectingHardSwaps(text, using: lookups)
+    return (result.corrected, result.replacements)
+  }
+
+  package func correctProtectingHardSwaps(_ text: String, using lookups: Lookups) -> (
+    corrected: String, replacements: [Replacement], hardSwapRanges: [Range<Int>]
+  ) {
     let singleAliasMap = lookups.singleAliasMap
     let multiAliasMap = lookups.multiAliasMap
     let nonPackMultiAliasMap = lookups.nonPackMultiAliasMap
@@ -893,8 +928,26 @@ public struct WordCorrector: Sendable {
     var replacements: [Replacement] = []
     // #5177: one pair of Levenshtein rows for every fuzzy pair this call scores.
     var scratch = LevenshteinScratch()
-    var tokens = text.components(separatedBy: .whitespaces)
-    let learnedMask = Self.maskCheckerOnlySurfaces(&tokens, keys: lookups.checkerOnlyKeys)
+    // Keep the legacy tokenization on either side of a format separator.
+    // Only a priority match spanning that invisible separator is ineligible.
+    let scalars = text.unicodeScalars
+    let original = scalars.split(omittingEmptySubsequences: false) {
+      CharacterSet.whitespaces.contains($0)
+    }
+    let invisibleBoundaries = Set(original.indices.dropLast().compactMap { index in
+      scalars[original[index].endIndex] == "\u{200B}" ? index + 1 : nil
+    })
+    let prepared = Self.prepareProtectedTokens(
+      original.map(String.init), invisibleBoundaries: invisibleBoundaries, lookups: lookups)
+    var tokens = prepared.tokens
+    // Ordinary passes still see each other's text. Keep literal provenance
+    // index-parallel to tokens and discard it when a later pass consumes it.
+    var literalTokens = Array(repeating: false, count: tokens.count)
+    func replaceTokens(_ range: Range<Int>, with text: String, literal: Bool = false) {
+      tokens.replaceSubrange(range, with: [text])
+      literalTokens.replaceSubrange(range, with: [literal])
+    }
+    replacements.append(contentsOf: prepared.hardSwaps.compactMap { $0.replacement })
     // Phase 3a (#631) helper: append a Replacement for the given canonical.
     // Falls through silently if the canonical lookup misses (shouldn't happen
     // with valid input — defensive only).
@@ -904,65 +957,26 @@ public struct WordCorrector: Sendable {
       }
     }
 
-    // Pass 0: N-gram compound matching
-    // Concatenate 1-3 adjacent words (stripped of punctuation, lowercased, spaces removed)
-    // and check against nospace canonical/alias map.
-    // "Chat G P T" -> "chatgpt" matches "ChatGPT"
+    // Pass 0: match adjacent words against the no-space namespace.
     if !nospaceCanonicalMap.isEmpty {
       var i = 0
       while i < tokens.count {
-        var matched = false
-
-        for n in (1...min(3, tokens.count - i)).reversed() {
-          let slice = tokens[i..<(i + n)]
-          let ngram =
-            slice
-            .map { stripPunctuation($0).lowercased() }
-            .joined()  // No separator: concatenate directly
-
-          guard ngram.count >= 3 else { continue }
-
-          // #341 Pass 0 reserved-word guard: if any token in the n-gram slice
-          // is a trigger word, do not substitute. Protects "emoji"/"emoticon"
-          // tokens uniformly across all passes (see plan §3.4 global caveat).
-          if Self.sliceContainsReservedTriggerWord(slice) {
-            continue
-          }
-
-          // Length ratio check: ngram must be within 25% of candidate length
-          if let canonical = nospaceCanonicalMap[ngram] {
-            // #3893: never join across dictated punctuation or through a stopword.
-            if Self.sliceCrossesPunctuation(slice)
-              || Self.joinsThroughStopword(slice, canonical: canonical)
-            {
-              #if DEBUG
-                Self.logger.debug(
-                  "WordCorrector: REJECT pass=ngram-compound target='\(canonical)' n=\(n) reason=boundary_or_stopword"
-                )
-              #endif
-              continue
-            }
-            let canonicalNospace = canonical.replacingOccurrences(of: " ", with: "")
-            // Check it's not already correct
-            let rawConcat = slice.map { stripPunctuation($0) }.joined()
-            if rawConcat == canonicalNospace { break }
-
-            let (firstPrefix, _, _) = splitPunctuation(tokens[i])
-            let (_, _, lastSuffix) = splitPunctuation(tokens[i + n - 1])
-            tokens.replaceSubrange(i..<(i + n), with: [firstPrefix + canonical + lastSuffix])
-            appendReplacement(forCanonical: canonical)
-            matched = true
-            #if DEBUG
-              Self.logger.debug(
-                "WordCorrector: type=ngram-compound source='\(rawConcat)' target='\(canonical)' n=\(n)"
-              )
-            #endif
-            break
-          }
+        if let match = Self.compoundMatch(in: tokens, at: i, lookups: lookups) {
+          let slice = tokens[match.range]
+          let canonical = match.owner.canonical
+          let (firstPrefix, _, _) = splitPunctuation(tokens[i])
+          let (_, _, lastSuffix) = splitPunctuation(tokens[match.range.upperBound - 1])
+          let literal = match.owner.isUserAlias
+            && match.owner.literalAliasKey == slice.map { stripPunctuation($0).lowercased() }.joined(separator: " ")
+          replaceTokens(match.range, with: firstPrefix + canonical + lastSuffix, literal: literal)
+          appendReplacement(forCanonical: canonical)
+          #if DEBUG
+            Self.logger.debug(
+              "WordCorrector: type=ngram-compound source='\(match.source)' target='\(canonical)' n=\(match.range.count)"
+            )
+          #endif
         }
-
         i += 1
-        if matched { continue }
       }
     }
 
@@ -1120,9 +1134,9 @@ public struct WordCorrector: Sendable {
             let reattach =
               exactHit.peeled && !Self.isDomainShaped(exactHit.canonical)
               ? (domainSplit?.suffix ?? "") : ""
-            tokens.replaceSubrange(
-              i..<(i + span),
-              with: [firstPrefix + exactHit.canonical + reattach + lastSuffix])
+            let value = firstPrefix + exactHit.canonical + reattach + lastSuffix
+            let literal = !exactHit.peeled && lookups.hardSwaps[phrase] != nil
+            replaceTokens(i..<(i + span), with: value, literal: literal)
             appendReplacement(forCanonical: exactHit.canonical)
             outcome = .replaced
             #if DEBUG
@@ -1246,11 +1260,9 @@ public struct WordCorrector: Sendable {
                 winner.peeled && !Self.isDomainShaped(winner.candidate.canonical)
                 ? (domainSplit?.suffix ?? "") : ""
 
-              tokens.replaceSubrange(
+              replaceTokens(
                 i..<(i + span),
-                with: [
-                  firstPrefix + winner.candidate.canonical + reattachedDomainSuffix + lastSuffix
-                ])
+                with: firstPrefix + winner.candidate.canonical + reattachedDomainSuffix + lastSuffix)
               appendReplacement(forCanonical: winner.candidate.canonical)
               outcome = .replaced
               #if DEBUG
@@ -1272,6 +1284,7 @@ public struct WordCorrector: Sendable {
     }
 
     // Passes 3-5: single-word (per token)
+    var singleWordLiteralTokens = Set<Int>()
     let corrected = tokens.enumerated().map { index, token -> String in
       // A span the multi-word passes certified as already correct is not offered
       // to the single-word passes at all (#2406 r7). Returning the token
@@ -1291,8 +1304,7 @@ public struct WordCorrector: Sendable {
       if Self.emojiTriggerReservedWords.contains(coreLower) {
         return token
       }
-      // #3105: a masked learned surface is restored untouched after the passes.
-      if Self.isMaskedLearnedSurface(token) { return token }
+      if Self.isProtectedToken(token) { return token }
 
       // Compute the peeled form up front (used by steps 2 and 4 below).
       // The trigger is purely structural -- a dot followed by a non-empty
@@ -1369,7 +1381,9 @@ public struct WordCorrector: Sendable {
             "WordCorrector: type=alias source='\(unpeeled ? core : matchCore)' target='\(canonical)'"
           )
         #endif
-        return unpeeled ? prefix + canonical + suffix : reattached(canonical)
+        let value = unpeeled ? prefix + canonical + suffix : reattached(canonical)
+        if unpeeled, lookups.hardSwaps[coreLower] != nil { singleWordLiteralTokens.insert(index) }
+        return value
       }
 
       // `.alreadyCorrect` carries its own isPack, exactly like `.replace`,
@@ -1446,7 +1460,9 @@ public struct WordCorrector: Sendable {
           return prefix + canonical + suffix
         }
         appendReplacement(forCanonical: canonical)
-        return unpeeled ? prefix + canonical + suffix : reattached(canonical)
+        let value = unpeeled ? prefix + canonical + suffix : reattached(canonical)
+        if unpeeled, lookups.hardSwaps[coreLower] != nil { singleWordLiteralTokens.insert(index) }
+        return value
       }
       // `.ambiguous` and `.noCandidate` MUST stay distinguishable to the
       // caller (Codex cloud review, PR #2298, round 16): collapsing both to
@@ -1588,7 +1604,24 @@ public struct WordCorrector: Sendable {
       return token
     }
 
-    return (Self.restoreMasked(corrected.joined(separator: " "), learnedMask), replacements)
+    if replacements.isEmpty {
+      // Preserve original separators and spelling bytes in a no-op, including
+      // a selected Hard swap whose canonical was already present.
+      let ranges = prepared.hardSwaps.map { swap in
+        let start = original[swap.range.lowerBound].startIndex
+        let end = original[swap.range.upperBound - 1].endIndex
+        let lower = text.utf8.distance(from: text.utf8.startIndex, to: start)
+        let upper = text.utf8.distance(from: text.utf8.startIndex, to: end)
+        return lower..<upper
+      }
+      return (text, [], ranges)
+    }
+    let finalLiteralTokens = Set(corrected.indices.filter { index in
+      singleWordLiteralTokens.contains(index)
+        || (literalTokens[index] && corrected[index].utf8.elementsEqual(tokens[index].utf8))
+    })
+    let restored = prepared.restore(corrected, literalTokens: finalLiteralTokens)
+    return (restored.text, replacements, restored.hardSwapRanges)
   }
 
   /// #3892: what to do with a possessive or plural ending on a single token.
@@ -2441,18 +2474,112 @@ public struct WordCorrector: Sendable {
   /// real, feature-sized mechanisms named there: a maintained
   /// public-suffix authority, or letting a word's OWNER mark it as a
   /// domain explicitly.
-  /// #3105: replace every token of every learned (checker-only) surface with an
-  /// inert placeholder before any pass runs. A placeholder is private-use code
-  /// points only, so it is never a key, never a stopword, carries no letters to
-  /// score and no punctuation to peel; the passes leave it where it is and
-  /// `restoreMasked` puts the original token back byte for byte. One mechanism
-  /// for every pass, instead of a guard per pass.
-  static func maskCheckerOnlySurfaces(_ tokens: inout [String], keys: Set<String>) -> [String:
-    String]
-  {
-    guard !keys.isEmpty, !tokens.isEmpty else { return [:] }
-    let cores = tokens.map { stripPunctuationStatic($0).lowercased() }
-    let maxSpan = keys.map { $0.split(separator: " ").count }.max() ?? 1
+  private struct HardSwap {
+    let range: Range<Int>
+    let text: String
+    let replacement: Replacement?
+  }
+
+  private struct ProtectedTokens {
+    struct Payload {
+      let text: String
+      let hardSwap: Bool
+    }
+
+    var tokens: [String] = []
+    var payloads: [String: Payload] = [:]
+    var hardSwaps: [HardSwap] = []
+
+    let inputTokens: Set<String>
+    private var sequence = 0
+
+    init(tokens: [String], hardSwaps: [HardSwap] = []) {
+      self.inputTokens = Set(tokens)
+      self.hardSwaps = hardSwaps
+    }
+
+    // Never reuse an identity already present in the input. Restore only full
+    // marker tokens, so text resembling a marker remains literal.
+    mutating func protect(_ value: String, hardSwap: Bool) -> String {
+      var marker: String
+      repeat {
+        marker = "\u{E000}"
+        var digits = sequence
+        repeat {
+          marker.unicodeScalars.append(Unicode.Scalar(0xE100 + UInt32(digits % 256))!)
+          digits /= 256
+        } while digits > 0
+        marker += "\u{E001}"
+        sequence += 1
+      } while inputTokens.contains(marker)
+      payloads[marker] = .init(text: value, hardSwap: hardSwap)
+      return marker
+    }
+
+    func restore(_ tokens: [String], literalTokens: Set<Int>) -> (text: String, hardSwapRanges: [Range<Int>]) {
+      guard !payloads.isEmpty || !literalTokens.isEmpty else { return (tokens.joined(separator: " "), []) }
+      var text = ""
+      var offset = 0
+      var ranges: [Range<Int>] = []
+      for (index, token) in tokens.enumerated() {
+        if index > 0 {
+          text += " "
+          offset += 1
+        }
+        let payload = payloads[token]
+        let value = payload?.text ?? token
+        let end = offset + value.utf8.count
+        if payload?.hardSwap == true || literalTokens.contains(index) { ranges.append(offset..<end) }
+        text += value
+        offset = end
+      }
+      return (text, ranges)
+    }
+  }
+
+  private static func prepareProtectedTokens(
+    _ tokens: [String], invisibleBoundaries: Set<Int>, lookups: Lookups
+  ) -> ProtectedTokens {
+    let needsProtectedPositions = lookups.checkerOnlyMaxSpan > 0 || lookups.learnedCanonicalMaxSpan > 0
+    let cores = needsProtectedPositions ? tokens.map { stripPunctuationStatic($0).lowercased() } : []
+    let learned = protectedPositions(cores, keys: lookups.checkerOnlyKeys, maxSpan: lookups.checkerOnlyMaxSpan)
+    let learnedNames = protectedPositions(
+      cores, keys: lookups.learnedCanonicalKeys, maxSpan: lookups.learnedCanonicalMaxSpan)
+    let swaps = selectHardSwaps(
+      tokens, learned: learned, learnedNames: learnedNames,
+      invisibleBoundaries: invisibleBoundaries, lookups: lookups)
+    var prepared = ProtectedTokens(tokens: tokens, hardSwaps: swaps)
+    guard !learned.isEmpty || !swaps.isEmpty else {
+      prepared.tokens = tokens
+      return prepared
+    }
+
+    var index = 0
+    var nextSwap = 0
+    while index < tokens.count {
+      if nextSwap < swaps.count, swaps[nextSwap].range.lowerBound == index {
+        let swap = swaps[nextSwap]
+        let marker = prepared.protect(swap.text, hardSwap: true)
+        prepared.tokens.append(marker)
+        index = swap.range.upperBound
+        nextSwap += 1
+      } else {
+        if learned.contains(index) {
+          let marker = prepared.protect(tokens[index], hardSwap: false)
+          prepared.tokens.append(marker)
+        } else {
+          prepared.tokens.append(tokens[index])
+        }
+        index += 1
+      }
+    }
+    return prepared
+  }
+
+  /// #3105: preserve the parts of learned surfaces not claimed by a Hard swap
+  /// for the contextual checker. Detect them against the same unmodified input.
+  private static func protectedPositions(_ cores: [String], keys: Set<String>, maxSpan: Int) -> Set<Int> {
+    guard maxSpan > 0 else { return [] }
     var protected = Set<Int>()
     for i in cores.indices where !cores[i].isEmpty {
       for n in 1...min(maxSpan, cores.count - i) {
@@ -2462,29 +2589,176 @@ public struct WordCorrector: Sendable {
       }
       if let split = splitDomainSuffix(cores[i]), keys.contains(split.bare) { protected.insert(i) }
     }
-    var mask: [String: String] = [:]
-    for i in protected.sorted() {
-      var placeholder = "\u{E000}"
-      var n = mask.count
-      repeat {
-        placeholder.unicodeScalars.append(Unicode.Scalar(0xE100 + UInt32(n % 256))!)
-        n /= 256
-      } while n > 0
-      placeholder += "\u{E001}"
-      mask[placeholder] = tokens[i]
-      tokens[i] = placeholder
-    }
-    return mask
+    return protected
   }
 
-  /// Puts every masked token back (`maskCheckerOnlySurfaces`).
-  static func restoreMasked(_ text: String, _ mask: [String: String]) -> String {
-    guard !mask.isEmpty else { return text }
-    var out = text
-    for (placeholder, original) in mask {
-      out = out.replacingOccurrences(of: placeholder, with: original)
+  /// Give priority to literal Hard swaps that overlap a learned spelling or
+  /// compete at the same start. Unrelated different-start matches stay in the
+  /// existing passes. An earlier verbatim swap can still block a later
+  /// learned-overlap promotion if the two would consume the same token.
+  private static func selectHardSwaps(
+    _ tokens: [String], learned: Set<Int>, learnedNames: Set<Int>,
+    invisibleBoundaries: Set<Int>, lookups: Lookups
+  ) -> [HardSwap] {
+    guard !lookups.hardSwaps.isEmpty else { return [] }
+    let parts = tokens.map(splitPunctuationStatic)
+    let cores = parts.map { $0.core.lowercased() }
+    typealias Candidate = (range: Range<Int>, key: String, owner: TriggerOwner, overlapsLearned: Bool)
+    var candidates: [(match: Candidate, competesAtStart: Bool)] = []
+    for start in tokens.indices {
+      guard let lengths = lookups.hardSwapLengthsByFirstToken[cores[start]] else { continue }
+      var longest: Candidate?
+      var competesAtStart = false
+      for count in lengths where count <= tokens.count - start {
+        let range = start..<(start + count)
+        guard !range.dropFirst().contains(where: invisibleBoundaries.contains),
+          !range.contains(where: learnedNames.contains)
+        else { continue }
+        let key = cores[range].joined(separator: " ")
+        guard let owner = lookups.hardSwaps[key] else { continue }
+        let last = parts[range.upperBound - 1]
+        let slice = tokens[range]
+        guard !cores[range].contains(where: emojiTriggerReservedWords.contains),
+          !sliceCrossesPunctuation(slice)
+        else { continue }
+        let first = parts[start]
+        // Only normal sentence-edge punctuation may be detached. In
+        // particular, keycaps and enclosed letters are symbols even where a
+        // Character reports them as a digit or a letter.
+        guard first.prefix.allSatisfy(isLiteralEdgePunctuation),
+          last.suffix.allSatisfy(isLiteralEdgePunctuation),
+          parts[range].allSatisfy({ part in
+            guard let first = part.core.unicodeScalars.first,
+              let last = part.core.unicodeScalars.last
+            else { return false }
+            return isLiteralWordEdge(first) && isLiteralWordEdge(last)
+          }),
+          count > 1 || first.core.count >= 2
+        else { continue }
+
+
+        if longest != nil {
+          competesAtStart = true
+          break
+        }
+        longest = (range, key, owner, range.contains(where: learned.contains))
+      }
+      if let longest { candidates.append((longest, competesAtStart)) }
     }
-    return out
+
+    var nextLearnedStart = Array(repeating: tokens.count, count: candidates.count)
+    var laterLearnedStart = tokens.count
+    for index in candidates.indices.reversed() {
+      nextLearnedStart[index] = laterLearnedStart
+      if candidates[index].match.overlapsLearned {
+        laterLearnedStart = candidates[index].match.range.lowerBound
+      }
+    }
+
+    var selected: [HardSwap] = []
+    var nextStart = 0
+    var compoundCursor = 0
+    for (index, candidate) in candidates.enumerated() {
+      let (range, key, initialOwner, overlapsLearned) = candidate.match
+      guard range.lowerBound >= nextStart,
+        overlapsLearned || candidate.competesAtStart || nextLearnedStart[index] < range.upperBound
+      else { continue }
+
+      if !overlapsLearned {
+        while compoundCursor < range.lowerBound {
+          compoundCursor = compoundMatch(
+            in: tokens, at: compoundCursor, avoiding: learned, lookups: lookups
+          )?.range.upperBound ?? compoundCursor + 1
+        }
+        if compoundCursor > range.lowerBound { continue }
+      }
+
+      // Probe the actual first compound at this start, including its
+      // already-correct stop, before adopting the owner of a shared spelling.
+      // The literal priority can lift learned masks only inside its own span.
+      var owner = initialOwner
+      if let compound = compoundMatch(
+        in: tokens, at: range.lowerBound, avoiding: learned, allowing: range, lookups: lookups)
+      {
+        // The ordinary compound pass may include an empty trailing token
+        // from doubled whitespace. That is still the same literal claim.
+        let coversLiteral = compound.range.upperBound >= range.upperBound
+        let sameSpan = coversLiteral
+          && tokens[range.upperBound..<compound.range.upperBound].allSatisfy(\.isEmpty)
+        if sameSpan, compound.owner.literalAliasKey == key {
+          owner = compound.owner
+        } else if !overlapsLearned, coversLiteral, !sameSpan || !candidate.competesAtStart {
+          // A compound cannot veto the longest literal at this start if a
+          // disjoint learned-overlap swap will take some of its remaining input.
+          // A compound is at most three tokens, so the lookahead is bounded.
+          let interrupted = candidate.competesAtStart && candidates
+            .dropFirst(index + 1)
+            .prefix { $0.match.range.lowerBound < compound.range.upperBound }
+            .contains { $0.match.overlapsLearned && $0.match.range.lowerBound >= range.upperBound }
+          if !interrupted {
+            compoundCursor = compound.range.upperBound
+            continue
+          }
+        }
+      }
+
+      let corrected = parts[range.lowerBound].prefix + owner.canonical + parts[range.upperBound - 1].suffix
+      let original = tokens[range].joined(separator: " ")
+      selected.append(HardSwap(
+        range: range, text: corrected,
+        replacement: original.utf8.elementsEqual(corrected.utf8)
+          ? nil : Replacement(sourceID: owner.wordID)))
+      nextStart = range.upperBound
+      compoundCursor = nextStart
+    }
+    return selected
+  }
+
+  private static func isLiteralEdgePunctuation(_ character: Character) -> Bool {
+    edgePunctuation.contains(character) || character == "¿" || character == "¡"
+  }
+
+  private struct CompoundMatch {
+    let range: Range<Int>
+    let owner: TriggerOwner
+    let source: String
+  }
+
+  /// The ordinary compound pass and the priority decision use one probe. A
+  /// no-op at this start stops the compound attempt, leaving exact matching
+  /// available. Protected text is either a marker or an original token index.
+  private static func compoundMatch(
+    in tokens: [String], at start: Int, avoiding protected: Set<Int> = [],
+    allowing visible: Range<Int>? = nil, lookups: Lookups
+  ) -> CompoundMatch? {
+    for count in (1...min(3, tokens.count - start)).reversed() {
+      let range = start..<(start + count)
+      let slice = tokens[range]
+      guard !range.contains(where: { protected.contains($0) && visible?.contains($0) != true }),
+        !sliceContainsReservedTriggerWord(slice)
+      else { continue }
+      // Match the legacy split: its compound pass uses splitPunctuationStatic,
+      // while the saved-claim probe for imports uses its own narrower edge set.
+      let raw = slice.map { splitPunctuationStatic($0).core }
+      let key = raw.map { $0.lowercased() }.joined()
+      guard key.count >= 3, let owner = lookups.compoundOwners[key],
+        !sliceCrossesPunctuation(slice), !joinsThroughStopword(slice, canonical: owner.canonical)
+      else { continue }
+      let source = raw.joined()
+      if source == owner.canonical.replacingOccurrences(of: " ", with: "") { return nil }
+      return CompoundMatch(range: range, owner: owner, source: source)
+    }
+    return nil
+  }
+
+  private static func isLiteralWordEdge(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.properties.generalCategory {
+    case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+      .decimalNumber, .spacingMark, .nonspacingMark:
+      return scalar != "\u{FE0E}" && scalar != "\u{FE0F}"
+    default:
+      return false
+    }
   }
 
   private static func splitDomainSuffix(_ s: String) -> (bare: String, suffix: String)? {

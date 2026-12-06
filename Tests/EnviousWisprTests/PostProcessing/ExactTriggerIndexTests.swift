@@ -241,10 +241,8 @@ struct ExactTriggerIndexTests {
   func resolveAliasOwnershipBlockedBySingleHolder() {
     let owner = CustomWord(canonical: "Anika", aliases: ["annie"])
     let index = WordCorrector.buildExactTriggerIndex(words: [owner])
-    let ownerID = try! #require(index.single["annie"]?.wordID)
-
     let resolution = index.resolveAliasOwnership(for: "Annie", excludingOwnerID: UUID())
-    #expect(resolution == .blocked(by: .init(wordID: ownerID, canonical: "Anika", isPack: false)))
+    #expect(resolution == .blocked(by: .init(wordID: owner.id, canonical: "Anika", isPack: false, literalAliasKey: "annie", isUserAlias: true)))
   }
 
   @Test("resolveAliasOwnership returns available when nobody holds the key")

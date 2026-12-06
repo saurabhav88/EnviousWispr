@@ -288,7 +288,8 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
     let searchStart = ContinuousClock.now
     let search = LearnedWordCandidates.search(
       for: context.text, learned: learned,
-      knownSpellings: vocabulary.terms.filter { $0.source != .pack }.map(\.canonical))
+      knownSpellings: vocabulary.terms.filter { $0.source != .pack }.map(\.canonical),
+      hardSwapRanges: context.hardSwapRanges)
     let searchElapsed = ContinuousClock.now - searchStart
     let questions = search.questions
     let start = ContinuousClock.now

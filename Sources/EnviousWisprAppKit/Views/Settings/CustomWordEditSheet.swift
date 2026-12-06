@@ -356,7 +356,7 @@ struct CustomWordEditSheet: View {
     } else {
       let aliases = word.aliases
       let isAutoLearned = word.isAutoLearned
-      let learnedAliases = word.learnedAliases
+      let learnedAliasKeys = word.learnedAliasKeys
       let removeAlias: @MainActor (String) -> Void = { alias in
         CustomWordSuggestionFlow.removeAlias(alias, from: &word)
       }
@@ -367,7 +367,7 @@ struct CustomWordEditSheet: View {
           // Built-in check-only aliases were not learned from a user's edits (#3339).
           CustomWordAliasChip(
             alias: alias,
-            learned: isAutoLearned && learnedAliases.contains(alias),
+            learned: isAutoLearned && learnedAliasKeys.contains(CustomWord.persistedSpellingKey(alias)),
             onRemove: removeAlias)
         }
       }
@@ -380,7 +380,7 @@ struct CustomWordEditSheet: View {
   /// would read a second child as a second candidate layout).
   @ViewBuilder
   private var learnedAliasesHelper: some View {
-    if word.isAutoLearned, word.aliases.contains(where: { word.learnedAliases.contains($0) }) {
+    if word.isAutoLearned, word.aliases.contains(where: word.hasLearnedAlias) {
       Text(CustomTermProvenanceCopy.learnedAliasesHelper)
         .font(.stHelper)
         .foregroundStyle(.stTextSecondary)
@@ -543,7 +543,10 @@ enum CustomWordSuggestionFlow {
   /// sparkled from a stale `learnedAliases` entry.
   static func removeAlias(_ alias: String, from word: inout CustomWord) {
     word.aliases.removeAll { $0 == alias }
-    word.learnedAliases.removeAll { $0 == alias }
+    let key = CustomWord.persistedSpellingKey(alias)
+    if !word.aliases.contains(where: { CustomWord.persistedSpellingKey($0) == key }) {
+      word.learnedAliases.removeAll { CustomWord.persistedSpellingKey($0) == key }
+    }
   }
 
   static func apply(

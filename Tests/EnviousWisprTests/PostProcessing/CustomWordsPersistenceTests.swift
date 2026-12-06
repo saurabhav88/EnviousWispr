@@ -60,6 +60,17 @@ struct CustomWordsManagerPersistenceTests {
       .filter { $0.contains(".corrupted-") }
   }
 
+  @Test("saved case variants share one learned spelling")
+  func learnedCaseVariantsRemainLearned() async throws {
+    let (manager, url, dir, _) = try await Self.seededManager()
+    defer { Self.cleanup(dir) }
+    let word = CustomWord(canonical: "Toastmasters", aliases: ["toast", "TOAST"], learnedAliases: ["toast"])
+    _ = try await manager.add(word: word)
+    let stored = try #require(CustomWordsManager(fileURL: url).load()?.first { $0.id == word.id })
+    #expect(stored.aliases == ["toast", "TOAST"])
+    #expect(WordCorrector().correct("TOAST", against: [stored]).corrected == "TOAST")
+  }
+
   // MARK: - Missing file is a legitimate first run
 
   @Test("Missing file treats as first run across all eight call sites")

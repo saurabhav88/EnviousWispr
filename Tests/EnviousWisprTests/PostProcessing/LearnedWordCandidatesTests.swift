@@ -85,6 +85,20 @@ struct LearnedWordCandidatesTests {
       ).count == 1)
   }
 
+  @Test("learned correction cannot consume a Hard swap, even with a tight question budget")
+  func hardSwapProtectionExcludesCrossingQuestions() {
+    let manual = CustomWord(canonical: "Tour", aliases: ["twoer"])
+    let result = WordCorrector().correctProtectingHardSwaps(
+      "Café grand twoer then dock", using: WordCorrector.buildLookups(words: [manual]))
+    #expect(result.corrected == "Café grand Tour then dock" && result.hardSwapRanges == [12..<16])
+    let learned = [
+      LearnedWord(canonical: "Paris", observedMisspellings: ["grand Tour"]),
+      LearnedWord(canonical: "Docker", observedMisspellings: ["dock"]),
+    ]
+    let search = LearnedWordCandidates.search(
+      for: result.corrected, learned: learned, maxSpots: 1, hardSwapRanges: result.hardSwapRanges)
+    #expect(search.questions.map(\.word) == ["Docker"])
+  }
   @Test("learned provenance supplies only user and builtin words")
   func learnedProvenance() {
     let vocabulary = [
