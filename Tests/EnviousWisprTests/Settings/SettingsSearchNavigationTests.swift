@@ -65,7 +65,9 @@ struct SettingsSearchNavigationTests {
 
   @Test("an id that is not a searchable place cannot be requested")
   func unsearchableIDsAreRefused() {
-    for id in ["window.settings", "page.aiPolish", "section.microphone", "no.such.id", ""] {
+    // #5007 retired the Learn from and Quick Add tabs and the Learn from heading.
+    let retired = ["dictionary.tab.learnFrom", "dictionary.tab.quickAdd", "learnFrom"]
+    for id in ["window.settings", "page.aiPolish", "section.microphone", "no.such.id", ""] + retired {
       #expect(SettingsSearchRequest(entryID: id) == nil, "\(id) produced a request")
     }
   }

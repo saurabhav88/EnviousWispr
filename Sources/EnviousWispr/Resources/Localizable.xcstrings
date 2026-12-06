@@ -91862,19 +91862,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicke unter „Deine Wörter“ auf „Exportieren“, um eine JSON- oder CSV-Datei zu speichern. Klicke auf dem anderen Mac unter „Deine Wörter“ auf „Importieren“ und wähle die Datei aus."
+            "value" : "Klicke unter „Deine Wörter“ auf „Deine Wörter exportieren“, um eine JSON- oder CSV-Datei zu speichern. Klicke auf dem anderen Mac unter „Deine Wörter“ auf „Importieren“ und wähle die Datei aus."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dans Vos mots, cliquez sur Exporter pour enregistrer un fichier JSON ou CSV. Sur l’autre Mac, cliquez sur Importer dans Vos mots et choisissez le fichier."
+            "value" : "Dans Vos mots, cliquez sur Exporter vos mots pour enregistrer un fichier JSON ou CSV. Sur l’autre Mac, cliquez sur Importer dans Vos mots et choisissez le fichier."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En Tus palabras, pulsa Exportar para guardar un archivo JSON o CSV. En el otro Mac, pulsa Importar en Tus palabras y elige el archivo."
+            "value" : "En Tus palabras, pulsa Exportar tus palabras para guardar un archivo JSON o CSV. En el otro Mac, pulsa Importar en Tus palabras y elige el archivo."
           }
         }
       }
