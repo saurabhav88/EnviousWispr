@@ -2259,7 +2259,7 @@ extension ManifestFetchTaskTests {
   /// A one-source manifest of whole files (and, optionally, one two-part file
   /// the source serves as parts), rooted at a scope no other suite resets.
   private static func pooledManifest(
-    names: [String], partsFile: Bool = false
+    names: [String], partsFile: Bool = false, servesParts: Bool = true
   ) throws -> (manifest: DeliveryManifest, base: String, scope: String) {
     let scope = "/pool-\(UUID().uuidString)/"
     let base = "https://mirror.invalid.example\(scope)"
@@ -2281,7 +2281,7 @@ extension ManifestFetchTaskTests {
         }
         object["files"] = list
         var sources = object["sources"] as! [[String: Any]]
-        sources[0]["servesParts"] = true
+        sources[0]["servesParts"] = servesParts
         object["sources"] = sources
       })
     return (manifest, base, scope)
@@ -2371,8 +2371,13 @@ extension ManifestFetchTaskTests {
       collision(["caf\u{E9}.bin", "cafe\u{301}.bin"], insensitive: false)
         == "staging_inventory:collision", "one name in two Unicode forms")
     #expect(collision([".ew-transport"]) == "staging_inventory:collision")
+    #expect(collision([".EW-Transport/x"]) == "staging_inventory:collision", "under the root")
     #expect(collision(["../x"]) == "staging_inventory:invalid_path")
-    #expect(collision(["A/b", "a/c", "d"]) == nil, "shared parents in two cases merge")
+    #expect(
+      collision(["A/b", "a/c"]) == "staging_inventory:collision",
+      "two spellings of one root are promoted as two roots")
+    #expect(collision(["A/b", "a/c"], insensitive: false) == nil)
+    #expect(collision(["X/A/b", "X/a/c", "d"]) == nil, "parents inside one root may be shared")
 
     // Through the pooled run: a collision on any volume, refused before staging exists.
     let (manifest, base, scope) = try Self.pooledManifest(names: ["x", "x.resume.json"])
@@ -2588,4 +2593,110 @@ extension ManifestFetchTaskTests {
         try Data(contentsOf: install.appendingPathComponent(Self.partsFile)) == Self.partsContent)
     }
   }
+
+  @Test func aJobCancelledOnItsOwnNeverPassesAsAVerifiedFile() async throws {
+    // a's request ends cancelled while the attempt itself is not cancelled; b
+    // verifies. Every job was already scheduled, so only a positive count of
+    // verified files can refuse success here.
+    let (manifest, base, _) = try Self.pooledManifest(names: ["a.bin", "b.bin"])
+    let staging = try makeStaging()
+    await withStubs {
+      DeliveryStubProtocol.enqueue(
+        url: base + "a.bin",
+        .init(status: 200, headers: [:], body: Data(), error: URLError(.cancelled)))
+      serveWhole("b.bin", base: base)
+      do {
+        _ = try await pooledTask(manifest: manifest, staging: staging, cap: 2).run()
+        Issue.record("an unverified file must not pass")
+      } catch let failure as DeliveryFailure {
+        #expect(failure.reason == .cancelled)
+      } catch {
+        Issue.record("unexpected error: \(error)")
+      }
+    }
+  }
+
+  @Test func aFileDeclaringPartsStaysSerialEvenWhenServedWhole() async throws {
+    let (manifest, base, scope) = try Self.pooledManifest(
+      names: ["a.bin"], partsFile: true, servesParts: false)
+    let staging = try makeStaging()
+    let gate = StubGate(parks: true)
+    try await withStubs {
+      serveWhole("a.bin", base: base, gate: gate)
+      DeliveryStubProtocol.enqueue(
+        url: base + Self.partsFile,
+        .init(
+          status: 200, headers: ["Content-Length": String(Self.partsContent.count)],
+          body: Self.partsContent))
+      let run = Task { try await pooledTask(manifest: manifest, staging: staging, cap: 4).run() }
+      #expect(await gate.wait { $0.parked == [scope + "a.bin"] })
+      #expect(
+        DeliveryStubProtocol.requests(in: scope) == ["GET \(base)a.bin"],
+        "the parts-declared file waits for the pool even though it is served whole")
+      #expect(gate.release(path: scope + "a.bin"))
+      _ = try await run.value
+      #expect(
+        try Data(contentsOf: staging.appendingPathComponent(Self.partsFile)) == Self.partsContent)
+    }
+  }
+
+  #if DEBUG
+    @Test func aSuccessorWaitsForEveryPooledWriterToCloseBeforeTouchingStaging() async throws {
+      let root = TestTemporaryDirectory.url
+        .appendingPathComponent("pool-successor-\(UUID().uuidString)", isDirectory: true)
+      let install = root.appendingPathComponent("install", isDirectory: true)
+      let metadata = root.appendingPathComponent("metadata", isDirectory: true)
+      try FileManager.default.createDirectory(at: install, withIntermediateDirectories: true)
+      try FileManager.default.createDirectory(at: metadata, withIntermediateDirectories: true)
+      let (manifest, base, _) = try Self.pooledManifest(names: ["a.bin", "b.bin"])
+      let registration = DeliveryRegistration(
+        manifest: manifest, installDirectory: install, metadataDirectory: metadata)
+      let identity = manifest.identity
+      let controller = ModelDeliveryController(
+        defaults: TestDefaults.suite("test.pool-successor.\(UUID().uuidString)")!,
+        availableDiskBytes: { _ in .max })
+      actor Lines {
+        var all: [String] = []
+        func record(_ line: String) { all.append(line) }
+      }
+      let lines = Lines()
+      await controller.setDeliveryLogSinkForTesting { await lines.record($0) }
+      let gate = StubGate(parks: false)
+      let checks = JobLog()
+      let draining = AsyncHold()
+      try await withStubs {
+        // The predecessor's two writers take their bodies and hang; the
+        // successor's requests (queued behind them) succeed.
+        serveWhole("a.bin", base: base, gate: gate, hang: true)
+        serveWhole("b.bin", base: base, gate: gate, hang: true)
+        serveWhole("a.bin", base: base)
+        serveWhole("b.bin", base: base)
+        let first = Task { await controller.ensureModelAvailable(registration) }
+        #expect(await gate.wait { $0.started.count == 2 }, "both pooled writers started")
+        // From here, the existing-cache validation hook marks the successor's
+        // runAttempt reaching the step before it reads staging. At that point
+        // both predecessor writers must already have ended.
+        await controller.setBeforeExistingCacheValidationForTesting {
+          await controller.flushDeliveryLogsForTesting()
+          let ended = await lines.all.filter {
+            $0.contains("file job ended") && $0.hasSuffix("result=cancelled")
+          }
+          checks.append("successor saw \(ended.count) ended writers")
+        }
+        await controller.setAfterMovedToDrainingForTesting { Task { await draining.pass() } }
+        let cancel = Task { await controller.cancel(identity) }
+        #expect(await draining.waitEntered(), "the predecessor never moved to draining")
+        draining.release()
+        let successor = Task { await controller.ensureModelAvailable(registration) }
+        _ = await cancel.value
+        _ = await first.value
+        let outcome = await successor.value
+        guard case .admitted = outcome else {
+          Issue.record("the successor did not admit: \(outcome)")
+          return
+        }
+        #expect(checks.all == ["successor saw 2 ended writers"])
+      }
+    }
+  #endif
 }

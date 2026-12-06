@@ -179,8 +179,11 @@ struct ManifestFetchTask {
   /// leaves, their resume sidecars and their shared parents must stay distinct
   /// under the destination filesystem's name equivalence (case-insensitive
   /// unless the volume says otherwise; Unicode-normalization-insensitive
-  /// always). Returns a failure detail on a collision, nil when clean. Creates
-  /// nothing.
+  /// always). Top-level roots are what promotion moves one by one, so two
+  /// differently spelled roots that name one directory collide, while paths
+  /// inside one root may share parents. Nothing may sit at or under the
+  /// reserved transport root. Returns a failure detail on a collision, nil when
+  /// clean. Creates nothing.
   static func stagingInventoryCollision(
     manifest: DeliveryManifest, components: Set<String>, staging: URL
   ) -> String? {
@@ -195,14 +198,19 @@ struct ManifestFetchTask {
       let folded = path.decomposedStringWithCanonicalMapping
       return caseInsensitive ? folded.lowercased() : folded
     }
-    // The transport root is a parent the parts path creates.
-    var parents: Set<String> = [key(TransportLayout.rootName)]
+    let transportRoot = key(TransportLayout.rootName)
+    var parents: Set<String> = []
     var leaves: Set<String> = []
+    var roots: [String: String] = [:]
     for path in installPaths {
       let pieces = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
       guard !pieces.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else {
         return "staging_inventory:invalid_path"
       }
+      let root = pieces[0]
+      guard key(root) != transportRoot else { return "staging_inventory:collision" }
+      if let spelled = roots[key(root)], spelled != root { return "staging_inventory:collision" }
+      roots[key(root)] = root
       for depth in 1..<max(1, pieces.count) {
         parents.insert(key(pieces[0..<depth].joined(separator: "/")))
       }
@@ -463,11 +471,12 @@ struct ManifestFetchTask {
       // #5266 (plan §3.1, §3.3): whole files run as the pool; files with parts
       // follow on the serial path only after every pooled job verified and
       // drained, seeded with the pool's totals and observations.
-      let source = sources[0]
-      serialFiles = fetchFiles.filter { source.deliversParts(of: $0) }
+      // Membership is what the manifest declares: a file that declares parts
+      // stays serial even when this source serves it whole.
+      serialFiles = fetchFiles.filter { $0.parts != nil }
       let ledger = AttemptLedger(
         base: verifiedInPlaceBytes, total: manifest.totalBytes, onProgress: onProgress)
-      try await runPool(fetchFiles.filter { !source.deliversParts(of: $0) }, ledger: ledger)
+      try await runPool(fetchFiles.filter { $0.parts == nil }, ledger: ledger)
       await ledger.close()
       state.completedBytes += await ledger.verifiedBytes
       state.bytesDownloaded += await ledger.bytesDownloaded
@@ -518,25 +527,32 @@ struct ManifestFetchTask {
     let cap = max(1, maxConcurrentFiles)
     var pending = files[...]
     var verdict = PoolVerdict()
+    var verified = 0
     await withTaskGroup(of: DeliveryFailure?.self) { group in
-      var running = 0
-      while running < cap, !Task.isCancelled, let file = pending.popFirst() {
+      for _ in 0..<cap {
+        guard !Task.isCancelled, let file = pending.popFirst() else { break }
         group.addTask { await self.runJob(file, ledger: ledger) }
-        running += 1
       }
+      // Any job that did not verify, a cancelled one included, stops refills
+      // and cancels its siblings; the verdict picks the reported failure.
+      var stopped = false
       while let failure = await group.next() {
-        running -= 1
         if let failure {
           verdict.observe(failure)
-          if verdict.stopped { group.cancelAll() }
-        } else if !verdict.stopped, !Task.isCancelled, let file = pending.popFirst() {
-          group.addTask { await self.runJob(file, ledger: ledger) }
-          running += 1
+          stopped = true
+          group.cancelAll()
+        } else {
+          verified += 1
+          if !stopped, !Task.isCancelled, let file = pending.popFirst() {
+            group.addTask { await self.runJob(file, ledger: ledger) }
+          }
         }
       }
     }
     if let terminal = verdict.terminal { throw terminal }
-    if Task.isCancelled || !pending.isEmpty {
+    // Success only when every pooled file positively verified: a job cancelled
+    // on its own (parent not cancelled) must never pass as a staged file.
+    guard verified == files.count else {
       throw DeliveryFailure(reason: .cancelled, failingSourceID: sources.first?.id)
     }
   }
@@ -548,6 +564,10 @@ struct ManifestFetchTask {
     -> DeliveryFailure?
   {
     let name = file.resolvedInstallPath
+    // No transfer work starts after a cancel.
+    guard !Task.isCancelled else {
+      return DeliveryFailure(reason: .cancelled, failingSourceID: sources.first?.id)
+    }
     await onFileJob(name, .started)
     var failure: DeliveryFailure?
     do {
@@ -646,7 +666,11 @@ struct ManifestFetchTask {
               failingSourceID: source.id)
           }
           // Hash gate BEFORE this file counts (invariant 1).
-          guard await CacheAdmission.streamingSHA256(of: stagedURL) == file.sha256 else {
+          let hashMatches = await CacheAdmission.streamingSHA256(of: stagedURL) == file.sha256
+          // #5266: a pooled job rechecks cancellation right after the awaited
+          // verification, before a discard, a retry or a success mutation.
+          if ledger != nil { try Task.checkCancellation() }
+          guard hashMatches else {
             discardPartial(at: stagedURL)
             if result.usedLocalBytes, !localRetryUsed {
               localRetryUsed = true
@@ -658,9 +682,6 @@ struct ManifestFetchTask {
           }
         }
         fetched = true
-        // #5266: a pooled job rechecks cancellation after the awaited
-        // verification and before its success-side staging mutation.
-        if ledger != nil { try Task.checkCancellation() }
         // The resume identity's job ends when the file verifies — clearing
         // it here keeps sidecars out of the promoted cache (the manifest
         // stays the exhaustive truth for the install dir).
