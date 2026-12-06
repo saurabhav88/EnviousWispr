@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import Testing
+import os
 
 /// Drift guard (#5167 G1): every call that can take an Apple language claim sits in one of four
 /// written places. `LocaleClaims` reserves only for a keep download it admitted and for the launch
@@ -23,14 +24,36 @@ struct LocaleClaimCallSiteTests {
     var description: String { "\(context) -> \(callee) (line \(line))" }
   }
 
-  /// Calls that can take a claim. `inventory.reserve` is `LocaleClaims`' injected seam;
-  /// `AssetInventory.reserve` and `.assetInstallationRequest` are Apple's.
-  static func isClaimCall(_ callee: String) -> Bool {
-    let watched: Set<String> = [
-      "inventory.reserve", "self.inventory.reserve",
-      "AssetInventory.reserve", "AssetInventory.assetInstallationRequest",
-    ]
-    return watched.contains(callee)
+  /// Calls that can take a claim, in normalized form. `inventory.reserve` is `LocaleClaims`'
+  /// injected seam; `AssetInventory.reserve` and `.assetInstallationRequest` are Apple's.
+  static let watched: Set<String> = [
+    "inventory.reserve", "AssetInventory.reserve", "AssetInventory.assetInstallationRequest",
+  ]
+
+  /// The callee read from syntax nodes, not printed text: names only, so comments and line breaks
+  /// between receiver and member do not matter; a leading `self.` and the `Speech.` module
+  /// qualifier are dropped. Nil for anything that is not a plain name chain.
+  static func normalizedCallee(_ expression: ExprSyntax) -> String? {
+    var names: [String] = []
+    var current: ExprSyntax? = expression
+    while let node = current {
+      if let member = node.as(MemberAccessExprSyntax.self) {
+        names.append(member.declName.baseName.text)
+        current = member.base
+      } else if let reference = node.as(DeclReferenceExprSyntax.self) {
+        names.append(reference.baseName.text)
+        current = nil
+      } else if node.is(SuperExprSyntax.self) {
+        current = nil
+      } else {
+        return nil
+      }
+    }
+    names.reverse()
+    while let first = names.first, first == "self" || first == "Speech", names.count > 2 {
+      names.removeFirst()
+    }
+    return names.joined(separator: ".")
   }
 
   /// The approved places, as `file|context|callee`, one entry per call. The exact set, so a second
@@ -62,8 +85,9 @@ struct LocaleClaimCallSiteTests {
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-      let callee = node.calledExpression.trimmedDescription
-      if LocaleClaimCallSiteTests.isClaimCall(callee) {
+      if let callee = LocaleClaimCallSiteTests.normalizedCallee(node.calledExpression),
+        LocaleClaimCallSiteTests.watched.contains(callee)
+      {
         found.append(
           Site(
             callee: callee, context: Self.context(of: Syntax(node)),
@@ -130,9 +154,15 @@ struct LocaleClaimCallSiteTests {
   func claimCallsAreExactlyTheApprovedSet() throws {
     let root = RepoRoot.url
     let sources = root.appending(path: "Sources")
+    // Any directory the walk cannot read fails the test: a skipped subtree could hold a new call.
+    let errors = OSAllocatedUnfairLock<[String]>(initialState: [])
     guard
       let walker = FileManager.default.enumerator(
-        at: sources, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+        at: sources, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles],
+        errorHandler: { url, error in
+          errors.withLock { $0.append("\(url.path): \(error)") }
+          return true
+        })
     else {
       Issue.record("could not list \(sources.path)")
       return
@@ -146,6 +176,7 @@ struct LocaleClaimCallSiteTests {
       for site in Self.sites(in: snapshot.tree) { found.append((relative, site)) }
     }
 
+    #expect(errors.withLock { $0 }.isEmpty, "the walk skipped what it could not read: \(errors.withLock { $0 })")
     // The population: every approved file was read, and the scan is the whole app, not a corner.
     for file in Set(Self.approved.map { String($0.split(separator: "|")[0]) }) {
       #expect(scanned.contains(file), "\(file) was not scanned; the walk or the path is wrong")
@@ -260,10 +291,34 @@ struct LocaleClaimCallSiteTests {
         }
         """
       ),
+      (
+        "Sources/EnviousWisprLivePreview/Engines/ApplePreviewRecognizer.swift",
+        """
+        actor ApplePreviewRecognizer {
+          func prepare() async throws {
+            _ = try await Speech.AssetInventory.reserve(locale: locale)
+          }
+        }
+        """
+      ),
+      (
+        "Sources/EnviousWisprLivePreview/Engines/ApplePreviewRecognizer.swift",
+        """
+        actor ApplePreviewRecognizer {
+          func openSession() async throws {
+            _ = try await AssetInventory /* claim */
+              .reserve(locale: locale)
+            _ = try await self.inventory.reserve(locale)
+          }
+        }
+        """
+      ),
     ])
   func misplacedCallsFail(file: String, source: String) {
     let sites = Self.sites(in: CachedSwiftParser.parse(source: source))
-    #expect(sites.count == 1, "the detector must see the call")
-    #expect(Self.compare(sites.map { (file, $0) }).unexpected.count == 1)
+    let calls = source.components(separatedBy: ".reserve(").count - 1
+      + source.components(separatedBy: ".assetInstallationRequest(").count - 1
+    #expect(sites.count == calls, "the detector must see every call: \(sites)")
+    #expect(Self.compare(sites.map { (file, $0) }).unexpected.count == calls)
   }
 }

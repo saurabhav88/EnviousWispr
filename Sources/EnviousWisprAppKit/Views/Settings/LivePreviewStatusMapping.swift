@@ -208,8 +208,9 @@ enum LivePreviewStatusMapping {
       // **KNOWN LIMIT, recorded rather than papered over (#2164, narrowed by
       // #5167).** `.ready` means the resolver resolved: the language is supported
       // and its pack is installed. It does NOT prove `prepare()` will succeed:
-      // macOS can delete an unkept pack between this read and the preview's lease,
-      // which then refuses (`LivePreviewError.languageUnavailable`). Since #5167 a
+      // macOS can delete an unkept pack between this read and the preview's
+      // installed-list recheck, which then refuses
+      // (`LivePreviewError.languageUnavailable`). Since #5167 a
       // preview takes no Apple claim, so the five-place claim cap no longer stops
       // it (`live-preview.md` FACT: apple-api-semantics-measured). The window is
       // narrow, but the failure is SILENT: the card would say active while the
