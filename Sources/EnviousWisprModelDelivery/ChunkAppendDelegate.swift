@@ -123,7 +123,6 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
   }
 
   func run(request: URLRequest) async -> Completion {
-    let requestStartedAt = ContinuousClock.now
     // delegateQueue nil → URLSession creates its own SERIAL queue. The
     // delegate's single-touch state and in-order FileHandle appends depend on
     // serial delivery (EG-1 Codex r5 P1).
@@ -138,6 +137,9 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     // invalidation; a post-invalidation `resume()` is a safe no-op that completes
     // as cancelled.
     let dataTask = session.dataTask(with: request)
+    // #5266: the throughput interval starts at the GET launch, not at session
+    // or task construction. Nil when cancellation won before launch.
+    var launchedAt: ContinuousClock.Instant?
     var completion = await withTaskCancellationHandler {
       await withCheckedContinuation { (cont: CheckedContinuation<Completion, Never>) in
         handoffLock.lock()
@@ -151,12 +153,13 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
         }
         continuation = cont
         handoffLock.unlock()
+        launchedAt = ContinuousClock.now
         dataTask.resume()
       }
     } onCancel: {
       session.invalidateAndCancel()
     }
-    completion.observation.requestStartedAt = requestStartedAt
+    completion.observation.requestStartedAt = launchedAt
     return completion
   }
 
@@ -230,11 +233,15 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
   }
 
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+    // #5266: arrival time is stamped on callback entry, so the synchronous disk
+    // write is not part of the measured link interval. Bytes count only once
+    // they are written.
+    let arrivedAt = ContinuousClock.now
     do {
       try handle.write(contentsOf: data)
       written += Int64(data.count)
       bytesReceived += Int64(data.count)
-      lastBodyByteAt = ContinuousClock.now
+      lastBodyByteAt = arrivedAt
       // Report every ~16 MB to keep the UI live without churn (EG-1 dial).
       if written - lastReported >= (16 << 20) {
         lastReported = written

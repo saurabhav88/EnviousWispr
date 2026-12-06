@@ -49,16 +49,20 @@ final class DeliveryStubProtocol: URLProtocol {
   nonisolated(unsafe) static var scopedRequests: [String: [String]] = [:]
   /// #5266: hung requests by URL path, so a test can fail one after its body
   /// bytes were written (a failure sent straight after the body drops them).
+  /// A request registers BEFORE its body is sent, so any progress the body
+  /// causes can already find it.
   nonisolated(unsafe) static var hung: [String: DeliveryStubProtocol] = [:]
 
-  static func failHung(url: String, with error: any Error) {
-    let key = URL(string: url)!.path
+  /// Fails the hung request for `url`. Returns false when no live hung request
+  /// was there, so the caller can fail its test instead of waiting.
+  @discardableResult
+  static func failHung(url: String, with error: any Error) -> Bool {
     lock.lock()
-    let request = hung.removeValue(forKey: key)
+    let request = hung[URL(string: url)!.path]
     lock.unlock()
-    guard let request, !request.didComplete else { return }
-    request.didComplete = true
+    guard let request, request.claimTerminal() else { return false }
     request.client?.urlProtocol(request, didFailWithError: error)
+    return true
   }
 
   static func reset() {
@@ -100,8 +104,21 @@ final class DeliveryStubProtocol: URLProtocol {
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
   /// Guards against a double-completion when `stopLoading()` fires on an
-  /// already-completed request (normal finish or scripted failure).
+  /// already-completed request (normal finish or scripted failure). Read and
+  /// written only through `claimTerminal()`.
   private var didComplete = false
+
+  /// The one synchronized terminal claim: true for exactly one caller. It also
+  /// removes this request from the hung registry.
+  private func claimTerminal() -> Bool {
+    Self.lock.lock()
+    defer { Self.lock.unlock() }
+    guard !didComplete else { return false }
+    didComplete = true
+    let key = request.url!.path
+    if Self.hung[key] === self { Self.hung[key] = nil }
+    return true
+  }
 
   override func startLoading() {
     Self.lock.lock()
@@ -118,14 +135,19 @@ final class DeliveryStubProtocol: URLProtocol {
     let stub = Self.stubs[key]?.isEmpty == false ? Self.stubs[key]!.removeFirst() : nil
     Self.lock.unlock()
     guard let stub else {
-      didComplete = true
-      client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+      if claimTerminal() {
+        client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+      }
       return
     }
     if let error = stub.error {
-      didComplete = true
-      client?.urlProtocol(self, didFailWithError: error)
+      if claimTerminal() { client?.urlProtocol(self, didFailWithError: error) }
       return
+    }
+    if stub.hangAfterBody {
+      Self.lock.lock()
+      Self.hung[key] = self
+      Self.lock.unlock()
     }
     let response = HTTPURLResponse(
       url: request.url!, statusCode: stub.status, httpVersion: "HTTP/1.1",
@@ -135,21 +157,16 @@ final class DeliveryStubProtocol: URLProtocol {
       client?.urlProtocol(self, didLoad: stub.body)
     }
     if stub.hangAfterBody {
-      Self.lock.lock()
-      Self.hung[key] = self
-      Self.lock.unlock()
       return  // leave the request in-flight; stopLoading() completes it on cancel
     }
 
-    didComplete = true
-    client?.urlProtocolDidFinishLoading(self)
+    if claimTerminal() { client?.urlProtocolDidFinishLoading(self) }
   }
 
   override func stopLoading() {
     // A hung request that is now being cancelled must complete, or the caller's
     // cancel drain barrier waits forever (#1371 test).
-    if !didComplete {
-      didComplete = true
+    if claimTerminal() {
       client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
     }
   }
@@ -415,16 +432,20 @@ final class DeliveryStubProtocol: URLProtocol {
           body: full.suffix(1 << 20)))
       // The first progress report means 16 MiB are on disk: drop the connection.
       let dropped = DropOnce()
+      let undelivered = DropOnce()
       let fetch = ManifestFetchTask(
         manifest: manifest, stagingDirectory: staging, sources: manifest.sources,
         componentsToFetch: ["big.bin"], verifiedInPlaceBytes: 0,
         onProgress: { written, _ in
-          if written >= 16 << 20, dropped.first() {
-            DeliveryStubProtocol.failHung(url: url, with: URLError(.networkConnectionLost))
+          if written >= 16 << 20, dropped.first(),
+            !DeliveryStubProtocol.failHung(url: url, with: URLError(.networkConnectionLost))
+          {
+            _ = undelivered.first()
           }
         },
         onSourceFailover: { _, _, _ in }, backoffSleep: { _ in }, jitterFraction: { 1.0 })
       let outcome = try await fetch.run()
+      #expect(!undelivered.fired, "the first GET was not hung when its drop was due")
       #expect(outcome.transfer.acceptedBytes == Int64(17 << 20))
       #expect(outcome.bytesDownloaded == Int64(1 << 20))
     }
@@ -432,12 +453,17 @@ final class DeliveryStubProtocol: URLProtocol {
 
   private final class DropOnce: @unchecked Sendable {
     private let lock = NSLock()
-    private var fired = false
+    private var didFire = false
+    var fired: Bool {
+      lock.lock()
+      defer { lock.unlock() }
+      return didFire
+    }
     func first() -> Bool {
       lock.lock()
       defer { lock.unlock() }
-      if fired { return false }
-      fired = true
+      if didFire { return false }
+      didFire = true
       return true
     }
   }
@@ -473,6 +499,7 @@ final class DeliveryStubProtocol: URLProtocol {
     ]
     var later = Observation()
     later.acceptedBytes = 0
+    later.requestStartedAt = t0 + .milliseconds(25)
     later.acceptedResponseAt = t0 + .milliseconds(30)
     later.edgeColo = "NRT"
     later.transferSucceeded = true
@@ -486,6 +513,14 @@ final class DeliveryStubProtocol: URLProtocol {
     #expect(summary.connectMilliseconds == 20, "median of 10 and 30; reused excluded")
     #expect(summary.firstByteMilliseconds == 200)
     #expect(summary.edgeColo == "SIN", "earliest accepted response whose transfer succeeded")
+    // The recorder sees GETs in completion order; overlap can complete them in
+    // any order. Every order gives the same summary.
+    #expect(ManifestFetchTask.TransferSummary.make(from: [later, first, failed]) == summary)
+    #expect(ManifestFetchTask.TransferSummary.make(from: [first, later, failed]) == summary)
+    // Launch order alone decides the tie: launch `later` first and h2 wins.
+    var earlyLater = later
+    earlyLater.requestStartedAt = t0 - .milliseconds(1)
+    #expect(ManifestFetchTask.TransferSummary.make(from: [failed, first, earlyLater]).httpProtocol == "h2")
 
     let empty = ManifestFetchTask.TransferSummary.make(from: [later])
     #expect(empty.bytesPerSecond == nil, "no accepted bytes")
