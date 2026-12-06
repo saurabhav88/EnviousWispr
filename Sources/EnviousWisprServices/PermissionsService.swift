@@ -841,6 +841,7 @@ public final class PermissionsService {
   private let calendarReader: @Sendable () -> CalendarAccess.Status
   private let calendarRequester: @Sendable () async -> Bool
   private let emitTelemetry: @MainActor (String, String, String) -> Void
+  private let emitLimitedRelaunchOutcome: @MainActor (String, String, Bool) -> Void
   private let permissionPollIntervalNanoseconds: UInt64
 
   private let accessibilityLane: PermissionQueryLane<AccessibilityReading>
@@ -866,6 +867,13 @@ public final class PermissionsService {
     emitTelemetry: @escaping @MainActor (String, String, String) -> Void = {
       TelemetryService.shared.permissionStatus(permission: $0, status: $1, context: $2)
     },
+    emitLimitedRelaunchOutcome: @escaping @MainActor (
+      _ status: String, _ id: String, _ resolved: Bool
+    ) -> Void = {
+      TelemetryService.shared.permissionStatus(
+        permission: "accessibility", status: $0, context: "limited_relaunch", healID: $1,
+        resolvedAfterRelaunch: $2)
+    },
     permissionPollIntervalNanoseconds: UInt64 = UInt64(
       TimingConstants.accessibilityPollIntervalSec * 1_000_000_000),
     initialSnapshot: Snapshot? = nil,
@@ -883,6 +891,7 @@ public final class PermissionsService {
     self.calendarReader = calendarReader
     self.calendarRequester = calendarRequester
     self.emitTelemetry = emitTelemetry
+    self.emitLimitedRelaunchOutcome = emitLimitedRelaunchOutcome
     self.permissionPollIntervalNanoseconds = permissionPollIntervalNanoseconds
     self.selfHeal = selfHeal
     self.onboardingEverCompleted = onboardingEverCompleted
@@ -1026,6 +1035,49 @@ public final class PermissionsService {
   }
 
   /// #4923: the classification for one trusted answer and its posting answer.
+  /// #4923: the production posting reader. Choose Apps exists from macOS 27.3; older systems get
+  /// no reader, so the check is off and Accessibility stays AX-only there. The lane calls the
+  /// reader only after AX reads trusted.
+  public static func liveEventPostingReader(
+    os: OperatingSystemVersion,
+    preflight: @escaping @Sendable () -> Bool = { CGPreflightPostEventAccess() }
+  ) -> (@Sendable () -> Bool)? {
+    os.majorVersion > 27 || (os.majorVersion == 27 && os.minorVersion >= 3) ? preflight : nil
+  }
+
+  /// `permission.status` value for a committed classification (#4923); pending is never one.
+  private static func statusName(_ access: AccessibilityAccess) -> String? {
+    switch access {
+    case .full: "granted"
+    case .denied: "denied"
+    case .limited: "limited"
+    case .pending: nil
+    }
+  }
+
+  /// The last committed real classification `permission.status` accounted for (#4923).
+  private var reportedAccess: AccessibilityAccess?
+
+  /// #4923, posting check on: one `permission.status` per committed classification change, from
+  /// the real values (never a DEBUG simulation, never pending). The first committed value is the
+  /// launch state: only a limited one is sent, as `launch`. Later changes are `changed`. This
+  /// replaces the raw-trust `changed` row while the check is on, so a Choose Apps grant is never
+  /// reported as granted.
+  private func reportClassification(emit: Bool) {
+    guard eventPostingCheckEnabled, hasResolvedAccessibility, !isSimulated else { return }
+    let access = Self.classify(
+      trusted: realAccessibilityGranted, posting: realEventPosting, checked: true)
+    guard let status = Self.statusName(access), access != reportedAccess else { return }
+    let first = reportedAccess == nil
+    reportedAccess = access
+    guard emit else { return }
+    if first {
+      if access == .limited { emitTelemetry("accessibility", status, "launch") }
+    } else {
+      emitTelemetry("accessibility", status, "changed")
+    }
+  }
+
   private static func classify(trusted: Bool, posting: Bool?, checked: Bool) -> AccessibilityAccess {
     guard trusted else { return .denied }
     guard checked else { return .full }
@@ -1120,10 +1172,11 @@ public final class PermissionsService {
         // below (`restartMonitoringIfNeeded`), whoever observed the denial.
         resolveRelaunchOutcome(fixed: false)
       }
-      if emitChangeTelemetry && !isSimulated {
+      if emitChangeTelemetry && !isSimulated && !eventPostingCheckEnabled {
         emitTelemetry("accessibility", nowGranted ? "granted" : "denied", "changed")
       }
     }
+    reportClassification(emit: emitChangeTelemetry)
 
     if confirmed, eventPostingCheckEnabled, !isSimulated { noteLimitedRepairSample(reading) }
     invalidateIneligibleRepairRelaunch()
@@ -1787,6 +1840,12 @@ public final class PermissionsService {
     }
     pendingLimitedMarkerID = nil
     limitedRelaunchResolution = LimitedRelaunchResolution(id: id, fixed: fixed)
+    // The one terminal outcome of a limited restart: the permission result, not key delivery.
+    if let status = Self.statusName(
+      Self.classify(trusted: realAccessibilityGranted, posting: realEventPosting, checked: true))
+    {
+      emitLimitedRelaunchOutcome(status, id, fixed)
+    }
   }
 
   /// #4532 W3'': at launch, read and delete the marker before acting, so a crash cannot loop.

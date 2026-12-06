@@ -330,6 +330,13 @@ struct TelemetryEmitterRegistryTests {
   /// `relaunch_refused`, `relaunch_cancelled`, `relaunch_fixed`, `relaunch_still_stuck` at most
   /// once per repair restart. No content. The row stays `ungraded`, unchanged. Reader: the #4532
   /// repair funnel query (`posthog-events.md`).
+  /// #4923: `permissionStatus` gains `resolvedAfterRelaunch:` (Bool `resolved_after_relaunch`,
+  /// omitted when nil), which changes that one site's enclosing-function identity again. Same
+  /// event, same single site. On macOS 27.3+ only: `status` gains `limited`; `context=launch` at
+  /// most once per launch (first reading limited) and `changed` per real classified change replace
+  /// the raw `changed` row there; `context=limited_relaunch` at most once per limited restart. No
+  /// content. The row stays `ungraded`, unchanged. Reader: the #4923 weekly query
+  /// (`posthog-events.md`).
   static let sitesFingerprint =
     "27114c2f9e00c81fe75b6df684a16aaffaad4fa7906d18e41ae48c3731aa0cc2"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check

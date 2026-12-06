@@ -1302,6 +1302,9 @@ import Testing
       var paneOpens = 0
       var resets = 0
       var grantOnPrompt = false
+      /// `permission.status` rows: "status context", and limited restart outcomes.
+      var events: [String] = []
+      var outcomes: [(status: String, id: String, resolved: Bool)] = []
       let flags = TestDefaults.permissionFlags()
       /// When set, each posting read waits here (off main) until the test releases it.
       var postingGate: PostingGate?
@@ -1347,7 +1350,8 @@ import Testing
           microphoneReader: { .authorized },
           openMicrophoneSettings: opener,
           accessibilityPrompter: prompter,
-          emitTelemetry: { _, _, _ in },
+          emitTelemetry: { [weak self] _, status, context in self?.events.append("\(status) \(context)") },
+          emitLimitedRelaunchOutcome: { [weak self] in self?.outcomes.append(($0, $1, $2)) },
           permissionPollIntervalNanoseconds: poll,
           initialSnapshot: snapshot,
           selfHeal: selfHeal,
@@ -1662,16 +1666,89 @@ import Testing
         #expect(f.flags.object(forKey: PermissionsService.limitedRelaunchKey) == nil)
         return (f, svc)
       }
-      let (denied, svc) = launch(posting: false, age: 1)
-      denied.ax.set(false)
-      await svc.refreshAccessibilityStatusAsync()
-      #expect(svc.limitedRelaunchResolution?.fixed == false)
-      let (_, fixedSvc) = launch(posting: true, age: 1)
-      await fixedSvc.refreshAccessibilityStatusAsync()
-      #expect(fixedSvc.limitedRelaunchResolution?.fixed == true)
-      let (_, expired) = launch(posting: true, age: 500)
+      // One terminal outcome each, from the permission result; pending sent nothing.
+      for (posting, trusted, status, resolved) in [
+        (false, false, "denied", false), (false, true, "limited", false), (true, true, "granted", true),
+      ] {
+        let (f, svc) = launch(posting: posting, age: 1)
+        #expect(f.outcomes.isEmpty, "pending settled the restart")
+        f.ax.set(trusted)
+        await svc.refreshAccessibilityStatusAsync()
+        await svc.refreshAccessibilityStatusAsync()
+        #expect(svc.limitedRelaunchResolution?.fixed == resolved)
+        #expect(f.outcomes.map(\.status) == [status] && f.outcomes.map(\.resolved) == [resolved])
+        #expect(f.outcomes.first?.id == svc.limitedRelaunchResolution?.id)
+      }
+      let (expiredFixture, expired) = launch(posting: true, age: 500)
       await expired.refreshAccessibilityStatusAsync()
-      #expect(expired.limitedRelaunchResolution == nil)
+      #expect(expired.limitedRelaunchResolution == nil && expiredFixture.outcomes.isEmpty)
+    }
+
+    @Test("only macOS 27.3 and later get the posting reader, and it runs only after AX trust")
+    func liveReaderSelection() async {
+      // When this fails, older Macs make a posting call they never needed, or a 27.3 Mac never
+      // detects Choose Apps.
+      final class Calls: @unchecked Sendable { var count = 0 }
+      let calls = Calls()
+      let spy: @Sendable () -> Bool = {
+        calls.count += 1
+        return false
+      }
+      func os(_ major: Int, _ minor: Int) -> OperatingSystemVersion {
+        OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0)
+      }
+      for old in [os(14, 0), os(26, 4), os(27, 2)] {
+        #expect(PermissionsService.liveEventPostingReader(os: old, preflight: spy) == nil)
+      }
+      #expect(PermissionsService.liveEventPostingReader(os: os(28, 0), preflight: spy) != nil)
+      let reader = PermissionsService.liveEventPostingReader(os: os(27, 3), preflight: spy)
+      let ax = PermissionsServiceTests.BoolBox(false)
+      let svc = PermissionsService(
+        accessibilityReader: { ax.read() }, eventPostingReader: reader,
+        microphoneReader: { .authorized }, emitTelemetry: { _, _, _ in },
+        permissionPollIntervalNanoseconds: 60_000_000_000, selfHeal: nil,
+        flagStore: TestDefaults.permissionFlags())
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(calls.count == 0 && svc.resolvedAccessibilityAccess == .denied)
+      ax.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(calls.count == 1 && svc.resolvedAccessibilityAccess == .limited)
+    }
+
+    @Test("permission.status follows the committed classification: launch, changes, no repeats")
+    func classifiedTelemetry() async {
+      // When this fails, a Choose Apps grant is reported as granted, a poll repeats a row, a
+      // pending prompt answer counts as full, or a simulation reaches analytics.
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      await svc.refreshAccessibilityStatusAsync()
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(f.events == ["limited launch"])
+      f.ax.set(false)  // the user removes the app, then adds it with Override
+      await svc.refreshAccessibilityStatusAsync()
+      f.ax.set(true)
+      f.posting.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(f.events == ["limited launch", "denied changed", "granted changed"])
+      #if DEBUG
+        svc.simulated = .init(microphone: .authorized, accessibility: true, accessibilityLimited: true)
+        svc.simulated = nil
+      #endif
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(f.events.count == 3, "a simulation or an unchanged read sent a row")
+
+      let denied = Fixture(trusted: false, posting: false)
+      denied.grantOnPrompt = true
+      let fresh = denied.service(onboarded: false)
+      await fresh.refreshAccessibilityStatusAsync()
+      #expect(fresh.requestAccessibilityAccess())  // trusted, no posting answer yet: pending
+      #expect(fresh.resolvedAccessibilityAccess == .pending && !denied.events.contains("granted changed"))
+      await fresh.refreshAccessibilityStatusAsync()
+      #expect(denied.events.last == "limited changed")
+      let full = Fixture(trusted: true, posting: true)
+      let quiet = full.service(seedPosting: true)
+      await quiet.refreshAccessibilityStatusAsync()
+      #expect(full.events.isEmpty, "a full launch sent a row")
     }
 
     @Test("a limited restart may close the Setup window; every other busy guard still holds")

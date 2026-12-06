@@ -303,7 +303,10 @@ package final class WisprBootstrapper {
     // pinned Dark never flashes white. `.system` clears the override (follow OS).
     AppearanceController.apply(settings.appearancePreference)
     // #4532: a completed Setup marks a returning user, so Grant may repair a stale entry.
+    // #4923: the event-posting check (Choose Apps) runs only on macOS 27.3 and later.
     let permissions = PermissionsService(
+      eventPostingReader: PermissionsService.liveEventPostingReader(
+        os: ProcessInfo.processInfo.operatingSystemVersion),
       onboardingEverCompleted: { [weak settings] in settings?.onboardingEverCompleted ?? false })
     // #1177 (Telemetry Bible Phase 8): inject the live LLM-module telemetry sink at the
     // composition root. This is the ONLY KeychainManager that gets `.live`; it carries
