@@ -587,9 +587,11 @@ package actor LocaleClaims {
       // Re-read before every attempt: the list may have changed meanwhile.
       let now = Set((await inventory.reserved()).map { $0.identifier(.bcp47) })
       if now.contains(tag) { continue }
-      // A known list at the cap: no free place. An empty read (#4937) gets one bounded attempt and
-      // deletes nothing. Previews no longer need a spare place, so the whole cap is usable.
-      if !now.isEmpty, now.count >= maximum {
+      // Stop one short of the cap, the same bound as the keep limit (`limit()`): normally every
+      // kept language fits, and if macOS lowers its cap below the kept count, the spare place lets
+      // the user download a kept language whose files are gone. An empty read (#4937) gets one
+      // bounded attempt and deletes nothing.
+      if !now.isEmpty, now.count >= maximum - 1 {
         await log("claim reconcile tag=\(tag) result=no_free_place")
         continue
       }

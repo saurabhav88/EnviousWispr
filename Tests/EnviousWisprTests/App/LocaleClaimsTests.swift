@@ -888,7 +888,7 @@ struct LocaleClaimsTests {
     #expect(await empty.reserved.isEmpty, "an empty record still sweeps")
   }
 
-  @Test("Launch re-takes missing kept claims up to the whole cap, and never drops a keep")
+  @Test("Launch re-takes missing kept claims up to one short of the cap, and never drops a keep")
   func launchRetakesKept() async {
     let fake = FakeInventory()
     await fake.setMaximum(2)
@@ -898,42 +898,47 @@ struct LocaleClaimsTests {
     await subject.reconcileAtLaunch(
       copies: FakeCopies().copies, installed: { ["ca-ES", "hr-HR", "it-IT"] })
 
-    #expect(await fake.reserved == ["ca-ES", "hr-HR"], "previews need no spare place now")
+    #expect(await fake.reserved == ["ca-ES"], "one place stays free to download a kept language")
     #expect(store.load().count == 3, "never drops a keep")
   }
 
   @Test("A place freed by Remove goes to a kept language still waiting for one")
   func freedPlaceSecuresWaitingKept() async {
     let fake = FakeInventory()
-    await fake.setMaximum(2)
-    let store = KeptLocaleStore.ephemeral(["ca-ES": .kept, "hr-HR": .kept, "it-IT": .kept])
+    await fake.setMaximum(3)
+    let store = KeptLocaleStore.ephemeral([
+      "ca-ES": .kept, "es-ES": .kept, "hr-HR": .kept, "it-IT": .kept,
+    ])
     let subject = await claims(fake, store: store)
     await subject.reconcileAtLaunch(
-      copies: FakeCopies().copies, installed: { ["ca-ES", "hr-HR", "it-IT"] })
-    #expect(await fake.reserved == ["ca-ES", "hr-HR"])
+      copies: FakeCopies().copies, installed: { ["ca-ES", "es-ES", "hr-HR", "it-IT"] })
+    #expect(await fake.reserved == ["ca-ES", "es-ES"])
 
-    let result = await subject.remove(Locale(identifier: "hr-HR"))
+    let result = await subject.remove(Locale(identifier: "es-ES"))
 
     #expect(result == .released)
-    #expect(await fake.reserved == ["ca-ES", "it-IT"], "macOS must not purge a kept language")
-    #expect(store.load() == ["ca-ES": .kept, "it-IT": .kept])
+    #expect(await fake.reserved == ["ca-ES", "hr-HR"], "macOS must not purge a kept language")
+    #expect(store.load() == ["ca-ES": .kept, "hr-HR": .kept, "it-IT": .kept])
   }
 
   @Test("A download gets first use of the place its own sweep frees")
   func downloadReservesBeforeKeptRetake() async throws {
     let fake = FakeInventory()
-    await fake.setMaximum(2)
-    let store = KeptLocaleStore.ephemeral(["ca-ES": .kept, "hr-HR": .kept, "it-IT": .kept])
+    await fake.setMaximum(3)
+    let store = KeptLocaleStore.ephemeral([
+      "ca-ES": .kept, "es-ES": .kept, "hr-HR": .kept, "it-IT": .kept,
+    ])
     let subject = await claims(fake, store: store)
     await subject.reconcileAtLaunch(
-      copies: FakeCopies().copies, installed: { ["ca-ES", "hr-HR", "it-IT"] })
-    // Later, a leftover holds the second place and hr-HR has lost its claim.
-    await fake.setReserved(["ca-ES", "de-DE"])
+      copies: FakeCopies().copies, installed: { ["ca-ES", "es-ES", "hr-HR", "it-IT"] })
+    // Later, a leftover fills the cap.
+    await fake.setReserved(["ca-ES", "es-ES", "de-DE"])
 
     let attempt = try await subject.beginKeepDownload(Locale(identifier: "it-IT"))
 
     #expect(attempt.claim == .reserved)
-    #expect(await fake.reserved == ["ca-ES", "it-IT"], "the download reserved before any re-take")
+    #expect(
+      await fake.reserved == ["ca-ES", "es-ES", "it-IT"], "the download reserved before any re-take")
   }
 
   @Test("Launch finishes an interrupted Remove, but not on an empty read")

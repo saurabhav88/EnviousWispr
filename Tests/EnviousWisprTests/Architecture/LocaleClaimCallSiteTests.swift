@@ -79,26 +79,26 @@ struct LocaleClaimCallSiteTests {
   /// is called, so copying the inventory into a local (`let table = inventory; table.reserve(locale)`
   /// or `let assets = AssetInventory.self; assets.reserve(locale:)`) cannot hide a claim. Elsewhere
   /// only an inventory chain counts, because other features have their own unrelated `reserve` calls.
-  static func sites(in tree: SourceFileSyntax) -> [Site] {
+  static func sites(in tree: SourceFileSyntax) -> [Site] { scan(tree).sites }
+
+  /// One walk of `tree` for both rules: the claim calls (`sites`) and the `AssetInventory` names
+  /// (`appleNames`).
+  static func scan(_ tree: SourceFileSyntax) -> (sites: [Site], appleNames: [Site]) {
     let converter = SourceLocationConverter(fileName: "", tree: tree)
     let visitor = CallVisitor(converter: converter)
     visitor.walk(tree)
-    return visitor.candidates.filter { candidate in
+    let sites = visitor.candidates.filter { candidate in
       isWatched(candidate.callee)
         || ((visitor.namesInventoryType || !visitor.appleNames.isEmpty)
           && candidate.callee.split(separator: ".").last == "reserve")
     }
+    return (sites, visitor.appleNames)
   }
 
   /// Every token that names Apple's claim API (`AssetInventory`), with its context. Any use, alias
   /// (`typealias Assets = AssetInventory`) or call has to write that name somewhere, so this rule
   /// does not depend on how a receiver is spelled later.
-  static func appleNames(in tree: SourceFileSyntax) -> [Site] {
-    let converter = SourceLocationConverter(fileName: "", tree: tree)
-    let visitor = CallVisitor(converter: converter)
-    visitor.walk(tree)
-    return visitor.appleNames
-  }
+  static func appleNames(in tree: SourceFileSyntax) -> [Site] { scan(tree).appleNames }
 
   /// Where `AssetInventory` may be named: the live adapter file, and the catalogue's `install:`
   /// closure (Apple's installation request).
@@ -223,8 +223,9 @@ struct LocaleClaimCallSiteTests {
       let relative = String(url.path.dropFirst(root.path.count + 1))
       scanned.insert(relative)
       let snapshot = try CachedSwiftParser.snapshot(at: url)
-      for site in Self.sites(in: snapshot.tree) { found.append((relative, site)) }
-      for name in Self.appleNames(in: snapshot.tree)
+      let fileScan = Self.scan(snapshot.tree)
+      for site in fileScan.sites { found.append((relative, site)) }
+      for name in fileScan.appleNames
       where !Self.appleNameAllowed(file: relative, context: name.context) {
         misplacedNames.append("\(relative):\(name.line) \(name.context)")
       }
