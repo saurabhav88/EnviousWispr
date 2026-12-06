@@ -56,6 +56,14 @@ struct OnboardingReadiness: Equatable, Sendable {
 
   var permissionsGranted: Bool { microphoneGranted && accessibilityGranted }
 
+  /// #4923: the one mapping from the owner's committed classification to the blocking facts.
+  /// nil (not resolved yet) blocks with neither. Readiness (`accessibilityGranted`) is the
+  /// caller's choice: the measure sets it, the cached seed leaves it for the next measure.
+  mutating func setAccessibilityBlockingFacts(_ access: PermissionsService.AccessibilityAccess?) {
+    accessibilityLimited = access == .limited
+    accessibilityChecking = access == .pending
+  }
+
   /// A new language or engine makes the old speech facts stale (plan §3.3.1). Grants stay.
   mutating func clearSpeech() {
     speech = nil

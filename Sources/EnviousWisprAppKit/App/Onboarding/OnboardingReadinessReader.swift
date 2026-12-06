@@ -70,8 +70,7 @@ enum OnboardingReadinessReader {
       // nil (not resolved yet) is never ready, whatever raw trust says.
       let access = read()
       readiness.accessibilityGranted = access == .full
-      readiness.accessibilityLimited = access == .limited
-      readiness.accessibilityChecking = access == .pending
+      readiness.setAccessibilityBlockingFacts(access)
     }
 
     guard let polish = choices.polish, polish != OnboardingChoices.polishOff else {

@@ -651,9 +651,7 @@ final class OnboardingCoordinator {
   /// classification. Readiness itself (granted) waits for the next measure.
   private func seedAccessibilityFacts(_ readiness: inout OnboardingReadiness) {
     guard let read = deps.readinessSources.accessibility else { return }
-    let access = read()
-    readiness.accessibilityLimited = access == .limited
-    readiness.accessibilityChecking = access == .pending
+    readiness.setAccessibilityBlockingFacts(read())
   }
 
   // MARK: Downloads
