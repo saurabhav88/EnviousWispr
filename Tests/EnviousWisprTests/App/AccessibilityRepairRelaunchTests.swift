@@ -66,18 +66,22 @@ import Testing
       #expect(relauncher.stillWanted[1]())
       // Checked every second while the restart waits: the cached read, never a live one.
       #expect(h.ax.mainThreadReads == mainReads)
-      h.trusted = false  // switched off while the restart waits
-      _ = relauncher.stillWanted[1]()  // starts a background read
-      #expect(await h.wait(until: { !relauncher.stillWanted[1]() }))  // the next check sees it
-      h.trusted = true
-      #expect(await svc.refreshAccessibilityStatusAsync() == .value(true))
-      relauncher.commits[1]()
+      relauncher.commits[1]()  // AppKit commits while the request is still wanted
       let marker = h.flags.dictionary(forKey: key)
       let restarts = h.reports.map(\.status).filter { $0.hasPrefix("relaunch") }
       #expect(restarts == ["relaunch_refused", "relaunch"])
       #expect(Set(h.reports.map(\.healID)).count == 1)
       #expect(marker?["id"] as? String == h.reports.last?.healID)
       #expect(marker?["t"] as? Double == h.clock.timeIntervalSince1970)
+      h.flags.removeObject(forKey: key)
+      h.trusted = false  // switched off while the restart waits
+      _ = relauncher.stillWanted[1]()  // starts a background read
+      #expect(await h.wait(until: { !relauncher.stillWanted[1]() }))  // the next check sees it
+      h.trusted = true
+      #expect(await svc.refreshAccessibilityStatusAsync() == .value(true))
+      #expect(!relauncher.stillWanted[1]())  // #4923: a request no longer wanted stays so
+      relauncher.commits[1]()
+      #expect(h.flags.object(forKey: key) == nil)  // and commits nothing
       // The shortcut recovers while the restart waits: the request is no longer wanted.
       svc.noteListenerInstalled()
       svc.setAccessibilityStuck(false)

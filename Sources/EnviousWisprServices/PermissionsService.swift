@@ -1609,6 +1609,9 @@ public final class PermissionsService {
     guard let owner = relaunchOwner, owner.token == token else { return }
     relaunchOwner = nil
     let request = owner.request
+    // #4923: a request no longer wanted ends as cancelled, whatever AppKit answered: no refusal
+    // pane, no refusal hint.
+    let cancelled = cancelled || owner.invalidated
     switch request.kind {
     case .stuck:
       // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
@@ -1631,9 +1634,10 @@ public final class PermissionsService {
     if repairRelaunchEligible(waiting) { submitRepairRelaunch(waiting) }
   }
 
-  /// Inside AppKit's termination callback: synchronous, before teardown. Only the owner commits.
+  /// Inside AppKit's termination callback: synchronous, before teardown. Only a still-wanted owner
+  /// commits.
   private func commitRepairRelaunch(_ token: UUID) {
-    guard let owner = relaunchOwner, owner.token == token else { return }
+    guard let owner = relaunchOwner, owner.token == token, !owner.invalidated else { return }
     let request = owner.request
     let marker: [String: Any] = ["t": now().timeIntervalSince1970, "id": request.id]
     switch request.kind {

@@ -1540,6 +1540,10 @@ import Testing
       svc.simulated = .init(accessibility: true, accessibilityLimited: true)
       svc.simulated = nil  // on and off before AppKit's next check
       #expect(!relauncher.stillWanted[1]())  // the invalidated request never comes back
+      relauncher.commits[1]()
+      relauncher.refusals[1](false)  // its late refusal is a cancellation: no hint, no marker
+      #expect(!svc.limitedRelaunchRefused)
+      #expect(f.flags.object(forKey: PermissionsService.limitedRelaunchKey) == nil)
       svc.setAccessibilityStuck(false)
     }
 
@@ -1564,7 +1568,10 @@ import Testing
       await svc.refreshAccessibilityStatusAsync()
       await removeAndReAdd(f, svc, posting: false)
       #expect(relauncher.kinds.count == 2)  // the old owner still holds the slot
-      relauncher.refusals[1](false)
+      relauncher.commits[1]()  // the ended episode's owner commits nothing
+      relauncher.refusals[1](false)  // and its refusal opens no pane
+      #expect(f.paneOpens == 1)
+      #expect(f.flags.object(forKey: PermissionsService.healAfterRelaunchKey) == nil)
       #expect(relauncher.kinds == [.stuck, .stuck, .limited] && relauncher.stillWanted[2]())
     }
 
