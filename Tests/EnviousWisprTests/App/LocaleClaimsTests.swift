@@ -919,6 +919,23 @@ struct LocaleClaimsTests {
     #expect(store.load() == ["ca-ES": .kept, "it-IT": .kept])
   }
 
+  @Test("A download gets first use of the place its own sweep frees")
+  func downloadReservesBeforeKeptRetake() async throws {
+    let fake = FakeInventory()
+    await fake.setMaximum(2)
+    let store = KeptLocaleStore.ephemeral(["ca-ES": .kept, "hr-HR": .kept, "it-IT": .kept])
+    let subject = await claims(fake, store: store)
+    await subject.reconcileAtLaunch(
+      copies: FakeCopies().copies, installed: { ["ca-ES", "hr-HR", "it-IT"] })
+    // Later, a leftover holds the second place and hr-HR has lost its claim.
+    await fake.setReserved(["ca-ES", "de-DE"])
+
+    let attempt = try await subject.beginKeepDownload(Locale(identifier: "it-IT"))
+
+    #expect(attempt.claim == .reserved)
+    #expect(await fake.reserved == ["ca-ES", "it-IT"], "the download reserved before any re-take")
+  }
+
   @Test("Launch finishes an interrupted Remove, but not on an empty read")
   func launchReplaysRemoval() async {
     let fake = FakeInventory(reserved: ["hr-HR"])

@@ -342,8 +342,10 @@ package actor LocaleClaims {
     let result: ClaimResult
     do {
       // The sweep first, so every releasable leftover is gone before the reserve. It suspends, so
-      // another copy may have started meanwhile: re-check right before the reserve.
-      let swept = await sweepLocked(trigger: "download_start")
+      // another copy may have started meanwhile: re-check right before the reserve. No re-take in
+      // it: the admitted download gets first use of a place the sweep frees, and waiting kept
+      // languages get what is left once it has reserved (below).
+      let swept = await sweepLocked(trigger: "download_start", retake: false)
       let overlapNow = await otherCopyRunning()
       if swept == .otherCopyRunning || overlapNow {
         throw KeepAdmissionError.otherCopyRunning
@@ -390,13 +392,15 @@ package actor LocaleClaims {
       activeKeepTag = nil
       activeKeepToken = nil
       activeKeepStartedAs = nil
-      await sweepLocked(trigger: "download_refused")
+      await sweepLocked(trigger: "download_refused", retake: false)
+      await retakeAfterAdmission()
       unlock()
       if error as? KeepAdmissionError == .otherCopyRunning {
         await log("claim keep_refused tag=\(tag) reason=other_copy_running")
       }
       throw error
     }
+    await retakeAfterAdmission()
     unlock()
     await log("claim keep_admit tag=\(tag) result=\(result.rawValue)")
     return KeepAttempt(locale: locale, claim: result, token: token)
@@ -565,6 +569,13 @@ package actor LocaleClaims {
     openLaunchGate()
   }
 
+  /// After a keep download's admission (reserved or refused): a place its start sweep freed and it
+  /// did not use goes to a kept language still waiting for one. Under the lock.
+  private func retakeAfterAdmission() async {
+    guard let installedTags else { return }
+    await retakeMissingKeptLocked(installed: await installedTags())
+  }
+
   /// Re-take missing kept claims for installed kept languages while a place is free. Under the
   /// lock. Runs at launch, and after any sweep that released a claim: when macOS's cap drops below
   /// the kept count, a place freed later (a Remove, a leftover released) goes to a kept language
@@ -686,7 +697,8 @@ package actor LocaleClaims {
   /// released.
   ///
   /// `retake`: after releasing at least one claim, re-take missing kept claims in the freed place.
-  /// Launch passes false because it re-takes right after its own sweep.
+  /// Launch and a keep download's admission pass false: each re-takes right after, and the
+  /// admitted download reserves first.
   @discardableResult
   private func sweepLocked(trigger: String, retake: Bool = true) async -> SweepResult {
     // Another copy may have changed the record since this process last read it.
