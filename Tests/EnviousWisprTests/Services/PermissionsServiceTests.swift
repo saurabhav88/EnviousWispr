@@ -1368,7 +1368,7 @@ import Testing
       let f = Fixture(trusted: true, posting: false)
       let svc = f.service(seedPosting: false)
       var restarts = 0
-      svc.requestRepairRelaunch = { _, _, _ in restarts += 1 }
+      svc.requestRepairRelaunch = { _, _, _, _ in restarts += 1 }
       svc.setAccessibilityStuck(true)
       #expect(svc.accessibilityWarning == .limited && svc.menuAccessibilityWarning == .limited)
       #expect(svc.requestAccessibilityAccess() == false)
@@ -1447,6 +1447,135 @@ import Testing
       f.posting.set(true)  // switched to Override; only the monitor reads
       try await BoundedWait.until(full)
       #expect(svc.accessibilityAccess == .full)
+    }
+
+    typealias Relauncher = AccessibilityRepairRelaunchTests.Relauncher
+
+    /// Limited, then the user removes EnviousWispr (a confirmed denied read) and adds it back.
+    func removeAndReAdd(_ f: Fixture, _ svc: PermissionsService, posting: Bool) async {
+      f.ax.set(false)
+      await svc.refreshAccessibilityStatusAsync()
+      f.posting.set(posting)
+      f.ax.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+    }
+
+    @Test("a re-add to Override replaces the listener once, even after an Accessibility-only grant")
+    func reAddToOverrideRecoversListenerOnce() async {
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      let relauncher = Relauncher(svc)
+      var cleared = 0
+      var ordinaryInstalls = 0
+      svc.onAccessibilityLimitCleared = { cleared += 1 }
+      svc.onAccessibilityGranted = { ordinaryInstalls += 1 }
+      await svc.refreshAccessibilityStatusAsync()  // the confirmed limited sample opens the episode
+      f.ax.set(false)
+      await svc.refreshAccessibilityStatusAsync()
+      f.posting.set(true)
+      f.ax.set(true)
+      _ = svc.requestAccessibilityAccess()  // an Accessibility-only grant arrives first
+      #expect(cleared == 0 && ordinaryInstalls == 0)
+      await svc.refreshAccessibilityStatusAsync()  // the paired re-add sample
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(cleared == 1 && ordinaryInstalls == 0 && relauncher.kinds.isEmpty)
+      #expect(svc.accessibilityAccess == .full)
+      // Outside the episode the ordinary Accessibility-return install is unchanged.
+      await removeAndReAdd(f, svc, posting: true)
+      #expect(ordinaryInstalls == 1 && cleared == 1)
+    }
+
+    @Test("a direct switch to full clears once; the launch state never restarts")
+    func directRecoveryAndNoLaunchRestart() async {
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      let relauncher = Relauncher(svc)
+      var cleared = 0
+      svc.onAccessibilityLimitCleared = { cleared += 1 }
+      await svc.refreshAccessibilityStatusAsync()
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(relauncher.kinds.isEmpty)  // limited at launch: no re-add, no restart
+      f.posting.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(cleared == 1)
+    }
+
+    @Test("a re-add still limited asks one restart; a refusal is kept and not retried")
+    func reAddStillLimitedRestartsOnce() async {
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      let relauncher = Relauncher(svc)
+      await svc.refreshAccessibilityStatusAsync()
+      await removeAndReAdd(f, svc, posting: false)
+      #expect(relauncher.kinds == [.limited] && relauncher.stillWanted[0]())
+      relauncher.refusals[0](false)
+      #expect(svc.limitedRelaunchRefused && !relauncher.stillWanted[0]())
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(relauncher.kinds.count == 1)  // the same edge is not retried
+      relauncher.commits[0]()  // a stale callback commits nothing
+      #expect(f.flags.object(forKey: PermissionsService.limitedRelaunchKey) == nil)
+      await removeAndReAdd(f, svc, posting: false)  // a new edge may ask again
+      #expect(relauncher.kinds.count == 2 && svc.limitedRelaunchRefused)
+      relauncher.commits[1]()
+      let marker = f.flags.dictionary(forKey: PermissionsService.limitedRelaunchKey)
+      #expect(UUID(uuidString: marker?["id"] as? String ?? "") != nil && marker?["t"] is Double)
+    }
+
+    @Test("one restart slot: a limited edge waits for a stuck owner, then takes over")
+    func oneSlotHandsOverAfterCancellation() async {
+      let f = Fixture(trusted: true, posting: true)
+      let svc = f.service(seedPosting: true)
+      let relauncher = Relauncher(svc)
+      svc.setAccessibilityStuck(true)
+      _ = svc.requestAccessibilityAccess()
+      #expect(relauncher.kinds == [.stuck])
+      f.posting.set(false)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(!relauncher.stillWanted[0]())  // stuck is not wanted once limited
+      await removeAndReAdd(f, svc, posting: false)
+      await removeAndReAdd(f, svc, posting: false)  // a second re-add while cancellation is pending
+      #expect(relauncher.kinds == [.stuck])
+      relauncher.refusals[0](true)  // the stuck owner is cancelled
+      #expect(relauncher.kinds == [.stuck, .limited] && relauncher.stillWanted[1]())
+      svc.simulated = .init(accessibility: true, accessibilityLimited: true)
+      #expect(!relauncher.stillWanted[1]())  // a simulation never restarts
+      svc.simulated = nil
+      svc.setAccessibilityStuck(false)
+    }
+
+    @Test("the limited restart marker resolves once from the first classified launch read")
+    func limitedMarkerResolvesFromFirstClassifiedRead() async {
+      func launch(posting: Bool, age: Double) -> (Fixture, PermissionsService) {
+        let f = Fixture(trusted: true, posting: posting)
+        let id = UUID().uuidString
+        f.flags.set(
+          ["t": Date().timeIntervalSince1970 - age, "id": id],
+          forKey: PermissionsService.limitedRelaunchKey)
+        let svc = f.service()  // cached: trusted, no posting answer yet (pending)
+        svc.refreshOnLaunch()
+        #expect(svc.limitedRelaunchResolution == nil)
+        #expect(f.flags.object(forKey: PermissionsService.limitedRelaunchKey) == nil)
+        return (f, svc)
+      }
+      let (denied, svc) = launch(posting: false, age: 1)
+      denied.ax.set(false)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.limitedRelaunchResolution?.fixed == false)
+      let (_, fixedSvc) = launch(posting: true, age: 1)
+      await fixedSvc.refreshAccessibilityStatusAsync()
+      #expect(fixedSvc.limitedRelaunchResolution?.fixed == true)
+      let (_, expired) = launch(posting: true, age: 500)
+      await expired.refreshAccessibilityStatusAsync()
+      #expect(expired.limitedRelaunchResolution == nil)
+    }
+
+    @Test("a limited restart may close the Setup window; every other busy guard still holds")
+    func limitedRestartBusyCheck() {
+      typealias B = WisprBootstrapper
+      #expect(B.repairRelaunchBusy(kind: .stuck, setupWindowShown: true, otherWorkBusy: false))
+      #expect(!B.repairRelaunchBusy(kind: .limited, setupWindowShown: true, otherWorkBusy: false))
+      #expect(B.repairRelaunchBusy(kind: .limited, setupWindowShown: false, otherWorkBusy: true))
+      #expect(!B.repairRelaunchBusy(kind: .stuck, setupWindowShown: false, otherWorkBusy: false))
     }
 
     @Test("a simulated limited grant shows limited, opens nothing and leaves the real state")

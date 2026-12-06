@@ -18,8 +18,10 @@ import Testing
     @MainActor
     final class Relauncher {
       var commits: [() -> Void] = [], refusals: [(Bool) -> Void] = [], stillWanted: [() -> Bool] = []
+      var kinds: [PermissionsService.RepairRelaunchKind] = []
       init(_ svc: PermissionsService) {
-        svc.requestRepairRelaunch = { [unowned self] commit, refused, wanted in
+        svc.requestRepairRelaunch = { [unowned self] kind, commit, refused, wanted in
+          kinds.append(kind)
           commits.append(commit)
           refusals.append(refused)
           stillWanted.append(wanted)
@@ -242,9 +244,12 @@ import Testing
       svc.setAccessibilityStuck(false)  // e.g. the shortcut moved to a key that needs no listener
       svc.setAccessibilityStuck(true)  // moved back: a new episode
       _ = svc.requestAccessibilityAccess()
-      try #require(relauncher.commits.count == 2)  // the new episode asks for its own restart
-      #expect(!relauncher.stillWanted[0]() && relauncher.stillWanted[1]())
+      // #4923: one restart at a time. The new episode's request waits for the old one, which is
+      // no longer wanted and cancels itself at its next check (about a second in the app).
+      #expect(relauncher.commits.count == 1 && !relauncher.stillWanted[0]())
       relauncher.refusals[0](true)  // the old request cancels itself
+      try #require(relauncher.commits.count == 2)  // the new episode's own restart takes over
+      #expect(relauncher.stillWanted[1]())
       _ = svc.requestAccessibilityAccess()  // a repeat click joins the new request
       #expect(relauncher.commits.count == 2)
     }

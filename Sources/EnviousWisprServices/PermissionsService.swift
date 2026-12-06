@@ -401,8 +401,9 @@ public final class PermissionsService {
       guard !isSimulated, accessibilityGranted else { return }
       // #4532 D2: remember that Accessibility worked for this build on this Mac.
       markAccessibilityEverGranted()
-      // #4532 D3: a real false-to-true edge, once (never the first resolved read).
-      if !oldValue && !suppressGrantEdge { onAccessibilityGranted?() }
+      // #4532 D3: a real false-to-true edge, once (never the first resolved read). #4923: not
+      // during a limited repair episode; its paired re-add sample decides the one listener action.
+      if !oldValue && !suppressGrantEdge && limitedRepair == nil { onAccessibilityGranted?() }
     }
   }
 
@@ -615,18 +616,38 @@ public final class PermissionsService {
     onPermissionChange?()
   }
 
+  /// #4532 W2'' / #4923: why a repair restart is asked for. AppKit's busy check differs only in
+  /// the Setup window, which a limited restart may close (Setup reopens on its saved step).
+  public enum RepairRelaunchKind: Sendable, Equatable {
+    /// The shortcut listener cannot make a tap (#4532); Grant asked.
+    case stuck
+    /// A confirmed re-add still reads limited (#4923); the app asks once by itself.
+    case limited
+  }
+
   /// #4532 W2'': restarts the app once to repair a stuck listener; wired by AppKit, nil = none.
   /// `commit` runs inside AppKit's termination callback; `notRelaunched` when no quit happened.
   public var requestRepairRelaunch:
     (
       @MainActor (
+        _ kind: RepairRelaunchKind,
         _ commit: @escaping @MainActor () -> Void,
         _ notRelaunched: @escaping @MainActor (_ cancelled: Bool) -> Void,
         _ stillWanted: @escaping @MainActor () -> Bool
       ) -> Void
     )?
-  /// The episode whose restart request is pending; a repeat click shares its outcome.
-  private var repairRelaunchPendingID: String?
+
+  /// One repair restart request: its kind and the episode (stuck) or edge (limited) id.
+  private struct RepairRelaunchRequest: Equatable {
+    let kind: RepairRelaunchKind
+    let id: String
+  }
+  /// #4923: the one request handed to AppKit (waiting or quitting), across both kinds. Only its
+  /// own callbacks release it or commit.
+  private var relaunchOwner: RepairRelaunchRequest?
+  /// A request that arrived while another owned the slot; handed over, if still wanted, when the
+  /// owner is cancelled or refused.
+  private var relaunchWaiting: RepairRelaunchRequest?
   /// A repair restart ran this episode: Grant opens the pane until a real install succeeds.
   private var repairRestartSpent = false
   /// The current stuck episode's id: set on the stuck transition, ended when stuck clears or a
@@ -892,7 +913,7 @@ public final class PermissionsService {
       reader: calendarReader)
 
     self.accessibilityLane.onPublish = { [weak self] reading in
-      self?.applyAccessibilityResult(reading)
+      self?.applyAccessibilityResult(reading, confirmed: true)
     }
     self.microphoneLane.onPublish = { [weak self] status in
       self?.applyMicrophoneResult(status)
@@ -1020,8 +1041,10 @@ public final class PermissionsService {
       emitChangeTelemetry: emitChangeTelemetry)
   }
 
+  /// `confirmed`: a published background read (the only source of repair edges, #4923).
   private func applyAccessibilityResult(
     _ reading: AccessibilityReading,
+    confirmed: Bool = false,
     emitChangeTelemetry: Bool = true
   ) {
     let nowGranted = reading.trusted
@@ -1069,6 +1092,8 @@ public final class PermissionsService {
       }
     }
 
+    if confirmed, eventPostingCheckEnabled, !isSimulated { noteLimitedRepairSample(reading) }
+    resolveLimitedRelaunchMarker()
     if previous != accessibilityPublication {
       onPermissionChange?()
     }
@@ -1472,10 +1497,10 @@ public final class PermissionsService {
       accessibilityLane.trigger()
       return false
     }
-    if let selfHeal, let problem = accessibilityProblem,
+    if selfHeal != nil, let problem = accessibilityProblem,
       problem == .stuckWillRestart || problem == .stuckOpensSettings
     {
-      repairStuck(selfHeal)
+      repairStuck()
       return false
     }
     if !selfHealInFlight, let selfHeal, !accessibilityGranted,
@@ -1493,47 +1518,184 @@ public final class PermissionsService {
   }
 
   /// #4532 W2'': Grant while stuck. One restart per episode; after it, the pane only.
-  private func repairStuck(_ selfHeal: AccessibilitySelfHeal) {
-    guard !repairRestartSpent, let requestRepairRelaunch else {
+  private func repairStuck() {
+    guard !repairRestartSpent, requestRepairRelaunch != nil else {
       openAccessibilitySettings()
       return
     }
     let healID = stuckHealID ?? UUID().uuidString
     stuckHealID = healID
-    // One request per episode: a repeat click joins it; a request left by an ended episode
-    // cancels itself on its id check and never blocks this one.
-    guard repairRelaunchPendingID != healID else { return }
-    repairRelaunchPendingID = healID
-    requestRepairRelaunch(
-      { [weak self] in self?.commitRepairRelaunch(healID) },
-      { [weak self] cancelled in
-        if self?.repairRelaunchPendingID == healID { self?.repairRelaunchPendingID = nil }
-        // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
-        // Refused (the helper failed or the quit was refused): nothing restarted, so the restart
-        // stays available to retry, and the Accessibility pane opens now as the other way out.
-        guard let self, !self.isSimulated else { return }  // a debug simulation reports nothing
-        if !cancelled { self.openAccessibilitySettings() }
-        selfHeal.report(cancelled ? "relaunch_cancelled" : "relaunch_refused", healID)
-      },
-      // Read right before the quit: the episode that asked must still be stuck, and Accessibility
-      // must still read allowed (switched off, the ordinary repair applies instead).
-      { [weak self] in
-        guard let self else { return false }
-        // A debug simulation that started while it waited never turns into a real restart.
-        // The cached read, never a live one: this runs every second while the restart waits and
-        // again right before the quit. Each check also asks for a fresh background read, so the
-        // cache a later check sees is about a second old at most.
-        guard !isSimulated, accessibilityStuck, stuckHealID == healID else { return false }
-        refreshAccessibilityStatus()
-        return accessibilityGranted
-      })
+    // One request per episode: a repeat click joins it. A request left by an ended episode
+    // cancels itself on its id check and then hands the slot to this one.
+    admitRepairRelaunch(RepairRelaunchRequest(kind: .stuck, id: healID))
   }
 
-  /// Inside AppKit's termination callback: synchronous, before teardown.
-  private func commitRepairRelaunch(_ healID: String) {
-    flagStore.set(
-      ["t": now().timeIntervalSince1970, "id": healID], forKey: Self.healAfterRelaunchKey)
-    selfHeal?.report("relaunch", healID)
+  /// #4923: one waiting or quitting restart across both kinds. A repeat of the owner or of the
+  /// waiting request joins it; another request waits for the owner's cancellation or refusal.
+  private func admitRepairRelaunch(_ request: RepairRelaunchRequest) {
+    guard requestRepairRelaunch != nil, relaunchOwner != request else { return }
+    if relaunchOwner != nil {
+      relaunchWaiting = request
+      return
+    }
+    submitRepairRelaunch(request)
+  }
+
+  private func submitRepairRelaunch(_ request: RepairRelaunchRequest) {
+    guard let requestRepairRelaunch else { return }
+    relaunchOwner = request
+    requestRepairRelaunch(
+      request.kind,
+      { [weak self] in self?.commitRepairRelaunch(request) },
+      { [weak self] cancelled in self?.repairRelaunchEnded(request, cancelled: cancelled) },
+      { [weak self] in self?.repairRelaunchStillWanted(request) ?? false })
+  }
+
+  /// Read every second while the restart waits and right before the quit. The cached read, never
+  /// a live one; each check also asks for a fresh background read, so the cache a later check sees
+  /// is about a second old at most. A debug simulation never turns into a real restart.
+  private func repairRelaunchStillWanted(_ request: RepairRelaunchRequest) -> Bool {
+    guard !isSimulated else { return false }
+    switch request.kind {
+    case .stuck:
+      // The episode that asked must still be stuck, Accessibility must still read allowed
+      // (switched off, the ordinary repair applies instead), and not limited (#4923: a restart
+      // cannot fix Choose Apps).
+      guard accessibilityStuck, stuckHealID == request.id, accessibilityAccess != .limited
+      else { return false }
+      refreshAccessibilityStatus()
+      return accessibilityGranted
+    case .limited:
+      // #4923: the edge that asked must still be current and still read limited. Recovery,
+      // a denial or a newer edge ends it.
+      guard limitedRestartID == request.id, accessibilityAccess == .limited else { return false }
+      refreshAccessibilityStatus()
+      return true
+    }
+  }
+
+  /// No quit happened. Only the owner's own callback releases the slot; then a waiting request
+  /// that is still wanted takes it.
+  private func repairRelaunchEnded(_ request: RepairRelaunchRequest, cancelled: Bool) {
+    if relaunchOwner == request { relaunchOwner = nil }
+    switch request.kind {
+    case .stuck:
+      // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
+      // Refused (the helper failed or the quit was refused): nothing restarted, so the restart
+      // stays available to retry, and the Accessibility pane opens now as the other way out.
+      if !isSimulated, let selfHeal {  // a debug simulation reports nothing
+        if !cancelled { openAccessibilitySettings() }
+        selfHeal.report(cancelled ? "relaunch_cancelled" : "relaunch_refused", request.id)
+      }
+    case .limited:
+      // #4923: a refusal is not retried for the same edge; the episode remembers it so the
+      // repair box can say to quit and reopen. A cancellation is not a refusal.
+      if !cancelled, !isSimulated, limitedRestartID == request.id {
+        limitedRestartID = nil
+        limitedRelaunchRefused = true
+      }
+    }
+    guard relaunchOwner == nil, let waiting = relaunchWaiting else { return }
+    relaunchWaiting = nil
+    if repairRelaunchStillWanted(waiting) { submitRepairRelaunch(waiting) }
+  }
+
+  /// Inside AppKit's termination callback: synchronous, before teardown. Only the owner commits.
+  private func commitRepairRelaunch(_ request: RepairRelaunchRequest) {
+    guard relaunchOwner == request else { return }
+    let marker: [String: Any] = ["t": now().timeIntervalSince1970, "id": request.id]
+    switch request.kind {
+    case .stuck:
+      flagStore.set(marker, forKey: Self.healAfterRelaunchKey)
+      selfHeal?.report("relaunch", request.id)
+    case .limited:
+      flagStore.set(marker, forKey: Self.limitedRelaunchKey)
+    }
+  }
+
+  /// #4923: the limited repair episode, from the first confirmed limited sample until a full
+  /// sample. `sawOff`: a confirmed denied sample came after it, so the next confirmed trusted
+  /// sample is the user's re-add.
+  private struct LimitedRepair {
+    var sawOff = false
+  }
+  private var limitedRepair: LimitedRepair?
+  /// #4923: the re-add edge whose limited restart may still run; nil when none may.
+  private var limitedRestartID: String?
+  /// #4923: this limited episode's restart was refused (nothing restarted). Cleared when the
+  /// episode ends.
+  public private(set) var limitedRelaunchRefused = false
+  /// #4923: Accessibility went from limited to full (directly or through a re-add): the keyboard
+  /// listener made under limited access is replaced once. Wired by AppKit.
+  public var onAccessibilityLimitCleared: (() -> Void)?
+  /// #4923: written at the limited restart's termination commit; observation only.
+  public static let limitedRelaunchKey = "ew.accessibility.limitedRelaunch"
+  /// #4923: what the first classified result after a limited restart showed: fixed when full,
+  /// not fixed when denied or limited. Says nothing about key delivery. Read by telemetry later.
+  public struct LimitedRelaunchResolution: Equatable, Sendable {
+    public let id: String
+    public let fixed: Bool
+  }
+  public private(set) var limitedRelaunchResolution: LimitedRelaunchResolution?
+  /// The marker's id until the first classified launch result resolves it.
+  private var pendingLimitedMarkerID: String?
+
+  /// #4923: one confirmed (paired background) sample, never an Accessibility-only answer, a
+  /// simulation or a nonpublishing read. Runs after the state is published.
+  private func noteLimitedRepairSample(_ reading: AccessibilityReading) {
+    guard reading.trusted else {
+      // A denial ends any waiting limited restart; the episode waits for the re-add.
+      limitedRestartID = nil
+      if limitedRepair != nil { limitedRepair?.sawOff = true }
+      return
+    }
+    guard let posting = reading.posting else { return }
+    if posting {
+      guard limitedRepair != nil else { return }
+      // Limited to full, directly or through a re-add: one listener replacement.
+      limitedRepair = nil
+      limitedRestartID = nil
+      limitedRelaunchRefused = false
+      onAccessibilityLimitCleared?()
+    } else if limitedRepair == nil {
+      limitedRepair = LimitedRepair()  // a new episode; the launch state never restarts
+      limitedRelaunchRefused = false
+    } else if limitedRepair?.sawOff == true {
+      // The re-add, consumed once: still limited, so one restart may read posting afresh.
+      limitedRepair?.sawOff = false
+      let edgeID = UUID().uuidString
+      limitedRestartID = edgeID
+      admitRepairRelaunch(RepairRelaunchRequest(kind: .limited, id: edgeID))
+    }
+  }
+
+  /// #4923: at launch, read and delete the limited restart marker before acting on it.
+  private func consumeLimitedRelaunchMarker() {
+    let raw = flagStore.object(forKey: Self.limitedRelaunchKey)
+    flagStore.removeObject(forKey: Self.limitedRelaunchKey)
+    guard let marker = raw as? [String: Any], let stamp = marker["t"] as? Double,
+      let id = marker["id"] as? String, UUID(uuidString: id) != nil
+    else { return }
+    let age = now().timeIntervalSince1970 - stamp
+    guard age >= 0, age <= Self.healMarkerLifetime, !isSimulated else { return }
+    pendingLimitedMarkerID = id
+    resolveLimitedRelaunchMarker()
+  }
+
+  /// Resolves the marker once from the first real classified result; pending decides nothing.
+  private func resolveLimitedRelaunchMarker() {
+    guard let id = pendingLimitedMarkerID, !isSimulated, hasResolvedAccessibility else { return }
+    let fixed: Bool
+    switch Self.classify(
+      trusted: realAccessibilityGranted, posting: realEventPosting,
+      checked: eventPostingCheckEnabled)
+    {
+    case .full: fixed = true
+    case .denied, .limited: fixed = false
+    case .pending: return
+    }
+    pendingLimitedMarkerID = nil
+    limitedRelaunchResolution = LimitedRelaunchResolution(id: id, fixed: fixed)
   }
 
   /// #4532 W3'': at launch, read and delete the marker before acting, so a crash cannot loop.
@@ -1725,7 +1887,10 @@ public final class PermissionsService {
   /// Check Accessibility permission on launch (off-main, no prompt).
   /// When resolved denied, resets warning dismissal before releasing `afterInitialDictationSnapshot`.
   public func refreshOnLaunch() {
-    defer { consumeRepairMarker() }  // #4532 W3''
+    defer {
+      consumeRepairMarker()  // #4532 W3''
+      consumeLimitedRelaunchMarker()  // #4923
+    }
     if hasResolvedAccessibility {
       if !realAccessibilityGranted {
         resetAccessibilityWarningDismissal()
