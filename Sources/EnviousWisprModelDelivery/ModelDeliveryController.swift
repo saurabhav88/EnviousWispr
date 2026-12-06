@@ -124,16 +124,10 @@ public actor ModelDeliveryController {
     /// delegate queue; task completion IS the drain signal (EG-1 #1287).
     var drainingTask: Task<DeliveryOutcome, Never>?
     /// Bytes reserved on this volume while the fetch runs (D4 §2 ledger).
+    /// Set once at acceptance and held unchanged until the attempt's terminal
+    /// release (#5266): progress never writes it, so concurrent file jobs
+    /// reporting out of order cannot hand disk credit to another identity.
     var reservedBytes: Int64 = 0
-    /// Fixed inputs for reservation shrink math: progress callbacks report
-    /// CUMULATIVE bytes, so the reservation is recomputed from these each
-    /// tick — never decremented repeatedly (code-diff r1 P2).
-    var reservationRemainingBase: Int64 = 0
-    var reservationProgressBaseline: Int64 = 0
-    /// #3546: assembly output a parts-capable file may still allocate after its
-    /// network bytes land; the reservation never shrinks below it.
-    var reservationAssemblyFloor: Int64 = 0
-    var reservationHeadroom: Double = 1.0
     /// First-wins cancel latch: ties the cancel EVENT to the winning exit so
     /// a racing failure can't double-emit (audit-all-terminal-paths rule).
     var cancelLatched = false
@@ -249,6 +243,12 @@ public actor ModelDeliveryController {
       }
       pendingEvents.removeAll()
     }
+  }
+
+  /// Test seam (#5266): the live generation, so a test can drive
+  /// `applyProgress` for the current attempt and for a superseded one.
+  func generationForTesting(_ identity: ModelIdentity) -> Int? {
+    entries[identity]?.generation
   }
 
   public func state(of identity: ModelIdentity) -> DeliveryState {
@@ -1141,16 +1141,13 @@ public actor ModelDeliveryController {
     if var entry = entries[identity] {
       // The pessimistic figure: what this attempt could still need if every
       // donor file turns out to be stale.
-      entry.reservedBytes = reservedRequirement
-      entry.reservationRemainingBase = max(0, missingBytes)
-      // #3546: the assembly output stays reserved after the network reaches its
-      // total (`applyProgress` never shrinks below this floor) until the
-      // attempt's ordinary success/failure/cancel release.
-      entry.reservationAssemblyFloor = accounting.reduce(Int64(0)) {
-        $0 + $1.staged.assemblyFloor
-      }
-      entry.reservationProgressBaseline = verifiedInPlaceBytes + stagedBytes
-      entry.reservationHeadroom = manifest.admission.headroomFactor
+      // #3546: the assembly output a parts-capable file can still allocate
+      // after its network bytes land stays reserved too. #5266: the larger of
+      // the two is held unchanged until the attempt's ordinary
+      // success/failure/cancel release; progress never shrinks it.
+      let assemblyFloor = accounting.reduce(Int64(0)) { $0 + $1.staged.assemblyFloor }
+      entry.reservedBytes = max(
+        reservedRequirement, Int64(Double(assemblyFloor) * manifest.admission.headroomFactor))
       entries[identity] = entry
     }
 
@@ -1333,21 +1330,15 @@ public actor ModelDeliveryController {
 
   // MARK: - Progress + state plumbing
 
-  private func applyProgress(_ identity: ModelIdentity, bytes: Int64, total: Int64, generation: Int)
-  {
+  /// Display only (#5266): the disk reservation is held from acceptance to
+  /// terminal release and is never touched here. Each progress callback hops
+  /// onto the actor in its own `Task`, so callbacks can arrive out of order;
+  /// only a strictly higher count for the live downloading generation is
+  /// published, which keeps the bar from moving backward.
+  func applyProgress(_ identity: ModelIdentity, bytes: Int64, total: Int64, generation: Int) {
     guard entries[identity]?.generation == generation,
-      case .downloading = entries[identity]?.state
+      case .downloading(_, let shown, _) = entries[identity]?.state, bytes > shown
     else { return }
-    // Shrink the reservation as bytes land (D4 §2): recomputed from the
-    // acceptance-time baseline because `bytes` is CUMULATIVE — remaining =
-    // base - landed, reserved = remaining x headroom.
-    if var entry = entries[identity] {
-      let landed = max(0, bytes - entry.reservationProgressBaseline)
-      let remaining = max(
-        entry.reservationAssemblyFloor, max(0, entry.reservationRemainingBase - landed))
-      entry.reservedBytes = Int64(Double(remaining) * entry.reservationHeadroom)
-      entries[identity] = entry
-    }
     setState(
       identity,
       .downloading(

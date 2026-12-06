@@ -353,58 +353,208 @@ import EnviousWisprAppKitTestSupport
     #expect(!(await controller.isAdmitted(registration)))
   }
 
-  @Test func reservationLedgerBlocksSecondTenant() async throws {
-    // D4 §2 / drill 22 in miniature: disk fits ONE manifest set; the second
-    // identity's preflight must fail CLEANLY (insufficient_disk, no started)
-    // while the first proceeds past preflight.
-    let filesA = ManifestFixture.smallFiles
-    let filesB: [(path: String, content: Data, component: String)] = [
-      ("other-model.bin", Data(repeating: 7, count: 20), "other-model.bin")
-    ]
-    let regA = try makeRegistration(files: filesA)
-    let manifestBData = try ManifestFixture.manifestJSON(files: filesB) { object in
-      var identity = object["identity"] as! [String: Any]
-      identity["family"] = "eg_one"
-      identity["name"] = "fixture-b"
-      object["identity"] = identity
+  /// Events attributed to the identity that emitted them.
+  private final class IdentityEventLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var events: [(ModelIdentity, DeliveryEvent)] = []
+    func append(_ identity: ModelIdentity, _ event: DeliveryEvent) {
+      lock.lock()
+      events.append((identity, event))
+      lock.unlock()
     }
-    // Recompute digest after mutation happened inside manifestJSON already.
-    let manifestB = try DeliveryManifest.load(from: manifestBData)
+    func started(_ identity: ModelIdentity) -> Int {
+      lock.lock()
+      defer { lock.unlock() }
+      return events.filter {
+        guard $0.0 == identity, case .attemptStarted = $0.1 else { return false }
+        return true
+      }.count
+    }
+  }
+
+  /// Bounded signal wait: true when `signal` fires within five seconds.
+  private func waitFor(_ signal: AsyncStream<Void>) async -> Bool {
+    await withTaskGroup(of: Bool.self) { group in
+      group.addTask {
+        for await _ in signal { return true }
+        return false
+      }
+      group.addTask {
+        try? await Task.sleep(for: .seconds(5))  // deadline-fallback: bounded signal wait
+        return false
+      }
+      let result = await group.next() ?? false
+      group.cancelAll()
+      return result
+    }
+  }
+
+  /// One-file registration whose mirror streams `bodyBytes` of the file and then
+  /// hangs, so the attempt stays live in `.downloading` until it is cancelled.
+  private func parkedRegistration(
+    size: Int, bodyBytes: Int
+  ) throws -> DeliveryRegistration {
+    let content = Data(repeating: 1, count: size)
+    let registration = try makeRegistration(files: [("held.bin", content, "held.bin")])
+    let mirror = registration.manifest.sources[0].baseURL
+    DeliveryStubProtocol.beginScope(pathPrefix: mirror.path)
+    DeliveryStubProtocol.enqueue(
+      url: mirror.appendingPathComponent("held.bin").absoluteString,
+      .init(
+        status: 200, headers: ["Content-Length": "\(size)"], body: content.prefix(bodyBytes),
+        hangAfterBody: true))
+    return registration
+  }
+
+  @Test func reservationIsHeldThroughProgressUntilTerminalRelease() async throws {
+    // D4 §2 as amended by #5266: A's acceptance-time hold survives its progress.
+    // A: one 32 MiB file; the mirror streams 17 MiB (one progress report past
+    // the 16 MiB dial) and hangs. Full hold = Int64(33_554_432 x 2.2) =
+    // 73_819_750. The deleted shrink would have dropped it to 15 MiB x 2.2 =
+    // 34_603_008 after that report. B needs 20 x 2.2 = 44. Disk = full hold + 20:
+    // B fits under the shrunken hold, not under the full one. Literal figures.
+    let regA = try parkedRegistration(size: 32 << 20, bodyBytes: 17 << 20)
+    let identityA = regA.manifest.identity
+    let manifestB = try DeliveryManifest.load(
+      from: ManifestFixture.manifestJSON(
+        files: [("other-model.bin", Data(repeating: 7, count: 20), "other-model.bin")]
+      ) { object in
+        var identity = object["identity"] as! [String: Any]
+        identity["family"] = "eg_one"
+        identity["name"] = "fixture-b"
+        object["identity"] = identity
+      })
     let regB = DeliveryRegistration(
       manifest: manifestB,
       installDirectory: regA.installDirectory.deletingLastPathComponent()
         .appendingPathComponent("install-b", isDirectory: true),
       metadataDirectory: regA.metadataDirectory)
 
-    // Capacity: A needs 20 * 2.2 = 44; B needs 20 * 2.2 = 44. Give 50 —
-    // room for one, not both.
     let controller = ModelDeliveryController(
-      defaults: testDefaults(), availableDiskBytes: { _ in 50 })
+      defaults: testDefaults(), availableDiskBytes: { _ in 73_819_750 + 20 })
     await controller.setBackoffSleepForTesting(Self.noBackoff)
-    let log = EventLog()
-    await controller.addEventObserver { _, event in log.append(event) }
+    let log = IdentityEventLog()
+    await controller.addEventObserver { identity, event in log.append(identity, event) }
+    let (progressed, signal) = AsyncStream<Void>.makeStream()
+    await controller.addStateObserver { identity, state in
+      if identity == identityA, case .downloading(_, let written, _) = state, written >= 17 << 20 {
+        signal.yield(())
+      }
+    }
 
-    // A starts (unreachable sources → will fail AFTER acceptance, holding
-    // its reservation while in flight); B preflights while A's reservation
-    // is held.
-    async let a = controller.ensureModelAvailable(regA)
-    // B must see A's reservation. A brief yield lets A pass its preflight
-    // first (actor turn ordering, not a clock).
-    await Task.yield()
-    let b = await controller.ensureModelAvailable(regB)
-    _ = await a
+    let a = Task { await controller.ensureModelAvailable(regA) }
+    let reached = await waitFor(progressed)
+    signal.finish()
+    guard reached else {
+      _ = await controller.cancel(identityA)
+      _ = await a.value
+      Issue.record("A never reported progress while live")
+      return
+    }
 
-    if case .failed(let failure) = b, failure.reason == .insufficientDisk {
-      // Ledger held: B rejected before any bytes with no started event for B.
-      let bEvents = log.names.filter { $0 == "failed:insufficient_disk" }
-      #expect(!bEvents.isEmpty)
-    } else if case .failed = b {
-      // A released its reservation before B preflighted (fast failure) — B
-      // then failed on unreachable sources instead. Both orders are legal;
-      // the invariant under test is "never two tenants past preflight into
-      // the same bytes," which the ledger math enforces by construction.
-    } else {
-      Issue.record("unexpected outcome for B: \(b)")
+    // While A is live, past its progress report: B is refused at preflight.
+    let refused = await controller.ensureModelAvailable(regB)
+    guard case .failed(let failure) = refused else {
+      _ = await controller.cancel(identityA)
+      _ = await a.value
+      Issue.record("B got past preflight while A's full hold was live: \(refused)")
+      return
+    }
+    #expect(failure.reason == .insufficientDisk)
+    #expect(failure.detail == "preflight:44")
+    #expect(log.started(manifestB.identity) == 0, "a preflight refusal emits no attempt_started")
+
+    // A's terminal release (cancel after drain) frees the hold: the same
+    // capacity now accepts B.
+    _ = await controller.cancel(identityA)
+    _ = await a.value
+    _ = await controller.ensureModelAvailable(regB)
+    #expect(log.started(manifestB.identity) == 1, "B is accepted once A's hold is released")
+    #expect(log.started(identityA) == 1)
+  }
+
+  @Test func progressOnlyMovesTheBarForwardForTheLiveGeneration() async throws {
+    // #5266: progress callbacks hop onto the actor in separate Tasks and can
+    // arrive out of order. Only a strictly higher count for the live
+    // downloading generation is published.
+    let registration = try parkedRegistration(size: 1_000, bodyBytes: 10)
+    let identity = registration.manifest.identity
+    let controller = ModelDeliveryController(
+      defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    await controller.setBackoffSleepForTesting(Self.noBackoff)
+    let published = PublishedBytes()
+    let (downloading, signal) = AsyncStream<Void>.makeStream()
+    await controller.addStateObserver { id, state in
+      guard id == identity, case .downloading(_, let written, _) = state else { return }
+      published.append(written)
+      signal.yield(())
+    }
+    let first = Task { await controller.ensureModelAvailable(registration) }
+    let reached = await waitFor(downloading)
+    signal.finish()
+    guard reached, let generation = await controller.generationForTesting(identity) else {
+      _ = await controller.cancel(identity)
+      _ = await first.value
+      Issue.record("the attempt never reached downloading")
+      return
+    }
+    #expect(published.values == [0], "fresh attempt seeds the bar at zero")
+
+    await controller.applyProgress(identity, bytes: 600, total: 1_000, generation: generation)
+    await controller.applyProgress(identity, bytes: 400, total: 1_000, generation: generation)
+    await controller.applyProgress(identity, bytes: 600, total: 1_000, generation: generation)
+    #expect(published.values == [0, 600], "a lower or equal count is not published")
+    #expect(
+      await controller.state(of: identity)
+        == .downloading(fractionCompleted: 0.6, bytesWritten: 600, totalBytes: 1_000))
+
+    // A superseded generation cannot move a live successor's bar, even upward.
+    _ = await controller.cancel(identity)
+    _ = await first.value
+    // Start the successor fresh, so its request is the single GET stubbed below.
+    try FileManager.default.removeItem(
+      at: ModelDeliveryController.stagingDirectoryURL(for: registration))
+    let mirror = registration.manifest.sources[0].baseURL
+    DeliveryStubProtocol.enqueue(
+      url: mirror.appendingPathComponent("held.bin").absoluteString,
+      .init(
+        status: 200, headers: ["Content-Length": "1000"],
+        body: Data(repeating: 1, count: 10), hangAfterBody: true))
+    let (again, signalAgain) = AsyncStream<Void>.makeStream()
+    await controller.addStateObserver { id, state in
+      if id == identity, case .downloading = state { signalAgain.yield(()) }
+    }
+    let second = Task { await controller.ensureModelAvailable(registration) }
+    let reachedAgain = await waitFor(again)
+    signalAgain.finish()
+    guard reachedAgain, let successor = await controller.generationForTesting(identity),
+      successor != generation
+    else {
+      _ = await controller.cancel(identity)
+      _ = await second.value
+      Issue.record("the successor attempt never reached downloading")
+      return
+    }
+    let before = await controller.state(of: identity)
+    #expect(before == .downloading(fractionCompleted: 0, bytesWritten: 0, totalBytes: 1_000))
+    await controller.applyProgress(identity, bytes: 900, total: 1_000, generation: generation)
+    #expect(await controller.state(of: identity) == before, "stale generation is dropped")
+    _ = await controller.cancel(identity)
+    _ = await second.value
+  }
+
+  private final class PublishedBytes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes: [Int64] = []
+    func append(_ value: Int64) {
+      lock.lock()
+      bytes.append(value)
+      lock.unlock()
+    }
+    var values: [Int64] {
+      lock.lock()
+      defer { lock.unlock() }
+      return bytes
     }
   }
 
