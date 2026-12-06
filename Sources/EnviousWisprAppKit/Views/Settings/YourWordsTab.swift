@@ -223,7 +223,7 @@ struct YourWordsTab: View {
 }
 
 /// Warning-tinted page banner for a failed launch-time words load (#1646).
-/// Mirrors `FrozenPerRecordingBanner`'s shape with the warning palette.
+/// A rounded notice in the warning palette.
 private struct WordsLoadFailureBanner: View {
   let failure: CustomWordsInitialLoadFailure
 

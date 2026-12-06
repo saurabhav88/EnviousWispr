@@ -195,7 +195,7 @@ struct DictionaryPageView: View {
     case .contacts:
       tabWithPausedNotice { ContactsSection() }
     case .help:
-      QuickAddTeachingSection()
+      DictionaryHelpSection()
     }
   }
 

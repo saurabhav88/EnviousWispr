@@ -1,7 +1,15 @@
 import EnviousWisprServices
 import SwiftUI
 
-/// Quick Add tab of the Dictionary page (#2497). Quick Add itself shipped in
+/// Help tab of the Dictionary page (#5007, founder-approved mock 2026-12-06), in order: how
+/// self-learning works (`DictionaryHelpDemo`, a real learned-word pill over a short note), how
+/// to add a word yourself, the Quick Add steps below, then always-open answers to common
+/// questions in three groups. One eager stack inside the Dictionary pane: no second scroller,
+/// no expanding rows (no approved expanding part exists, DESIGN.md Approved parts), and no
+/// paused notice (Help holds nothing that Enable Dictionary pauses).
+///
+/// The Quick Add part below was the Quick Add tab (#2497); its record follows, unchanged
+/// except where #5007 changed the facts (noted in place). Quick Add itself shipped in
 /// v2.4.6 (#2381) but has no dedicated teaching page. Select a word in another
 /// app, trigger Quick Add by shortcut or from the menu bar, and save it to the
 /// dictionary without opening this settings window first. This tab teaches
@@ -16,7 +24,8 @@ import SwiftUI
 /// than record the video, the founder cut the panel: the three steps and the
 /// two callouts already carry the whole explanation, and a permanent IOU
 /// drawn in the release build is a worse claim than no picture at all. Do not
-/// reintroduce a placeholder frame — a real recording, or nothing.
+/// reintroduce a placeholder frame — a real recording, or nothing. (#5007's demo is not
+/// that frame: it is a finished illustration built from the real pill, about self-learning.)
 ///
 /// **No standalone intro line either, and that is the same decision.** One was
 /// drafted to stand where the frame had been, on the worry that the tab would
@@ -24,7 +33,8 @@ import SwiftUI
 /// premise, because the Dictionary page always opens on Your Words
 /// (`SettingsNavigationState.dictionaryTab` defaults to `.yourWords`) and this tab is only
 /// ever reached by clicking a rail row that already reads "Quick Add / Add from
-/// any app". Nobody arrives here without having asked for it.
+/// any app". Nobody arrives here without having asked for it. (#5007: the steps now sit
+/// under their own "Quick Add" heading inside Help, so they still never open cold.)
 ///
 /// The three written steps and the keyboard/menu-bar callouts are the real,
 /// final copy — verified
@@ -43,7 +53,7 @@ import SwiftUI
 /// (`ShortcutMatcher.ownsItsBinding`) — this tab must not advertise a
 /// chord that will not actually fire, so it falls back to pointing at the
 /// menu bar when that happens.
-struct QuickAddTeachingSection: View {
+struct DictionaryHelpSection: View {
   @Environment(\.settingsNavigate) private var navigate
   @Environment(SettingsManager.self) private var settings
 
@@ -77,23 +87,79 @@ struct QuickAddTeachingSection: View {
   }
 
   var body: some View {
-    BrandedSection {
-      BrandedRow(showDivider: false) {
-        VStack(alignment: .leading, spacing: 16) {
-          steps
-          calloutRow
+    VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+      BrandedSection(header: DictionaryHelpCopy.demoHeader) {
+        DictionaryHelpDemo()
+      }
+      BrandedSection(header: DictionaryHelpCopy.manualHeader) {
+        BrandedRow(showDivider: false) {
+          cardRow { manualCards }
         }
       }
+      BrandedSection(header: DictionaryHelpCopy.quickAddHeader) {
+        BrandedRow(showDivider: false) {
+          VStack(alignment: .leading, spacing: 16) {
+            cardRow { stepCards }
+            calloutRow
+          }
+        }
+      }
+      faqGroup(DictionaryHelpCopy.faqSelfLearningHeader, DictionaryHelpCopy.faqSelfLearning)
+      faqGroup(DictionaryHelpCopy.faqManualHeader, DictionaryHelpCopy.faqManual)
+      faqGroup(DictionaryHelpCopy.faqGeneralHeader, DictionaryHelpCopy.faqGeneral)
     }
   }
 
-  private var steps: some View {
-    // ViewThatFits: three cards in one row need real width — at the app's
-    // 750pt minimum window the Dictionary tab pane is narrow enough that a
-    // stacked column reads better than three squeezed cards.
-    ViewThatFits(in: .horizontal) {
-      HStack(alignment: .top, spacing: 12) { stepCards }
-      VStack(alignment: .leading, spacing: 12) { stepCards }
+  /// Three cards in one row, or a column when the row does not fit.
+  private func cardRow<Cards: View>(@ViewBuilder _ cards: () -> Cards) -> some View {
+    let cards = cards()
+    // ViewThatFits: three cards in one row need real width — in a narrow window
+    // the Dictionary tab pane is narrow enough that a stacked column reads better
+    // than three squeezed cards.
+    return ViewThatFits(in: .horizontal) {
+      HStack(alignment: .top, spacing: 12) { cards }
+      VStack(alignment: .leading, spacing: 12) { cards }
+    }
+  }
+
+  @ViewBuilder
+  private var manualCards: some View {
+    stepCard(
+      1, title: String(localized: DictionaryHelpCopy.manualStep1),
+      body: String(localized: DictionaryHelpCopy.manualStep1Body))
+    stepCard(
+      2, title: String(localized: DictionaryHelpCopy.manualStep2),
+      body: String(localized: DictionaryHelpCopy.manualStep2Body))
+    stepCard(
+      3, title: String(localized: DictionaryHelpCopy.manualStep3),
+      body: String(localized: DictionaryHelpCopy.manualStep3Body))
+  }
+
+  /// One group of questions, every answer always shown.
+  private func faqGroup(_ header: LocalizedStringResource, _ items: [DictionaryHelpCopy.Question])
+    -> some View
+  {
+    BrandedSection(header: header) {
+      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+        BrandedRow(showDivider: index < items.count - 1) {
+          HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: item.icon)
+              .foregroundStyle(.stAccent)
+              .frame(width: 20)
+              .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+              Text(item.question)
+                .font(.stRowTitle)
+                .foregroundStyle(.stTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+              Text(item.answer)
+                .foregroundStyle(.stTextBody)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+          }
+        }
+      }
     }
   }
 
@@ -119,11 +185,7 @@ struct QuickAddTeachingSection: View {
 
   private func stepCard(_ number: Int, title: String, body: String) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("\(number)")
-        .font(.system(size: 12, weight: .bold))
-        .foregroundStyle(.stAccent)
-        .frame(width: 22, height: 22)
-        .background(Color.stAccentLight, in: Circle())
+      HelpStepNumber(number: number)
       Text(title)
         .settingsRowLabel()
       Text(body)
@@ -215,5 +277,18 @@ struct QuickAddTeachingSection: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(12)
     .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+  }
+}
+
+/// The numbered disc on a Help step: the Quick Add card's, shared with the other steps.
+struct HelpStepNumber: View {
+  let number: Int
+
+  var body: some View {
+    Text("\(number)")
+      .font(.system(size: 12, weight: .bold))
+      .foregroundStyle(.stAccent)
+      .frame(width: 22, height: 22)
+      .background(Color.stAccentLight, in: Circle())
   }
 }

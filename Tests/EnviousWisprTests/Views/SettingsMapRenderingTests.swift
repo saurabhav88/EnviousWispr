@@ -667,7 +667,7 @@ struct SettingsMapRenderingTests {
       case .vocabularyPacks: AnyView(VocabPacksSection())
       case .selfLearning: AnyView(SelfLearningSection())
       case .contacts: AnyView(ContactsSection())
-      case .help: AnyView(QuickAddTeachingSection())
+      case .help: AnyView(DictionaryHelpSection())
       }
     return try await Self.registrations(
       try dictionaryEnvironment(
