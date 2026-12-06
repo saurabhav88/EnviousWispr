@@ -1682,6 +1682,15 @@ import Testing
       let (expiredFixture, expired) = launch(posting: true, age: 500)
       await expired.refreshAccessibilityStatusAsync()
       #expect(expired.limitedRelaunchResolution == nil && expiredFixture.outcomes.isEmpty)
+      // Posting check off (below 27.3): the marker still settles, but sends no limited row.
+      let off = Fixture(trusted: true, posting: false)
+      off.flags.set(
+        ["t": Date().timeIntervalSince1970 - 1, "id": UUID().uuidString],
+        forKey: PermissionsService.limitedRelaunchKey)
+      let unchecked = off.service(postingCheck: false)
+      unchecked.refreshOnLaunch()
+      await unchecked.refreshAccessibilityStatusAsync()
+      #expect(unchecked.limitedRelaunchResolution?.fixed == true && off.outcomes.isEmpty)
     }
 
     @Test("only macOS 27.3 and later get the posting reader, and it runs only after AX trust")
@@ -1742,9 +1751,16 @@ import Testing
       let fresh = denied.service(onboarded: false)
       await fresh.refreshAccessibilityStatusAsync()
       #expect(fresh.requestAccessibilityAccess())  // trusted, no posting answer yet: pending
-      #expect(fresh.resolvedAccessibilityAccess == .pending && !denied.events.contains("granted changed"))
+      #expect(fresh.resolvedAccessibilityAccess == .pending)
+      #expect(denied.events.isEmpty, "a pending prompt answer was reported, in any context")
       await fresh.refreshAccessibilityStatusAsync()
-      #expect(denied.events.last == "limited changed")
+      #expect(denied.events == ["limited changed"])
+      let legacy = Fixture(trusted: false, posting: false)
+      legacy.grantOnPrompt = true
+      let below = legacy.service(postingCheck: false, onboarded: false)
+      await below.refreshAccessibilityStatusAsync()
+      #expect(below.requestAccessibilityAccess())
+      #expect(legacy.events == ["granted request"], "below 27.3 the request row is unchanged")
       let full = Fixture(trusted: true, posting: true)
       let quiet = full.service(seedPosting: true)
       await quiet.refreshAccessibilityStatusAsync()

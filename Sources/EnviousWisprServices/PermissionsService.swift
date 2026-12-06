@@ -1633,7 +1633,12 @@ public final class PermissionsService {
     applyAccessibilityResult(trusted, emitChangeTelemetry: false)
     accessibilityLane.invalidate()
     accessibilityLane.trigger()
-    emitTelemetry("accessibility", trusted ? "granted" : "denied", "request")
+    // #4923: with the posting check on, a trusted answer is still pending (it may be Choose
+    // Apps), so it sends no `granted` row; the lane's classified read reports the real state as
+    // `changed`. A refusal is a real denial. Below 27.3 the row is unchanged.
+    if !(trusted && eventPostingCheckEnabled) {
+      emitTelemetry("accessibility", trusted ? "granted" : "denied", "request")
+    }
     return trusted
   }
 
@@ -1829,23 +1834,16 @@ public final class PermissionsService {
   /// Resolves the marker once from the first real classified result; pending decides nothing.
   private func resolveLimitedRelaunchMarker() {
     guard let id = pendingLimitedMarkerID, !isSimulated, hasResolvedAccessibility else { return }
-    let fixed: Bool
-    switch Self.classify(
+    let access = Self.classify(
       trusted: realAccessibilityGranted, posting: realEventPosting,
       checked: eventPostingCheckEnabled)
-    {
-    case .full: fixed = true
-    case .denied, .limited: fixed = false
-    case .pending: return
-    }
+    guard let status = Self.statusName(access) else { return }  // pending decides nothing
+    let fixed = access == .full
     pendingLimitedMarkerID = nil
     limitedRelaunchResolution = LimitedRelaunchResolution(id: id, fixed: fixed)
-    // The one terminal outcome of a limited restart: the permission result, not key delivery.
-    if let status = Self.statusName(
-      Self.classify(trusted: realAccessibilityGranted, posting: realEventPosting, checked: true))
-    {
-      emitLimitedRelaunchOutcome(status, id, fixed)
-    }
+    // The one terminal outcome of a limited restart, from that same classification: the
+    // permission result, not key delivery. Only where the posting check runs (27.3+).
+    if eventPostingCheckEnabled { emitLimitedRelaunchOutcome(status, id, fixed) }
   }
 
   /// #4532 W3'': at launch, read and delete the marker before acting, so a crash cannot loop.
