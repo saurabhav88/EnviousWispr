@@ -372,8 +372,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "b65cac22f9dbf5233e407d6466c1fd13075f51d0d481142514d7dd49045300cc",
-    "bytes": 1996873
+    "sha256": "f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791",
+    "bytes": 1996961
   },
   "sources": [
     {
@@ -392,7 +392,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "9d6a5874823c37f6d5b0859c2223c31d6c7b999ddfeaedf5ce3a1eb228276085"
+      "sha256": "19af18d2d3cc8e443bbf981069a924d65f34d372ff838e35243c15305e57a484"
     }
   ],
   "excludedIDs": [
@@ -6234,7 +6234,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "a874c142abb0dc5512bd498ba9d7b54e145c9a02e9a11856712160a0b683072f",
+      "contentSHA256": "c527b1c82890c7dfccbcfa66f954cac1bd7e289867f4f62d0e852dace24fbd9c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7944,6 +7944,14 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "retained-content",
+          "id": "recordingChime.whisperTick",
+          "issue": 4992,
+          "date": "2026-12-06",
+          "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
+          "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         }
       ],
       "phraseExemptions": []
@@ -10777,7 +10785,7 @@
     },
     {
       "language": "es",
-      "contentSHA256": "1be4fbc560c0729b2b3db4e6053ffb5f12f04c2a9f030aa92302541b5c6be8b5",
+      "contentSHA256": "d37d436db7b3c90cc793577a4bfcddf41cc349f981f2a5c020ebcad8c27e6a67",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12197,6 +12205,14 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "retained-content",
+          "id": "recordingChime.whisperTick",
+          "issue": 4992,
+          "date": "2026-12-06",
+          "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
+          "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         }
       ],
       "phraseExemptions": []
@@ -14987,7 +15003,7 @@
     },
     {
       "language": "fr",
-      "contentSHA256": "3bf8e4516e1055d92445d2f3ba64e3c798e08d79be43c58718182c61c4408c8c",
+      "contentSHA256": "ba76bcb9890295d6fa381593088b71e79c5a7ff936a75d07a6589d5325550335",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16398,6 +16414,14 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "retained-content",
+          "id": "recordingChime.whisperTick",
+          "issue": 4992,
+          "date": "2026-12-06",
+          "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
+          "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         }
       ],
       "phraseExemptions": []

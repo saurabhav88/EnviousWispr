@@ -311,7 +311,7 @@ Short messages that take the pill's place after or around a recording. Built fro
 **Interrupted.** Red lips and orange "Microphone disconnected." on the dark capsule with a red edge. In the app the lips and edge pulse; the picture is the still Reduce Motion frame. `DistressCapsuleBackground`.
 
 ## notice-caching-model
-**Preparing a model.** Rainbow wheel, "Getting dictation ready...", subtitle "Parakeet is warming up after a restart". `ColdStartNoticeView` (spinner).
+**Preparing a model.** Rainbow wheel, "Getting dictation ready…", subtitle "Parakeet is warming up". `ColdStartNoticeView` (spinner).
 
 ## notice-engine-ready
 **Engine ready.** Green check, "Ready, press to dictate" (the app writes it with a dash). `ColdStartNoticeView` (ready).

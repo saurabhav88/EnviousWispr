@@ -5,9 +5,9 @@
     "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de49d02e931",
+    "mapSHA256" : "5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4688071ca3",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "b65cac22f9dbf5233e407d6466c1fd13075f51d0d481142514d7dd49045300cc"
+    "vocabularySHA256" : "f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791"
   },
   "interfaceLanguages" : [
     "en",
@@ -108261,10 +108261,10 @@
       "target" : "recordingChime",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Flüstertick",
+        "de" : "Leises Ticken",
         "en" : "Whisper Tick",
-        "es" : "Tic de Whisper",
-        "fr" : "Tic Whisper",
+        "es" : "Tic suave",
+        "fr" : "Tic discret",
         "key" : "Whisper Tick",
         "source" : "resource",
         "table" : "Localizable"
@@ -108322,7 +108322,9 @@
           "words" : [
             "Ticken",
             "Tick",
-            "Tickgeräusch"
+            "Tickgeräusch",
+            "Flüstertick",
+            "Leises Ticken"
           ]
         },
         "el" : {
@@ -108355,7 +108357,9 @@
             "Whisper Tick",
             "tic",
             "casi inaudible",
-            "Tic tenue"
+            "Tic tenue",
+            "Tic de Whisper",
+            "Tic suave"
           ]
         },
         "et" : {
@@ -108386,7 +108390,9 @@
           ],
           "words" : [
             "tic",
-            "presque inaudible"
+            "presque inaudible",
+            "Tic Whisper",
+            "Tic discret"
           ]
         },
         "hi" : {

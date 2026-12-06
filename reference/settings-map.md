@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 341 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de49d02e931`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `b65cac22f9dbf5233e407d6466c1fd13075f51d0d481142514d7dd49045300cc`
+Fingerprints: mapSHA256 `5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4688071ca3`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
 
 ## Structure
 
@@ -244,7 +244,7 @@ Fingerprints: mapSHA256 `1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de
           - [Dust Mote / Staubflöckchen / Mota de polvo / Grain de poussière](#node-recordingChime-dustMote) `recordingChime.dustMote` (choice)
           - [Velvet Hush / Samtflüstern / Susurro aterciopelado / Murmure velouté](#node-recordingChime-velvetHush) `recordingChime.velvetHush` (choice)
           - [Muted Confirm / Leises Okay / Confirmación suave / Confirmation discrète](#node-recordingChime-mutedConfirm) `recordingChime.mutedConfirm` (choice)
-          - [Whisper Tick / Flüstertick / Tic de Whisper / Tic Whisper](#node-recordingChime-whisperTick) `recordingChime.whisperTick` (choice)
+          - [Whisper Tick / Leises Ticken / Tic suave / Tic discret](#node-recordingChime-whisperTick) `recordingChime.whisperTick` (choice)
           - [Round Pebble / Runder Kiesel / Piedra redonda / Galet rond](#node-recordingChime-roundPebble) `recordingChime.roundPebble` (choice)
           - [Paper Tap / Papierklopfen / Golpecito de papel / Tapotement de papier](#node-recordingChime-paperTap) `recordingChime.paperTap` (choice)
           - [Soft Hush / Sanftes Säuseln / Susurro suave / Doux murmure](#node-recordingChime-softHush) `recordingChime.softHush` (choice)
@@ -7336,7 +7336,7 @@ Fingerprints: mapSHA256 `1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de
 
 <a id="node-recordingChime-whisperTick"></a>
 
-### Whisper Tick / Flüstertick / Tic de Whisper / Tic Whisper (`recordingChime.whisperTick`)
+### Whisper Tick / Leises Ticken / Tic suave / Tic discret (`recordingChime.whisperTick`)
 
 | Field | Value |
 |---|---|
@@ -7353,9 +7353,9 @@ Fingerprints: mapSHA256 `1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | words: tick, ticking, faint<br>phrases: choose the recording tick that is barely audible; use the very faint ticking sound |
-| Search (de) | words: Ticken, Tick, Tickgeräusch<br>phrases: nimm das Ticken, das kaum zu hören ist; wähle das ganz leise Tickgeräusch |
-| Search (es) | words: Whisper Tick, tic, casi inaudible, Tic tenue<br>phrases: elegir el tic que apenas se oye |
-| Search (fr) | words: tic, presque inaudible<br>phrases: choisir le petit tic à peine audible |
+| Search (de) | words: Ticken, Tick, Tickgeräusch, Flüstertick, Leises Ticken<br>phrases: nimm das Ticken, das kaum zu hören ist; wähle das ganz leise Tickgeräusch |
+| Search (es) | words: Whisper Tick, tic, casi inaudible, Tic tenue, Tic de Whisper, Tic suave<br>phrases: elegir el tic que apenas se oye |
+| Search (fr) | words: tic, presque inaudible, Tic Whisper, Tic discret<br>phrases: choisir le petit tic à peine audible |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-recordingChime-roundPebble"></a>
