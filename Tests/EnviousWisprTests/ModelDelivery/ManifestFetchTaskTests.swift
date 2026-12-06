@@ -433,6 +433,7 @@ final class DeliveryStubProtocol: URLProtocol {
       // The first progress report means 16 MiB are on disk: drop the connection.
       let dropped = DropOnce()
       let undelivered = DropOnce()
+      let runner = CancelBox()
       let fetch = ManifestFetchTask(
         manifest: manifest, stagingDirectory: staging, sources: manifest.sources,
         componentsToFetch: ["big.bin"], verifiedInPlaceBytes: 0,
@@ -440,14 +441,42 @@ final class DeliveryStubProtocol: URLProtocol {
           if written >= 16 << 20, dropped.first(),
             !DeliveryStubProtocol.failHung(url: url, with: URLError(.networkConnectionLost))
           {
+            // Fail fast: cancel the fetch, which completes the parked request
+            // through stopLoading, instead of waiting for a production timeout.
             _ = undelivered.first()
+            runner.cancel()
           }
         },
         onSourceFailover: { _, _, _ in }, backoffSleep: { _ in }, jitterFraction: { 1.0 })
-      let outcome = try await fetch.run()
+      let task = Task { try await fetch.run() }
+      runner.set(task)
+      let result = await task.result
       #expect(!undelivered.fired, "the first GET was not hung when its drop was due")
+      let outcome = try result.get()
       #expect(outcome.transfer.acceptedBytes == Int64(17 << 20))
       #expect(outcome.bytesDownloaded == Int64(1 << 20))
+    }
+  }
+
+  /// Cancels a task that may not be stored yet: a cancel that arrives first is
+  /// applied when the task is set.
+  private final class CancelBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: Task<ManifestFetchTask.Outcome, Error>?
+    private var cancelled = false
+    func set(_ task: Task<ManifestFetchTask.Outcome, Error>) {
+      lock.lock()
+      self.task = task
+      let cancelNow = cancelled
+      lock.unlock()
+      if cancelNow { task.cancel() }
+    }
+    func cancel() {
+      lock.lock()
+      cancelled = true
+      let current = task
+      lock.unlock()
+      current?.cancel()
     }
   }
 
@@ -472,12 +501,16 @@ final class DeliveryStubProtocol: URLProtocol {
     typealias Observation = ChunkAppendDelegate.Observation
     typealias Transaction = Observation.Transaction
     let t0 = ContinuousClock.now
-    func transaction(_ name: String?, reused: Bool = false, connect: Double?, firstByte: Double?)
+    func transaction(
+      _ name: String?, reused: Bool = false, connect: Double?, firstByte: Double?,
+      at seconds: Double? = nil
+    )
       -> Transaction
     {
       Transaction(
         protocolName: name, reusedConnection: reused, connectMilliseconds: connect,
-        firstByteMilliseconds: firstByte)
+        firstByteMilliseconds: firstByte,
+        startedAt: seconds.map { Date(timeIntervalSinceReferenceDate: $0) })
     }
     var failed = Observation()  // earliest response, but its transfer failed
     failed.acceptedBytes = 1_000
@@ -521,6 +554,22 @@ final class DeliveryStubProtocol: URLProtocol {
     var earlyLater = later
     earlyLater.requestStartedAt = t0 - .milliseconds(1)
     #expect(ManifestFetchTask.TransferSummary.make(from: [failed, first, earlyLater]).httpProtocol == "h2")
+    // Crossed order: GET A launched first but its redirected transaction is the
+    // latest of all. Transaction time, not launch order, decides the tie.
+    var getA = Observation()
+    getA.requestStartedAt = t0
+    getA.transactions = [
+      transaction("h2", connect: nil, firstByte: nil, at: 10),
+      transaction("http/1.1", connect: nil, firstByte: nil, at: 50),
+    ]
+    var getB = Observation()
+    getB.requestStartedAt = t0 + .milliseconds(1)
+    getB.transactions = [
+      transaction("http/1.1", connect: nil, firstByte: nil, at: 20),
+      transaction("h2", connect: nil, firstByte: nil, at: 30),
+    ]
+    #expect(ManifestFetchTask.TransferSummary.make(from: [getA, getB]).httpProtocol == "http/1.1")
+    #expect(ManifestFetchTask.TransferSummary.make(from: [getB, getA]).httpProtocol == "http/1.1")
 
     let empty = ManifestFetchTask.TransferSummary.make(from: [later])
     #expect(empty.bytesPerSecond == nil, "no accepted bytes")

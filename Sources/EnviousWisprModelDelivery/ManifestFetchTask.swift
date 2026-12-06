@@ -28,8 +28,9 @@ struct ManifestFetchTask {
     /// the last body byte; nil without accepted bytes or a positive interval.
     let bytesPerSecond: Double?
     /// Most common network protocol over the GET transactions; ties go to the
-    /// latest transaction, ordered by GET launch time and then by position
-    /// inside that GET, never by the order the GETs completed in.
+    /// latest transaction by its own fetch start time. A transaction without
+    /// one falls back to GET launch order and its position inside that GET
+    /// (and sorts before timed ones), never to the order the GETs completed in.
     let httpProtocol: String?
     /// Medians over non-reused GET transactions with valid dates.
     let connectMilliseconds: Double?
@@ -57,7 +58,15 @@ struct ManifestFetchTask {
         default: return lhs.offset < rhs.offset
         }
       }.map(\.element)
-      let transactions = launchOrdered.flatMap(\.transactions)
+      let transactions = launchOrdered.flatMap(\.transactions).enumerated().sorted {
+        lhs, rhs in
+        switch (lhs.element.startedAt, rhs.element.startedAt) {
+        case (let l?, let r?) where l != r: return l < r
+        case (nil, _?): return true
+        case (_?, nil): return false
+        default: return lhs.offset < rhs.offset
+        }
+      }.map(\.element)
       var counts: [String: Int] = [:]
       var latest: [String: Int] = [:]
       for (index, name) in transactions.enumerated().compactMap({ pair in

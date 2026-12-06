@@ -75,6 +75,9 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
       let reusedConnection: Bool
       let connectMilliseconds: Double?
       let firstByteMilliseconds: Double?
+      /// When this transaction's fetch started; used only to order
+      /// transactions across overlapping GETs, never reported.
+      var startedAt: Date? = nil
     }
     /// Body bytes the file writer accepted during this request; pre-existing
     /// bytes are excluded and a failed request still reports what it wrote.
@@ -233,15 +236,14 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
   }
 
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-    // #5266: arrival time is stamped on callback entry, so the synchronous disk
-    // write is not part of the measured link interval. Bytes count only once
-    // they are written.
-    let arrivedAt = ContinuousClock.now
+    // #5266: arrival time is stamped on callback entry, even when the write then
+    // fails, so the interval measures arrivals and excludes the synchronous disk
+    // write. Bytes count only once they are written.
+    lastBodyByteAt = ContinuousClock.now
     do {
       try handle.write(contentsOf: data)
       written += Int64(data.count)
       bytesReceived += Int64(data.count)
-      lastBodyByteAt = arrivedAt
       // Report every ~16 MB to keep the UI live without churn (EG-1 dial).
       if written - lastReported >= (16 << 20) {
         lastReported = written
@@ -267,7 +269,8 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
         reusedConnection: transaction.isReusedConnection,
         connectMilliseconds: milliseconds(transaction.connectStartDate, transaction.connectEndDate),
         firstByteMilliseconds: milliseconds(
-          transaction.requestStartDate, transaction.responseStartDate))
+          transaction.requestStartDate, transaction.responseStartDate),
+        startedAt: transaction.fetchStartDate)
     }
   }
 
