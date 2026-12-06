@@ -389,7 +389,7 @@ package actor LocaleClaims {
     } catch {
       activeKeepTag = nil
       activeKeepToken = nil
-    activeKeepStartedAs = nil
+      activeKeepStartedAs = nil
       await sweepLocked(trigger: "download_refused")
       unlock()
       if error as? KeepAdmissionError == .otherCopyRunning {
@@ -453,7 +453,9 @@ package actor LocaleClaims {
       commit = (visible && (!overlap || dispositions[tag] == .kept)) ? .kept : .installedUnsecured
       // The admission limit again, on the fresh record: a copy that kept languages during the
       // transfer must not push this one past it. A language already kept is always within it.
-      if commit == .kept, dispositions[tag] != .kept, keptCount >= keepLimit { commit = .limitReached }
+      if commit == .kept, dispositions[tag] != .kept, keptCount >= keepLimit {
+        commit = .limitReached
+      }
       // Only Remove ends a keep: a Remove another copy saved during the transfer is never
       // overwritten, whether it is still pending (`.removal`) or already finished (a language that
       // started kept is gone from the fresh record). The claim read above can predate that copy's
@@ -518,6 +520,10 @@ package actor LocaleClaims {
           // use gives the claim back, exactly as for a lease that existed before Remove.
           result = .deferred
         } else {
+          // KNOWN LIMIT (#5167): the sweep changed nothing (an empty read, or a copy that started
+          // after the overlap probe above). The saved request stays and a later sweep (the next
+          // launch at the latest) releases it, but nothing here waits for that, so an open sheet
+          // keeps showing the row until it is reopened.
           result = .releaseRefused
         }
       }
@@ -555,7 +561,8 @@ package actor LocaleClaims {
     }
     let installed = await installed()
     let maximum = await inventory.maximumReserved()
-    for tag in dispositions.filter({ $0.value == .kept }).keys.sorted() where installed.contains(tag) {
+    for tag in dispositions.filter({ $0.value == .kept }).keys.sorted()
+    where installed.contains(tag) {
       // Re-read before every attempt: the list may have changed meanwhile.
       let now = Set((await inventory.reserved()).map { $0.identifier(.bcp47) })
       if now.contains(tag) { continue }
@@ -691,7 +698,9 @@ package actor LocaleClaims {
       // before the synchronous protection check, so no suspension separates that check from the
       // `releasing` mark below.
       if await otherCopyRunning() {
-        await log("sweep trigger=\(trigger) result=other_copy_running held=\(listed.count) released=\(released)")
+        await log(
+          "sweep trigger=\(trigger) result=other_copy_running held=\(listed.count) released=\(released)"
+        )
         wakeUnprotectedRemovalWaiters(except: skippedInUse)
         return .otherCopyRunning
       }
@@ -734,7 +743,9 @@ package actor LocaleClaims {
       await log("sweep tag=\(tag) result=\(ok ? "released" : "release_refused")")
     }
     let heldAfter = Self.heldList(await inventory.reserved())
-    await log("sweep trigger=\(trigger) held_before=\(listed.count) released=\(released) held_after=\(heldAfter)")
+    await log(
+      "sweep trigger=\(trigger) held_before=\(listed.count) released=\(released) held_after=\(heldAfter)"
+    )
     wakeUnprotectedRemovalWaiters(except: skippedInUse)
     return .swept(skippedInUse: skippedInUse)
   }
