@@ -737,16 +737,18 @@ public final class PermissionsService {
     return hasResolvedAccessibility ? realAccessibilityGranted : nil
   }
 
-  /// #4923: the one Accessibility classification Setup reads, cached: nil until the first read
-  /// resolves. Pending (a trusted answer still waiting for its posting answer) is never ready.
-  /// With the posting check off, a trusted read is full, so Setup keeps its old behavior.
+  /// #4923: the one Accessibility classification Setup reads, cached. Pending (a trusted answer
+  /// still waiting for its posting answer, or with the posting check on no answer at all yet) is
+  /// never ready. With the check off it is nil until the first read and a trusted read is full,
+  /// so Setup keeps its old behavior.
   public var resolvedAccessibilityAccess: AccessibilityAccess? {
     #if DEBUG
       if let simAX = simulated?.accessibility {
         return simAX ? (simulated?.accessibilityLimited == true ? .limited : .full) : .denied
       }
     #endif
-    return hasResolvedAccessibility ? accessibilityAccess : nil
+    guard hasResolvedAccessibility else { return eventPostingCheckEnabled ? .pending : nil }
+    return accessibilityAccess
   }
 
   /// #4532 W1'': which Accessibility warning the menu, the History banner and the Permissions row
@@ -1061,8 +1063,9 @@ public final class PermissionsService {
   }
 
   /// #4923: bumped by every published change of the Accessibility state (raw trust or
-  /// classification). A nonpublishing fresh read uses it to notice a newer decision.
-  private var accessibilityDecisionSerial: UInt64 = 0
+  /// classification). A nonpublishing fresh read, and Setup's Skip ahead at acceptance, use it to
+  /// notice a newer decision.
+  public private(set) var accessibilityDecisionSerial: UInt64 = 0
 
   /// An Accessibility-only answer (a prompt or a click-time read): it carries no posting answer.
   private func applyAccessibilityResult(_ nowGranted: Bool, emitChangeTelemetry: Bool = true) {

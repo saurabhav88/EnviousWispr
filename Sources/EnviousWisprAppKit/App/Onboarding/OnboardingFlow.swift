@@ -210,6 +210,43 @@ struct OnboardingTransition: Equatable, Sendable {
 enum OnboardingFlow {
   static func reduce(_ state: OnboardingFlowState, _ event: OnboardingEvent) -> OnboardingTransition
   {
+    let t = reduceTable(state, event)
+    // #4923: while Accessibility's answer is still on its way, nothing moves forward into the
+    // steps after Permissions or completes Setup (Key's Next, Practice, the film, a Downloads or
+    // recovery return). Moving back, and Macs without the posting check, are unchanged.
+    if t.outcome == .moved, t.state.readiness.accessibilityChecking, Self.movesForwardPastPermissions(
+      from: state.step, to: t.state.step)
+    {
+      return OnboardingTransition(
+        state: state, outcome: .refused("accessibility is checking"), effects: [])
+    }
+    return t
+  }
+
+  /// #4923: a move to a later step that is after Permissions (or completes Setup).
+  static func movesForwardPastPermissions(from: OnboardingStep, to: OnboardingStep) -> Bool {
+    let order = OnboardingStep.allCases
+    guard let a = order.firstIndex(of: from), let b = order.firstIndex(of: to), b > a else {
+      return false
+    }
+    return pastPermissions.contains(to) || to == .done
+  }
+
+  /// #4923: whether a limited repair restart must wait for Setup. Unfinished Setup whose SAVED
+  /// checkpoint is still on a step after Permissions (or Downloads opened from one) has not yet
+  /// moved back to Permissions; a restart now would reopen that later step. Completed Setup, no
+  /// checkpoint, or a checkpoint at or before Permissions never waits.
+  static func limitedRestartMustWait(legacyState: OnboardingState, checkpointData: Data?) -> Bool {
+    guard legacyState != .completed, let saved = OnboardingCheckpoint.decode(checkpointData) else {
+      return false
+    }
+    if pastPermissions.contains(saved.step) { return true }
+    return saved.step == .downloads && saved.downloadsReturn.map(pastPermissions.contains) == true
+  }
+
+  private static func reduceTable(
+    _ state: OnboardingFlowState, _ event: OnboardingEvent
+  ) -> OnboardingTransition {
     var s = state
     func move(_ step: OnboardingStep, _ extra: [OnboardingEffect] = []) -> OnboardingTransition {
       s.step = step
@@ -414,8 +451,6 @@ enum OnboardingFlow {
       s.practiceOutcome = .succeeded
       return move(.film, [.recordPracticeOutcome(.succeeded)])
     case (.practice, .skipPractice):
-      // #4923: never past Practice while Accessibility's posting answer is still on its way.
-      guard !s.readiness.accessibilityChecking else { return refuse("accessibility is checking") }
       // Founder 2026-11-13: skipping the take still plays the closing film, which ends Setup
       // as a take does (the old onboarding, and the mockup, closed Setup here).
       s.practiceOutcome = .skipped
@@ -423,10 +458,7 @@ enum OnboardingFlow {
     case (.practice, .next):
       return refuse("practice ends with a take or Skip practice")
 
-    case (.film, .filmFinished), (.film, .skipFilm):
-      // #4923: completion waits for Accessibility's posting answer; the button stays pressable.
-      guard !s.readiness.accessibilityChecking else { return refuse("accessibility is checking") }
-      return move(.done, [.markCompleted])
+    case (.film, .filmFinished), (.film, .skipFilm): return move(.done, [.markCompleted])
 
     default: return noOp
     }

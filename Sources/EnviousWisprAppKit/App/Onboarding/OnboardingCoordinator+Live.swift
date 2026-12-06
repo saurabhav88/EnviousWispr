@@ -144,7 +144,8 @@ extension OnboardingCoordinator.Dependencies {
           return nil
         }
         return (status == .authorized, access == .full)
-      })
+      },
+      accessibilityDecisionMark: { owners.permissions.accessibilityDecisionSerial })
   }
 }
 

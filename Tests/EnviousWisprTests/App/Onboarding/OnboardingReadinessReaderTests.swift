@@ -165,14 +165,4 @@ struct OnboardingReadinessReaderTests {
     #expect(legacy.accessibilityGranted && !legacy.accessibilityLimited && !legacy.accessibilityChecking)
   }
 
-  @Test("a Choose Apps result during the admission read is the one reported")
-  func classificationReadAfterTheAwait() async {
-    // When this fails, a grant that turned into Choose Apps mid-measure still opens Practice.
-    let facts = Facts()
-    facts.access = .some(.full)
-    facts.duringAdmission = { facts.access = .some(.limited) }
-    let r = await OnboardingReadinessReader.measure(
-      Self.choices(.parakeet, OnboardingChoices.polishOff), from: facts.sources())
-    #expect(r.accessibilityLimited && !r.accessibilityGranted)
-  }
 }

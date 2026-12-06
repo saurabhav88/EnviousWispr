@@ -119,6 +119,9 @@ final class OnboardingCoordinator {
       (@MainActor (_ deadline: ContinuousClock.Instant) async -> (
         microphone: Bool, accessibility: Bool
       )?)? = nil
+    /// #4923: the permission owner's Accessibility decision counter. Skip ahead reads it before
+    /// its fresh check and again at acceptance: a newer decision that blocks wins.
+    var accessibilityDecisionMark: (@MainActor () -> UInt64)? = nil
   }
 
   private let deps: Dependencies
@@ -254,6 +257,9 @@ final class OnboardingCoordinator {
       resumedFromCheckpoint = false
     case .resume(let restored, let restoredStart):
       state = restored
+      // #4923: a restored step starts from the cached Accessibility answer, so a still-checking
+      // grant blocks forward moves before the first measure.
+      seedAccessibilityFacts(&state.readiness)
       startedAt = restoredStart ?? deps.now()
       resumedFromCheckpoint = true
     }
@@ -478,6 +484,7 @@ final class OnboardingCoordinator {
       onChange?()
       return false
     }
+    let markBefore = deps.accessibilityDecisionMark?()
     let grants: (microphone: Bool, accessibility: Bool)
     if let freshCheck = deps.freshPermissions {
       guard let checked = await freshCheck(.now + .seconds(2)) else {
@@ -500,6 +507,15 @@ final class OnboardingCoordinator {
         lastRefusal = "the Skip ahead offer is no longer current"
         onChange?()
       }
+      return false
+    }
+    // #4923: checked at acceptance, after every await: an Accessibility decision published since
+    // the fresh check began that is not full (turned off, Choose Apps, checking) wins over it.
+    if let markBefore, deps.accessibilityDecisionMark?() != markBefore,
+      let read = deps.readinessSources.accessibility, read() != .full
+    {
+      lastRefusal = "the Skip ahead offer is no longer current"
+      onChange?()
       return false
     }
     let postFacts = skipAheadFacts(verifiedPermissions: grants)
@@ -589,9 +605,18 @@ final class OnboardingCoordinator {
     guard isActive else { return }
     readinessTask?.cancel()
     var cleared = OnboardingReadiness()
-    cleared.accessibilityLimited = deps.readinessSources.accessibility?() == .limited
+    seedAccessibilityFacts(&cleared)
     send(.readinessChanged(cleared))
     refreshReadiness()
+  }
+
+  /// #4923: the blocking Accessibility facts (limited, checking) from the owner's cached
+  /// classification. Readiness itself (granted) waits for the next measure.
+  private func seedAccessibilityFacts(_ readiness: inout OnboardingReadiness) {
+    guard let read = deps.readinessSources.accessibility else { return }
+    let access = read()
+    readiness.accessibilityLimited = access == .limited
+    readiness.accessibilityChecking = access == .pending
   }
 
   // MARK: Downloads

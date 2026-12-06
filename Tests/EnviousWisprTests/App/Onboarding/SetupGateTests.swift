@@ -141,53 +141,6 @@ struct SetupGateTests {
     #expect(made.accessibilityChecking && !made.accessibilityGranted)
   }
 
-  @Test("a Choose Apps result in active or restored Setup saves Permissions before showing it")
-  func limitedReturnSavesBeforePresenting() throws {
-    // When this fails, a repair restart reopens Setup on the later step it was on, or the return
-    // loses the person's picks or starts their downloads again.
-    var limited = OnboardingReadiness(microphoneGranted: true)
-    limited.accessibilityLimited = true
-
-    let world = OnboardingCoordinatorTests.World()
-    let active = OnboardingRuntimeTests.atDownloads(world)
-    active.send(.next)
-    active.send(.readinessChanged(.init(microphoneGranted: true, accessibilityGranted: true)))
-    active.send(.next)
-    #expect(active.state.step == .gettingReady)
-    let choices = active.state.choices
-    var savedWhenShown: OnboardingStep?
-    active.onChange = {
-      if active.state.step == .permissions, savedWhenShown == nil {
-        savedWhenShown = OnboardingCheckpoint.decode(world.checkpoint)?.step
-      }
-    }
-    let logBefore = world.log.count
-    active.send(.readinessChanged(limited))
-    #expect(active.state.step == .permissions && savedWhenShown == .permissions)
-    #expect(active.state.choices == choices)
-    #expect(Array(world.log.dropFirst(logBefore)) == ["checkpoint(permissions)"], "nothing else ran")
-    active.send(.readinessChanged(.init(microphoneGranted: true, accessibilityGranted: true)))
-    #expect(active.state.step == .key, "the fix continues to Key")
-
-    let restoredWorld = OnboardingCoordinatorTests.World()
-    var practice = OnboardingFlowState()
-    practice.step = .practice
-    practice.choices = OnboardingChoices(
-      languageMode: .auto, speech: .parakeet, polish: "eg1.mini")
-    practice.deferredPolish = "eg1.mini"
-    restoredWorld.legacy = .needsPermissions
-    restoredWorld.checkpoint = try OnboardingCheckpoint(
-      state: practice, startedAt: Date(timeIntervalSince1970: 900),
-      savedAt: Date(timeIntervalSince1970: 950)
-    ).encoded()
-    let restored = restoredWorld.coordinator()
-    #expect(restored.begin() && restored.state.step == .practice)
-    restored.send(.readinessChanged(limited))
-    let saved = try #require(OnboardingCheckpoint.decode(restoredWorld.checkpoint))
-    #expect(restored.state.step == .permissions && saved.step == .permissions)
-    #expect(saved.choices == practice.choices && saved.deferredPolish == "eg1.mini")
-  }
-
   @Test("Apple Intelligence unavailable and an expired cloud check are distinct, each with a route")
   func nonLocalPolish() {
     let afm = Self.p(

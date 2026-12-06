@@ -509,27 +509,69 @@ struct OnboardingFlowTests {
     #expect(fixed.state.step == .key && fixed.effects.first == .persistCheckpoint)
   }
 
-  @Test("while Accessibility is checking nothing moves past Practice and Setup cannot complete")
+  @Test("while Accessibility is checking nothing moves forward past Permissions or completes")
   func checkingBlocksForwardAndCompletion() {
-    // When this fails, Setup finishes before the app knows whether the grant is Choose Apps.
-    var practice = Self.at(.practice)
-    practice.readiness = Self.checking()
-    #expect(OnboardingFlow.reduce(practice, .skipPractice).outcome == .refused("accessibility is checking"))
-    var film = Self.at(.film)
-    film.readiness = Self.checking()
-    for exit: OnboardingEvent in [.filmFinished, .skipFilm] {
-      let t = OnboardingFlow.reduce(film, exit)
-      #expect(t.outcome == .refused("accessibility is checking") && t.effects.isEmpty, "\(exit)")
+    // When this fails, Setup moves on or finishes before the app knows whether the grant is
+    // Choose Apps.
+    let refused = OnboardingTransition.Outcome.refused("accessibility is checking")
+    func checking(_ step: OnboardingStep) -> OnboardingFlowState {
+      var s = Self.at(step)
+      s.choices.speech = .parakeet
+      s.readiness = Self.checking()
+      return s
     }
-    // Checking is not a Choose Apps result: Setup stays where it is.
-    var key = Self.at(.key)
-    key.choices.speech = .parakeet
-    let waits = OnboardingFlow.reduce(key, .readinessChanged(Self.checking()))
-    #expect(waits.outcome == .noOp && waits.state.step == .key)
-    #expect(OnboardingFlow.reduce(waits.state, .next).state.step == .gettingReady)
-    // The answer arrives: the same buttons work again (the old behavior, with no fact at all).
+    #expect(OnboardingFlow.reduce(checking(.key), .next).outcome == refused)
+    #expect(OnboardingFlow.reduce(checking(.practice), .skipPractice).outcome == refused)
+    for exit: OnboardingEvent in [.filmFinished, .skipFilm] {
+      let t = OnboardingFlow.reduce(checking(.film), exit)
+      #expect(t.outcome == refused && t.effects.isEmpty, "\(exit)")
+    }
+    var downloads = checking(.downloads)
+    downloads.downloadsReturn = .gettingReady
+    #expect(OnboardingFlow.reduce(downloads, .next).outcome == refused)
+    var recovery = checking(.speechPick)
+    recovery.recoveringReadiness = true
+    #expect(OnboardingFlow.reduce(recovery, .returnToGettingReady).outcome == refused)
+    #expect(OnboardingFlow.reduce(recovery, .back).outcome == refused)
+    // Moving back, and moves that stay before Permissions, still work.
+    #expect(OnboardingFlow.reduce(checking(.practice), .back).state.step == .key)
+    #expect(OnboardingFlow.reduce(checking(.downloads), .next).state.step == .permissions)
+    // The answer arrives (or the Mac has no posting check): the same buttons work again.
+    var film = Self.at(.film)
     film.readiness = Self.granted()
     #expect(OnboardingFlow.reduce(film, .filmFinished).effects == [.persistCheckpoint, .markCompleted])
+    #expect(OnboardingFlow.reduce(Self.at(.key), .next).state.step == .gettingReady)
     #expect(OnboardingFlow.reduce(Self.at(.practice), .skipPractice).state.step == .film)
   }
+
+  @Test("a limited restart waits only while unfinished Setup is saved on a step after Permissions")
+  func limitedRestartWaitsForTheSavedStep() throws {
+    // When this fails, a repair restart reopens Setup on Key, Practice or the film with the
+    // dictation key still blocked, or completed Setup blocks the restart.
+    func saved(_ step: OnboardingStep, from origin: OnboardingStep? = nil) throws -> Data {
+      var s = Self.at(step)
+      s.downloadsReturn = origin
+      return try OnboardingCheckpoint(state: s, startedAt: .distantPast, savedAt: .distantPast)
+        .encoded()
+    }
+    for step in OnboardingFlow.pastPermissions {
+      #expect(
+        OnboardingFlow.limitedRestartMustWait(
+          legacyState: .needsPermissions, checkpointData: try saved(step)), "\(step)")
+    }
+    #expect(
+      OnboardingFlow.limitedRestartMustWait(
+        legacyState: .settingUp, checkpointData: try saved(.downloads, from: .key)))
+    for step: OnboardingStep in [.permissions, .downloads, .welcome] {
+      #expect(
+        !OnboardingFlow.limitedRestartMustWait(
+          legacyState: .needsPermissions, checkpointData: try saved(step)), "\(step)")
+    }
+    #expect(
+      !OnboardingFlow.limitedRestartMustWait(
+        legacyState: .completed, checkpointData: try saved(.practice)))
+    #expect(!OnboardingFlow.limitedRestartMustWait(legacyState: .completed, checkpointData: nil))
+    #expect(!OnboardingFlow.limitedRestartMustWait(legacyState: .needsPermissions, checkpointData: nil))
+  }
+
 }
