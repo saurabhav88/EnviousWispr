@@ -89,8 +89,8 @@ enum DictionaryHelpCopy {
       icon: "nosign",
       question: LocalizedStringResource("Why was a word blocked?", comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. Open Self-Learning and press the blocked words button to remove it from the list.",
-        comment: "Dictionary Help answer. Self-Learning is a tab name.")),
+        "When you undo or delete the same learned fix twice, EnviousWispr blocks it. It stays blocked until you remove it: open Self-Learning, press the blocked count on the Learning memory row, then press Remove next to the fix.",
+        comment: "Dictionary Help answer. Self-Learning is a tab name; Learning memory a row name; Remove a button name.")),
   ]
 
   static let faqManual: [Question] = [

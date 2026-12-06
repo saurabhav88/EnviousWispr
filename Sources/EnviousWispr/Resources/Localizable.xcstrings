@@ -92132,25 +92132,25 @@
         }
       }
     },
-    "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. Open Self-Learning and press the blocked words button to remove it from the list." : {
-      "comment" : "Dictionary Help answer. Self-Learning is a tab name.",
+    "When you undo or delete the same learned fix twice, EnviousWispr blocks it. It stays blocked until you remove it: open Self-Learning, press the blocked count on the Learning memory row, then press Remove next to the fix." : {
+      "comment" : "Dictionary Help answer. Self-Learning is a tab name; Learning memory a row name; Remove a button name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, blockiert EnviousWispr sie und lernt sie nie wieder. Öffne „Selbstlernen“ und klicke auf die Schaltfläche „Blockierte Wörter“, um sie aus der Liste zu entfernen."
+            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, blockiert EnviousWispr sie. Sie bleibt blockiert, bis du sie entfernst: Öffne „Selbstlernen“, klicke in der Zeile „Lerngedächtnis“ auf die Anzahl der blockierten Einträge und dann neben der Korrektur auf „Entfernen“."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quand vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque et ne l’apprend plus jamais. Ouvrez Autoapprentissage et cliquez sur le bouton Mots bloqués pour la retirer de la liste."
+            "value" : "Quand vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque. Elle reste bloquée jusqu’à ce que vous la retiriez : ouvrez Autoapprentissage, cliquez sur le nombre d’éléments bloqués dans la ligne Mémoire d’apprentissage, puis sur Supprimer à côté de la correction."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea y no vuelve a aprenderla. Abre Autoaprendizaje y pulsa el botón Palabras bloqueadas para quitarla de la lista."
+            "value" : "Cuando deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea. Sigue bloqueada hasta que la quites: abre Autoaprendizaje, pulsa el número de correcciones bloqueadas en la fila Memoria de aprendizaje y luego pulsa Eliminar junto a la corrección."
           }
         }
       }
