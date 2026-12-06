@@ -1538,9 +1538,34 @@ import Testing
       relauncher.refusals[0](true)  // the stuck owner is cancelled
       #expect(relauncher.kinds == [.stuck, .limited] && relauncher.stillWanted[1]())
       svc.simulated = .init(accessibility: true, accessibilityLimited: true)
-      #expect(!relauncher.stillWanted[1]())  // a simulation never restarts
-      svc.simulated = nil
+      svc.simulated = nil  // on and off before AppKit's next check
+      #expect(!relauncher.stillWanted[1]())  // the invalidated request never comes back
       svc.setAccessibilityStuck(false)
+    }
+
+    @Test("a refusal hands the slot to an eligible waiter; an old callback after a retry does nothing")
+    func refusalHandsOverAndStaleCallbacksAreIgnored() async {
+      let f = Fixture(trusted: true, posting: true)
+      let svc = f.service(seedPosting: true)
+      let relauncher = Relauncher(svc)
+      svc.setAccessibilityStuck(true)
+      _ = svc.requestAccessibilityAccess()
+      relauncher.refusals[0](false)  // refused: the pane opens and the retry stays available
+      #expect(f.paneOpens == 1)
+      _ = svc.requestAccessibilityAccess()  // the same episode, a new submission
+      #expect(relauncher.kinds == [.stuck, .stuck])
+      relauncher.refusals[0](false)  // the first submission's late callback
+      relauncher.commits[0]()
+      #expect(f.paneOpens == 1 && relauncher.stillWanted[1]())
+      #expect(f.flags.object(forKey: PermissionsService.healAfterRelaunchKey) == nil)
+      svc.setAccessibilityStuck(false)
+      // A limited edge waiting behind an owner takes over when the owner is refused.
+      f.posting.set(false)
+      await svc.refreshAccessibilityStatusAsync()
+      await removeAndReAdd(f, svc, posting: false)
+      #expect(relauncher.kinds.count == 2)  // the old owner still holds the slot
+      relauncher.refusals[1](false)
+      #expect(relauncher.kinds == [.stuck, .stuck, .limited] && relauncher.stillWanted[2]())
     }
 
     @Test("the limited restart marker resolves once from the first classified launch read")

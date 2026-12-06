@@ -613,6 +613,7 @@ public final class PermissionsService {
       refreshAccessibilityStatus()
       restartMonitoringIfNeeded()
     }
+    invalidateIneligibleRepairRelaunch()  // #4923: an ended stuck episode never restarts later
     onPermissionChange?()
   }
 
@@ -642,9 +643,18 @@ public final class PermissionsService {
     let kind: RepairRelaunchKind
     let id: String
   }
-  /// #4923: the one request handed to AppKit (waiting or quitting), across both kinds. Only its
+  /// One hand-off to AppKit: a request plus its own submission id, so a callback from an earlier
+  /// submission of the same episode (a manual retry after a refusal) is told apart.
+  private struct RepairRelaunchSubmission {
+    let request: RepairRelaunchRequest
+    let token = UUID()
+    /// Latched once the request is no longer eligible: it never becomes wanted again, even if the
+    /// state comes back before AppKit checks. The slot stays owned until its own callback.
+    var invalidated = false
+  }
+  /// #4923: the one submission handed to AppKit (waiting or quitting), across both kinds. Only its
   /// own callbacks release it or commit.
-  private var relaunchOwner: RepairRelaunchRequest?
+  private var relaunchOwner: RepairRelaunchSubmission?
   /// A request that arrived while another owned the slot; handed over, if still wanted, when the
   /// owner is cancelled or refused.
   private var relaunchWaiting: RepairRelaunchRequest?
@@ -970,6 +980,7 @@ public final class PermissionsService {
         publishAccessibility()
         suppressGrantEdge = false
         restartMonitoringIfNeeded()  // #4923: a simulated limited grant is watched like a real one
+        invalidateIneligibleRepairRelaunch()  // a simulation ends any waiting restart for good
         if simulated?.microphone == nil {
           microphoneLane.invalidate()
           microphoneLane.trigger()
@@ -1093,6 +1104,7 @@ public final class PermissionsService {
     }
 
     if confirmed, eventPostingCheckEnabled, !isSimulated { noteLimitedRepairSample(reading) }
+    invalidateIneligibleRepairRelaunch()
     resolveLimitedRelaunchMarker()
     if previous != accessibilityPublication {
       onPermissionChange?()
@@ -1533,8 +1545,9 @@ public final class PermissionsService {
   /// #4923: one waiting or quitting restart across both kinds. A repeat of the owner or of the
   /// waiting request joins it; another request waits for the owner's cancellation or refusal.
   private func admitRepairRelaunch(_ request: RepairRelaunchRequest) {
-    guard requestRepairRelaunch != nil, relaunchOwner != request else { return }
-    if relaunchOwner != nil {
+    guard requestRepairRelaunch != nil else { return }
+    if let owner = relaunchOwner {
+      if owner.request == request, !owner.invalidated { return }
       relaunchWaiting = request
       return
     }
@@ -1543,41 +1556,59 @@ public final class PermissionsService {
 
   private func submitRepairRelaunch(_ request: RepairRelaunchRequest) {
     guard let requestRepairRelaunch else { return }
-    relaunchOwner = request
+    let submission = RepairRelaunchSubmission(request: request)
+    let token = submission.token
+    relaunchOwner = submission
     requestRepairRelaunch(
       request.kind,
-      { [weak self] in self?.commitRepairRelaunch(request) },
-      { [weak self] cancelled in self?.repairRelaunchEnded(request, cancelled: cancelled) },
-      { [weak self] in self?.repairRelaunchStillWanted(request) ?? false })
+      { [weak self] in self?.commitRepairRelaunch(token) },
+      { [weak self] cancelled in self?.repairRelaunchEnded(token, cancelled: cancelled) },
+      { [weak self] in self?.repairRelaunchStillWanted(token) ?? false })
   }
 
-  /// Read every second while the restart waits and right before the quit. The cached read, never
-  /// a live one; each check also asks for a fresh background read, so the cache a later check sees
-  /// is about a second old at most. A debug simulation never turns into a real restart.
-  private func repairRelaunchStillWanted(_ request: RepairRelaunchRequest) -> Bool {
-    guard !isSimulated else { return false }
+  /// Whether `request` may still restart, from cached state only (no side effects).
+  private func repairRelaunchEligible(_ request: RepairRelaunchRequest) -> Bool {
+    guard !isSimulated else { return false }  // a debug simulation never turns into a restart
     switch request.kind {
     case .stuck:
       // The episode that asked must still be stuck, Accessibility must still read allowed
       // (switched off, the ordinary repair applies instead), and not limited (#4923: a restart
       // cannot fix Choose Apps).
-      guard accessibilityStuck, stuckHealID == request.id, accessibilityAccess != .limited
-      else { return false }
-      refreshAccessibilityStatus()
-      return accessibilityGranted
+      return accessibilityStuck && stuckHealID == request.id && accessibilityAccess != .limited
+        && accessibilityGranted
     case .limited:
       // #4923: the edge that asked must still be current and still read limited. Recovery,
-      // a denial or a newer edge ends it.
-      guard limitedRestartID == request.id, accessibilityAccess == .limited else { return false }
-      refreshAccessibilityStatus()
-      return true
+      // a denial (even one only a click saw) or a newer edge ends it.
+      return limitedRestartID == request.id && accessibilityAccess == .limited
     }
   }
 
-  /// No quit happened. Only the owner's own callback releases the slot; then a waiting request
-  /// that is still wanted takes it.
-  private func repairRelaunchEnded(_ request: RepairRelaunchRequest, cancelled: Bool) {
-    if relaunchOwner == request { relaunchOwner = nil }
+  /// #4923: latches the owner, and drops the waiting request, once no longer eligible. Run after
+  /// every state change that can end eligibility, so a quick change and change back between two
+  /// AppKit checks cannot revive a request.
+  private func invalidateIneligibleRepairRelaunch() {
+    if let owner = relaunchOwner, !owner.invalidated, !repairRelaunchEligible(owner.request) {
+      relaunchOwner?.invalidated = true
+    }
+    if let waiting = relaunchWaiting, !repairRelaunchEligible(waiting) { relaunchWaiting = nil }
+  }
+
+  /// Read every second while the restart waits and right before the quit. The cached read, never
+  /// a live one; each check also asks for a fresh background read, so the cache a later check sees
+  /// is about a second old at most.
+  private func repairRelaunchStillWanted(_ token: UUID) -> Bool {
+    invalidateIneligibleRepairRelaunch()
+    guard let owner = relaunchOwner, owner.token == token, !owner.invalidated else { return false }
+    refreshAccessibilityStatus()
+    return true
+  }
+
+  /// No quit happened. Only the owner submission's own callback acts: it releases the slot, reports,
+  /// and hands the slot to a waiting request that is still eligible.
+  private func repairRelaunchEnded(_ token: UUID, cancelled: Bool) {
+    guard let owner = relaunchOwner, owner.token == token else { return }
+    relaunchOwner = nil
+    let request = owner.request
     switch request.kind {
     case .stuck:
       // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
@@ -1595,14 +1626,15 @@ public final class PermissionsService {
         limitedRelaunchRefused = true
       }
     }
-    guard relaunchOwner == nil, let waiting = relaunchWaiting else { return }
+    guard let waiting = relaunchWaiting else { return }
     relaunchWaiting = nil
-    if repairRelaunchStillWanted(waiting) { submitRepairRelaunch(waiting) }
+    if repairRelaunchEligible(waiting) { submitRepairRelaunch(waiting) }
   }
 
   /// Inside AppKit's termination callback: synchronous, before teardown. Only the owner commits.
-  private func commitRepairRelaunch(_ request: RepairRelaunchRequest) {
-    guard relaunchOwner == request else { return }
+  private func commitRepairRelaunch(_ token: UUID) {
+    guard let owner = relaunchOwner, owner.token == token else { return }
+    let request = owner.request
     let marker: [String: Any] = ["t": now().timeIntervalSince1970, "id": request.id]
     switch request.kind {
     case .stuck:
@@ -1757,6 +1789,7 @@ public final class PermissionsService {
     listenerInstalledThisLaunch = true
     repairRestartSpent = false
     stuckHealID = nil
+    invalidateIneligibleRepairRelaunch()
     resolveRelaunchOutcome(fixed: true)
   }
 
