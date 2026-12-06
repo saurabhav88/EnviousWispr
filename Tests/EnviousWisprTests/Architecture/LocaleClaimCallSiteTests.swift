@@ -63,6 +63,8 @@ struct LocaleClaimCallSiteTests {
   /// call in an approved place fails as surely as a call somewhere new.
   static let approved: [String] = [
     "Sources/EnviousWisprLivePreview/Engines/ApplePackCatalog.swift|ApplePackCatalog.Dependencies.live.install:|AssetInventory.assetInstallationRequest",
+    // The inventory's own initializer stores the closure (`self.reserve = reserve`); it takes no claim.
+    "Sources/EnviousWisprLivePreview/Engines/LocaleClaims.swift|LocaleInventory.init|reserve",
     "Sources/EnviousWisprLivePreview/Engines/LocaleClaims.swift|LocaleClaims.beginKeepDownload|inventory.reserve",
     "Sources/EnviousWisprLivePreview/Engines/LocaleClaims.swift|LocaleClaims.reconcileAtLaunch|inventory.reserve",
     "Sources/EnviousWisprLivePreview/Engines/LocaleInventoryLive.swift|LocaleInventory.live.reserve:|AssetInventory.reserve",
@@ -71,11 +73,19 @@ struct LocaleClaimCallSiteTests {
   /// Every claim call in `tree`, with its enclosing declarations and labeled closures. An
   /// unlabeled closure (a `Task {}`, a trailing closure) adds `{closure}`, so a call moved into one
   /// no longer matches its approved place.
+  ///
+  /// In a file that names the `LocaleInventory` type (the claim owner and the adapter files), EVERY
+  /// `reserve` reference counts whatever its receiver is called, so copying the inventory into a
+  /// local (`let table = inventory; table.reserve(locale)`) cannot hide a claim. Elsewhere only an
+  /// inventory chain counts, because other features have their own unrelated `reserve` calls.
   static func sites(in tree: SourceFileSyntax) -> [Site] {
     let converter = SourceLocationConverter(fileName: "", tree: tree)
     let visitor = CallVisitor(converter: converter)
     visitor.walk(tree)
-    return visitor.found
+    return visitor.candidates.filter { candidate in
+      isWatched(candidate.callee)
+        || (visitor.namesInventoryType && candidate.callee.split(separator: ".").last == "reserve")
+    }
   }
 
   /// Every token that names Apple's claim API (`AssetInventory`), with its context. Any use, alias
@@ -98,10 +108,14 @@ struct LocaleClaimCallSiteTests {
 
   private final class CallVisitor: SyntaxVisitor {
     let converter: SourceLocationConverter
-    var found: [Site] = []
+    var candidates: [Site] = []
     var appleNames: [Site] = []
+    var namesInventoryType = false
 
     override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
+      if case .identifier = token.tokenKind, (token.identifier?.name ?? token.text) == "LocaleInventory" {
+        namesInventoryType = true
+      }
       if case .identifier = token.tokenKind, (token.identifier?.name ?? token.text) == "AssetInventory" {
         appleNames.append(
           Site(
@@ -120,10 +134,8 @@ struct LocaleClaimCallSiteTests {
     /// reference (`let take = AssetInventory.reserve(locale:)`) would let code elsewhere take a
     /// claim through an alias. Inner links of a chain (`self.inventory`) never match.
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-      if let callee = LocaleClaimCallSiteTests.normalizedCallee(node),
-        LocaleClaimCallSiteTests.isWatched(callee)
-      {
-        found.append(
+      if let callee = LocaleClaimCallSiteTests.normalizedCallee(node) {
+        candidates.append(
           Site(
             callee: callee, context: Self.context(of: Syntax(node)),
             line: node.startLocation(converter: converter).line))
@@ -310,6 +322,32 @@ struct LocaleClaimCallSiteTests {
     let file = "Sources/EnviousWisprLivePreview/Engines/ApplePackCatalog.swift"
     let result = Self.compare(sites.map { (file, $0) })
     #expect(result.unexpected.isEmpty)
+  }
+
+  @Test("A copy of the inventory under another name still counts in the claim owner's file")
+  func inventoryAliasIsCaught() {
+    let owner = CachedSwiftParser.parse(
+      source: """
+        package actor LocaleClaims {
+          private let inventory: LocaleInventory
+          func warmUp() async throws {
+            let table = inventory
+            _ = try await table.reserve(locale)
+          }
+        }
+        """)
+    let sites = Self.sites(in: owner)
+    #expect(sites.map(\.context) == ["LocaleClaims.warmUp"], "\(sites)")
+    let result = Self.compare(sites.map { ("Sources/EnviousWisprLivePreview/Engines/LocaleClaims.swift", $0) })
+    #expect(result.unexpected.count == 1)
+    // A file that never names the inventory type keeps its own unrelated `reserve` calls.
+    let other = CachedSwiftParser.parse(
+      source: """
+        struct CredentialWriter {
+          func write() { let turn = access.reserve(); print(turn) }
+        }
+        """)
+    #expect(Self.sites(in: other).isEmpty)
   }
 
   @Test("A call assigned to a local name inside an approved method is still that method's")

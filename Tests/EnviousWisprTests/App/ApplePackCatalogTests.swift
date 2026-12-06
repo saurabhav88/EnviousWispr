@@ -385,7 +385,10 @@ struct ApplePackCatalogTests {
     let catalog = ApplePackCatalog(
       dependencies: makeDeps(journal: journal, installed: []), claims: claims, report: reports.sink)
 
-    await #expect(throws: CancellationError.self) { try await catalog.install(tag: "fr-FR") }
+    // The install runs in its own task so the cancel hits the download, never the test itself
+    // (a cancelled test task is reported as skipped, which would hide a failure).
+    let download = Task { try await catalog.install(tag: "fr-FR") }
+    await #expect(throws: CancellationError.self) { try await download.value }
     #expect(reports.all == ["cancelled fr-FR 0/4"])
     #expect(await !journal.calls.contains("install:fr-FR"), "the transfer never started")
   }
@@ -412,7 +415,10 @@ struct ApplePackCatalogTests {
         }),
       claims: claims, report: reports.sink)
 
-    let result = try await catalog.install(tag: "fr-FR")
+    // Own task: the cancel must hit the download, not the test (a cancelled test is a skip).
+    let download = Task { try await catalog.install(tag: "fr-FR") }
+    let result = try await download.value
+    #expect(download.isCancelled, "the cancel really landed on the download")
     #expect(result.outcome == .kept)
     #expect(reports.all == ["kept fr-FR 1/4"])
     #expect(await claims.keptStatus(installed: ["fr-FR"]) == ["fr-FR": .secured])
