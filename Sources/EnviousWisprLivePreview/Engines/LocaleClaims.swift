@@ -662,13 +662,16 @@ package actor LocaleClaims {
       return .unknownRead
     }
     var released = 0
+    // Tags this pass skipped because a preview used them: their waiters stay pending, since the
+    // pass queued by that preview's last end is the one that tries the release.
+    var skippedInUse: Set<String> = []
     for tag in listed {
       // Re-asked before EVERY tag: a copy can start while an earlier release was awaited. Asked
       // before the synchronous protection check, so no suspension separates that check from the
       // `releasing` mark below.
       if await otherCopyRunning() {
         await log("sweep trigger=\(trigger) result=other_copy_running held=\(listed.count) released=\(released)")
-        wakeUnprotectedRemovalWaiters()
+        wakeUnprotectedRemovalWaiters(except: skippedInUse)
         return .otherCopyRunning
       }
       // Fresh record after that probe (synchronous, so still the same actor turn as the checks
@@ -677,6 +680,7 @@ package actor LocaleClaims {
       // Protection check and the `releasing` mark happen in ONE actor turn, with no suspension
       // between them, so a lease taken after this sweep was queued still protects its tag.
       if let protection = protection(of: tag) {
+        if protection == "in_use" { skippedInUse.insert(tag) }
         await log("sweep tag=\(tag) result=\(protection)")
         continue
       }
@@ -705,7 +709,7 @@ package actor LocaleClaims {
     }
     let heldAfter = Self.heldList(await inventory.reserved())
     await log("sweep trigger=\(trigger) held_before=\(listed.count) released=\(released) held_after=\(heldAfter)")
-    wakeUnprotectedRemovalWaiters()
+    wakeUnprotectedRemovalWaiters(except: skippedInUse)
     return .swept
   }
 
@@ -719,11 +723,12 @@ package actor LocaleClaims {
     return nil
   }
 
-  /// After a pass, a removal waiter wakes on every outcome unless a preview still uses that tag (its
-  /// last `endUse` queues the next pass). The request itself stays until a release proves it done,
+  /// After a pass, a removal waiter wakes on every outcome unless a preview still uses that tag, or
+  /// used it when this pass reached it (its last `endUse` queues the next pass, which tries it).
+  /// The request itself stays until a release proves it done,
   /// so the sheet's bounded re-check decides what to show.
-  private func wakeUnprotectedRemovalWaiters() {
-    for tag in removalWaiters.keys where protection(of: tag) == nil {
+  private func wakeUnprotectedRemovalWaiters(except skipped: Set<String> = []) {
+    for tag in removalWaiters.keys where protection(of: tag) == nil && !skipped.contains(tag) {
       settleRemovalWaiters(tag)
     }
   }

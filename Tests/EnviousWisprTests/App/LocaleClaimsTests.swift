@@ -339,6 +339,52 @@ struct LocaleClaimsTests {
     #expect(store.load().isEmpty)
   }
 
+  @Test("A waiter for a language a pass skipped as in use waits for the pass that tries it")
+  func skippedInUseWaiterWaitsForTheNextPass() async throws {
+    let fake = FakeInventory()
+    let store = KeptLocaleStore.ephemeral()
+    let subject = await claims(fake, store: store)
+    let hr = Locale(identifier: "hr-HR")
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+    let lease = try #require(await subject.beginUse(hr))
+    #expect(await subject.remove(hr) == .deferred)
+
+    let events = Events()
+    await subject.setTestEvents(events.sink)
+    let settled = BoundedWait.Signal()
+    let waiter = Task {
+      await subject.waitUntilRemovalSettles(hr)
+      settled.fire()
+    }
+    try await BoundedWait.until(events.signal("removal_waiter tag=hr-HR"))  // registered, lease live
+
+    // A pass skips leased hr-HR, then stalls releasing pt-BR; the lease ends during that stall.
+    await fake.setReserved(["hr-HR", "pt-BR"])
+    let foreground = Gate()
+    let queued = Gate()
+    defer {
+      foreground.open()
+      queued.open()
+    }
+    await fake.setOnRelease { identifier in
+      if identifier == "pt_BR" { await foreground.wait() }
+      if identifier == "hr_HR" { await queued.wait() }
+    }
+    let holding = Task { await subject.sweepNow() }
+    try await BoundedWait.until(foreground.entered)
+    try await bounded(foreground) { await subject.endUse(lease) }
+    foreground.open()
+    _ = try await BoundedWait.result(of: holding)
+
+    try await BoundedWait.until(queued.entered)  // the queued pass is releasing hr-HR now
+    #expect(!settled.hasFired, "the skipping pass must not wake it")
+    queued.open()
+    _ = try await BoundedWait.result(of: waiter)
+    await subject.waitForQueuedSweeps()
+    #expect(await fake.reserved.isEmpty)
+    #expect(store.load().isEmpty)
+  }
+
   @Test("A re-download after Remove keeps the language again")
   func redownloadUndoesRemove() async throws {
     let fake = FakeInventory()
