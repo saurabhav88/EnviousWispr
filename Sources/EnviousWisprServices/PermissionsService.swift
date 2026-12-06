@@ -843,6 +843,7 @@ public final class PermissionsService {
   private let emitTelemetry: @MainActor (String, String, String) -> Void
   private let emitLimitedRelaunchOutcome: @MainActor (String, String, Bool) -> Void
   private let permissionPollIntervalNanoseconds: UInt64
+  private let limitedRepairPollIntervalNanoseconds: UInt64
 
   private let accessibilityLane: PermissionQueryLane<AccessibilityReading>
   private let microphoneLane: PermissionQueryLane<AVAuthorizationStatus>
@@ -876,6 +877,8 @@ public final class PermissionsService {
     },
     permissionPollIntervalNanoseconds: UInt64 = UInt64(
       TimingConstants.accessibilityPollIntervalSec * 1_000_000_000),
+    limitedRepairPollIntervalNanoseconds: UInt64 = UInt64(
+      TimingConstants.accessibilityLimitedRepairPollIntervalSec * 1_000_000_000),
     initialSnapshot: Snapshot? = nil,
     selfHeal: AccessibilitySelfHeal? = .live,
     onboardingEverCompleted: @escaping @MainActor () -> Bool = { false },
@@ -893,6 +896,7 @@ public final class PermissionsService {
     self.emitTelemetry = emitTelemetry
     self.emitLimitedRelaunchOutcome = emitLimitedRelaunchOutcome
     self.permissionPollIntervalNanoseconds = permissionPollIntervalNanoseconds
+    self.limitedRepairPollIntervalNanoseconds = limitedRepairPollIntervalNanoseconds
     self.selfHeal = selfHeal
     self.onboardingEverCompleted = onboardingEverCompleted
     self.flagStore = flagStore
@@ -2132,9 +2136,13 @@ public final class PermissionsService {
     if accessibilityMonitoringNeeded
       && (accessibilityMonitorTask == nil || accessibilityMonitorTask?.isCancelled == true)
     {
+      let repairInterval = limitedRepairPollIntervalNanoseconds
       accessibilityMonitorTask = Task { [weak self] in
         while true {
-          try? await Task.sleep(nanoseconds: pollInterval)
+          // #4923: faster while a Choose Apps repair runs (limited, then the removal and re-add),
+          // so both edges are read at user speed. Everywhere else the normal cadence.
+          let inRepair = self?.limitedRepair != nil
+          try? await Task.sleep(nanoseconds: inRepair ? repairInterval : pollInterval)
           guard let self, !Task.isCancelled else { return }
           #if DEBUG
             if self.simulated?.accessibility != nil {

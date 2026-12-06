@@ -1316,7 +1316,8 @@ import Testing
 
       func service(
         postingCheck: Bool = true, seedTrusted: Bool? = nil, seedPosting: Bool? = nil,
-        onboarded: Bool = true, poll: UInt64 = 60_000_000_000
+        onboarded: Bool = true, poll: UInt64 = 60_000_000_000,
+        repairPoll: UInt64 = 60_000_000_000
       ) -> PermissionsService {
         let ax = ax
         let posting = posting
@@ -1353,6 +1354,7 @@ import Testing
           emitTelemetry: { [weak self] _, status, context in self?.events.append("\(status) \(context)") },
           emitLimitedRelaunchOutcome: { [weak self] in self?.outcomes.append(($0, $1, $2)) },
           permissionPollIntervalNanoseconds: poll,
+          limitedRepairPollIntervalNanoseconds: repairPoll,
           initialSnapshot: snapshot,
           selfHeal: selfHeal,
           onboardingEverCompleted: { onboarded },
@@ -1524,6 +1526,22 @@ import Testing
       f.posting.set(true)  // switched to Override; only the monitor reads
       try await BoundedWait.until(full)
       #expect(svc.accessibilityAccess == .full)
+    }
+
+    @Test("during a Choose Apps repair the monitor reads at the repair cadence, not the normal one")
+    func repairCadenceCatchesTheRemoval() async throws {
+      // When this fails, a quick remove and re-add falls between two normal polls and the
+      // promised restart never comes.
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false, repairPoll: 2_000_000)  // normal poll: 60 s
+      await svc.refreshAccessibilityStatusAsync()  // a confirmed limited read starts the repair
+      #expect(svc.accessibilityAccess == .limited)
+      let off = BoundedWait.Signal()
+      svc.onPermissionChange = { if !svc.accessibilityGranted { off.fire() } }
+      svc.startMonitoring()
+      f.ax.set(false)  // removed with −; only the monitor reads
+      try await BoundedWait.until(off)
+      #expect(svc.accessibilityAccess == .denied)
     }
 
     typealias Relauncher = AccessibilityRepairRelaunchTests.Relauncher

@@ -33,6 +33,9 @@ struct SetupFilmScreen: View {
   /// so an outgoing film never writes back the place the session just cleared (E review r2).
   private let canSavePlayback: () -> Bool
   private let isVisible: Bool
+  /// #4923: false while Accessibility's answer is on its way. The flow refuses completion then,
+  /// so the exit is off instead of latching a press the flow will drop.
+  private let exitAllowed: Bool
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   /// Tests and render fixtures inject Reduce Motion here (the same override the lips and the
@@ -56,7 +59,8 @@ struct SetupFilmScreen: View {
     frozenAt: Double? = nil,
     onReport: @escaping (OnboardingTelemetry.FilmResult, FilmScene) -> Void = { _, _ in },
     playback: SetupFilmPlayback? = nil,
-    canSavePlayback: @escaping () -> Bool = { true }, isVisible: Bool = true
+    canSavePlayback: @escaping () -> Bool = { true }, isVisible: Bool = true,
+    exitAllowed: Bool = true
   ) {
     self.summary = summary
     self.onFinished = onFinished
@@ -66,6 +70,7 @@ struct SetupFilmScreen: View {
     self.playback = playback
     self.canSavePlayback = canSavePlayback
     self.isVisible = isVisible
+    self.exitAllowed = exitAllowed
     // One `now` for every step, so a frozen film sits exactly at `frozenAt` (two reads of the
     // wall clock put it a few nanoseconds later, which moved the lips by a pixel).
     let now = Date()
@@ -105,6 +110,7 @@ struct SetupFilmScreen: View {
       // from the clock at the moment of the press.
       SetupFooter(
         title: "Start using EnviousWispr",
+        isEnabled: exitAllowed,
         action: {
           let index = FilmScript.locate(clock.time(at: Date())).index
           let exit = Self.exit(at: index)
@@ -156,7 +162,7 @@ struct SetupFilmScreen: View {
   }
 
   private func finish(_ exit: Exit, index: Int) {
-    guard frozenAt == nil, isVisible, canSavePlayback(), !didExit else { return }
+    guard frozenAt == nil, isVisible, exitAllowed, canSavePlayback(), !didExit else { return }
     didExit = true
     onReport(Self.result(exit, replayed: replayed), FilmScript.scenes[index].scene)
     switch exit {
