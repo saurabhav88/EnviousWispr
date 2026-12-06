@@ -1350,7 +1350,7 @@ struct OnboardingCoordinatorTests {
     @MainActor
     final class Hold {
       var resume: CheckedContinuation<(microphone: Bool, accessibility: Bool)?, Never>?
-      var started: CheckedContinuation<Void, Never>?
+      let started = BoundedWait.Signal()
     }
     for newerDecision in [true, false] {
       let world = World()
@@ -1362,15 +1362,14 @@ struct OnboardingCoordinatorTests {
       world.freshPermissions = { _ in
         await withCheckedContinuation { cont in
           hold.resume = cont
-          hold.started?.resume()
-          hold.started = nil
+          hold.started.fire()
         }
       }
       let c = try Self.atGettingReady(world)
       let press = Task { await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70) }
-      await withCheckedContinuation { cont in
-        if hold.resume != nil { cont.resume() } else { hold.started = cont }
-      }
+      // Bounded: if Skip ahead stops asking, this fails instead of hanging the run. No read was
+      // held then, so nothing is left to release.
+      try await BoundedWait.until(hold.started)
       if newerDecision {  // Accessibility answered full; Choose Apps lands; the microphone ends
         world.access = .some(.limited)
         world.mark = 8

@@ -1019,7 +1019,7 @@ public final class PermissionsService {
           microphoneLane.trigger()
         }
         if simulated?.accessibility == nil {
-          accessibilityLane.invalidate()
+          invalidateAccessibilityReads()
           accessibilityLane.trigger()
         }
         resolveInitialSnapshotGatesIfReady()
@@ -1619,7 +1619,7 @@ public final class PermissionsService {
     // sees the grant removed (the user is mid-switch): a reset then would undo their work.
     let enteredLimited = accessibilityProblem == .limited
     applyAccessibilityResult(accessibilityReader())
-    accessibilityLane.invalidate()
+    invalidateAccessibilityReads()
     // #4923: Choose Apps. A prompt, a reset or a repair restart cannot fix it: open the pane,
     // where the user switches to Override, and read again. No prompt and no telemetry here.
     if enteredLimited || accessibilityProblem == .limited {
@@ -1641,7 +1641,7 @@ public final class PermissionsService {
     }
     let trusted = accessibilityPrompter()
     applyAccessibilityResult(trusted, emitChangeTelemetry: false)
-    accessibilityLane.invalidate()
+    invalidateAccessibilityReads()
     accessibilityLane.trigger()
     // #4923: with the posting check on, a trusted answer is still pending (it may be Choose
     // Apps), so it sends no `granted` row; the lane's classified read reports the real state as
@@ -1709,6 +1709,13 @@ public final class PermissionsService {
   /// #4923: latches the owner, and drops the waiting request, once no longer eligible. Run after
   /// every state change that can end eligibility, so a quick change and change back between two
   /// AppKit checks cannot revive a request.
+  /// A newer Accessibility answer supersedes every read in flight: the paired lane's and the
+  /// trust-only lane's (#4923), so neither returns an answer older than it.
+  private func invalidateAccessibilityReads() {
+    accessibilityLane.invalidate()
+    accessibilityTrustLane.invalidate()
+  }
+
   private func invalidateIneligibleRepairRelaunch() {
     if let owner = relaunchOwner, !owner.invalidated, !repairRelaunchEligible(owner.request) {
       relaunchOwner?.invalidated = true
@@ -1982,7 +1989,7 @@ public final class PermissionsService {
       // read from before the reset may still be landing; it is dropped.
       let trusted = self.accessibilityPrompter()
       self.applyAccessibilityResult(trusted)
-      self.accessibilityLane.invalidate()
+      self.invalidateAccessibilityReads()
       self.openAccessibilitySettings()
       self.refreshAccessibilityStatus()
       // One more prompt on the next poll, only while still untrusted; the monitor runs then.
@@ -2175,7 +2182,7 @@ public final class PermissionsService {
             // `changed` flip), so the grant edge and the listener install happen on this tick.
             if !self.accessibilityGranted && !self.isSimulated && self.accessibilityPrompter() {
               self.applyAccessibilityResult(true)
-              self.accessibilityLane.invalidate()
+              self.invalidateAccessibilityReads()
               // #4923: a new grant waits for its posting answer: read the pair now.
               if self.accessibilityAccess == .pending { self.accessibilityLane.trigger() }
             }
