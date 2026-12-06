@@ -91,6 +91,9 @@ public final class SettingsManager {
     case smartInsertion
     case escapeRecoveryEnabled
     case wordCorrectionEnabled
+    /// #5268: the X on the "Switching from another dictation app?" card, one flag per page.
+    case switchingCardHiddenOnYourWords
+    case switchingCardHiddenOnSnippets
     case fillerRemovalEnabled
     case emojiFormatterEnabled
     case spokenPunctuation
@@ -189,7 +192,7 @@ public final class SettingsManager {
     "restoreClipboardAfterPaste", "keepDictationsOutOfClipboardHistory", "remoteDesktopPasteMode",
     "quickAddClipboardFallback",
     "smartInsertion", "escapeRecoveryEnabled",
-    "wordCorrectionEnabled",
+    "wordCorrectionEnabled", "switchingCardHiddenYourWords", "switchingCardHiddenSnippets",
     "fillerRemovalEnabled", "emojiFormatterEnabled", "spokenPunctuationEnabled",
     "spokenPunctuationStartWords", "spokenPunctuationEnglishPeriodWord", "casualModeEnabled",
     "crashRecoveryEnabled", "shareUsageMetrics", "sendCrashReports", "contactsSyncOnLaunchEnabled",
@@ -1461,6 +1464,24 @@ public final class SettingsManager {
     }
   }
 
+  /// #5268: the person pressed the X on the switching card on Your Words. Hidden for good: there
+  /// is no "show again" (founder 2026-12-06, reversing #3034's permanent card); the page's Import
+  /// button opens the same app picker.
+  public var switchingCardHiddenOnYourWords: Bool {
+    didSet {
+      defaults.set(switchingCardHiddenOnYourWords, forKey: "switchingCardHiddenYourWords")
+      onChange?(.switchingCardHiddenOnYourWords)
+    }
+  }
+
+  /// #5268: the same for the Snippets page's card; each page decides alone.
+  public var switchingCardHiddenOnSnippets: Bool {
+    didSet {
+      defaults.set(switchingCardHiddenOnSnippets, forKey: "switchingCardHiddenSnippets")
+      onChange?(.switchingCardHiddenOnSnippets)
+    }
+  }
+
   public var fillerRemovalEnabled: Bool {
     didSet {
       defaults.set(fillerRemovalEnabled, forKey: "fillerRemovalEnabled")
@@ -2383,6 +2404,12 @@ public final class SettingsManager {
     wordCorrectionEnabled =
       defaults.object(forKey: "wordCorrectionEnabled") as? Bool
       ?? SettingsDefaultValues.wordCorrectionEnabled
+    switchingCardHiddenOnYourWords =
+      defaults.object(forKey: "switchingCardHiddenYourWords") as? Bool
+      ?? SettingsDefaultValues.switchingCardHiddenOnYourWords
+    switchingCardHiddenOnSnippets =
+      defaults.object(forKey: "switchingCardHiddenSnippets") as? Bool
+      ?? SettingsDefaultValues.switchingCardHiddenOnSnippets
     fillerRemovalEnabled =
       defaults.object(forKey: "fillerRemovalEnabled") as? Bool
       ?? SettingsDefaultValues.fillerRemovalEnabled

@@ -66,7 +66,8 @@
       .copyLastModifiers, .toggleKeyCode, .toggleModifiers, .pushToTalkKeyCode,
       .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy, .restoreClipboardAfterPaste,
       .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback, .smartInsertion,
-      .escapeRecoveryEnabled, .wordCorrectionEnabled, .fillerRemovalEnabled,
+      .escapeRecoveryEnabled, .wordCorrectionEnabled, .switchingCardHiddenOnYourWords,
+      .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
       .emojiFormatterEnabled, .spokenPunctuation, .casualModeEnabled, .crashRecoveryEnabled,
       .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
       .debugLogLevel, .whisperKitLanguage, .languageMode,
@@ -104,7 +105,8 @@
         .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop, .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
         .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode,
         .quickAddClipboardFallback, .smartInsertion, .escapeRecoveryEnabled,
-        .wordCorrectionEnabled, .fillerRemovalEnabled, .emojiFormatterEnabled,
+        .wordCorrectionEnabled, .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets,
+        .fillerRemovalEnabled, .emojiFormatterEnabled,
         .casualModeEnabled, .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled,
         .isDebugModeEnabled, .debugLogLevel, .useStreamingASR,
         .livePreviewEnabled, .livePreviewEngine, .warmEnginePolicy, .appearance,
@@ -206,6 +208,8 @@
       case .smartInsertion: return settings.smartInsertion
       case .escapeRecoveryEnabled: return settings.escapeRecoveryEnabled
       case .wordCorrectionEnabled: return settings.wordCorrectionEnabled
+      case .switchingCardHiddenOnYourWords: return settings.switchingCardHiddenOnYourWords
+      case .switchingCardHiddenOnSnippets: return settings.switchingCardHiddenOnSnippets
       case .fillerRemovalEnabled: return settings.fillerRemovalEnabled
       case .emojiFormatterEnabled: return settings.emojiFormatterEnabled
       case .spokenPunctuation: return Codec.encode(settings.spokenPunctuation)
@@ -426,6 +430,10 @@
         return set(Codec.bool(value)) { settings.escapeRecoveryEnabled = $0 }
       case .wordCorrectionEnabled:
         return set(Codec.bool(value)) { settings.wordCorrectionEnabled = $0 }
+      case .switchingCardHiddenOnYourWords:
+        return set(Codec.bool(value)) { settings.switchingCardHiddenOnYourWords = $0 }
+      case .switchingCardHiddenOnSnippets:
+        return set(Codec.bool(value)) { settings.switchingCardHiddenOnSnippets = $0 }
       case .fillerRemovalEnabled:
         return set(Codec.bool(value)) { settings.fillerRemovalEnabled = $0 }
       case .emojiFormatterEnabled:
@@ -684,7 +692,8 @@
         .vadEnergyGate, .onboardingState, .hasCompletedOnboarding, .pushToTalkKeyCode,
         .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy, .restoreClipboardAfterPaste,
         .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback, .smartInsertion,
-        .escapeRecoveryEnabled, .wordCorrectionEnabled, .fillerRemovalEnabled,
+        .escapeRecoveryEnabled, .wordCorrectionEnabled, .switchingCardHiddenOnYourWords,
+      .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
         .emojiFormatterEnabled, .casualModeEnabled, .crashRecoveryEnabled, .shareUsageMetrics,
         .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
         .debugLogLevel, .whisperKitLanguage, .useStreamingASR,

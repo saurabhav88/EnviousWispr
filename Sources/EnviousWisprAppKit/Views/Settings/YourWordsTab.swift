@@ -27,6 +27,9 @@ struct YourWordsTab: View {
   /// same instance the list draws from (#5007).
   @State private var list: CustomTermListProjection
   @State private var sheetRoute: YourWordsSheetRoute?
+  /// #5268: where focus goes after the switching card's X removes the card.
+  @FocusState private var importFocused: Bool
+  @AccessibilityFocusState private var importVoiceOverFocused: Bool
   // Outcome-to-message mapping is shared with `BulkDeleteConfirmSheet` so both
   // export entry points present the identical copy (#1703). Owned and shown by
   // `DictionaryPageView`, which stays mounted across tab switches: an export that
@@ -97,13 +100,27 @@ struct YourWordsTab: View {
   /// The notices above the Your Words list. They scroll away; the list's own
   /// controls are what stay pinned.
   private var yourWordsBanners: some View {
-    VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+    let pendingCount = customWordsCoordinator.pendingEnrichmentCount
+    let showsSwitchingCard = !settings.switchingCardHiddenOnYourWords
+    // #5268: the gap below is for the banners, so it goes when none renders (the switching card
+    // used to be always there, #3034, and the gap with it).
+    let hasBanner =
+      !settings.wordCorrectionEnabled || showsSwitchingCard
+      || customWordsCoordinator.wordsLoadFailureAtLaunch != nil || pendingCount > 0
+    return VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
       DictionaryPausedNotice(tab: .yourWords, dictionaryEnabled: settings.wordCorrectionEnabled)
 
-      // #3034: always shown, above any notice.
-      SwitchingFromAnotherAppCard(
-        subtitle: SwitchingFromAnotherAppCopy.wordsSubtitle(names: SmartImportRegistry.v1.displayNames)
-      ) { sheetRoute = .importWordsFromApp }
+      // #3034: above any notice. #5268: until its X hides it for good on this page.
+      if showsSwitchingCard {
+        SwitchingFromAnotherAppCard(
+          subtitle: SwitchingFromAnotherAppCopy.wordsSubtitle(names: SmartImportRegistry.v1.displayNames),
+          action: { sheetRoute = .importWordsFromApp },
+          onHide: {
+            settings.switchingCardHiddenOnYourWords = true
+            importFocused = true
+            importVoiceOverFocused = true
+          })
+      }
 
       // Launch-time load failure (#1646): honest banner instead of a silent
       // empty list. Two distinct situations, two distinct messages.
@@ -119,7 +136,6 @@ struct YourWordsTab: View {
       // during the brief self-heal window). The durable total remains the
       // denominator when available, falling back to the live count itself
       // as an honest floor if the total is momentarily nil.
-      let pendingCount = customWordsCoordinator.pendingEnrichmentCount
       if pendingCount > 0 {
         BulkImportEnrichmentProgressCard(
           total: customWordsCoordinator.pendingEnrichmentBatchTotal ?? pendingCount,
@@ -129,8 +145,7 @@ struct YourWordsTab: View {
         )
       }
     }
-    // Space below: the switching card is always above the list, so the gap is always needed.
-    .padding(.bottom, SettingsLayout.sectionSpacing)
+    .padding(.bottom, hasBanner ? SettingsLayout.sectionSpacing : 0)
   }
 
   /// The Your Words tab's three page-level actions, factored out so
@@ -160,6 +175,8 @@ struct YourWordsTab: View {
         SettingsItemCopy.Dictionary.importWords, systemImage: "square.and.arrow.down")
     }
     .settingsButton(isEnabled: true)
+    .focused($importFocused)
+    .accessibilityFocused($importVoiceOverFocused)
     .settingsMapRegistration(.yourWordsImport)
     // Export (#1680). ONE body-render snapshot drives both the count shown
     // in the save dialog and the array handed to the action, so the number

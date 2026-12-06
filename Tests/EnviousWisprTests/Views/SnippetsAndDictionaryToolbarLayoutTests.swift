@@ -127,7 +127,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     let ids: [SettingsMapID] = [.snippetsImport, .snippetsExport, .snippetsAdd]
     let w750 = SettingsRenderGeometry.pageWidth(window: 750), w1100 = SettingsRenderGeometry.pageWidth(window: 1100)
 
-    try await withObservedPage(SnippetsView().environment(coordinator), width: w750) { host, window, state in
+    try await withObservedPage(SnippetsView().environment(coordinator).environment(home.settings), width: w750) { host, window, state in
       try await pumpUntil(host, window: window, state: state, width: w750) {
         ids.allSatisfy { state.anchors.rects[$0] != nil } && state.anchors.rects[.snippetsSearch] != nil
       }
@@ -210,6 +210,10 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
     try await #require(words.add(CustomWord(canonical: "AlphaCustomTerm")) == nil)
     try await #require(words.add(CustomWord(canonical: "BetaCustomTerm")) == nil)
+    // #5268: the switching card is closed (its X), a real user state. At the 276 pt pane its wrapped
+    // text pushed this toolbar 68 pt lower, below the part of the test window that takes clicks;
+    // this test is about the toolbar, and the card has its own render states.
+    home.settings.switchingCardHiddenOnYourWords = true
     let lineH = lineHeight("Mass edit", size: .regular)
     let dictPlaceholderW = ceil(NSAttributedString(
       string: "Search words",

@@ -8,6 +8,7 @@ import os
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprPostProcessing
 import EnviousWisprAppKitTestSupport
+import EnviousWisprServices
 
 /// Awaitable forms of the ordered commands, for fixtures and assertions.
 extension SnippetsCoordinator {
@@ -131,7 +132,9 @@ struct SnippetsCoordinatorImportTests {
   /// The Snippets page rendered by the real view against `coordinator`.
   private func render(_ coordinator: SnippetsCoordinator) {
     _ = NSApplication.shared
-    let host = NSHostingView(rootView: SnippetsView().environment(coordinator))
+    let host = NSHostingView(
+      rootView: SnippetsView().environment(coordinator)
+        .environment(SettingsManager(defaults: TestDefaults.suite("ew.snippetsHost.\(UUID().uuidString)")!)))
     host.frame = NSRect(x: 0, y: 0, width: 820, height: 900)
     let window = NSWindow(
       contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)

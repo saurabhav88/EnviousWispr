@@ -76,10 +76,10 @@
 
     // MARK: - Catalog
 
-    @Test("the table lists exactly the 99 declared keys, once each, in four kinds")
+    @Test("the table lists exactly the 101 declared keys, once each, in four kinds")
     func catalogMatchesDeclaration() throws {
       let declared = try Self.declaredKeyNames()
-      #expect(declared.count == 99)
+      #expect(declared.count == 101)
       #expect(Set(declared).count == declared.count)
       let listed = DevControlSettings.allKeys.map(DevControlSettings.name)
       #expect(listed == declared)
@@ -90,7 +90,7 @@
 
       let (_, _, settings) = Self.fixture()
       let rows = DevControlSettings.catalog(settings)
-      #expect(rows.count == 99)
+      #expect(rows.count == 101)
       #expect(rows.compactMap { $0["key"] as? String } == declared)
       for row in rows {
         #expect(row["value"] != nil)
@@ -101,7 +101,7 @@
       for row in rows {
         kinds[row["kind"] as? String ?? "?", default: []].append(row["key"] as? String ?? "?")
       }
-      #expect(kinds["direct"]?.count == 59)
+      #expect(kinds["direct"]?.count == 61)
       #expect(kinds["viaOwner"]?.count == 8)
       #expect(kinds["extractedCheck"]?.count == 20)
       #expect(kinds["staging"]?.count == 12)
@@ -331,6 +331,12 @@
       bool("smartInsertion", \.smartInsertion, fires: .smartInsertion),
       bool("escapeRecoveryEnabled", \.escapeRecoveryEnabled, fires: .escapeRecoveryEnabled),
       bool("wordCorrectionEnabled", \.wordCorrectionEnabled, fires: .wordCorrectionEnabled),
+      bool(
+        "switchingCardHiddenOnYourWords", \.switchingCardHiddenOnYourWords,
+        fires: .switchingCardHiddenOnYourWords),
+      bool(
+        "switchingCardHiddenOnSnippets", \.switchingCardHiddenOnSnippets,
+        fires: .switchingCardHiddenOnSnippets),
       bool("fillerRemovalEnabled", \.fillerRemovalEnabled, fires: .fillerRemovalEnabled),
       bool("emojiFormatterEnabled", \.emojiFormatterEnabled, fires: .emojiFormatterEnabled),
       Row(
@@ -473,8 +479,8 @@
         }
         exercised += 1
       }
-      #expect(exercised == 98)
-      #expect(readChecks == 99)
+      #expect(exercised == 100)
+      #expect(readChecks == 101)
     }
 
     @Test("hasCompletedOnboarding is the onboarding alias; forcing it moves onboardingState")
@@ -922,7 +928,7 @@
         if route == .shortcutField { shortcutFields.insert(DevControlSettings.name(key)) }
       }
       #expect(shortcutFields == Self.shortcutNames)
-      #expect(counts[.typed] == 71)
+      #expect(counts[.typed] == 73)
       #expect(counts[.modelCatalog] == 1)
       #expect(counts[.inputDevice] == 2)
       #expect(counts[.spokenPunctuation] == 1)
@@ -937,7 +943,7 @@
       #expect(counts[.channelCommand] == 1)
       #expect(counts[.shortcutField] == 10)
       #expect(counts[.shortcutBinding] == 1)
-      #expect(counts.values.reduce(0, +) == 99)
+      #expect(counts.values.reduce(0, +) == 101)
       #expect(DevControlSettings.route(.llmModel) == .modelCatalog)
       #expect(DevControlSettings.route(.hasCompletedOnboarding) == .typed)
     }
@@ -1206,7 +1212,7 @@
         #expect(fired.contains(row.fires), "\(row.name) fired \(fired)")
         written += 1
       }
-      #expect(written == 71)
+      #expect(written == 73)
     }
 
     private static func model(_ id: String, _ provider: LLMProvider, available: Bool = true, remote: Bool = false)

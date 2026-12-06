@@ -211,6 +211,8 @@ enum SettingsProjection {
     case .smartInsertion: return [.smartInsertion]
     case .escapeRecoveryEnabled: return [.escapeRecovery]
     case .wordCorrectionEnabled: return [.wordCorrection]
+    // #5268: hiding a discovery card is not a preference worth a settings delta (plan §8).
+    case .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets: return []
     case .fillerRemovalEnabled: return [.fillerRemoval]
     case .contactsSyncOnLaunchEnabled: return [.contactsSync]
     case .emojiFormatterEnabled: return [.emojiFormatter]

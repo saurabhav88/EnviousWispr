@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import EnviousWisprPostProcessing
+import EnviousWisprServices
 import SwiftUI
 
 /// The Snippets page (#628), built to the approved Claude Design prototype
@@ -11,6 +12,8 @@ import SwiftUI
 /// Single-screen exception: the list and its retained states stay together in this file.
 struct SnippetsView: View {
   @Environment(SnippetsCoordinator.self) private var coordinator
+  /// #5268: only for the switching card's saved hidden flag.
+  @Environment(SettingsManager.self) private var settings
 
   @State private var query: String
 
@@ -43,15 +46,25 @@ struct SnippetsView: View {
   /// with nothing on screen saying Return was required.
   @FocusState private var keywordFocused: Bool
   @FocusState private var searchFocused: Bool
+  /// #5268: where focus goes after the switching card's X removes the card.
+  @FocusState private var importFocused: Bool
+  @AccessibilityFocusState private var importVoiceOverFocused: Bool
   @State private var measuredSearchMinWidth: CGFloat = 150
 
   var body: some View {
     SettingsContentView {
-      // #3034: always shown; opens the import on the app picker.
-      SwitchingFromAnotherAppCard(
-        subtitle: SwitchingFromAnotherAppCopy.snippetsSubtitle(
-          names: SnippetImportAppRegistry.v1.displayNames)
-      ) { sheetRoute = .importSnippetsFromApp }
+      // #3034: opens the import on the app picker. #5268: until its X hides it for good here.
+      if !settings.switchingCardHiddenOnSnippets {
+        SwitchingFromAnotherAppCard(
+          subtitle: SwitchingFromAnotherAppCopy.snippetsSubtitle(
+            names: SnippetImportAppRegistry.v1.displayNames),
+          action: { sheetRoute = .importSnippetsFromApp },
+          onHide: {
+            settings.switchingCardHiddenOnSnippets = true
+            importFocused = true
+            importVoiceOverFocused = true
+          })
+      }
       keywordCard
       listCard
     }
@@ -357,6 +370,8 @@ struct SnippetsView: View {
     }
     .settingsButton(shape: .roundedRect, size: .medium, isEnabled: true)
     .fixedSize()
+    .focused($importFocused)
+    .accessibilityFocused($importVoiceOverFocused)
     .settingsMapRegistration(.snippetsImport)
     Button {
       let vocabulary = coordinator.vocabulary
