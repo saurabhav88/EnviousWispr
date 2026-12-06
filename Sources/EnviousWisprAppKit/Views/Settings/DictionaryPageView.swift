@@ -180,6 +180,9 @@ struct DictionaryPageView: View {
       DictionaryTabScroller(arrivalContent: drawnTab) {
         otherTabContent
       }
+      // One scroll view per tab: without the identity SwiftUI reuses it across tabs and a
+      // long tab's offset (Help) opens the next tab partway down (#5007 whole-diff review).
+      .id(selection)
     }
   }
 
