@@ -673,6 +673,9 @@ struct SettingsMapRenderingTests {
       try dictionaryEnvironment(
         AnyView(
           ScrollView { LazyVStack(alignment: .leading, spacing: 0) { content } }
+            // #5007: tab content sits straight on the page, so draw the page colour behind it
+            // as DictionaryPageView does; without it a dark picture shows light text on white.
+            .background(Color.stPageBg)
             // As DictionaryPageView tags the tab it draws (#3545).
             .environment(
               \.settingsArrivalContent,

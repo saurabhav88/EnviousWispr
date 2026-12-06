@@ -233,7 +233,11 @@ struct SettingsSearchNavigationTests {
       // The strip registers every tab whatever is selected; the content below it is the
       // bound tab's, and only it.
       let rail = Set(DictionaryTab.allCases.map(\.mapID))
-      let ids = SettingsMapRenderingTests.mapped(list).filter { rail.contains($0) == false }
+      let mapped = SettingsMapRenderingTests.mapped(list)
+      #expect(
+        rail.isSubset(of: Set(mapped)),
+        "\(tab): the strip did not register \(rail.subtracting(mapped))")
+      let ids = mapped.filter { rail.contains($0) == false }
       let tabs = Set(ids.compactMap { SettingsMap.node($0).dictionaryTab })
       if tab == .help { onHelp = ids }
       #expect(tabs.isSubset(of: [tab]), "\(tab) rendered \(tabs)")

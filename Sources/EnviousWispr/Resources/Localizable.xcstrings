@@ -13328,7 +13328,7 @@
       }
     },
     "Category" : {
-      "comment" : "Edit word sheet: section label for the word's category.",
+      "comment" : "Edit word sheet: section label for the word's category.\nYour Words table: column heading over each word's category.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22823,7 +22823,7 @@
       }
     },
     "Edit" : {
-      "comment" : "History meeting: a pane's Edit button (notes or summary).\nMenu bar menu in the closing film's picture of a Mac.",
+      "comment" : "History meeting: a pane's Edit button (notes or summary).\nMenu bar menu in the closing film's picture of a Mac.\nYour Words table: column heading over each row's Edit button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39955,7 +39955,7 @@
       }
     },
     "Notes" : {
-      "comment" : "App name in the closing film (Apple Notes).\nHistory, a meeting: the notes box.\nHistory, a meeting: the tab with the user's own notes.",
+      "comment" : "App name in the closing film (Apple Notes).\nDictionary Help, self-learning illustration: title of the pretend note window.\nHistory, a meeting: the notes box.\nHistory, a meeting: the tab with the user's own notes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -91392,6 +91392,880 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El idioma %@ no se descargó porque la lista estaba llena. Ya puedes descargarlo."
+          }
+        }
+      }
+    },
+    "Add how it sounds" : {
+      "comment" : "Dictionary Help, adding words: step 3 title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussprache hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez la prononciation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade cómo suena"
+          }
+        }
+      }
+    },
+    "Can I bring my words from another dictation app?" : {
+      "comment" : "Dictionary Help question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kann ich meine Wörter aus einer anderen Diktier-App mitnehmen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puis-je importer mes mots depuis une autre app de dictée ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Puedo importar mis palabras desde otra app de dictado?"
+          }
+        }
+      }
+    },
+    "Common questions: adding words yourself" : {
+      "comment" : "Dictionary Help: heading over questions about adding words.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Häufige Fragen: Wörter selbst hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions fréquentes : ajout manuel de mots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntas frecuentes: añadir palabras manualmente"
+          }
+        }
+      }
+    },
+    "Common questions: general" : {
+      "comment" : "Dictionary Help: heading over general questions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Häufige Fragen: Allgemeines"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions fréquentes : généralités"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntas frecuentes: información general"
+          }
+        }
+      }
+    },
+    "Common questions: self-learning" : {
+      "comment" : "Dictionary Help: heading over questions about self-learning.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Häufige Fragen: Selbstlernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions fréquentes : Autoapprentissage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntas frecuentes: Autoaprendizaje"
+          }
+        }
+      }
+    },
+    "Correct it the way you normally would, right where you typed." : {
+      "comment" : "Dictionary Help, self-learning: step 2.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korrigiere das Wort wie gewohnt direkt im Text."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigez le mot comme d’habitude, directement dans le texte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrige la palabra como siempre, directamente en el texto."
+          }
+        }
+      }
+    },
+    "Dictionary corrections pause, including fixes from packs and learned words. Your choices stay as they are. You can still add, edit, import and export words." : {
+      "comment" : "Dictionary Help answer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korrekturen durch das Wörterbuch werden ausgesetzt. Das gilt auch für Korrekturen aus Wortschatzpaketen und für Korrekturen anhand gelernter Wörter. Deine Einstellungen bleiben unverändert. Du kannst weiterhin Wörter hinzufügen, bearbeiten, importieren und exportieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les corrections du Dictionnaire sont suspendues, y compris celles issues des Lexiques et des mots appris. Vos réglages restent inchangés. Vous pouvez toujours ajouter, modifier, importer et exporter des mots."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejan de aplicarse las correcciones del Diccionario, incluidas las de los Vocabularios y las basadas en palabras aprendidas. Tus ajustes no cambian. Puedes seguir añadiendo, editando, importando y exportando palabras."
+          }
+        }
+      }
+    },
+    "EnviousWispr adds “Tuist” to your dictionary. Undo it from the pill, or remove it later in Your Words." : {
+      "comment" : "Dictionary Help, self-learning: step 3. Keep Tuist as is. Your Words is a tab name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr fügt „Tuist“ zu deinem Wörterbuch hinzu. Klicke in der Anzeige auf „Rückgängig“ oder entferne das Wort später unter „Deine Wörter“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr ajoute « Tuist » à votre Dictionnaire. Cliquez sur « Annuler » dans la pastille ou supprimez le mot plus tard dans « Vos mots »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr añade “Tuist” a tu Diccionario. Pulsa Deshacer en la píldora o elimina la palabra más tarde en Tus palabras."
+          }
+        }
+      }
+    },
+    "EnviousWispr pastes what it heard. Here it heard “twist”." : {
+      "comment" : "Dictionary Help, self-learning: step 1. Keep twist as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr fügt ein, was es gehört hat. Hier hat es „twist“ gehört."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr colle ce qu’il a entendu. Ici, il a entendu « twist »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr pega lo que ha oído. Aquí ha oído “twist”."
+          }
+        }
+      }
+    },
+    "Fixes when you say" : {
+      "comment" : "Your Words table: column heading over the misheard forms each word corrects, for example 'cube nets' for Kubernetes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falsch erkannte Formen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formes mal reconnues"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formas mal reconocidas"
+          }
+        }
+      }
+    },
+    "How adding words yourself works" : {
+      "comment" : "Dictionary Help: heading over the three steps to add a word.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So fügst du Wörter selbst hinzu"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment ajouter des mots manuellement"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo añadir palabras manualmente"
+          }
+        }
+      }
+    },
+    "How do I move my words to another Mac?" : {
+      "comment" : "Dictionary Help question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie übertrage ich meine Wörter auf einen anderen Mac?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment transférer mes mots vers un autre Mac ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo paso mis palabras a otro Mac?"
+          }
+        }
+      }
+    },
+    "How do I take back a word it learned?" : {
+      "comment" : "Dictionary Help question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie entferne ich ein automatisch gelerntes Wort?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment retirer un mot appris automatiquement ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo retiro una palabra aprendida?"
+          }
+        }
+      }
+    },
+    "How self-learning works" : {
+      "comment" : "Dictionary Help: heading over the self-learning illustration.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So funktioniert Selbstlernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment fonctionne la fonction « Autoapprentissage »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo funciona Autoaprendizaje"
+          }
+        }
+      }
+    },
+    "Illustration: in a note, the misheard word “twist” is corrected to “Tuist”, and a pill says Tuist was added to your dictionary." : {
+      "comment" : "Dictionary Help: VoiceOver description of the self-learning illustration. Keep twist and Tuist as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbildung: In einer Notiz wird das falsch erkannte Wort „twist“ zu „Tuist“ korrigiert, und eine Anzeige meldet, dass Tuist zu deinem Wörterbuch hinzugefügt wurde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Illustration : dans une note, le mot mal reconnu « twist » est corrigé en « Tuist », et une pastille indique que Tuist a été ajouté à votre Dictionnaire."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ilustración: en una nota, la palabra “twist”, reconocida por error, se sustituye por “Tuist”. Una píldora indica que Tuist se ha añadido a tu Diccionario."
+          }
+        }
+      }
+    },
+    "It learns the word" : {
+      "comment" : "Dictionary Help, self-learning: step 3 title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App lernt das Wort"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app apprend le mot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprende la palabra"
+          }
+        }
+      }
+    },
+    "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Words you added and enabled packs still work." : {
+      "comment" : "Dictionary Help answer. Learn new words and Fix words it learned are switch names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Neue Wörter lernen“ fügt ein Wort hinzu, wenn du dein Diktat korrigierst. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Apprendre de nouveaux mots » ajoute un mot lorsque vous corrigez votre dictée. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les mots que vous avez ajoutés et les Lexiques activés continuent de s’appliquer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Aprender palabras nuevas” añade una palabra cuando corriges tu dictado. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. Las palabras que has añadido y los Vocabularios que has activado siguen funcionando."
+          }
+        }
+      }
+    },
+    "Open Your Words and press Add word." : {
+      "comment" : "Dictionary Help, adding words: step 1. Your Words is a tab name; Add word a button name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne „Deine Wörter“ und klicke auf „Wort hinzufügen“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Vos mots et cliquez sur Ajouter un mot."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Tus palabras y pulsa Añadir palabra."
+          }
+        }
+      }
+    },
+    "Optional: add the ways dictation gets it wrong, so it fixes them too." : {
+      "comment" : "Dictionary Help, adding words: step 3.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional: Gib an, welche falschen Formen die App beim Diktieren erkennt, damit sie diese ebenfalls korrigiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif : indiquez les formes que la dictée reconnaît par erreur pour qu’elles soient corrigées elles aussi."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional: añade las formas que el dictado reconoce por error para que también las corrija."
+          }
+        }
+      }
+    },
+    "Press Add word" : {
+      "comment" : "Dictionary Help, adding words: step 1 title. Add word is a button name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf „Wort hinzufügen“ klicken"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur Ajouter un mot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Añadir palabra"
+          }
+        }
+      }
+    },
+    "Press Export on Your Words to save a JSON or CSV file. On the other Mac, press Import on Your Words and choose the file." : {
+      "comment" : "Dictionary Help answer. Export and Import are button names; Your Words is a tab name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke unter „Deine Wörter“ auf „Exportieren“, um eine JSON- oder CSV-Datei zu speichern. Klicke auf dem anderen Mac unter „Deine Wörter“ auf „Importieren“ und wähle die Datei aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Vos mots, cliquez sur Exporter pour enregistrer un fichier JSON ou CSV. Sur l’autre Mac, cliquez sur Importer dans Vos mots et choisissez le fichier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Tus palabras, pulsa Exportar para guardar un archivo JSON o CSV. En el otro Mac, pulsa Importar en Tus palabras y elige el archivo."
+          }
+        }
+      }
+    },
+    "Press Undo on the pill that shows the word. Later, you can remove it in Your Words, under Auto-learned." : {
+      "comment" : "Dictionary Help answer. Your Words is a tab name; Auto-learned a filter name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke in der Anzeige mit dem Wort auf „Rückgängig“. Später kannst du es unter „Deine Wörter“ bei „Automatisch gelernt“ entfernen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur Annuler dans la pastille qui affiche le mot. Plus tard, vous pouvez le supprimer dans Vos mots, sous Appris automatiquement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Deshacer en la píldora que muestra la palabra. Más tarde, puedes quitarla en Tus palabras, en Aprendidas automáticamente."
+          }
+        }
+      }
+    },
+    "Quick Add: add a word from any app" : {
+      "comment" : "Dictionary Help: heading over the Quick Add steps. Quick Add is a feature name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnell hinzufügen: ein Wort aus jeder App hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajout rapide : ajoutez un mot depuis n’importe quelle app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir rápidamente: añade una palabra desde cualquier app"
+          }
+        }
+      }
+    },
+    "Ready-made word lists for a field, such as medical or legal. Turn one on and EnviousWispr fixes the words that field often gets wrong." : {
+      "comment" : "Dictionary Help answer. Vocabulary Packs is a tab name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgefertigte Wortlisten für Fachgebiete wie Medizin oder Recht. Aktiviere eine Liste, damit EnviousWispr Wörter korrigiert, die in diesem Fachgebiet oft falsch erkannt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des listes de mots prêtes à l’emploi pour un domaine, comme la médecine ou le droit. Activez-en une et EnviousWispr corrige les mots souvent mal reconnus dans ce domaine."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listas de palabras ya preparadas para ámbitos como la medicina o el derecho. Activa una y EnviousWispr corregirá las palabras que suelen reconocerse mal en ese ámbito."
+          }
+        }
+      }
+    },
+    "Self-learning adds words for you, from the fixes you make after dictating. Adding words yourself puts you in charge: you type the word, pick its category and say how it sounds. Both kinds of words live in Your Words." : {
+      "comment" : "Dictionary Help answer. Your Words is a tab name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Selbstlernen fügt die App Wörter anhand deiner Korrekturen nach dem Diktieren hinzu. Wenn du Wörter selbst hinzufügst, entscheidest du: Du gibst das Wort ein, wählst eine Kategorie und gibst die Aussprache an. Beide Arten von Wörtern findest du unter „Deine Wörter“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fonction « Autoapprentissage » ajoute des mots à partir des corrections que vous apportez après avoir dicté. Si vous préférez ajouter vos mots manuellement, c’est vous qui décidez : vous saisissez le mot, choisissez sa catégorie et indiquez sa prononciation. Vous retrouvez les deux types de mots dans « Vos mots »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La función Autoaprendizaje añade palabras automáticamente a partir de las correcciones que haces después de dictar. Si las añades manualmente, tú decides: escribes la palabra, eliges su categoría e indicas cómo suena. Encontrarás ambos tipos de palabras en Tus palabras."
+          }
+        }
+      }
+    },
+    "Self-learning has two switches. What does each one do?" : {
+      "comment" : "Dictionary Help question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter „Selbstlernen“ gibt es zwei Schalter. Wofür sind sie jeweils da?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fonction « Autoapprentissage » comporte deux réglages à activer ou à désactiver. À quoi sert chacun ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Autoaprendizaje hay dos opciones que puedes activar o desactivar. ¿Para qué sirve cada una?"
+          }
+        }
+      }
+    },
+    "Type the word" : {
+      "comment" : "Dictionary Help, adding words: step 2 title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wort eingeben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez le mot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la palabra"
+          }
+        }
+      }
+    },
+    "We set up the new project with %@ this morning." : {
+      "comment" : "Dictionary Help, self-learning illustration: a dictated sentence in a note. %@ is the word being corrected, shown as the misheard twist and then the right word Tuist; keep it as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir haben das neue Projekt heute Morgen mit %@ eingerichtet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous avons configuré le nouveau projet avec %@ ce matin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta mañana hemos configurado el nuevo proyecto con %@."
+          }
+        }
+      }
+    },
+    "What are Vocabulary Packs?" : {
+      "comment" : "Dictionary Help question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was sind Wortschatzpakete?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À quoi correspondent les « Lexiques » ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué son los Vocabularios?"
+          }
+        }
+      }
+    },
+    "What happens when I turn Dictionary off?" : {
+      "comment" : "Dictionary Help question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was passiert, wenn ich das Wörterbuch ausschalte?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Que se passe-t-il si je désactive le Dictionnaire ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué pasa si desactivo el Diccionario?"
+          }
+        }
+      }
+    },
+    "What is the difference between self-learning and adding words myself?" : {
+      "comment" : "Dictionary Help question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist der Unterschied zwischen Selbstlernen und dem manuellen Hinzufügen von Wörtern?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle est la différence entre la fonction « Autoapprentissage » et l’ajout manuel de mots ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué diferencia hay entre Autoaprendizaje y añadir palabras manualmente?"
+          }
+        }
+      }
+    },
+    "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. Open Self-Learning and press the blocked words button to remove it from the list." : {
+      "comment" : "Dictionary Help answer. Self-Learning is a tab name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, blockiert EnviousWispr sie und lernt sie nie wieder. Öffne „Selbstlernen“ und klicke auf die Schaltfläche „Blockierte Wörter“, um sie aus der Liste zu entfernen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque et ne l’apprend plus jamais. Ouvrez Autoapprentissage et cliquez sur le bouton Mots bloqués pour la retirer de la liste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea y no vuelve a aprenderla. Abre Autoaprendizaje y pulsa el botón Palabras bloqueadas para quitarla de la lista."
+          }
+        }
+      }
+    },
+    "Why was a word blocked?" : {
+      "comment" : "Dictionary Help question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum wurde ein Wort blockiert?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pourquoi un mot a-t-il été bloqué ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Por qué se bloqueó una palabra?"
+          }
+        }
+      }
+    },
+    "Word" : {
+      "comment" : "Your Words table: column heading over each saved word.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wort"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabra"
+          }
+        }
+      }
+    },
+    "Write it the way it should be spelled, and pick a category." : {
+      "comment" : "Dictionary Help, adding words: step 2.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib das Wort in der richtigen Schreibweise ein und wähle eine Kategorie."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le mot avec la bonne orthographe et choisissez une catégorie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la palabra con la ortografía correcta y elige una categoría."
+          }
+        }
+      }
+    },
+    "Yes. On Your Words, press Import, or open “Switching from another dictation app?” and pick the app you used before." : {
+      "comment" : "Dictionary Help answer. Your Words is a tab name; Import a button; the quoted text is a card title on Your Words.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja. Klicke unter „Deine Wörter“ auf „Importieren“ oder öffne „Wechselst du von einer anderen Diktier-App?“ und wähle die App, die du bisher genutzt hast."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oui. Dans Vos mots, cliquez sur Importer, ou ouvrez « Vous passez d’une autre app de dictée ? » et choisissez l’app que vous utilisiez avant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí. En Tus palabras, pulsa Importar, o abre “¿Vienes de otra app de dictado?” y elige la app que usabas antes."
+          }
+        }
+      }
+    },
+    "You dictate" : {
+      "comment" : "Dictionary Help, self-learning: step 1 title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du diktierst"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous dictez"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictas"
+          }
+        }
+      }
+    },
+    "You fix the word" : {
+      "comment" : "Dictionary Help, self-learning: step 2 title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du korrigierst das Wort"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous corrigez le mot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corriges la palabra"
           }
         }
       }
