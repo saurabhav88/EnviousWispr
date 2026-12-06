@@ -360,9 +360,10 @@ struct EnviousDecodeEngineTests {
   func theLifecycleRunsTheLaunchAndTheConnectorSkipsBadAnswers() async throws {
     let fixture = try Fixture()
     defer { fixture.cleanup() }
+    let model = fixture.root.appendingPathComponent("model", isDirectory: true)
     let draft = fixture.root.appendingPathComponent("draft", isDirectory: true)
     let otherDraft = fixture.root.appendingPathComponent("draft-2", isDirectory: true)
-    for folder in [draft, otherDraft] {
+    for folder in [model, draft, otherDraft] {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
     func engine(_ draft: URL, revision: String) -> EnviousDecodeEngine {
@@ -373,14 +374,14 @@ struct EnviousDecodeEngineTests {
     func target(_ engine: EnviousDecodeEngine) -> LocalPolishTarget {
       // No checker adapter is offered here; the launch with one is in the word checker's suite.
       var configuration = engine.makeLaunchConfiguration(
-        .singleModel(for: .egOne), Self.identity("model", "m1"), fixture.binary, fixture.model,
+        .singleModel(for: .egOne), Self.identity("model", "m1"), fixture.binary, model,
         4096, nil)
       configuration.readinessBudgetSeconds = 4
       return LocalPolishTarget(configuration: configuration.inLaunchHome(fixture.launchHome))
     }
     func arguments(_ draft: URL, _ endpoint: LocalPolishEndpoint) -> [String] {
       [
-        "--model", fixture.model.path, "--draft-model", draft.path, "--model-name", "eg-1",
+        "--model", model.path, "--draft-model", draft.path, "--model-name", "eg-1",
         "--socket", endpoint.socketPath, "--ctx-size", "4096",
         "--cache-limit-bytes", "268435456",
       ]

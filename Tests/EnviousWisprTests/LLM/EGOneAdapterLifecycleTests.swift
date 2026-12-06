@@ -69,6 +69,11 @@ struct EGOneAdapterLifecycleTests {
         threading.Thread(target=stop_on_parent_exit, daemon=True).start()
         if os.path.exists(os.path.join(root, 'exit_on_start')):
             sys.exit(0)
+        reject_model = os.path.join(root, 'reject_model_once')
+        if os.path.exists(reject_model) and '-m' in args:
+            if open(reject_model).read() == args[args.index('-m') + 1]:
+                os.unlink(reject_model)
+                sys.exit(1)
         if os.path.exists(os.path.join(root, 'hold_ready')):
             while not os.path.exists(os.path.join(root, 'release_ready')):
                 # test-fixture-timer: park startup until the test releases it
@@ -451,8 +456,10 @@ struct EGOneAdapterLifecycleTests {
     await manager.stop()
   }
 
-  @Test("a bare-base fallback reboots with the adapter only when delivery says it changed")
-  func fallbackRetriesOnlyOnAdapterSignal() async throws {
+  @Test(
+    "a bare-base fallback keeps the delivery retry through an equivalent refresh",
+    arguments: ["direct", "preparing", "held"])
+  func fallbackRetriesOnlyOnAdapterSignal(stage: String) async throws {
     let fixture = try Fixture()
     let coordinator = LocalPolishServerCoordinator()
     defer { fixture.cleanup() }
@@ -472,7 +479,27 @@ struct EGOneAdapterLifecycleTests {
     let signalled = LocalPolishTarget(
       configuration: fixture.configuration(adapterURL: fixture.adapter),
       retriesAdapterFallback: true)
-    await coordinator.transition(to: .run(signalled), intent: coordinator.claimIntent())
+    switch stage {
+    case "preparing":
+      let signal = coordinator.claimActivationIntent(for: .egOne, retriesAdapterFallback: true)
+      let refresh = coordinator.claimActivationIntent(for: .egOne)
+      await coordinator.dictationSelectionFinished(intent: signal)
+      await coordinator.transition(to: .run(adapted), intent: refresh)
+      await coordinator.dictationSelectionFinished(intent: refresh)
+    case "held":
+      guard case .granted(let lease) = await coordinator.acquireLease(
+        for: .egOne, purpose: .inference)
+      else {
+        Issue.record("the fixture's helper refused its lease")
+        return
+      }
+      await coordinator.transition(to: .run(signalled), intent: coordinator.claimIntent())
+      await coordinator.transition(to: .run(adapted), intent: coordinator.claimIntent())
+      #expect(try fixture.launches().count == 2)
+      await coordinator.releaseLease(lease)
+    default:
+      await coordinator.transition(to: .run(signalled), intent: coordinator.claimIntent())
+    }
     #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == true)
     #expect(try fixture.launches().count == 3)
     #expect(await coordinator.checkerFailureReason(for: .egOne) == nil)
@@ -480,6 +507,42 @@ struct EGOneAdapterLifecycleTests {
     // Once the adapter is live, the same signal is an ordinary restatement.
     await coordinator.transition(to: .run(signalled), intent: coordinator.claimIntent())
     #expect(try fixture.launches().count == 3)
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+  }
+
+  // Socket recovery and adapter fallback each cross the real fixture helper's readiness wait.
+  @Test("a same-spec refresh reads the checker from the helper that recovered")
+  func recoveredCheckerStateIsCurrent() async throws {
+    let fixture = try Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let configuration = fixture.configuration(adapterURL: fixture.adapter)
+    let target = LocalPolishTarget(configuration: configuration)
+    await coordinator.transition(to: .run(target), intent: coordinator.claimIntent())
+    let first = try #require(await coordinator.endpoint(for: .egOne))
+    try #require(first.hasLearnedWordAdapter)
+    let (events, ready) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    await coordinator.setStateObserver(for: .egOne) { event in
+      if case .ready(let endpoint) = event.lifecycle.state, !endpoint.hasLearnedWordAdapter {
+        ready.yield(true)
+        ready.finish()
+      }
+    }
+    let failure = fixture.root.appendingPathComponent("fail_adapter")
+    try Data().write(to: failure)
+    try #require(unlink(first.socketPath) == 0)
+    let fallback = await withDeadline(seconds: 5) {
+      for await result in events { return result }
+      return false
+    }
+    try #require(fallback == true)
+    await coordinator.transition(to: .run(target), intent: coordinator.claimIntent())
+    #expect(await coordinator.checkerFailureReason(for: .egOne) == .adapterServerExited)
+    try FileManager.default.removeItem(at: failure)
+    let updated = LocalPolishTarget(configuration: configuration, retriesAdapterFallback: true)
+    await coordinator.transition(to: .run(updated), intent: coordinator.claimIntent())
+    #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == true)
+    #expect(await coordinator.checkerFailureReason(for: .egOne) == nil)
     await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
   }
 

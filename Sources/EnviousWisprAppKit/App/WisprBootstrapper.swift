@@ -2615,13 +2615,13 @@ package final class WisprBootstrapper {
     // that can occupy it takes this claim. `isBusy` had no production reader
     // when the lease shipped; file import is what made the gap live, so it is
     // wired here rather than deferred again. Codex confirming round.
-    // #4319: an EnviousMeet summary holding the bundled server also makes it busy, and its
-    // start moves the epoch, so a probe measured across it is discarded. The coordinator's
-    // reservation already refuses a probe; this keeps a verdict from a probe admitted just
-    // before from being published.
+    // #4319: the coordinator is the authority for the summary reservation. The UI projection
+    // can clear after a cancelled drain already released that reservation. Using it as a
+    // second admission gate can discard the selected probe as it wakes. The summary epoch
+    // still invalidates a probe measured across a summary's acquisition.
     for runtime in localPolishRuntimes.all {
-      runtime.isSharedEngineBusy = { [weak engineLease, localPolishRuntimes] in
-        (engineLease?.isBusy ?? false) || localPolishRuntimes.summaryHeldProvider != nil
+      runtime.isSharedEngineBusy = { [weak engineLease] in
+        engineLease?.isBusy ?? false
       }
       runtime.sharedEngineAdmissionEpoch = { [weak engineLease, localPolishRuntimes] in
         (engineLease?.admissionEpoch ?? 0) &+ localPolishRuntimes.summaryAdmissionEpoch
@@ -4066,7 +4066,7 @@ package final class WisprBootstrapper {
     // | `EngineCoordinator` gate 5 / 6 / 6b | recording, recovery, import | `isFileImportRunning` → `isEngineHeld` |
     // | `egOneRuntime.isPinnedInFlight` (+ S1-mini) | `pinnedLocalProvider()` | `importPinnedLocalProvider` (summary: `summaryPinnedLocalProvider`, #4319) |
     // | `isBlockedByOtherPinnedSession` (+ S1-mini) | `pinnedLocalProvider()` | same |
-    // | `isSharedEngineBusy` (+ S1-mini) | `EngineLease.isBusy` | the lease itself (summary: `summaryHeldProvider` + `summaryAdmissionEpoch`, #4319) |
+    // | `isSharedEngineBusy` (+ S1-mini) | `EngineLease.isBusy` | the lease itself (summary: coordinator reservation + `summaryAdmissionEpoch`, #4319) |
     // | `isOllamaModelPinnedInFlight` | the two session configs | `importPinnedOllamaModel` |
     // | the ASR idle-unload timer | `cancelIdleTimer` / `noteTranscriptionComplete` | bracketed around the hold |
     // | THIS one, Whisper Remove | dictation config + minting flag | the lease term below |

@@ -190,14 +190,17 @@ struct EnviousDecodeWordCheckerTests {
     // The hold, on a real coordinator with the engine's own launch.
     let fixture = try Fixture()
     defer { fixture.cleanup() }
+    let model = fixture.root.appendingPathComponent("model", isDirectory: true)
     let draft = fixture.root.appendingPathComponent("draft", isDirectory: true)
-    try FileManager.default.createDirectory(at: draft, withIntermediateDirectories: true)
+    for folder in [model, draft] {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
     let engine = EnviousDecodeEngine(
       draftModelURL: draft, draftArtifactIdentity: Engine.identity("draft", "d1"),
       cacheLimitBytes: Engine.cacheLimit)
     func target(adapter: URL?) -> LocalPolishTarget {
       var configuration = engine.makeLaunchConfiguration(
-        .singleModel(for: .egOne), Engine.identity("model", "m1"), fixture.binary, fixture.model,
+        .singleModel(for: .egOne), Engine.identity("model", "m1"), fixture.binary, model,
         4096, adapter)
       configuration.readinessBudgetSeconds = 4
       return LocalPolishTarget(configuration: configuration.inLaunchHome(fixture.launchHome))

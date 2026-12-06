@@ -68,6 +68,223 @@ struct LocalPolishSummaryReservationTests {
     await coordinator.releaseLease(lease)
   }
 
+  @Test("a hold at probe admission wakes the selection on release or supersession",
+    arguments: [false, true])
+  func heldSelectionProbeSettles(superseded: Bool) async throws {
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let target = LocalPolishTarget(configuration: fixture.configuration())
+    let intent = coordinator.claimIntent()
+    await coordinator.transition(to: .run(target), intent: intent)
+    let endpoint = try #require(await coordinator.endpoint(for: .egOne))
+    let reservation = try #require(Self.granted(await coordinator.reserveForSummary(.egOne)))
+    let probe: LocalPolishHealthProbe = { _ in .green }
+    guard case .waiting = await coordinator.attemptSelectionProbe(
+      .egOne, intent: intent, engineBusy: true, operation: probe)
+    else {
+      Issue.record("the hold was not identified before launching inference")
+      return
+    }
+    let (registered, waiting) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    let checking = Task {
+      await coordinator.waitForSelectionProbe(.egOne, intent: intent) {
+        waiting.yield(true)
+        waiting.finish()
+      }
+      return await coordinator.attemptSelectionProbe(
+        .egOne, intent: intent, engineBusy: false, operation: probe)
+    }
+    let installed = await withDeadline(seconds: 5) {
+      for await didRegister in registered { return didRegister }
+      return false
+    }
+    try #require(installed == true)
+    if superseded {
+      await coordinator.transition(to: .run(target), intent: coordinator.claimIntent())
+      #expect(coordinator.canPublishStartupFailure(for: .s1Mini, intent: intent) == false)
+    } else {
+      await coordinator.releaseSummaryReservation(reservation)
+    }
+    let attempt = try #require(await withDeadline(seconds: 5) { await checking.value })
+    switch (superseded, attempt) {
+    case (false, .measured(let event, .green)): #expect(event.lifecycle.state == .ready(endpoint))
+    case (true, .unavailable): break
+    default: Issue.record("the probe did not follow the current selection and hold")
+    }
+    if superseded { await coordinator.releaseSummaryReservation(reservation) }
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+  }
+
+  @Test("inference checks the replacement that is live when it is admitted",
+    arguments: [false, true])
+  func selectionProbeBindsToTheRecoveredHelper(whileStarting: Bool) async throws {
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let target = LocalPolishTarget(configuration: fixture.configuration())
+    let intent = coordinator.claimIntent()
+    await coordinator.transition(to: .run(target), intent: intent)
+    let original = try #require(await coordinator.endpoint(for: .egOne))
+    let (ready, recovered) = AsyncStream<LocalPolishEndpoint>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    let (starting, recovering) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    if whileStarting { try Data().write(to: fixture.root.appendingPathComponent("hold_ready")) }
+    await coordinator.setStateObserver(for: .egOne) { event in
+      if case .starting = event.lifecycle.state {
+        recovering.yield(true)
+        recovering.finish()
+      }
+      if case .ready(let endpoint) = event.lifecycle.state, endpoint != original {
+        recovered.yield(endpoint)
+        recovered.finish()
+      }
+    }
+    try FileManager.default.removeItem(atPath: original.socketPath)
+    let selection: Int
+    if whileStarting {
+      let started = await withDeadline(seconds: 5) {
+        for await value in starting { return value }
+        return false
+      }
+      try #require(started == true)
+      selection = coordinator.claimIntent()
+      guard case .probe(let event) = await coordinator.startForDictation(
+        target, intent: selection, canRepair: true, onHold: {}), event.lifecycle.state == .starting
+      else {
+        Issue.record("refresh lost its probe while the selected helper was recovering")
+        return
+      }
+      guard case .waiting = await coordinator.attemptSelectionProbe(
+        .egOne, intent: selection, engineBusy: false, operation: { _ in .green })
+      else {
+        Issue.record("the ongoing recovery dropped its pending check")
+        return
+      }
+      let (registered, waiting) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+      let check = Task {
+        await coordinator.waitForSelectionProbe(.egOne, intent: selection) {
+          waiting.yield(true)
+          waiting.finish()
+        }
+        return true
+      }
+      let installed = await withDeadline(seconds: 5) {
+        for await value in registered { return value }
+        return false
+      }
+      try #require(installed == true)
+      try Data().write(to: fixture.root.appendingPathComponent("release_ready"))
+      #expect(await withDeadline(seconds: 5) { await check.value } == true)
+    } else {
+      selection = intent
+    }
+    let replacement = try #require(await withDeadline(seconds: 8) {
+      for await endpoint in ready { return Optional(endpoint) }
+      return nil
+    } ?? nil)
+    let attempt = await coordinator.attemptSelectionProbe(.egOne, intent: selection, engineBusy: false) {
+      $0 == replacement ? .green : .red(reason: "wrong_endpoint")
+    }
+    if case .measured(let event, let health) = attempt {
+      #expect(event.lifecycle.state == .ready(replacement))
+      #expect(health == .green)
+    } else {
+      Issue.record("the serving replacement did not receive its check")
+    }
+    #expect(try fixture.launches().count == 2)
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+  }
+
+  @Test("removing an unused model preserves the selected helper's admitted probe")
+  func otherModelRemovalKeepsLiveVerdict() async throws {
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let target = LocalPolishTarget(configuration: fixture.configuration())
+    let intent = coordinator.claimIntent()
+    await coordinator.transition(to: .run(target), intent: intent)
+    let endpoint = try #require(await coordinator.endpoint(for: .egOne))
+    let (starts, began) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    let (finishes, finish) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    defer { finish.finish() }
+    let checking = Task {
+      await coordinator.attemptSelectionProbe(.egOne, intent: intent, engineBusy: false) { _ in
+        began.yield(true)
+        began.finish()
+        for await _ in finishes {}
+        return .green
+      }
+    }
+    let started = await withDeadline(seconds: 5) {
+      for await value in starts { return value }
+      return false
+    }
+    try #require(started == true)
+    try #require(await coordinator.beginRemoval(
+      for: .s1Mini, intent: coordinator.claimIntent(), stillWanted: { true }))
+    finish.finish()
+    let result = await withDeadline(seconds: 5) { await checking.value }
+    if case .measured(let event, .green)? = result {
+      #expect(event.lifecycle.state == .ready(endpoint))
+    } else {
+      Issue.record("the selected helper's verdict was lost during another model's removal")
+    }
+    await coordinator.endRemoval()
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+  }
+
+  @Test("recovery during a health check keeps a check owed to the selected helper")
+  func selectedProbeRetriesAfterRecovery() async throws {
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let target = LocalPolishTarget(configuration: fixture.configuration())
+    let intent = coordinator.claimIntent()
+    await coordinator.transition(to: .run(target), intent: intent)
+    let endpoint = try #require(await coordinator.endpoint(for: .egOne))
+    let (starts, began) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    let (finishes, finish) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    defer { finish.finish() }
+    let (launches, launched) = AsyncStream<LocalPolishEndpoint>.makeStream(
+      bufferingPolicy: .bufferingOldest(1))
+    await coordinator.setStateObserver(for: .egOne) { event in
+      if case .ready(let next) = event.lifecycle.state, next != endpoint {
+        launched.yield(next)
+        launched.finish()
+      }
+    }
+    let checking = Task {
+      await coordinator.attemptSelectionProbe(.egOne, intent: intent, engineBusy: false) { _ in
+        began.yield(true)
+        began.finish()
+        for await _ in finishes {}
+        return .red(reason: "ended_launch")
+      }
+    }
+    try #require(await withDeadline(seconds: 5) {
+      for await value in starts { return value }
+      return false
+    } == true)
+    try FileManager.default.removeItem(atPath: endpoint.socketPath)
+    let replacement = try #require(await withDeadline(seconds: 8) {
+      for await next in launches { return Optional(next) }
+      return nil
+    } ?? nil)
+    finish.finish()
+    guard case .retry? = await withDeadline(seconds: 5, operation: { await checking.value }) else {
+      Issue.record("the replacement lost the selected model's pending check")
+      return
+    }
+    if case .measured(let event, .green) = await coordinator.attemptSelectionProbe(
+      .egOne, intent: intent, engineBusy: false, operation: { _ in .green })
+    {
+      #expect(event.lifecycle.state == .ready(replacement))
+    } else {
+      Issue.record("the check did not run on the replacement")
+    }
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+  }
+
   @Test("a summary waits for an admitted request, which keeps running; new ones are refused")
   func drainsAdmittedInference() async throws {
     let coordinator = await Self.resident(.egOne)
@@ -91,6 +308,85 @@ struct LocalPolishSummaryReservationTests {
     await coordinator.releaseLease(check)
     let reservation = try #require(Self.granted(await reserving.value))
     await coordinator.releaseSummaryReservation(reservation)
+  }
+
+  @Test("cancelled summary drain leaves the selected model's check pending")
+  func selectedProbeSurvivesCancelledDrain() async throws {
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let target = LocalPolishTarget(configuration: fixture.configuration())
+    let intent = coordinator.claimIntent()
+    await coordinator.transition(to: .run(target), intent: intent)
+    guard case .granted(let lease) = await coordinator.acquireLease(
+      for: .egOne, purpose: .inference)
+    else {
+      Issue.record("the live helper refused the drain fixture's lease")
+      return
+    }
+    let (starts, began) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    let (finishes, finish) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    defer { finish.finish() }
+    let checking = Task {
+      await coordinator.attemptSelectionProbe(.egOne, intent: intent, engineBusy: false) { _ in
+        began.yield(true)
+        began.finish()
+        for await _ in finishes {}
+        return .green
+      }
+    }
+    try #require(await withDeadline(seconds: 5) {
+      for await value in starts { return value }
+      return false
+    } == true)
+    let summary = Task { await coordinator.reserveForSummary(.egOne) }
+    defer { summary.cancel() }
+    try #require(await coordinator.awaitDrainWaitForTesting())
+    finish.finish()
+    let results = await withDeadline(seconds: 5) { await checking.value }
+    summary.cancel()
+    #expect(await summary.value == .cancelled)
+    await coordinator.releaseLease(lease)
+    guard case .waiting? = results else {
+      Issue.record("the selected check ended while a summary was still draining")
+      return
+    }
+    guard case .measured(_, .green) = await coordinator.attemptSelectionProbe(
+      .egOne, intent: intent, engineBusy: false, operation: { _ in .green })
+    else {
+      Issue.record("the selected check did not resume after cancellation")
+      return
+    }
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+  }
+
+  @Test("an old deselection cannot stop a helper later loaded by a summary", arguments: [false, true])
+  func selectionReusesSummaryHelperAfterNonresidentStop(delayedStop: Bool) async throws {
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let model = LocalPolishModelID.egOne(.full)
+    let target = LocalPolishTarget(configuration: fixture.configuration())
+    let stop = coordinator.claimIntent()
+    if !delayedStop { await coordinator.transition(to: .idle(model), intent: stop) }
+    let reservation = try #require(Self.granted(await coordinator.reserveForSummary(model)))
+    await coordinator.transition(
+      to: .run(target), intent: coordinator.claimIntent(), reservation: reservation)
+    let borrowed = try #require(await coordinator.endpoint(for: model))
+    if delayedStop { await coordinator.transition(to: .idle(model), intent: stop) }
+    let selection = coordinator.claimActivationIntent(for: model)
+    await coordinator.releaseSummaryReservation(reservation)
+    await coordinator.awaitSelectionAfterSummaryForTesting()
+    guard case .probe(let event) = await coordinator.startForDictation(
+      target, intent: selection, canRepair: true, onHold: {})
+    else {
+      Issue.record("the selected model did not start")
+      return
+    }
+    #expect(event.lifecycle.state == .ready(borrowed))
+    #expect(try fixture.launches().count == 1)
+    await coordinator.dictationSelectionFinished(intent: selection)
+    await coordinator.transition(to: .idle(model), intent: coordinator.claimIntent())
   }
 
   @Test("a summary cancelled while draining reserves nothing and reopens admission")
@@ -187,6 +483,28 @@ struct LocalPolishSummaryReservationTests {
     await coordinator.releaseSummaryReservation(reservation)
     await coordinator.awaitSelectionAfterSummaryForTesting()
     #expect(await coordinator.residentModelForTesting == .s1Mini)
+  }
+
+  @Test("a summary that reloads the selected model still honors a deferred stop")
+  func summaryReloadKeepsPendingStop() async throws {
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
+    defer { fixture.cleanup() }
+    let coordinator = LocalPolishServerCoordinator()
+    let initial = LocalPolishTarget(configuration: fixture.configuration())
+    await coordinator.transition(to: .run(initial), intent: coordinator.claimIntent())
+    let original = try #require(await coordinator.endpoint(for: .egOne))
+    let reservation = try #require(Self.granted(await coordinator.reserveForSummary(.egOne)))
+    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
+    let changed = LocalPolishTarget(
+      configuration: fixture.configuration(adapterURL: fixture.adapter))
+    await coordinator.transition(
+      to: .run(changed), intent: coordinator.claimIntent(), reservation: reservation)
+    let replacement = try #require(await coordinator.endpoint(for: .egOne))
+    #expect(replacement != original)
+    #expect(replacement.hasLearnedWordAdapter)
+    await coordinator.releaseSummaryReservation(reservation)
+    await coordinator.awaitSelectionAfterSummaryForTesting()
+    #expect(await coordinator.endpoint(for: .egOne) == nil)
   }
 
   @Test("Remove Model waits for the summary to release the server")
