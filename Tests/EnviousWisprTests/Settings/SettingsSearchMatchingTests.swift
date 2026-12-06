@@ -1,8 +1,8 @@
+import EnviousWisprAppKitTestSupport
 import Foundation
 import Testing
 
 @testable import EnviousWisprAppKit
-import EnviousWisprAppKitTestSupport
 
 /// Settings search word matching (#3482 plan §3.2, §3.2a, §3.7a). When this fails, the user types
 /// "mic" or "Tastenkürzel ändern" into Settings search and does not see the setting they meant.
@@ -45,7 +45,14 @@ struct SettingsSearchMatchingTests {
   static let spanish = Result { try index("es", preferred: ["es-MX", "en-US"]) }
 
   static func search(_ query: String, _ language: String) throws -> [SettingsSearchResult] {
-    try (language == "de" ? german : english).get().results(for: query)
+    let index =
+      switch language {
+      case "de": german
+      case "fr": french
+      case "es": spanish
+      default: english
+      }
+    return try index.get().results(for: query)
   }
 
   struct Row: CustomTestStringConvertible, Sendable {
@@ -98,6 +105,11 @@ struct SettingsSearchMatchingTests {
   static let sentenceTable: [Row] = [
     Row(language: "en", query: "turn off the sound", first: "recordingChimes"),
     Row(language: "de", query: "bei einer Sprechpause aufhören", first: "stopOnSilence"),
+    // #5007: the retired Quick Add tab's phrases moved to the first Quick Add step on Help.
+    Row(language: "en", query: "how do I add words from another app", first: "quickAdd.step1"),
+    Row(
+      language: "es", query: "cómo añadir palabras al diccionario desde otra app",
+      first: "quickAdd.step1"),
   ]
 
   /// Plan §18.1 / §18.1b rows the measured winner answers with BOTH legs, words plus the meaning
@@ -219,7 +231,9 @@ struct SettingsSearchMatchingTests {
     #expect(try Self.search("parxkxxt", "en").isEmpty)
   }
 
-  @Test("bounded edit distance matches full OSA matrix recurrence within limit and above-limit accept/reject (#4928)")
+  @Test(
+    "bounded edit distance matches full OSA matrix recurrence within limit and above-limit accept/reject (#4928)"
+  )
   func editDistanceMatchesMatrixRecurrence() {
     func matrixOSA(_ a: String, _ b: String) -> Int {
       let x = Array(a)
@@ -349,7 +363,9 @@ struct SettingsSearchMatchingTests {
     // only the French title "Activer la retouche IA" carries it, and English search lacks it.
     let polish = try #require(french.results(for: "retouche").first)
     #expect(polish.entryID == "enableAIPolish")
-    #expect(try Self.english.get().results(for: "retouche").contains { $0.entryID == "enableAIPolish" } == false)
+    #expect(
+      try Self.english.get().results(for: "retouche").contains { $0.entryID == "enableAIPolish" }
+        == false)
   }
 
   /// #3142 French slice: a place named only at run time has no catalog title and, now that French
@@ -391,7 +407,9 @@ struct SettingsSearchMatchingTests {
     #expect(try #require(spanish.results(for: "theme").first).entryID == "theme")
     let polish = try #require(spanish.results(for: "pulido").first)
     #expect(polish.entryID == "enableAIPolish")
-    #expect(try Self.english.get().results(for: "pulido").contains { $0.entryID == "enableAIPolish" } == false)
+    #expect(
+      try Self.english.get().results(for: "pulido").contains { $0.entryID == "enableAIPolish" }
+        == false)
   }
 
   /// #3142 Spanish slice: the Spanish twin of the French runtime-named check: with no Spanish

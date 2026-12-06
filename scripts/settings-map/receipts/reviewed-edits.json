@@ -8690,6 +8690,215 @@
           "choisir EG-1 Mini"
         ]
       }
+    },
+    "quickAdd.step1": {
+      "ar": {
+        "phrases": [
+          "كيف أحدد الكلمة اللي أبي أصلحها في التطبيق الثاني قبل الإضافة السريعة",
+          "كيف أضيف كلمة للقاموس من تطبيق ثاني"
+        ]
+      },
+      "bg": {
+        "phrases": [
+          "маркирай в другото приложение думата, която искам да поправя",
+          "как се добавят думи от друго приложение"
+        ]
+      },
+      "cs": {
+        "phrases": [
+          "označit slovo v jiné aplikaci před použitím Quick Add",
+          "ukázat návod k přidávání slov z jiných aplikací"
+        ]
+      },
+      "da": {
+        "phrases": [
+          "marker det ord jeg vil rette i en anden app",
+          "hvordan tilføjer jeg ord fra en anden app",
+          "vis vejledningen til Quick Add"
+        ]
+      },
+      "de": {
+        "phrases": [
+          "das Wort zum Korrigieren in einer anderen App markieren",
+          "vor Schnell hinzufügen ein Wort auswählen",
+          "wie füge ich Wörter aus anderen Apps hinzu",
+          "wie funktioniert Schnell hinzufügen"
+        ]
+      },
+      "el": {
+        "phrases": [
+          "πώς επιλέγω τη λέξη σε άλλη εφαρμογή πριν από το Quick Add",
+          "πώς προσθέτω λέξεις στο λεξικό από άλλη εφαρμογή"
+        ]
+      },
+      "en": {
+        "phrases": [
+          "highlight the word I want to fix in another app",
+          "select a word before using Quick Add",
+          "how do I add words from another app",
+          "show me how Quick Add works"
+        ]
+      },
+      "es": {
+        "phrases": [
+          "seleccionar en otra app la palabra que quiero corregir antes de usar Quick Add",
+          "cómo añadir palabras al diccionario desde otra app"
+        ]
+      },
+      "et": {
+        "phrases": [
+          "märgi teises rakenduses sõna, mida tahan kiirlisamisega parandada",
+          "kuidas lisada sõnu teisest rakendusest",
+          "näita, kuidas kiirlisamine töötab"
+        ]
+      },
+      "fi": {
+        "phrases": [
+          "maalaa toisessa sovelluksessa korjattava sana ennen pikalisäystä",
+          "miten lisään sanoja toisesta sovelluksesta",
+          "näytä miten pikalisäys toimii"
+        ]
+      },
+      "fr": {
+        "phrases": [
+          "sélectionner le mot à corriger dans une autre application avant l’ajout rapide",
+          "ouvrir le guide de l’ajout de mots depuis une autre application"
+        ]
+      },
+      "hi": {
+        "phrases": [
+          "क्विक ऐड से पहले दूसरे ऐप में शब्द कैसे चुनूँ",
+          "दूसरे ऐप से शब्द कैसे जोड़ूँ",
+          "क्विक ऐड इस्तेमाल करने का तरीका दिखाओ"
+        ]
+      },
+      "hr": {
+        "phrases": [
+          "označi u drugoj aplikaciji riječ koju želim ispraviti",
+          "kako dodati riječ iz druge aplikacije",
+          "pokaži kako radi brzo dodavanje"
+        ]
+      },
+      "hu": {
+        "phrases": [
+          "a gyors hozzáadás előtt kijelölném a javítandó szót egy másik appban",
+          "hogyan adhatok hozzá szót egy másik appból",
+          "hogyan működik a gyors hozzáadás"
+        ]
+      },
+      "it": {
+        "phrases": [
+          "seleziona nell'altra app la parola da correggere prima dell'aggiunta rapida",
+          "come aggiungo parole da un'altra app",
+          "mostra come funziona l'aggiunta rapida"
+        ]
+      },
+      "ja": {
+        "phrases": [
+          "クイック追加の前に他のアプリで直したい単語を選択する",
+          "他のアプリから単語を辞書に追加する方法を見る"
+        ]
+      },
+      "ko": {
+        "phrases": [
+          "빠른 추가 전에 다른 앱에서 고칠 단어 선택하기",
+          "다른 앱에서 단어를 추가하는 방법 보기"
+        ]
+      },
+      "lt": {
+        "phrases": [
+          "pažymėti žodį kitoje programoje prieš greitą pridėjimą",
+          "kaip pridėti žodžius iš kitos programos",
+          "parodyti, kaip veikia greitas pridėjimas"
+        ]
+      },
+      "lv": {
+        "phrases": [
+          "citā lietotnē iezīmēt vārdu, ko gribu izlabot",
+          "kā pievienot vārdus no citas lietotnes",
+          "parādīt, kā darbojas ātrā pievienošana"
+        ]
+      },
+      "mt": {
+        "phrases": [
+          "agħżel il-kelma li rrid nirranġa f'app oħra qabel Quick Add",
+          "kif inżid kelma minn app oħra mad-dizzjunarju?"
+        ]
+      },
+      "nl": {
+        "phrases": [
+          "selecteer in een andere app het woord dat ik wil corrigeren",
+          "hoe werkt het toevoegen van woorden vanuit een andere app"
+        ]
+      },
+      "pl": {
+        "phrases": [
+          "jak zaznaczyć w innej aplikacji słowo do poprawienia przed szybkim dodawaniem",
+          "pokaż instrukcję dodawania słów z innych aplikacji"
+        ]
+      },
+      "pt": {
+        "phrases": [
+          "selecionar em outro app a palavra que quero corrigir antes de usar Quick Add",
+          "como funciona a adição rápida de palavras a partir de outro app"
+        ]
+      },
+      "ro": {
+        "phrases": [
+          "selectează în altă aplicație cuvântul pe care vreau să îl corectez",
+          "cum adaug un cuvânt din altă aplicație"
+        ]
+      },
+      "ru": {
+        "phrases": [
+          "выделить слово в другом приложении перед быстрым добавлением",
+          "как добавлять слова из другого приложения"
+        ]
+      },
+      "sk": {
+        "phrases": [
+          "označ v inej aplikácii slovo, ktoré chcem opraviť cez rýchle pridanie",
+          "ako pridám slovo z inej aplikácie",
+          "ukáž návod na rýchle pridanie slov"
+        ]
+      },
+      "sl": {
+        "phrases": [
+          "pred hitrim dodajanjem označi besedo v drugi aplikaciji",
+          "pokaži navodila za dodajanje besed iz drugih aplikacij",
+          "kako deluje hitro dodajanje besed"
+        ]
+      },
+      "sv": {
+        "phrases": [
+          "markera ordet jag vill rätta i en annan app innan jag använder Quick Add",
+          "visa guiden för att lägga till ord från andra appar"
+        ]
+      },
+      "tr": {
+        "phrases": [
+          "hızlı eklemeden önce başka uygulamadaki düzeltmek istediğim kelimeyi seçeyim",
+          "başka uygulamadan sözlüğe kelime ekleme rehberini göster"
+        ]
+      },
+      "uk": {
+        "phrases": [
+          "виділити слово в іншій програмі перед швидким додаванням",
+          "показати інструкцію додавання слів з інших програм"
+        ]
+      },
+      "vi": {
+        "phrases": [
+          "bôi chọn từ muốn sửa trong ứng dụng khác trước khi dùng Quick Add",
+          "xem hướng dẫn thêm từ từ ứng dụng khác"
+        ]
+      },
+      "zh": {
+        "phrases": [
+          "先在其他应用里选中想纠正的词",
+          "怎么从别的应用快速添加词语"
+        ]
+      }
     }
   },
   "added": {

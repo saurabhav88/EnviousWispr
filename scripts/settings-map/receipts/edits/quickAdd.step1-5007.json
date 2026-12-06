@@ -1,0 +1,118 @@
+{
+  "id": "quickAdd.step1",
+  "issue": 5007,
+  "date": "2026-12-06",
+  "from": "dictionary.tab.quickAdd",
+  "reason": "#5007 retired the Quick Add tab (dictionary.tab.quickAdd). Its reviewed phrases asked how to add words from another app and how Quick Add works; the Quick Add steps now sit on the Help tab, and quickAdd.step1 is the first of them. The phrases move unchanged, so searches that found the guide land on the steps (whole-diff review round 4).",
+  "movedPhrases": {
+    "ar": [
+      "كيف أضيف كلمة للقاموس من تطبيق ثاني"
+    ],
+    "bg": [
+      "как се добавят думи от друго приложение"
+    ],
+    "cs": [
+      "ukázat návod k přidávání slov z jiných aplikací"
+    ],
+    "da": [
+      "hvordan tilføjer jeg ord fra en anden app",
+      "vis vejledningen til Quick Add"
+    ],
+    "de": [
+      "wie füge ich Wörter aus anderen Apps hinzu",
+      "wie funktioniert Schnell hinzufügen"
+    ],
+    "el": [
+      "πώς προσθέτω λέξεις στο λεξικό από άλλη εφαρμογή"
+    ],
+    "en": [
+      "how do I add words from another app",
+      "show me how Quick Add works"
+    ],
+    "es": [
+      "cómo añadir palabras al diccionario desde otra app"
+    ],
+    "et": [
+      "kuidas lisada sõnu teisest rakendusest",
+      "näita, kuidas kiirlisamine töötab"
+    ],
+    "fi": [
+      "miten lisään sanoja toisesta sovelluksesta",
+      "näytä miten pikalisäys toimii"
+    ],
+    "fr": [
+      "ouvrir le guide de l’ajout de mots depuis une autre application"
+    ],
+    "hi": [
+      "दूसरे ऐप से शब्द कैसे जोड़ूँ",
+      "क्विक ऐड इस्तेमाल करने का तरीका दिखाओ"
+    ],
+    "hr": [
+      "kako dodati riječ iz druge aplikacije",
+      "pokaži kako radi brzo dodavanje"
+    ],
+    "hu": [
+      "hogyan adhatok hozzá szót egy másik appból",
+      "hogyan működik a gyors hozzáadás"
+    ],
+    "it": [
+      "come aggiungo parole da un'altra app",
+      "mostra come funziona l'aggiunta rapida"
+    ],
+    "ja": [
+      "他のアプリから単語を辞書に追加する方法を見る"
+    ],
+    "ko": [
+      "다른 앱에서 단어를 추가하는 방법 보기"
+    ],
+    "lt": [
+      "kaip pridėti žodžius iš kitos programos",
+      "parodyti, kaip veikia greitas pridėjimas"
+    ],
+    "lv": [
+      "kā pievienot vārdus no citas lietotnes",
+      "parādīt, kā darbojas ātrā pievienošana"
+    ],
+    "mt": [
+      "kif inżid kelma minn app oħra mad-dizzjunarju?"
+    ],
+    "nl": [
+      "hoe werkt het toevoegen van woorden vanuit een andere app"
+    ],
+    "pl": [
+      "pokaż instrukcję dodawania słów z innych aplikacji"
+    ],
+    "pt": [
+      "como funciona a adição rápida de palavras a partir de outro app"
+    ],
+    "ro": [
+      "cum adaug un cuvânt din altă aplicație"
+    ],
+    "ru": [
+      "как добавлять слова из другого приложения"
+    ],
+    "sk": [
+      "ako pridám slovo z inej aplikácie",
+      "ukáž návod na rýchle pridanie slov"
+    ],
+    "sl": [
+      "pokaži navodila za dodajanje besed iz drugih aplikacij",
+      "kako deluje hitro dodajanje besed"
+    ],
+    "sv": [
+      "visa guiden för att lägga till ord från andra appar"
+    ],
+    "tr": [
+      "başka uygulamadan sözlüğe kelime ekleme rehberini göster"
+    ],
+    "uk": [
+      "показати інструкцію додавання слів з інших програм"
+    ],
+    "vi": [
+      "xem hướng dẫn thêm từ từ ứng dụng khác"
+    ],
+    "zh": [
+      "怎么从别的应用快速添加词语"
+    ]
+  }
+}

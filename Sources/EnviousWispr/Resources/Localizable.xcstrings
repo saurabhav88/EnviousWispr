@@ -21172,25 +21172,25 @@
         }
       }
     },
-    "Dictionary is off, so word corrections are paused. If AI Polish is on, it can still use these spellings. Turn on Enable Dictionary to resume corrections." : {
+    "Dictionary is off, so word corrections are paused. If AI Polish is on, it can still use the spellings of words you added. Turn on Enable Dictionary to resume corrections." : {
       "comment" : "Dictionary, Your Words tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Wörterbuch ist deaktiviert. Deshalb werden Wörter nicht automatisch korrigiert. Wenn du die KI-Nachbearbeitung aktiviert hast, kann sie diese Schreibweisen weiterhin als Hinweise nutzen. Schalte „Wörterbuch aktivieren“ ein, damit Wörter wieder korrigiert werden."
+            "value" : "Das Wörterbuch ist deaktiviert. Deshalb werden Wörter nicht automatisch korrigiert. Wenn du die KI-Nachbearbeitung aktiviert hast, kann sie die Schreibweisen der Wörter, die du selbst hinzugefügt hast, weiterhin als Hinweise nutzen. Schalte „Wörterbuch aktivieren“ ein, damit Wörter wieder korrigiert werden."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Dictionnaire est désactivé : les corrections de mots sont suspendues. Si la Retouche IA est activée, elle peut toujours utiliser l’orthographe de ces mots. Activez « Activer le Dictionnaire » pour reprendre les corrections."
+            "value" : "Le Dictionnaire est désactivé : les corrections de mots sont suspendues. Si la Retouche IA est activée, elle peut toujours utiliser l’orthographe des mots que vous avez ajoutés. Activez « Activer le Dictionnaire » pour reprendre les corrections."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Diccionario está desactivado, así que las correcciones de palabras están en pausa. Si el Pulido con IA está activado, puede seguir usando estas grafías. Activa “Activar el Diccionario” para reanudar las correcciones."
+            "value" : "El Diccionario está desactivado, así que las correcciones de palabras están en pausa. Si el Pulido con IA está activado, puede seguir usando la grafía de las palabras que has añadido. Activa “Activar el Diccionario” para reanudar las correcciones."
           }
         }
       }

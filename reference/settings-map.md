@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 341 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de49d02e931`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `32f40a4a8368179efd9898713721e1c95fa2b66a332e8b7860522c948a67c5c0`
+Fingerprints: mapSHA256 `1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de49d02e931`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `b65cac22f9dbf5233e407d6466c1fd13075f51d0d481142514d7dd49045300cc`
 
 ## Structure
 
@@ -4859,10 +4859,10 @@ Fingerprints: mapSHA256 `1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de
 | Arrival target | [`quickAdd.step1`](#node-quickAdd-step1) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: highlight, highlighting<br>phrases: highlight the word I want to fix in another app; select a word before using Quick Add |
-| Search (de) | words: Textauswahl, Textmarkierung<br>phrases: das Wort zum Korrigieren in einer anderen App markieren; vor Schnell hinzufügen ein Wort auswählen |
-| Search (es) | words: resaltar palabra, seleccionar palabra<br>phrases: seleccionar en otra app la palabra que quiero corregir antes de usar Quick Add |
-| Search (fr) | words: mot à sélectionner, surligner un mot<br>phrases: sélectionner le mot à corriger dans une autre application avant l’ajout rapide |
+| Search (en) | words: highlight, highlighting<br>phrases: highlight the word I want to fix in another app; select a word before using Quick Add; how do I add words from another app; show me how Quick Add works |
+| Search (de) | words: Textauswahl, Textmarkierung<br>phrases: das Wort zum Korrigieren in einer anderen App markieren; vor Schnell hinzufügen ein Wort auswählen; wie füge ich Wörter aus anderen Apps hinzu; wie funktioniert Schnell hinzufügen |
+| Search (es) | words: resaltar palabra, seleccionar palabra<br>phrases: seleccionar en otra app la palabra que quiero corregir antes de usar Quick Add; cómo añadir palabras al diccionario desde otra app |
+| Search (fr) | words: mot à sélectionner, surligner un mot<br>phrases: sélectionner le mot à corriger dans une autre application avant l’ajout rapide; ouvrir le guide de l’ajout de mots depuis une autre application |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-quickAdd-step2"></a>

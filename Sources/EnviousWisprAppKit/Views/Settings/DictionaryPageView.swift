@@ -226,7 +226,7 @@ struct DictionaryPausedNotice: View {
     switch tab {
     case .yourWords:
       LocalizedStringResource(
-        "Dictionary is off, so word corrections are paused. If AI Polish is on, it can still use these spellings. Turn on Enable Dictionary to resume corrections.",
+        "Dictionary is off, so word corrections are paused. If AI Polish is on, it can still use the spellings of words you added. Turn on Enable Dictionary to resume corrections.",
         comment:
           "Dictionary, Your Words tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
     case .vocabularyPacks:

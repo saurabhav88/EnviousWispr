@@ -7,7 +7,7 @@
   "fingerprints" : {
     "mapSHA256" : "1b6ad46781777f1ea150990e9b6b682c7f9ffaaf22851d538ad98de49d02e931",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "32f40a4a8368179efd9898713721e1c95fa2b66a332e8b7860522c948a67c5c0"
+    "vocabularySHA256" : "b65cac22f9dbf5233e407d6466c1fd13075f51d0d481142514d7dd49045300cc"
   },
   "interfaceLanguages" : [
     "en",
@@ -69353,7 +69353,8 @@
       "vocabulary" : {
         "ar" : {
           "phrases" : [
-            "كيف أحدد الكلمة اللي أبي أصلحها في التطبيق الثاني قبل الإضافة السريعة"
+            "كيف أحدد الكلمة اللي أبي أصلحها في التطبيق الثاني قبل الإضافة السريعة",
+            "كيف أضيف كلمة للقاموس من تطبيق ثاني"
           ],
           "title" : "تحديد الكلمة",
           "words" : [
@@ -69363,7 +69364,8 @@
         },
         "bg" : {
           "phrases" : [
-            "маркирай в другото приложение думата, която искам да поправя"
+            "маркирай в другото приложение думата, която искам да поправя",
+            "как се добавят думи от друго приложение"
           ],
           "title" : "Маркирайте дума",
           "words" : [
@@ -69373,7 +69375,8 @@
         },
         "cs" : {
           "phrases" : [
-            "označit slovo v jiné aplikaci před použitím Quick Add"
+            "označit slovo v jiné aplikaci před použitím Quick Add",
+            "ukázat návod k přidávání slov z jiných aplikací"
           ],
           "title" : "Označte slovo",
           "words" : [
@@ -69383,7 +69386,9 @@
         },
         "da" : {
           "phrases" : [
-            "marker det ord jeg vil rette i en anden app"
+            "marker det ord jeg vil rette i en anden app",
+            "hvordan tilføjer jeg ord fra en anden app",
+            "vis vejledningen til Quick Add"
           ],
           "title" : "Marker et ord",
           "words" : [
@@ -69394,7 +69399,9 @@
         "de" : {
           "phrases" : [
             "das Wort zum Korrigieren in einer anderen App markieren",
-            "vor Schnell hinzufügen ein Wort auswählen"
+            "vor Schnell hinzufügen ein Wort auswählen",
+            "wie füge ich Wörter aus anderen Apps hinzu",
+            "wie funktioniert Schnell hinzufügen"
           ],
           "words" : [
             "Textauswahl",
@@ -69403,7 +69410,8 @@
         },
         "el" : {
           "phrases" : [
-            "πώς επιλέγω τη λέξη σε άλλη εφαρμογή πριν από το Quick Add"
+            "πώς επιλέγω τη λέξη σε άλλη εφαρμογή πριν από το Quick Add",
+            "πώς προσθέτω λέξεις στο λεξικό από άλλη εφαρμογή"
           ],
           "title" : "Επιλέξτε μια λέξη",
           "words" : [
@@ -69414,7 +69422,9 @@
         "en" : {
           "phrases" : [
             "highlight the word I want to fix in another app",
-            "select a word before using Quick Add"
+            "select a word before using Quick Add",
+            "how do I add words from another app",
+            "show me how Quick Add works"
           ],
           "words" : [
             "highlight",
@@ -69423,7 +69433,8 @@
         },
         "es" : {
           "phrases" : [
-            "seleccionar en otra app la palabra que quiero corregir antes de usar Quick Add"
+            "seleccionar en otra app la palabra que quiero corregir antes de usar Quick Add",
+            "cómo añadir palabras al diccionario desde otra app"
           ],
           "words" : [
             "resaltar palabra",
@@ -69432,7 +69443,9 @@
         },
         "et" : {
           "phrases" : [
-            "märgi teises rakenduses sõna, mida tahan kiirlisamisega parandada"
+            "märgi teises rakenduses sõna, mida tahan kiirlisamisega parandada",
+            "kuidas lisada sõnu teisest rakendusest",
+            "näita, kuidas kiirlisamine töötab"
           ],
           "title" : "Märgi sõna",
           "words" : [
@@ -69442,7 +69455,9 @@
         },
         "fi" : {
           "phrases" : [
-            "maalaa toisessa sovelluksessa korjattava sana ennen pikalisäystä"
+            "maalaa toisessa sovelluksessa korjattava sana ennen pikalisäystä",
+            "miten lisään sanoja toisesta sovelluksesta",
+            "näytä miten pikalisäys toimii"
           ],
           "title" : "Valitse sana",
           "words" : [
@@ -69452,7 +69467,8 @@
         },
         "fr" : {
           "phrases" : [
-            "sélectionner le mot à corriger dans une autre application avant l’ajout rapide"
+            "sélectionner le mot à corriger dans une autre application avant l’ajout rapide",
+            "ouvrir le guide de l’ajout de mots depuis une autre application"
           ],
           "words" : [
             "mot à sélectionner",
@@ -69461,7 +69477,9 @@
         },
         "hi" : {
           "phrases" : [
-            "क्विक ऐड से पहले दूसरे ऐप में शब्द कैसे चुनूँ"
+            "क्विक ऐड से पहले दूसरे ऐप में शब्द कैसे चुनूँ",
+            "दूसरे ऐप से शब्द कैसे जोड़ूँ",
+            "क्विक ऐड इस्तेमाल करने का तरीका दिखाओ"
           ],
           "title" : "जिस शब्द को ठीक करना है, उसे चुनें",
           "words" : [
@@ -69471,7 +69489,9 @@
         },
         "hr" : {
           "phrases" : [
-            "označi u drugoj aplikaciji riječ koju želim ispraviti"
+            "označi u drugoj aplikaciji riječ koju želim ispraviti",
+            "kako dodati riječ iz druge aplikacije",
+            "pokaži kako radi brzo dodavanje"
           ],
           "title" : "Označi riječ",
           "words" : [
@@ -69481,7 +69501,9 @@
         },
         "hu" : {
           "phrases" : [
-            "a gyors hozzáadás előtt kijelölném a javítandó szót egy másik appban"
+            "a gyors hozzáadás előtt kijelölném a javítandó szót egy másik appban",
+            "hogyan adhatok hozzá szót egy másik appból",
+            "hogyan működik a gyors hozzáadás"
           ],
           "title" : "Szó kijelölése",
           "words" : [
@@ -69491,7 +69513,9 @@
         },
         "it" : {
           "phrases" : [
-            "seleziona nell'altra app la parola da correggere prima dell'aggiunta rapida"
+            "seleziona nell'altra app la parola da correggere prima dell'aggiunta rapida",
+            "come aggiungo parole da un'altra app",
+            "mostra come funziona l'aggiunta rapida"
           ],
           "title" : "Seleziona una parola",
           "words" : [
@@ -69501,7 +69525,8 @@
         },
         "ja" : {
           "phrases" : [
-            "クイック追加の前に他のアプリで直したい単語を選択する"
+            "クイック追加の前に他のアプリで直したい単語を選択する",
+            "他のアプリから単語を辞書に追加する方法を見る"
           ],
           "title" : "追加したい単語を選択",
           "words" : [
@@ -69511,7 +69536,8 @@
         },
         "ko" : {
           "phrases" : [
-            "빠른 추가 전에 다른 앱에서 고칠 단어 선택하기"
+            "빠른 추가 전에 다른 앱에서 고칠 단어 선택하기",
+            "다른 앱에서 단어를 추가하는 방법 보기"
           ],
           "title" : "단어 선택",
           "words" : [
@@ -69521,7 +69547,9 @@
         },
         "lt" : {
           "phrases" : [
-            "pažymėti žodį kitoje programoje prieš greitą pridėjimą"
+            "pažymėti žodį kitoje programoje prieš greitą pridėjimą",
+            "kaip pridėti žodžius iš kitos programos",
+            "parodyti, kaip veikia greitas pridėjimas"
           ],
           "title" : "Pažymėkite žodį",
           "words" : [
@@ -69532,7 +69560,9 @@
         },
         "lv" : {
           "phrases" : [
-            "citā lietotnē iezīmēt vārdu, ko gribu izlabot"
+            "citā lietotnē iezīmēt vārdu, ko gribu izlabot",
+            "kā pievienot vārdus no citas lietotnes",
+            "parādīt, kā darbojas ātrā pievienošana"
           ],
           "title" : "Iezīmēt vārdu",
           "words" : [
@@ -69542,7 +69572,8 @@
         },
         "mt" : {
           "phrases" : [
-            "agħżel il-kelma li rrid nirranġa f'app oħra qabel Quick Add"
+            "agħżel il-kelma li rrid nirranġa f'app oħra qabel Quick Add",
+            "kif inżid kelma minn app oħra mad-dizzjunarju?"
           ],
           "title" : "Agħżel kelma",
           "words" : [
@@ -69552,7 +69583,8 @@
         },
         "nl" : {
           "phrases" : [
-            "selecteer in een andere app het woord dat ik wil corrigeren"
+            "selecteer in een andere app het woord dat ik wil corrigeren",
+            "hoe werkt het toevoegen van woorden vanuit een andere app"
           ],
           "title" : "Woord selecteren voor Snel toevoegen",
           "words" : [
@@ -69562,7 +69594,8 @@
         },
         "pl" : {
           "phrases" : [
-            "jak zaznaczyć w innej aplikacji słowo do poprawienia przed szybkim dodawaniem"
+            "jak zaznaczyć w innej aplikacji słowo do poprawienia przed szybkim dodawaniem",
+            "pokaż instrukcję dodawania słów z innych aplikacji"
           ],
           "title" : "Zaznacz słowo",
           "words" : [
@@ -69572,7 +69605,8 @@
         },
         "pt" : {
           "phrases" : [
-            "selecionar em outro app a palavra que quero corrigir antes de usar Quick Add"
+            "selecionar em outro app a palavra que quero corrigir antes de usar Quick Add",
+            "como funciona a adição rápida de palavras a partir de outro app"
           ],
           "title" : "Selecionar uma palavra",
           "words" : [
@@ -69582,7 +69616,8 @@
         },
         "ro" : {
           "phrases" : [
-            "selectează în altă aplicație cuvântul pe care vreau să îl corectez"
+            "selectează în altă aplicație cuvântul pe care vreau să îl corectez",
+            "cum adaug un cuvânt din altă aplicație"
           ],
           "title" : "Selectează un cuvânt",
           "words" : [
@@ -69592,7 +69627,8 @@
         },
         "ru" : {
           "phrases" : [
-            "выделить слово в другом приложении перед быстрым добавлением"
+            "выделить слово в другом приложении перед быстрым добавлением",
+            "как добавлять слова из другого приложения"
           ],
           "title" : "Выделите слово",
           "words" : [
@@ -69602,7 +69638,9 @@
         },
         "sk" : {
           "phrases" : [
-            "označ v inej aplikácii slovo, ktoré chcem opraviť cez rýchle pridanie"
+            "označ v inej aplikácii slovo, ktoré chcem opraviť cez rýchle pridanie",
+            "ako pridám slovo z inej aplikácie",
+            "ukáž návod na rýchle pridanie slov"
           ],
           "title" : "Označte slovo",
           "words" : [
@@ -69612,7 +69650,9 @@
         },
         "sl" : {
           "phrases" : [
-            "pred hitrim dodajanjem označi besedo v drugi aplikaciji"
+            "pred hitrim dodajanjem označi besedo v drugi aplikaciji",
+            "pokaži navodila za dodajanje besed iz drugih aplikacij",
+            "kako deluje hitro dodajanje besed"
           ],
           "title" : "Označite besedo",
           "words" : [
@@ -69622,7 +69662,8 @@
         },
         "sv" : {
           "phrases" : [
-            "markera ordet jag vill rätta i en annan app innan jag använder Quick Add"
+            "markera ordet jag vill rätta i en annan app innan jag använder Quick Add",
+            "visa guiden för att lägga till ord från andra appar"
           ],
           "title" : "Markera ett ord",
           "words" : [
@@ -69632,7 +69673,8 @@
         },
         "tr" : {
           "phrases" : [
-            "hızlı eklemeden önce başka uygulamadaki düzeltmek istediğim kelimeyi seçeyim"
+            "hızlı eklemeden önce başka uygulamadaki düzeltmek istediğim kelimeyi seçeyim",
+            "başka uygulamadan sözlüğe kelime ekleme rehberini göster"
           ],
           "title" : "Kelimeyi Seçin",
           "words" : [
@@ -69642,7 +69684,8 @@
         },
         "uk" : {
           "phrases" : [
-            "виділити слово в іншій програмі перед швидким додаванням"
+            "виділити слово в іншій програмі перед швидким додаванням",
+            "показати інструкцію додавання слів з інших програм"
           ],
           "title" : "Виділіть слово",
           "words" : [
@@ -69652,7 +69695,8 @@
         },
         "vi" : {
           "phrases" : [
-            "bôi chọn từ muốn sửa trong ứng dụng khác trước khi dùng Quick Add"
+            "bôi chọn từ muốn sửa trong ứng dụng khác trước khi dùng Quick Add",
+            "xem hướng dẫn thêm từ từ ứng dụng khác"
           ],
           "title" : "Bôi chọn từ cần sửa",
           "words" : [
@@ -69662,7 +69706,8 @@
         },
         "zh" : {
           "phrases" : [
-            "先在其他应用里选中想纠正的词"
+            "先在其他应用里选中想纠正的词",
+            "怎么从别的应用快速添加词语"
           ],
           "title" : "先选中要纠正的词",
           "words" : [
