@@ -336,20 +336,24 @@ struct ApplePreviewTranscriptTests {
     }
   }
 
-  @Test("ending one of two sessions on a language keeps the claim; ending both gives it back")
-  func claimAccounting() async throws {
+  /// #5167: sessions take a lease, not a claim. The language's claim here is a leftover nobody
+  /// kept, so the sweep queued by the LAST lease end gives it back, and not before.
+  @Test("ending one of two sessions on a language keeps it protected; ending both lets it go")
+  func leaseAccounting() async throws {
     let table = ClaimTable()
+    _ = await table.reserve("en-US")
     let claims = LocaleClaims(
       keptStore: .ephemeral(),
       inventory: LocaleInventory(
         reserved: { await table.reserved.map { Locale(identifier: $0) } },
         reserve: { await table.reserve($0.identifier(.bcp47)) },
         release: { await table.release($0.identifier(.bcp47)) },
-        maximumReserved: { 5 }))
+        maximumReserved: { 5 }), copies: .alone)
     let locale = Locale(identifier: "en-US")
-    try await claims.claim(locale, purpose: "session")
-    try await claims.claim(locale, purpose: "session")
-    #expect(await claims.useCount("en-US") == 2, "control: two sessions registered")
+    let leases = [
+      try #require(await claims.beginUse(locale)), try #require(await claims.beginUse(locale)),
+    ]
+    #expect(await claims.leaseCount("en-US") == 2, "control: two sessions registered")
 
     var sessions: [(Results, Log, LiveTranscriptCollector)] = []
     for _ in 0..<2 {
@@ -362,25 +366,27 @@ struct ApplePreviewTranscriptTests {
       return LiveTranscriptCollector.Teardown(
         endAnalyzer: { results.continuation.finish() },
         release: {
-          await claims.finish(locale)
+          await claims.endUse(leases[index])
           log.append("released")
         })
     }
     await sessions[0].2.end(teardown(0))
     await sessions[0].2.end(teardown(0))
-    #expect(await claims.useCount("en-US") == 1, "a repeated end releases once")
-    #expect(await table.released.isEmpty, "the other session still uses the claim")
+    #expect(await claims.leaseCount("en-US") == 1, "a repeated end ends the lease once")
+    await claims.sweepNow()
+    #expect(await table.released.isEmpty, "the other session still uses the language")
     await sessions[1].2.end(teardown(1))
-    #expect(await claims.useCount("en-US") == 0)
+    await claims.waitForQueuedSweeps()
+    #expect(await claims.leaseCount("en-US") == 0)
     #expect(await table.released == ["en-US"])
   }
 
   /// #4105 real boundary (off unless `EW_APPLE_LIVE_WAV` names a 16 kHz mono 16-bit WAV of
   /// English speech): dictation's preview and a meeting's two tracks run at the same time on the
-  /// real modules, sharing English through `LocaleClaims.shared`. Takes REAL machine-wide claims,
-  /// which is why it is env-gated like the meeting harness. Each session must produce words from
-  /// audio that really went through format conversion, and the English claim must be back at zero
-  /// once the last one ends. Every opened session is ended on every exit.
+  /// real modules, sharing English through `LocaleClaims.shared`. Each session leases English and
+  /// takes no Apple claim (#5167); it is env-gated like the meeting harness. Each session must
+  /// produce words from audio that really went through format conversion, and English's leases
+  /// must be back at zero once the last one ends. Every opened session is ended on every exit.
   @Test(
     "Dictation and a meeting's two tracks run together on the real modules",
     .enabled(if: ProcessInfo.processInfo.environment["EW_APPLE_LIVE_WAV"] != nil))
@@ -445,7 +451,7 @@ struct ApplePreviewTranscriptTests {
               }
             }))
       }
-      #expect(await LocaleClaims.shared.useCount("en-US") == 3)
+      #expect(await LocaleClaims.shared.leaseCount("en-US") == 3)
 
       // Real time, 100 ms chunks, the cadence the pumps feed at.
       var index = 0
@@ -468,7 +474,7 @@ struct ApplePreviewTranscriptTests {
     #expect(shown.words("you") >= 5, "the meeting's first track showed words")
     #expect(shown.words("call") >= 5, "the meeting's second track showed words")
     #expect(
-      await LocaleClaims.shared.useCount("en-US") == 0, "English went back after the last end")
+      await LocaleClaims.shared.leaseCount("en-US") == 0, "English's leases ended with the sessions")
   }
 
   /// #4105: the Apple preview's assembly now runs through the factory's `consume` closure. Its

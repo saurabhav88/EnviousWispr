@@ -3617,12 +3617,13 @@ package final class WisprBootstrapper {
     meetingLiveWords.speakers?.currentAnchor = { [weak meetingCoordinator] meetingID in
       meetingCoordinator?.liveRecordingAnchor(meetingID: meetingID)
     }
-    // #5123: once per launch, finish removals a quit interrupted and re-take missing kept claims,
-    // before any Live Preview or meeting session asks for one. Utility priority: nothing waits on it.
+    // #5123, #5167: once per launch, give back every Apple claim that is not a kept language (a
+    // forced stop can leave one that survives even a Mac restart) and re-take missing kept claims.
+    // Utility priority: previews and dictation never wait on it; Download and Remove do.
     if #available(macOS 26.0, *) {
       Task(priority: .utility) {
-        await ApplePackCatalog.restoreKeptAtLaunch(
-          claims: .shared,
+        await ApplePackCatalog.reconcileAtLaunch(
+          claims: .shared, copies: Self.liveAppCopies,
           anyModuleInstalledTags: { await ApplePackCatalog.Dependencies.anyModuleInstalledTags() })
       }
     }
@@ -4528,6 +4529,40 @@ package final class WisprBootstrapper {
   package func transcriptWindowContent(rowID: UUID) -> some View {
     TranscriptWindowRoot(b: self, rowID: rowID)
   }
+}
+
+// MARK: - Other copies of this app (#5167)
+
+extension WisprBootstrapper {
+  /// Other running processes with this app's bundle ID, for `LocaleClaims`: they share this app's
+  /// Apple claim list, so no claim changes while one runs. The relocation handoff starts one
+  /// (`LiveRelocationRelauncher`), and the parent can stay alive after a failed handoff.
+  ///
+  /// Exits are observed before anything counts copies (the reconcile subscribes first), so a copy
+  /// that exits between the two still triggers a re-run. This process is excluded by pid. An
+  /// unknown bundle ID counts as "another copy may run": fail towards changing nothing.
+  nonisolated static let liveAppCopies = AppCopies(
+    otherCopyRunning: {
+      await MainActor.run {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return true }
+        let me = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).contains {
+          $0.processIdentifier != me && !$0.isTerminated
+        }
+      }
+    },
+    observeExits: { handler in
+      await MainActor.run {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return }
+        // Block observers stay registered for the process lifetime; the token is not needed.
+        _ = NSWorkspace.shared.notificationCenter.addObserver(
+          forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: nil
+        ) { note in
+          let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+          if app?.bundleIdentifier == bundleID { handler() }
+        }
+      }
+    })
 }
 
 // MARK: - Engine switch sequence (#3849)

@@ -308,6 +308,8 @@ struct TelemetryEmitterRegistryTests {
   /// release (founder 2026-11-25); its registry row went with it.
   /// #4937: `livePreviewOutcome` gained `error:` and `unclaimed:` (existing `live_preview.outcome`
   /// site, same cadence): closed `error_domain`, Int `error_code`, Bool; registry row unchanged.
+  /// #5167: `livePreviewOutcome` lost `unclaimed:` again (same site, same cadence; previews never
+  /// take Apple's locale claim now); registry row unchanged.
   /// #4934: `coreAudioReadStuck` gained `releaseStep:`, `refusedWhileStuck:`, native
   /// `stop/uninitialize/disposeOSStatus`, `skippedDispose:`, and `openOutcome/Step/OSStatus:`
   /// (same single site, event, and cadence; closed strings/Int/Bool only, no device names or UIDs).
@@ -329,7 +331,7 @@ struct TelemetryEmitterRegistryTests {
   /// once per repair restart. No content. The row stays `ungraded`, unchanged. Reader: the #4532
   /// repair funnel query (`posthog-events.md`).
   static let sitesFingerprint =
-    "303113d80d5132155e8a5710fd196df1ff5eaffc0b9484013b81437583eec7f3"
+    "27114c2f9e00c81fe75b6df684a16aaffaad4fa7906d18e41ae48c3731aa0cc2"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

@@ -3,10 +3,11 @@ import Speech
 
 /// The real macOS claim table behind `LocaleClaims`.
 ///
-// #5167 base history: `ApplePackCatalog`'s install closure also names `AssetInventory`
-// (`assetInstallationRequest`); corrected in the #5167 rewrite.
-/// The ONLY file that names `AssetInventory`. Everything that decides anything —  which locale to
-/// release, whether to evict, whether to retry — lives in `LocaleClaims` and `AppleLocaleClaim`,
+/// The only file that names `AssetInventory`'s claim calls. (`ApplePackCatalog`'s install closure
+/// names `AssetInventory.assetInstallationRequest`, which Apple documents can reserve on its own;
+/// `LocaleClaims` guards that call through the running download.) Everything that decides
+/// anything — which locale to release, whether to retry — lives in `LocaleClaims` and
+/// `AppleLocaleClaim`,
 /// where a test can reach it. This adapter is deliberately dumb: four calls, no policy, nothing to
 /// get wrong that a reader cannot see at a glance. #2145 is what the opposite arrangement cost.
 extension LocaleInventory {

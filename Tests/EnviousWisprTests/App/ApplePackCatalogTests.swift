@@ -25,7 +25,8 @@ struct ApplePackCatalogTests {
   /// drive the SAME transaction production uses instead of a stand-in for it.
   private func makeClaims(
     journal: Journal, reserved: [String] = [], refuses: Bool = false,
-    kept: [String: KeptDisposition] = [:], reserveError: (any Error)? = nil
+    kept: [String: KeptDisposition] = [:], reserveError: (any Error)? = nil,
+    copies: AppCopies = .alone
   ) -> LocaleClaims {
     let box = ReservedBox(reserved)
     return LocaleClaims(
@@ -42,7 +43,7 @@ struct ApplePackCatalogTests {
           return await box.remove(locale.identifier(.bcp47))
         },
         maximumReserved: { 5 }
-      ))
+      ), copies: copies)
   }
 
   /// #5140: every report the catalogue sends, as one comparable line each.
@@ -189,11 +190,12 @@ struct ApplePackCatalogTests {
   ///
   /// #2145 removed the copy rather than aligning it: both halves now go through `LocaleClaims`.
   /// The property this test protects is unchanged — a full table must not make installation
-  /// impossible — but it is now asserted against the real transaction.
-  @Test("Installing still works when the claim table is already full")
+  /// impossible — but it is now asserted against the real transaction. #5167: the table is full of
+  /// leftovers nobody kept (#5167's "2 of 4" refusal), and the download's sweep gives them back.
+  @Test("Installing still works when the claim table is full of leftovers")
   func installSucceedsWhenReservationsAreFull() async throws {
     let journal = Journal()
-    let claims = makeClaims(journal: journal, reserved: ["a-AA", "b-BB", "c-CC", "d-DD"])
+    let claims = makeClaims(journal: journal, reserved: ["a-AA", "b-BB", "c-CC", "d-DD", "e-EE"])
     let installed = InstalledBox(["en-US"])
     let catalog = ApplePackCatalog(
       dependencies: .init(
@@ -207,11 +209,12 @@ struct ApplePackCatalogTests {
 
     #expect(
       packs.first { $0.tag == "it-IT" }?.isInstalled == true,
-      "a nearly-full claim table must not make installation impossible")
+      "a full table of leftovers must not make installation impossible")
   }
 
-  /// The eviction rule is worth nothing unless the installer actually REGISTERS its use, and that
-  /// wiring is the half a unit test of the rule cannot see.
+  /// The sweep rule is worth nothing unless the running download protects its claim, and that wiring
+  /// is the half a unit test of the rule cannot see (#5167: a preview ending mid-transfer queues a
+  /// sweep).
   @Test("Installing holds its claim for the whole transfer, then keeps it")
   func installRegistersItsClaimWhileDownloading() async throws {
     let tag = "qq-QQ"  // must survive BCP-47 normalisation: "qq-CATALOGTEST" collapses to "qq"
@@ -226,15 +229,14 @@ struct ApplePackCatalogTests {
         supportedTags: { [tag] },
         installedTags: { [tag] },
         install: { _ in
-          // Mid-transfer: this is exactly when a recording could start and try to evict.
-          await observed.record(await claims.useCount(tag))
+          // Mid-transfer: exactly when a preview's end could queue a sweep.
+          await claims.sweepNow()
+          await observed.record(await journal.calls.contains("release:\(tag)") ? 0 : 1)
           await duringInstall.open()
           await releaseInstall.wait()
         }
       ),
       claims: claims)
-
-    #expect(await claims.useCount(tag) == 0, "control: nothing holds it beforehand")
 
     async let install: PackInstallResult = catalog.install(tag: tag)
     #expect(await duringInstall.wait(), "the fake installer never ran")
@@ -243,57 +245,46 @@ struct ApplePackCatalogTests {
 
     #expect(
       await observed.value == 1,
-      "the claim must be registered DURING the transfer, or eviction can take it mid-download")
-    #expect(
-      await claims.useCount(tag) == 0,
-      "the download's own use ends with it; the keep, not a use, holds the claim now")
+      "the claim must be protected DURING the transfer, or a sweep can take it mid-download")
     #expect(
       await journal.calls.contains("release:\(tag)") == false,
       "#5123: the kept claim is what stops macOS deleting the language")
   }
 
-  /// The other half, and the one that breaks a user: a recording can be transcribing the same
-  /// language this install reused, which is reachable whenever the row the user pressed was stale.
-  /// Releasing the shared system claim then takes the asset out from under an analyzer that is
-  /// still reading it.
-  @Test("Installing does not release a claim another consumer is still using")
+  /// The other half, and the one that breaks a user: a preview can be transcribing the same
+  /// language this install fetched, which is reachable whenever the row the user pressed was stale.
+  /// Releasing the claim when the download fails then lets macOS delete the language out from under
+  /// an analyzer that is still reading it. #5167: the preview's lease defers the release to its end.
+  @Test("A failed install does not release a claim a preview is still using")
   func installLeavesAReservationOthersStillNeed() async throws {
     let tag = "zz-ZZ"  // ditto; a tag whose bcp47 form differs would key the registry elsewhere
     let journal = Journal()
     let claims = makeClaims(journal: journal)
-
-    // A recording is already transcribing this language.
-    try await claims.claim(Locale(identifier: tag), purpose: "session")
+    let lease = try #require(await claims.beginUse(Locale(identifier: tag)))
 
     let catalog = ApplePackCatalog(
       dependencies: .init(
         supportedTags: { [tag] },
         installedTags: { [tag] },
-        install: { _ in }
+        install: { _ in throw NSError(domain: "test", code: 1) }
       ),
       claims: claims)
 
-    _ = try await catalog.install(tag: tag)
+    await #expect(throws: (any Error).self) { try await catalog.install(tag: tag) }
 
     #expect(
       await journal.calls.contains("release:\(tag)") == false,
-      "releasing here drops the claim the in-flight recording is still reading assets through")
-    #expect(
-      await claims.useCount(tag) == 1,
-      "control: the recording's own registration survives the install")
-
-    await claims.finish(Locale(identifier: tag))
+      "releasing here lets macOS delete the language the preview is still reading")
+    await claims.endUse(lease)
+    await claims.waitForQueuedSweeps()
+    #expect(await journal.calls.contains("release:\(tag)"), "the preview's end gives it back")
   }
 
   /// Round 8 of #2080 found the release sitting OUTSIDE the transaction lock, so a recording
   /// starting between the count check and the release could have its claim dropped. That was a
   /// property of the catalogue's own copy of the release path, and #2145 deleted that copy: there
-  /// is now one implementation, `LocaleClaims.finish`, which takes the lock before reading the
-  /// count and holds it past the release by construction.
-  ///
-  /// The source guard that used to live here is retargeted onto that method in
-  /// `LocaleClaimsTests.finishHoldsTheLockAcrossTheReleaseDecision`, because the property is now
-  /// about a function this file no longer contains.
+  /// is now one implementation, `LocaleClaims`' sweep, which runs under the transaction lock and
+  /// marks a tag as releasing in the same actor turn as its protection check (#5167).
   @Test("The catalogue owns no claim policy of its own")
   func catalogueCarriesNoClaimPolicy() throws {
     let url = RepoRoot.url.appending(
@@ -371,6 +362,93 @@ struct ApplePackCatalogTests {
     #expect(await journal.calls.contains("release:fr-FR"), "not kept, so the new claim goes back")
     handle.withLock { $0 = nil }
     #expect(try await catalog.install(tag: "fr-FR").outcome == .kept, "and the next press is admitted")
+  }
+
+  @Test("A download cancelled before the transfer starts reports cancellation, not 'try again later'")
+  func cancelBeforeTransferIsACancel() async throws {
+    let journal = Journal()
+    let box = ReservedBox([])
+    let claims = LocaleClaims(
+      keptStore: .ephemeral(),
+      inventory: LocaleInventory(
+        reserved: { await box.locales() },
+        reserve: { locale in
+          // The cancel lands as the reserve returns, so the transfer check is what declines.
+          withUnsafeCurrentTask { $0?.cancel() }
+          return await box.add(locale.identifier(.bcp47))
+        },
+        release: { await box.remove($0.identifier(.bcp47)) },
+        maximumReserved: { 5 }),
+      copies: .alone)
+    let reports = Reports()
+    let catalog = ApplePackCatalog(
+      dependencies: makeDeps(journal: journal, installed: []), claims: claims, report: reports.sink)
+
+    await #expect(throws: CancellationError.self) { try await catalog.install(tag: "fr-FR") }
+    #expect(reports.all == ["cancelled fr-FR 0/4"])
+    #expect(await !journal.calls.contains("install:fr-FR"), "the transfer never started")
+  }
+
+  @Test("A cancel that lands after the keep was saved still reports the kept language")
+  func cancelAfterKeepReportsKept() async throws {
+    let journal = Journal()
+    let claims = makeClaims(journal: journal)
+    let reports = Reports()
+    let reads = OSAllocatedUnfairLock(initialState: 0)
+    let landed = OSAllocatedUnfairLock(initialState: false)
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["fr-FR"] },
+        installedTags: {
+          // Read 1 decides the outcome; read 2 is the fresh state AFTER the keep was saved.
+          let n = reads.withLock { $0 += 1; return $0 }
+          if landed.withLock({ $0 }), n == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+          return landed.withLock { $0 } ? ["fr-FR"] : []
+        },
+        install: { _ in
+          reads.withLock { $0 = 0 }
+          landed.withLock { $0 = true }
+        }),
+      claims: claims, report: reports.sink)
+
+    let result = try await catalog.install(tag: "fr-FR")
+    #expect(result.outcome == .kept)
+    #expect(reports.all == ["kept fr-FR 1/4"])
+    #expect(await claims.keptStatus(installed: ["fr-FR"]) == ["fr-FR": .secured])
+  }
+
+  @Test("A download another copy pushed past the limit reports the limit notice, not a failure")
+  func commitPastTheLimitReportsTheLimit() async throws {
+    let box = ReservedBox(["de-DE", "es-ES", "it-IT"])
+    let store = KeptLocaleStore.ephemeral(["de-DE": .kept, "es-ES": .kept, "it-IT": .kept])
+    let claims = LocaleClaims(
+      keptStore: store,
+      inventory: LocaleInventory(
+        reserved: { await box.locales() },
+        reserve: { await box.add($0.identifier(.bcp47)) },
+        release: { await box.remove($0.identifier(.bcp47)) },
+        maximumReserved: { 5 }),
+      copies: .alone)
+    let landed = OSAllocatedUnfairLock(initialState: false)
+    let reports = Reports()
+    let catalog = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { ["fr-FR"] },
+        installedTags: { landed.withLock { $0 } ? ["fr-FR"] : [] },
+        install: { _ in
+          // During the transfer another copy keeps Dutch, then exits.
+          store.save(store.load().merging(["nl-NL": .kept]) { $1 })
+          _ = await box.add("nl-NL")
+          landed.withLock { $0 = true }
+        }),
+      claims: claims, report: reports.sink)
+
+    await #expect(throws: ApplePackCatalogError.keepLimitReached) {
+      try await catalog.install(tag: "fr-FR")
+    }
+    #expect(reports.all == ["refused_limit fr-FR 4/4"])
+    #expect(store.load()["fr-FR"] == nil)
+    #expect(await !box.current.contains("fr-FR"), "French's claim went back")
   }
 
   /// Bounded latch, same shape as the model suite's: an unbounded wait would hang the run on the
@@ -515,13 +593,14 @@ struct ApplePackCatalogTests {
     }
     #expect(reports.all == ["refused_busy fr-FR -/-"])
     task.cancel()
-    #expect(await claims.useCount("de-DE") == 1, "still installing: the claim stays")
+    await claims.sweepNow()
+    #expect(
+      await journal.calls.contains("release:de-DE") == false, "still installing: the claim stays")
 
     release.fire()
     let outcome = try await BoundedWait.result(of: task, onExpiry: { release.fire() })
     #expect(throws: CancellationError.self) { try outcome.get() }
     #expect(Array(reports.all.dropFirst()) == ["cancelled de-DE 0/4"])
-    #expect(await claims.useCount("de-DE") == 0)
     #expect(await journal.calls.contains("release:de-DE"))
     // #5123: the app-wide download slot was freed, so the next press is admitted.
     await #expect(throws: ApplePackCatalogError.notInstalled) {
@@ -557,10 +636,26 @@ struct ApplePackCatalogTests {
     await #expect(throws: CancellationError.self) { try await cancelled.value }
     let result = try await catalog(makeClaims(journal: journal, refuses: true)).install(tag: "fr-FR")
     #expect(result.outcome == .installedUnsecured)
+    // #5167: another copy of the app running is the existing "try again later", before any reserve.
+    let overlap = AppCopies(otherCopyRunning: { true }, observeExits: { _ in })
+    let before = await journal.calls.count
+    await #expect(throws: ApplePackCatalogError.noFreeSlot) {
+      try await catalog(makeClaims(journal: journal, copies: overlap)).install(tag: "fr-FR")
+    }
+    #expect(await journal.calls.count == before, "refused before any Apple call")
+    // #5167: Apple's installation request can reserve on its own; its code 11 is the same refusal.
+    let requestFull = ApplePackCatalog(
+      dependencies: .init(
+        supportedTags: { [] }, installedTags: { [] }, install: { _ in throw slot }),
+      claims: makeClaims(journal: journal), report: reports.sink)
+    await #expect(throws: ApplePackCatalogError.noFreeSlot) {
+      try await requestFull.install(tag: "fr-FR")
+    }
     #expect(
       reports.all == [
         "refused_limit fr-FR -/-", "refused_no_slot fr-FR -/-",
         "claim_failed fr-FR -/- \(Reports.id(other))", "cancelled fr-FR -/-", "installed_unsecured fr-FR 0/4",
+        "refused_no_slot fr-FR -/-", "refused_no_slot fr-FR 0/4",
       ])
   }
 
@@ -579,8 +674,9 @@ struct ApplePackCatalogTests {
           switch mutate.withLock({ $0 }) {
           case 1: _ = await claims.remove(Locale(identifier: "yue-CN"))
           case 2:  // the meeting card re-downloads the missing language during the read
-            _ = try? await claims.beginKeepDownload(fr)
-            _ = await claims.endKeepDownload(fr, outcome: .installed)
+            if let attempt = try? await claims.beginKeepDownload(fr) {
+              _ = await claims.endKeepDownload(attempt, outcome: .installed)
+            }
           default: break
           }
           return ["en-US"]
@@ -660,7 +756,7 @@ struct LivePreviewNoAutoDownloadTests {
     // Two-way controls, one per body: prove each extraction found real code rather than an empty
     // string, which would make the assertions above pass vacuously.
     #expect(
-      bodies["func prepare() async throws {"]?.contains("LocaleClaims.shared.claim(") == true,
+      bodies["func prepare() async throws {"]?.contains("leaseInstalledLanguage()") == true,
       "control: the wrapper body must be real code")
     #expect(
       bodies["func performPrepare() async throws {"]?.contains("AppleTranscriberFactory.makeModule")
@@ -668,48 +764,41 @@ struct LivePreviewNoAutoDownloadTests {
       "control: the warm-up body must be real code — this is the half that was slipping out")
   }
 
-  /// #2080 round 3 — a prepared engine is CACHED and reused without preparing again, so the
-  /// reservation `prepare()` took has to survive arbitrarily long. It does not: the five-slot
-  /// table evicts its oldest entry, and installing a language pack takes a slot, so downloading
-  /// one language can evict the locale another is previewing.
-  ///
-  /// Losing it is silent at the seam and surfaces far away as "No GeneralASR asset for language
-  /// <x>" — the #1988 failure, which read as a missing download and cost three rounds. Asserted
-  /// at source because the recognizer talks to Apple's static inventory with no injection seam;
-  /// this is the honest limit of what can be proven without one.
-  @Test("Opening a session re-asserts the reservation, since a cached engine never prepares again")
-  func openSessionReAssertsTheReservation() throws {
+  /// #2080 round 3, #1988 — a prepared engine is CACHED and reused without preparing again, so
+  /// whatever `prepare()` checked can be stale by the next recording. A language that went missing
+  /// meanwhile surfaced far away as "No GeneralASR asset for language <x>", which read as a missing
+  /// download and cost three rounds. #5167: sessions take no Apple claim; they lease the language
+  /// and re-check that it is still installed, right before opening. Asserted at source because the
+  /// recognizer talks to Apple's static API with no injection seam.
+  @Test("Opening a session leases and re-checks the language, since a cached engine never prepares again")
+  func openSessionReChecksTheLanguage() throws {
     let url = RepoRoot.url.appending(
       path: "Sources/EnviousWisprLivePreview/Engines/ApplePreviewRecognizer.swift")
     let source = Self.codeOnly(try String(contentsOf: url, encoding: .utf8))
 
-    guard let start = source.range(of: "func openSession(") else {
-      Issue.record("openSession not found; it was renamed or moved")
-      return
-    }
-    let rest = source[start.upperBound...]
-    let end = rest.range(of: "\n  }\n")?.lowerBound ?? rest.endIndex
-    let body = String(rest[..<end])
+    for signature in ["func openSession(", "func openTranscriptSession("] {
+      guard let start = source.range(of: signature) else {
+        Issue.record("\(signature) not found; it was renamed or moved")
+        return
+      }
+      let rest = source[start.upperBound...]
+      let end = rest.range(of: "\n  }\n")?.lowerBound ?? rest.endIndex
+      let body = String(rest[..<end])
 
-    // Control first: prove the extraction found real code, or the assertion below is vacuous.
-    #expect(
-      body.contains("startSession"),
-      "control: the extracted body must be real code, not an empty string")
-    #expect(
-      body.contains("LocaleClaims.shared.claim("),
-      """
-      openSession must re-assert the claim AND register the session's use. A cached engine skips \
-      prepare() forever, so a claim evicted by another language's download is never retaken and \
-      preview fails with a missing-asset error that looks like a missing download.
-      """)
-    // The other half, added after the confirming review noted the guard asserted only acquisition:
-    // a claim taken here and not handed back on BOTH exits is the leak this whole issue is about.
-    #expect(
-      body.components(separatedBy: "LocaleClaims.shared.finish(").count - 1 == 1,
-      "the failure path must hand the claim back; the success path transfers it to the handle")
-    #expect(
-      body.contains("claimedLocale: locale"),
-      "success must transfer cleanup to the handle, or nothing ever releases it")
+      // Control first: prove the extraction found real code, or the assertions below are vacuous.
+      #expect(body.contains("startSession"), "control: \(signature) body must be real code")
+      #expect(
+        body.contains("leaseInstalledLanguage()"),
+        "\(signature) must lease and re-check the language before opening")
+      #expect(!body.contains("LocaleClaims.shared.claim("), "\(signature) takes no Apple claim")
+      // A lease taken here and not handed back on the failure path is a lease that blocks Remove.
+      #expect(
+        body.components(separatedBy: "LocaleClaims.shared.endUse(").count - 1 == 1,
+        "the failure path must end the lease; the success path transfers it to the handle")
+      #expect(
+        body.contains("lease: lease"),
+        "success must transfer the lease to the handle, or nothing ever ends it")
+    }
   }
 
   @Test("The only installer in the module is the catalogue the user drives")

@@ -143,7 +143,7 @@ struct SettingsAdvisoryRenderHarness {
         installedTags: { ["en-US"] }, install: { _ in throw HarnessFailure.unexpectedWork }),
       claims: LocaleClaims(keptStore: .ephemeral(), inventory: LocaleInventory(
         reserved: { [] }, reserve: { _ in throw HarnessFailure.unexpectedWork },
-        release: { _ in false }, maximumReserved: { 5 })))
+        release: { _ in false }, maximumReserved: { 5 }), copies: .alone))
     let packs = LivePreviewPacksModel(catalog: catalog, resolveActive: { _ in
       .ready(tag: "en-US", name: "English")
     })

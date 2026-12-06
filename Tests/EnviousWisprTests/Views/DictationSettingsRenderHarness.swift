@@ -215,7 +215,7 @@ struct DictationSettingsRenderHarness {
         Issue.record("render tried installing a pack"); throw HarnessFailure.unexpectedWork
       }),
       claims: LocaleClaims(keptStore: .ephemeral(), inventory: LocaleInventory(reserved: { [] },
-        reserve: { _ in throw HarnessFailure.unexpectedWork }, release: { _ in false }, maximumReserved: { 5 })))
+        reserve: { _ in throw HarnessFailure.unexpectedWork }, release: { _ in false }, maximumReserved: { 5 }), copies: .alone))
     let packs = LivePreviewPacksModel(catalog: catalog, resolveActive: { _ in active })
     packs.useMode { scenario.mode }
     await packs.load()

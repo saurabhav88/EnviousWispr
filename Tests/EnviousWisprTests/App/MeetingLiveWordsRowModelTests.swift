@@ -105,7 +105,7 @@ struct MeetingLiveWordsRowModelTests {
         reserved: { await box.locales() },
         reserve: { await box.add($0.identifier(.bcp47)) },
         release: { await box.remove($0.identifier(.bcp47)) },
-        maximumReserved: { maximum }))
+        maximumReserved: { maximum }), copies: .alone)
   }
 
   struct Rig {
@@ -690,7 +690,7 @@ extension MeetingLiveWordsRowModel {
             keptStore: .ephemeral(),
             inventory: LocaleInventory(
               reserved: { [] }, reserve: { _ in false }, release: { _ in false },
-              maximumReserved: { 0 }))),
+              maximumReserved: { 0 }), copies: .alone)),
         universalState: { nil }, startUniversalDownload: { true }, universalDownloadRefused: { false },
         cancelUniversalDownload: {}))
   }

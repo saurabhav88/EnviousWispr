@@ -136,42 +136,44 @@ actor ApplePreviewRecognizer: LivePreviewEngine {
   /// waiting on a silent transfer. `ApplePackCatalog` is the only thing in this module that
   /// installs, and only when asked.
   func prepare() async throws {
-    // **Registered for the whole warm-up, not merely reserved.** An unregistered claim is
-    // evictable, so with the five slots full a download starting now could release this locale
-    // while `prepareToAnalyze` is still suspended on it — preparation then fails for a pack that
-    // is present. Registering protects it; the single `do/catch` below is what keeps the balance
-    // honest, because `prepare()` has five exits and an earlier version that registered here
-    // leaked one per prepared language.
-    // #5167 destination: warm-up takes a use lease instead of a claim; the every-exit balance reason
-    // above moves to that lease's end.
-    try await LocaleClaims.shared.claim(locale, purpose: "prepare")
+    // **A lease for the whole warm-up, taken and ended on every exit** (#5167). The single
+    // `do/catch` below is what keeps the balance honest, because `prepare()` has five exits and an
+    // earlier version that registered a claim here leaked one per prepared language.
+    //
+    // No claim: an installed language transcribes with none held (measured 2026-12-05, macOS 27.0
+    // and 27.3; production macOS 26.x ran unclaimed sessions with no open failures). The lease only
+    // stops a release (which lets macOS delete a downloaded language) while warm-up reads it.
+    let lease = try await leaseInstalledLanguage()
     do {
       try await performPrepare()
     } catch {
-      await LocaleClaims.shared.finish(locale)
+      await LocaleClaims.shared.endUse(lease)
       throw error
     }
-    // **Give the claim BACK.**
-    //
-    // Keeping it was a warm-up optimisation, and it was the source of every eviction race in this
-    // file: each language you previewed left a claim behind, so a multilingual user reached
-    // Apple's five-slot cap through ordinary use, and from then on every new claim had to evict
-    // somebody else's. Recordings already return theirs when they end; warm-up was the one path
-    // that did not.
-    //
-    // What this was SUPPOSED to establish — held claims proportional to work in flight rather than
-    // to the number of languages ever previewed — was false until #2145, because the release
-    // underneath handed macOS a `Locale` it could not match and did nothing at all. The wording is
-    // kept as a record of the trap: an invariant asserted in a comment is not an invariant, and this
-    // one survived four review rounds and two releases. It holds now because `LocaleClaims` reads
-    // the authority back instead of trusting a return flag.
-    //
-    // Still NOT claimed: that the cap of five is unreachable. That would need a bound on concurrent
-    // work, and there is none at this layer — the one-download-at-a-time rule lives in the settings
-    // model. Eviction remains a real path and keeps its tests.
-    //
-    // The cost is measured: ~3 ms to return a claim, 0.3 ms to take it again at `openSession`.
-    await LocaleClaims.shared.finish(locale)
+    // **Give the lease BACK.** A prepared engine is cached; holding anything per language previewed
+    // is what once filled Apple's five places through ordinary use (#2145's history in
+    // `LocaleClaims`). Sessions take their own lease.
+    await LocaleClaims.shared.endUse(lease)
+  }
+
+  /// Lease this recognizer's language, then confirm its module still lists it installed, right
+  /// before warm-up or open (#5167).
+  ///
+  /// This is the #1988 lesson kept: a missing language used to surface far away as "No GeneralASR
+  /// asset for language <x>", which read as a missing download and cost three rounds. The engine
+  /// checks its own precondition here instead of trusting that nothing disturbed it. Never
+  /// installs: a missing pack is the user's Download (`ApplePackCatalog`).
+  private func leaseInstalledLanguage() async throws -> UseLease {
+    guard let lease = await LocaleClaims.shared.beginUse(locale) else {
+      throw LivePreviewError.languageUnavailable
+    }
+    let tag = locale.identifier(.bcp47)
+    let installed = await AppleTranscriberFactory.installedLocales(kind)
+    guard installed.contains(where: { $0.identifier(.bcp47) == tag }) else {
+      await LocaleClaims.shared.endUse(lease)
+      throw LivePreviewError.languageUnavailable
+    }
+    return lease
   }
 
   /// The warm-up itself. Runs inside `prepare()`'s registration.
@@ -286,43 +288,25 @@ actor ApplePreviewRecognizer: LivePreviewEngine {
     vocabulary: LivePreviewVocabulary,
     onText: @escaping @Sendable (String) -> Void
   ) async throws -> any LivePreviewEngineSession {
-    // **Re-assert the reservation here, not only in `prepare()`.**
-    //
-    // A prepared engine is CACHED and reused for every later recording without preparing
-    // again (`LivePreviewCoordinator.ensurePrepared` returns early on a key match), so a claim
-    // taken once has to survive arbitrarily long. It does not: reserving evicts the
-    // oldest claim when Apple's five slots are full, and the language-pack installer takes a
-    // slot too, so downloading a language can evict the very locale this engine is previewing.
-    //
-    // Losing it is silent HERE and surfaces far away as "No GeneralASR asset for language
-    // <x>", which reads as a missing download and sends the investigation the wrong way — that
-    // cost three rounds on #1988. The engine guarantees its own precondition instead of trusting
-    // that nothing disturbed it, which covers every way a claim can be lost rather than only the
-    // one we found.
-    //
-    // #5167 destination: sessions stop claiming (an installed language transcribes with no claim,
-    // measured 2026-12-05 on macOS 27.0 and 27.3). The #1988 lesson above moves to re-checking the
-    // installed list right before opening, so a missing language still fails loudly here.
-    // Cheap: claiming returns immediately when the claim is already held (0.2 ms measured), so the
-    // steady state is one inventory read per recording and no eviction.
-    // Claiming also REGISTERS this session's use, atomically, so the claim cannot be evicted
-    // between being taken and being used. Released in `ApplePreviewSessionHandle.end()`, which the
-    // coordinator always calls.
+    // **Lease and re-check here, not only in `prepare()`** (#5167, #1988). A prepared engine is
+    // CACHED and reused for every later recording without preparing again
+    // (`LivePreviewCoordinator.ensurePrepared` returns early on a key match), so the language may
+    // have gone meanwhile. Released in `ApplePreviewSessionHandle.end()`, which the coordinator
+    // always calls, after the analyzer is finished.
     let inputs = ApplePreviewHints.inputs(for: vocabulary)
-    let claim = try await LocaleClaims.shared.claim(locale, purpose: "session")
+    let lease = try await leaseInstalledLanguage()
     do {
       let session = try await startSession(
         lookups: inputs.lookups, contextualPhrases: inputs.phrases, onText: onText)
-      return ApplePreviewSessionHandle(
-        recognizer: self, session: session, claimedLocale: locale,
-        ranUnclaimed: claim == .unclaimed)
+      return ApplePreviewSessionHandle(recognizer: self, session: session, lease: lease)
     } catch {
-      await LocaleClaims.shared.finish(locale)
+      // `startSession` tears down a session it does not return, so the analyzer is already gone.
+      await LocaleClaims.shared.endUse(lease)
       throw error
     }
   }
 
-  /// A transcript session (#3973): the same analyzer setup, locale claim and feeding as
+  /// A transcript session (#3973): the same analyzer setup, language lease and feeding as
   /// `openSession`, with a `LiveTranscriptCollector` that hands over every result as a
   /// `LiveWordsEvent` and drains on `end()` instead of being cancelled. One recognizer serves
   /// one transcript session at a time (opening another supersedes this one's feeds).
@@ -331,7 +315,7 @@ actor ApplePreviewRecognizer: LivePreviewEngine {
     onEvent: @escaping @Sendable (LiveWordsEvent) -> Void
   ) async throws -> any LiveTranscriptSession {
     let inputs = ApplePreviewHints.inputs(for: vocabulary)
-    try await LocaleClaims.shared.claim(locale, purpose: "session")
+    let lease = try await leaseInstalledLanguage()
     do {
       var made: LiveTranscriptCollector?
       let session = try await startSession(
@@ -353,9 +337,9 @@ actor ApplePreviewRecognizer: LivePreviewEngine {
         })
       guard let collector = made else { throw LivePreviewError.notPrepared }
       return AppleTranscriptSessionHandle(
-        recognizer: self, session: session, collector: collector, claimedLocale: locale)
+        recognizer: self, session: session, collector: collector, lease: lease)
     } catch {
-      await LocaleClaims.shared.finish(locale)
+      await LocaleClaims.shared.endUse(lease)
       throw error
     }
   }
@@ -787,14 +771,8 @@ actor ApplePreviewRecognizer: LivePreviewEngine {
 struct ApplePreviewSessionHandle: LivePreviewEngineSession {
   let recognizer: ApplePreviewRecognizer
   let session: ApplePreviewRecognizer.Session
-  /// The locale whose use was registered, given back when the session ends.
-  ///
-  /// The `Locale`, not its tag: `LocaleClaims` converts it to a BCP-47 key and then selects the
-  /// inventory's OWN object, or an ICU-spelled fallback, before asking macOS to release. Handing a
-  /// tag round-tripped through `Locale(identifier:)` straight to macOS is exactly the spelling
-  /// mismatch that made every release in this app a no-op (#2145).
-  let claimedLocale: Locale
-  let ranUnclaimed: Bool
+  /// This session's language lease (#5167), ended once when the session ends.
+  let lease: UseLease
 
   func feed(_ samples: [Float]) async {
     await recognizer.feed(samples, session: session)
@@ -802,10 +780,10 @@ struct ApplePreviewSessionHandle: LivePreviewEngineSession {
 
   func end() async {
     await recognizer.endSession(session)
-    // After the analyzer is finished, never before: until then this locale's assets are still
-    // being read and evicting the claim would break the recording in flight.
-    // #5167 destination: the same order holds for ending the use lease.
-    await LocaleClaims.shared.finish(claimedLocale)
+    // After the analyzer is finished, never before: until then this language's assets are still
+    // being read, and a release (which lets macOS delete a downloaded language) would break the
+    // recording in flight. Returns at once; the sweep it may queue is never awaited here.
+    await LocaleClaims.shared.endUse(lease)
   }
 }
 
@@ -817,7 +795,7 @@ struct AppleTranscriptSessionHandle: LiveTranscriptSession {
   let recognizer: ApplePreviewRecognizer
   let session: ApplePreviewRecognizer.Session
   let collector: LiveTranscriptCollector
-  let claimedLocale: Locale
+  let lease: UseLease
 
   func feed(_ chunk: MeetingLiveAudioChunk) async {
     await recognizer.feed(chunk, session: session)
@@ -831,12 +809,12 @@ struct AppleTranscriptSessionHandle: LiveTranscriptSession {
   func end() async {
     let recognizer = recognizer
     let session = session
-    let locale = claimedLocale
+    let lease = lease
     // The analyzer is ended on the recognizer's actor, where its feeding happens.
     await collector.end(
       LiveTranscriptCollector.Teardown(
         endAnalyzer: { await recognizer.finishAnalyzer(session) },
-        release: { await LocaleClaims.shared.finish(locale) }))
+        release: { await LocaleClaims.shared.endUse(lease) }))
     // After the analyzer ended and the results loop finished: nothing more is consumed.
     session.recorder?.clear()
   }
@@ -1114,6 +1092,8 @@ package enum ApplePreviewEngineResolver {
 enum LivePreviewError: Error {
   case audioFormatUnavailable
   case notPrepared
+  /// #5167: the language is being released, or its module no longer lists it installed.
+  case languageUnavailable
   /// The session was replaced by a newer one before it finished opening.
   case superseded
 }

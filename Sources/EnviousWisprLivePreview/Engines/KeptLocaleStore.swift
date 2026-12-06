@@ -30,12 +30,11 @@ package struct KeptLocaleStore: Sendable {
     self.save = save
   }
 
-  /// `UserDefaults.standard`, NOT the shared `SettingsDefaults.store`: the dev and release apps share
-  /// macOS's claim table but must not share this record, or one app's Remove would act on the
-  /// other's languages.
-  // #5167 base history: "share macOS's claim table" predates the per-bundle-ID measurement
-  // (live-preview.md FACT: apple-api-semantics-measured); corrected in the #5167 rewrite. Keeping the
-  // record per app stays right either way.
+  /// `UserDefaults.standard`, NOT the shared `SettingsDefaults.store`: the dev and release apps have
+  /// separate bundle IDs and so separate Apple claim lists (live-preview.md FACT:
+  /// apple-api-semantics-measured; an earlier comment here said they shared one table). Their
+  /// records must stay separate too, or one app's Remove or launch sweep would act on the other's
+  /// languages.
   package static let live = KeptLocaleStore(
     load: {
       let raw = UserDefaults.standard.dictionary(forKey: liveKey) as? [String: String] ?? [:]
