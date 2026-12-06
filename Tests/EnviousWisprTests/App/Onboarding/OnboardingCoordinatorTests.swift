@@ -1299,7 +1299,7 @@ struct OnboardingCoordinatorTests {
     c.invalidateReadiness()
     #expect(c.state.readiness.accessibilityChecking, "invalidation dropped the checking state")
 
-    world.access = .some(.limited)
+    world.access = .some(.limited)  // published; the observation callback has not run yet
     var savedWhenShown: OnboardingStep?
     c.onChange = {
       if c.state.step == .permissions, savedWhenShown == nil {
@@ -1307,7 +1307,7 @@ struct OnboardingCoordinatorTests {
       }
     }
     let logBefore = world.log.count
-    c.invalidateReadiness()  // the observation's synchronous path, no await
+    c.send(.skipPractice)  // a forward press in that gap
     #expect(c.state.step == .permissions && savedWhenShown == .permissions)
     #expect(c.state.choices == practice.choices && c.state.deferredPolish == "eg1.mini")
     #expect(Array(world.log.dropFirst(logBefore)).first == "checkpoint(permissions)")
@@ -1318,10 +1318,44 @@ struct OnboardingCoordinatorTests {
     #expect(c.state.step == .key, "the fix continues to Key")
     await c.settle()
 
+    // Restored Film with a cached Choose Apps grant: Permissions is saved, then shown.
+    var film = practice
+    film.step = .film
+    let restored = World()
+    restored.access = .some(.limited)
+    restored.legacy = .settingUp
+    restored.checkpoint = try OnboardingCheckpoint(state: film, startedAt: .distantPast, savedAt: .distantPast)
+      .encoded()
+    let r = restored.coordinator()
+    var firstShown: (step: OnboardingStep, saved: OnboardingStep?)?
+    r.onChange = {
+      if firstShown == nil { firstShown = (r.state.step, OnboardingCheckpoint.decode(restored.checkpoint)?.step) }
+    }
+    #expect(r.begin())
+    #expect(firstShown?.step == .permissions && firstShown?.saved == .permissions, "Film was shown")
+    r.send(.skipFilm)
+    #expect(r.state.step == .permissions)
+    await r.settle()
+
+    // Dormant Setup (never begun this launch) saves the same checkpoint before the restart.
+    let dormant = World()
+    dormant.access = .some(.limited)
+    dormant.legacy = .settingUp
+    dormant.checkpoint = try OnboardingCheckpoint(state: film, startedAt: .distantPast, savedAt: .distantPast)
+      .encoded()
+    let d = dormant.coordinator()
+    d.saveForLimitedRestart()
+    let out = try #require(OnboardingCheckpoint.decode(dormant.checkpoint))
+    #expect(out.step == .permissions && out.choices == practice.choices && !d.isActive)
+
     let done = World()
     done.access = .some(.limited)
     done.legacy = .completed
-    #expect(!done.coordinator().begin(), "completed Setup reopened")
+    done.checkpoint = dormant.checkpoint
+    let dc = done.coordinator()
+    dc.saveForLimitedRestart()
+    #expect(done.checkpoint == dormant.checkpoint, "completed Setup was rewritten")
+    #expect(!dc.begin(), "completed Setup reopened")
   }
 
   @Test("Skip ahead refuses a fresh full answer once a newer blocking decision has arrived")

@@ -232,18 +232,6 @@ enum OnboardingFlow {
     return pastPermissions.contains(to) || to == .done
   }
 
-  /// #4923: whether a limited repair restart must wait for Setup. Unfinished Setup whose SAVED
-  /// checkpoint is still on a step after Permissions (or Downloads opened from one) has not yet
-  /// moved back to Permissions; a restart now would reopen that later step. Completed Setup, no
-  /// checkpoint, or a checkpoint at or before Permissions never waits.
-  static func limitedRestartMustWait(legacyState: OnboardingState, checkpointData: Data?) -> Bool {
-    guard legacyState != .completed, let saved = OnboardingCheckpoint.decode(checkpointData) else {
-      return false
-    }
-    if pastPermissions.contains(saved.step) { return true }
-    return saved.step == .downloads && saved.downloadsReturn.map(pastPermissions.contains) == true
-  }
-
   private static func reduceTable(
     _ state: OnboardingFlowState, _ event: OnboardingEvent
   ) -> OnboardingTransition {

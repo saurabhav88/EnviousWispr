@@ -544,34 +544,34 @@ struct OnboardingFlowTests {
     #expect(OnboardingFlow.reduce(Self.at(.practice), .skipPractice).state.step == .film)
   }
 
-  @Test("a limited restart waits only while unfinished Setup is saved on a step after Permissions")
-  func limitedRestartWaitsForTheSavedStep() throws {
+  @Test("dormant Setup saves Permissions for a limited restart through the reducer")
+  func limitedRestartCheckpoint() throws {
     // When this fails, a repair restart reopens Setup on Key, Practice or the film with the
-    // dictation key still blocked, or completed Setup blocks the restart.
+    // dictation key still blocked, loses the person's picks, or rewrites a completed Setup.
     func saved(_ step: OnboardingStep, from origin: OnboardingStep? = nil) throws -> Data {
       var s = Self.at(step)
+      s.choices = OnboardingChoices(languageMode: .auto, speech: .parakeet, polish: "eg1.mini")
       s.downloadsReturn = origin
       return try OnboardingCheckpoint(state: s, startedAt: .distantPast, savedAt: .distantPast)
         .encoded()
     }
+    let now = Date(timeIntervalSince1970: 9)
+    func moved(_ data: Data?, _ legacy: OnboardingState = .settingUp) -> OnboardingCheckpoint? {
+      OnboardingCheckpoint.decode(
+        OnboardingCheckpoint.movedForLimitedAccessibility(legacyState: legacy, data: data, now: now))
+    }
     for step in OnboardingFlow.pastPermissions {
-      #expect(
-        OnboardingFlow.limitedRestartMustWait(
-          legacyState: .needsPermissions, checkpointData: try saved(step)), "\(step)")
+      let out = try #require(moved(try saved(step)), "\(step)")
+      #expect(out.step == .permissions && out.choices.speech == .parakeet, "\(step)")
+      #expect(out.startedAt == .distantPast && out.savedAt == now)
     }
-    #expect(
-      OnboardingFlow.limitedRestartMustWait(
-        legacyState: .settingUp, checkpointData: try saved(.downloads, from: .key)))
-    for step: OnboardingStep in [.permissions, .downloads, .welcome] {
-      #expect(
-        !OnboardingFlow.limitedRestartMustWait(
-          legacyState: .needsPermissions, checkpointData: try saved(step)), "\(step)")
+    let fromKey = try #require(moved(try saved(.downloads, from: .key)))
+    #expect(fromKey.step == .permissions && fromKey.downloadsReturn == nil)
+    for step: OnboardingStep in [.permissions, .welcome, .done] {
+      #expect(moved(try saved(step)) == nil, "\(step)")
     }
-    #expect(
-      !OnboardingFlow.limitedRestartMustWait(
-        legacyState: .completed, checkpointData: try saved(.practice)))
-    #expect(!OnboardingFlow.limitedRestartMustWait(legacyState: .completed, checkpointData: nil))
-    #expect(!OnboardingFlow.limitedRestartMustWait(legacyState: .needsPermissions, checkpointData: nil))
+    #expect(moved(try saved(.practice), .completed) == nil)
+    #expect(moved(nil, .needsPermissions) == nil)
   }
 
 }

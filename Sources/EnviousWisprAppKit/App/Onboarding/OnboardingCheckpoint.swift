@@ -51,6 +51,29 @@ struct OnboardingCheckpoint: Codable, Equatable, Sendable {
   }
 }
 
+extension OnboardingCheckpoint {
+  /// #4923: the checkpoint dormant Setup saves before a limited repair restart: the saved state
+  /// meets a Choose Apps fact through the reducer, so a later step returns to Permissions and
+  /// routes that skip Permissions are dropped. Nil when nothing changes: completed Setup, no
+  /// readable checkpoint, an interrupted completion, or a checkpoint already on Permissions.
+  static func movedForLimitedAccessibility(
+    legacyState: OnboardingState, data: Data?, now: Date
+  ) -> Data? {
+    guard decode(data) != nil,
+      case .resume(let state, let startedAt) = OnboardingRestore.resolve(
+        legacyState: legacyState, checkpointData: data,
+        recommend: { _ in OnboardingRecommended() }, saved: OnboardingChoices())
+    else { return nil }
+    var fact = OnboardingReadiness()
+    fact.accessibilityLimited = true
+    let transition = OnboardingFlow.reduce(state, .readinessChanged(fact))
+    guard transition.effects.contains(.persistCheckpoint) else { return nil }
+    return try? OnboardingCheckpoint(
+      state: transition.state, startedAt: startedAt ?? now, savedAt: now
+    ).encoded()
+  }
+}
+
 /// What Setup does at launch.
 enum OnboardingRestore: Equatable, Sendable {
   /// Setup never opens.

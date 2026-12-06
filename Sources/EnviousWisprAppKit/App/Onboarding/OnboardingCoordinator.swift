@@ -257,14 +257,14 @@ final class OnboardingCoordinator {
       resumedFromCheckpoint = false
     case .resume(let restored, let restoredStart):
       state = restored
-      // #4923: a restored step starts from the cached Accessibility answer, so a still-checking
-      // grant blocks forward moves before the first measure.
-      seedAccessibilityFacts(&state.readiness)
       startedAt = restoredStart ?? deps.now()
       resumedFromCheckpoint = true
     }
     minDiskGeneration = deps.refreshDiskSpace()
     isActive = true
+    // #4923: a restored later step meets the cached Accessibility answer before it is shown, so
+    // a Choose Apps grant saves and presents Permissions and a still-checking one blocks.
+    applyCachedAccessibilityBlock()
     onChange?()
     return true
   }
@@ -286,6 +286,9 @@ final class OnboardingCoordinator {
 
   func send(_ event: OnboardingEvent) {
     guard isActive else { return }
+    // #4923: a press decides on the owner's newest Accessibility answer, even before the
+    // observation callback has re-measured readiness.
+    if case .readinessChanged = event {} else { applyCachedAccessibilityBlock() }
     let before = state
     var transition = OnboardingFlow.reduce(state, event)
     if case .refused(let why) = transition.outcome {
@@ -608,6 +611,35 @@ final class OnboardingCoordinator {
     seedAccessibilityFacts(&cleared)
     send(.readinessChanged(cleared))
     refreshReadiness()
+  }
+
+  /// #4923: records a blocking Accessibility fact (limited, checking) that the cached
+  /// classification has and the current readiness lacks. A limited fact moves unfinished Setup
+  /// back to Permissions and saves that checkpoint (reducer), in this main-actor turn.
+  func applyCachedAccessibilityBlock() {
+    var readiness = state.readiness
+    seedAccessibilityFacts(&readiness)
+    let adds =
+      (readiness.accessibilityLimited && !state.readiness.accessibilityLimited)
+      || (readiness.accessibilityChecking && !state.readiness.accessibilityChecking)
+    guard adds else { return }
+    readiness.accessibilityGranted = false
+    send(.readinessChanged(readiness))
+  }
+
+  /// #4923: called before a limited repair restart quits. Running Setup moves through `send`;
+  /// dormant Setup rewrites its saved checkpoint through the same reducer, with no window and
+  /// no download. Completed Setup and a checkpoint already on Permissions are left alone.
+  func saveForLimitedRestart() {
+    if isActive {
+      applyCachedAccessibilityBlock()
+      return
+    }
+    if let data = OnboardingCheckpoint.movedForLimitedAccessibility(
+      legacyState: deps.legacyState(), data: deps.checkpointData(), now: deps.now())
+    {
+      deps.writeCheckpoint(data)
+    }
   }
 
   /// #4923: the blocking Accessibility facts (limited, checking) from the owner's cached

@@ -4251,7 +4251,13 @@ package final class WisprBootstrapper {
     // the Setup window (Setup reopens on its saved Permissions step); every other guard applies.
     permissions.requestRepairRelaunch = { [weak self] kind, commit, notRelaunched, stillWanted in
       AppRelauncher.relaunchWhenIdle(
-        isBusy: { [weak self] in self?.repairRelaunchBusy(kind) ?? true }, stillWanted: stillWanted,
+        isBusy: { [weak self] in
+          guard let self else { return true }
+          // #4923: Setup is saved on Permissions before every check, so the restart reopens it
+          // there whether Setup is running, dormant or never opened this launch.
+          if kind == .limited { setupSession.saveForLimitedRestart() }
+          return repairRelaunchBusy(kind)
+        }, stillWanted: stillWanted,
         onTerminationCommit: commit, onNotRelaunched: { notRelaunched($0 == .notWanted) })
     }
     AppLanguagePreference.live.forgetUnshippedOverride()
