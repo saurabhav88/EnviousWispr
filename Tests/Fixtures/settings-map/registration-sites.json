@@ -32,9 +32,6 @@
  "CustomTermsSection.swift | settingsMapRegistration | .yourWordsClearSearch",
  "CustomTermsSection.swift | settingsMapRegistration | .yourWordsMassEdit",
  "CustomTermsSection.swift | settingsMapRegistration | .yourWordsSearch",
- "DictionaryPageView.swift | settingsMapRegistration | .yourWordsAdd",
- "DictionaryPageView.swift | settingsMapRegistration | .yourWordsExport",
- "DictionaryPageView.swift | settingsMapRegistration | .yourWordsImport",
  "DictionarySettingsHeading.swift | SettingsSectionHeading | map .id(.sectionDictionary)",
  "DictionarySettingsHeading.swift | SettingsSectionHeading | map .id(.sectionDictionary)",
  "DictionarySettingsHeading.swift | settingsMapRegistration | .enableDictionary",
@@ -226,5 +223,8 @@
  "SpokenPunctuationConfigureSheet.swift | SettingsRow | exempt .sheetOrPopoverContent",
  "SpokenPunctuationStartWordRow.swift | SettingsRow | exempt .sheetOrPopoverContent",
  "SwitchingFromAnotherAppCard.swift | settingsMapRegistration | .exempt(.switchingHandoffCard)",
- "TranscribeFileView.swift | settingsMapRegistration | .transcribeFileSteps"
+ "TranscribeFileView.swift | settingsMapRegistration | .transcribeFileSteps",
+ "YourWordsTab.swift | settingsMapRegistration | .yourWordsAdd",
+ "YourWordsTab.swift | settingsMapRegistration | .yourWordsExport",
+ "YourWordsTab.swift | settingsMapRegistration | .yourWordsImport"
 ]

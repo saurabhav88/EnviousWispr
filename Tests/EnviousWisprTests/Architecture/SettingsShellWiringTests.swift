@@ -90,9 +90,9 @@ struct SettingsShellWiringTests {
         == DictionaryWiring(
           headingCalls: ["isEnabled: $settings.wordCorrectionEnabled"],
           pageToggles: 0,
-          // #5007: the heading's one binding, plus two read-only reads that feed
-          // DictionaryPausedNotice (the tab body and the Your Words banners); neither writes.
-          settingReferences: 3,
+          // #5007: the heading's one binding, plus one read-only read that feeds
+          // DictionaryPausedNotice for the non-Your-Words tabs (YourWordsTab reads its own).
+          settingReferences: 2,
           toggles: [
             "caption=\"\" isOn=$isEnabled .labelsHidden() .toggleStyle(BrandedToggleStyle()) .fixedSize() .accessibilityLabel(Text(Copy.enableTitle))"
           ],

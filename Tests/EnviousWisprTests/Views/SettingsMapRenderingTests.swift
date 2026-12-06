@@ -660,7 +660,10 @@ struct SettingsMapRenderingTests {
     let content: AnyView =
       switch tab {
       case .yourWords:
-        AnyView(CustomTermsSection(initialSearchQuery: searching ? "envious" : "") { EmptyView() })
+        AnyView(
+          CustomTermsSection(list: CustomTermListProjection(initialQuery: searching ? "envious" : "")) {
+            EmptyView()
+          })
       case .vocabularyPacks: AnyView(VocabPacksSection())
       case .selfLearning: AnyView(SelfLearningSection())
       case .contacts: AnyView(ContactsSection())

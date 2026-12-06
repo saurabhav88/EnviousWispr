@@ -159,4 +159,55 @@ struct CustomTermListProjectionTests {
     list.libraryChanged([zuluNowShipped, Self.alpha], revision: 2)
     #expect(list.selectedIDs.isEmpty)
   }
+  // MARK: - #5007: library-only data (Fixes when you say, the export snapshot)
+
+  @Test("Fixes when you say follows an alias edit and is empty for a word with none")
+  func aliasEditUpdatesTheRow() {
+    let (list, _) = loaded()
+    #expect(list.aliasesText(for: Self.kubernetes.id) == "cube nets")
+    #expect(list.aliasesText(for: Self.zulu.id) == "")
+    var edited = Self.kubernetes
+    edited.aliases = ["cube nets", "cooper netties"]
+    list.libraryChanged([Self.zulu, edited, Self.alpha, Self.shipped], revision: 2)
+    #expect(list.aliasesText(for: Self.kubernetes.id) == "cube nets, cooper netties")
+    #expect(list.libraryPreparationCount == 2)
+  }
+
+  @Test("only a new library revision prepares library data; search, pills, pages, locale and reads do not")
+  func libraryDataIsPreparedOncePerRevision() {
+    let many = (0..<120).map { CustomWord(canonical: String(format: "word%03d", $0)) }
+    let (list, counter) = loaded(many)
+    #expect(list.libraryPreparationCount == 1)
+    list.libraryChanged(many, revision: 1)
+    list.query = "word01"
+    list.category = .general
+    list.autoLearnedOnly = true
+    list.autoLearnedOnly = false
+    list.category = nil
+    list.query = ""
+    list.currentPage = 2
+    list.localeChanged("zz_ZZ")
+    _ = list.aliasesText(for: many[0].id)
+    _ = list.exportableWords
+    #expect(list.libraryPreparationCount == 1)
+    // The filtered list did rebuild for those inputs: one hand-over plus six input changes
+    // plus the locale.
+    #expect(counter.builds == 8)
+  }
+
+  @Test("the export snapshot is the whole library's own words, whatever the search, pills and page show")
+  func exportIgnoresSearchFiltersAndPaging() {
+    let many = (0..<120).map {
+      CustomWord(canonical: String(format: "word%03d", $0), category: $0.isMultiple(of: 2) ? .person : .brand)
+    }
+    let library = many + [Self.shipped]
+    let (list, _) = loaded(library)
+    list.query = "word1"
+    list.category = .person
+    list.currentPage = 1
+    #expect(list.prepared.words.count < many.count)
+    #expect(list.exportableWords == CustomWordsExportAction.exportableWords(from: library))
+    #expect(list.exportableWords.count == 120)
+    #expect(!list.exportableWords.contains { $0.id == Self.shipped.id })
+  }
 }

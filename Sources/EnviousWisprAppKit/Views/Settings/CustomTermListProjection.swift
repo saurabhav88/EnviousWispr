@@ -13,10 +13,15 @@ import Foundation
 /// prepared list and slices one page of it. A page change, a selection change or an
 /// Edit click is not an input, so it reuses the prepared list.
 ///
-/// The view owns one of these in `@State` and feeds it the coordinator's library
-/// through `libraryChanged(_:revision:)`. Until the first library arrives,
-/// `hasLibrary` is false, so the view never shows "No words yet" for a library it
-/// has not been given.
+/// The mounted Your Words tab owns one of these in `@State` (#5007) and hands the
+/// same instance to the list and to the toolbar's Export button; the list feeds it
+/// the coordinator's library through `libraryChanged(_:revision:)`. Until the first
+/// library arrives, `hasLibrary` is false, so the view never shows "No words yet"
+/// for a library it has not been given.
+///
+/// Library-only data (each word's "Fixes when you say" text and the unfiltered
+/// export snapshot) is prepared once per library revision, in the same measured
+/// build, and never by a search, a pill, a page, a locale change or an Edit click.
 @MainActor
 @Observable
 final class CustomTermListProjection {
@@ -47,6 +52,16 @@ final class CustomTermListProjection {
 
   private(set) var prepared = Prepared()
   private(set) var hasLibrary = false
+  /// The words Export writes: `CustomWordsExportAction.exportableWords(from:)` over
+  /// the WHOLE library, so search, the pills and the page never narrow an export.
+  /// The toolbar reads this one array for both the count it shows and the payload
+  /// it hands over (#1697).
+  private(set) var exportableWords: [CustomWord] = []
+  /// How many times library-only data was prepared. Read by tests to prove that
+  /// only a new library revision pays for it.
+  @ObservationIgnored private(set) var libraryPreparationCount = 0
+  /// Each word's aliases as one display line, keyed by word id.
+  @ObservationIgnored private var aliasesText: [UUID: String] = [:]
 
   @ObservationIgnored private var library: [CustomWord] = []
   @ObservationIgnored private var libraryRevision: Int?
@@ -67,6 +82,10 @@ final class CustomTermListProjection {
     return CustomTermListPolicy.paged(prepared.words, page: safePage)
   }
 
+  /// The "Fixes when you say" line for a word: its aliases, comma-separated, or
+  /// empty when it has none. Prepared with the library, never while drawing.
+  func aliasesText(for id: UUID) -> String { aliasesText[id] ?? "" }
+
   /// Hand over the coordinator's library. `revision` is the coordinator's write
   /// counter, so a call with the revision already prepared does nothing.
   func libraryChanged(_ words: [CustomWord], revision: Int) {
@@ -74,7 +93,7 @@ final class CustomTermListProjection {
     library = words
     libraryRevision = revision
     hasLibrary = true
-    rebuild()
+    rebuild(libraryChanged: true)
     // Prune against current ELIGIBILITY, not merely current ID existence:
     // if a live refresh replaces an already-selected ID with a word that
     // still exists but is no longer the user's own, drop it too (#1703).
@@ -94,12 +113,14 @@ final class CustomTermListProjection {
     rebuild()
   }
 
-  /// The one place the list is filtered and sorted, with the current locale.
-  private func rebuild(locale: String = Locale.current.identifier) {
+  /// The one place the list is filtered and sorted, with the current locale. A new
+  /// library also prepares the library-only data here, inside the same measured span.
+  private func rebuild(locale: String = Locale.current.identifier, libraryChanged: Bool = false) {
     guard hasLibrary else { return }
     preparedLocale = locale
     let revision = probe.map { _ in probeCounter.next() }
     if let revision { probe?.emit(.projectionStarted(revision: revision)) }
+    if libraryChanged { prepareLibraryData() }
     let words = CustomTermListPolicy.filtered(
       library, query: query, category: category, autoLearnedOnly: autoLearnedOnly)
     prepared = Prepared(
@@ -109,5 +130,13 @@ final class CustomTermListProjection {
     }
     // A shorter list can leave the current page past the end; step back to the last page.
     if currentPage >= prepared.pageCount { currentPage = max(0, prepared.pageCount - 1) }
+  }
+
+  private func prepareLibraryData() {
+    libraryPreparationCount += 1
+    exportableWords = CustomWordsExportAction.exportableWords(from: library)
+    aliasesText = Dictionary(
+      library.map { ($0.id, $0.aliases.joined(separator: ", ")) },
+      uniquingKeysWith: { first, _ in first })
   }
 }
