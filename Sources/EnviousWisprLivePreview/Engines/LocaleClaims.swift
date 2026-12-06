@@ -510,8 +510,16 @@ package actor LocaleClaims {
       if leases[tag] != nil {
         result = .deferred
       } else {
-        await sweepLocked(trigger: "remove")
-        result = dispositions[tag] == nil ? .released : .releaseRefused
+        let swept = await sweepLocked(trigger: "remove")
+        if dispositions[tag] == nil {
+          result = .released
+        } else if leases[tag] != nil || swept.skippedInUse(tag) {
+          // A preview took the language while the sweep read Apple's list: the sweep after its last
+          // use gives the claim back, exactly as for a lease that existed before Remove.
+          result = .deferred
+        } else {
+          result = .releaseRefused
+        }
       }
     }
     unlock()
@@ -728,10 +736,19 @@ package actor LocaleClaims {
     let heldAfter = Self.heldList(await inventory.reserved())
     await log("sweep trigger=\(trigger) held_before=\(listed.count) released=\(released) held_after=\(heldAfter)")
     wakeUnprotectedRemovalWaiters(except: skippedInUse)
-    return .swept
+    return .swept(skippedInUse: skippedInUse)
   }
 
-  private enum SweepResult { case unknownRead, otherCopyRunning, swept }
+  private enum SweepResult: Equatable {
+    case unknownRead, otherCopyRunning
+    /// A completed pass, with the tags it skipped because a preview was using them.
+    case swept(skippedInUse: Set<String>)
+
+    func skippedInUse(_ tag: String) -> Bool {
+      if case .swept(let skipped) = self { return skipped.contains(tag) }
+      return false
+    }
+  }
 
   /// Why `tag` must not be released right now, or nil.
   private func protection(of tag: String) -> String? {

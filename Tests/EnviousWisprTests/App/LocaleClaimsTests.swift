@@ -287,6 +287,26 @@ struct LocaleClaimsTests {
     #expect(store.load().isEmpty, "the next sweep finishes it")
   }
 
+  @Test("A preview that starts while Remove's pass reads Apple's list makes Remove defer")
+  func previewStartingDuringRemoveDefers() async throws {
+    let fake = FakeInventory()
+    let subject = await claims(fake, store: .ephemeral())
+    let hr = Locale(identifier: "hr-HR")
+    #expect(try await keep("hr-HR", on: subject) == .kept)
+    let gate = Gate()
+    defer { gate.open() }
+    await fake.setOnRead { await gate.wait() }
+    let removing = Task { await subject.remove(hr) }
+    try await BoundedWait.until(gate.entered)
+    let lease = try #require(try await bounded(gate) { await subject.beginUse(hr) })
+    await fake.setOnRead(nil)
+    gate.open()
+    #expect(try await BoundedWait.result(of: removing).get() == .deferred, "the sheet then watches for the pack to go")
+    await subject.endUse(lease)
+    _ = try await BoundedWait.result(of: Task { await subject.waitForQueuedSweeps() })
+    #expect(await fake.reserved.isEmpty, "the preview's end gives the claim back")
+  }
+
   @Test("Remove during a preview defers, and the preview's end gives the claim back")
   func removeDefersToTheLastLease() async throws {
     let fake = FakeInventory()
