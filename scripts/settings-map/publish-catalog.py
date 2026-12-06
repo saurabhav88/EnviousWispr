@@ -42,6 +42,8 @@ MAPPING = "scripts/settings-map/catalog-surfaces.json"
 MAP_FILE = "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift"
 ID_FILE = "Sources/EnviousWisprAppKit/Views/Settings/SettingsMapID.swift"
 TAB_FILE = "Sources/EnviousWisprAppKit/Views/Settings/DictionaryTab.swift"
+# The one SettingsMap.swift line that declares every Dictionary tab section (#5007).
+TAB_GENERATOR = re.compile(r"\bid:\s*tab\.mapID,\s*structure:\s*\.tab\b")
 KINDS = {"window", "menu", "sidebar_group", "page", "section", "control", "sheet", "step", "menu_item"}
 
 
@@ -82,7 +84,7 @@ def declaration_lines(map_source, id_source, parents, choices, tabs=None, tab_so
     generators = [n for n, text in enumerate(map_lines, 1)
                   if re.search(r"\bid:\s*id,\s*structure:\s*\.item,\s*item:\s*\.choice\b", text)]
     tab_generators = [n for n, text in enumerate(map_lines, 1)
-                      if re.search(r"\bid:\s*tab\.mapID,\s*structure:\s*\.tab\b", text)]
+                      if TAB_GENERATOR.search(text)]
     found = {}
     for raw, case in cases.items():
         pattern = re.compile(r"(id: \.|\(\.)" + re.escape(case) + r"\b")
@@ -331,9 +333,12 @@ def run_unlocked(args):
     choices = {n["id"] for n in export["nodes"] if n.get("kind") == "choice"}
     tabs = {n["id"]: n["dictionaryTab"] for n in export["nodes"]
             if n.get("dictionaryTab") and n.get("parent") == "page.dictionary"}
+    map_source = git_show(revision, MAP_FILE).decode()
+    # Revisions before the #5007 tab strip declare each tab section on its own line and have no
+    # DictionaryTab.swift; only a revision with the generator line needs it.
+    tab_source = git_show(revision, TAB_FILE).decode() if TAB_GENERATOR.search(map_source) else ""
     declarations = declaration_lines(
-        git_show(revision, MAP_FILE).decode(), git_show(revision, ID_FILE).decode(), parents, choices,
-        tabs, git_show(revision, TAB_FILE).decode())
+        map_source, git_show(revision, ID_FILE).decode(), parents, choices, tabs, tab_source)
     date = args.date or datetime.date.today().isoformat()
     connection = sqlite3.connect(f"file:{catalog_db}?mode=ro", uri=True)
     statements, owned, new, stale = plan(export, mapping, connection, declarations, revision[:12], export_hash, date)

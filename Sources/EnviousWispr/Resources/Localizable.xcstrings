@@ -91879,25 +91879,25 @@
         }
       }
     },
-    "Press Undo on the pill that shows the word. Later, you can remove it in Your Words, under Auto-learned." : {
-      "comment" : "Dictionary Help answer. Your Words is a tab name; Auto-learned a filter name.",
+    "Press Undo on the pill that shows the word. Later, open Your Words and choose Auto-learned. If it learned a new word, delete that word. If it learned a mishearing for a word you added, press Edit on that word and remove only that mishearing." : {
+      "comment" : "Dictionary Help answer. Your Words is a tab name; Auto-learned a filter name; Edit a button name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicke in der Anzeige mit dem Wort auf „Rückgängig“. Später kannst du es unter „Deine Wörter“ bei „Automatisch gelernt“ entfernen."
+            "value" : "Klicke in der Anzeige mit dem Wort auf „Rückgängig“. Öffne später „Deine Wörter“ und wähle „Automatisch gelernt“. Wurde ein neues Wort gelernt, lösche dieses Wort. Wurde eine Fehlerkennung für ein Wort gelernt, das du hinzugefügt hast, klicke bei diesem Wort auf „Bearbeiten“ und entferne nur diese Fehlerkennung."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez sur Annuler dans la pastille qui affiche le mot. Plus tard, vous pouvez le supprimer dans Vos mots, sous Appris automatiquement."
+            "value" : "Cliquez sur Annuler dans la pastille qui affiche le mot. Plus tard, ouvrez Vos mots et choisissez Appris automatiquement. Si un nouveau mot a été appris, supprimez ce mot. Si une erreur de transcription a été apprise pour un mot que vous avez ajouté, cliquez sur Modifier pour ce mot et supprimez seulement cette erreur de transcription."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa Deshacer en la píldora que muestra la palabra. Más tarde, puedes quitarla en Tus palabras, en Aprendidas automáticamente."
+            "value" : "Pulsa Deshacer en la píldora que muestra la palabra. Más tarde, abre Tus palabras y elige Aprendidas automáticamente. Si la app ha aprendido una palabra nueva, elimínala. Si ha asociado un error de reconocimiento a una palabra que añadiste, pulsa Editar en esa palabra y elimina solo ese error de reconocimiento."
           }
         }
       }

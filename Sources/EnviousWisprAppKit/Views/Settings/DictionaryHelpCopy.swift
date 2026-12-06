@@ -83,8 +83,8 @@ enum DictionaryHelpCopy {
       question: LocalizedStringResource(
         "How do I take back a word it learned?", comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "Press Undo on the pill that shows the word. Later, you can remove it in Your Words, under Auto-learned.",
-        comment: "Dictionary Help answer. Your Words is a tab name; Auto-learned a filter name.")),
+        "Press Undo on the pill that shows the word. Later, open Your Words and choose Auto-learned. If it learned a new word, delete that word. If it learned a mishearing for a word you added, press Edit on that word and remove only that mishearing.",
+        comment: "Dictionary Help answer. Your Words is a tab name; Auto-learned a filter name; Edit a button name.")),
     Question(
       icon: "nosign",
       question: LocalizedStringResource("Why was a word blocked?", comment: "Dictionary Help question."),

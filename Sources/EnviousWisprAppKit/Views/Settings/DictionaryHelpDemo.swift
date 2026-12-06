@@ -34,6 +34,9 @@ struct DictionaryHelpDemo: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var colorScheme
   @State private var phase: Phase = .heard
+  /// False while the main window is minimized, hidden or covered (#5174). Absent outside the
+  /// main window, where it counts as seen.
+  @Environment(MainWindowOnScreen.self) private var mainWindowOnScreen: MainWindowOnScreen?
   @State private var isMounted = false
   @State private var isInViewport = true
   @State private var width: CGFloat = 0
@@ -42,9 +45,11 @@ struct DictionaryHelpDemo: View {
   /// the playback task only moves `phase` when motion is allowed.
   private var shownPhase: Phase { reduceMotion ? .learned : phase }
 
-  /// Mounted and overlapping the visible part of the scroll view. Outside a scroll view
-  /// (no `.scrollView` bounds) mounting alone counts.
-  private var isOnScreen: Bool { isMounted && isInViewport }
+  /// Mounted, overlapping the visible part of the scroll view and in a window someone can see.
+  /// Outside a scroll view (no `.scrollView` bounds) the viewport test passes.
+  private var isOnScreen: Bool {
+    isMounted && isInViewport && (mainWindowOnScreen?.isOnScreen ?? true)
+  }
 
   var body: some View {
     let layout =
