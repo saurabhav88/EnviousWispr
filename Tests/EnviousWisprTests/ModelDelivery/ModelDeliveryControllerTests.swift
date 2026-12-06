@@ -41,6 +41,15 @@ import EnviousWisprAppKitTestSupport
         }
       }
     }
+    /// Values of every `flag_active` for `flag`, in order.
+    func flagValues(_ flag: String) -> [String] {
+      lock.lock()
+      defer { lock.unlock() }
+      return events.compactMap {
+        guard case .flagActive(let name, let value) = $0, name == flag else { return nil }
+        return value
+      }
+    }
   }
 
   private func makeRegistration(
@@ -556,6 +565,127 @@ import EnviousWisprAppKitTestSupport
       defer { lock.unlock() }
       return bytes
     }
+  }
+
+  // MARK: - File-job cap override (#5266, D5 §1)
+
+  enum CapInput: Sendable, CustomTestStringConvertible {
+    case absent, integer(Int), text(String), flag(Bool), fraction(Double)
+    var testDescription: String { "\(self)" }
+  }
+
+  @Test(
+    "the cap reads only an integer for the exact family and clamps it to 1...8",
+    arguments: [
+      (CapInput.absent, 4), (.integer(1), 1), (.integer(4), 4), (.integer(8), 8),
+      (.integer(0), 1), (.integer(-3), 1), (.integer(9), 8), (.integer(1_000_000), 8),
+      (.text("2"), 4), (.flag(true), 4), (.fraction(2.5), 4), (.fraction(2), 2),
+    ])
+  func capResolver(input: CapInput, expected: Int) {
+    let defaults = testDefaults()
+    let key = DeliveryFlags.key("maxConcurrentFiles", family: .egOneMini)
+    #expect(key == "modelDelivery.eg_one_mini.maxConcurrentFiles")
+    // An adjacent family's key never supplies Mini's cap.
+    defaults.set(2, forKey: DeliveryFlags.key("maxConcurrentFiles", family: .egOneMicro))
+    switch input {
+    case .absent: break
+    case .integer(let value): defaults.set(value, forKey: key)
+    case .text(let value): defaults.set(value, forKey: key)
+    case .flag(let value): defaults.set(value, forKey: key)
+    case .fraction(let value): defaults.set(value, forKey: key)
+    }
+    #expect(DeliveryFlags.maxConcurrentFiles(family: .egOneMini, defaults: defaults) == expected)
+  }
+
+  @Test func capIsReportedOnceAtAcceptanceAndReadAgainForTheNextFetch() async throws {
+    let registration = try parkedRegistration(size: 1_000, bodyBytes: 10)
+    let identity = registration.manifest.identity
+    let suite = testDefaultsSuite()
+    let key = DeliveryFlags.key("maxConcurrentFiles", family: identity.family)
+    TestDefaults.suite(suite)!.set(2, forKey: key)
+    let controller = ModelDeliveryController(
+      defaults: TestDefaults.suite(suite)!, availableDiskBytes: { _ in .max })
+    await controller.setBackoffSleepForTesting(Self.noBackoff)
+    let log = EventLog()
+    await controller.addEventObserver { _, event in log.append(event) }
+    let (started, signal) = AsyncStream<Void>.makeStream()
+    await controller.addStateObserver { id, state in
+      if id == identity, case .downloading = state { signal.yield(()) }
+    }
+
+    let first = Task { await controller.ensureModelAvailable(registration) }
+    guard await waitFor(started) else {
+      _ = await controller.cancel(identity)
+      _ = await first.value
+      Issue.record("the first attempt never reached downloading")
+      return
+    }
+    #expect(log.flagValues("maxConcurrentFiles") == ["2"])
+    signal.finish()
+    // A change after acceptance neither changes nor repeats this attempt's report.
+    TestDefaults.suite(suite)!.set(99, forKey: key)
+    _ = await controller.cancel(identity)
+    _ = await first.value
+    #expect(log.flagValues("maxConcurrentFiles") == ["2"])
+
+    // The next accepted fetch reads the new value (99 clamps to 8).
+    try FileManager.default.removeItem(
+      at: ModelDeliveryController.stagingDirectoryURL(for: registration))
+    let mirror = registration.manifest.sources[0].baseURL
+    DeliveryStubProtocol.enqueue(
+      url: mirror.appendingPathComponent("held.bin").absoluteString,
+      .init(
+        status: 200, headers: ["Content-Length": "1000"],
+        body: Data(repeating: 1, count: 10), hangAfterBody: true))
+    let (startedAgain, signalAgain) = AsyncStream<Void>.makeStream()
+    await controller.addStateObserver { id, state in
+      if id == identity, case .downloading = state { signalAgain.yield(()) }
+    }
+    let second = Task { await controller.ensureModelAvailable(registration) }
+    guard await waitFor(startedAgain) else {
+      _ = await controller.cancel(identity)
+      _ = await second.value
+      Issue.record("the second attempt never reached downloading")
+      return
+    }
+    signalAgain.finish()
+    #expect(log.flagValues("maxConcurrentFiles") == ["2", "8"])
+    _ = await controller.cancel(identity)
+    _ = await second.value
+  }
+
+  enum NoCapReport: CaseIterable, Sendable { case effectiveDefault, markerHit, noFetchProbe, diskRefusal }
+
+  @Test(
+    "no cap report without an accepted fetch with a non-default cap",
+    arguments: NoCapReport.allCases)
+  func noCapReport(_ path: NoCapReport) async throws {
+    let registration = try makeRegistration(files: ManifestFixture.smallFiles)
+    let suite = testDefaultsSuite()
+    TestDefaults.suite(suite)!.set(
+      path == .effectiveDefault ? 4 : 2,
+      forKey: DeliveryFlags.key("maxConcurrentFiles", family: registration.manifest.identity.family))
+    let controller = ModelDeliveryController(
+      defaults: TestDefaults.suite(suite)!,
+      availableDiskBytes: { _ in path == .diskRefusal ? 1 : .max })
+    await controller.setBackoffSleepForTesting(Self.noBackoff)
+    let log = EventLog()
+    await controller.addEventObserver { _, event in log.append(event) }
+    switch path {
+    case .effectiveDefault:
+      _ = await controller.ensureModelAvailable(registration)  // accepted, then unreachable
+      #expect(log.names.contains("started"))
+    case .markerHit:
+      try seedValidCache(registration)
+      #expect(await controller.ensureModelAvailable(registration) == .admitted)
+      #expect(await controller.ensureModelAvailable(registration) == .admitted)
+    case .noFetchProbe:
+      #expect(await controller.admitIfComplete(registration) == false)
+    case .diskRefusal:
+      _ = await controller.ensureModelAvailable(registration)
+      #expect(log.names == ["failed:insufficient_disk"])
+    }
+    #expect(log.flagValues("maxConcurrentFiles").isEmpty)
   }
 
   // MARK: - Nonisolated staging authority (#2109)

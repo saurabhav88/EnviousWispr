@@ -49,6 +49,24 @@ public struct DeliveryFlags: Sendable {
       forceRevalidate: defaults.bool(forKey: key("forceRevalidate", family: family)))
   }
 
+  /// #5266 (D5 §1): the cap on whole-file jobs one eligible attempt runs at
+  /// once, from `modelDelivery.<family>.maxConcurrentFiles`. Missing or not an
+  /// integer means the default 4 (a boolean, string or fraction is not an
+  /// integer); integers clamp to 1...8. Read once per ACCEPTED fetch, not in
+  /// `snapshot`, because `snapshot` runs before the cache-hit fast path and on
+  /// no-fetch probes, where a cap has no effect to report.
+  static let defaultMaxConcurrentFiles = 4
+
+  static func maxConcurrentFiles(family: ModelFamily, defaults: UserDefaults) -> Int {
+    guard
+      let number = defaults.object(forKey: key("maxConcurrentFiles", family: family)) as? NSNumber,
+      CFGetTypeID(number) != CFBooleanGetTypeID()
+    else { return defaultMaxConcurrentFiles }
+    let value = number.doubleValue
+    guard value.isFinite, value.rounded() == value else { return defaultMaxConcurrentFiles }
+    return Int(min(8, max(1, value)))
+  }
+
   /// Non-default observations for `flag_active` proof (D5 §1). `enabled` is
   /// reported by the ADAPTER at its bypass site (this snapshot only runs when
   /// delivery is on).
@@ -1191,6 +1209,13 @@ public actor ModelDeliveryController {
     // reproduced files here for exactly this reason.
     let resumed = stagedBytes > 0 || donorStagedFiles > 0
     emit(identity, .attemptStarted(resumed: resumed))
+    // #5266: the file-job cap is read once here, at the accepted fetch, and
+    // reported only when it differs from the default (D5 §1).
+    let maxConcurrentFiles = DeliveryFlags.maxConcurrentFiles(
+      family: identity.family, defaults: defaults)
+    if maxConcurrentFiles != DeliveryFlags.defaultMaxConcurrentFiles {
+      emit(identity, .flagActive(flag: "maxConcurrentFiles", value: String(maxConcurrentFiles)))
+    }
     let startedAt = ContinuousClock.now
     setState(
       identity,
