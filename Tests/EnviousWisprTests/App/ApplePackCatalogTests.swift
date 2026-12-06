@@ -238,10 +238,11 @@ struct ApplePackCatalogTests {
       ),
       claims: claims)
 
-    async let install: PackInstallResult = catalog.install(tag: tag)
+    let install = Task { try await catalog.install(tag: tag) }
     #expect(await duringInstall.wait(), "the fake installer never ran")
     await releaseInstall.open()
-    _ = try await install
+    // Bounded: a lock held across the transfer would block the fake's sweep forever.
+    _ = try await BoundedWait.result(of: install, onExpiry: { Task { await releaseInstall.open() } }).get()
 
     #expect(
       await observed.value == 1,

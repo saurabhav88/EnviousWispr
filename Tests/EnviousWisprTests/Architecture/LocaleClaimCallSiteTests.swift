@@ -27,11 +27,17 @@ struct LocaleClaimCallSiteTests {
     var description: String { "\(context) -> \(callee) (line \(line))" }
   }
 
-  /// Calls that can take a claim, in normalized form. `inventory.reserve` is `LocaleClaims`'
-  /// injected seam; `AssetInventory.reserve` and `.assetInstallationRequest` are Apple's.
-  static let watched: Set<String> = [
-    "inventory.reserve", "AssetInventory.reserve", "AssetInventory.assetInstallationRequest",
-  ]
+  /// Whether a normalized name chain can take a claim: any `assetInstallationRequest`, and any
+  /// `reserve` reached through an inventory (`inventory`, `AssetInventory`, `LocaleInventory.live`,
+  /// so the live adapter cannot be called around `LocaleClaims`). Other `reserve`s (credential
+  /// turns, status item placement) have no inventory in their chain.
+  static func isWatched(_ callee: String) -> Bool {
+    let parts = callee.split(separator: ".").map(String.init)
+    guard parts.count >= 2, let last = parts.last else { return false }
+    if last == "assetInstallationRequest" { return true }
+    guard last == "reserve" else { return false }
+    return parts.dropLast().contains { $0.lowercased().hasSuffix("inventory") }
+  }
 
   /// The callee read from syntax nodes, not printed text: canonical names only (`identifier?.name`
   /// strips backticks), so escaping, comments and line breaks
@@ -93,7 +99,7 @@ struct LocaleClaimCallSiteTests {
     /// claim through an alias. Inner links of a chain (`self.inventory`) never match.
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
       if let callee = LocaleClaimCallSiteTests.normalizedCallee(ExprSyntax(node)),
-        LocaleClaimCallSiteTests.watched.contains(callee)
+        LocaleClaimCallSiteTests.isWatched(callee)
       {
         found.append(
           Site(
@@ -326,6 +332,16 @@ struct LocaleClaimCallSiteTests {
         actor ApplePreviewRecognizer {
           func prepare() async throws {
             _ = try await `AssetInventory`.`reserve`(locale: locale)
+          }
+        }
+        """
+      ),
+      (
+        "Sources/EnviousWisprLivePreview/Engines/ApplePreviewRecognizer.swift",
+        """
+        actor ApplePreviewRecognizer {
+          func prepare() async throws {
+            _ = try await LocaleInventory.live.reserve(locale)
           }
         }
         """
