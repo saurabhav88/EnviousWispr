@@ -76,7 +76,7 @@ enum DictionaryHelpCopy {
         "Self-learning has two switches. What does each one do?",
         comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Spellings you saved as Self-Learning in Quick Add are no longer corrected. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work yet.",
+        "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Spellings you saved as Self-Learning in Quick Add are no longer corrected. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work yet.",
         comment: "Dictionary Help answer. Learn new words and Fix words it learned are switch names; Self-Learning and Hard swap are Quick Add save choices.")),
     Question(
       icon: "arrow.uturn.backward",
