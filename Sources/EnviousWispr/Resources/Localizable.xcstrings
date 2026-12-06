@@ -21149,48 +21149,48 @@
         }
       }
     },
-    "Dictionary is off, so dictation doesn't use imported names. Turn on Enable Dictionary to use them again." : {
+    "Dictionary is off, so name corrections are paused. If AI Polish is on, it can still use these names. Turn on Enable Dictionary to resume corrections." : {
       "comment" : "Dictionary, Contacts tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Wörterbuch ist aus, daher nutzt das Diktat keine importierten Namen. Schalte „Wörterbuch aktivieren“ ein, um sie wieder zu nutzen."
+            "value" : "Das Wörterbuch ist deaktiviert. Deshalb werden Namen nicht automatisch korrigiert. Wenn du die KI-Nachbearbeitung aktiviert hast, kann sie die Schreibweise dieser Namen weiterhin als Hinweis nutzen. Schalte „Wörterbuch aktivieren“ ein, damit Namen wieder korrigiert werden."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Dictionnaire est désactivé : la dictée n’utilise pas les noms importés. Activez « Activer le Dictionnaire » pour les utiliser à nouveau."
+            "value" : "Le Dictionnaire est désactivé : les corrections de noms sont suspendues. Si vous avez activé la Retouche IA, elle peut toujours s’appuyer sur l’orthographe de ces noms. Activez « Activer le Dictionnaire » pour reprendre les corrections."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Diccionario está desactivado, así que el dictado no usa los nombres importados. Activa «Activar el Diccionario» para volver a usarlos."
+            "value" : "El Diccionario está desactivado, así que las correcciones de nombres están en pausa. Si el Pulido con IA está activado, puede seguir usando estos nombres. Activa “Activar el Diccionario” para reanudar las correcciones."
           }
         }
       }
     },
-    "Dictionary is off, so dictation doesn't use these words. Turn on Enable Dictionary to use them again." : {
+    "Dictionary is off, so word corrections are paused. If AI Polish is on, it can still use these spellings. Turn on Enable Dictionary to resume corrections." : {
       "comment" : "Dictionary, Your Words tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Wörterbuch ist aus, daher nutzt das Diktat diese Wörter nicht. Schalte „Wörterbuch aktivieren“ ein, um sie wieder zu nutzen."
+            "value" : "Das Wörterbuch ist deaktiviert. Deshalb werden Wörter nicht automatisch korrigiert. Wenn du die KI-Nachbearbeitung aktiviert hast, kann sie diese Schreibweisen weiterhin als Hinweise nutzen. Schalte „Wörterbuch aktivieren“ ein, damit Wörter wieder korrigiert werden."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Dictionnaire est désactivé : la dictée n’utilise pas ces mots. Activez « Activer le Dictionnaire » pour les utiliser à nouveau."
+            "value" : "Le Dictionnaire est désactivé : les corrections de mots sont suspendues. Si la Retouche IA est activée, elle peut toujours utiliser l’orthographe de ces mots. Activez « Activer le Dictionnaire » pour reprendre les corrections."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Diccionario está desactivado, así que el dictado no usa estas palabras. Activa «Activar el Diccionario» para volver a usarlas."
+            "value" : "El Diccionario está desactivado, así que las correcciones de palabras están en pausa. Si el Pulido con IA está activado, puede seguir usando estas grafías. Activa “Activar el Diccionario” para reanudar las correcciones."
           }
         }
       }
@@ -91534,25 +91534,25 @@
         }
       }
     },
-    "Dictionary corrections pause, including fixes from packs and learned words. Your choices stay as they are. You can still add, edit, import and export words." : {
+    "Dictionary corrections pause, including fixes from packs and learned words. If AI Polish is on, it can still use the spellings of words you added. Your choices stay as they are. You can still add, edit, import and export words." : {
       "comment" : "Dictionary Help answer.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Korrekturen durch das Wörterbuch werden ausgesetzt. Das gilt auch für Korrekturen aus Wortschatzpaketen und für Korrekturen anhand gelernter Wörter. Deine Einstellungen bleiben unverändert. Du kannst weiterhin Wörter hinzufügen, bearbeiten, importieren und exportieren."
+            "value" : "Korrekturen durch das Wörterbuch werden ausgesetzt. Das gilt auch für Korrekturen aus Wortschatzpaketen und für Korrekturen anhand gelernter Wörter. Wenn du die KI-Nachbearbeitung aktiviert hast, kann sie die Schreibweisen der Wörter, die du selbst hinzugefügt hast, weiterhin als Hinweise nutzen. Deine Einstellungen bleiben unverändert. Du kannst weiterhin Wörter hinzufügen, bearbeiten, importieren und exportieren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les corrections du Dictionnaire sont suspendues, y compris celles issues des Lexiques et des mots appris. Vos réglages restent inchangés. Vous pouvez toujours ajouter, modifier, importer et exporter des mots."
+            "value" : "Les corrections du Dictionnaire sont suspendues, y compris celles issues des Lexiques et des mots appris. Si vous avez activé la Retouche IA, elle peut toujours s’appuyer sur l’orthographe des mots que vous avez ajoutés. Vos réglages restent inchangés. Vous pouvez toujours ajouter, modifier, importer et exporter des mots."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dejan de aplicarse las correcciones del Diccionario, incluidas las de los Vocabularios y las basadas en palabras aprendidas. Tus ajustes no cambian. Puedes seguir añadiendo, editando, importando y exportando palabras."
+            "value" : "Dejan de aplicarse las correcciones del Diccionario, incluidas las de los Vocabularios y las basadas en palabras aprendidas. Si has activado el Pulido con IA, puede seguir usando como referencia la grafía de las palabras que has añadido. Tus ajustes no cambian. Puedes seguir añadiendo, editando, importando y exportando palabras."
           }
         }
       }
@@ -91764,25 +91764,25 @@
         }
       }
     },
-    "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Words you added and enabled packs still work." : {
+    "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work yet." : {
       "comment" : "Dictionary Help answer. Learn new words and Fix words it learned are switch names.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Neue Wörter lernen“ fügt ein Wort hinzu, wenn du dein Diktat korrigierst. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam."
+            "value" : "„Neue Wörter lernen“ fügt ein Wort hinzu, wenn du dein Diktat korrigierst. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht bereit“ oder „Nicht verfügbar“, kann dieser Schalter noch nicht funktionieren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Apprendre de nouveaux mots » ajoute un mot lorsque vous corrigez votre dictée. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les mots que vous avez ajoutés et les Lexiques activés continuent de s’appliquer."
+            "value" : "« Apprendre de nouveaux mots » ajoute un mot lorsque vous corrigez votre dictée. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les mots que vous avez ajoutés et les Lexiques activés continuent de s’appliquer. Si la mention « Pas prêt » ou « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Aprender palabras nuevas” añade una palabra cuando corriges tu dictado. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. Las palabras que has añadido y los Vocabularios que has activado siguen funcionando."
+            "value" : "“Aprender palabras nuevas” añade una palabra cuando corriges tu dictado. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. Las palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No está listo” o “No disponible”, la función correspondiente aún no funciona."
           }
         }
       }

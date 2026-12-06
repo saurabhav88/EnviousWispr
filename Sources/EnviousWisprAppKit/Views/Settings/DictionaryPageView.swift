@@ -223,7 +223,7 @@ struct DictionaryPausedNotice: View {
     switch tab {
     case .yourWords:
       LocalizedStringResource(
-        "Dictionary is off, so dictation doesn't use these words. Turn on Enable Dictionary to use them again.",
+        "Dictionary is off, so word corrections are paused. If AI Polish is on, it can still use these spellings. Turn on Enable Dictionary to resume corrections.",
         comment:
           "Dictionary, Your Words tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
     case .vocabularyPacks:
@@ -238,7 +238,7 @@ struct DictionaryPausedNotice: View {
           "Dictionary, Self-Learning tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
     case .contacts:
       LocalizedStringResource(
-        "Dictionary is off, so dictation doesn't use imported names. Turn on Enable Dictionary to use them again.",
+        "Dictionary is off, so name corrections are paused. If AI Polish is on, it can still use these names. Turn on Enable Dictionary to resume corrections.",
         comment:
           "Dictionary, Contacts tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
     case .help:

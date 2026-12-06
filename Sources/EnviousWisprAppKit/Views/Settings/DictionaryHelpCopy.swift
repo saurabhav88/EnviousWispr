@@ -76,7 +76,7 @@ enum DictionaryHelpCopy {
         "Self-learning has two switches. What does each one do?",
         comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Words you added and enabled packs still work.",
+        "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work yet.",
         comment: "Dictionary Help answer. Learn new words and Fix words it learned are switch names.")),
     Question(
       icon: "arrow.uturn.backward",
@@ -124,7 +124,7 @@ enum DictionaryHelpCopy {
       question: LocalizedStringResource(
         "What happens when I turn Dictionary off?", comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "Dictionary corrections pause, including fixes from packs and learned words. Your choices stay as they are. You can still add, edit, import and export words.",
+        "Dictionary corrections pause, including fixes from packs and learned words. If AI Polish is on, it can still use the spellings of words you added. Your choices stay as they are. You can still add, edit, import and export words.",
         comment: "Dictionary Help answer.")),
     Question(
       icon: "shippingbox",

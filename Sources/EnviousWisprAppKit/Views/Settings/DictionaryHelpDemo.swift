@@ -12,6 +12,9 @@ import SwiftUI
 /// Motion: the phase lives here, and one `.task(id:)` keyed to whether the demo is on screen
 /// and to Reduce Motion plays it. Leaving Help (the leaf unmounts), scrolling it out of the
 /// pane or turning Reduce Motion on cancels the task; Reduce Motion shows the final frame only.
+/// Help is an eager stack, so scrolling past the demo does not unmount it and `onDisappear`
+/// never fires: "on screen" also needs the demo to overlap the scroll view's visible area
+/// (#5007 whole-diff review), measured as Apple's `onGeometryChange` example does.
 struct DictionaryHelpDemo: View {
   enum Phase { case heard, selected, fixed, learned }
 
@@ -31,12 +34,17 @@ struct DictionaryHelpDemo: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var colorScheme
   @State private var phase: Phase = .heard
-  @State private var isOnScreen = false
+  @State private var isMounted = false
+  @State private var isInViewport = true
   @State private var width: CGFloat = 0
 
   /// What is drawn. With Reduce Motion on it is the final frame from the very first render;
   /// the playback task only moves `phase` when motion is allowed.
   private var shownPhase: Phase { reduceMotion ? .learned : phase }
+
+  /// Mounted and overlapping the visible part of the scroll view. Outside a scroll view
+  /// (no `.scrollView` bounds) mounting alone counts.
+  private var isOnScreen: Bool { isMounted && isInViewport }
 
   var body: some View {
     let layout =
@@ -54,8 +62,12 @@ struct DictionaryHelpDemo: View {
         Color.clear.onAppear { width = proxy.size.width }
           .onChange(of: proxy.size.width) { _, newWidth in width = newWidth }
       })
-    .onAppear { isOnScreen = true }
-    .onDisappear { isOnScreen = false }
+    .onGeometryChange(for: Bool.self) { proxy in
+      guard let viewport = proxy.bounds(of: .scrollView) else { return true }
+      return proxy.frame(in: .scrollView).intersects(CGRect(origin: .zero, size: viewport.size))
+    } action: { isInViewport = $0 }
+    .onAppear { isMounted = true }
+    .onDisappear { isMounted = false }
     .task(id: PlaybackKey(isOnScreen: isOnScreen, reduceMotion: reduceMotion)) { await play() }
   }
 
