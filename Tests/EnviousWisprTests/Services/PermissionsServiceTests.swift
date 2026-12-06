@@ -1303,6 +1303,8 @@ import Testing
       var resets = 0
       var grantOnPrompt = false
       let flags = TestDefaults.permissionFlags()
+      /// When set, each posting read waits here (off main) until the test releases it.
+      var postingGate: PostingGate?
 
       init(trusted: Bool, posting: Bool) {
         self.ax = BoolBox(trusted)
@@ -1316,7 +1318,13 @@ import Testing
         let ax = ax
         let posting = posting
         let trusted = seedTrusted ?? ax.read()
-        let postingReader: (@Sendable () -> Bool)? = postingCheck ? { @Sendable in posting.read() } : nil
+        let gate = postingGate
+        let postingReader: (@Sendable () -> Bool)? =
+          postingCheck
+          ? { @Sendable in
+            gate?.pass()
+            return posting.read()
+          } : nil
         let opener: @MainActor (URL) -> Void = { [weak self] _ in self?.paneOpens += 1 }
         let prompter: @MainActor () -> Bool = { [weak self] in
           self?.prompts += 1
@@ -1346,6 +1354,71 @@ import Testing
           onboardingEverCompleted: { onboarded },
           flagStore: flags)
       }
+    }
+
+    /// Holds a background posting read until released, so a test can change state mid-read.
+    final class PostingGate: @unchecked Sendable {
+      private let entered = DispatchSemaphore(value: 0)
+      private let release = DispatchSemaphore(value: 0)
+      func pass() {
+        entered.signal()
+        _ = release.wait(timeout: .now() + 5)
+      }
+      /// Waits (off main) until a read is held.
+      func waitForRead() async -> Bool {
+        let entered = entered
+        return await withCheckedContinuation { done in
+          DispatchQueue.global().async { done.resume(returning: entered.wait(timeout: .now() + 5) == .success) }
+        }
+      }
+      func open() { release.signal() }
+    }
+
+    @Test("Setup's fresh classification publishes nothing; with the check off it is trust only")
+    func setupFreshReadPublishesNothing() async {
+      // When this fails, Skip ahead's check changes what Setup and the warnings show, or a Mac
+      // without the posting check stops treating a trusted read as ready.
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      #expect(svc.resolvedAccessibilityAccess == .limited)
+      f.posting.set(true)  // switched to Override; the published state has not seen it yet
+      #expect(await svc.liveSetupAccessibility() == .value(.full))
+      #expect(svc.accessibilityAccess == .limited && svc.resolvedAccessibilityAccess == .limited)
+      f.ax.set(false)
+      #expect(await svc.liveSetupAccessibility() == .value(.denied))
+      #expect(svc.accessibilityGranted, "a fresh read never publishes")
+
+      let off = Fixture(trusted: true, posting: false)
+      let unchecked = off.service(postingCheck: false)
+      #expect(unchecked.resolvedAccessibilityAccess == .full)
+      #expect(await unchecked.liveSetupAccessibility() == .value(.full) && off.posting.readCount == 0)
+    }
+
+    @Test("a newer blocking decision during Setup's fresh read wins over its full answer")
+    func newerBlockingDecisionWins() async {
+      // When this fails, Skip ahead opens Practice on a fresh "full" answer although Accessibility
+      // was turned off (or set to Choose Apps) while that answer was being read.
+      let f = Fixture(trusted: true, posting: true)
+      let gate = PostingGate()
+      f.postingGate = gate
+      let svc = f.service(seedPosting: true, onboarded: false)
+      let fresh = Task { await svc.liveSetupAccessibility(deadline: .now + .seconds(5)) }
+      #expect(await gate.waitForRead())  // the background read is past trust, holding posting
+      f.ax.set(false)
+      _ = svc.requestAccessibilityAccess()  // Accessibility is off now: published denied
+      #expect(svc.resolvedAccessibilityAccess == .denied)
+      gate.open()
+      #expect(await fresh.value == .unavailable, "the older full answer was accepted")
+
+      // Control: with no newer decision the same held read is accepted.
+      let g = Fixture(trusted: true, posting: true)
+      let gate2 = PostingGate()
+      g.postingGate = gate2
+      let svc2 = g.service(seedPosting: true, onboarded: false)
+      let fresh2 = Task { await svc2.liveSetupAccessibility(deadline: .now + .seconds(5)) }
+      #expect(await gate2.waitForRead())
+      gate2.open()
+      #expect(await fresh2.value == .value(.full))
     }
 
     @Test("posting is read only with a reader and a trusted answer, in the same read")

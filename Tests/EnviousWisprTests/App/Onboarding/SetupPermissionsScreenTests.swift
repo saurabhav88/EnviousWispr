@@ -197,6 +197,48 @@ struct SetupPermissionsScreenTests {
         == "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
   }
 
+  @Test("Choose Apps shows the repair row and footer; pending reads as Checking, never Allowed")
+  func chooseAppsInputs() {
+    // When this fails, a Choose Apps user sees Allowed (or the ordinary request card that cannot
+    // fix it), or a grant still waiting for its posting answer is shown as done.
+    #expect(P.accessibilityInputs(.classified(.full)) == (true, true, false))
+    #expect(P.accessibilityInputs(.classified(.limited)) == (false, true, true))
+    #expect(P.accessibilityInputs(.classified(.pending)) == (false, false, false))
+    #expect(P.accessibilityInputs(.classified(.denied)) == (false, true, false))
+    #expect(P.accessibilityInputs(.classified(nil)) == (false, false, false))
+    #expect(P.accessibilityInputs(.raw(true)) == (true, true, false), "no posting check: as before")
+    #expect(P.accessibilityInputs(.raw(nil)) == (false, false, false))
+    for microphone: P.Microphone in [.notAsked, .allowed, .turnedOff] {
+      #expect(
+        P.accessibilityRow(
+          microphone: microphone, accessibilityAllowed: false, accessibilityLimited: true)
+          == .limited)
+    }
+    #expect(
+      P.accessibilityRow(
+        microphone: .allowed, accessibilityAllowed: false, accessibilityResolved: false,
+        accessibilityLimited: false) == .later)
+    #expect(
+      P.note(.allowed, accessibilityAllowed: false, waiting: true, accessibilityLimited: true)
+        == "Setup goes on by itself once it's fixed.")
+    #expect(
+      P.note(.allowed, accessibilityAllowed: false, waiting: false, accessibilityResolved: false)
+        == "Checking permissions…")
+    #expect(!P.bothAllowed(.allowed, false), "Choose Apps never lets Return continue")
+  }
+
+  @Test("the repair box's Open Settings opens the Accessibility pane and never asks macOS")
+  func repairOpensSettingsOnly() {
+    // When this fails, Open Settings shows the macOS alert, which cannot switch Choose Apps to
+    // Override, instead of the pane where the four steps happen.
+    let calls = Calls()
+    let actions = SetupPermissionsActions.live(Self.service(calls, microphone: .authorized))
+    actions.openAccessibilitySettings()
+    #expect(calls.prompts == 0)
+    #expect(
+      calls.opened == ["x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
+  }
+
   // MARK: - Render (evidence for visual review, in this checkout's ignored build folder)
 
   struct Shot {
@@ -204,6 +246,9 @@ struct SetupPermissionsScreenTests {
     let microphone: P.Microphone
     let accessibility: Bool
     var waiting: Set<P.Permission> = []
+    /// #4923: allowed with Choose Apps; `refused` adds the manual restart line.
+    var limited = false
+    var refused = false
   }
 
   static let shots: [Shot] = [
@@ -217,6 +262,12 @@ struct SetupPermissionsScreenTests {
       name: "accessibility-waiting", microphone: .allowed, accessibility: false,
       waiting: [.accessibility]),
     Shot(name: "all-set", microphone: .allowed, accessibility: true),
+    Shot(
+      name: "accessibility-limited", microphone: .allowed, accessibility: false,
+      waiting: [.accessibility], limited: true),
+    Shot(
+      name: "accessibility-limited-refused", microphone: .allowed, accessibility: false,
+      limited: true, refused: true),
   ]
 
   @Test("every state renders in light, dark and Reduce Motion")
@@ -242,6 +293,7 @@ struct SetupPermissionsScreenTests {
   private static func png(_ shot: Shot, dark: Bool, reduceMotion: Bool) throws -> Data {
     let screen = SetupPermissionsScreen(
       microphone: shot.microphone, accessibilityAllowed: shot.accessibility,
+      accessibilityLimited: shot.limited, limitedRelaunchRefused: shot.refused,
       dictationKey: "Right Option",
       actions: SetupPermissionsActions(microphone: {}, accessibility: { _ in }),
       onContinue: {}, onBack: {}, waiting: P.Waiting(shot.waiting)

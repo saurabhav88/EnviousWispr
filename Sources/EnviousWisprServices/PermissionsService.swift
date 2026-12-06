@@ -737,6 +737,18 @@ public final class PermissionsService {
     return hasResolvedAccessibility ? realAccessibilityGranted : nil
   }
 
+  /// #4923: the one Accessibility classification Setup reads, cached: nil until the first read
+  /// resolves. Pending (a trusted answer still waiting for its posting answer) is never ready.
+  /// With the posting check off, a trusted read is full, so Setup keeps its old behavior.
+  public var resolvedAccessibilityAccess: AccessibilityAccess? {
+    #if DEBUG
+      if let simAX = simulated?.accessibility {
+        return simAX ? (simulated?.accessibilityLimited == true ? .limited : .full) : .denied
+      }
+    #endif
+    return hasResolvedAccessibility ? accessibilityAccess : nil
+  }
+
   /// #4532 W1'': which Accessibility warning the menu, the History banner and the Permissions row
   /// show. The stuck kinds name what Grant does now.
   public enum AccessibilityWarning: Equatable, Sendable {
@@ -1041,9 +1053,16 @@ public final class PermissionsService {
       }
     #endif
     if access == .limited, accessibilityAccess != .limited { limitedEpisode += 1 }
+    if accessibilityAccess != access || accessibilityGranted != granted {
+      accessibilityDecisionSerial &+= 1
+    }
     if accessibilityAccess != access { accessibilityAccess = access }
     accessibilityGranted = granted
   }
+
+  /// #4923: bumped by every published change of the Accessibility state (raw trust or
+  /// classification). A nonpublishing fresh read uses it to notice a newer decision.
+  private var accessibilityDecisionSerial: UInt64 = 0
 
   /// An Accessibility-only answer (a prompt or a click-time read): it carries no posting answer.
   private func applyAccessibilityResult(_ nowGranted: Bool, emitChangeTelemetry: Bool = true) {
@@ -1354,6 +1373,39 @@ public final class PermissionsService {
     }
     guard case .value(let reading) = outcome else { return .unavailable }
     return .value(reading.trusted)
+  }
+
+  /// #4923: a bounded, nonpublishing fresh Accessibility classification for Setup's Skip ahead.
+  /// It publishes nothing and confirms no repair edge. A timeout or cancellation is never an
+  /// answer. A newer published decision that blocks (denied, pending or limited) wins over this
+  /// read's answer, which is then unavailable.
+  public func liveSetupAccessibility(
+    deadline: ContinuousClock.Instant = .now + .seconds(2)
+  ) async -> PermissionQueryOutcome<AccessibilityAccess> {
+    if Task.isCancelled { return .cancelled }
+    if ContinuousClock.now > deadline { return .unavailable }
+    #if DEBUG
+      if simulated?.accessibility != nil, let access = resolvedAccessibilityAccess {
+        return .value(access)
+      }
+    #endif
+
+    let simGen = simulationGeneration
+    let serial = accessibilityDecisionSerial
+    let outcome = await accessibilityLane.fetchLive(deadline: deadline)
+    if Task.isCancelled { return .cancelled }
+    if case .cancelled = outcome { return .cancelled }
+    if case .unavailable = outcome { return .unavailable }
+    guard ContinuousClock.now <= deadline, simulationGeneration == simGen else {
+      return .unavailable
+    }
+    guard case .value(let reading) = outcome else { return .unavailable }
+    if accessibilityDecisionSerial != serial, resolvedAccessibilityAccess != .full {
+      return .unavailable
+    }
+    return .value(
+      Self.classify(
+        trusted: reading.trusted, posting: reading.posting, checked: eventPostingCheckEnabled))
   }
 
   /// Request microphone access. Returns true if granted.

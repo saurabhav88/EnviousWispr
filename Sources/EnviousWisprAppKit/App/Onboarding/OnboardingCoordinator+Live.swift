@@ -76,11 +76,13 @@ extension OnboardingCoordinator.Dependencies {
             observations: owners.llmDiscovery.cloudModelObservations)
         },
         permissions: {
+          // #4923: ready means the one classification is full (Choose Apps and pending are not).
           (
             owners.permissions.resolvedMicrophoneStatus == .authorized,
-            owners.permissions.resolvedAccessibilityGranted == true
+            owners.permissions.resolvedAccessibilityAccess == .full
           )
-        })),
+        },
+        accessibility: { owners.permissions.resolvedAccessibilityAccess })),
       legacyState: { settings.onboardingState },
       checkpointData: { settings.onboardingCheckpointData },
       writeCheckpoint: { settings.onboardingCheckpointData = $0 },
@@ -135,12 +137,13 @@ extension OnboardingCoordinator.Dependencies {
       onCompleted: onCompleted,
       freshPermissions: { deadline in
         async let micOutcome = owners.permissions.liveMicrophoneStatus(deadline: deadline)
-        async let axOutcome = owners.permissions.liveAccessibilityGranted(deadline: deadline)
+        // #4923: the same classification, read fresh; a newer blocking decision wins.
+        async let axOutcome = owners.permissions.liveSetupAccessibility(deadline: deadline)
         let (mic, ax) = await (micOutcome, axOutcome)
-        guard case .value(let status) = mic, case .value(let granted) = ax else {
+        guard case .value(let status) = mic, case .value(let access) = ax else {
           return nil
         }
-        return (status == .authorized, granted)
+        return (status == .authorized, access == .full)
       })
   }
 }
@@ -412,7 +415,7 @@ enum OnboardingLiveMapping {
       }
     }
     facts.append(
-      "perm:\(owners.permissions.resolvedMicrophoneStatus?.rawValue ?? -1):\(owners.permissions.resolvedAccessibilityGranted.map { $0 ? "1" : "0" } ?? "?")"
+      "perm:\(owners.permissions.resolvedMicrophoneStatus?.rawValue ?? -1):\(owners.permissions.resolvedAccessibilityAccess.map { "\($0)" } ?? "?")"
     )
     return AnyHashable(facts)
   }

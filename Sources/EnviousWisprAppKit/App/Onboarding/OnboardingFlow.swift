@@ -46,7 +46,13 @@ struct OnboardingReadiness: Equatable, Sendable {
   /// (plan M83).
   var polishFailed = false
   var microphoneGranted = false
+  /// Accessibility is ready: allowed, and with the #4923 posting check on, allowed with Override.
   var accessibilityGranted = false
+  /// #4923: allowed with Choose Apps, so the dictation key is blocked. Never ready.
+  var accessibilityLimited = false
+  /// #4923: allowed, and the posting answer for this grant has not arrived. Never ready; forward
+  /// and completion moves past Permissions wait for it.
+  var accessibilityChecking = false
 
   var permissionsGranted: Bool { microphoneGranted && accessibilityGranted }
 
@@ -252,6 +258,22 @@ enum OnboardingFlow {
     // Facts are recorded at any step; they move the flow only where the table says.
     if case .readinessChanged(let fact) = event {
       s.readiness = fact
+      // #4923: a committed Choose Apps grant sends unfinished Setup back to Permissions, keeping
+      // every choice and download. Routes that would skip Permissions are dropped.
+      if fact.accessibilityLimited {
+        let wentPast = Self.pastPermissions.contains(state.step)
+          || (state.step == .downloads
+            && state.downloadsReturn.map(Self.pastPermissions.contains) == true)
+        let staleRoute =
+          s.recoveringReadiness
+          || s.downloadsReturn.map(Self.pastPermissions.contains) == true
+        if wentPast || staleRoute {
+          s.recoveringReadiness = false
+          if s.downloadsReturn.map(Self.pastPermissions.contains) == true { s.downloadsReturn = nil }
+          if wentPast { return move(.permissions) }
+          return OnboardingTransition(state: s, outcome: .noOp, effects: [.persistCheckpoint])
+        }
+      }
       switch state.step {
       case .permissions where fact.permissionsGranted:
         return finishRecovery(or: .key)
@@ -392,6 +414,8 @@ enum OnboardingFlow {
       s.practiceOutcome = .succeeded
       return move(.film, [.recordPracticeOutcome(.succeeded)])
     case (.practice, .skipPractice):
+      // #4923: never past Practice while Accessibility's posting answer is still on its way.
+      guard !s.readiness.accessibilityChecking else { return refuse("accessibility is checking") }
       // Founder 2026-11-13: skipping the take still plays the closing film, which ends Setup
       // as a take does (the old onboarding, and the mockup, closed Setup here).
       s.practiceOutcome = .skipped
@@ -399,11 +423,18 @@ enum OnboardingFlow {
     case (.practice, .next):
       return refuse("practice ends with a take or Skip practice")
 
-    case (.film, .filmFinished), (.film, .skipFilm): return move(.done, [.markCompleted])
+    case (.film, .filmFinished), (.film, .skipFilm):
+      // #4923: completion waits for Accessibility's posting answer; the button stays pressable.
+      guard !s.readiness.accessibilityChecking else { return refuse("accessibility is checking") }
+      return move(.done, [.markCompleted])
 
     default: return noOp
     }
   }
+
+  /// #4923: the unfinished steps after Permissions. A Choose Apps grant seen on one of them
+  /// returns Setup to Permissions.
+  static let pastPermissions: Set<OnboardingStep> = [.key, .gettingReady, .practice, .film]
 
   /// The step Back returns to; nil where Back does nothing.
   static func previousStep(_ step: OnboardingStep) -> OnboardingStep? {

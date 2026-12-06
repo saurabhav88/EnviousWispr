@@ -39,6 +39,9 @@ struct OnboardingReadinessSources {
   var appleIntelligence: () -> AppleIntelligenceSetupState
   var cloudEvidence: (LLMProvider) -> OnboardingCloudEvidence?
   var permissions: () -> (microphone: Bool, accessibility: Bool)
+  /// #4923: the permission owner's Accessibility classification. When supplied it decides the
+  /// three Accessibility facts; absent (older fixtures), `permissions` alone decides readiness.
+  var accessibility: (() -> PermissionsService.AccessibilityAccess?)? = nil
 }
 
 /// Builds C1's `OnboardingReadiness` for ONE pick from live facts (#4528 chunk C2a, plan §3.4).
@@ -63,6 +66,13 @@ enum OnboardingReadinessReader {
     let permissions = sources.permissions()
     readiness.microphoneGranted = permissions.microphone
     readiness.accessibilityGranted = permissions.accessibility
+    if let read = sources.accessibility {
+      // nil (not resolved yet) is never ready, whatever raw trust says.
+      let access = read()
+      readiness.accessibilityGranted = access == .full
+      readiness.accessibilityLimited = access == .limited
+      readiness.accessibilityChecking = access == .pending
+    }
 
     guard let polish = choices.polish, polish != OnboardingChoices.polishOff else {
       return readiness
@@ -95,7 +105,8 @@ extension OnboardingReadinessSources {
     localPolish: LocalPolishRuntimeSet,
     appleIntelligence: @escaping () -> AppleIntelligenceSetupState,
     cloudEvidence: @escaping (LLMProvider) -> OnboardingCloudEvidence?,
-    permissions: @escaping () -> (microphone: Bool, accessibility: Bool)
+    permissions: @escaping () -> (microphone: Bool, accessibility: Bool),
+    accessibility: (() -> PermissionsService.AccessibilityAccess?)? = nil
   ) -> OnboardingReadinessSources {
     OnboardingReadinessSources(
       // #4578: the same installation fact Setup's synchronous phase reads (P1).
@@ -115,6 +126,7 @@ extension OnboardingReadinessSources {
       },
       appleIntelligence: appleIntelligence,
       cloudEvidence: cloudEvidence,
-      permissions: permissions)
+      permissions: permissions,
+      accessibility: accessibility)
   }
 }

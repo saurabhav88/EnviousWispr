@@ -20,7 +20,24 @@ struct OnboardingFlowTests {
     .changeSpeech, .changePolish, .reviewCloudKey, .returnToGettingReady, .inspectDownloads,
     .readinessChanged(OnboardingReadiness()), .readinessChanged(granted()),
     .practiceSucceeded, .skipPractice, .filmFinished, .skipFilm, .skipAheadAccepted,
+    .readinessChanged(limited()), .readinessChanged(checking()),
   ]
+
+  /// #4923: the microphone is on and Accessibility is allowed with Choose Apps.
+  private static func limited() -> OnboardingReadiness {
+    var r = OnboardingReadiness()
+    r.microphoneGranted = true
+    r.accessibilityLimited = true
+    return r
+  }
+
+  /// #4923: the microphone is on and Accessibility's posting answer has not arrived.
+  private static func checking() -> OnboardingReadiness {
+    var r = OnboardingReadiness()
+    r.microphoneGranted = true
+    r.accessibilityChecking = true
+    return r
+  }
 
   private static func granted() -> OnboardingReadiness {
     var r = OnboardingReadiness()
@@ -433,5 +450,86 @@ struct OnboardingFlowTests {
     var waiting = practice
     waiting.step = .gettingReady
     #expect(OnboardingFlow.reduce(waiting, .continueWithoutPolish).state.deferredPolish == nil)
+  }
+
+  // MARK: - #4923 Choose Apps
+
+  @Test("a Choose Apps grant past Permissions returns there, saves first, keeps every choice")
+  func limitedReturnsToPermissions() {
+    // When this fails, a Choose Apps user is left on a later step with a dictation key that hears
+    // nothing, or the return loses their picks, their Skip ahead or the saved step.
+    for step in OnboardingFlow.pastPermissions {
+      var start = Self.at(step)
+      start.choices = OnboardingChoices(
+        languageMode: .auto, speech: .parakeet, polish: "eg1.mini")
+      start.deferredPolish = "eg1.mini"
+      start.practiceOutcome = step == .film ? .skipped : nil
+      start.recoveringReadiness = step == .gettingReady
+      let t = OnboardingFlow.reduce(start, .readinessChanged(Self.limited()))
+      #expect(t.outcome == .moved && t.state.step == .permissions, "\(step)")
+      #expect(t.effects == [.persistCheckpoint], "\(step): no download is started or stopped")
+      #expect(t.state.choices == start.choices && t.state.deferredPolish == "eg1.mini", "\(step)")
+      #expect(t.state.practiceOutcome == start.practiceOutcome, "\(step)")
+      #expect(!t.state.recoveringReadiness && t.state.downloadsReturn == nil, "\(step)")
+      #expect(t.state.readiness.accessibilityLimited, "\(step): the fact is recorded")
+    }
+    // Downloads opened from a later step returns to Permissions, not to that step.
+    var downloads = Self.at(.downloads)
+    downloads.downloadsReturn = .gettingReady
+    let fromDownloads = OnboardingFlow.reduce(downloads, .readinessChanged(Self.limited()))
+    #expect(fromDownloads.state.step == .permissions && fromDownloads.state.downloadsReturn == nil)
+    // Before Permissions nothing moves; a later Permissions visit shows the repair.
+    for step: OnboardingStep in [.welcome, .speechPick, .polishPick, .downloads, .permissions] {
+      let t = OnboardingFlow.reduce(Self.at(step), .readinessChanged(Self.limited()))
+      #expect(t.outcome == .noOp && t.state.step == step && t.effects.isEmpty, "\(step)")
+    }
+    // Completed Setup never reopens.
+    #expect(OnboardingFlow.reduce(Self.at(.done), .readinessChanged(Self.limited())).outcome == .noOp)
+  }
+
+  @Test("after a Choose Apps return, no route skips Permissions and the fix goes on to Key")
+  func limitedClearsRoutesThatSkipPermissions() {
+    // When this fails, a recovery or Downloads route jumps back past Permissions while the
+    // dictation key is still blocked, or the repaired grant lands somewhere other than Key.
+    var recovering = Self.at(.speechPick)
+    recovering.recoveringReadiness = true
+    let cleared = OnboardingFlow.reduce(recovering, .readinessChanged(Self.limited()))
+    #expect(cleared.state.step == .speechPick && !cleared.state.recoveringReadiness)
+    #expect(cleared.effects == [.persistCheckpoint], "the cleared route is saved")
+    #expect(OnboardingFlow.reduce(cleared.state, .returnToGettingReady).outcome == .noOp)
+    #expect(OnboardingFlow.reduce(cleared.state, .chooseSpeech(.parakeet)).state.step == .polishIntro)
+
+    var onPermissions = Self.at(.permissions)
+    onPermissions.recoveringReadiness = true
+    let blocked = OnboardingFlow.reduce(onPermissions, .readinessChanged(Self.limited())).state
+    #expect(blocked.step == .permissions && !blocked.recoveringReadiness)
+    #expect(OnboardingFlow.reduce(blocked, .next).outcome != .moved)
+    #expect(OnboardingFlow.reduce(blocked, .back).state.step == .downloads)
+    let fixed = OnboardingFlow.reduce(blocked, .readinessChanged(Self.granted()))
+    #expect(fixed.state.step == .key && fixed.effects.first == .persistCheckpoint)
+  }
+
+  @Test("while Accessibility is checking nothing moves past Practice and Setup cannot complete")
+  func checkingBlocksForwardAndCompletion() {
+    // When this fails, Setup finishes before the app knows whether the grant is Choose Apps.
+    var practice = Self.at(.practice)
+    practice.readiness = Self.checking()
+    #expect(OnboardingFlow.reduce(practice, .skipPractice).outcome == .refused("accessibility is checking"))
+    var film = Self.at(.film)
+    film.readiness = Self.checking()
+    for exit: OnboardingEvent in [.filmFinished, .skipFilm] {
+      let t = OnboardingFlow.reduce(film, exit)
+      #expect(t.outcome == .refused("accessibility is checking") && t.effects.isEmpty, "\(exit)")
+    }
+    // Checking is not a Choose Apps result: Setup stays where it is.
+    var key = Self.at(.key)
+    key.choices.speech = .parakeet
+    let waits = OnboardingFlow.reduce(key, .readinessChanged(Self.checking()))
+    #expect(waits.outcome == .noOp && waits.state.step == .key)
+    #expect(OnboardingFlow.reduce(waits.state, .next).state.step == .gettingReady)
+    // The answer arrives: the same buttons work again (the old behavior, with no fact at all).
+    film.readiness = Self.granted()
+    #expect(OnboardingFlow.reduce(film, .filmFinished).effects == [.persistCheckpoint, .markCompleted])
+    #expect(OnboardingFlow.reduce(Self.at(.practice), .skipPractice).state.step == .film)
   }
 }

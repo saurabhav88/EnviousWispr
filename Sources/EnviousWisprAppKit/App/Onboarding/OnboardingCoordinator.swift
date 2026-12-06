@@ -518,6 +518,8 @@ final class OnboardingCoordinator {
     fresh.engineWarm = true
     fresh.microphoneGranted = true
     fresh.accessibilityGranted = true
+    fresh.accessibilityLimited = false
+    fresh.accessibilityChecking = false
     send(.readinessChanged(fresh))
     // The polish model may itself have become ready in that pass: Practice opened with polish.
     guard state.step == .gettingReady else { return false }
@@ -579,11 +581,16 @@ final class OnboardingCoordinator {
 
   /// A readiness-relevant fact changed: clear the facts first, so an old pass (a replaced key, a
   /// revoked grant, an unloaded model) can never stand while the re-measure is pending, then
-  /// re-measure. Clearing never moves the flow backward.
+  /// re-measure. Clearing never moves the flow backward, except #4923: a committed Choose Apps
+  /// grant is carried into the cleared facts, so Setup returns to Permissions (and writes that
+  /// checkpoint) in this same main-actor turn, before any later Accessibility sample can ask for
+  /// the limited repair restart.
   func invalidateReadiness() {
     guard isActive else { return }
     readinessTask?.cancel()
-    send(.readinessChanged(OnboardingReadiness()))
+    var cleared = OnboardingReadiness()
+    cleared.accessibilityLimited = deps.readinessSources.accessibility?() == .limited
+    send(.readinessChanged(cleared))
     refreshReadiness()
   }
 
