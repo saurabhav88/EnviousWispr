@@ -78,9 +78,38 @@ struct LocaleClaimCallSiteTests {
     return visitor.found
   }
 
+  /// Every token that names Apple's claim API (`AssetInventory`), with its context. Any use, alias
+  /// (`typealias Assets = AssetInventory`) or call has to write that name somewhere, so this rule
+  /// does not depend on how a receiver is spelled later.
+  static func appleNames(in tree: SourceFileSyntax) -> [Site] {
+    let converter = SourceLocationConverter(fileName: "", tree: tree)
+    let visitor = CallVisitor(converter: converter)
+    visitor.walk(tree)
+    return visitor.appleNames
+  }
+
+  /// Where `AssetInventory` may be named: the live adapter file, and the catalogue's `install:`
+  /// closure (Apple's installation request).
+  static func appleNameAllowed(file: String, context: String) -> Bool {
+    if file == "Sources/EnviousWisprLivePreview/Engines/LocaleInventoryLive.swift" { return true }
+    return file == "Sources/EnviousWisprLivePreview/Engines/ApplePackCatalog.swift"
+      && context == "ApplePackCatalog.Dependencies.live.install:"
+  }
+
   private final class CallVisitor: SyntaxVisitor {
     let converter: SourceLocationConverter
     var found: [Site] = []
+    var appleNames: [Site] = []
+
+    override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
+      if case .identifier = token.tokenKind, (token.identifier?.name ?? token.text) == "AssetInventory" {
+        appleNames.append(
+          Site(
+            callee: "AssetInventory", context: Self.context(of: Syntax(token)),
+            line: token.startLocation(converter: converter).line))
+      }
+      return .visitChildren
+    }
 
     init(converter: SourceLocationConverter) {
       self.converter = converter
@@ -175,12 +204,21 @@ struct LocaleClaimCallSiteTests {
     }
     var scanned: Set<String> = []
     var found: [(file: String, site: Site)] = []
+    var misplacedNames: [String] = []
     for case let url as URL in walker where url.pathExtension == "swift" {
       let relative = String(url.path.dropFirst(root.path.count + 1))
       scanned.insert(relative)
       let snapshot = try CachedSwiftParser.snapshot(at: url)
       for site in Self.sites(in: snapshot.tree) { found.append((relative, site)) }
+      for name in Self.appleNames(in: snapshot.tree)
+      where !Self.appleNameAllowed(file: relative, context: name.context) {
+        misplacedNames.append("\(relative):\(name.line) \(name.context)")
+      }
     }
+    #expect(
+      misplacedNames.isEmpty,
+      "AssetInventory named outside the live adapter and the catalogue's install closure:\n\(misplacedNames.joined(separator: "\n"))"
+    )
 
     #expect(errors.withLock { $0 }.isEmpty, "the walk skipped what it could not read: \(errors.withLock { $0 })")
     // The population: every approved file was read, and the scan is the whole app, not a corner.
@@ -216,6 +254,39 @@ struct LocaleClaimCallSiteTests {
         }
         """)
     #expect(Self.sites(in: tree).isEmpty)
+  }
+
+  @Test("Naming AssetInventory anywhere else fails, including through a type alias")
+  func appleNameOutsideItsPlacesFails() {
+    let file = "Sources/EnviousWisprLivePreview/Engines/ApplePreviewRecognizer.swift"
+    let tree = CachedSwiftParser.parse(
+      source: """
+        typealias Assets = Speech.`AssetInventory`
+        actor ApplePreviewRecognizer {
+          // AssetInventory in a comment is fine
+          func prepare() async throws {
+            let note = "AssetInventory"
+            _ = try await Assets.reserve(locale: locale)
+          }
+        }
+        """)
+    let names = Self.appleNames(in: tree)
+    #expect(names.count == 1, "only the alias names it: \(names)")
+    #expect(names.allSatisfy { !Self.appleNameAllowed(file: file, context: $0.context) })
+    let approved = CachedSwiftParser.parse(
+      source: """
+        package actor ApplePackCatalog {
+          package struct Dependencies {
+            package static func live() -> Self {
+              .init(install: { _ in _ = try await AssetInventory.assetInstallationRequest(supporting: []) })
+            }
+          }
+        }
+        """)
+    #expect(
+      Self.appleNames(in: approved).allSatisfy {
+        Self.appleNameAllowed(file: "Sources/EnviousWisprLivePreview/Engines/ApplePackCatalog.swift", context: $0.context)
+      })
   }
 
   @Test("The approved install closure is found and accepted")

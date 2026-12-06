@@ -237,6 +237,9 @@ package actor LocaleClaims {
   /// and its attempt token.
   private var activeKeepTag: String?
   private var activeKeepToken: UInt64?
+  /// The running download's language disposition at admission. A `.removal` that appears during the
+  /// transfer is a newer Remove (another copy; this one refuses Remove while downloading) and wins.
+  private var activeKeepStartedAs: KeptDisposition?
   private var nextKeepToken: UInt64 = 0
 
   /// Waiting for a removal request to settle (a sweep tried its release, or the language was kept
@@ -335,6 +338,7 @@ package actor LocaleClaims {
     let token = nextKeepToken
     activeKeepTag = tag
     activeKeepToken = token
+    activeKeepStartedAs = dispositions[tag]
     let result: ClaimResult
     do {
       // The sweep first, so every releasable leftover is gone before the reserve. It suspends, so
@@ -385,6 +389,7 @@ package actor LocaleClaims {
     } catch {
       activeKeepTag = nil
       activeKeepToken = nil
+    activeKeepStartedAs = nil
       await sweepLocked(trigger: "download_refused")
       unlock()
       if error as? KeepAdmissionError == .otherCopyRunning {
@@ -449,6 +454,11 @@ package actor LocaleClaims {
       // The admission limit again, on the fresh record: a copy that kept languages during the
       // transfer must not push this one past it. A language already kept is always within it.
       if commit == .kept, dispositions[tag] != .kept, keptCount >= keepLimit { commit = .limitReached }
+      // Only Remove ends a keep: a Remove saved during the transfer is never overwritten. (A
+      // download that STARTED as `.removal` is the user re-keeping it, which this commit honours.)
+      if commit == .kept, dispositions[tag] == .removal, activeKeepStartedAs != .removal {
+        commit = .installedUnsecured
+      }
       if commit == .kept, dispositions[tag] != .kept {
         let wasRemoval = dispositions[tag] == .removal
         dispositions[tag] = .kept
@@ -462,6 +472,7 @@ package actor LocaleClaims {
     keptRevision &+= 1
     activeKeepTag = nil
     activeKeepToken = nil
+    activeKeepStartedAs = nil
     await sweepLocked(trigger: "download_end")
     unlock()
     await log(
@@ -615,7 +626,8 @@ package actor LocaleClaims {
   }
 
   /// Test-only: observes waits as they register ("lock_queued", "removal_waiter tag=..",
-  /// "launch_waiter"), so a test can wait on a signal instead of polling. Observes only.
+  /// "launch_waiter") and as removal waiters are resumed ("removal_settled tag=..", sent
+  /// synchronously before the resume), so a test can wait on a signal instead of polling.
   package func setTestEvents(_ events: (@Sendable (String) -> Void)?) { testEvents = events }
 
   // MARK: - sweep: the one place that gives claims back (#5167)
@@ -803,7 +815,9 @@ package actor LocaleClaims {
   }
 
   private func settleRemovalWaiters(_ tag: String) {
-    removalWaiters.removeValue(forKey: tag)?.forEach { $0.resume() }
+    guard let waiting = removalWaiters.removeValue(forKey: tag) else { return }
+    testEvents?("removal_settled tag=\(tag)")
+    waiting.forEach { $0.resume() }
   }
 
   /// Ask macOS to drop `tag`, and report whether the release is done.

@@ -324,14 +324,14 @@ struct LocaleClaimsTests {
       settled.fire()
     }
     try await BoundedWait.until(events.signal("lock_queued"))  // queued ahead of the next pass
-    await subject.endUse(lease)  // the last lease ends: its sweep queues behind the waiter
+    try await bounded(foreground) { await subject.endUse(lease) }  // its sweep queues behind the waiter
     foreground.open()
     _ = try await BoundedWait.result(of: holding)
 
     // The foreground pass did not release hr-HR, so the waiter must register and stay pending.
     try await BoundedWait.until(events.signal("removal_waiter tag=hr-HR"))
     try await BoundedWait.until(queued.entered)  // the queued pass is releasing hr-HR now
-    #expect(!settled.hasFired, "still pending until the queued pass settles it")
+    #expect(!events.signal("removal_settled tag=hr-HR").hasFired, "still pending until the queued pass settles it")
     queued.open()
     _ = try await BoundedWait.result(of: waiter)
     await subject.waitForQueuedSweeps()
@@ -377,7 +377,7 @@ struct LocaleClaimsTests {
     _ = try await BoundedWait.result(of: holding)
 
     try await BoundedWait.until(queued.entered)  // the queued pass is releasing hr-HR now
-    #expect(!settled.hasFired, "the skipping pass must not wake it")
+    #expect(!events.signal("removal_settled tag=hr-HR").hasFired, "the skipping pass must not wake it")
     queued.open()
     _ = try await BoundedWait.result(of: waiter)
     await subject.waitForQueuedSweeps()
@@ -628,6 +628,20 @@ struct LocaleClaimsTests {
     #expect(await subject.endKeepDownload(attempt, outcome: .installed) == .kept)
     #expect(store.load() == ["hr-HR": .kept])
     #expect(await fake.reserved == ["hr-HR"])
+  }
+
+  @Test("A Remove another copy saves during a second-module download is never overwritten")
+  func removeSavedDuringTransferWins() async throws {
+    let fake = FakeInventory(reserved: ["hr-HR"])
+    let store = KeptLocaleStore.ephemeral(["hr-HR": .kept])
+    let subject = await claims(fake, store: store)
+    let attempt = try await subject.beginKeepDownload(Locale(identifier: "hr-HR"))
+
+    store.save(["hr-HR": .removal])  // another copy removes Croatian, then exits before releasing
+
+    #expect(await subject.endKeepDownload(attempt, outcome: .installed) == .installedUnsecured)
+    #expect(store.load()["hr-HR"] != .kept, "only Remove ends a keep, and it did")
+    #expect(await fake.reserved.isEmpty, "the end-of-download sweep finishes that Remove")
   }
 
   @Test("macOS 26's dead table: the download runs unclaimed and ends installedUnsecured")
