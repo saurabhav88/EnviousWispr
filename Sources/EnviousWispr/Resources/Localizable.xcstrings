@@ -21149,25 +21149,25 @@
         }
       }
     },
-    "Dictionary is off, so dictation doesn't fix learned words. Turn on Enable Dictionary to use them again." : {
+    "Dictionary is off, so learned corrections are paused. Turn on Enable Dictionary to resume them." : {
       "comment" : "Dictionary, Self-Learning tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Wörterbuch ist aus, daher korrigiert das Diktat keine gelernten Wörter. Schalte „Wörterbuch aktivieren“ ein, um sie wieder zu nutzen."
+            "value" : "Das Wörterbuch ist aus, daher sind gelernte Korrekturen pausiert. Schalte „Wörterbuch aktivieren“ ein, um sie fortzusetzen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Dictionnaire est désactivé : la dictée ne corrige pas les mots appris. Activez « Activer le Dictionnaire » pour les utiliser à nouveau."
+            "value" : "Le Dictionnaire est désactivé : les corrections apprises sont suspendues. Activez « Activer le Dictionnaire » pour les reprendre."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Diccionario está desactivado, así que el dictado no corrige las palabras aprendidas. Activa «Activar el Diccionario» para volver a usarlas."
+            "value" : "El Diccionario está desactivado, así que las correcciones aprendidas están en pausa. Activa «Activar el Diccionario» para reanudarlas."
           }
         }
       }
@@ -21218,25 +21218,25 @@
         }
       }
     },
-    "Dictionary is off, so dictation doesn't use your packs. Turn on Enable Dictionary to use them again." : {
+    "Dictionary is off, so corrections from your packs are paused. Turn on Enable Dictionary to resume them." : {
       "comment" : "Dictionary, Vocabulary Packs tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Wörterbuch ist aus, daher nutzt das Diktat deine Wortschatzpakete nicht. Schalte „Wörterbuch aktivieren“ ein, um sie wieder zu nutzen."
+            "value" : "Das Wörterbuch ist aus, daher sind Korrekturen aus deinen Wortschatzpaketen pausiert. Schalte „Wörterbuch aktivieren“ ein, um sie fortzusetzen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Dictionnaire est désactivé : la dictée n’utilise pas vos lexiques. Activez « Activer le Dictionnaire » pour les utiliser à nouveau."
+            "value" : "Le Dictionnaire est désactivé : les corrections de vos lexiques sont suspendues. Activez « Activer le Dictionnaire » pour les reprendre."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Diccionario está desactivado, así que el dictado no usa tus vocabularios. Activa «Activar el Diccionario» para volver a usarlos."
+            "value" : "El Diccionario está desactivado, así que las correcciones de tus vocabularios están en pausa. Activa «Activar el Diccionario» para reanudarlas."
           }
         }
       }
@@ -91787,25 +91787,25 @@
         }
       }
     },
-    "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Spellings you saved as Self-Learning in Quick Add are no longer corrected. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work in dictation yet." : {
+    "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Corrections you saved as Self-Learning in Quick Add also stop applying. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work in dictation yet." : {
       "comment" : "Dictionary Help answer. Learn new words and Fix words it learned are switch names; Self-Learning and Hard swap are Quick Add save choices.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Neue Wörter lernen“ kann ein Wort hinzufügen, wenn du von EnviousWispr eingefügten Text in einer App korrigierst, in der EnviousWispr deine Änderung lesen kann. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Schreibweisen, die du unter „Schnell hinzufügen“ mit der Option „Selbstlernen“ gespeichert hast, werden nicht mehr korrigiert. Schreibweisen, die du mit der Option „Direkter Ersatz“ gespeichert hast, andere selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht bereit“ oder „Nicht verfügbar“, kann dieser Schalter beim Diktieren noch nicht funktionieren."
+            "value" : "„Neue Wörter lernen“ kann ein Wort hinzufügen, wenn du von EnviousWispr eingefügten Text in einer App korrigierst, in der EnviousWispr deine Änderung lesen kann. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Korrekturen, die du unter „Schnell hinzufügen“ mit der Option „Selbstlernen“ gespeichert hast, werden ebenfalls nicht mehr angewendet. Schreibweisen, die du mit der Option „Direkter Ersatz“ gespeichert hast, andere selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht bereit“ oder „Nicht verfügbar“, kann dieser Schalter beim Diktieren noch nicht funktionieren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Apprendre de nouveaux mots » peut ajouter un mot lorsque vous corrigez un texte collé par EnviousWispr dans une app où EnviousWispr peut lire votre correction. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les graphies que vous avez enregistrées dans « Ajout rapide » avec l’option « Autoapprentissage » ne sont plus corrigées. Les graphies enregistrées avec l’option « Remplacement direct », les autres mots que vous avez ajoutés et les Lexiques activés restent pris en compte. Si la mention « Pas prêt » ou « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner pendant la dictée."
+            "value" : "« Apprendre de nouveaux mots » peut ajouter un mot lorsque vous corrigez un texte collé par EnviousWispr dans une app où EnviousWispr peut lire votre correction. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les corrections que vous avez enregistrées dans « Ajout rapide » avec l’option « Autoapprentissage » cessent aussi de s’appliquer. Les graphies enregistrées avec l’option « Remplacement direct », les autres mots que vous avez ajoutés et les Lexiques activés restent pris en compte. Si la mention « Pas prêt » ou « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner pendant la dictée."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Aprender palabras nuevas” puede añadir una palabra cuando corriges un texto que EnviousWispr ha pegado en una app en la que puede leer tu corrección. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. Ya no se corrigen las grafías que has guardado en “Añadir rápidamente” con la opción “Autoaprendizaje”. Las grafías guardadas con la opción “Reemplazo directo”, las demás palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No está listo” o “No disponible”, la función correspondiente aún no funciona durante el dictado."
+            "value" : "“Aprender palabras nuevas” puede añadir una palabra cuando corriges un texto que EnviousWispr ha pegado en una app en la que puede leer tu corrección. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. También dejan de aplicarse las correcciones que has guardado en “Añadir rápidamente” con la opción “Autoaprendizaje”. Las grafías guardadas con la opción “Reemplazo directo”, las demás palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No está listo” o “No disponible”, la función correspondiente aún no funciona durante el dictado."
           }
         }
       }

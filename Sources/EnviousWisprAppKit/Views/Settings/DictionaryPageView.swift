@@ -248,12 +248,12 @@ struct DictionaryPausedNotice: View {
           "Dictionary, Your Words tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
     case .vocabularyPacks:
       LocalizedStringResource(
-        "Dictionary is off, so dictation doesn't use your packs. Turn on Enable Dictionary to use them again.",
+        "Dictionary is off, so corrections from your packs are paused. Turn on Enable Dictionary to resume them.",
         comment:
           "Dictionary, Vocabulary Packs tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
     case .selfLearning:
       LocalizedStringResource(
-        "Dictionary is off, so dictation doesn't fix learned words. Turn on Enable Dictionary to use them again.",
+        "Dictionary is off, so learned corrections are paused. Turn on Enable Dictionary to resume them.",
         comment:
           "Dictionary, Self-Learning tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.")
     case .contacts:
