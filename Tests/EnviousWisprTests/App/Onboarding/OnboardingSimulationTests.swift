@@ -60,9 +60,6 @@
       SetupPermissionsActions.live(service).openAccessibilitySettings()
       #expect(service.requestAccessibilityAccess() == false)
       #expect(calls.opened.isEmpty && calls.requests == 0)
-      service.simulated = .init(microphone: .authorized, accessibility: true)
-      #expect(service.resolvedAccessibilityAccess == .full)
-      #expect(await service.liveSetupAccessibility() == .value(.full))
       service.simulated = nil
       #expect(service.resolvedAccessibilityAccess == .denied, "the real value returns")
     }

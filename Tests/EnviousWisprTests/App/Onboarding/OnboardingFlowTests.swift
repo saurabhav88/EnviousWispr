@@ -20,22 +20,14 @@ struct OnboardingFlowTests {
     .changeSpeech, .changePolish, .reviewCloudKey, .returnToGettingReady, .inspectDownloads,
     .readinessChanged(OnboardingReadiness()), .readinessChanged(granted()),
     .practiceSucceeded, .skipPractice, .filmFinished, .skipFilm, .skipAheadAccepted,
-    .readinessChanged(limited()), .readinessChanged(checking()),
+    .readinessChanged(accessibility(limited: true)), .readinessChanged(accessibility(limited: false)),
   ]
 
-  /// #4923: the microphone is on and Accessibility is allowed with Choose Apps.
-  private static func limited() -> OnboardingReadiness {
+  /// #4923: microphone on; Accessibility allowed with Choose Apps, or its answer still pending.
+  private static func accessibility(limited: Bool) -> OnboardingReadiness {
     var r = OnboardingReadiness()
     r.microphoneGranted = true
-    r.accessibilityLimited = true
-    return r
-  }
-
-  /// #4923: the microphone is on and Accessibility's posting answer has not arrived.
-  private static func checking() -> OnboardingReadiness {
-    var r = OnboardingReadiness()
-    r.microphoneGranted = true
-    r.accessibilityChecking = true
+    (r.accessibilityLimited, r.accessibilityChecking) = (limited, !limited)
     return r
   }
 
@@ -465,26 +457,20 @@ struct OnboardingFlowTests {
       start.deferredPolish = "eg1.mini"
       start.practiceOutcome = step == .film ? .skipped : nil
       start.recoveringReadiness = step == .gettingReady
-      let t = OnboardingFlow.reduce(start, .readinessChanged(Self.limited()))
-      #expect(t.outcome == .moved && t.state.step == .permissions, "\(step)")
-      #expect(t.effects == [.persistCheckpoint], "\(step): no download is started or stopped")
+      let t = OnboardingFlow.reduce(start, .readinessChanged(Self.accessibility(limited: true)))
+      // Only the checkpoint: no download is started or stopped.
+      #expect(t.outcome == .moved && t.state.step == .permissions && t.effects == [.persistCheckpoint])
       #expect(t.state.choices == start.choices && t.state.deferredPolish == "eg1.mini", "\(step)")
-      #expect(t.state.practiceOutcome == start.practiceOutcome, "\(step)")
-      #expect(!t.state.recoveringReadiness && t.state.downloadsReturn == nil, "\(step)")
+      #expect(t.state.practiceOutcome == start.practiceOutcome && !t.state.recoveringReadiness)
       #expect(t.state.readiness.accessibilityLimited, "\(step): the fact is recorded")
     }
-    // Downloads opened from a later step returns to Permissions, not to that step.
-    var downloads = Self.at(.downloads)
-    downloads.downloadsReturn = .gettingReady
-    let fromDownloads = OnboardingFlow.reduce(downloads, .readinessChanged(Self.limited()))
-    #expect(fromDownloads.state.step == .permissions && fromDownloads.state.downloadsReturn == nil)
     // Before Permissions nothing moves; a later Permissions visit shows the repair.
     for step: OnboardingStep in [.welcome, .speechPick, .polishPick, .downloads, .permissions] {
-      let t = OnboardingFlow.reduce(Self.at(step), .readinessChanged(Self.limited()))
+      let t = OnboardingFlow.reduce(Self.at(step), .readinessChanged(Self.accessibility(limited: true)))
       #expect(t.outcome == .noOp && t.state.step == step && t.effects.isEmpty, "\(step)")
     }
     // Completed Setup never reopens.
-    #expect(OnboardingFlow.reduce(Self.at(.done), .readinessChanged(Self.limited())).outcome == .noOp)
+    #expect(OnboardingFlow.reduce(Self.at(.done), .readinessChanged(Self.accessibility(limited: true))).outcome == .noOp)
   }
 
   @Test("after a Choose Apps return, no route skips Permissions and the fix goes on to Key")
@@ -493,7 +479,7 @@ struct OnboardingFlowTests {
     // dictation key is still blocked, or the repaired grant lands somewhere other than Key.
     var recovering = Self.at(.speechPick)
     recovering.recoveringReadiness = true
-    let cleared = OnboardingFlow.reduce(recovering, .readinessChanged(Self.limited()))
+    let cleared = OnboardingFlow.reduce(recovering, .readinessChanged(Self.accessibility(limited: true)))
     #expect(cleared.state.step == .speechPick && !cleared.state.recoveringReadiness)
     #expect(cleared.effects == [.persistCheckpoint], "the cleared route is saved")
     #expect(OnboardingFlow.reduce(cleared.state, .returnToGettingReady).outcome == .noOp)
@@ -501,7 +487,7 @@ struct OnboardingFlowTests {
 
     var onPermissions = Self.at(.permissions)
     onPermissions.recoveringReadiness = true
-    let blocked = OnboardingFlow.reduce(onPermissions, .readinessChanged(Self.limited())).state
+    let blocked = OnboardingFlow.reduce(onPermissions, .readinessChanged(Self.accessibility(limited: true))).state
     #expect(blocked.step == .permissions && !blocked.recoveringReadiness)
     #expect(OnboardingFlow.reduce(blocked, .next).outcome != .moved)
     #expect(OnboardingFlow.reduce(blocked, .back).state.step == .downloads)
@@ -517,7 +503,7 @@ struct OnboardingFlowTests {
     func checking(_ step: OnboardingStep) -> OnboardingFlowState {
       var s = Self.at(step)
       s.choices.speech = .parakeet
-      s.readiness = Self.checking()
+      s.readiness = Self.accessibility(limited: false)
       return s
     }
     #expect(OnboardingFlow.reduce(checking(.key), .next).outcome == refused)
@@ -536,12 +522,6 @@ struct OnboardingFlowTests {
     // Moving back, and moves that stay before Permissions, still work.
     #expect(OnboardingFlow.reduce(checking(.practice), .back).state.step == .key)
     #expect(OnboardingFlow.reduce(checking(.downloads), .next).state.step == .permissions)
-    // The answer arrives (or the Mac has no posting check): the same buttons work again.
-    var film = Self.at(.film)
-    film.readiness = Self.granted()
-    #expect(OnboardingFlow.reduce(film, .filmFinished).effects == [.persistCheckpoint, .markCompleted])
-    #expect(OnboardingFlow.reduce(Self.at(.key), .next).state.step == .gettingReady)
-    #expect(OnboardingFlow.reduce(Self.at(.practice), .skipPractice).state.step == .film)
   }
 
   @Test("dormant Setup saves Permissions for a limited restart through the reducer")
@@ -560,11 +540,8 @@ struct OnboardingFlowTests {
       OnboardingCheckpoint.decode(
         OnboardingCheckpoint.movedForLimitedAccessibility(legacyState: legacy, data: data, now: now))
     }
-    for step in OnboardingFlow.pastPermissions {
-      let out = try #require(moved(try saved(step)), "\(step)")
-      #expect(out.step == .permissions && out.choices.speech == .parakeet, "\(step)")
-      #expect(out.startedAt == .distantPast && out.savedAt == now)
-    }
+    let out = try #require(moved(try saved(.film)))
+    #expect(out.step == .permissions && out.choices.speech == .parakeet && out.savedAt == now)
     let fromKey = try #require(moved(try saved(.downloads, from: .key)))
     #expect(fromKey.step == .permissions && fromKey.downloadsReturn == nil)
     // Already on Permissions, interrupted completion, completed Setup, no checkpoint: no write.

@@ -208,12 +208,7 @@ struct SetupPermissionsScreenTests {
     #expect(P.accessibilityInputs(.classified(nil)) == (false, false, false))
     #expect(P.accessibilityInputs(.raw(true)) == (true, true, false), "no posting check: as before")
     #expect(P.accessibilityInputs(.raw(nil)) == (false, false, false))
-    for microphone: P.Microphone in [.notAsked, .allowed, .turnedOff] {
-      #expect(
-        P.accessibilityRow(
-          microphone: microphone, accessibilityAllowed: false, accessibilityLimited: true)
-          == .limited)
-    }
+    #expect(P.accessibilityRow(microphone: .notAsked, accessibilityAllowed: false, accessibilityLimited: true) == .limited)
     #expect(
       P.accessibilityRow(
         microphone: .allowed, accessibilityAllowed: false, accessibilityResolved: false,

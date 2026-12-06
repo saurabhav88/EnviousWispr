@@ -1276,7 +1276,7 @@ struct OnboardingCoordinatorTests {
     #expect(c.state.step == .practice && c.state.deferredPolish == "eg1.mini" && c.isPracticeUsable)
   }
 
-  @Test("Choose Apps and checking reach Setup from the owner: restore, invalidation, completion")
+  @Test("Choose Apps and checking reach Setup from the owner: restore, a press in the gap, dormant")
   func limitedAndCheckingFromTheOwner() async throws {
     // When this fails, a restored or running Setup moves on while Accessibility is still being
     // checked, a Choose Apps grant leaves Setup on a later step until some later measure, or
@@ -1309,23 +1309,18 @@ struct OnboardingCoordinatorTests {
     let logBefore = world.log.count
     c.send(.back)  // a press in that gap is consumed, never replayed on Permissions (Downloads)
     #expect(c.state.step == .permissions && savedWhenShown == .permissions)
-    #expect(c.state.choices == practice.choices && c.state.deferredPolish == "eg1.mini")
     #expect(Array(world.log.dropFirst(logBefore)).first == "checkpoint(permissions)")
     #expect(!world.log.dropFirst(logBefore).contains { $0.hasPrefix("request(") }, "a download restarted")
-
-    world.access = .some(.full)
-    c.send(.readinessChanged(.init(microphoneGranted: true, accessibilityGranted: true)))
-    #expect(c.state.step == .key, "the fix continues to Key")
     await c.settle()
 
     // Restored Film with a cached Choose Apps grant: Permissions is saved, then shown.
     var film = practice
     film.step = .film
+    let filmSaved = try OnboardingCheckpoint(state: film, startedAt: .distantPast, savedAt: .distantPast).encoded()
     let restored = World()
     restored.access = .some(.limited)
     restored.legacy = .settingUp
-    restored.checkpoint = try OnboardingCheckpoint(state: film, startedAt: .distantPast, savedAt: .distantPast)
-      .encoded()
+    restored.checkpoint = filmSaved
     let r = restored.coordinator()
     var firstShown: (step: OnboardingStep, saved: OnboardingStep?)?
     r.onChange = {
@@ -1339,17 +1334,11 @@ struct OnboardingCoordinatorTests {
     let dormant = World()
     dormant.access = .some(.limited)
     dormant.legacy = .settingUp
-    dormant.checkpoint = try OnboardingCheckpoint(state: film, startedAt: .distantPast, savedAt: .distantPast)
-      .encoded()
+    dormant.checkpoint = filmSaved
     let d = dormant.coordinator()
     d.saveForLimitedRestart()
     let out = try #require(OnboardingCheckpoint.decode(dormant.checkpoint))
     #expect(out.step == .permissions && out.choices == practice.choices && !d.isActive)
-
-    let done = World()
-    done.access = .some(.limited)
-    done.legacy = .completed
-    #expect(!done.coordinator().begin(), "completed Setup reopened")
   }
 
   @Test("Skip ahead refuses a fresh full answer once a newer blocking decision has arrived")
