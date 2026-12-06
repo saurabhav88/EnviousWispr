@@ -36,7 +36,7 @@ sys.path.insert(0, HERE)
 PROBES = [
     {"name": "self-learning-dictionary", "page": "Dictionary", "tab": None,
      "query": "self-learning", "title": "Learn new words", "row_has": None,
-     "entry": "selfLearningDictionary", "dest_page": "Dictionary", "dest_tab": "Learn from...",
+     "entry": "selfLearningDictionary", "dest_page": "Dictionary", "dest_tab": "Self-Learning",
      "landings": {("target", "selfLearningDictionary")}},
     {"name": "unload-model-from-clipboard", "page": "Dictation Settings", "tab": "Clipboard",
      "query": "unload model", "title": "Unload model after", "row_has": None,
@@ -283,7 +283,7 @@ def _self_test():
     dictionary = PROBES[0]
     sld = [("target", "selfLearningDictionary", False)]
     check("Dictionary: the wrong section fails", verdict(dictionary, True, sld, "Dictionary", "Your Words")[0] == "FAIL")
-    check("Dictionary: Learn from... passes", verdict(dictionary, True, sld, "Dictionary", "Learn from...")[0] == "PASS")
+    check("Dictionary: Self-Learning passes", verdict(dictionary, True, sld, "Dictionary", "Self-Learning")[0] == "PASS")
     chime = PROBES[5]
     check("a choice lands on its parent control", verdict(chime, True, [("target", "recordingChime", False)], "Dictation Settings", "Chimes")[0] == "PASS")
     save = PROBES[6]

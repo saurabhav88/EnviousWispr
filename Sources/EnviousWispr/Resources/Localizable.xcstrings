@@ -91787,25 +91787,25 @@
         }
       }
     },
-    "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work yet." : {
-      "comment" : "Dictionary Help answer. Learn new words and Fix words it learned are switch names.",
+    "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Spellings you saved as Self-Learning in Quick Add also stop. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work yet." : {
+      "comment" : "Dictionary Help answer. Learn new words and Fix words it learned are switch names; Self-Learning and Hard swap are Quick Add save choices.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Neue Wörter lernen“ fügt ein Wort hinzu, wenn du dein Diktat korrigierst. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht bereit“ oder „Nicht verfügbar“, kann dieser Schalter noch nicht funktionieren."
+            "value" : "„Neue Wörter lernen“ fügt ein Wort hinzu, wenn du dein Diktat korrigierst. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Auch Schreibweisen, die du unter „Schnell hinzufügen“ mit der Option „Selbstlernen“ gespeichert hast, werden nicht mehr angewendet. Schreibweisen, die du mit der Option „Direkter Ersatz“ gespeichert hast, andere selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht bereit“ oder „Nicht verfügbar“, kann dieser Schalter noch nicht funktionieren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Apprendre de nouveaux mots » ajoute un mot lorsque vous corrigez votre dictée. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les mots que vous avez ajoutés et les Lexiques activés continuent de s’appliquer. Si la mention « Pas prêt » ou « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner."
+            "value" : "« Apprendre de nouveaux mots » ajoute un mot lorsque vous corrigez votre dictée. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les graphies que vous avez enregistrées dans « Ajout rapide » avec l’option « Autoapprentissage » ne sont plus prises en compte non plus. Les graphies enregistrées avec l’option « Remplacement direct », les autres mots que vous avez ajoutés et les Lexiques activés restent pris en compte. Si la mention « Pas prêt » ou « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Aprender palabras nuevas” añade una palabra cuando corriges tu dictado. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. Las palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No está listo” o “No disponible”, la función correspondiente aún no funciona."
+            "value" : "“Aprender palabras nuevas” añade una palabra cuando corriges tu dictado. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. También dejan de aplicarse las grafías que has guardado en “Añadir rápidamente” con la opción “Autoaprendizaje”. Las grafías guardadas con la opción “Reemplazo directo”, las demás palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No está listo” o “No disponible”, la función correspondiente aún no funciona."
           }
         }
       }

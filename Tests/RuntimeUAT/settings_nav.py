@@ -1117,7 +1117,8 @@ PREVIEW_DISCLOSURE = ("Change preview engine", ("Apple", "Universal"), "Keep cur
 WHISPER_ACTIONS = ("Set up model", "Cancel", "Resume", "Remove", "Try Again")
 INSTALL_ROW_TITLES = ("Install new languages", "Checking which languages are on this Mac",
                       "Could not read the language list from macOS. Reopen this page to try again.")
-DICTIONARY_SECTIONS = ("Your Words", "Vocabulary Packs", "Learn from...", "Quick Add")
+# #5007: the side rail became the shared tab strip; the five tabs keep the Selected value.
+DICTIONARY_SECTIONS = ("Your Words", "Vocabulary Packs", "Self-Learning", "Contacts", "Help")
 KEYBINDS = {
     "Change recording keybind": "Start / stop recording",
     "Change cancel keybind": "Cancel recording",
@@ -1213,8 +1214,9 @@ SCAN = [
         ("toggle", "Enable Dictionary", None),
         ("section", ("Your Words", "button", "Add word"), None),
         ("section", ("Vocabulary Packs", "named", "Vocabulary Packs"), None),
-        ("section", ("Learn from...", "toggle", "Learn new words"), None),
-        ("section", ("Quick Add", "named", "Highlight a word"), None),
+        ("section", ("Self-Learning", "toggle", "Learn new words"), None),
+        ("section", ("Contacts", "toggle", "Keep in sync on launch"), None),
+        ("section", ("Help", "named", "Highlight a word"), None),
     ]),
     ("Snippets", None, [("button", "Add snippet", None), ("button", "Import", None),
                         ("field", "Keyword", None), ("named", "Paste the text you type over and over, by voice", None),
