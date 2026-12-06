@@ -1282,4 +1282,220 @@ import Testing
     }
   }
 
+  /// #4923: on macOS 27.3 a "Choose Apps" grant leaves Accessibility trusted but blocks event
+  /// posting, so the dictation key hears nothing.
+  ///
+  /// Product Outcome: when this fails, a Choose Apps user sees no warning (or a stuck warning whose
+  /// Fix Now runs a repair that cannot help), a fresh grant is shown as fully working before the
+  /// app knows, or the app stops watching and never sees the switch to Override.
+  @Suite("Accessibility limited state (#4923)", .tags(.productOutcome), .serialized)
+  @MainActor
+  struct AccessibilityLimitedStateTests {
+    typealias BoolBox = PermissionsServiceTests.BoolBox
+
+    /// Fakes the readers and every system effect, and counts them.
+    @MainActor
+    final class Fixture {
+      let ax: BoolBox
+      let posting: BoolBox
+      var prompts = 0
+      var paneOpens = 0
+      var resets = 0
+      var grantOnPrompt = false
+      let flags = TestDefaults.permissionFlags()
+
+      init(trusted: Bool, posting: Bool) {
+        self.ax = BoolBox(trusted)
+        self.posting = BoolBox(posting)
+      }
+
+      func service(
+        postingCheck: Bool = true, seedTrusted: Bool? = nil, seedPosting: Bool? = nil,
+        onboarded: Bool = true, poll: UInt64 = 60_000_000_000
+      ) -> PermissionsService {
+        let ax = ax
+        let posting = posting
+        let trusted = seedTrusted ?? ax.read()
+        let postingReader: (@Sendable () -> Bool)? = postingCheck ? { @Sendable in posting.read() } : nil
+        let opener: @MainActor (URL) -> Void = { [weak self] _ in self?.paneOpens += 1 }
+        let prompter: @MainActor () -> Bool = { [weak self] in
+          self?.prompts += 1
+          if self?.grantOnPrompt == true { ax.set(true) }
+          return ax.read()
+        }
+        let reset: @Sendable (String) async -> PermissionsService.AccessibilitySelfHeal.Outcome = {
+          [weak self] _ in
+          await MainActor.run { self?.resets += 1 }
+          return .reset
+        }
+        let selfHeal = PermissionsService.AccessibilitySelfHeal(
+          bundleID: "com.enviouswispr.app.dev", reset: reset, report: { _, _ in })
+        let snapshot = PermissionsService.Snapshot(
+          microphoneStatus: .authorized, accessibilityGranted: trusted,
+          accessibilityEventPosting: seedPosting)
+        return PermissionsService(
+          accessibilityReader: { ax.read() },
+          eventPostingReader: postingReader,
+          microphoneReader: { .authorized },
+          openMicrophoneSettings: opener,
+          accessibilityPrompter: prompter,
+          emitTelemetry: { _, _, _ in },
+          permissionPollIntervalNanoseconds: poll,
+          initialSnapshot: snapshot,
+          selfHeal: selfHeal,
+          onboardingEverCompleted: { onboarded },
+          flagStore: flags)
+      }
+    }
+
+    @Test("without a posting reader a trusted read is full and posting is never read")
+    func disabledCheckKeepsAccessibilityOnlyBehavior() async {
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(postingCheck: false)
+      #expect(!svc.eventPostingCheckEnabled)
+      #expect(svc.accessibilityAccess == .full)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .full && svc.accessibilityWarning == nil)
+      #expect(f.posting.readCount == 0)
+    }
+
+    @Test("a denied read never reads posting; a trusted read pairs it in the same read")
+    func postingReadOnlyWhenTrusted() async {
+      let f = Fixture(trusted: false, posting: false)
+      let svc = f.service()
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .denied && svc.accessibilityWarning == .notAllowed)
+      #expect(f.posting.readCount == 0)
+      f.ax.set(true)
+      let result = await svc.refreshAccessibilityStatusAsync()
+      #expect(result == .value(true))  // the raw Bool contract still answers Accessibility trust
+      #expect(f.posting.readCount == 1)
+      #expect(svc.accessibilityAccess == .limited && svc.accessibilityLimited)
+      #expect(svc.accessibilityGranted)  // raw trust is unchanged by the classification
+    }
+
+    @Test("limited wins over stuck, and Fix Now opens the pane without prompt, reset or restart")
+    func limitedOverStuckOpensSettingsOnly() async {
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      var restarts = 0
+      svc.requestRepairRelaunch = { _, _, _ in restarts += 1 }
+      svc.setAccessibilityStuck(true)
+      #expect(svc.accessibilityProblem == .limited)
+      #expect(svc.accessibilityWarning == .limited && svc.menuAccessibilityWarning == .limited)
+      #expect(svc.requestAccessibilityAccess() == false)
+      #expect(f.paneOpens == 1 && f.prompts == 0 && f.resets == 0 && restarts == 0)
+      // The pane request also asks for a fresh read: the switch to Override is seen there.
+      f.posting.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .full)
+      #expect(svc.accessibilityProblem == .stuckWillRestart)  // stuck takes over once not limited
+      svc.setAccessibilityStuck(false)
+    }
+
+    @Test("a prompt's trusted answer is pending until its paired read, never full")
+    func promptGrantIsPendingUntilPaired() async {
+      let f = Fixture(trusted: false, posting: true)
+      let svc = f.service(seedTrusted: false, onboarded: false)  // a new user: the plain prompt
+      f.grantOnPrompt = true
+      var accessAtEdge: PermissionsService.AccessibilityAccess?
+      svc.onAccessibilityGranted = { accessAtEdge = svc.accessibilityAccess }
+      _ = svc.requestAccessibilityAccess()
+      #expect(svc.accessibilityGranted)
+      #expect(accessAtEdge == .pending)  // published before the grant callback ran
+      #expect(svc.accessibilityAccess == .pending)  // the paired read has not landed yet
+      #expect(svc.accessibilityWarning == nil)  // pending shows no warning either
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .full)
+    }
+
+    @Test("a new grant never borrows the posting answer of an earlier grant")
+    func newGrantDoesNotBorrowPosting() async {
+      let f = Fixture(trusted: true, posting: true)
+      let svc = f.service(seedPosting: true)
+      #expect(svc.accessibilityAccess == .full)
+      f.ax.set(false)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .denied)
+      f.posting.set(false)  // re-added with Choose Apps; the click-time read sees trust only
+      f.ax.set(true)
+      let postingReads = f.posting.readCount
+      _ = svc.requestAccessibilityAccess()  // click-time read and prompt: trust only
+      #expect(svc.accessibilityAccess == .pending)
+      #expect(f.posting.readCount == postingReads)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .limited)
+    }
+
+    @Test("a posting-only change notifies observers while raw trust stays the same")
+    func postingOnlyChangeNotifies() async {
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      var notified = 0
+      var grantEdges = 0
+      svc.onPermissionChange = { notified += 1 }
+      svc.onAccessibilityGranted = { grantEdges += 1 }
+      f.posting.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .full && svc.accessibilityGranted)
+      #expect(notified == 1)
+      #expect(grantEdges == 0)  // raw trust did not flip: no ordinary grant edge
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(notified == 1)  // nothing changed, nothing redraws
+    }
+
+    @Test("a limited dismissal hides History for that episode only; the menu keeps warning")
+    func limitedDismissalIsPerEpisode() async {
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      let savedDismissal = svc.accessibilityWarningDismissed
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityWarning == .limited)
+      svc.dismissAccessibilityWarning()
+      #expect(svc.accessibilityWarning == nil)
+      #expect(svc.menuAccessibilityWarning == .limited)
+      #expect(svc.accessibilityProblem == .limited)
+      #expect(svc.accessibilityWarningDismissed == savedDismissal)
+      f.posting.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityProblem == nil)
+      f.posting.set(false)  // a later limited episode warns again
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityWarning == .limited)
+    }
+
+    @Test("monitoring keeps reading while limited and sees the switch to Override")
+    func monitoringWatchesLimited() async throws {
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false, poll: 2_000_000)
+      let full = BoundedWait.Signal()
+      svc.onPermissionChange = { if svc.accessibilityAccess == .full { full.fire() } }
+      svc.startMonitoring()
+      f.posting.set(true)  // switched to Override; only the monitor reads
+      try await BoundedWait.until(full)
+      #expect(svc.accessibilityAccess == .full)
+    }
+
+    @Test("a simulated limited grant shows limited, opens nothing and leaves the real state")
+    func simulatedLimitedIsContained() async {
+      let f = Fixture(trusted: true, posting: true)
+      let svc = f.service(seedPosting: true)
+      let readsBefore = f.ax.readCount
+      svc.simulated = .init(accessibility: true, accessibilityLimited: true)
+      #expect(svc.accessibilityAccess == .limited && svc.accessibilityWarning == .limited)
+      #expect(svc.requestAccessibilityAccess() == false)
+      svc.refreshAccessibilityStatus()
+      #expect(f.paneOpens == 0 && f.prompts == 0 && f.resets == 0)
+      #expect(svc.accessibilityLimited)
+      svc.simulated = .init(accessibility: true)
+      #expect(svc.accessibilityAccess == .full)
+      svc.simulated = .init(accessibility: false, accessibilityLimited: true)
+      #expect(svc.accessibilityAccess == .denied)  // limited applies only to a simulated grant
+      svc.simulated = nil
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .full)  // the real paired state returns
+      #expect(f.ax.readCount > readsBefore)
+    }
+  }
+
 #endif
