@@ -284,6 +284,15 @@ final class OnboardingCoordinator {
 
   // MARK: Events
 
+  /// #4923: whether `send(event)` would move the flow now, decided like `send` on the owner's
+  /// newest Accessibility answer. A screen whose press has an effect that must come first (a
+  /// result report, a one-time exit) asks this at click time and acts only on true.
+  func admits(_ event: OnboardingEvent) -> Bool {
+    guard isActive else { return false }
+    if case .readinessChanged = event {} else if applyCachedAccessibilityBlock() { return false }
+    return OnboardingFlow.reduce(state, event).outcome == .moved
+  }
+
   func send(_ event: OnboardingEvent) {
     guard isActive else { return }
     // #4923: a press decides on the owner's newest Accessibility answer, even before the

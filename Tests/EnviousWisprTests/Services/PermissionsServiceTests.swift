@@ -1557,6 +1557,18 @@ import Testing
       f.ax.set(false)  // removed with −; only the monitor reads
       try await BoundedWait.until(off)
       #expect(svc.accessibilityAccess == .denied)
+
+      // Detected while a normal-cadence monitor sleeps: the repair replaces it.
+      let g = Fixture(trusted: false, posting: false)
+      let late = g.service(seedTrusted: false, repairPoll: 2_000_000)
+      late.startMonitoring()  // denied: the monitor sleeps 60 s
+      g.ax.set(true)
+      await late.refreshAccessibilityStatusAsync()  // an activation read finds Choose Apps
+      #expect(late.accessibilityAccess == .limited)
+      let lateOff = BoundedWait.Signal()
+      late.onPermissionChange = { if !late.accessibilityGranted { lateOff.fire() } }
+      g.ax.set(false)
+      try await BoundedWait.until(lateOff)
     }
 
     typealias Relauncher = AccessibilityRepairRelaunchTests.Relauncher

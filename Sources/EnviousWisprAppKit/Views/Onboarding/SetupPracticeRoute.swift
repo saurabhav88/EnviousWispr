@@ -232,10 +232,9 @@ struct SetupPracticeRoute: View {
   }
 
   private func finish(_ event: OnboardingEvent) {
-    // #4923: the flow refuses the move while Accessibility is checking; report nothing then.
-    guard isCurrent, !sources.live.isDictationActive,
-      !model.state.readiness.accessibilityChecking
-    else { return }
+    // #4923: report only a move Setup will accept (it refuses one while Accessibility is
+    // checking), decided at the press on the newest answer.
+    guard isCurrent, !sources.live.isDictationActive, model.admits(event) else { return }
     let state = displayed(sources.live.practiceTake)
     let result: SetupPracticeResult
     if event == .practiceSucceeded {

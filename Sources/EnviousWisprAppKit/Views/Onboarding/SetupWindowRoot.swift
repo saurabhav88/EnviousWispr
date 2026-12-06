@@ -206,6 +206,11 @@ final class SetupScreenModel {
     coordinator?.send(event)
   }
 
+  /// Whether `send(event)` would be accepted now (`OnboardingCoordinator.admits`).
+  func admits(_ event: OnboardingEvent) -> Bool {
+    coordinator?.admits(event) ?? false
+  }
+
   /// The route epoch of the real screen that last mounted (its `onAppear`).
   @ObservationIgnored private var mountedEpoch: Int?
 

@@ -24,7 +24,11 @@ struct SetupFilmRoute: View {
         model.state.step == .film && model.routeEpoch == epoch
       },
       isVisible: model.isWindowVisible,
-      exitAllowed: !model.state.readiness.accessibilityChecking
+      exitAllowed: !model.state.readiness.accessibilityChecking,
+      mayExit: { finished in
+        model.state.step == .film && model.routeEpoch == epoch && model.isWindowVisible
+          && model.admits(finished ? .filmFinished : .skipFilm)
+      }
     )
     .onAppear { model.screenMounted(.film, epoch: epoch) }
   }

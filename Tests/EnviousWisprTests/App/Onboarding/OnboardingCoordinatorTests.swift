@@ -1294,6 +1294,8 @@ struct OnboardingCoordinatorTests {
     ).encoded()
     let c = world.coordinator()
     #expect(c.begin() && c.state.step == .practice && c.state.readiness.accessibilityChecking)
+    // A press with an effect asks first: refused forward, accepted back, nothing moved.
+    #expect(!c.admits(.skipPractice) && c.admits(.back) && c.state.step == .practice)
     c.send(.skipPractice)
     #expect(c.state.step == .practice, "a restored step moved on while checking")
     c.invalidateReadiness()

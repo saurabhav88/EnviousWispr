@@ -1819,6 +1819,10 @@ public final class PermissionsService {
     } else if limitedRepair == nil {
       limitedRepair = LimitedRepair()  // a new episode; the launch state never restarts
       limitedRelaunchRefused = false
+      // A monitor asleep at the normal cadence would miss a quick removal: replace it, so the
+      // `restartMonitoringIfNeeded` at the end of this commit starts one at the repair cadence.
+      accessibilityMonitorTask?.cancel()
+      accessibilityMonitorTask = nil
     } else if limitedRepair?.sawOff == true {
       // The re-add, consumed once: still limited, so one restart may read posting afresh.
       limitedRepair?.sawOff = false
