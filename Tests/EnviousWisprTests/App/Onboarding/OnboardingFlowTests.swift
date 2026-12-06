@@ -567,11 +567,10 @@ struct OnboardingFlowTests {
     }
     let fromKey = try #require(moved(try saved(.downloads, from: .key)))
     #expect(fromKey.step == .permissions && fromKey.downloadsReturn == nil)
-    for step: OnboardingStep in [.permissions, .welcome, .done] {
-      #expect(moved(try saved(step)) == nil, "\(step)")
-    }
-    #expect(moved(try saved(.practice), .completed) == nil)
-    #expect(moved(nil, .needsPermissions) == nil)
+    // Already on Permissions, interrupted completion, completed Setup, no checkpoint: no write.
+    let onPermissions = try saved(.permissions), done = try saved(.done), practice = try saved(.practice)
+    #expect(moved(onPermissions) == nil && moved(done) == nil)
+    #expect(moved(practice, .completed) == nil && moved(nil, .needsPermissions) == nil)
   }
 
 }

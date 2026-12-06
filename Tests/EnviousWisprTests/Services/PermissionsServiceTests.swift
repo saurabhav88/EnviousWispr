@@ -1681,6 +1681,16 @@ import Testing
       #expect(!B.repairRelaunchBusy(kind: .limited, setupWindowShown: true, otherWorkBusy: false))
       #expect(B.repairRelaunchBusy(kind: .limited, setupWindowShown: false, otherWorkBusy: true))
       #expect(!B.repairRelaunchBusy(kind: .stuck, setupWindowShown: false, otherWorkBusy: false))
+      // Setup is saved only for a limited request that is still wanted, and never once completed.
+      for (kind, wanted, completed, saves) in [
+        (PermissionsService.RepairRelaunchKind.limited, true, false, true), (.limited, false, false, false),
+        (.limited, true, true, false), (.stuck, true, false, false),
+      ] {
+        var saved = false
+        B.prepareRepairRelaunch(
+          kind: kind, stillWanted: { wanted }, setupCompleted: completed, saveSetup: { saved = true })
+        #expect(saved == saves, "\(kind) wanted \(wanted) completed \(completed)")
+      }
     }
 
     @Test("a simulated limited grant shows limited, opens nothing and leaves the real state")

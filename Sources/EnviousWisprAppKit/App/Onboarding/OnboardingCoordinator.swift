@@ -287,8 +287,9 @@ final class OnboardingCoordinator {
   func send(_ event: OnboardingEvent) {
     guard isActive else { return }
     // #4923: a press decides on the owner's newest Accessibility answer, even before the
-    // observation callback has re-measured readiness.
-    if case .readinessChanged = event {} else { applyCachedAccessibilityBlock() }
+    // observation callback has re-measured readiness. A press made on a step that answer just
+    // left is consumed, never replayed on Permissions.
+    if case .readinessChanged = event {} else if applyCachedAccessibilityBlock() { return }
     let before = state
     var transition = OnboardingFlow.reduce(state, event)
     if case .refused(let why) = transition.outcome {
@@ -616,15 +617,19 @@ final class OnboardingCoordinator {
   /// #4923: records a blocking Accessibility fact (limited, checking) that the cached
   /// classification has and the current readiness lacks. A limited fact moves unfinished Setup
   /// back to Permissions and saves that checkpoint (reducer), in this main-actor turn.
-  func applyCachedAccessibilityBlock() {
+  /// Returns whether it moved Setup to another step.
+  @discardableResult
+  func applyCachedAccessibilityBlock() -> Bool {
     var readiness = state.readiness
     seedAccessibilityFacts(&readiness)
     let adds =
       (readiness.accessibilityLimited && !state.readiness.accessibilityLimited)
       || (readiness.accessibilityChecking && !state.readiness.accessibilityChecking)
-    guard adds else { return }
+    guard adds else { return false }
     readiness.accessibilityGranted = false
+    let step = state.step
     send(.readinessChanged(readiness))
+    return state.step != step
   }
 
   /// #4923: called before a limited repair restart quits. Running Setup moves through `send`;

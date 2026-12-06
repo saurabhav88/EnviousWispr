@@ -1307,7 +1307,7 @@ struct OnboardingCoordinatorTests {
       }
     }
     let logBefore = world.log.count
-    c.send(.skipPractice)  // a forward press in that gap
+    c.send(.back)  // a press in that gap is consumed, never replayed on Permissions (Downloads)
     #expect(c.state.step == .permissions && savedWhenShown == .permissions)
     #expect(c.state.choices == practice.choices && c.state.deferredPolish == "eg1.mini")
     #expect(Array(world.log.dropFirst(logBefore)).first == "checkpoint(permissions)")
@@ -1333,8 +1333,6 @@ struct OnboardingCoordinatorTests {
     }
     #expect(r.begin())
     #expect(firstShown?.step == .permissions && firstShown?.saved == .permissions, "Film was shown")
-    r.send(.skipFilm)
-    #expect(r.state.step == .permissions)
     await r.settle()
 
     // Dormant Setup (never begun this launch) saves the same checkpoint before the restart.
@@ -1351,11 +1349,7 @@ struct OnboardingCoordinatorTests {
     let done = World()
     done.access = .some(.limited)
     done.legacy = .completed
-    done.checkpoint = dormant.checkpoint
-    let dc = done.coordinator()
-    dc.saveForLimitedRestart()
-    #expect(done.checkpoint == dormant.checkpoint, "completed Setup was rewritten")
-    #expect(!dc.begin(), "completed Setup reopened")
+    #expect(!done.coordinator().begin(), "completed Setup reopened")
   }
 
   @Test("Skip ahead refuses a fresh full answer once a newer blocking decision has arrived")

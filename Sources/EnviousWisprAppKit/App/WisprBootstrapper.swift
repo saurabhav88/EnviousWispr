@@ -4253,9 +4253,10 @@ package final class WisprBootstrapper {
       AppRelauncher.relaunchWhenIdle(
         isBusy: { [weak self] in
           guard let self else { return true }
-          // #4923: Setup is saved on Permissions before every check, so the restart reopens it
-          // there whether Setup is running, dormant or never opened this launch.
-          if kind == .limited { setupSession.saveForLimitedRestart() }
+          Self.prepareRepairRelaunch(
+            kind: kind, stillWanted: stillWanted,
+            setupCompleted: settings.onboardingState == .completed,
+            saveSetup: { [weak self] in self?.setupSession.saveForLimitedRestart() })
           return repairRelaunchBusy(kind)
         }, stillWanted: stillWanted,
         onTerminationCommit: commit, onNotRelaunched: { notRelaunched($0 == .notWanted) })
@@ -4428,6 +4429,17 @@ package final class WisprBootstrapper {
         OnboardingWindowIdentity.matches($0) && ($0.isVisible || $0.isMiniaturized)
       },
       otherWorkBusy: repairRelaunchOtherWorkBusy)
+  }
+
+  /// #4923: before every limited restart check, unfinished Setup is saved on Permissions, so the
+  /// restart reopens it there whether Setup is running, dormant or never opened this launch. A
+  /// request that is no longer wanted writes nothing; completed Setup builds nothing.
+  static func prepareRepairRelaunch(
+    kind: PermissionsService.RepairRelaunchKind, stillWanted: () -> Bool, setupCompleted: Bool,
+    saveSetup: () -> Void
+  ) {
+    guard kind == .limited, !setupCompleted, stillWanted() else { return }
+    saveSetup()
   }
 
   /// #4923: the one place the Setup-window clause differs by kind; every other guard is shared.
