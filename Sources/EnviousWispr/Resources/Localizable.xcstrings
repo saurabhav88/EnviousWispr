@@ -21126,6 +21126,29 @@
         }
       }
     },
+    "Dictionary section" : {
+      "comment" : "VoiceOver name of the Dictionary tab strip.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereich „Wörterbuch“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section « Dictionnaire »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sección Diccionario"
+          }
+        }
+      }
+    },
     "Dictionary is off, so dictation doesn't fix learned words. Turn on Enable Dictionary to use them again." : {
       "comment" : "Dictionary, Self-Learning tab: note shown while the Enable Dictionary switch is off. Enable Dictionary is the switch's label.",
       "localizations" : {

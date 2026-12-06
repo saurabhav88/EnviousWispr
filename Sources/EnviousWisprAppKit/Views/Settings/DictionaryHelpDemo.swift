@@ -45,7 +45,8 @@ struct DictionaryHelpDemo: View {
   /// the playback task only moves `phase` when motion is allowed.
   private var shownPhase: Phase { reduceMotion ? .learned : phase }
 
-  /// Mounted, overlapping the visible part of the scroll view and in a window someone can see.
+  /// Mounted, the illustration overlapping the visible part of the scroll view, and in a window
+  /// someone can see.
   /// Outside a scroll view (no `.scrollView` bounds) the viewport test passes.
   private var isOnScreen: Bool {
     isMounted && isInViewport && (mainWindowOnScreen?.isOnScreen ?? true)
@@ -57,7 +58,13 @@ struct DictionaryHelpDemo: View {
       ? AnyLayout(HStackLayout(alignment: .center, spacing: 18))
       : AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
     layout {
+      // Only the animated illustration counts: in a narrow window the steps sit below it and
+      // can stay in view after it scrolls away.
       illustration
+        .onGeometryChange(for: Bool.self) { proxy in
+          guard let viewport = proxy.bounds(of: .scrollView) else { return true }
+          return proxy.frame(in: .scrollView).intersects(CGRect(origin: .zero, size: viewport.size))
+        } action: { isInViewport = $0 }
       steps
     }
     .padding(16)
@@ -67,10 +74,6 @@ struct DictionaryHelpDemo: View {
         Color.clear.onAppear { width = proxy.size.width }
           .onChange(of: proxy.size.width) { _, newWidth in width = newWidth }
       })
-    .onGeometryChange(for: Bool.self) { proxy in
-      guard let viewport = proxy.bounds(of: .scrollView) else { return true }
-      return proxy.frame(in: .scrollView).intersects(CGRect(origin: .zero, size: viewport.size))
-    } action: { isInViewport = $0 }
     .onAppear { isMounted = true }
     .onDisappear { isMounted = false }
     .task(id: PlaybackKey(isOnScreen: isOnScreen, reduceMotion: reduceMotion)) { await play() }

@@ -150,6 +150,9 @@ struct DictionaryPageView: View {
         selection: $selection
       )
       .frame(maxWidth: .infinity)
+      // The old side rail's named group: VoiceOver tells the tabs apart from the page controls.
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("Dictionary section", comment: "VoiceOver name of the Dictionary tab strip."))
 
       selectedTabPane
     }
