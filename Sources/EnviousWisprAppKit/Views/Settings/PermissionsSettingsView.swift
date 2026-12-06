@@ -74,7 +74,7 @@ struct PermissionsSettingsView: View {
                 ChooseAppsRepairBox(host: .settings, restartRefused: permissions.limitedRelaunchRefused) {
                   accessibilityButton(.chooseAppsRepair, resolved: resolvedAccessibility)
                 }
-              } else if let problem = permissions.accessibilityProblem, problem != .notAllowed {
+              } else if accessibilityControl == .fixNow, let problem = permissions.accessibilityProblem {
                 Text(
                   AccessibilityWarningCopy.banner(
                     problem, keyIsBareModifier: settings.shortcutBindings.record.isBareModifier)

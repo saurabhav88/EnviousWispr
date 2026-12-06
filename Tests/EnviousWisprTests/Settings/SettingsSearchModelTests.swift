@@ -150,6 +150,7 @@ struct SettingsSearchModelTests {
     #expect(Page.accessibility(resolved: true, access: .limited, problem: .limited) == .chooseAppsRepair)
     #expect(Page.accessibility(resolved: true, access: .pending, problem: nil) == .checking)
     #expect(Page.accessibility(resolved: nil, access: .pending, problem: nil) == .checking)
+    #expect(Page.accessibility(resolved: true, access: .pending, problem: .stuckWillRestart) == .checking)
     #expect(Page.accessibility(resolved: true, access: nil, problem: nil) == .granted)
     #expect(!Page.microphoneRequestShown(.authorized))
     #expect(Page.microphoneRequestShown(.denied) && Page.microphoneRequestShown(.notDetermined))

@@ -27,8 +27,10 @@ enum PermissionsPageControls {
     problem: PermissionsService.AccessibilityWarning?
   ) -> Accessibility {
     if problem == .limited || access == .limited { return .chooseAppsRepair }
-    if let problem, problem != .notAllowed { return .fixNow }
+    // Pending wins over stuck: an AX-only re-grant can restore trust while the listener still
+    // reads stuck, before this grant's posting answer says whether it is Choose Apps.
     if access == .pending { return .checking }
+    if let problem, problem != .notAllowed { return .fixNow }
     if resolved == true, problem == nil { return .granted }
     return .openSystemSettings
   }
