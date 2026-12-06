@@ -552,14 +552,24 @@ package actor LocaleClaims {
     }
     await lock()
     reloadRecord()
-    if await sweepLocked(trigger: "launch") == .otherCopyRunning {
+    if await sweepLocked(trigger: "launch", retake: false) == .otherCopyRunning {
       // Deferred: changes nothing now and runs again when that copy exits. The gate still opens;
       // Download and Remove then meet the copy check themselves.
       unlock()
       openLaunchGate()
       return
     }
-    let installed = await installed()
+    await retakeMissingKeptLocked(installed: await installed())
+    await log("claim reconcile done held=\(Self.heldList(await inventory.reserved()))")
+    unlock()
+    openLaunchGate()
+  }
+
+  /// Re-take missing kept claims for installed kept languages while a place is free. Under the
+  /// lock. Runs at launch, and after any sweep that released a claim: when macOS's cap drops below
+  /// the kept count, a place freed later (a Remove, a leftover released) goes to a kept language
+  /// still waiting for one, so macOS cannot purge files the user asked to keep (#5167 round 12).
+  private func retakeMissingKeptLocked(installed: Set<String>) async {
     let maximum = await inventory.maximumReserved()
     for tag in dispositions.filter({ $0.value == .kept }).keys.sorted()
     where installed.contains(tag) {
@@ -589,9 +599,6 @@ package actor LocaleClaims {
         await log("claim reconcile tag=\(tag) result=refused error=\(String(reflecting: error))")
       }
     }
-    await log("claim reconcile done held=\(Self.heldList(await inventory.reserved()))")
-    unlock()
-    openLaunchGate()
   }
 
   /// Every kept language with its state, for the language sheet. `installed` is the union of both
@@ -677,8 +684,11 @@ package actor LocaleClaims {
   /// lock. Rules, in order (plan §5): unknown read or another copy → change nothing; protected
   /// (running download, live lease, release in flight) → unchanged; kept → held; anything else →
   /// released.
+  ///
+  /// `retake`: after releasing at least one claim, re-take missing kept claims in the freed place.
+  /// Launch passes false because it re-takes right after its own sweep.
   @discardableResult
-  private func sweepLocked(trigger: String) async -> SweepResult {
+  private func sweepLocked(trigger: String, retake: Bool = true) async -> SweepResult {
     // Another copy may have changed the record since this process last read it.
     reloadRecord()
     let before = await inventory.reserved()
@@ -741,6 +751,9 @@ package actor LocaleClaims {
       // process does NOT show this app's claims (measured — 18 samples across a live recording, all
       // empty), so an external prober cannot verify this and the app has to say so itself.
       await log("sweep tag=\(tag) result=\(ok ? "released" : "release_refused")")
+    }
+    if retake, released > 0, let installedTags {
+      await retakeMissingKeptLocked(installed: await installedTags())
     }
     let heldAfter = Self.heldList(await inventory.reserved())
     await log(

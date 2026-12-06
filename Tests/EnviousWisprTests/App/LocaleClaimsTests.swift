@@ -902,6 +902,23 @@ struct LocaleClaimsTests {
     #expect(store.load().count == 3, "never drops a keep")
   }
 
+  @Test("A place freed by Remove goes to a kept language still waiting for one")
+  func freedPlaceSecuresWaitingKept() async {
+    let fake = FakeInventory()
+    await fake.setMaximum(2)
+    let store = KeptLocaleStore.ephemeral(["ca-ES": .kept, "hr-HR": .kept, "it-IT": .kept])
+    let subject = await claims(fake, store: store)
+    await subject.reconcileAtLaunch(
+      copies: FakeCopies().copies, installed: { ["ca-ES", "hr-HR", "it-IT"] })
+    #expect(await fake.reserved == ["ca-ES", "hr-HR"])
+
+    let result = await subject.remove(Locale(identifier: "hr-HR"))
+
+    #expect(result == .released)
+    #expect(await fake.reserved == ["ca-ES", "it-IT"], "macOS must not purge a kept language")
+    #expect(store.load() == ["ca-ES": .kept, "it-IT": .kept])
+  }
+
   @Test("Launch finishes an interrupted Remove, but not on an empty read")
   func launchReplaysRemoval() async {
     let fake = FakeInventory(reserved: ["hr-HR"])

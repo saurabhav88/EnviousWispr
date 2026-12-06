@@ -66,7 +66,7 @@ struct LocaleClaimCallSiteTests {
     // The inventory's own initializer stores the closure (`self.reserve = reserve`); it takes no claim.
     "Sources/EnviousWisprLivePreview/Engines/LocaleClaims.swift|LocaleInventory.init|reserve",
     "Sources/EnviousWisprLivePreview/Engines/LocaleClaims.swift|LocaleClaims.beginKeepDownload|inventory.reserve",
-    "Sources/EnviousWisprLivePreview/Engines/LocaleClaims.swift|LocaleClaims.reconcileAtLaunch|inventory.reserve",
+    "Sources/EnviousWisprLivePreview/Engines/LocaleClaims.swift|LocaleClaims.retakeMissingKeptLocked|inventory.reserve",
     "Sources/EnviousWisprLivePreview/Engines/LocaleInventoryLive.swift|LocaleInventory.live.reserve:|AssetInventory.reserve",
   ]
 
@@ -74,17 +74,19 @@ struct LocaleClaimCallSiteTests {
   /// unlabeled closure (a `Task {}`, a trailing closure) adds `{closure}`, so a call moved into one
   /// no longer matches its approved place.
   ///
-  /// In a file that names the `LocaleInventory` type (the claim owner and the adapter files), EVERY
-  /// `reserve` reference counts whatever its receiver is called, so copying the inventory into a
-  /// local (`let table = inventory; table.reserve(locale)`) cannot hide a claim. Elsewhere only an
-  /// inventory chain counts, because other features have their own unrelated `reserve` calls.
+  /// In a file that names the `LocaleInventory` type or Apple's `AssetInventory` (the claim owner,
+  /// the adapter and the catalogue files), EVERY `reserve` reference counts whatever its receiver
+  /// is called, so copying the inventory into a local (`let table = inventory; table.reserve(locale)`
+  /// or `let assets = AssetInventory.self; assets.reserve(locale:)`) cannot hide a claim. Elsewhere
+  /// only an inventory chain counts, because other features have their own unrelated `reserve` calls.
   static func sites(in tree: SourceFileSyntax) -> [Site] {
     let converter = SourceLocationConverter(fileName: "", tree: tree)
     let visitor = CallVisitor(converter: converter)
     visitor.walk(tree)
     return visitor.candidates.filter { candidate in
       isWatched(candidate.callee)
-        || (visitor.namesInventoryType && candidate.callee.split(separator: ".").last == "reserve")
+        || ((visitor.namesInventoryType || !visitor.appleNames.isEmpty)
+          && candidate.callee.split(separator: ".").last == "reserve")
     }
   }
 
@@ -348,6 +350,25 @@ struct LocaleClaimCallSiteTests {
         }
         """)
     #expect(Self.sites(in: other).isEmpty)
+    // The catalogue names Apple's type, so an alias of it inside the approved installer closure
+    // counts as a second claim call there.
+    let catalogue = CachedSwiftParser.parse(
+      source: """
+        extension ApplePackCatalog.Dependencies {
+          static func live() -> Self {
+            Self(install: { locale in
+              let assets = AssetInventory.self
+              _ = try await assets.reserve(locale: locale)
+              _ = try await AssetInventory.assetInstallationRequest(supporting: [])
+            })
+          }
+        }
+        """)
+    let catalogueSites = Self.sites(in: catalogue)
+    #expect(catalogueSites.map(\.callee).contains("assets.reserve"), "\(catalogueSites)")
+    let catalogueResult = Self.compare(
+      catalogueSites.map { ("Sources/EnviousWisprLivePreview/Engines/ApplePackCatalog.swift", $0) })
+    #expect(catalogueResult.unexpected.count == 1, "\(catalogueResult)")
   }
 
   @Test("A call assigned to a local name inside an approved method is still that method's")
