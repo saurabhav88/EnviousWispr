@@ -98,7 +98,9 @@ package actor ApplePackCatalog {
   package struct Dependencies: Sendable {
     package var supportedTags: @Sendable () async -> [String]
     package var installedTags: @Sendable () async -> [String]
-    package var install: @Sendable (String) async throws -> Void
+    /// #5167: readable only here, so nothing outside `install(tag:)` can start Apple's installation
+    /// request (which can reserve on its own) around the claim owner's `confirmTransfer`.
+    fileprivate let install: @Sendable (String) async throws -> Void
     /// #5123: installed tags across BOTH Apple modules, for kept status. A kept language is kept
     /// at the locale level (one claim covers it), so a meeting-only download must not read as
     /// missing from the dictation catalogue. Nil means this catalogue's own list.
@@ -212,8 +214,8 @@ package actor ApplePackCatalog {
   /// app: macOS deleted the language within seconds of the release, and holding the claim kept it
   /// across relaunch. So the claim stays until the user presses Remove.
   ///
-  /// **The claim is registered as IN USE for the whole transfer.** A recording starting
-  /// mid-transfer must not take it away before `downloadAndInstall` consumes it.
+  /// **The claim is protected for the whole transfer** (`LocaleClaims`' running download, #5167), so
+  /// no sweep gives it back before `downloadAndInstall` consumes it.
   ///
   /// Returns a fresh snapshot rather than assuming success, so the caller renders what the system
   /// now says.
@@ -221,9 +223,9 @@ package actor ApplePackCatalog {
     let locale = Locale(identifier: tag)
     let started = ContinuousClock.now
     await log("install start tag=\(tag)")
-    let claim: ClaimResult
+    let attempt: KeepAttempt
     do {
-      claim = try await claims.beginKeepDownload(locale)
+      attempt = try await claims.beginKeepDownload(locale)
     } catch let error as KeepAdmissionError {
       await log("install refused tag=\(tag) reason=\(error)")
       switch error {
@@ -233,6 +235,10 @@ package actor ApplePackCatalog {
       case .downloadInProgress:
         refused(tag, .refusedBusy)
         throw ApplePackCatalogError.downloadInProgress
+      case .otherCopyRunning:
+        // #5167: another copy of the app shares our claim list; the existing "try again later".
+        refused(tag, .refusedNoSlot)
+        throw ApplePackCatalogError.noFreeSlot
       }
     } catch {
       await log("install claim_failed tag=\(tag) error=\(String(reflecting: error))")
@@ -247,10 +253,17 @@ package actor ApplePackCatalog {
       throw error
     }
     var installError: (any Error)?
-    do {
-      try await deps.install(tag)
-    } catch {
-      installError = error
+    // #5167: Apple's installation request can reserve on its own, so it starts only while this is
+    // still the running download and no other copy of the app shares our claim list.
+    if await claims.confirmTransfer(attempt) {
+      do {
+        try await deps.install(tag)
+      } catch {
+        installError = error
+      }
+    } else {
+      // Declined for cancellation is a cancel; declined for another copy is "try again later".
+      installError = Task.isCancelled ? CancellationError() : KeepAdmissionError.otherCopyRunning
     }
     let outcome: InstallOutcome
     if installError is CancellationError || Task.isCancelled {
@@ -260,20 +273,31 @@ package actor ApplePackCatalog {
     } else {
       outcome = Set(await deps.installedTags()).contains(tag) ? .installed : .missing
     }
-    let commit = await claims.endKeepDownload(locale, outcome: outcome)
+    let commit = await claims.endKeepDownload(attempt, outcome: outcome)
     let fresh = await state()
     await log(
-      "install end tag=\(tag) claim=\(claim.rawValue) install=\(outcome.rawValue) keep=\(commit.rawValue) elapsed_ms=\(Self.ms(since: started))"
+      "install end tag=\(tag) claim=\(attempt.claim.rawValue) install=\(outcome.rawValue) keep=\(commit.rawValue) elapsed_ms=\(Self.ms(since: started))"
     )
     // One decision for both the report and the exit (#5140), in the order this code always threw.
     let ended: PackInstallOutcome
     let thrown: (any Error)?
-    if let installError {
-      ended = installError is CancellationError ? .cancelled : .failed
+    if let installError, installError is CancellationError {
+      ended = .cancelled
       thrown = installError
-    } else if outcome == .cancelled || Task.isCancelled {
+    } else if let installError,
+      Self.isCapacityRefusal(installError) || installError as? KeepAdmissionError == .otherCopyRunning
+    {
+      // #5167: code 11 from Apple's installation request (it can reserve on its own), or another
+      // copy starting before the transfer: the existing retryable "try again later".
+      ended = .refusedNoSlot
+      thrown = ApplePackCatalogError.noFreeSlot
+    } else if let installError {
+      ended = .failed
+      thrown = installError
+    } else if commit != .kept && (outcome == .cancelled || Task.isCancelled) {
       // After the last suspension: cancellation that landed during the final reads must not report
       // a success (or a misleading notInstalled) for a download the claim owner declined to keep.
+      // A keep already saved stands: the sheet must show the language the record now holds.
       ended = .cancelled
       thrown = CancellationError()
     } else if outcome == .missing {
@@ -282,11 +306,13 @@ package actor ApplePackCatalog {
       thrown = ApplePackCatalogError.notInstalled
     } else {
       switch commit {
-      case .kept: ended = .kept
-      case .installedUnsecured: ended = .installedUnsecured
-      case .failed: ended = .keepFailed
+      case .kept: ended = .kept; thrown = nil
+      case .installedUnsecured: ended = .installedUnsecured; thrown = nil
+      case .limitReached:
+        // #5167: another copy kept languages during the transfer; the existing limit notice.
+        ended = .refusedLimit; thrown = ApplePackCatalogError.keepLimitReached
+      case .failed: ended = .keepFailed; thrown = nil
       }
-      thrown = nil
     }
     report(
       .installEnded(
@@ -316,13 +342,14 @@ package actor ApplePackCatalog {
     return (result, await state())
   }
 
-  /// Once at launch (#5123): finish interrupted removals and re-take missing kept claims. The
-  /// installed list is read here, OUTSIDE the claim transaction, across both Apple modules.
-  package static func restoreKeptAtLaunch(
-    claims: LocaleClaims, anyModuleInstalledTags: @Sendable () async -> [String]
+  /// Once at launch (#5123, #5167): give back every claim that is not kept, then re-take missing
+  /// kept claims. The installed lists (both Apple modules) are read inside the claim transaction.
+  package static func reconcileAtLaunch(
+    claims: LocaleClaims, copies: AppCopies,
+    anyModuleInstalledTags: @escaping @Sendable () async -> [String]
   ) async {
-    let installed = Set(await anyModuleInstalledTags())
-    await claims.restoreKept(installed: installed)
+    await claims.reconcileAtLaunch(
+      copies: copies, installed: { Set(await anyModuleInstalledTags()) })
   }
 
   /// Apple's "too many reserved locales" refusal (`SFSpeechErrorDomain` 11), measured for #2145.

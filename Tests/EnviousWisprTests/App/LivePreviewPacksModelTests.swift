@@ -30,7 +30,7 @@ struct LivePreviewPacksModelTests {
         reserve: { await box.add($0.identifier(.bcp47)) },
         release: { await box.remove($0.identifier(.bcp47)) },
         maximumReserved: { 5 }
-      ))
+      ), copies: .alone)
   }
 
   private actor TagBox {
@@ -767,7 +767,7 @@ struct LivePreviewPacksModelTests {
         keptStore: .ephemeral(),
         inventory: LocaleInventory(
           reserved: { [] }, reserve: { _ in true }, release: { _ in true },
-          maximumReserved: { 1 })))  // limit 0
+          maximumReserved: { 1 }), copies: .alone))  // limit 0
     let model = LivePreviewPacksModel(catalog: catalog, resolveActive: Self.stubResolve)
     await model.load()
     #expect(model.keepLimit == 0)
@@ -879,7 +879,7 @@ struct LivePreviewPacksModelTests {
         keptStore: .ephemeral(),
         inventory: LocaleInventory(
           reserved: { [] }, reserve: { _ in false }, release: { _ in false },
-          maximumReserved: { 5 })))
+          maximumReserved: { 5 }), copies: .alone))
     let model = LivePreviewPacksModel(catalog: catalog, resolveActive: Self.stubResolve)
     await model.load()
 
@@ -1001,15 +1001,15 @@ struct LivePreviewPacksModelTests {
     model.install(tag: "fr-FR")
     await model.installTask?.value
     let fr = Locale(identifier: "fr-FR")
-    try await claims.claim(fr, purpose: "session")  // a French meeting
-    try await claims.claim(fr, purpose: "session")  // and a French dictation overlapping it
+    let meeting = try #require(await claims.beginUse(fr))  // a French meeting
+    let dictation = try #require(await claims.beginUse(fr))  // and a French dictation overlapping it
     model.remove(tag: "fr-FR")
     await model.installTask?.value
     #expect(model.removalWatch != nil, "a deferred Remove still starts the watch")
 
-    await claims.finish(fr)  // the meeting ends; the dictation still uses French
+    await claims.endUse(meeting)  // the meeting ends; the dictation still uses French
     purge.withLock { $0 = true }  // even a purge seen now must wait for the real release
-    await claims.finish(fr)  // the dictation ends; its finish releases the removed claim
+    await claims.endUse(dictation)  // the dictation ends; its queued sweep releases the claim
     _ = try await BoundedWait.result(of: try #require(model.removalWatch))
     guard case .loaded(let rows) = model.state else {
       Issue.record("not loaded")

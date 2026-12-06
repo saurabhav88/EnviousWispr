@@ -34,7 +34,8 @@ package enum AppleLocaleClaim {
       ?? Locale(identifier: Locale(identifier: tag).identifier(.icu))
   }
 
-  /// What to do after `AssetInventory.reserve` has answered.
+  /// What to do after `AssetInventory.reserve` has answered. Since #5167 only a keep download
+  /// reserves through this decision (previews take no claim).
   ///
   /// `reserve` returning false is NOT a failure: it means "did not newly claim", which covers the
   /// entirely healthy case where the claim was already held. So the authority is a follow-up read of

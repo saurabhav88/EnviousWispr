@@ -205,15 +205,16 @@ enum LivePreviewStatusMapping {
 
     switch active {
     case .ready:
-      // **KNOWN LIMIT, recorded rather than papered over (#2164).** `.ready`
-      // means the resolver resolved: the language is supported and its pack is
-      // installed. It does NOT prove `prepare()` will succeed. Locale claims are
-      // machine-wide, capped at five, and survive `SIGKILL` of the process that
-      // took them, so a machine carrying five stale claims can resolve `.ready`
-      // and still fail to open a session (`live-preview.md`
-      // FACT: apple-api-semantics-measured). `LocaleClaims` evicts at the cap,
-      // which is why this is HYPOTHETICAL rather than reproducible, but the
-      // failure is SILENT: the card would say active while the pill stays empty.
+      // **KNOWN LIMIT, recorded rather than papered over (#2164, narrowed by
+      // #5167).** `.ready` means the resolver resolved: the language is supported
+      // and its pack is installed. It does NOT prove `prepare()` will succeed:
+      // macOS can delete an unkept pack between this read and the preview's
+      // installed-list recheck, which then refuses
+      // (`LivePreviewError.languageUnavailable`). Since #5167 a
+      // preview takes no Apple claim, so the five-place claim cap no longer stops
+      // it (`live-preview.md` FACT: apple-api-semantics-measured). The window is
+      // narrow, but the failure is SILENT: the card would say active while the
+      // pill stays empty.
       //
       // Not fixed here because the honest fix needs a last-prepare-outcome
       // signal that nothing currently owns, and choosing its owner is a design

@@ -440,7 +440,6 @@ struct LivePreviewCoordinatorTests {
           vocabulary: LivePreviewVocabulary, onText: @escaping @Sendable (String) -> Void
         ) async throws -> any LivePreviewEngineSession {
           struct Idle: LivePreviewEngineSession {
-            let ranUnclaimed = true
             func feed(_ samples: [Float]) async {}
             func end() async {}
           }
@@ -463,7 +462,7 @@ struct LivePreviewCoordinatorTests {
       coordinator.setRecording(true)
       let event = try await waiter.waitForEvent(named: "live_preview.outcome")
       #expect(event.stringProps["outcome"] == "started")
-      #expect(event.boolProps == ["unclaimed": true])
+      #expect(event.boolProps["unclaimed"] == nil, "#5167: previews never claim, so no flag")
       // The candidate key here deliberately CARRIES a digest. The event must not.
       #expect(
         event.stringProps["engine"] == "universal",

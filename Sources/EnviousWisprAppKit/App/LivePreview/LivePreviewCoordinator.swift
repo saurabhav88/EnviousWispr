@@ -656,8 +656,7 @@ final class LivePreviewCoordinator: CorrectorVocabularyConsumer {
     if isCurrent(generation) {
       // #4325: the candidate's engine, which is Apple when Apple stands in for a Universal
       // choice whose model is not downloaded yet; blocked outcomes above keep the route's id.
-      reportOutcome(
-        "started", engine: candidate.telemetryEngine.rawValue, unclaimed: session.ranUnclaimed)
+      reportOutcome("started", engine: candidate.telemetryEngine.rawValue)
     }
     await Self.log(
       "session started, engine=\(candidate.key.engine) on=\(candidate.key.commitment)")
@@ -896,10 +895,9 @@ final class LivePreviewCoordinator: CorrectorVocabularyConsumer {
   /// new value on every model revision. A closed vocabulary is a dimension
   /// someone can group by; the key is not.
   private func reportOutcome(
-    _ outcome: String, engine: String, error: (any Error)? = nil, unclaimed: Bool = false
+    _ outcome: String, engine: String, error: (any Error)? = nil
   ) {
-    TelemetryService.shared.livePreviewOutcome(
-      engine: engine, outcome: outcome, error: error, unclaimed: unclaimed)
+    TelemetryService.shared.livePreviewOutcome(engine: engine, outcome: outcome, error: error)
   }
 
   /// One log seam so every preview line carries the same category and the whole

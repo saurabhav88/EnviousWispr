@@ -3257,10 +3257,10 @@ public final class TelemetryService {
   /// `sentry-operations.md` RULE: telemetry-privacy-boundary. The shape crosses
   /// the network; what was said never does.
   ///
-  /// #4937: a failed row adds a closed `error_domain` and a code; a started row says `unclaimed`
-  /// when it ran without Apple's locale claim.
+  /// #4937: a failed row adds a closed `error_domain` and a code. (#5167 removed `unclaimed`:
+  /// previews never take Apple's locale claim now, so every session would carry it.)
   public func livePreviewOutcome(
-    engine: String, outcome: String, error: (any Error)? = nil, unclaimed: Bool = false
+    engine: String, outcome: String, error: (any Error)? = nil
   ) {
     let event = "live_preview.outcome"
     var properties: [String: Any] = ["engine": engine, "outcome": outcome]
@@ -3268,7 +3268,6 @@ public final class TelemetryService {
       properties["error_domain"] = Self.livePreviewErrorDomain(error)
       properties["error_code"] = (error as NSError).code
     }
-    if unclaimed { properties["unclaimed"] = true }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
