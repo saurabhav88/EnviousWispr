@@ -173,6 +173,17 @@ struct LocaleClaimsTests {
     var sink: @Sendable (String) -> Void { { self.signal($0).fire() } }
   }
 
+  /// Runs `body` with a hang guard; on expiry opens `gate`, so a regression that makes `body`
+  /// wait on the stalled release fails instead of hanging the run.
+  private func bounded<T: Sendable>(
+    _ gate: Gate, sourceLocation: SourceLocation = #_sourceLocation,
+    _ body: @escaping @Sendable () async -> T
+  ) async throws -> T {
+    try await BoundedWait.result(
+      of: Task { await body() }, onExpiry: { gate.open() }, sourceLocation: sourceLocation
+    ).get()
+  }
+
   /// A probe for "another copy", whose `call`-th answer waits on `gate` (the copy itself never runs).
   private func pausedProbe(call: Int, gate: Gate) -> AppCopies {
     let calls = OSAllocatedUnfairLock(initialState: 0)
@@ -417,8 +428,8 @@ struct LocaleClaimsTests {
     let sweeping = Task { await subject.sweepNow() }
     try await BoundedWait.until(gate.entered)
     // The release is suspended inside Apple; a preview must answer at once.
-    #expect(await subject.beginUse(Locale(identifier: "de-DE")) == nil)
-    #expect(await subject.beginUse(Locale(identifier: "fr-FR")) != nil)
+    #expect(try await bounded(gate) { await subject.beginUse(Locale(identifier: "de-DE")) } == nil)
+    #expect(try await bounded(gate) { await subject.beginUse(Locale(identifier: "fr-FR")) } != nil)
     gate.open()
     _ = try await BoundedWait.result(of: sweeping)
     #expect(await subject.beginUse(Locale(identifier: "de-DE")) != nil, "free again afterwards")
@@ -436,9 +447,10 @@ struct LocaleClaimsTests {
     // Sorted first, so the first pass meets it while still leased, before the stalled release.
     let early = try #require(await subject.beginUse(Locale(identifier: "aa-AA")))
 
-    await subject.endUse(stalled)  // queues a pass: aa-AA is in use, then zz-ZZ's release stalls
+    // Both ends must return while the release is stalled: a teardown never waits on a sweep.
+    try await bounded(gate) { await subject.endUse(stalled) }  // aa-AA in use, then zz-ZZ stalls
     try await BoundedWait.until(gate.entered)
-    await subject.endUse(early)  // aa-AA was skipped by that pass: one more pass
+    try await bounded(gate) { await subject.endUse(early) }  // aa-AA was skipped: one more pass
     gate.open()
     await subject.waitForQueuedSweeps()
 
@@ -744,7 +756,7 @@ struct LocaleClaimsTests {
     let sweeping = Task { await subject.sweepNow() }
     try await BoundedWait.until(gate.entered)
     #expect(await fake.reserved.isEmpty, "released, record not yet settled")
-    #expect(await subject.beginUse(de) == nil)
+    #expect(try await bounded(gate) { await subject.beginUse(de) } == nil)
     gate.open()
     _ = try await BoundedWait.result(of: sweeping)
 

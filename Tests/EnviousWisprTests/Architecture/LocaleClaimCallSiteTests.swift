@@ -30,7 +30,8 @@ struct LocaleClaimCallSiteTests {
     "inventory.reserve", "AssetInventory.reserve", "AssetInventory.assetInstallationRequest",
   ]
 
-  /// The callee read from syntax nodes, not printed text: names only, so comments and line breaks
+  /// The callee read from syntax nodes, not printed text: canonical names only (`identifier?.name`
+  /// strips backticks), so escaping, comments and line breaks
   /// between receiver and member do not matter; a leading `self.` and the `Speech.` module
   /// qualifier are dropped. Nil for anything that is not a plain name chain.
   static func normalizedCallee(_ expression: ExprSyntax) -> String? {
@@ -38,10 +39,10 @@ struct LocaleClaimCallSiteTests {
     var current: ExprSyntax? = expression
     while let node = current {
       if let member = node.as(MemberAccessExprSyntax.self) {
-        names.append(member.declName.baseName.text)
+        names.append(member.declName.baseName.identifier?.name ?? member.declName.baseName.text)
         current = member.base
       } else if let reference = node.as(DeclReferenceExprSyntax.self) {
-        names.append(reference.baseName.text)
+        names.append(reference.baseName.identifier?.name ?? reference.baseName.text)
         current = nil
       } else if node.is(SuperExprSyntax.self) {
         current = nil
@@ -107,7 +108,7 @@ struct LocaleClaimCallSiteTests {
             parts.append("{closure}")
           }
         } else if let function = syntax.as(FunctionDeclSyntax.self) {
-          parts.append(function.name.text)
+          parts.append(function.name.identifier?.name ?? function.name.text)
         } else if let initializer = syntax.as(InitializerDeclSyntax.self) {
           parts.append(initializer.initKeyword.text)
         } else if let variable = syntax.as(VariableDeclSyntax.self),
@@ -313,11 +314,22 @@ struct LocaleClaimCallSiteTests {
         }
         """
       ),
+      (
+        "Sources/EnviousWisprLivePreview/Engines/ApplePreviewRecognizer.swift",
+        """
+        actor ApplePreviewRecognizer {
+          func prepare() async throws {
+            _ = try await `AssetInventory`.`reserve`(locale: locale)
+          }
+        }
+        """
+      ),
     ])
   func misplacedCallsFail(file: String, source: String) {
     let sites = Self.sites(in: CachedSwiftParser.parse(source: source))
-    let calls = source.components(separatedBy: ".reserve(").count - 1
-      + source.components(separatedBy: ".assetInstallationRequest(").count - 1
+    let plain = source.replacingOccurrences(of: "`", with: "")
+    let calls = plain.components(separatedBy: ".reserve(").count - 1
+      + plain.components(separatedBy: ".assetInstallationRequest(").count - 1
     #expect(sites.count == calls, "the detector must see every call: \(sites)")
     #expect(Self.compare(sites.map { (file, $0) }).unexpected.count == calls)
   }

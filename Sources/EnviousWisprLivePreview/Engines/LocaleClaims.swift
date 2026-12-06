@@ -484,6 +484,9 @@ package actor LocaleClaims {
     reloadRecord()
     let result: RemoveResult
     if overlap {
+      // KNOWN LIMIT (#5167): nothing is saved and the sheet shows no notice, so the row stays kept
+      // and pressing Remove again after that copy exits works. Overlap is the few seconds of a
+      // relocation handoff; a notice needs new translated copy, deliberately not added here.
       result = .releaseRefused
     } else if activeKeepTag == tag {
       result = .refusedInProgress
