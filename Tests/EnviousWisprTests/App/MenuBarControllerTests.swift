@@ -1075,7 +1075,7 @@ struct MenuBarControllerTests {
     let controller = makeController()
     let menu = NSMenu()
     var state = fixture(pipelineState: .idle, showAccessibilityWarning: true)
-    state.accessibilityShortcutStuck = true
+    state.accessibilityWarningLine = .stuck
     controller.renderMenu(into: menu, state: state)
 
     let warning = item(menu, id: MenuBarItemID.accessibilityWarning)
@@ -1083,6 +1083,31 @@ struct MenuBarControllerTests {
     #expect(warning?.action == NSSelectorFromString("openPermissionsAction"))
     #expect(warning?.target as AnyObject? === controller)
     #expect(MenuBarController.iconState(state) == .error)
+  }
+
+  @Test("renderMenu (d3): Choose Apps → the History sentence for the key kind, Permissions, red icon")
+  func renderMenuChooseAppsWarning() {
+    // #4923: when this fails, a Choose Apps user sees the stuck-shortcut line, the wrong sentence
+    // for a one-key or key-combination shortcut, or no red icon.
+    typealias C = MenuBarController
+    #expect(C.accessibilityWarningLine(.limited, keyIsBareModifier: true) == .limited(keyIsBareModifier: true))
+    #expect(C.accessibilityWarningLine(.stuckWillRestart, keyIsBareModifier: true) == .stuck)
+    #expect(C.accessibilityWarningLine(.stuckOpensSettings, keyIsBareModifier: false) == .stuck)
+    #expect(C.accessibilityWarningLine(.notAllowed, keyIsBareModifier: true) == .notAllowed)
+    for (bare, title) in [(true, "Your dictation key is blocked."), (false, "Paste is blocked in some apps.")] {
+      let controller = makeController()
+      let menu = NSMenu()
+      var state = fixture(pipelineState: .idle, showAccessibilityWarning: true)
+      state.accessibilityWarningLine = C.accessibilityWarningLine(.limited, keyIsBareModifier: bare)
+      controller.renderMenu(into: menu, state: state)
+      let warning = item(menu, id: MenuBarItemID.accessibilityWarning)
+      #expect(warning?.title == title)
+      #expect(warning?.action == NSSelectorFromString("openPermissionsAction"))
+      #expect(C.iconState(state) == .error)
+      var recording = fixture(pipelineState: .recording, showAccessibilityWarning: true)
+      recording.accessibilityWarningLine = state.accessibilityWarningLine
+      #expect(C.iconState(recording) == .recording, "a running take keeps its own icon")
+    }
   }
 
   @Test("renderMenu (d2): microphone warning → Dictation disabled item")

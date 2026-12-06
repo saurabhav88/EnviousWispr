@@ -648,14 +648,11 @@ final class MenuBarController: NSObject {
     }
 
     // Accessibility warning — shown only when paste is unavailable and not dismissed.
-    // #4532 W1'': the stuck shortcut uses its own title; both open Permissions settings.
+    // #4532 W1'': the stuck shortcut uses its own title; #4923 Choose Apps uses the History
+    // banner's sentence. Every kind opens Permissions settings.
     if state.showAccessibilityWarning {
       let warningItem = NSMenuItem(
-        title: state.accessibilityShortcutStuck
-          ? String(localized: AccessibilityWarningCopy.menuStuck)
-          : String(
-            localized: "Paste disabled — Accessibility required",
-            comment: "Menu bar menu: paste needs the Accessibility permission."),
+        title: String(localized: Self.accessibilityWarningTitle(state.accessibilityWarningLine)),
         action: #selector(openPermissionsAction),
         keyEquivalent: ""
       )
@@ -879,8 +876,9 @@ final class MenuBarController: NSObject {
       vadAutoStop: settings.vadAutoStop,
       vadSilenceTimeout: settings.vadSilenceTimeout,
       showAccessibilityWarning: permissions.menuAccessibilityWarning != nil,
-      accessibilityShortcutStuck: permissions.menuAccessibilityWarning.map { $0 != .notAllowed }
-        ?? false,
+      accessibilityWarningLine: Self.accessibilityWarningLine(
+        permissions.menuAccessibilityWarning,
+        keyIsBareModifier: settings.shortcutBindings.record.isBareModifier),
       showMicrophoneWarning: permissions.cachedMicrophonePermissionIsDenied,
       hasUpdater: sparkleUpdateController.hasUpdater,
       updateAvailable: pending != nil,
@@ -1156,6 +1154,33 @@ final class MenuBarController: NSObject {
       let preference = AppearancePreference(rawValue: raw)
     else { return }
     settings.appearancePreference = preference
+  }
+
+  /// The menu's Accessibility warning line, kept apart by kind so a Choose Apps grant is not
+  /// shown as a stuck shortcut (#4923).
+  enum AccessibilityWarningLine: Equatable {
+    case notAllowed, stuck, limited(keyIsBareModifier: Bool)
+  }
+
+  static func accessibilityWarningLine(
+    _ warning: PermissionsService.AccessibilityWarning?, keyIsBareModifier: Bool
+  ) -> AccessibilityWarningLine {
+    switch warning {
+    case nil, .notAllowed: .notAllowed
+    case .stuckWillRestart, .stuckOpensSettings: .stuck
+    case .limited: .limited(keyIsBareModifier: keyIsBareModifier)
+    }
+  }
+
+  static func accessibilityWarningTitle(_ line: AccessibilityWarningLine) -> LocalizedStringResource {
+    switch line {
+    case .notAllowed:
+      LocalizedStringResource(
+        "Paste disabled — Accessibility required",
+        comment: "Menu bar menu: paste needs the Accessibility permission.")
+    case .stuck: AccessibilityWarningCopy.menuStuck
+    case .limited(let bare): AccessibilityWarningCopy.limited(keyIsBareModifier: bare)
+    }
   }
 
   @objc private func openPermissionsAction() {
@@ -1524,8 +1549,8 @@ struct MenuBarViewState: Equatable {
   let vadAutoStop: Bool
   let vadSilenceTimeout: Double
   let showAccessibilityWarning: Bool
-  /// #4532 W1'': the Accessibility warning is the stuck shortcut, not a missing permission.
-  var accessibilityShortcutStuck: Bool = false
+  /// Which Accessibility warning line the menu shows (#4532 W1'' stuck, #4923 Choose Apps).
+  var accessibilityWarningLine: MenuBarController.AccessibilityWarningLine = .notAllowed
   /// #2549: no separate `PermissionsService` property — populated directly
   /// from `permissions.microphonePermissionIsDenied`, mirroring how
   /// `showAccessibilityWarning` above is populated from its own live/cached

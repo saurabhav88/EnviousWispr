@@ -140,11 +140,17 @@ struct SettingsSearchModelTests {
   @Test("#5230: a permission action is offered only while its button is on the Permissions page")
   func permissionActionsFollowTheirButtons() {
     typealias Page = PermissionsPageControls
-    #expect(Page.accessibility(resolved: true, problem: nil) == .granted)
-    #expect(Page.accessibility(resolved: true, problem: .stuckWillRestart) == .fixNow)
-    #expect(Page.accessibility(resolved: true, problem: .stuckOpensSettings) == .fixNow)
-    #expect(Page.accessibility(resolved: false, problem: .notAllowed) == .openSystemSettings)
-    #expect(Page.accessibility(resolved: nil, problem: nil) == .openSystemSettings)
+    #expect(Page.accessibility(resolved: true, access: .full, problem: nil) == .granted)
+    #expect(Page.accessibility(resolved: true, access: .full, problem: .stuckWillRestart) == .fixNow)
+    #expect(Page.accessibility(resolved: true, access: .full, problem: .stuckOpensSettings) == .fixNow)
+    #expect(Page.accessibility(resolved: false, access: .denied, problem: .notAllowed) == .openSystemSettings)
+    #expect(Page.accessibility(resolved: nil, access: nil, problem: nil) == .openSystemSettings)
+    // #4923: Choose Apps shows the repair box; a pending posting answer is Checking, never
+    // Allowed; with the posting check off (no classification) the row is as before.
+    #expect(Page.accessibility(resolved: true, access: .limited, problem: .limited) == .chooseAppsRepair)
+    #expect(Page.accessibility(resolved: true, access: .pending, problem: nil) == .checking)
+    #expect(Page.accessibility(resolved: nil, access: .pending, problem: nil) == .checking)
+    #expect(Page.accessibility(resolved: true, access: nil, problem: nil) == .granted)
     #expect(!Page.microphoneRequestShown(.authorized))
     #expect(Page.microphoneRequestShown(.denied) && Page.microphoneRequestShown(.notDetermined))
     #expect(Page.microphoneRequestShown(nil))
@@ -158,6 +164,12 @@ struct SettingsSearchModelTests {
         == Set(SettingsMap.nodes.filter { $0.visibility == .permissionState }.map(\.id)))
     #expect(
       Page.hiddenSearchEntries(accessibility: .fixNow, microphoneRequestShown: true)
+        == [.permissionAccessibilityOpenSettings])
+    // The repair box's "Open Settings" opens the same pane, so search keeps the entry; Checking
+    // draws no button.
+    #expect(Page.hiddenSearchEntries(accessibility: .chooseAppsRepair, microphoneRequestShown: true).isEmpty)
+    #expect(
+      Page.hiddenSearchEntries(accessibility: .checking, microphoneRequestShown: true)
         == [.permissionAccessibilityOpenSettings])
   }
 
