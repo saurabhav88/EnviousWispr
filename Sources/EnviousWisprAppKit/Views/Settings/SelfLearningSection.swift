@@ -113,7 +113,13 @@ struct SelfLearningSection: View {
   }
 
   @State private var checkerStatuses: CheckerStatuses?
-  @State private var showingBlocked = false
+  /// One value per open request, so the Blocked words window is presented by
+  /// item (#5007 §3.3) rather than by a Boolean.
+  private struct BlockedWordsRequest: Identifiable {
+    let id = UUID()
+  }
+
+  @State private var blockedWordsRequest: BlockedWordsRequest?
 
   private var checkerStatusKey: CheckerStatusKey {
     CheckerStatusKey(
@@ -146,7 +152,7 @@ struct SelfLearningSection: View {
       }
       // On the stack, not the memory row: removing the last blocked fix hides
       // the row while the window and its Undo stay open (#5006 §16.1).
-      .sheet(isPresented: $showingBlocked) {
+      .sheet(item: $blockedWordsRequest) { _ in
         BlockedWordsSheet().environment(customWords)
       }
     }
@@ -330,7 +336,7 @@ struct SelfLearningSection: View {
       }
     } trailing: {
       Button {
-        showingBlocked = true
+        blockedWordsRequest = BlockedWordsRequest()
       } label: {
         EnviousButtonLabel(
           verbatim: LearnFromEditsSettingsPresentation.blockedCount(count), trailingSystemImage: "chevron.right")

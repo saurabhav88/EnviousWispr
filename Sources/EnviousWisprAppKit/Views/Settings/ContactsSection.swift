@@ -18,13 +18,11 @@ struct ContactsSection: View {
     @Bindable var settings = settings
 
     contactsCard(settings: $settings)
-      .sheet(isPresented: confirmSheetBinding) {
-        if let preview = contactsImport.pendingPreview {
-          ContactsImportConfirm(
-            preview: preview,
-            onConfirm: { Task { await contactsImport.confirmImport() } },
-            onCancel: { contactsImport.cancelImport() })
-        }
+      .sheet(item: previewSheetBinding) { preview in
+        ContactsImportConfirm(
+          preview: preview,
+          onConfirm: { Task { await contactsImport.confirmImport() } },
+          onCancel: { contactsImport.cancelImport() })
       }
   }
 
@@ -169,11 +167,13 @@ struct ContactsSection: View {
     .background(Capsule().fill(Color.secondary.opacity(0.15)))
   }
 
-  private var confirmSheetBinding: Binding<Bool> {
+  /// The coordinator owns the preview; the sheet only shows it. A dismissal
+  /// the sheet makes itself (Escape) cancels through the coordinator.
+  private var previewSheetBinding: Binding<ContactsImportCoordinator.ImportPreview?> {
     Binding(
-      get: { contactsImport.pendingPreview != nil },
-      set: { presented in
-        if !presented { contactsImport.cancelImport() }
+      get: { contactsImport.pendingPreview },
+      set: { preview in
+        if preview == nil { contactsImport.cancelImport() }
       })
   }
 

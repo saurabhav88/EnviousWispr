@@ -28,8 +28,11 @@ final class ContactsImportCoordinator {
     case failed(String)
   }
 
-  /// Honest preview surfaced to the confirm sheet before any write.
-  struct ImportPreview: Equatable {
+  /// Honest preview surfaced to the confirm sheet before any write. Identifiable
+  /// so the sheet is presented BY the preview (`.sheet(item:)`): each scan's
+  /// preview is its own presentation and travels with it (#5007 §3.3).
+  struct ImportPreview: Equatable, Identifiable {
+    let id = UUID()
     let newWords: [CustomWord]  // distinctive first/last tokens to add
     let newContactIDs: [String]  // distinct contacts contributing those terms
     let newContactCount: Int  // = newContactIDs.count, the "N names" shown
