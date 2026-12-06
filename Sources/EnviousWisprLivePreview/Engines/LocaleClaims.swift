@@ -582,6 +582,9 @@ package actor LocaleClaims {
   /// still waiting for one, so macOS cannot purge files the user asked to keep (#5167 round 12).
   private func retakeMissingKeptLocked(installed: Set<String>) async {
     let maximum = await inventory.maximumReserved()
+    // A cap of one or less has no place to spare, so nothing is re-taken: the one place stays free
+    // for a kept language's download. Checked here because an empty read (#4937) cannot be counted.
+    guard maximum > 1 else { return }
     for tag in dispositions.filter({ $0.value == .kept }).keys.sorted()
     where installed.contains(tag) {
       // Re-read before every attempt: the list may have changed meanwhile.
@@ -765,6 +768,20 @@ package actor LocaleClaims {
       // process does NOT show this app's claims (measured — 18 samples across a live recording, all
       // empty), so an external prober cannot verify this and the app has to say so itself.
       await log("sweep tag=\(tag) result=\(ok ? "released" : "release_refused")")
+    }
+    // A Remove whose claim macOS no longer lists (released just before a quit, or never re-taken
+    // after a lowered cap) is done: this read was not empty, so it proves the claim is gone. Only
+    // while no other copy runs, and never for a protected tag (its own pass settles it).
+    if !(await otherCopyRunning()) {
+      reloadRecord()
+      let listedSet = Set(listed)
+      let settled = dispositions.filter { tag, disposition in
+        disposition == .removal && !listedSet.contains(tag) && protection(of: tag) == nil
+      }.keys.sorted()
+      for tag in settled {
+        forgetReleased(tag)
+        await log("sweep tag=\(tag) result=removal_settled")
+      }
     }
     if retake, released > 0, let installedTags {
       await retakeMissingKeptLocked(installed: await installedTags())

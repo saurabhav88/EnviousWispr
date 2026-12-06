@@ -941,6 +941,33 @@ struct LocaleClaimsTests {
       await fake.reserved == ["ca-ES", "es-ES", "it-IT"], "the download reserved before any re-take")
   }
 
+  @Test("A Remove whose claim is already gone is cleared, but only on a read that lists something")
+  func goneRemovalIsCleared() async {
+    let fake = FakeInventory(reserved: ["ca-ES"])
+    let store = KeptLocaleStore.ephemeral(["ca-ES": .kept, "hr-HR": .removal])
+    await claims(fake, store: store).reconcileAtLaunch(
+      copies: FakeCopies().copies, installed: { ["ca-ES"] })
+    #expect(store.load() == ["ca-ES": .kept], "the list shows hr-HR is gone, so the Remove is done")
+
+    let dead = FakeInventory(reserved: ["ca-ES"])
+    await dead.setDeadTable(true)
+    let deadStore = KeptLocaleStore.ephemeral(["ca-ES": .kept, "hr-HR": .removal])
+    await claims(dead, store: deadStore).reconcileAtLaunch(
+      copies: FakeCopies().copies, installed: { ["ca-ES"] })
+    #expect(deadStore.load()["hr-HR"] == .removal, "an empty read proves nothing (#4937)")
+  }
+
+  @Test("A cap of one re-takes nothing, so its one place stays free for a download")
+  func capOfOneRetakesNothing() async {
+    let fake = FakeInventory()
+    await fake.setMaximum(1)
+    let store = KeptLocaleStore.ephemeral(["ca-ES": .kept, "hr-HR": .kept])
+    await claims(fake, store: store).reconcileAtLaunch(
+      copies: FakeCopies().copies, installed: { ["ca-ES"] })
+    #expect(await fake.reserveCalls.isEmpty)
+    #expect(store.load().count == 2, "never drops a keep")
+  }
+
   @Test("Launch finishes an interrupted Remove, but not on an empty read")
   func launchReplaysRemoval() async {
     let fake = FakeInventory(reserved: ["hr-HR"])
