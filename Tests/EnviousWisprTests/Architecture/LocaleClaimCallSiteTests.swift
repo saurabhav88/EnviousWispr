@@ -34,36 +34,28 @@ struct LocaleClaimCallSiteTests {
   /// turns, status item placement) have no inventory in their chain.
   static func isWatched(_ callee: String) -> Bool {
     let parts = callee.split(separator: ".").map(String.init)
-    guard parts.count >= 2, let last = parts.last else { return false }
+    guard let last = parts.last else { return false }
     if last == "assetInstallationRequest" { return true }
     guard last == "reserve" else { return false }
     return parts.dropLast().contains { $0.lowercased().hasSuffix("inventory") }
   }
 
-  /// The callee read from syntax nodes, not printed text: canonical names only (`identifier?.name`
-  /// strips backticks), so escaping, comments and line breaks
-  /// between receiver and member do not matter; a leading `self.` and the `Speech.` module
-  /// qualifier are dropped. Nil for anything that is not a plain name chain.
-  static func normalizedCallee(_ expression: ExprSyntax) -> String? {
-    var names: [String] = []
-    var current: ExprSyntax? = expression
-    while let node = current {
-      if let member = node.as(MemberAccessExprSyntax.self) {
-        names.append(member.declName.baseName.identifier?.name ?? member.declName.baseName.text)
-        current = member.base
-      } else if let reference = node.as(DeclReferenceExprSyntax.self) {
-        names.append(reference.baseName.identifier?.name ?? reference.baseName.text)
-        current = nil
-      } else if node.is(SuperExprSyntax.self) {
-        current = nil
-      } else {
-        return nil
-      }
-    }
-    names.reverse()
-    while let first = names.first, first == "self" || first == "Speech", names.count > 2 {
-      names.removeFirst()
-    }
+  /// The callee read from syntax nodes, not printed text, for a member access whose member could
+  /// take a claim. The receiver is read as ALL its identifier tokens, whatever wraps them
+  /// (parentheses, `?`/`!`, `.self`, `try`/`await`, generic arguments, nested calls), so no receiver
+  /// spelling hides an inventory; keywords such as `self` are not identifiers, and a leading
+  /// `Speech` module qualifier is dropped. Canonical names (`identifier?.name`) strip backticks;
+  /// trivia (comments, line breaks) is never read. Nil for any other member.
+  static func normalizedCallee(_ node: MemberAccessExprSyntax) -> String? {
+    let member = node.declName.baseName.identifier?.name ?? node.declName.baseName.text
+    guard member == "reserve" || member == "assetInstallationRequest" else { return nil }
+    var names: [String] =
+      node.base?.tokens(viewMode: .sourceAccurate).compactMap { token in
+        guard case .identifier = token.tokenKind else { return nil }
+        return token.identifier?.name ?? token.text
+      } ?? []
+    while names.first == "Speech", names.count > 1 { names.removeFirst() }
+    names.append(member)
     return names.joined(separator: ".")
   }
 
@@ -99,7 +91,7 @@ struct LocaleClaimCallSiteTests {
     /// reference (`let take = AssetInventory.reserve(locale:)`) would let code elsewhere take a
     /// claim through an alias. Inner links of a chain (`self.inventory`) never match.
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-      if let callee = LocaleClaimCallSiteTests.normalizedCallee(ExprSyntax(node)),
+      if let callee = LocaleClaimCallSiteTests.normalizedCallee(node),
         LocaleClaimCallSiteTests.isWatched(callee)
       {
         found.append(
@@ -333,6 +325,18 @@ struct LocaleClaimCallSiteTests {
         actor ApplePreviewRecognizer {
           func prepare() async throws {
             _ = try await `AssetInventory`.`reserve`(locale: locale)
+          }
+        }
+        """
+      ),
+      (
+        "Sources/EnviousWisprLivePreview/Engines/ApplePreviewRecognizer.swift",
+        """
+        actor ApplePreviewRecognizer {
+          func prepare() async throws {
+            _ = try await (AssetInventory).reserve(locale: locale)
+            _ = try await AssetInventory.self.reserve(locale: locale)
+            _ = try await claims?.inventory!.reserve(locale)
           }
         }
         """

@@ -686,6 +686,11 @@ package actor LocaleClaims {
         continue
       }
       releasing.insert(tag)
+      // KNOWN LIMIT (#5167): a sheet already open keeps its last read; an installed leftover macOS
+      // purges 5-25 s after this release (live-preview.md FACT: apple-api-semantics-measured)
+      // shows its Download button only when the sheet is read again (reopened, or after a Remove or
+      // Download). Leftovers are released at launch, a copy exit or a preview's end, rarely while
+      // the sheet is open.
       let ok = await releaseSystemClaim(tag, visible: before)
       if ok {
         released += 1
