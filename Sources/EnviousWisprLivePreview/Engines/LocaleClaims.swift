@@ -454,11 +454,15 @@ package actor LocaleClaims {
       // The admission limit again, on the fresh record: a copy that kept languages during the
       // transfer must not push this one past it. A language already kept is always within it.
       if commit == .kept, dispositions[tag] != .kept, keptCount >= keepLimit { commit = .limitReached }
-      // Only Remove ends a keep: a Remove saved during the transfer is never overwritten. (A
-      // download that STARTED as `.removal` is the user re-keeping it, which this commit honours.)
-      if commit == .kept, dispositions[tag] == .removal, activeKeepStartedAs != .removal {
-        commit = .installedUnsecured
-      }
+      // Only Remove ends a keep: a Remove another copy saved during the transfer is never
+      // overwritten, whether it is still pending (`.removal`) or already finished (a language that
+      // started kept is gone from the fresh record). The claim read above can predate that copy's
+      // release, so it cannot overrule the record. A download that STARTED as `.removal` is the
+      // user re-keeping it, which this commit honours.
+      let removedDuringTransfer =
+        (dispositions[tag] == .removal && activeKeepStartedAs != .removal)
+        || (dispositions[tag] == nil && activeKeepStartedAs == .kept)
+      if commit == .kept, removedDuringTransfer { commit = .installedUnsecured }
       if commit == .kept, dispositions[tag] != .kept {
         let wasRemoval = dispositions[tag] == .removal
         dispositions[tag] = .kept

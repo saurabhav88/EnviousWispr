@@ -334,7 +334,7 @@ struct LocaleClaimsTests {
     #expect(!events.signal("removal_settled tag=hr-HR").hasFired, "still pending until the queued pass settles it")
     queued.open()
     _ = try await BoundedWait.result(of: waiter)
-    await subject.waitForQueuedSweeps()
+    _ = try await BoundedWait.result(of: Task { await subject.waitForQueuedSweeps() })
     #expect(await fake.reserved.isEmpty)
     #expect(store.load().isEmpty)
   }
@@ -380,7 +380,7 @@ struct LocaleClaimsTests {
     #expect(!events.signal("removal_settled tag=hr-HR").hasFired, "the skipping pass must not wake it")
     queued.open()
     _ = try await BoundedWait.result(of: waiter)
-    await subject.waitForQueuedSweeps()
+    _ = try await BoundedWait.result(of: Task { await subject.waitForQueuedSweeps() })
     #expect(await fake.reserved.isEmpty)
     #expect(store.load().isEmpty)
   }
@@ -397,7 +397,7 @@ struct LocaleClaimsTests {
 
     #expect(try await keep("hr-HR", on: subject) == .kept)
     await subject.endUse(lease)
-    await subject.waitForQueuedSweeps()
+    _ = try await BoundedWait.result(of: Task { await subject.waitForQueuedSweeps() })
 
     #expect(await fake.reserved == ["hr-HR"], "the user asked to keep it again")
     #expect(store.load() == ["hr-HR": .kept])
@@ -459,7 +459,7 @@ struct LocaleClaimsTests {
 
     await subject.endUse(lease)
     await subject.endUse(lease)  // a duplicate end is a no-op
-    await subject.waitForQueuedSweeps()
+    _ = try await BoundedWait.result(of: Task { await subject.waitForQueuedSweeps() })
     #expect(await fake.reserved.isEmpty)
     #expect(await subject.leaseCount("de-DE") == 0)
   }
@@ -498,7 +498,7 @@ struct LocaleClaimsTests {
     try await BoundedWait.until(gate.entered)
     try await bounded(gate) { await subject.endUse(early) }  // aa-AA was skipped: one more pass
     gate.open()
-    await subject.waitForQueuedSweeps()
+    _ = try await BoundedWait.result(of: Task { await subject.waitForQueuedSweeps() })
 
     #expect(await fake.reserved.isEmpty, "the second pass released aa-AA")
   }
@@ -642,6 +642,22 @@ struct LocaleClaimsTests {
     #expect(await subject.endKeepDownload(attempt, outcome: .installed) == .installedUnsecured)
     #expect(store.load()["hr-HR"] != .kept, "only Remove ends a keep, and it did")
     #expect(await fake.reserved.isEmpty, "the end-of-download sweep finishes that Remove")
+  }
+
+  @Test("A Remove another copy FINISHES during a second-module download is never undone")
+  func removeFinishedDuringTransferWins() async throws {
+    let fake = FakeInventory(reserved: ["hr-HR"])
+    let store = KeptLocaleStore.ephemeral(["hr-HR": .kept])
+    let subject = await claims(fake, store: store)
+    let attempt = try await subject.beginKeepDownload(Locale(identifier: "hr-HR"))
+
+    // Another copy removed Croatian and forgot it; the claim read at the end still sees the claim
+    // that copy's release has not cleared yet.
+    store.save([:])
+
+    #expect(await subject.endKeepDownload(attempt, outcome: .installed) == .installedUnsecured)
+    #expect(store.load()["hr-HR"] == nil, "the finished Remove stays finished")
+    #expect(await fake.reserved.isEmpty, "the end-of-download sweep gives the leftover claim back")
   }
 
   @Test("macOS 26's dead table: the download runs unclaimed and ends installedUnsecured")
