@@ -26,7 +26,7 @@ CONTACT_PATHS=(
   "Sources/EnviousWisprContacts"
   "Sources/EnviousWisprAppKit/App/ContactsImportCoordinator.swift"
   "Sources/EnviousWisprAppKit/Views/Settings/ContactsImportConfirm.swift"
-  "Sources/EnviousWisprAppKit/Views/Settings/LearningSection.swift"
+  "Sources/EnviousWisprAppKit/Views/Settings/ContactsSection.swift"
   "Tests/EnviousWisprTests/Contacts"
 )
 

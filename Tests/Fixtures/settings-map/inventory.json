@@ -4474,15 +4474,15 @@
    }
   },
   {
-   "id": "dictionary.tab.learnFrom",
+   "id": "dictionary.tab.selfLearning",
    "kind": "feature",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "mapped",
    "parent": "page.dictionary",
-   "target": "dictionary.tab.learnFrom",
+   "target": "dictionary.tab.selfLearning",
    "fallbacks": [],
    "dynamicTitle": false,
    "description": {
@@ -4491,20 +4491,37 @@
    }
   },
   {
-   "id": "dictionary.tab.quickAdd",
+   "id": "dictionary.tab.contacts",
    "kind": "feature",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "quickAdd"
+    "dictionaryTab": "contacts"
    },
    "disposition": "mapped",
    "parent": "page.dictionary",
-   "target": "dictionary.tab.quickAdd",
+   "target": "dictionary.tab.contacts",
    "fallbacks": [],
    "dynamicTitle": false,
    "description": {
     "kind": "static",
-    "english": "Add from any app"
+    "english": "Names from Contacts"
+   }
+  },
+  {
+   "id": "dictionary.tab.help",
+   "kind": "feature",
+   "destination": {
+    "page": "dictionary",
+    "dictionaryTab": "help"
+   },
+   "disposition": "mapped",
+   "parent": "page.dictionary",
+   "target": "dictionary.tab.help",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "description": {
+    "kind": "static",
+    "english": "How the dictionary works"
    }
   },
   {
@@ -4908,32 +4925,14 @@
    "reason": "vocabularyPackContent"
   },
   {
-   "id": "learnFrom",
-   "kind": "feature",
-   "destination": {
-    "page": "dictionary",
-    "dictionaryTab": "learnFrom"
-   },
-   "disposition": "mapped",
-   "parent": "dictionary.tab.learnFrom",
-   "target": "learnFrom",
-   "fallbacks": [],
-   "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "static",
-    "english": "Let EnviousWispr pick up new words on its own, from things you already have."
-   }
-  },
-  {
    "id": "selfLearningDictionary",
    "kind": "setting",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "mapped",
-   "parent": "dictionary.tab.learnFrom",
+   "parent": "dictionary.tab.selfLearning",
    "target": "selfLearningDictionary",
    "fallbacks": [],
    "dynamicTitle": false,
@@ -4948,10 +4947,10 @@
    "kind": "setting",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "mapped",
-   "parent": "dictionary.tab.learnFrom",
+   "parent": "dictionary.tab.selfLearning",
    "target": "fixLearnedWords",
    "fallbacks": [
     "selfLearningDictionary"
@@ -4968,7 +4967,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "mapped",
    "parent": "selfLearningDictionary",
@@ -4982,7 +4981,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "mapped",
    "parent": "selfLearningDictionary",
@@ -4998,7 +4997,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "exempt",
    "reason": "learningSetupAction"
@@ -5008,7 +5007,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "exempt",
    "reason": "learningSetupAction"
@@ -5018,7 +5017,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "exempt",
    "reason": "learningSetupAction"
@@ -5028,7 +5027,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "exempt",
    "reason": "learningSetupAction"
@@ -5038,7 +5037,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "selfLearning"
    },
    "disposition": "exempt",
    "reason": "learningSetupAction"
@@ -5048,10 +5047,10 @@
    "kind": "feature",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "contacts"
    },
    "disposition": "mapped",
-   "parent": "dictionary.tab.learnFrom",
+   "parent": "dictionary.tab.contacts",
    "target": "importContacts",
    "fallbacks": [],
    "dynamicTitle": false,
@@ -5066,7 +5065,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "contacts"
    },
    "disposition": "exempt",
    "reason": "learningSetupAction"
@@ -5076,7 +5075,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "contacts"
    },
    "disposition": "exempt",
    "reason": "learningSetupAction"
@@ -5086,7 +5085,7 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "contacts"
    },
    "disposition": "exempt",
    "reason": "learningSetupAction"
@@ -5096,7 +5095,7 @@
    "kind": "setting",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "learnFrom"
+    "dictionaryTab": "contacts"
    },
    "disposition": "mapped",
    "parent": "importContacts",
@@ -5114,10 +5113,10 @@
    "kind": "feature",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "quickAdd"
+    "dictionaryTab": "help"
    },
    "disposition": "mapped",
-   "parent": "dictionary.tab.quickAdd",
+   "parent": "dictionary.tab.help",
    "target": "quickAdd.step1",
    "fallbacks": [],
    "dynamicTitle": false,
@@ -5132,10 +5131,10 @@
    "kind": "feature",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "quickAdd"
+    "dictionaryTab": "help"
    },
    "disposition": "mapped",
-   "parent": "dictionary.tab.quickAdd",
+   "parent": "dictionary.tab.help",
    "target": "quickAdd.step2",
    "fallbacks": [],
    "dynamicTitle": false,
@@ -5149,10 +5148,10 @@
    "kind": "feature",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "quickAdd"
+    "dictionaryTab": "help"
    },
    "disposition": "mapped",
-   "parent": "dictionary.tab.quickAdd",
+   "parent": "dictionary.tab.help",
    "target": "quickAdd.step3",
    "fallbacks": [],
    "dynamicTitle": false,
@@ -5167,10 +5166,10 @@
    "kind": "action",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "quickAdd"
+    "dictionaryTab": "help"
    },
    "disposition": "mapped",
-   "parent": "dictionary.tab.quickAdd",
+   "parent": "dictionary.tab.help",
    "target": "quickAdd.shortcut",
    "fallbacks": [],
    "dynamicTitle": false,
@@ -5184,10 +5183,10 @@
    "kind": "feature",
    "destination": {
     "page": "dictionary",
-    "dictionaryTab": "quickAdd"
+    "dictionaryTab": "help"
    },
    "disposition": "mapped",
-   "parent": "dictionary.tab.quickAdd",
+   "parent": "dictionary.tab.help",
    "target": "quickAdd.menuBar",
    "fallbacks": [],
    "dynamicTitle": false,

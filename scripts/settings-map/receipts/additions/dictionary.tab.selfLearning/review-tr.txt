@@ -1,0 +1,12 @@
+{
+  "language": "tr",
+  "title": "otomatik öğrenme",
+  "words": [
+    "öğrenme ayarları",
+    "otomatik öğrenme sekmesi"
+  ],
+  "phrases": [
+    "sözlükte otomatik öğrenme ayarları nerede",
+    "sözlükte otomatik öğrenme nasıl çalışıyor"
+  ]
+}

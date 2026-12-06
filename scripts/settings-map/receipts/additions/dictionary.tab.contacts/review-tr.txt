@@ -1,0 +1,11 @@
+{
+  "language": "tr",
+  "title": "kişiler",
+  "words": [
+    "kişiler sekmesi",
+    "sözlükteki kişiler"
+  ],
+  "phrases": [
+    "sözlükteki kişiler sekmesini aç"
+  ]
+}

@@ -55,8 +55,8 @@ enum DesignPageCaptures {
   static let pageLabels: [String] =
     DictationTab.allCases.map { "dictation.\($0.rawValue)" } + [
       "aiPolish.off", "aiPolish.egOne", "aiPolish.openAI.savedKey",
-      "dictionary.yourWords.withWords", "dictionary.vocabularyPacks", "dictionary.learnFrom",
-      "dictionary.quickAdd",
+      "dictionary.yourWords.withWords", "dictionary.vocabularyPacks", "dictionary.selfLearning",
+      "dictionary.contacts", "dictionary.help",
       "snippets", "keybinds", "transcribeFile",
     ] + MeetingsTab.allCases.map { "meetings.\($0.rawValue)" }
     + AppSettingsTab.allCases.map { "appSettings.\($0.rawValue)" } + ["diagnostics"]

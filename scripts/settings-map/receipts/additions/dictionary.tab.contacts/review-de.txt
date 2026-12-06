@@ -1,0 +1,5 @@
+{
+  "language": "de",
+  "words": ["Kontaktnamen"],
+  "phrases": ["wo finde ich den Reiter für Kontakte im Wörterbuch"]
+}

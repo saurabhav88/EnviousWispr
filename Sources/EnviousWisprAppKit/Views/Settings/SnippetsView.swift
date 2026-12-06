@@ -594,7 +594,7 @@ struct SnippetsView: View {
 }
 
 /// A sheet's subject, keyed by request rather than by a bare boolean, so `.sheet(item:)` gets a
-/// fresh presentation per row — the pattern `YourWordsView` already uses for the same reason.
+/// fresh presentation per row — the pattern `DictionaryPageView` already uses for the same reason.
 struct SnippetDraft: Identifiable {
   let id = UUID()
   let snippet: Snippet?

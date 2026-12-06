@@ -1,0 +1,6 @@
+{
+  "language": "es",
+  "title": "Contactos",
+  "words": ["pestaña de contactos", "contactos del Mac"],
+  "phrases": ["dónde están los ajustes de contactos en el diccionario"]
+}

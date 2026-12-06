@@ -88,8 +88,6 @@ enum SettingsItemCopy {
     static let importContacts = LocalizedStringResource("Import from Contacts")
     static let importContactsShort = LocalizedStringResource("Add the names of people you know to your word list, so dictation spells them right.")
     static let importWords = LocalizedStringResource("Import")
-    static let learnFromPanel = LocalizedStringResource("Learn from...")
-    static let learnFromShort = LocalizedStringResource("Let EnviousWispr pick up new words on its own, from things you already have.")
     static let massEdit = LocalizedStringResource("Mass edit")
     static let quickAddMenuBar = LocalizedStringResource("Menu bar", comment: "Dictionary settings, Quick Add teaching card: label of the menu bar callout.")
     static let quickAddMenuBarBody = LocalizedStringResource("Click the EnviousWispr icon, then choose the item that starts with \u{201C}Add\u{201D}", comment: "Dictionary settings, Quick Add teaching card: how to reach it from the menu bar. Add is the first word of the menu item; use the same word as that menu item in this language, with this language's quotation marks.")

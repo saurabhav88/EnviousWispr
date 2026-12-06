@@ -1,0 +1,6 @@
+{
+  "language": "vi",
+  "title": "danh bạ",
+  "words": ["tab danh bạ", "danh bạ trong từ điển"],
+  "phrases": ["mở tab danh bạ trong phần từ điển"]
+}

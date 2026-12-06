@@ -315,7 +315,7 @@ struct SettingsMapTests {
       (.stopOnSilence, "Stop recording on silence"), (.pauseDuration, "Pause duration"),
       (.unloadModelOneHour, "After 1 hour"), (.micReadiness30s, "30 sec"),
       (.aiPolishProviderGemini, "Google Gemini"), (.enableAIPolish, "Enable AI Polish"),
-      (.yourWordsAdd, "Add word"), (.dictionaryTabLearnFrom, "Learn from..."),
+      (.yourWordsAdd, "Add word"), (.dictionaryTabSelfLearning, "Self-Learning"),
       (.sectionKeybindsRecording, "Recording"), (.licenseGpl, "EnviousWispr · GPLv3"),
     ]
     for (id, english) in expected {

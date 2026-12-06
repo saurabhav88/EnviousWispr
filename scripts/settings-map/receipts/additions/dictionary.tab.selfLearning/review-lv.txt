@@ -1,0 +1,9 @@
+{
+  "language": "lv",
+  "title": "automātiskā mācīšanās",
+  "words": ["mācīšanās iestatījumi"],
+  "phrases": [
+    "kur ir vārdnīcas automātiskās mācīšanās iestatījumi",
+    "kur iestatīt, kā vārdnīca mācās no labojumiem un lieto apgūtos vārdus"
+  ]
+}

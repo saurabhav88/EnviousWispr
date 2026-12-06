@@ -44,7 +44,7 @@ struct SettingsSearchNavigationTests {
       entryID: "enableDictionary", destination: .dictionary, dictionaryTab: nil,
       target: .enableDictionary, fallbacks: []),
     Row(
-      entryID: "selfLearningDictionary", destination: .dictionary, dictionaryTab: .learnFrom,
+      entryID: "selfLearningDictionary", destination: .dictionary, dictionaryTab: .selfLearning,
       target: .selfLearningDictionary, fallbacks: []),
     Row(
       entryID: "theme", destination: .appSettings(.appearance), dictionaryTab: nil,
@@ -65,7 +65,9 @@ struct SettingsSearchNavigationTests {
 
   @Test("an id that is not a searchable place cannot be requested")
   func unsearchableIDsAreRefused() {
-    for id in ["window.settings", "page.aiPolish", "section.microphone", "no.such.id", ""] {
+    // #5007 retired the Learn from and Quick Add tabs and the Learn from heading.
+    let retired = ["dictionary.tab.learnFrom", "dictionary.tab.quickAdd", "learnFrom"]
+    for id in ["window.settings", "page.aiPolish", "section.microphone", "no.such.id", ""] + retired {
       #expect(SettingsSearchRequest(entryID: id) == nil, "\(id) produced a request")
     }
   }
@@ -205,7 +207,7 @@ struct SettingsSearchNavigationTests {
 
     state.perform(.search(try Self.request("selfLearningDictionary")))
     #expect(state.selectedPage == .dictionary)
-    #expect(state.dictionaryTab == .learnFrom)
+    #expect(state.dictionaryTab == .selfLearning)
     // The other pages' remembered tabs are untouched.
     #expect(state.dictationTab == .engine)
     #expect(state.appSettingsTab == .appearance)
@@ -213,34 +215,38 @@ struct SettingsSearchNavigationTests {
     // Coming back from the sidebar keeps the tab; a link with no tab does not reset it.
     state.perform(.sidebar(.history))
     state.perform(.sidebar(.dictionary))
-    #expect(state.dictionaryTab == .learnFrom)
+    #expect(state.dictionaryTab == .selfLearning)
     state.perform(.destination(.dictionary))
-    #expect(state.dictionaryTab == .learnFrom)
+    #expect(state.dictionaryTab == .selfLearning)
 
     // An entry with no Dictionary tab (the fixed Enable Dictionary heading) keeps it as well.
     state.perform(.search(try Self.request("enableDictionary")))
-    #expect(state.dictionaryTab == .learnFrom)
+    #expect(state.dictionaryTab == .selfLearning)
   }
 
   @Test("the Dictionary page shows the tab it is bound to")
   func dictionaryPageFollowsItsBinding() async throws {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
-    var onQuickAdd: [SettingsMapID] = []
-    for tab in [DictionaryTab.quickAdd, .yourWords] {
+    var onHelp: [SettingsMapID] = []
+    for tab in [DictionaryTab.help, .yourWords] {
       let list = try await SettingsMapRenderingTests.registrations(
         AnyView(
-          YourWordsView(selection: .constant(tab)).environment(home.settings).environment(words)))
-      // The rail registers all four tab rows whatever is selected; the content below it is the
+          DictionaryPageView(selection: .constant(tab)).environment(home.settings).environment(words)))
+      // The strip registers every tab whatever is selected; the content below it is the
       // bound tab's, and only it.
       let rail = Set(DictionaryTab.allCases.map(\.mapID))
-      let ids = SettingsMapRenderingTests.mapped(list).filter { rail.contains($0) == false }
+      let mapped = SettingsMapRenderingTests.mapped(list)
+      #expect(
+        rail.isSubset(of: Set(mapped)),
+        "\(tab): the strip did not register \(rail.subtracting(mapped))")
+      let ids = mapped.filter { rail.contains($0) == false }
       let tabs = Set(ids.compactMap { SettingsMap.node($0).dictionaryTab })
-      if tab == .quickAdd { onQuickAdd = ids }
+      if tab == .help { onHelp = ids }
       #expect(tabs.isSubset(of: [tab]), "\(tab) rendered \(tabs)")
     }
     #expect(
-      onQuickAdd.contains { SettingsMap.node($0).dictionaryTab == .quickAdd },
-      "the quick add tab rendered none of its own controls")
+      onHelp.contains { SettingsMap.node($0).dictionaryTab == .help },
+      "the Help tab rendered none of its own controls")
   }
 }
 

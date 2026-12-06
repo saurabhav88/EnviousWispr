@@ -1,0 +1,9 @@
+{
+  "language": "sk",
+  "title": "automatické učenie",
+  "words": ["samoučenie", "nastavenia učenia"],
+  "phrases": [
+    "kde nájdem nastavenia automatického učenia v slovníku",
+    "ako funguje automatické učenie z opráv po diktovaní"
+  ]
+}

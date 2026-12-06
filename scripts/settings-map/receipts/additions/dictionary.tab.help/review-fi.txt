@@ -1,0 +1,6 @@
+{
+  "language": "fi",
+  "title": "ohjeet",
+  "words": ["sanakirjan käyttöohje"],
+  "phrases": ["miten sanakirja toimii"]
+}

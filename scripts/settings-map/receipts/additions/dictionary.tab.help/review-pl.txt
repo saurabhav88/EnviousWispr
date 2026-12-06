@@ -1,0 +1,6 @@
+{
+  "language": "pl",
+  "title": "pomoc",
+  "words": ["pomoc ze słownikiem"],
+  "phrases": ["jak działa słownik", "jak korzystać ze słownika"]
+}

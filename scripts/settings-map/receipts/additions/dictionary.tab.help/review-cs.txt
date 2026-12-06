@@ -1,0 +1,6 @@
+{
+  "language": "cs",
+  "title": "nápověda",
+  "words": ["návod ke slovníku"],
+  "phrases": ["jak funguje slovník"]
+}

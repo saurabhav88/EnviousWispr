@@ -1,0 +1,10 @@
+{
+  "language": "vi",
+  "title": "trợ giúp",
+  "words": [
+    "hướng dẫn dùng từ điển"
+  ],
+  "phrases": [
+    "từ điển hoạt động thế nào"
+  ]
+}

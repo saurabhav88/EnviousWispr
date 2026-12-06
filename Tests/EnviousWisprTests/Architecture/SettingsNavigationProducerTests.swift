@@ -41,7 +41,7 @@ struct SettingsNavigationProducerTests {
       "7 History Paste with Accessibility denied", file: views + "Main/HistoryDictationCard.swift",
       callee: "request", owner: "else:permissions.accessibilityGranted", argument: ".appSettings(.permissions)"),
     Route(
-      "8 Quick Add shortcut callout", file: views + "Settings/QuickAddTeachingSection.swift",
+      "8 Quick Add shortcut callout", file: views + "Settings/DictionaryHelpSection.swift",
       callee: "navigate", owner: "var:shortcutCallout", argument: ".keybinds"),
     Route(
       "9 Configure Live Preview", file: views + "Settings/RecordingPillAppearancePanel.swift",

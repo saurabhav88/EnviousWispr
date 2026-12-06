@@ -1346,8 +1346,9 @@ def scan_cases():
                     for s in sn.DICTIONARY_SECTIONS]
             body = {"Your Words": el("AXButton", desc="Add word"),
                     "Vocabulary Packs": el("AXStaticText", value="VOCABULARY PACKS"),
-                    "Learn from...": el("AXCheckBox", desc="Learn new words", value="1"),
-                    "Quick Add": el("AXStaticText", value="Highlight a word")}[self.section]
+                    "Self-Learning": el("AXCheckBox", desc="Learn new words", value="1"),
+                    "Contacts": el("AXCheckBox", desc="Keep in sync on launch", value="0"),
+                    "Help": el("AXStaticText", value="Highlight a word")}[self.section]
             kids = [el("AXCheckBox", desc="Enable Dictionary", value="1"),
                     el("AXGroup", desc="Dictionary section", children=rail)]
             return _window(kids + ([body] if self.anchors else []))
@@ -1356,12 +1357,12 @@ def scan_cases():
     out = sn.scan_surface(ax, d.root, surface, {}, {})
     rows.append(("every Dictionary section is selected and read, then the first one again",
                  ([s for s, _ in out], d.presses, d.section),
-                 (["OK"] * 6, ["Your Words", "Vocabulary Packs", "Learn from...", "Quick Add",
-                               "Vocabulary Packs"], "Vocabulary Packs")))
+                 (["OK"] * 7, ["Your Words", "Vocabulary Packs", "Self-Learning", "Contacts",
+                               "Help", "Vocabulary Packs"], "Vocabulary Packs")))
     d = Dict(anchors=False)
     out = sn.scan_surface(ax, d.root, surface, {}, {})
     rows.append(("a selected section that shows nothing FAILs, and the first is selected again",
-                 [s for s, _ in out][1:], ["FAIL"] * 4 + ["OK"]))
+                 [s for s, _ in out][1:], ["FAIL"] * 5 + ["OK"]))
 
     class StuckDict(Dict):
         """Refuses to go back to the first section."""
@@ -1375,7 +1376,7 @@ def scan_cases():
     d = StuckDict()
     out = sn.scan_surface(ax, d.root, surface, {}, {})
     rows.append(("a restore that does not land is a FAIL row, not a quiet OK",
-                 (out[-1][0], d.section), ("FAIL", "Quick Add")))
+                 (out[-1][0], d.section), ("FAIL", "Help")))
 
     class UnreadDict(Dict):
         def root(self):
@@ -1386,7 +1387,7 @@ def scan_cases():
     d = UnreadDict()
     out = sn.scan_surface(ax, d.root, surface, {}, {})
     rows.append(("an unreadable section selection changes no section (BLOCKED)",
-                 ([s for s, _ in out][1:], d.presses), (["BLOCKED"] * 4, [])))
+                 ([s for s, _ in out][1:], d.presses), (["BLOCKED"] * 5, [])))
     return rows
 
 
@@ -1445,9 +1446,11 @@ INVENTORY = [
     ("21 Your Words", ("Dictionary", None), ("section", ("Your Words", "button", "Add word"))),
     ("21 Vocabulary Packs", ("Dictionary", None),
      ("section", ("Vocabulary Packs", "named", "Vocabulary Packs"))),
-    ("21 Learn from", ("Dictionary", None),
-     ("section", ("Learn from...", "toggle", "Learn new words"))),
-    ("21 Quick Add", ("Dictionary", None), ("section", ("Quick Add", "named", "Highlight a word"))),
+    ("21 Self-Learning", ("Dictionary", None),
+     ("section", ("Self-Learning", "toggle", "Learn new words"))),
+    ("21 Contacts", ("Dictionary", None),
+     ("section", ("Contacts", "toggle", "Keep in sync on launch"))),
+    ("21 Help", ("Dictionary", None), ("section", ("Help", "named", "Highlight a word"))),
 ] + [(f"21 Diagnostics {label}", ("Diagnostics", None), (kind, label)) for kind, label in [
     ("toggle", "Enable debug mode"), ("toggle", "Use tuned on-device adapter (PoC)"),
     ("named", "Log Level"), ("named", "Simulate AI polish state"),

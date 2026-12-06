@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 341 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a972d24d2eb`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `d37f41315dc3d5f9ed2e46068aa522a835431438aabd73443a18e7740cf0b6b6`
+Fingerprints: mapSHA256 `5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4688071ca3`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
 
 ## Structure
 
@@ -282,15 +282,15 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
         - [Auto-learned / Automatisch gelernt / Aprendidas automáticamente / Appris automatiquement](#node-yourWords-category-autoLearned) `yourWords.category.autoLearned` (choice)
       - [Mass edit / Mehrere auswählen / Editar en lote / Modification groupée](#node-yourWords-massEdit) `yourWords.massEdit` (action)
     - [Vocabulary Packs / Wortschatzpakete / Vocabularios / Lexiques](#node-dictionary-tab-vocabularyPacks) `dictionary.tab.vocabularyPacks` (feature)
-    - [Learn from... / Lernen aus... / Aprender de… / Apprendre de…](#node-dictionary-tab-learnFrom) `dictionary.tab.learnFrom` (feature)
-      - [Learn from... / Lernen aus... / Aprender de… / Apprendre de…](#node-learnFrom) `learnFrom` (feature)
+    - [Self-Learning / Selbstlernen / Autoaprendizaje / Autoapprentissage](#node-dictionary-tab-selfLearning) `dictionary.tab.selfLearning` (feature)
       - [Learn new words / Neue Wörter lernen / Aprender palabras nuevas / Apprendre de nouveaux mots](#node-selfLearningDictionary) `selfLearningDictionary` (setting)
         - [Learn more / Mehr erfahren / Más información / En savoir plus](#node-selfLearningDictionary-learnMore) `selfLearningDictionary.learnMore` (action)
         - [Forget learning memory / Lerngedächtnis löschen / Borrar la memoria de aprendizaje / Oublier la mémoire d’apprentissage](#node-selfLearningDictionary-forgetMemory) `selfLearningDictionary.forgetMemory` (action)
       - [Fix words it learned / Gelernte Korrekturen anwenden / Corregir palabras aprendidas / Corriger les mots appris](#node-fixLearnedWords) `fixLearnedWords` (setting)
+    - [Contacts / Kontakte / Contactos / Contacts](#node-dictionary-tab-contacts) `dictionary.tab.contacts` (feature)
       - [Import from Contacts / Aus Kontakten importieren / Importar desde Contactos / Importer depuis Contacts](#node-importContacts) `importContacts` (feature)
         - [Keep in sync on launch / Beim Start synchron halten / Mantener sincronizado al iniciar / Maintenir la synchronisation au lancement](#node-contactsSyncOnLaunch) `contactsSyncOnLaunch` (setting)
-    - [Quick Add / Schnell hinzufügen / Añadir rápidamente / Ajout rapide](#node-dictionary-tab-quickAdd) `dictionary.tab.quickAdd` (feature)
+    - [Help / Hilfe / Ayuda / Aide](#node-dictionary-tab-help) `dictionary.tab.help` (feature)
       - [Highlight a word / Wort markieren / Selecciona una palabra / Sélectionner un mot](#node-quickAdd-step1) `quickAdd.step1` (feature)
       - [Trigger Quick Add / „Schnell hinzufügen“ aufrufen / Activar “Añadir rápidamente” / Déclencher l’ajout rapide](#node-quickAdd-step2) `quickAdd.step2` (feature)
       - [Choose and save / Auswählen und sichern / Elegir y guardar / Choisir et enregistrer](#node-quickAdd-step3) `quickAdd.step3` (feature)
@@ -4466,52 +4466,76 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 | Search (fr) | words: onglet packs, onglet vocabulaire<br>phrases: ouvrir l’onglet des packs de vocabulaire |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
-<a id="node-dictionary-tab-learnFrom"></a>
+<a id="node-dictionary-tab-selfLearning"></a>
 
-### Learn from... / Lernen aus... / Aprender de… / Apprendre de… (`dictionary.tab.learnFrom`)
+### Self-Learning / Selbstlernen / Autoaprendizaje / Autoapprentissage (`dictionary.tab.selfLearning`)
 
 | Field | Value |
 |---|---|
 | Structure | tab |
 | Kind | feature |
 | Parent | [`page.dictionary`](#node-page-dictionary) |
-| Title source | catalog key `Learn from...` |
+| Title source | catalog key `Self-Learning` |
 | Description | Learn as you go / Nebenbei lernen / Aprende con el uso / Au fil de l’usage |
 | Description source | catalog key `Learn as you go` |
 | Destination | `dictionary` |
-| Dictionary tab | `learnFrom` |
+| Dictionary tab | `selfLearning` |
 | Shown when | `always` |
-| Arrival target | [`dictionary.tab.learnFrom`](#node-dictionary-tab-learnFrom) |
+| Arrival target | [`dictionary.tab.selfLearning`](#node-dictionary-tab-selfLearning) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: learn new words from my corrections; learn words I correct after dictating; learn names from my contacts |
-| Search (de) | phrases: lerne neue Wörter aus meinen Korrekturen; merk dir Wörter, die ich nach dem Diktieren korrigiere; lerne Namen aus meinen Kontakten |
-| Search (es) | words: pestaña Learn from, pestaña de aprendizaje<br>phrases: abrir la pestaña Aprender de del diccionario |
-| Search (fr) | words: onglet apprentissage, onglet sources<br>phrases: ouvrir l’onglet Apprendre à partir de |
+| Search (en) | phrases: where are the dictionary self-learning settings; how does self-learning work in dictation |
+| Search (de) | words: Lernfunktion, gelernte Wörter, Lerneinstellungen<br>phrases: aus meinen Korrekturen lernen; wo finde ich die Einstellungen fürs Selbstlernen im Wörterbuch |
+| Search (es) | words: pestaña de aprendizaje, aprendizaje del diccionario<br>phrases: dónde están los ajustes de aprendizaje del diccionario; cómo funciona el aprendizaje de palabras en el dictado |
+| Search (fr) | words: onglet apprentissage, réglages d’apprentissage du dictionnaire<br>phrases: où régler la façon dont le dictionnaire apprend de mes corrections; ouvrir les réglages d’apprentissage à partir de mes corrections de dictée |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
-<a id="node-dictionary-tab-quickAdd"></a>
+<a id="node-dictionary-tab-contacts"></a>
 
-### Quick Add / Schnell hinzufügen / Añadir rápidamente / Ajout rapide (`dictionary.tab.quickAdd`)
+### Contacts / Kontakte / Contactos / Contacts (`dictionary.tab.contacts`)
 
 | Field | Value |
 |---|---|
 | Structure | tab |
 | Kind | feature |
 | Parent | [`page.dictionary`](#node-page-dictionary) |
-| Title source | catalog key `Quick Add` |
-| Description | Add from any app / Aus jeder App / Desde cualquier app / Depuis toute app |
-| Description source | catalog key `Add from any app` |
+| Title source | catalog key `Contacts` |
+| Description | Names from Contacts / Namen aus Kontakten / Nombres de Contactos / Noms issus de Contacts |
+| Description source | catalog key `Names from Contacts` |
 | Destination | `dictionary` |
-| Dictionary tab | `quickAdd` |
+| Dictionary tab | `contacts` |
 | Shown when | `always` |
-| Arrival target | [`dictionary.tab.quickAdd`](#node-dictionary-tab-quickAdd) |
+| Arrival target | [`dictionary.tab.contacts`](#node-dictionary-tab-contacts) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: guide, instructions<br>phrases: how do I add words from another app; show me how Quick Add works |
-| Search (de) | words: Anleitung<br>phrases: wie füge ich Wörter aus anderen Apps hinzu; wie funktioniert Schnell hinzufügen |
-| Search (es) | words: guía Quick Add, instrucciones Quick Add<br>phrases: cómo añadir palabras al diccionario desde otra app |
-| Search (fr) | words: guide Quick Add, aide ajout rapide<br>phrases: ouvrir le guide de l’ajout de mots depuis une autre application |
+| Search (en) | words: contact names, contacts tab<br>phrases: where are the contact name settings in the dictionary |
+| Search (de) | words: Kontaktnamen, Kontaktimport, Adressbuch<br>phrases: Namen aus dem Adressbuch ins Wörterbuch übernehmen |
+| Search (es) | words: pestaña de contactos, contactos del Mac<br>phrases: dónde están los ajustes de contactos en el diccionario |
+| Search (fr) | words: onglet contacts, réglages des contacts<br>phrases: où trouver l’onglet contacts dans le dictionnaire |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-dictionary-tab-help"></a>
+
+### Help / Hilfe / Ayuda / Aide (`dictionary.tab.help`)
+
+| Field | Value |
+|---|---|
+| Structure | tab |
+| Kind | feature |
+| Parent | [`page.dictionary`](#node-page-dictionary) |
+| Title source | catalog key `Help` |
+| Description | How the dictionary works / So funktioniert das Wörterbuch / Cómo funciona el Diccionario / Fonctionnement du Dictionnaire |
+| Description source | catalog key `How the dictionary works` |
+| Destination | `dictionary` |
+| Dictionary tab | `help` |
+| Shown when | `always` |
+| Arrival target | [`dictionary.tab.help`](#node-dictionary-tab-help) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: dictionary guide<br>phrases: how do i use the dictionary |
+| Search (de) | words: FAQ, Anleitung, häufige Fragen<br>phrases: wie funktioniert das Wörterbuch; wie funktioniert das Selbstlernen |
+| Search (es) | words: guía del diccionario, preguntas frecuentes del diccionario<br>phrases: cómo funciona el diccionario |
+| Search (fr) | words: guide du dictionnaire<br>phrases: comment fonctionne le dictionnaire; questions fréquentes sur le dictionnaire |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-yourWords-add"></a>
@@ -4675,30 +4699,6 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 | Search (fr) | words: sélection multiple, sélection en lot<br>phrases: sélectionner plusieurs entrées du dictionnaire à la fois |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
-<a id="node-learnFrom"></a>
-
-### Learn from... / Lernen aus... / Aprender de… / Apprendre de… (`learnFrom`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | feature |
-| Parent | [`dictionary.tab.learnFrom`](#node-dictionary-tab-learnFrom) |
-| Title source | catalog key `Learn from...` |
-| Description | Let EnviousWispr pick up new words on its own, from things you already have. / Lass EnviousWispr neue Wörter aus deinen vorhandenen Inhalten selbst lernen. / Deja que EnviousWispr detecte por sí solo palabras nuevas a partir de lo que ya tienes. / Laissez EnviousWispr apprendre de lui-même de nouveaux mots à partir de ce que vous avez déjà. |
-| Description source | catalog key `Let EnviousWispr pick up new words on its own, from things you already have.` |
-| Destination | `dictionary` |
-| Dictionary tab | `learnFrom` |
-| Shown when | `always` |
-| Arrival target | [`learnFrom`](#node-learnFrom) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: sources, discovery<br>phrases: find ways for the app to learn new words; let the app pick up vocabulary from things I already have |
-| Search (de) | words: Lernquellen, Wortquellen<br>phrases: welche Quellen kann die App zum Wörterlernen nutzen; neue Wörter aus vorhandenen Quellen übernehmen lassen |
-| Search (es) | words: fuentes de vocabulario, descubrir palabras<br>phrases: ver de dónde puede aprender palabras nuevas la app |
-| Search (fr) | words: sources de vocabulaire, découverte de mots<br>phrases: voir les façons d’apprendre de nouveaux mots à partir de ce que j’ai déjà |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
 <a id="node-selfLearningDictionary"></a>
 
 ### Learn new words / Neue Wörter lernen / Aprender palabras nuevas / Apprendre de nouveaux mots (`selfLearningDictionary`)
@@ -4707,12 +4707,12 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 |---|---|
 | Structure | item |
 | Kind | setting |
-| Parent | [`dictionary.tab.learnFrom`](#node-dictionary-tab-learnFrom) |
+| Parent | [`dictionary.tab.selfLearning`](#node-dictionary-tab-selfLearning) |
 | Title source | catalog key `Learn new words` |
 | Description | Automatically detects when you correct a dictation and adds the corrected word to your dictionary. Undo it from the notification, or remove it later in Your Words. / Erkennt automatisch, wenn du ein Diktat korrigierst, und fügt das korrigierte Wort deinem Wörterbuch hinzu. Du kannst das über die Mitteilung rückgängig machen oder das Wort später unter „Deine Wörter“ entfernen. / Detecta automáticamente cuándo corriges un dictado y añade la palabra corregida a tu Diccionario. Puedes deshacer esa incorporación desde la notificación o eliminar la palabra más tarde en Tus palabras. / Détecte automatiquement les corrections apportées à une dictée et ajoute le mot corrigé à votre dictionnaire. Annulez cette action depuis la notification ou supprimez le mot plus tard dans Vos mots. |
 | Description source | catalog key `Automatically detects when you correct a dictation and adds the corrected word to your dictionary. Undo it from the notification, or remove it later in Your Words.` |
 | Destination | `dictionary` |
-| Dictionary tab | `learnFrom` |
+| Dictionary tab | `selfLearning` |
 | Shown when | `always` |
 | Arrival target | [`selfLearningDictionary`](#node-selfLearningDictionary) |
 | Fallbacks, in order | none |
@@ -4731,12 +4731,12 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 |---|---|
 | Structure | item |
 | Kind | setting |
-| Parent | [`dictionary.tab.learnFrom`](#node-dictionary-tab-learnFrom) |
+| Parent | [`dictionary.tab.selfLearning`](#node-dictionary-tab-selfLearning) |
 | Title source | catalog key `Fix words it learned` |
 | Description | Use learned words in new recordings and imports. Turn this off to keep using words you added yourself without applying learned corrections. / Wende gelernte Korrekturen bei neuen Aufnahmen und Importen an. Wenn du diese Option ausschaltest, werden selbst hinzugefügte Wörter weiterhin berücksichtigt, solange das Wörterbuch aktiviert ist. / Usa las palabras aprendidas en las grabaciones e importaciones nuevas. Desactiva esta opción para seguir usando las palabras que añadiste sin aplicar las correcciones aprendidas. / Utilisez les mots appris dans les nouveaux enregistrements et les importations. Désactivez cette option pour continuer à utiliser les mots que vous avez ajoutés vous-même sans appliquer les corrections apprises. |
 | Description source | catalog key `Use learned words in new recordings and imports. Turn this off to keep using words you added yourself without applying learned corrections.` |
 | Destination | `dictionary` |
-| Dictionary tab | `learnFrom` |
+| Dictionary tab | `selfLearning` |
 | Shown when | `always` |
 | Arrival target | [`fixLearnedWords`](#node-fixLearnedWords) |
 | Fallbacks, in order | [`selfLearningDictionary`](#node-selfLearningDictionary) |
@@ -4759,7 +4759,7 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 | Title source | catalog key `Learn more` |
 | Description | none |
 | Destination | `dictionary` |
-| Dictionary tab | `learnFrom` |
+| Dictionary tab | `selfLearning` |
 | Shown when | `always` |
 | Arrival target | [`selfLearningDictionary.learnMore`](#node-selfLearningDictionary-learnMore) |
 | Fallbacks, in order | none |
@@ -4782,7 +4782,7 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 | Title source | catalog key `Forget learning memory` |
 | Description | none |
 | Destination | `dictionary` |
-| Dictionary tab | `learnFrom` |
+| Dictionary tab | `selfLearning` |
 | Shown when | `learnMemoryStored` |
 | Arrival target | [`selfLearningDictionary.forgetMemory`](#node-selfLearningDictionary-forgetMemory) |
 | Fallbacks, in order | [`selfLearningDictionary`](#node-selfLearningDictionary) |
@@ -4801,12 +4801,12 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 |---|---|
 | Structure | item |
 | Kind | feature |
-| Parent | [`dictionary.tab.learnFrom`](#node-dictionary-tab-learnFrom) |
+| Parent | [`dictionary.tab.contacts`](#node-dictionary-tab-contacts) |
 | Title source | catalog key `Import from Contacts` |
 | Description | Add the names of people you know to your word list, so dictation spells them right. / Füge Namen von Personen zu deiner Wortliste hinzu, damit sie beim Diktieren richtig geschrieben werden. / Añade los nombres de las personas que conoces a tu lista de palabras para que el dictado los escriba correctamente. / Ajoutez les noms des personnes que vous connaissez à votre liste de mots pour que la dictée les orthographie correctement. |
 | Description source | catalog key `Add the names of people you know to your word list, so dictation spells them right.` |
 | Destination | `dictionary` |
-| Dictionary tab | `learnFrom` |
+| Dictionary tab | `contacts` |
 | Shown when | `always` |
 | Arrival target | [`importContacts`](#node-importContacts) |
 | Fallbacks, in order | none |
@@ -4830,7 +4830,7 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 | Description | Check for new contacts each time EnviousWispr starts. Off by default. / Bei jedem Start von EnviousWispr nach neuen Kontakten suchen. Standardmäßig deaktiviert. / Buscar nuevos contactos cada vez que se inicie EnviousWispr. Está desactivado por defecto. / Rechercher de nouveaux contacts à chaque démarrage d’EnviousWispr. Désactivé par défaut. |
 | Description source | catalog key `Check for new contacts each time EnviousWispr starts. Off by default.` |
 | Destination | `dictionary` |
-| Dictionary tab | `learnFrom` |
+| Dictionary tab | `contacts` |
 | Shown when | `always` |
 | Arrival target | [`contactsSyncOnLaunch`](#node-contactsSyncOnLaunch) |
 | Fallbacks, in order | none |
@@ -4849,20 +4849,20 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 |---|---|
 | Structure | item |
 | Kind | feature |
-| Parent | [`dictionary.tab.quickAdd`](#node-dictionary-tab-quickAdd) |
+| Parent | [`dictionary.tab.help`](#node-dictionary-tab-help) |
 | Title source | catalog key `Highlight a word` |
 | Description | Select the word you want to fix in an email, chat, or document. / Markiere das Wort, das du in einer E-Mail, einem Chat oder Dokument korrigieren möchtest. / Selecciona la palabra que quieres corregir en un correo electrónico, chat o documento. / Sélectionnez le mot que vous voulez corriger dans un e-mail, une conversation ou un document. |
 | Description source | catalog key `Select the word you want to fix in an email, chat, or document.` |
 | Destination | `dictionary` |
-| Dictionary tab | `quickAdd` |
+| Dictionary tab | `help` |
 | Shown when | `always` |
 | Arrival target | [`quickAdd.step1`](#node-quickAdd-step1) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: highlight, highlighting<br>phrases: highlight the word I want to fix in another app; select a word before using Quick Add |
-| Search (de) | words: Textauswahl, Textmarkierung<br>phrases: das Wort zum Korrigieren in einer anderen App markieren; vor Schnell hinzufügen ein Wort auswählen |
-| Search (es) | words: resaltar palabra, seleccionar palabra<br>phrases: seleccionar en otra app la palabra que quiero corregir antes de usar Quick Add |
-| Search (fr) | words: mot à sélectionner, surligner un mot<br>phrases: sélectionner le mot à corriger dans une autre application avant l’ajout rapide |
+| Search (en) | words: highlight, highlighting<br>phrases: highlight the word I want to fix in another app; select a word before using Quick Add; how do I add words from another app; show me how Quick Add works |
+| Search (de) | words: Textauswahl, Textmarkierung<br>phrases: das Wort zum Korrigieren in einer anderen App markieren; vor Schnell hinzufügen ein Wort auswählen; wie füge ich Wörter aus anderen Apps hinzu; wie funktioniert Schnell hinzufügen |
+| Search (es) | words: resaltar palabra, seleccionar palabra<br>phrases: seleccionar en otra app la palabra que quiero corregir antes de usar Quick Add; cómo añadir palabras al diccionario desde otra app |
+| Search (fr) | words: mot à sélectionner, surligner un mot<br>phrases: sélectionner le mot à corriger dans une autre application avant l’ajout rapide; ouvrir le guide de l’ajout de mots depuis une autre application |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-quickAdd-step2"></a>
@@ -4873,11 +4873,11 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 |---|---|
 | Structure | item |
 | Kind | feature |
-| Parent | [`dictionary.tab.quickAdd`](#node-dictionary-tab-quickAdd) |
+| Parent | [`dictionary.tab.help`](#node-dictionary-tab-help) |
 | Title source | catalog key `Trigger Quick Add` |
 | Description | composed at display time from live state (not exported) |
 | Destination | `dictionary` |
-| Dictionary tab | `quickAdd` |
+| Dictionary tab | `help` |
 | Shown when | `always` |
 | Arrival target | [`quickAdd.step2`](#node-quickAdd-step2) |
 | Fallbacks, in order | none |
@@ -4896,12 +4896,12 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 |---|---|
 | Structure | item |
 | Kind | feature |
-| Parent | [`dictionary.tab.quickAdd`](#node-dictionary-tab-quickAdd) |
+| Parent | [`dictionary.tab.help`](#node-dictionary-tab-help) |
 | Title source | catalog key `Choose and save` |
 | Description | Choose the word you meant, or create a new one. Quick Add saves the highlighted spelling to your dictionary. / Wähle das gemeinte Wort oder erstelle ein neues. „Schnell hinzufügen“ speichert die markierte Schreibweise in deinem Wörterbuch. / Elige la palabra que querías escribir o crea una nueva. “Añadir rápidamente” guarda en tu Diccionario la palabra tal como aparece resaltada. / Choisissez le mot voulu ou créez-en un nouveau. L’ajout rapide enregistre l’orthographe sélectionnée dans votre dictionnaire. |
 | Description source | catalog key `Choose the word you meant, or create a new one. Quick Add saves the highlighted spelling to your dictionary.` |
 | Destination | `dictionary` |
-| Dictionary tab | `quickAdd` |
+| Dictionary tab | `help` |
 | Shown when | `always` |
 | Arrival target | [`quickAdd.step3`](#node-quickAdd-step3) |
 | Fallbacks, in order | none |
@@ -4920,11 +4920,11 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 |---|---|
 | Structure | item |
 | Kind | action |
-| Parent | [`dictionary.tab.quickAdd`](#node-dictionary-tab-quickAdd) |
+| Parent | [`dictionary.tab.help`](#node-dictionary-tab-help) |
 | Title source | catalog key `Keyboard shortcut` |
 | Description | composed at display time from live state (not exported) |
 | Destination | `dictionary` |
-| Dictionary tab | `quickAdd` |
+| Dictionary tab | `help` |
 | Shown when | `always` |
 | Arrival target | [`quickAdd.shortcut`](#node-quickAdd-shortcut) |
 | Fallbacks, in order | none |
@@ -4943,12 +4943,12 @@ Fingerprints: mapSHA256 `2ecf613f7b8b1e50e84d83e502f29205cf0525789652160f048d2a9
 |---|---|
 | Structure | item |
 | Kind | feature |
-| Parent | [`dictionary.tab.quickAdd`](#node-dictionary-tab-quickAdd) |
+| Parent | [`dictionary.tab.help`](#node-dictionary-tab-help) |
 | Title source | catalog key `Menu bar` |
 | Description | Click the EnviousWispr icon, then choose the item that starts with “Add” / Klicke auf das EnviousWispr-Symbol und wähle dann den Eintrag, der mit „hinzufügen“ endet / Haz clic en el icono de EnviousWispr y, después, elige el elemento que empieza por “Añadir” / Cliquez sur l’icône EnviousWispr, puis choisissez l’élément qui commence par « Ajouter » |
 | Description source | catalog key `Click the EnviousWispr icon, then choose the item that starts with “Add”` |
 | Destination | `dictionary` |
-| Dictionary tab | `quickAdd` |
+| Dictionary tab | `help` |
 | Shown when | `always` |
 | Arrival target | [`quickAdd.menuBar`](#node-quickAdd-menuBar) |
 | Fallbacks, in order | none |

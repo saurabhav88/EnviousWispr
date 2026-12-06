@@ -251,8 +251,8 @@ struct SettingsMapRenderingTests {
       "aiPolish.ollama.notInstalled", "aiPolish.ollama.notRunning", "aiPolish.ollama.noModels",
       "aiPolish.ollama.ready", "aiPolish.ollama.error", "aiPolish.ollama.pulling",
       "dictionary.yourWords.empty", "dictionary.yourWords.withWords",
-      "dictionary.yourWords.searching", "dictionary.vocabularyPacks", "dictionary.learnFrom",
-      "dictionary.learnFrom.memory", "dictionary.quickAdd",
+      "dictionary.yourWords.searching", "dictionary.vocabularyPacks", "dictionary.selfLearning",
+      "dictionary.selfLearning.memory", "dictionary.contacts", "dictionary.help",
       "snippets", "snippets.empty", "snippets.searching", "keybinds",
     ] + AppSettingsTab.allCases.map { "appSettings.\($0.rawValue)" } + [
       "appSettings.permissions.denied", "appSettings.privacy.restartNeeded",
@@ -617,7 +617,7 @@ struct SettingsMapRenderingTests {
       if state != "empty" { try await #require(words.add(CustomWord(canonical: "Envious")) == nil) }
       let list = try await registrations(
         AnyView(
-          YourWordsView(selection: .constant(.yourWords)).environment(home.settings).environment(
+          DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(
             words)))
       let always = alwaysShown(on: .dictionary).filter {
         let node = SettingsMap.node($0)
@@ -625,9 +625,9 @@ struct SettingsMapRenderingTests {
       }
       return Rendered(list: list, destination: .dictionary, alwaysOnThisPage: always)
     }
-    // A third label part picks the Learn From row's picture: `dictionary.learnFrom.download` is the
+    // A third label part picks the Self-Learning row's picture: `dictionary.selfLearning.download` is the
     // state whose row offers an action button, which the default `.unwired` picture never shows.
-    // `dictionary.learnFrom.memory` is the state whose learning memory holds a
+    // `dictionary.selfLearning.memory` is the state whose learning memory holds a
     // blocked pair, so the Forget row shows (#3975).
     let presentation: LearnFromEditsSettingsPresentation =
       parts.count > 2 && parts[2] == "download"
@@ -644,7 +644,7 @@ struct SettingsMapRenderingTests {
       alwaysOnThisPage: alwaysShown(on: .dictionary, dictionaryTab: tab, includeTabs: false))
   }
 
-  /// The other three tabs, hosted as YourWordsView hosts them (its tab is private state).
+  /// One tab's content, hosted as DictionaryPageView hosts it in its pane.
   static func dictionaryTab(
     _ tab: DictionaryTab, searching: Bool = false,
     learnFromPresentation: LearnFromEditsSettingsPresentation = .unwired,
@@ -660,23 +660,30 @@ struct SettingsMapRenderingTests {
     let content: AnyView =
       switch tab {
       case .yourWords:
-        AnyView(CustomTermsSection(initialSearchQuery: searching ? "envious" : "") { EmptyView() })
+        AnyView(
+          CustomTermsSection(list: CustomTermListProjection(initialQuery: searching ? "envious" : "")) {
+            EmptyView()
+          })
       case .vocabularyPacks: AnyView(VocabPacksSection())
-      case .learnFrom: AnyView(LearningSection())
-      case .quickAdd: AnyView(QuickAddTeachingSection())
+      case .selfLearning: AnyView(SelfLearningSection())
+      case .contacts: AnyView(ContactsSection())
+      case .help: AnyView(DictionaryHelpSection())
       }
     return try await Self.registrations(
       try dictionaryEnvironment(
         AnyView(
           ScrollView { LazyVStack(alignment: .leading, spacing: 0) { content } }
-            // As YourWordsView tags the tab it draws (#3545).
+            // #5007: tab content sits straight on the page, so draw the page colour behind it
+            // as DictionaryPageView does; without it a dark picture shows light text on white.
+            .background(Color.stPageBg)
+            // As DictionaryPageView tags the tab it draws (#3545).
             .environment(
               \.settingsArrivalContent,
               SettingsArrivalContent(page: .dictionary, dictionaryTab: tab))),
         home: home, words: words, learnFromPresentation: learnFromPresentation))
   }
 
-  /// Everything the Dictionary page's four tabs read from the environment, from isolated stores
+  /// Everything the Dictionary page's tabs read from the environment, from isolated stores
   /// (shared with the arrival tests that host the real page, #3545).
   static func dictionaryEnvironment(
     _ view: AnyView, home: Home, words: CustomWordsCoordinator,
@@ -941,8 +948,9 @@ struct SettingsMapRenderingTests {
   /// Their landing is checked on a second render of the whole page in the same state
   /// (`wholePagePlaces`), never on anchors combined from two renders.
   static let tabContentOnlyStates: Set<String> = [
-    "dictionary.yourWords.searching", "dictionary.vocabularyPacks", "dictionary.learnFrom",
-    "dictionary.learnFrom.memory", "dictionary.quickAdd", "appSettings.privacy.restartNeeded",
+    "dictionary.yourWords.searching", "dictionary.vocabularyPacks", "dictionary.selfLearning",
+    "dictionary.selfLearning.memory", "dictionary.contacts", "dictionary.help",
+    "appSettings.privacy.restartNeeded",
     "appSettings.appearance.languageChange",
   ]
 
@@ -988,7 +996,7 @@ struct SettingsMapRenderingTests {
   }
 
   /// One render of the whole page for a state whose inventory fixture draws only the tab's
-  /// content: the real YourWordsView for Dictionary states (search seeded through the page's own
+  /// content: the real DictionaryPageView for Dictionary states (search seeded through the page's own
   /// input), and for the two App Settings states the same page with App Settings' real tab strip
   /// above it, as AppSettingsView draws it.
   static func wholePagePlaces(_ label: String) async throws -> [SettingsMapID:
@@ -1002,7 +1010,7 @@ struct SettingsMapRenderingTests {
       try await #require(words.add(CustomWord(canonical: "Envious")) == nil)
       view = try dictionaryEnvironment(
         AnyView(
-          YourWordsView(
+          DictionaryPageView(
             selection: .constant(tab),
             initialSearchQuery: label.hasSuffix(".searching") ? "envious" : "")),
         home: home, words: words)
@@ -1063,7 +1071,7 @@ struct SettingsMapRenderingTests {
   }
 
   /// #3545 T2, whole pages: each destination rendered as the window renders it (the real
-  /// DictationSettingsView, AppSettingsView and YourWordsView for every tab; the untabbed pages),
+  /// DictationSettingsView, AppSettingsView and DictionaryPageView for every tab; the untabbed pages),
   /// with `page { }`'s tag. Every entry that lives there has a ladder and a rung on screen, tagged
   /// as the arrival owner reads it; every control of a tab carries that tab, the strip the page.
   @Test("every entry lands on its page as the window renders it, for every page and tab")
@@ -1104,7 +1112,7 @@ struct SettingsMapRenderingTests {
       let (home, words) = try Self.dictionaryHome()
       try await #require(words.add(CustomWord(canonical: "Envious")) == nil)
       let view = try Self.dictionaryEnvironment(
-        AnyView(YourWordsView(selection: .constant(tab))), home: home, words: words)
+        AnyView(DictionaryPageView(selection: .constant(tab))), home: home, words: words)
       pages.append(
         (
           SettingsArrivalContent(page: .dictionary, dictionaryTab: tab),

@@ -1,0 +1,6 @@
+{
+  "language": "sk",
+  "title": "kontakty",
+  "words": ["karta kontaktov"],
+  "phrases": ["kde v slovníku nájdem kontakty"]
+}

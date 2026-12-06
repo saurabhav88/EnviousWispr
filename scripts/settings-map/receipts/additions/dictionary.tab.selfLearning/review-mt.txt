@@ -1,0 +1,9 @@
+{
+  "language": "mt",
+  "title": "tagħlim awtomatiku",
+  "words": ["tab tat-tagħlim"],
+  "phrases": [
+    "fejn insib is-settings tat-tagħlim awtomatiku?",
+    "fejn nista’ nibdel kif l-app titgħallem mill-korrezzjonijiet tiegħi?"
+  ]
+}

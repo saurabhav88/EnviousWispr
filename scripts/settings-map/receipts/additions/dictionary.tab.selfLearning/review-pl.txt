@@ -1,0 +1,9 @@
+{
+  "language": "pl",
+  "title": "automatyczna nauka słów",
+  "words": ["ustawienia nauki słów"],
+  "phrases": [
+    "gdzie w słowniku są ustawienia automatycznej nauki słów",
+    "gdzie ustawić, jak słownik uczy się z moich poprawek i kiedy ich używa"
+  ]
+}

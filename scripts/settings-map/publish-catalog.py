@@ -41,6 +41,9 @@ EXPORT = "reference/settings-map.json"
 MAPPING = "scripts/settings-map/catalog-surfaces.json"
 MAP_FILE = "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift"
 ID_FILE = "Sources/EnviousWisprAppKit/Views/Settings/SettingsMapID.swift"
+TAB_FILE = "Sources/EnviousWisprAppKit/Views/Settings/DictionaryTab.swift"
+# The one SettingsMap.swift line that declares every Dictionary tab section (#5007).
+TAB_GENERATOR = re.compile(r"\bid:\s*tab\.mapID,\s*structure:\s*\.tab\b")
 KINDS = {"window", "menu", "sidebar_group", "page", "section", "control", "sheet", "step", "menu_item"}
 
 
@@ -64,11 +67,14 @@ def quote(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def declaration_lines(map_source, id_source, parents, choices):
+def declaration_lines(map_source, id_source, parents, choices, tabs=None, tab_source=""):
     """Map raw id -> (file, line, producer) of the code that builds the node at the pinned
     revision: its literal `id: .case` in SettingsMap.swift, or, for a generated choice, the
     `choices(of: .parentCase, ...)` call that builds its family (else the one shared choice
-    constructor). SettingsMapID.swift only spells an id, so it is never cited."""
+    constructor), or, for a Dictionary tab (#5007), the one `id: tab.mapID` generator, only when
+    DictionaryTab.swift maps that tab to that case. SettingsMapID.swift only spells an id, so it
+    is never cited."""
+    tabs = tabs or {}
     cases = {}
     for line in id_source.splitlines():
         match = re.search(r'case (\w+) = "([^"]+)"', line)
@@ -77,6 +83,8 @@ def declaration_lines(map_source, id_source, parents, choices):
     map_lines = map_source.splitlines()
     generators = [n for n, text in enumerate(map_lines, 1)
                   if re.search(r"\bid:\s*id,\s*structure:\s*\.item,\s*item:\s*\.choice\b", text)]
+    tab_generators = [n for n, text in enumerate(map_lines, 1)
+                      if TAB_GENERATOR.search(text)]
     found = {}
     for raw, case in cases.items():
         pattern = re.compile(r"(id: \.|\(\.)" + re.escape(case) + r"\b")
@@ -87,7 +95,11 @@ def declaration_lines(map_source, id_source, parents, choices):
         parent_case = cases.get(parents.get(raw) or "")
         family = [n for n, text in enumerate(map_lines, 1)
                   if parent_case and re.search(r"\bof: \." + re.escape(parent_case) + r",", text)]
-        if raw in choices and len(family) == 1:
+        tab = tabs.get(raw)
+        if tab and len(tab_generators) == 1 and re.search(
+                r"case \." + re.escape(tab) + r":\s*\." + re.escape(case) + r"\b", tab_source):
+            found[raw] = (MAP_FILE, tab_generators[0], "dictionaryTabNodes (DictionaryTab.mapID)")
+        elif raw in choices and len(family) == 1:
             found[raw] = (MAP_FILE, family[0], f"choices(of: .{parent_case})")
         elif raw in choices and len(generators) == 1:
             found[raw] = (MAP_FILE, generators[0], "SettingsMap.choices (shared choice producer)")
@@ -319,8 +331,14 @@ def run_unlocked(args):
     mapping = json.loads(git_show(revision, MAPPING))
     parents = {n["id"]: n["parent"] for n in export["nodes"]}
     choices = {n["id"] for n in export["nodes"] if n.get("kind") == "choice"}
+    tabs = {n["id"]: n["dictionaryTab"] for n in export["nodes"]
+            if n.get("dictionaryTab") and n.get("parent") == "page.dictionary"}
+    map_source = git_show(revision, MAP_FILE).decode()
+    # Revisions before the #5007 tab strip declare each tab section on its own line and have no
+    # DictionaryTab.swift; only a revision with the generator line needs it.
+    tab_source = git_show(revision, TAB_FILE).decode() if TAB_GENERATOR.search(map_source) else ""
     declarations = declaration_lines(
-        git_show(revision, MAP_FILE).decode(), git_show(revision, ID_FILE).decode(), parents, choices)
+        map_source, git_show(revision, ID_FILE).decode(), parents, choices, tabs, tab_source)
     date = args.date or datetime.date.today().isoformat()
     connection = sqlite3.connect(f"file:{catalog_db}?mode=ro", uri=True)
     statements, owned, new, stale = plan(export, mapping, connection, declarations, revision[:12], export_hash, date)
@@ -494,6 +512,17 @@ def self_test():
         check("a literal node cites its own line", found["page"] == (MAP_FILE, 2, "node"))
         check("a generated choice cites its family call", found["item.a"] == (MAP_FILE, 5, "choices(of: .item)"))
         check("nothing cites the id file", all(f == MAP_FILE for f, _, _ in found.values()))
+        # #5007: a Dictionary tab node comes from the one tab generator, verified by DictionaryTab.
+        tab_map = map_source + "  tabNodes = all.map { tab in\n    SettingsMapNode(\n      id: tab.mapID, structure: .tab, item: .feature,\n"
+        tab_ids = id_source.replace('case orphan = "orphan"\n', 'case dictionaryTabHelp = "dictionary.tab.help"\n')
+        tab_found = declaration_lines(tab_map, tab_ids, {"item.a": "item"}, {"item.a"}, {"dictionary.tab.help": "help"},
+                                      "    case .help: .dictionaryTabHelp\n")
+        check("a generated tab cites the tab generator", tab_found["dictionary.tab.help"] == (MAP_FILE, 9, "dictionaryTabNodes (DictionaryTab.mapID)"))
+        try:
+            declaration_lines(tab_map, tab_ids, {"item.a": "item"}, {"item.a"}, {"dictionary.tab.help": "help"}, "    case .help: .dictionaryTabOther\n")
+            check("a tab DictionaryTab does not map to that id is refused", False)
+        except PublishError:
+            check("a tab DictionaryTab does not map to that id is refused", True)
 
         connection = sqlite3.connect(db)
         for name, broken in (

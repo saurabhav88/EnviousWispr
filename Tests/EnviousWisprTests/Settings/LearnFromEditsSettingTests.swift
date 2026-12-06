@@ -222,11 +222,11 @@ struct LearnFromEditsRowTests {
           debugThreshold: nil)
       ])
     let enabled = host(
-      LearningSection().environment(settings).environment(contacts).environment(checker)
+      SelfLearningSection().environment(settings).environment(contacts).environment(checker)
         .environment(words)
         .environment(LearnFromEditsAvailability(presentation: LearnFromEditsSettingsPresentation(selection: .arm(.rules)))))
     let disabled = host(
-      LearningSection().environment(settings).environment(contacts).environment(checker)
+      SelfLearningSection().environment(settings).environment(contacts).environment(checker)
         .environment(words)
         .environment(LearnFromEditsAvailability(presentation: .unwired)))
     #expect(enabled.fittingSize.height > 0)
@@ -245,7 +245,7 @@ struct LearnFromEditsRowTests {
     await words.learnMemory.recordUndo(key)
     #expect(words.learnMemoryStored && words.learnMemoryBlockedCount == 1)
     let withMemory = host(
-      LearningSection().environment(settings).environment(contacts).environment(checker)
+      SelfLearningSection().environment(settings).environment(contacts).environment(checker)
         .environment(words)
         .environment(LearnFromEditsAvailability(presentation: LearnFromEditsSettingsPresentation(selection: .arm(.rules)))))
     #expect(withMemory.fittingSize.height > heightWithoutMemory, "the memory row adds a line")
@@ -324,17 +324,32 @@ struct LearnFromEditsRowTests {
 
 // MARK: - Dictionary tabs
 
-/// The Pending tab left with the ask-first design (#996, 2026-09-21 pivot):
-/// the rail is back to its four tabs and carries no count badge.
-@Suite("Dictionary tabs: four, in order, no Pending (#996)", .tags(.driftGuard))
+/// The Pending tab left with the ask-first design (#996, 2026-09-21 pivot); #5007
+/// moved the tabs to the top strip and split Learn from... into Self-Learning and
+/// Contacts, with Help in place of Quick Add.
+@Suite("Dictionary tabs: five, in order (#5007)", .tags(.driftGuard))
 struct DictionaryTabTests {
-  @Test("four tabs, in order; every tab has a label, an icon and a short tagline")
-  func fourTabs() {
-    #expect(DictionaryTab.allCases == [.yourWords, .vocabularyPacks, .learnFrom, .quickAdd])
-    #expect(DictionaryTab.allCases.map(\.label) == ["Your Words", "Vocabulary Packs", "Learn from...", "Quick Add"])
+  @Test("five tabs, in order; every tab has a label, an icon, a search description and a map id")
+  func fiveTabs() {
+    #expect(DictionaryTab.allCases == [.yourWords, .vocabularyPacks, .selfLearning, .contacts, .help])
+    #expect(
+      DictionaryTab.allCases.map(\.label)
+        == ["Your Words", "Vocabulary Packs", "Self-Learning", "Contacts", "Help"])
+    #expect(
+      DictionaryTab.allCases.map(\.rawValue)
+        == ["yourWords", "vocabularyPacks", "selfLearning", "contacts", "help"],
+      "the raw values are what analytics receives")
     for tab in DictionaryTab.allCases {
       #expect(!tab.icon.isEmpty, "\(tab)")
-      #expect(!tab.tagline.isEmpty && tab.tagline.count <= 18, "\(tab): \(tab.tagline)")
+      #expect(!String(localized: tab.searchDescriptionResource).isEmpty, "\(tab)")
+      #expect(SettingsMap.node(tab.mapID).dictionaryTab == tab, "\(tab)")
+    }
+  }
+
+  @Test("Enable Dictionary off: one paused line on every tab but Help")
+  func pausedLines() {
+    for tab in DictionaryTab.allCases {
+      #expect((DictionaryPausedNotice.text(for: tab) == nil) == (tab == .help), "\(tab)")
     }
   }
 }

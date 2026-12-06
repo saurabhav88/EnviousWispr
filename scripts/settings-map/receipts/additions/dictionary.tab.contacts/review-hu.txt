@@ -1,0 +1,11 @@
+{
+  "language": "hu",
+  "title": "kontaktok",
+  "words": [
+    "kontaktok fül",
+    "névjegyek lapja"
+  ],
+  "phrases": [
+    "hol van a kontaktok fül a szótárban"
+  ]
+}

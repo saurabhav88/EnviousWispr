@@ -1,0 +1,8 @@
+{
+  "language": "mt",
+  "title": "għajnuna",
+  "words": [],
+  "phrases": [
+    "kif nuża d-dizzjunarju"
+  ]
+}

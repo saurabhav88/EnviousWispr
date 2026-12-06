@@ -12,6 +12,13 @@ import Testing
 @MainActor
 @Suite("Snippets and Dictionary toolbar layout (#4901)", .tags(.productOutcome))
 struct SnippetsAndDictionaryToolbarLayoutTests {
+  /// The width the side rail #5007 replaced with the top tab strip took from the pane: the
+  /// 216 pt rail plus its 16 pt column gap (YourWordsView.swift at 513c302d9).
+  static let removedRailWidth: CGFloat = 216 + 16
+  /// At the narrow pane the top tab strip wraps onto more lines, which pushes the Your Words
+  /// toolbar to the bottom edge of the usual 760 pt test window; a taller window keeps it clickable.
+  static let narrowPaneHeight: CGFloat = 1_000
+
   init() { _ = NSApplication.shared }
 
   private struct AnchorSnapshot: Equatable {
@@ -34,9 +41,9 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
 
   private func pumpUntil(
     _ host: NSHostingView<some View>, window: NSWindow, state: ObservedState, width: CGFloat,
-    condition: @escaping @MainActor () -> Bool = { true }
+    height: CGFloat = 760, condition: @escaping @MainActor () -> Bool = { true }
   ) async throws {
-    let rect = NSRect(x: 0, y: 0, width: width, height: 760)
+    let rect = NSRect(x: 0, y: 0, width: width, height: height)
     window.setContentSize(rect.size); host.frame = rect
     host.layoutSubtreeIfNeeded(); window.displayIfNeeded()
     let ready = { abs(state.anchors.width - width) < 0.5 && condition() }
@@ -207,10 +214,24 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     let dictPlaceholderW = ceil(NSAttributedString(
       string: "Search words",
       attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .regular)]).size().width)
-    let w750 = SettingsRenderGeometry.pageWidth(window: 750), w1100 = SettingsRenderGeometry.pageWidth(window: 1100)
+    // #5007 removed the 232 pt side rail, so at the 750 pt minimum window the toolbar fits one row
+    // (checked below). `w750` is the narrow pane the rail used to leave, so the two-row reflow,
+    // the 163.5 pt search and the Mass edit transitions stay covered for longer translations.
+    let w750 = SettingsRenderGeometry.pageWidth(window: 750) - Self.removedRailWidth
+    let window750 = SettingsRenderGeometry.pageWidth(window: 750)
+    let w1100 = SettingsRenderGeometry.pageWidth(window: 1100)
 
-    try await withObservedPage(YourWordsView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w750) { host, window, state in
-      try await pumpUntil(host, window: window, state: state, width: w750) {
+    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: window750) { host, window, state in
+      try await pumpUntil(host, window: window, state: state, width: window750) {
+        state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil
+      }
+      let srMin = try #require(state.anchors.rects[.yourWordsSearch]), massMin = try #require(state.anchors.rects[.yourWordsMassEdit])
+      let tfMin = try #require(searchField(in: host, matching: "Search words"))
+      #expect(abs(massMin.midY - srMin.midY) < 6 && massMin.minX > srMin.maxX && frameInHost(tfMin, host: host).width >= 200)
+    }
+
+    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w750) { host, window, state in
+      try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) {
         state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil && state.anchors.rects[.yourWordsCategoryFilter] != nil
       }
       let tf750 = try #require(searchField(in: host, matching: "Search words"))
@@ -231,7 +252,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       #expect(mass750.maxX <= w750 - SettingsLayout.contentH + 1)
 
       click(at: CGPoint(x: mass750.midX, y: mass750.midY), in: host, window: window)
-      try await pumpUntil(host, window: window, state: state, width: w750) {
+      try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) {
         state.anchors.rects[.yourWordsMassEdit] == nil && state.anchors.rects[.yourWordsCategoryFilter] != nil && state.headerHeight > 0
       }
       let tfSel = try #require(searchField(in: host, matching: "Search words")), catSel = try #require(state.anchors.rects[.yourWordsCategoryFilter])
@@ -239,12 +260,12 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
 
       let idleH = state.headerHeight
       click(at: CGPoint(x: sr750.minX + 36, y: sr750.maxY + 21), in: host, window: window)
-      try await pumpUntil(host, window: window, state: state, width: w750) { state.headerHeight > idleH + 10 }
+      try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) { state.headerHeight > idleH + 10 }
       let catDeselect = try #require(state.anchors.rects[.yourWordsCategoryFilter])
       #expect(abs(catDeselect.minY - catIdle.minY) <= 2)
     }
 
-    try await withObservedPage(YourWordsView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w1100) { host, window, state in
+    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w1100) { host, window, state in
       try await pumpUntil(host, window: window, state: state, width: w1100) {
         state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil
       }
@@ -258,9 +279,18 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
   func searchFieldPreservesIdentityAcrossReflowAndZeroMatches() async throws {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
     try await #require(words.add(CustomWord(canonical: "AlphaCustomTerm")) == nil)
-    let w1100 = SettingsRenderGeometry.pageWidth(window: 1100), w750 = SettingsRenderGeometry.pageWidth(window: 750)
+    // #5007: the narrow pane the removed side rail used to leave; see dictionaryToolbarGeometry.
+    let w1100 = SettingsRenderGeometry.pageWidth(window: 1100)
+    let w750 = SettingsRenderGeometry.pageWidth(window: 750) - Self.removedRailWidth
 
-    try await withObservedPage(YourWordsView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w1100) { host, window, state in
+    // #5007: the two widths sit on opposite sides of the table's 640 pt alias-column decision
+    // (the card is the pane less the page's side padding), so this resize also shows and hides
+    // the Fixes when you say column under the same mounted search field.
+    let showsAliases = CustomTermsSection<EmptyView>.showsAliasColumn(contentWidth:)
+    #expect(showsAliases(w1100 - 2 * SettingsLayout.contentH))
+    #expect(!showsAliases(w750 - 2 * SettingsLayout.contentH))
+
+    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w1100) { host, window, state in
       let initial = try #require(searchField(in: host, matching: "Search words")), id = ObjectIdentifier(initial)
       #expect(window.makeFirstResponder(initial))
       let editor = try #require(initial.currentEditor() as? NSTextView)
@@ -283,6 +313,80 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       }
       let restored = try #require(searchField(in: host, matching: "Search words"))
       #expect(ObjectIdentifier(restored) == id && window.firstResponder === restored.currentEditor())
+    }
+  }
+  // MARK: - #5007 Your Words table columns
+
+  private struct CellFrameKey: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+      value.merge(nextValue()) { $1 }
+    }
+  }
+
+  @MainActor
+  private final class CellFrames {
+    var frames: [String: CGRect] = [:]
+  }
+
+  /// One table line through the production `WordTableLayout`, each cell reporting its frame.
+  private func tableLine(_ name: String, cells: [String], actionWidth: CGFloat) -> some View {
+    WordTableLayout {
+      ForEach(Array(cells.enumerated()), id: \.offset) { index, text in
+        Text(text).lineLimit(2).background(
+          GeometryReader { g in
+            Color.clear.preference(key: CellFrameKey.self, value: ["\(name)\(index)": g.frame(in: .named("table"))])
+          })
+      }
+      Color.clear.frame(width: actionWidth, height: 22).background(
+        GeometryReader { g in
+          Color.clear.preference(key: CellFrameKey.self, value: ["\(name)action": g.frame(in: .named("table"))])
+        })
+    }
+  }
+
+  @Test("Your Words table: 640 pt content-width boundary, and header and row columns line up at either column count")
+  func wordTableColumnsLineUp() async throws {
+    #expect(!CustomTermsSection<EmptyView>.showsAliasColumn(contentWidth: 639.5))
+    #expect(CustomTermsSection<EmptyView>.showsAliasColumn(contentWidth: 640))
+    #expect(CustomTermsSection<EmptyView>.aliasColumnMinContentWidth == 640)
+
+    let actionWidth: CGFloat = 58
+    for (width, columns) in [(CGFloat(760), 3), (CGFloat(600), 2)] {
+      let header = Array(["Word", "Category", "Fixes when you say"].prefix(columns))
+      let row = Array(["Kubernetes", "Brand · used 3 times", "cube nets, cooper netties"].prefix(columns))
+      let recorded = CellFrames()
+      let root = VStack(spacing: 0) {
+        tableLine("h", cells: header, actionWidth: actionWidth)
+        tableLine("r", cells: row, actionWidth: actionWidth)
+      }
+      .coordinateSpace(name: "table")
+      .frame(width: width)
+      .onPreferenceChange(CellFrameKey.self) { frames in MainActor.assumeIsolated { recorded.frames = frames } }
+      let host = NSHostingView(rootView: root)
+      host.frame = NSRect(x: 0, y: 0, width: width, height: 200)
+      let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+      window.isReleasedWhenClosed = false; window.contentView = host
+      defer { window.contentView = nil; window.close() }
+      host.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+      try await withThrowingTimeout(seconds: 5) { @MainActor in
+        while recorded.frames.count < 2 * (columns + 1) && !Task.isCancelled {
+          await Task.yield(); host.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+        }
+      }
+
+      let widths = WordTableLayout.textColumnWidths(width: width, actionWidth: actionWidth, textColumns: columns)
+      #expect(widths.count == columns)
+      var expectedX: CGFloat = 0
+      for index in 0..<columns {
+        let h = try #require(recorded.frames["h\(index)"]), r = try #require(recorded.frames["r\(index)"])
+        #expect(abs(h.minX - expectedX) < 0.5 && abs(r.minX - expectedX) < 0.5, "column \(index) at \(width) pt")
+        #expect(r.width <= widths[index] + 0.5)
+        expectedX += widths[index] + WordTableLayout.spacing
+      }
+      let ha = try #require(recorded.frames["haction"]), ra = try #require(recorded.frames["raction"])
+      #expect(abs(ha.maxX - width) < 0.5 && abs(ra.maxX - width) < 0.5)
+      #expect(abs(widths[0] / widths[1] - 1.4) < 0.001)
     }
   }
 }

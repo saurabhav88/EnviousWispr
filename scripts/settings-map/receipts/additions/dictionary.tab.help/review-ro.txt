@@ -1,0 +1,6 @@
+{
+  "language": "ro",
+  "title": "ajutor",
+  "words": ["întrebări frecvente"],
+  "phrases": ["cum funcționează dicționarul", "cum se folosește dicționarul"]
+}

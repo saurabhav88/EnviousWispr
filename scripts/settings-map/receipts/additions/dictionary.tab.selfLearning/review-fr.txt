@@ -1,0 +1,12 @@
+{
+  "language": "fr",
+  "title": "apprentissage automatique",
+  "words": [
+    "onglet apprentissage",
+    "réglages d’apprentissage du dictionnaire"
+  ],
+  "phrases": [
+    "où régler la façon dont le dictionnaire apprend de mes corrections",
+    "ouvrir les réglages d’apprentissage à partir de mes corrections de dictée"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "language": "fr",
+  "title": "Aide",
+  "words": ["guide du dictionnaire"],
+  "phrases": [
+    "comment fonctionne le dictionnaire",
+    "questions fréquentes sur le dictionnaire"
+  ]
+}

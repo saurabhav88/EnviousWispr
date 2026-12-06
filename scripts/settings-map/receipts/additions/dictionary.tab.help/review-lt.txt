@@ -1,0 +1,9 @@
+{
+  "language": "lt",
+  "title": "pagalba",
+  "words": [],
+  "phrases": [
+    "kaip veikia žodynas",
+    "dažniausi klausimai apie žodyną"
+  ]
+}

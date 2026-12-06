@@ -102,21 +102,30 @@
       }
     },
     {
-      "id": "page-dictionary-learnFrom",
+      "id": "page-dictionary-selfLearning",
       "kind": "harness",
       "group": "Settings pages",
-      "title": "Dictionary > Learn From",
+      "title": "Dictionary > Self-Learning",
       "source": {
-        "page": "dictionary.learnFrom"
+        "page": "dictionary.selfLearning"
       }
     },
     {
-      "id": "page-dictionary-quickAdd",
+      "id": "page-dictionary-contacts",
       "kind": "harness",
       "group": "Settings pages",
-      "title": "Dictionary > Quick Add",
+      "title": "Dictionary > Contacts",
       "source": {
-        "page": "dictionary.quickAdd"
+        "page": "dictionary.contacts"
+      }
+    },
+    {
+      "id": "page-dictionary-help",
+      "kind": "harness",
+      "group": "Settings pages",
+      "title": "Dictionary > Help",
+      "source": {
+        "page": "dictionary.help"
       }
     },
     {

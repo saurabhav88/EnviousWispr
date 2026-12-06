@@ -1,0 +1,300 @@
+{
+ "id": "dictionary.tab.help",
+ "blocks": {
+  "ar": {
+   "title": "مساعدة",
+   "words": [
+    "دليل القاموس"
+   ],
+   "phrases": [
+    "كيف يعمل القاموس؟"
+   ]
+  },
+  "bg": {
+   "title": "помощ",
+   "words": [],
+   "phrases": [
+    "как работи речникът",
+    "често задавани въпроси за речника"
+   ]
+  },
+  "cs": {
+   "title": "nápověda",
+   "words": [
+    "návod ke slovníku"
+   ],
+   "phrases": [
+    "jak funguje slovník"
+   ]
+  },
+  "da": {
+   "title": "hjælp",
+   "words": [],
+   "phrases": [
+    "hvordan virker ordbogen",
+    "ofte stillede spørgsmål om ordbogen"
+   ]
+  },
+  "de": {
+   "words": [
+    "FAQ",
+    "Anleitung",
+    "häufige Fragen"
+   ],
+   "phrases": [
+    "wie funktioniert das Wörterbuch",
+    "wie funktioniert das Selbstlernen"
+   ]
+  },
+  "el": {
+   "title": "βοήθεια",
+   "words": [
+    "βοήθεια για το λεξικό"
+   ],
+   "phrases": [
+    "πώς λειτουργεί το λεξικό",
+    "συχνές ερωτήσεις για το λεξικό"
+   ]
+  },
+  "en": {
+   "words": [
+    "dictionary guide"
+   ],
+   "phrases": [
+    "how do i use the dictionary"
+   ]
+  },
+  "es": {
+   "words": [
+    "guía del diccionario",
+    "preguntas frecuentes del diccionario"
+   ],
+   "phrases": [
+    "cómo funciona el diccionario"
+   ]
+  },
+  "et": {
+   "title": "abi",
+   "words": [
+    "sõnastiku juhend",
+    "sõnastiku korduma kippuvad küsimused"
+   ],
+   "phrases": [
+    "kuidas sõnastik töötab"
+   ]
+  },
+  "fi": {
+   "title": "ohjeet",
+   "words": [
+    "sanakirjan käyttöohje"
+   ],
+   "phrases": [
+    "miten sanakirja toimii"
+   ]
+  },
+  "fr": {
+   "words": [
+    "guide du dictionnaire"
+   ],
+   "phrases": [
+    "comment fonctionne le dictionnaire",
+    "questions fréquentes sur le dictionnaire"
+   ]
+  },
+  "hi": {
+   "title": "मदद",
+   "words": [
+    "डिक्शनरी की मदद",
+    "डिक्शनरी के आम सवाल"
+   ],
+   "phrases": [
+    "डिक्शनरी कैसे काम करती है"
+   ]
+  },
+  "hr": {
+   "title": "pomoć",
+   "words": [
+    "upute za rječnik"
+   ],
+   "phrases": [
+    "kako radi rječnik za diktiranje"
+   ]
+  },
+  "hu": {
+   "title": "súgó",
+   "words": [],
+   "phrases": [
+    "hogyan működik a szótár",
+    "gyakori kérdések a szótárról"
+   ]
+  },
+  "it": {
+   "title": "aiuto",
+   "words": [
+    "guida al dizionario"
+   ],
+   "phrases": [
+    "come si usa il dizionario"
+   ]
+  },
+  "ja": {
+   "title": "ヘルプ",
+   "words": [
+    "辞書の使い方"
+   ],
+   "phrases": [
+    "辞書はどうやって使うの"
+   ]
+  },
+  "ko": {
+   "title": "도움말",
+   "words": [
+    "사전 사용법"
+   ],
+   "phrases": [
+    "사전은 어떻게 써요"
+   ]
+  },
+  "lt": {
+   "title": "pagalba",
+   "words": [],
+   "phrases": [
+    "kaip veikia žodynas",
+    "dažniausi klausimai apie žodyną"
+   ]
+  },
+  "lv": {
+   "title": "palīdzība",
+   "words": [
+    "vārdnīcas pamācība"
+   ],
+   "phrases": [
+    "kā darbojas vārdnīca",
+    "biežāk uzdotie jautājumi par vārdnīcu"
+   ]
+  },
+  "mt": {
+   "title": "għajnuna",
+   "words": [],
+   "phrases": [
+    "kif nuża d-dizzjunarju"
+   ]
+  },
+  "nl": {
+   "title": "help",
+   "words": [
+    "uitleg woordenboek"
+   ],
+   "phrases": [
+    "hoe gebruik ik het woordenboek"
+   ]
+  },
+  "pl": {
+   "title": "pomoc",
+   "words": [
+    "pomoc ze słownikiem"
+   ],
+   "phrases": [
+    "jak działa słownik",
+    "jak korzystać ze słownika"
+   ]
+  },
+  "pt": {
+   "title": "ajuda",
+   "words": [
+    "guia do dicionário"
+   ],
+   "phrases": [
+    "como usar o dicionário"
+   ]
+  },
+  "ro": {
+   "title": "ajutor",
+   "words": [
+    "întrebări frecvente"
+   ],
+   "phrases": [
+    "cum funcționează dicționarul",
+    "cum se folosește dicționarul"
+   ]
+  },
+  "ru": {
+   "title": "справка",
+   "words": [
+    "справка по словарю",
+    "частые вопросы о словаре"
+   ],
+   "phrases": [
+    "как работает словарь"
+   ]
+  },
+  "sk": {
+   "title": "pomocník",
+   "words": [
+    "návod na prácu so slovníkom",
+    "časté otázky o slovníku"
+   ],
+   "phrases": [
+    "ako funguje slovník pri diktovaní",
+    "ako sa slovník učí nové slová"
+   ]
+  },
+  "sl": {
+   "title": "pomoč",
+   "words": [
+    "navodila za slovar",
+    "pogosta vprašanja o slovarju"
+   ],
+   "phrases": [
+    "kako deluje slovar"
+   ]
+  },
+  "sv": {
+   "title": "hjälp",
+   "words": [
+    "ordbokshjälp"
+   ],
+   "phrases": [
+    "hur fungerar ordboken"
+   ]
+  },
+  "tr": {
+   "title": "Yardım",
+   "words": [
+    "sözlük kılavuzu"
+   ],
+   "phrases": [
+    "sözlük nasıl çalışır",
+    "sözlükle ilgili sık sorulan sorular"
+   ]
+  },
+  "uk": {
+   "title": "довідка",
+   "words": [
+    "інструкція до словника"
+   ],
+   "phrases": [
+    "як користуватися словником"
+   ]
+  },
+  "vi": {
+   "title": "trợ giúp",
+   "words": [
+    "hướng dẫn dùng từ điển"
+   ],
+   "phrases": [
+    "từ điển hoạt động thế nào"
+   ]
+  },
+  "zh": {
+   "title": "帮助",
+   "words": [
+    "词典用法",
+    "词典指南"
+   ],
+   "phrases": [
+    "词典怎么用"
+   ]
+  }
+ }
+}

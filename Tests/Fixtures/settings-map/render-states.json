@@ -890,30 +890,14 @@
    "section.pill"
   ]
  },
- "dictionary.learnFrom": {
+ "dictionary.contacts": {
   "exempt": {},
   "mapped": [
    "contactsSyncOnLaunch",
-   "fixLearnedWords",
-   "importContacts",
-   "learnFrom",
-   "selfLearningDictionary",
-   "selfLearningDictionary.learnMore"
+   "importContacts"
   ]
  },
- "dictionary.learnFrom.memory": {
-  "exempt": {},
-  "mapped": [
-   "contactsSyncOnLaunch",
-   "fixLearnedWords",
-   "importContacts",
-   "learnFrom",
-   "selfLearningDictionary",
-   "selfLearningDictionary.forgetMemory",
-   "selfLearningDictionary.learnMore"
-  ]
- },
- "dictionary.quickAdd": {
+ "dictionary.help": {
   "exempt": {},
   "mapped": [
    "quickAdd.menuBar",
@@ -921,6 +905,23 @@
    "quickAdd.step1",
    "quickAdd.step2",
    "quickAdd.step3"
+  ]
+ },
+ "dictionary.selfLearning": {
+  "exempt": {},
+  "mapped": [
+   "fixLearnedWords",
+   "selfLearningDictionary",
+   "selfLearningDictionary.learnMore"
+  ]
+ },
+ "dictionary.selfLearning.memory": {
+  "exempt": {},
+  "mapped": [
+   "fixLearnedWords",
+   "selfLearningDictionary",
+   "selfLearningDictionary.forgetMemory",
+   "selfLearningDictionary.learnMore"
   ]
  },
  "dictionary.vocabularyPacks": {
@@ -932,8 +933,9 @@
    "switchingHandoffCard": 1
   },
   "mapped": [
-   "dictionary.tab.learnFrom",
-   "dictionary.tab.quickAdd",
+   "dictionary.tab.contacts",
+   "dictionary.tab.help",
+   "dictionary.tab.selfLearning",
    "dictionary.tab.vocabularyPacks",
    "dictionary.tab.yourWords",
    "enableDictionary",
@@ -959,8 +961,9 @@
    "switchingHandoffCard": 1
   },
   "mapped": [
-   "dictionary.tab.learnFrom",
-   "dictionary.tab.quickAdd",
+   "dictionary.tab.contacts",
+   "dictionary.tab.help",
+   "dictionary.tab.selfLearning",
    "dictionary.tab.vocabularyPacks",
    "dictionary.tab.yourWords",
    "enableDictionary",

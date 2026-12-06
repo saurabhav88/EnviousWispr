@@ -1,0 +1,9 @@
+{
+  "language": "hr",
+  "title": "automatsko učenje",
+  "words": ["postavke učenja", "samoučenje"],
+  "phrases": [
+    "gdje su postavke automatskog učenja u rječniku",
+    "kako funkcionira učenje iz mojih ispravaka diktata"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "language": "nl",
+  "title": "help",
+  "words": ["uitleg woordenboek"],
+  "phrases": ["hoe gebruik ik het woordenboek"]
+}

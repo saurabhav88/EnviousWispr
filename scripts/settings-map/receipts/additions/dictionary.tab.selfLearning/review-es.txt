@@ -1,0 +1,12 @@
+{
+  "language": "es",
+  "title": "aprendizaje automático",
+  "words": [
+    "pestaña de aprendizaje",
+    "aprendizaje del diccionario"
+  ],
+  "phrases": [
+    "dónde están los ajustes de aprendizaje del diccionario",
+    "cómo funciona el aprendizaje de palabras en el dictado"
+  ]
+}

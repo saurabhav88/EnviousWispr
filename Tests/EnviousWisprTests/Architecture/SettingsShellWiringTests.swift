@@ -83,14 +83,16 @@ struct SettingsShellWiringTests {
   @Test("Enable Dictionary is one switch in the heading row, bound only to wordCorrectionEnabled")
   func dictionaryEnableBinding() throws {
     let wiring = Self.dictionaryWiring(
-      page: try Self.parse("\(Self.settingsDir)/YourWordsView.swift"),
+      page: try Self.parse("\(Self.settingsDir)/DictionaryPageView.swift"),
       heading: try Self.parse("\(Self.settingsDir)/DictionarySettingsHeading.swift"))
     #expect(
       wiring
         == DictionaryWiring(
           headingCalls: ["isEnabled: $settings.wordCorrectionEnabled"],
           pageToggles: 0,
-          settingReferences: 1,
+          // #5007: the heading's one binding, plus one read-only read that feeds
+          // DictionaryPausedNotice for the non-Your-Words tabs (YourWordsTab reads its own).
+          settingReferences: 2,
           toggles: [
             "caption=\"\" isOn=$isEnabled .labelsHidden() .toggleStyle(BrandedToggleStyle()) .fixedSize() .accessibilityLabel(Text(Copy.enableTitle))"
           ],
@@ -258,7 +260,7 @@ struct SettingsShellWiringTests {
         ".history -> HistoryContentView", ".meetings -> page MeetingsView",
         ".dictation -> page DictationSettingsView",
         ".transcribeFile -> page TranscribeFileView", ".keybinds -> page KeybindsSettingsView",
-        ".aiPolish -> page AIPolishSettingsView", ".dictionary -> page YourWordsView",
+        ".aiPolish -> page AIPolishSettingsView", ".dictionary -> page DictionaryPageView",
         ".snippets -> page SnippetsView", ".appSettings -> page AppSettingsView",
         ".diagnostics -> page DiagnosticsSettingsView",
       ], "\(wiring.hosts)")
@@ -288,7 +290,7 @@ struct SettingsShellWiringTests {
     #expect(ClipboardSettingsWiringTests.argument("selection", of: appHost) == "$navigationState.appSettingsTab")
     // #3482: the Dictionary tab is window state, bound the same way.
     let dictionaryHost = try #require(
-      ClipboardSettingsWiringTests.calls(named: "YourWordsView", in: tree).first)
+      ClipboardSettingsWiringTests.calls(named: "DictionaryPageView", in: tree).first)
     #expect(
       ClipboardSettingsWiringTests.argument("selection", of: dictionaryHost)
         == "$navigationState.dictionaryTab")
@@ -324,14 +326,14 @@ struct SettingsShellWiringTests {
           @ViewBuilder private var detailContent: some View {
             switch navigationState.selectedPage {
             case .whatsNew: page { WhatsNewSettingsView() }
-            case .dictionary: YourWordsView()
+            case .dictionary: DictionaryPageView()
             }
           }
         }
         """)
     let wiring = Self.shellWiring(in: fixture)
     #expect(wiring.pageCalls == 2)
-    #expect(wiring.hosts == [".whatsNew -> page WhatsNewSettingsView", ".dictionary -> YourWordsView"])
+    #expect(wiring.hosts == [".whatsNew -> page WhatsNewSettingsView", ".dictionary -> DictionaryPageView"])
     #expect(wiring.navigationInjection.isEmpty)
     #expect(
       wiring.activity == [

@@ -1,0 +1,11 @@
+{
+  "language": "nl",
+  "title": "automatisch leren",
+  "words": [
+    "zelflerend woordenboek"
+  ],
+  "phrases": [
+    "waar staan de instellingen voor automatisch leren bij dicteren",
+    "hoe werkt het zelflerende woordenboek"
+  ]
+}

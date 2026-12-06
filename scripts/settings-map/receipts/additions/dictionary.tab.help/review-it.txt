@@ -1,0 +1,10 @@
+{
+  "language": "it",
+  "title": "aiuto",
+  "words": [
+    "guida al dizionario"
+  ],
+  "phrases": [
+    "come si usa il dizionario"
+  ]
+}

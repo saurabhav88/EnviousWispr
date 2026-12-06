@@ -36,7 +36,7 @@ sys.path.insert(0, HERE)
 PROBES = [
     {"name": "self-learning-dictionary", "page": "Dictionary", "tab": None,
      "query": "self-learning", "title": "Learn new words", "row_has": None,
-     "entry": "selfLearningDictionary", "dest_page": "Dictionary", "dest_tab": "Learn from...",
+     "entry": "selfLearningDictionary", "dest_page": "Dictionary", "dest_tab": "Self-Learning",
      "landings": {("target", "selfLearningDictionary")}},
     {"name": "unload-model-from-clipboard", "page": "Dictation Settings", "tab": "Clipboard",
      "query": "unload model", "title": "Unload model after", "row_has": None,
@@ -169,23 +169,30 @@ def run_probe(probe, w, u, sn, pid):
     u.set_attr(field, "AXValue", probe["query"])
 
     def matching_rows():
-        rows = []
+        rows, titled = [], []
         for b in u.find_all_elements(w._app, role="AXButton"):
             label = _label(u, b)
             if any(label.startswith(t) or (" " + t) in (" " + label) for t in titles) and (
                     hints is None or any(h in label for h in hints)):
                 rows.append((b, label))
-        return rows
+                if any(label.startswith(t) for t in titles):
+                    titled.append((b, label))
+        return titled, rows
 
     found = {}
 
-    def rows_shown():
-        found["rows"] = matching_rows()
-        return bool(found["rows"])
+    def titled_shown():
+        found["titled"], found["rows"] = matching_rows()
+        return bool(found["titled"])
 
-    if not u.wait_for_condition(rows_shown, timeout=5.0, description="result rows"):
+    # A row whose own title is the probe's beats one that only shows it in its path
+    # ("Forget learning memory, Dictionary › Self-Learning › Learn new words", #5007). Results
+    # arrive in two passes, so wait for a titled row before settling for a path match.
+    u.wait_for_condition(titled_shown, timeout=5.0, description="a result row titled by the probe")
+    chosen = found.get("titled") or found.get("rows")
+    if not chosen:
         return instrument(f"no result row titled {probe['title']!r}")
-    element, label = found["rows"][0]
+    element, label = chosen[0]
     row["chosen_row"] = label.strip()
     u.perform_action(element, "AXPress")
 
@@ -283,7 +290,7 @@ def _self_test():
     dictionary = PROBES[0]
     sld = [("target", "selfLearningDictionary", False)]
     check("Dictionary: the wrong section fails", verdict(dictionary, True, sld, "Dictionary", "Your Words")[0] == "FAIL")
-    check("Dictionary: Learn from... passes", verdict(dictionary, True, sld, "Dictionary", "Learn from...")[0] == "PASS")
+    check("Dictionary: Self-Learning passes", verdict(dictionary, True, sld, "Dictionary", "Self-Learning")[0] == "PASS")
     chime = PROBES[5]
     check("a choice lands on its parent control", verdict(chime, True, [("target", "recordingChime", False)], "Dictation Settings", "Chimes")[0] == "PASS")
     save = PROBES[6]

@@ -1,0 +1,6 @@
+{
+  "language": "cs",
+  "title": "kontakty",
+  "words": ["karta kontaktů"],
+  "phrases": ["kde jsou kontakty ve slovníku"]
+}

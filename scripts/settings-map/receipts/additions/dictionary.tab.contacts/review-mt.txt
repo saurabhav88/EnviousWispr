@@ -1,0 +1,11 @@
+{
+  "language": "mt",
+  "title": "kuntatti",
+  "words": [
+    "tab tal-kuntatti",
+    "kuntatti fid-dizzjunarju"
+  ],
+  "phrases": [
+    "fejn insib it-tab tal-kuntatti fid-dizzjunarju"
+  ]
+}

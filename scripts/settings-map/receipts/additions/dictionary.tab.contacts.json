@@ -1,0 +1,315 @@
+{
+ "id": "dictionary.tab.contacts",
+ "blocks": {
+  "ar": {
+   "title": "جهات الاتصال",
+   "words": [
+    "تبويب جهات الاتصال",
+    "إعدادات أسماء جهات الاتصال"
+   ],
+   "phrases": [
+    "أين أجد تبويب جهات الاتصال في القاموس؟"
+   ]
+  },
+  "bg": {
+   "title": "Контакти",
+   "words": [
+    "раздел „Контакти“",
+    "настройки за имената от Контакти"
+   ],
+   "phrases": [
+    "къде в речника са настройките за имената от Контакти"
+   ]
+  },
+  "cs": {
+   "title": "kontakty",
+   "words": [
+    "karta kontaktů"
+   ],
+   "phrases": [
+    "kde jsou kontakty ve slovníku"
+   ]
+  },
+  "da": {
+   "title": "kontakter",
+   "words": [
+    "kontaktfanen",
+    "kontakter i ordbogen"
+   ],
+   "phrases": [
+    "hvor finder jeg fanen med kontakter i ordbogen?"
+   ]
+  },
+  "de": {
+   "words": [
+    "Kontaktnamen",
+    "Kontaktimport",
+    "Adressbuch"
+   ],
+   "phrases": [
+    "Namen aus dem Adressbuch ins Wörterbuch übernehmen"
+   ]
+  },
+  "el": {
+   "title": "Επαφές",
+   "words": [
+    "καρτέλα επαφών"
+   ],
+   "phrases": [
+    "πού θα βρω την καρτέλα επαφών στο λεξικό;"
+   ]
+  },
+  "en": {
+   "words": [
+    "contact names",
+    "contacts tab"
+   ],
+   "phrases": [
+    "where are the contact name settings in the dictionary"
+   ]
+  },
+  "es": {
+   "words": [
+    "pestaña de contactos",
+    "contactos del Mac"
+   ],
+   "phrases": [
+    "dónde están los ajustes de contactos en el diccionario"
+   ]
+  },
+  "et": {
+   "title": "Kontaktid",
+   "words": [
+    "kontaktide vahekaart"
+   ],
+   "phrases": [
+    "ava sõnastikus kontaktide vahekaart"
+   ]
+  },
+  "fi": {
+   "title": "Yhteystiedot",
+   "words": [
+    "yhteystietovälilehti",
+    "yhteystietoasetukset"
+   ],
+   "phrases": [
+    "missä sanakirjan yhteystiedot ovat",
+    "avaa yhteystietojen välilehti"
+   ]
+  },
+  "fr": {
+   "words": [
+    "onglet contacts",
+    "réglages des contacts"
+   ],
+   "phrases": [
+    "où trouver l’onglet contacts dans le dictionnaire"
+   ]
+  },
+  "hi": {
+   "title": "संपर्क",
+   "words": [
+    "कॉन्टैक्ट्स",
+    "संपर्क टैब",
+    "कॉन्टैक्ट्स टैब"
+   ],
+   "phrases": [
+    "डिक्शनरी में कॉन्टैक्ट्स वाला टैब कहाँ है"
+   ]
+  },
+  "hr": {
+   "title": "Kontakti",
+   "words": [
+    "kartica s kontaktima",
+    "kontakti u rječniku"
+   ],
+   "phrases": [
+    "gdje su postavke kontakata u rječniku"
+   ]
+  },
+  "hu": {
+   "title": "kontaktok",
+   "words": [
+    "kontaktok fül",
+    "névjegyek lapja"
+   ],
+   "phrases": [
+    "hol van a kontaktok fül a szótárban"
+   ]
+  },
+  "it": {
+   "title": "Contatti",
+   "words": [
+    "scheda contatti",
+    "contatti nel dizionario"
+   ],
+   "phrases": [
+    "dove trovo la scheda dei contatti nel dizionario?"
+   ]
+  },
+  "ja": {
+   "title": "連絡先",
+   "words": [
+    "連絡先タブ"
+   ],
+   "phrases": [
+    "辞書の連絡先タブを開く"
+   ]
+  },
+  "ko": {
+   "title": "연락처",
+   "words": [
+    "연락처 탭",
+    "연락처 설정"
+   ],
+   "phrases": [
+    "받아쓰기 사전에서 연락처 탭 열기"
+   ]
+  },
+  "lt": {
+   "title": "kontaktai",
+   "words": [
+    "kontaktų skiltis"
+   ],
+   "phrases": [
+    "kur žodyne rasti kontaktų skiltį"
+   ]
+  },
+  "lv": {
+   "title": "kontakti",
+   "words": [
+    "kontaktu cilne",
+    "kontakti vārdnīcā"
+   ],
+   "phrases": [
+    "kur vārdnīcā ir kontaktu cilne"
+   ]
+  },
+  "mt": {
+   "title": "kuntatti",
+   "words": [
+    "tab tal-kuntatti",
+    "kuntatti fid-dizzjunarju"
+   ],
+   "phrases": [
+    "fejn insib it-tab tal-kuntatti fid-dizzjunarju"
+   ]
+  },
+  "nl": {
+   "title": "Contacten",
+   "words": [
+    "tabblad contacten"
+   ],
+   "phrases": [
+    "waar staan mijn contacten in het woordenboek?"
+   ]
+  },
+  "pl": {
+   "title": "kontakty",
+   "words": [
+    "zakładka kontaktów"
+   ],
+   "phrases": [
+    "gdzie w słowniku są ustawienia kontaktów"
+   ]
+  },
+  "pt": {
+   "title": "contatos",
+   "words": [
+    "aba de contatos",
+    "contatos no dicionário"
+   ],
+   "phrases": [
+    "abrir a aba de contatos do dicionário"
+   ]
+  },
+  "ro": {
+   "title": "contacte",
+   "words": [
+    "fila de contacte",
+    "contacte în dicționar"
+   ],
+   "phrases": [
+    "unde găsesc fila de contacte din dicționar?"
+   ]
+  },
+  "ru": {
+   "title": "контакты",
+   "words": [
+    "вкладка контактов",
+    "раздел контактов"
+   ],
+   "phrases": [
+    "где в словаре настройки контактов"
+   ]
+  },
+  "sk": {
+   "title": "kontakty",
+   "words": [
+    "karta kontaktov"
+   ],
+   "phrases": [
+    "kde v slovníku nájdem kontakty"
+   ]
+  },
+  "sl": {
+   "title": "Stiki",
+   "words": [
+    "zavihek stiki",
+    "nastavitve stikov"
+   ],
+   "phrases": [
+    "kje v slovarju najdem zavihek s stiki"
+   ]
+  },
+  "sv": {
+   "title": "Kontakter",
+   "words": [
+    "kontaktfliken",
+    "kontakter i ordboken"
+   ],
+   "phrases": [
+    "var hittar jag inställningarna för kontaktnamn i ordboken?"
+   ]
+  },
+  "tr": {
+   "title": "kişiler",
+   "words": [
+    "kişiler sekmesi",
+    "sözlükteki kişiler"
+   ],
+   "phrases": [
+    "sözlükteki kişiler sekmesini aç"
+   ]
+  },
+  "uk": {
+   "title": "Контакти",
+   "words": [
+    "вкладка контактів"
+   ],
+   "phrases": [
+    "відкрити вкладку контактів у словнику"
+   ]
+  },
+  "vi": {
+   "title": "danh bạ",
+   "words": [
+    "tab danh bạ",
+    "danh bạ trong từ điển"
+   ],
+   "phrases": [
+    "mở tab danh bạ trong phần từ điển"
+   ]
+  },
+  "zh": {
+   "title": "通讯录",
+   "words": [
+    "联系人",
+    "通讯录设置"
+   ],
+   "phrases": [
+    "听写词典里的通讯录设置在哪"
+   ]
+  }
+ }
+}

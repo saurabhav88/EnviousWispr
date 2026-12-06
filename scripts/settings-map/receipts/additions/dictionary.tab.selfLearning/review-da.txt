@@ -1,0 +1,6 @@
+{
+  "language": "da",
+  "title": "automatisk læring",
+  "words": ["selvlæring"],
+  "phrases": ["indstillinger for automatisk læring i ordbogen"]
+}

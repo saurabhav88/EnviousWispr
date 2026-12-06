@@ -1,0 +1,11 @@
+{
+  "language": "lv",
+  "title": "palīdzība",
+  "words": [
+    "vārdnīcas pamācība"
+  ],
+  "phrases": [
+    "kā darbojas vārdnīca",
+    "biežāk uzdotie jautājumi par vārdnīcu"
+  ]
+}

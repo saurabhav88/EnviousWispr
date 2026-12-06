@@ -117,20 +117,29 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 - **Buttons:** Configure Live Preview (link).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker.
 
-## page-dictionary-learnFrom
-**Dictionary > Learn From.** Controls learning new words from corrections, applying learned corrections, and importing Contacts.
-- **Top to bottom:** LEARN FROM... introduction, Self-Learning Dictionary heading, one card with Learn new words and Fix words it learned on one line each (title, "?", status word such as Ready, Off, Paused, Not ready or Not available, switch) and, while the app remembers something, a Learning memory row with an "N blocked" button; then the Import from Contacts card. The picture shows no learning memory, so that row is absent.
-- **Controls:** Independent learning and fixing switches. Learn more sits inside the Learn new words "?", and informational reasons inside each switch's "?"; a state you must act on adds one line with its button. Keep in sync on launch belongs to Contacts.
-- **Buttons:** "N blocked" (opens the Blocked words window: search, Remove with Undo, Forget all with a confirm; not pictured), Import, and any action needed to restore availability.
-- **Parts:** SettingsInfoButton, SettingsHelpArticleLink, BrandedToggleStyle, settingsButton.
+## page-dictionary-contacts
+**Dictionary > Contacts.** Imports the names of people you know so dictation spells them right.
+- **Top to bottom:** one card with Import from Contacts (title, line, Import button) and Keep in sync on launch below a divider.
+- **Controls:** Keep in sync on launch: switch (off), "Check for new contacts each time EnviousWispr starts. Off by default."
+- **Buttons:** Import (outlined). After an import is chosen, a confirm sheet lists the names (not pictured).
+- **Parts:** BrandedToggleStyle, settingsButton.
+- **Fixture state:** only the tab content is shown, on the page colour, without the Dictionary heading or tab strip. With Enable Dictionary off, one paused notice sits above the card (not pictured).
 
-## page-dictionary-quickAdd
-**Dictionary > Quick Add.** Explains how to add a highlighted word to the dictionary from any app.
-- **Top to bottom:** numbered step cards 1 Highlight a word, 2 Trigger Quick Add, 3 Choose and save, then info cards Keyboard shortcut ("^⇧ W. Change it under Keybinds.") and Menu bar.
-- **Controls:** none.
-- **Buttons:** none.
-- **Parts:** none of the approved parts are clearly recognisable.
-- **Fixture state:** only the tab content is shown, without the Dictionary header or side list.
+## page-dictionary-help
+**Dictionary > Help.** Teaches self-learning, adding words by hand and Quick Add, then answers common questions.
+- **Top to bottom:** HOW SELF-LEARNING WORKS (a Notes window demo beside steps 1 You dictate, 2 You fix the word, 3 It learns the word), HOW ADDING WORDS YOURSELF WORKS (step cards 1 Press Add word, 2 Type the word, 3 Add how it sounds), QUICK ADD: ADD A WORD FROM ANY APP (step cards 1 Highlight a word, 2 Trigger Quick Add, 3 Choose and save, then Keyboard shortcut "^⇧ W. Change it under Keybinds." and Menu bar), then COMMON QUESTIONS in three groups: SELF-LEARNING (3 answers), ADDING WORDS YOURSELF (3 answers), GENERAL (2 answers). Every answer is always open.
+- **Controls:** none. The demo plays once Help is on screen: "twist" is selected, becomes "Tuist", and the real learned-word pill appears below. With Reduce Motion it shows only the last frame. VoiceOver reads the demo as one picture with one label. The photo test does not play the demo, so the picture shows its first frame with no pill.
+- **Buttons:** Keybinds (link, inside the keyboard shortcut card).
+- **Parts:** BrandedSection, CorrectionLearnedPillFace (in the demo).
+- **Fixture state:** only the tab content is shown, on the page colour. Help never shows the paused notice.
+
+## page-dictionary-selfLearning
+**Dictionary > Self-Learning.** Turns learning new words from your corrections, and applying them, on or off.
+- **Top to bottom:** Self-Learning Dictionary heading, one card with Learn new words and Fix words it learned on one line each (title, "?", status word such as Ready, Off, Paused, Not ready or Not available, switch) and, while the app remembers something, a Learning memory row with an "N blocked" button. The picture shows no learning memory, so that row is absent.
+- **Controls:** Independent learning and fixing switches. Learn more sits inside the Learn new words "?", and informational reasons inside each switch's "?"; a state you must act on adds one line with its button.
+- **Buttons:** "N blocked" (opens the Blocked words window: search, Remove with Undo, Forget all with a confirm; not pictured) and any action needed to restore availability.
+- **Parts:** SettingsInfoButton, SettingsHelpArticleLink, BrandedToggleStyle, settingsButton.
+- **Fixture state:** only the tab content is shown, on the page colour. With Enable Dictionary off, one paused notice sits above the card (not pictured).
 
 ## page-dictionary-vocabularyPacks
 **Dictionary > Vocabulary Packs.** Turns on ready-made word lists for a field.
@@ -138,14 +147,14 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 - **Controls:** pack cards with switch (all off): Tech (76 fixes), Medical (87 fixes), Legal (32 fixes), Brands (106 fixes), Names (90 fixes).
 - **Buttons:** See all (outlined) on each card.
 - **Parts:** SettingsSectionHeading, BrandedToggleStyle.
-- **Fixture state:** only the tab content is shown.
+- **Fixture state:** only the tab content is shown, on the page colour.
 
 ## page-dictionary-yourWords-withWords
 **Dictionary > Your Words (with words).** Lists, searches and edits the words you added to the dictionary.
-- **Top to bottom:** DICTIONARY with Enable Dictionary switch, intro line, side list (Your Words selected, Vocabulary Packs, Learn from..., Quick Add), "Switching from another dictation app?" card, 13 WORDS card with toolbar (`SearchActionToolbarLayout`), category filter buttons and word list.
-- **Controls:** Enable Dictionary: switch (on). Search field "Search words" (via `SearchActionToolbarLayout`). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word list rows (word plus category).
+- **Top to bottom:** DICTIONARY with Enable Dictionary switch and intro line, then the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help); these stay fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, 13 WORDS card with toolbar (`SearchActionToolbarLayout`), category filter buttons, the column header (Word, Category, Edit) and the word table.
+- **Controls:** Enable Dictionary: switch (on). Search field "Search words" (via `SearchActionToolbarLayout`). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
 - **Buttons:** Add word (filled), Import (outlined), Export your words (outlined), Mass edit (outlined), Edit (outlined) per row, chevron on the switching card.
-- **Parts:** SettingsSectionHeading, SettingsInfoButton, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
+- **Parts:** SettingsSectionHeading, SettingsInfoButton, SettingsTabStrip, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
 - **Fixture state:** 13 sample words (API, ChatGPT, Claude, CLI, EG-1, Envious, Envious Labs, EnviousWispr, GitHub, iOS, macOS, OpenAI, VS Code).
 
 ## page-keybinds

@@ -4,7 +4,7 @@ import SwiftUI
 /// A pending bulk-delete confirmation, keyed by request rather than a bare
 /// boolean (#1703) — the confirmation's content depends on which IDs were
 /// selected, so `.sheet(item:)` is the correct presentation, matching the
-/// data-dependent sheet pattern this repo already uses (`YourWordsView`).
+/// data-dependent sheet pattern this repo already uses (`DictionaryPageView`).
 private struct BulkDeleteRequest: Identifiable {
   let id = UUID()
   let ids: Set<UUID>
@@ -22,17 +22,26 @@ private enum CustomTermsToolbarMetrics {
 struct CustomTermsSection<Actions: View>: View {
   /// The page-level actions (Add word / Import / Export), rendered on the same
   /// line as the word count instead of in a band above this card. Passed in
-  /// rather than built here because they belong to `YourWordsView` — they open
+  /// rather than built here because they belong to `YourWordsTab` — they open
   /// its sheets and use its export plumbing — while the count they sit beside
-  /// is this view's own projection. Taking them as a view keeps that ownership
+  /// is the list's own projection. Taking them as a view keeps that ownership
   /// and still puts them on one line.
   @ViewBuilder let actions: Actions
 
-  /// `initialSearchQuery` lets a render test show the list mid-search (the Clear button,
-  /// #3482); the app always opens it empty.
-  init(initialSearchQuery: String = "", @ViewBuilder actions: () -> Actions) {
+  /// The projection is owned by the mounted `YourWordsTab` (#5007), which also hands it to
+  /// the Export button, so the list and the toolbar read one instance.
+  init(list: CustomTermListProjection, @ViewBuilder actions: () -> Actions) {
+    self.list = list
     self.actions = actions()
-    _list = State(initialValue: CustomTermListProjection(initialQuery: initialSearchQuery))
+  }
+
+  /// Content width at or above which the table shows its "Fixes when you say" column
+  /// (#5007). Below it the column hides and Word and Category share the row.
+  static var aliasColumnMinContentWidth: CGFloat { 640 }
+
+  /// The table's one width decision, shared by the column header and every row.
+  static func showsAliasColumn(contentWidth: CGFloat) -> Bool {
+    contentWidth >= aliasColumnMinContentWidth
   }
 
   @Environment(CustomWordsCoordinator.self) private var customWordsCoordinator
@@ -46,11 +55,15 @@ struct CustomTermsSection<Actions: View>: View {
   /// selection, plus the one prepared list they produce. One combined projection
   /// feeds search, the filters, count, pagination, selection, and the empty state
   /// — never two separate lists that could disagree about which words are showing.
-  @State private var list: CustomTermListProjection
+  private let list: CustomTermListProjection
   @State private var editingWord: CustomWord?
   @State private var isSelecting = false
   @State private var pendingBulkDelete: BulkDeleteRequest?
   @FocusState private var searchFocused: Bool
+  /// The card's width, measured once by the header's existing geometry reader.
+  @State private var contentWidth: CGFloat = 0
+
+  private var showsAliasColumn: Bool { Self.showsAliasColumn(contentWidth: contentWidth) }
 
   private var allWords: [CustomWord] {
     customWordsCoordinator.customWords
@@ -92,18 +105,17 @@ struct CustomTermsSection<Actions: View>: View {
   /// and the bulk-delete bar. Everything that acts on the list, so all of it
   /// stays reachable while the words scroll.
   private var headerCard: some View {
-    // #2492: no "Your Words" repeated here — the left sub-menu's selected
-    // tab already says it. The count moved INSIDE the card as the first row,
+    // #2492: no "Your Words" repeated here — the selected tab in the strip
+    // already says it. The count moved INSIDE the card as the first row,
     // beside the actions, so the eyebrow above the card is gone too.
     CardHalf(edge: .top) {
       // The top bar: what you have on the left, what you can do on the right,
       // one line. Founder, 2026-08-29 — the count and the three buttons "should
       // all be on one line to create a cleaner UI".
       BrandedRow(showDivider: true) {
-        // ViewThatFits: at the app's 750pt minimum window this pane is roughly
-        // 180pt after the sidebar, page padding, the 216pt rail and its gap, so
-        // a count plus three labelled buttons cannot share a line there. The
-        // one-line form is tried first and is what the founder's window gets.
+        // ViewThatFits: in a narrow pane (or with a longer translation) a count
+        // plus three labelled buttons cannot share a line. The one-line form is
+        // tried first and is what the founder's window gets.
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 10) {
             wordCountLabel
@@ -135,8 +147,7 @@ struct CustomTermsSection<Actions: View>: View {
 
       // #2494: category filter pills, directly under search. Wraps to a
       // second line rather than scrolling sideways — this row is short
-      // (6 pills) and the tab pane can be as narrow as ~228pt at the app's
-      // 750pt minimum window.
+      // (7 pills) and the pane narrows with the window.
       BrandedRow(showDivider: true) {
         categoryFilterRow
       }
@@ -164,12 +175,23 @@ struct CustomTermsSection<Actions: View>: View {
           }
         }
       }
+
+      // #5007: the table's column names, last in the pinned half so they stay
+      // above the words they name.
+      if list.hasLibrary, !filteredWords.isEmpty {
+        BrandedRow(showDivider: true) {
+          columnHeader
+        }
+      }
     }
-    // The pane pins this header only while it fits (`YourWordsView`), so it
+    // The pane pins this header only while it fits (`DictionaryPageView`), so it
     // reports its own height.
+    // The same reader measures the card's width: the table's one column decision.
     .background(
       GeometryReader { proxy in
         Color.clear.preference(key: DictionaryPinnedHeaderHeightKey.self, value: proxy.size.height)
+          .onAppear { contentWidth = proxy.size.width }
+          .onChange(of: proxy.size.width) { _, width in contentWidth = width }
       })
     // The page's modifiers ride on the header, which is always rendered;
     // a modifier on the `Section` itself would wrap it and lose the pinning.
@@ -274,8 +296,75 @@ struct CustomTermsSection<Actions: View>: View {
     }
   }
 
-  @ViewBuilder
+  /// The column names (#5007), laid out by the same `WordTableLayout` and the same
+  /// alias decision as every row, so each name sits over its column.
+  private var columnHeader: some View {
+    WordTableLayout {
+      columnTitle(WordTableCopy.word)
+      columnTitle(WordTableCopy.category)
+      if showsAliasColumn {
+        columnTitle(WordTableCopy.fixesWhenYouSay)
+      }
+      // The Edit column is exactly as wide as a row's Edit button, in every language.
+      editColumnPlaceholder
+        .overlay { columnTitle(WordTableCopy.edit) }
+    }
+  }
+
+  private func columnTitle(_ title: LocalizedStringResource) -> some View {
+    Text(title)
+      .font(.stHelper)
+      .fontWeight(.semibold)
+      .foregroundStyle(.stTextSecondary)
+      .lineLimit(1)
+      .accessibilityAddTraits(.isHeader)
+  }
+
+  /// An Edit button that does nothing and is never seen, heard or clicked. It holds the
+  /// Edit column's width wherever no live Edit button is drawn: the header, and rows
+  /// while Mass edit is on.
+  private var editColumnPlaceholder: some View {
+    Button {} label: {
+      EnviousButtonLabel("Edit")
+    }
+    .settingsButton(isEnabled: true)
+    .disabled(true)
+    .hidden()
+    .accessibilityHidden(true)
+  }
+
   private func termRow(for word: CustomWord) -> some View {
+    WordTableLayout {
+      wordCell(for: word)
+      Text(Self.usageSubtitle(category: word.category, frequencyUsed: word.frequencyUsed))
+        .foregroundStyle(.stTextSecondary)
+        .lineLimit(2)
+      if showsAliasColumn {
+        Text(list.aliasesText(for: word.id))
+          .foregroundStyle(.stTextSecondary)
+          .lineLimit(2)
+          .truncationMode(.tail)
+      }
+      // Edit is unavailable while selecting — structurally, not merely by
+      // convention, so the two sheets this section presents never both
+      // apply to the same row at once. The placeholder only keeps the width.
+      if isSelecting {
+        editColumnPlaceholder
+      } else {
+        Button {
+          customWordsProbe?.emit(.editRequested(wordID: word.id))
+          editingWord = word
+        } label: {
+          EnviousButtonLabel("Edit")
+        }
+        .settingsButton(isEnabled: true)
+      }
+    }
+  }
+
+  /// The Word column: the word, its learned mark, and while Mass edit is on, its checkbox.
+  @ViewBuilder
+  private func wordCell(for word: CustomWord) -> some View {
     if isSelecting, filteredSelectableIDs.contains(word.id) {
       Toggle(
         isOn: Binding(
@@ -293,42 +382,22 @@ struct CustomTermsSection<Actions: View>: View {
       }
       .toggleStyle(.checkbox)
     } else {
-      HStack {
-        termLabel(for: word)
-        Spacer()
-        // Edit is unavailable while selecting — structurally, not merely by
-        // convention, so the two sheets this section presents never both
-        // apply to the same row at once.
-        if !isSelecting {
-          Button {
-            customWordsProbe?.emit(.editRequested(wordID: word.id))
-            editingWord = word
-          } label: {
-            EnviousButtonLabel("Edit")
-          }
-          .settingsButton(isEnabled: true)
-        }
-      }
+      termLabel(for: word)
     }
   }
 
   private func termLabel(for word: CustomWord) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: 5) {
-        Text(word.canonical)
-          .font(.body)
-        // #996: the app learned this word, or one of its sound-alikes, from
-        // the user's own edits. One predicate, shared with the filter.
-        if word.isAutoLearned {
-          Image(systemName: "sparkles")
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Color.stAccent)
-            .accessibilityLabel(CustomTermProvenanceCopy.learnedFromYourEdits)
-        }
+    HStack(spacing: 5) {
+      Text(word.canonical)
+        .font(.body)
+      // #996: the app learned this word, or one of its sound-alikes, from
+      // the user's own edits. One predicate, shared with the filter.
+      if word.isAutoLearned {
+        Image(systemName: "sparkles")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(Color.stAccent)
+          .accessibilityLabel(CustomTermProvenanceCopy.learnedFromYourEdits)
       }
-      Text(Self.usageSubtitle(category: word.category, frequencyUsed: word.frequencyUsed))
-        .font(.stHelper)
-        .foregroundStyle(.stTextSecondary)
     }
   }
 
@@ -511,6 +580,75 @@ struct CustomTermsSection<Actions: View>: View {
         )
     }
     return categoryLabel
+  }
+}
+
+/// Column names of the Your Words table (#5007).
+enum WordTableCopy {
+  static let word = LocalizedStringResource(
+    "Word", comment: "Your Words table: column heading over each saved word.")
+  static let category = LocalizedStringResource(
+    "Category", comment: "Your Words table: column heading over each word's category.")
+  static let fixesWhenYouSay = LocalizedStringResource(
+    "Fixes when you say",
+    comment:
+      "Your Words table: column heading over the misheard forms each word corrects, for example 'cube nets' for Kubernetes.")
+  static let edit = LocalizedStringResource(
+    "Edit", comment: "Your Words table: column heading over each row's Edit button.")
+}
+
+/// One line of the Your Words table (#5007): the text columns share the width left
+/// after the last cell (the Edit column, at its own size) by fixed fractions, so the
+/// header and every row, given the same width, put each column at the same place.
+/// Three text cells are Word, Category and Fixes when you say; two drop the last.
+/// A `Layout`, not a `GeometryReader` per row and not a SwiftUI `Table`.
+struct WordTableLayout: Layout {
+  static var spacing: CGFloat { 12 }
+  /// Word, Category, Fixes when you say (the approved mock's 1.4fr 1fr 1.6fr).
+  static var fractions: [CGFloat] { [1.4, 1, 1.6] }
+
+  /// The text columns' widths for a line `width` wide whose last cell is `actionWidth`.
+  static func textColumnWidths(width: CGFloat, actionWidth: CGFloat, textColumns: Int) -> [CGFloat] {
+    let shares = Array(fractions.prefix(textColumns))
+    let total = shares.reduce(0, +)
+    guard total > 0 else { return [] }
+    let free = max(0, width - actionWidth - spacing * CGFloat(shares.count))
+    return shares.map { free * $0 / total }
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let action = subviews.last else { return .zero }
+    let actionSize = action.sizeThatFits(.unspecified)
+    let texts = subviews.dropLast()
+    let width =
+      proposal.width
+      ?? texts.reduce(actionSize.width) { $0 + $1.sizeThatFits(.unspecified).width + Self.spacing }
+    let widths = Self.textColumnWidths(
+      width: width, actionWidth: actionSize.width, textColumns: texts.count)
+    let height = zip(texts, widths).reduce(actionSize.height) {
+      max($0, $1.0.sizeThatFits(ProposedViewSize(width: $1.1, height: nil)).height)
+    }
+    return CGSize(width: width, height: height)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    guard let action = subviews.last else { return }
+    let actionSize = action.sizeThatFits(.unspecified)
+    let texts = subviews.dropLast()
+    let widths = Self.textColumnWidths(
+      width: bounds.width, actionWidth: actionSize.width, textColumns: texts.count)
+    var x = bounds.minX
+    for (text, width) in zip(texts, widths) {
+      text.place(
+        at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+        proposal: ProposedViewSize(width: width, height: nil))
+      x += width + Self.spacing
+    }
+    action.place(
+      at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+      proposal: ProposedViewSize(actionSize))
   }
 }
 
