@@ -76,7 +76,7 @@ enum DictionaryHelpCopy {
         "Self-learning has two switches. What does each one do?",
         comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Spellings you saved as Self-Learning in Quick Add are no longer corrected. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work yet.",
+        "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Spellings you saved as Self-Learning in Quick Add are no longer corrected. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work in dictation yet.",
         comment: "Dictionary Help answer. Learn new words and Fix words it learned are switch names; Self-Learning and Hard swap are Quick Add save choices.")),
     Question(
       icon: "arrow.uturn.backward",
@@ -100,7 +100,7 @@ enum DictionaryHelpCopy {
         "What is the difference between self-learning and adding words myself?",
         comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "Self-learning adds words for you, from the fixes you make after dictating. Adding words yourself puts you in charge: you type the word, pick its category and say how it sounds. Both kinds of words live in Your Words.",
+        "Self-learning can add words for you, from fixes you make to text EnviousWispr pasted. Adding words yourself puts you in charge: you type the word, pick its category and can add the ways dictation gets it wrong. Both kinds of words live in Your Words.",
         comment: "Dictionary Help answer. Your Words is a tab name.")),
     Question(
       icon: "square.and.arrow.down",

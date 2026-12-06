@@ -91787,25 +91787,25 @@
         }
       }
     },
-    "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Spellings you saved as Self-Learning in Quick Add are no longer corrected. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work yet." : {
+    "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Spellings you saved as Self-Learning in Quick Add are no longer corrected. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work in dictation yet." : {
       "comment" : "Dictionary Help answer. Learn new words and Fix words it learned are switch names; Self-Learning and Hard swap are Quick Add save choices.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Neue Wörter lernen“ kann ein Wort hinzufügen, wenn du von EnviousWispr eingefügten Text in einer App korrigierst, in der EnviousWispr deine Änderung lesen kann. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Schreibweisen, die du unter „Schnell hinzufügen“ mit der Option „Selbstlernen“ gespeichert hast, werden nicht mehr korrigiert. Schreibweisen, die du mit der Option „Direkter Ersatz“ gespeichert hast, andere selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht bereit“ oder „Nicht verfügbar“, kann dieser Schalter noch nicht funktionieren."
+            "value" : "„Neue Wörter lernen“ kann ein Wort hinzufügen, wenn du von EnviousWispr eingefügten Text in einer App korrigierst, in der EnviousWispr deine Änderung lesen kann. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Schreibweisen, die du unter „Schnell hinzufügen“ mit der Option „Selbstlernen“ gespeichert hast, werden nicht mehr korrigiert. Schreibweisen, die du mit der Option „Direkter Ersatz“ gespeichert hast, andere selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht bereit“ oder „Nicht verfügbar“, kann dieser Schalter beim Diktieren noch nicht funktionieren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Apprendre de nouveaux mots » peut ajouter un mot lorsque vous corrigez un texte collé par EnviousWispr dans une app où EnviousWispr peut lire votre correction. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les graphies que vous avez enregistrées dans « Ajout rapide » avec l’option « Autoapprentissage » ne sont plus corrigées. Les graphies enregistrées avec l’option « Remplacement direct », les autres mots que vous avez ajoutés et les Lexiques activés restent pris en compte. Si la mention « Pas prêt » ou « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner."
+            "value" : "« Apprendre de nouveaux mots » peut ajouter un mot lorsque vous corrigez un texte collé par EnviousWispr dans une app où EnviousWispr peut lire votre correction. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les graphies que vous avez enregistrées dans « Ajout rapide » avec l’option « Autoapprentissage » ne sont plus corrigées. Les graphies enregistrées avec l’option « Remplacement direct », les autres mots que vous avez ajoutés et les Lexiques activés restent pris en compte. Si la mention « Pas prêt » ou « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner pendant la dictée."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Aprender palabras nuevas” puede añadir una palabra cuando corriges un texto que EnviousWispr ha pegado en una app en la que puede leer tu corrección. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. Ya no se corrigen las grafías que has guardado en “Añadir rápidamente” con la opción “Autoaprendizaje”. Las grafías guardadas con la opción “Reemplazo directo”, las demás palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No está listo” o “No disponible”, la función correspondiente aún no funciona."
+            "value" : "“Aprender palabras nuevas” puede añadir una palabra cuando corriges un texto que EnviousWispr ha pegado en una app en la que puede leer tu corrección. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. Ya no se corrigen las grafías que has guardado en “Añadir rápidamente” con la opción “Autoaprendizaje”. Las grafías guardadas con la opción “Reemplazo directo”, las demás palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No está listo” o “No disponible”, la función correspondiente aún no funciona durante el dictado."
           }
         }
       }
@@ -91971,25 +91971,25 @@
         }
       }
     },
-    "Self-learning adds words for you, from the fixes you make after dictating. Adding words yourself puts you in charge: you type the word, pick its category and say how it sounds. Both kinds of words live in Your Words." : {
+    "Self-learning can add words for you, from fixes you make to text EnviousWispr pasted. Adding words yourself puts you in charge: you type the word, pick its category and can add the ways dictation gets it wrong. Both kinds of words live in Your Words." : {
       "comment" : "Dictionary Help answer. Your Words is a tab name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beim Selbstlernen fügt die App Wörter anhand deiner Korrekturen nach dem Diktieren hinzu. Wenn du Wörter selbst hinzufügst, entscheidest du: Du gibst das Wort ein, wählst eine Kategorie und gibst die Aussprache an. Beide Arten von Wörtern findest du unter „Deine Wörter“."
+            "value" : "Beim Selbstlernen kann die App Wörter anhand deiner Korrekturen an Text hinzufügen, den EnviousWispr eingefügt hat. Wenn du Wörter selbst hinzufügst, entscheidest du: Du gibst das Wort ein, wählst eine Kategorie und kannst hinzufügen, wie das Diktat es falsch versteht. Beide Arten von Wörtern findest du unter „Deine Wörter“."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La fonction « Autoapprentissage » ajoute des mots à partir des corrections que vous apportez après avoir dicté. Si vous préférez ajouter vos mots manuellement, c’est vous qui décidez : vous saisissez le mot, choisissez sa catégorie et indiquez sa prononciation. Vous retrouvez les deux types de mots dans « Vos mots »."
+            "value" : "La fonction « Autoapprentissage » peut ajouter des mots à partir des corrections que vous apportez au texte collé par EnviousWispr. Si vous préférez ajouter vos mots manuellement, c’est vous qui décidez : vous saisissez le mot, choisissez sa catégorie et pouvez ajouter les façons dont la dictée se trompe. Vous retrouvez les deux types de mots dans « Vos mots »."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La función Autoaprendizaje añade palabras automáticamente a partir de las correcciones que haces después de dictar. Si las añades manualmente, tú decides: escribes la palabra, eliges su categoría e indicas cómo suena. Encontrarás ambos tipos de palabras en Tus palabras."
+            "value" : "La función Autoaprendizaje puede añadir palabras automáticamente a partir de las correcciones que haces en el texto que ha pegado EnviousWispr. Si las añades manualmente, tú decides: escribes la palabra, eliges su categoría y puedes añadir cómo la entiende mal el dictado. Encontrarás ambos tipos de palabras en Tus palabras."
           }
         }
       }
