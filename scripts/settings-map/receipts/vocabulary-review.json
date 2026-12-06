@@ -341,8 +341,8 @@
   "retiredIDs": [],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "0f5c8354b3892dbdb40dec73aebccebd7638070134af936db1b8335a42538b84",
-    "bytes": 1995609
+    "sha256": "d37f41315dc3d5f9ed2e46068aa522a835431438aabd73443a18e7740cf0b6b6",
+    "bytes": 1995697
   },
   "sources": [
     {
@@ -361,7 +361,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "9d6a5874823c37f6d5b0859c2223c31d6c7b999ddfeaedf5ce3a1eb228276085"
+      "sha256": "d3f5556e3dc88ce3b093e22475bf7ce8525de3e5e287b10fd50b7887b7c6bcbd"
     }
   ],
   "excludedIDs": [
@@ -6011,7 +6011,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "14fdeadb0daffdda277a3a016ed9503408946083f720da64cd45bfd919396f41",
+      "contentSHA256": "ddfe31ae5acf25650fec18cea05b01d5917d9586f1bbab4f4f1479568f2476fd",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7661,6 +7661,14 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "retained-content",
+          "id": "recordingChime.whisperTick",
+          "issue": 4992,
+          "date": "2026-12-06",
+          "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
+          "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         }
       ],
       "phraseExemptions": []
@@ -10398,7 +10406,7 @@
     },
     {
       "language": "es",
-      "contentSHA256": "162261bc4cd10a288d34c41cf106f7a69ec3ad1ed0245236322b19d6765989d7",
+      "contentSHA256": "cddc9941b24bd8ca0fc74f45a34e76b25603a90ec937d344e1a7367e15adaf48",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11770,6 +11778,14 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "retained-content",
+          "id": "recordingChime.whisperTick",
+          "issue": 4992,
+          "date": "2026-12-06",
+          "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
+          "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         }
       ],
       "phraseExemptions": []
@@ -14464,7 +14480,7 @@
     },
     {
       "language": "fr",
-      "contentSHA256": "452e999d9728f466aba3fa44f9c35ca2236ff0ef88243cd48e20c8c67831ca83",
+      "contentSHA256": "3a686ac6990294ca51582aa76844e068564646ed96157bde82c4e437dccef538",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15827,6 +15843,14 @@
             "sha256": "133b62ab3f262f6d9518fd98757f1f34a442e1697ca9c6ac58f7806bbf73024d"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/recordUnpolishedKeybind.json."
+        },
+        {
+          "kind": "retained-content",
+          "id": "recordingChime.whisperTick",
+          "issue": 4992,
+          "date": "2026-12-06",
+          "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
+          "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         }
       ],
       "phraseExemptions": []

@@ -202,7 +202,7 @@ struct RecordingChimeLayoutTests {
   }
 
   // The host's Bundle.main is English, so German catalog names/badge are literal fixtures.
-  static let germanNames = ["Staubflöckchen", "Samtflüstern", "Leises Okay", "Flüstertick",
+  static let germanNames = ["Staubflöckchen", "Samtflüstern", "Leises Okay", "Leises Ticken",
     "Runder Kiesel", "Papierklopfen", "Sanftes Säuseln", "Tiefes Nicken", "Wolkenplopp",
     "Samttipp", "Satin-Schimmer", "Luftfunkeln"]
 

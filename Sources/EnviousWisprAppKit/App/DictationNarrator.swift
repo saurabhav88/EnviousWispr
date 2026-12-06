@@ -536,12 +536,11 @@ enum DictationNarrator {
 
   static let coldStartTitle = String(
     localized: "Getting dictation ready…",
-    comment: "Pill title while the speech engine loads after a restart.")
+    comment: "Pill title while dictation is getting ready.")
   static func coldStartSubtitle(engineLabel: String) -> String {
     String(
-      localized: "\(engineLabel) is warming up after a restart",
-      comment:
-        "Pill subtitle while the speech engine loads after a restart. %@ is the engine's name.")
+      localized: "\(engineLabel) is warming up",
+      comment: "Pill subtitle while the speech engine is preparing. %@ is the engine's name.")
   }
   // MARK: #3546 A3 Parakeet Ultra upgrade pills (founder-approved mocks, 2026-10-12)
 
