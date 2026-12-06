@@ -34,6 +34,10 @@ struct DictionaryHelpDemo: View {
   @State private var isOnScreen = false
   @State private var width: CGFloat = 0
 
+  /// What is drawn. With Reduce Motion on it is the final frame from the very first render;
+  /// the playback task only moves `phase` when motion is allowed.
+  private var shownPhase: Phase { reduceMotion ? .learned : phase }
+
   var body: some View {
     let layout =
       width >= Self.sideBySideMinWidth
@@ -57,11 +61,8 @@ struct DictionaryHelpDemo: View {
 
   /// One pass of the loop per cycle until the task is cancelled.
   private func play() async {
-    guard !reduceMotion else {
-      phase = .learned
-      return
-    }
-    guard isOnScreen else { return }
+    // Reduce Motion: `shownPhase` already draws the final frame; nothing to play.
+    guard !reduceMotion, isOnScreen else { return }
     do {
       while true {
         phase = .heard
@@ -90,8 +91,8 @@ struct DictionaryHelpDemo: View {
       .fixedSize()
       .allowsHitTesting(false)
       .accessibilityHidden(true)
-      .opacity(phase == .learned ? 1 : 0)
-      .offset(y: phase == .learned ? 0 : 12)
+      .opacity(shownPhase == .learned ? 1 : 0)
+      .offset(y: shownPhase == .learned ? 0 : 12)
     }
     .padding(14)
     .frame(maxWidth: .infinity)
@@ -133,6 +134,7 @@ struct DictionaryHelpDemo: View {
   /// The dictated sentence, with the word styled for the current phase: "twist" as heard,
   /// highlighted while selected, then "Tuist" in the accent colour.
   private var sentence: AttributedString {
+    let phase = shownPhase
     let word = phase == .heard || phase == .selected ? "twist" : "Tuist"
     var text = AttributedString(
       String(

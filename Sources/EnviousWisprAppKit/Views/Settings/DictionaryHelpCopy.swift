@@ -76,7 +76,7 @@ enum DictionaryHelpCopy {
         "Self-learning has two switches. What does each one do?",
         comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to keep using only the words you added yourself.",
+        "Learn new words adds a word when you correct your dictation. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Words you added and enabled packs still work.",
         comment: "Dictionary Help answer. Learn new words and Fix words it learned are switch names.")),
     Question(
       icon: "arrow.uturn.backward",
