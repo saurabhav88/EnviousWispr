@@ -1076,12 +1076,28 @@ public actor ModelDeliveryController {
       return await finishFailed(identity, failure, generation: generation)
     }
 
+    // #5266 (plan §3.1): one source snapshot and one transfer-path decision,
+    // after containment and before staged accounting, writing nothing. The same
+    // snapshot goes to the fetcher. A pooled attempt's read-only inventory runs
+    // here too, so a collision fails before accounting, the reservation or any
+    // staging write.
+    let sources = flags.orderedSources(from: manifest)
+    let transferPath = ManifestFetchTask.transferPath(
+      manifest: manifest, effectiveSources: sources,
+      donorDirectory: registration.legacyDonorDirectory, staging: staging)
+    if transferPath == .pooled,
+      let collision = ManifestFetchTask.stagingInventoryCollision(
+        manifest: manifest, components: componentsToFetch, staging: staging)
+    {
+      let failure = DeliveryFailure(reason: .cacheRepairFailed, detail: collision)
+      return await finishFailed(identity, failure, generation: generation)
+    }
+
     // #3546 (contract §4d): one accounting per file, from the transport layout
     // the fetcher writes. `logicalStaged` feeds progress; `diskNeeded` feeds the
     // refusal and the reservation as the worst case over every permitted
     // source, which for a parts-capable file includes the whole assembly output
     // on top of the missing parts.
-    let sources = flags.orderedSources(from: manifest)
     var accounting:
       [(
         file: DeliveryManifest.File,
@@ -1227,7 +1243,7 @@ public actor ModelDeliveryController {
     let controller = self
     var fetchTask = ManifestFetchTask(
       manifest: manifest, stagingDirectory: staging,
-      sources: flags.orderedSources(from: manifest),
+      sources: sources,
       componentsToFetch: componentsToFetch,
       verifiedInPlaceBytes: verifiedInPlaceBytes,
       onProgress: { bytes, total in
@@ -1247,6 +1263,11 @@ public actor ModelDeliveryController {
           identity, reason: reason, fromSourceID: fromSourceID, toSourceID: toSourceID,
           generation: generation)
       })
+    fetchTask.transferPath = transferPath
+    fetchTask.maxConcurrentFiles = maxConcurrentFiles
+    fetchTask.onFileJob = { file, phase in
+      await controller.noteFileJob(identity, file: file, phase: phase)
+    }
     if let assemblyWriteForTesting { fetchTask.assemblyWrite = assemblyWriteForTesting }
     if let backoffSleepForTesting { fetchTask.backoffSleep = backoffSleepForTesting }
 
@@ -1400,6 +1421,19 @@ public actor ModelDeliveryController {
   /// `emit` serves both. Do not "tidy" this by moving the log back below the
   /// guard, and do not fix it by relaxing the guard — the guard is right about
   /// its own question.
+  /// #5266: a pooled file job's start/end witness. Local log only, never a
+  /// telemetry event, and written whatever the generation did since, like the
+  /// failover line above: a log line records an occurrence.
+  func noteFileJob(
+    _ identity: ModelIdentity, file: String, phase: ManifestFetchTask.FileJobPhase
+  ) {
+    #if DEBUG
+      enqueueDeliveryLogLine { sequence in
+        Self.fileJobLogLine(identity: identity, file: file, phase: phase, sequence: sequence)
+      }
+    #endif
+  }
+
   private func noteFailover(
     _ identity: ModelIdentity, reason: DeliveryFailureClass, fromSourceID: String,
     toSourceID: String, generation: Int
@@ -1494,9 +1528,15 @@ public actor ModelDeliveryController {
     /// Render on the actor, in emit order, then hand the finished string off.
     /// The string is therefore correct whatever the writer does.
     private func enqueueDeliveryLog(_ identity: ModelIdentity, _ event: DeliveryEvent) {
+      enqueueDeliveryLogLine { sequence in
+        Self.deliveryLogLine(identity: identity, event: event, sequence: sequence)
+      }
+    }
+
+    /// #5266: the one sequenced, chained write; every local line goes through it.
+    private func enqueueDeliveryLogLine(_ render: (UInt64) -> String) {
       deliveryLogSequence &+= 1
-      let line = Self.deliveryLogLine(
-        identity: identity, event: event, sequence: deliveryLogSequence)
+      let line = render(deliveryLogSequence)
       let previous = deliveryLogTail
       let sink = deliveryLogSinkForTesting
       deliveryLogTail = Task {
@@ -1574,6 +1614,21 @@ public actor ModelDeliveryController {
       case .admittedWithoutFetch(let reason):
         return
           "\(prefix) Model delivery admitted \(key) without fetch: reason=\(reason.rawValue)"
+      }
+    }
+
+    /// #5266: a pooled file job's witness line. `file` is the relative install
+    /// path; no URL or absolute path is written.
+    static func fileJobLogLine(
+      identity: ModelIdentity, file: String, phase: ManifestFetchTask.FileJobPhase,
+      sequence: UInt64
+    ) -> String {
+      let prefix = "[#\(sequence)] Model delivery file job"
+      switch phase {
+      case .started:
+        return "\(prefix) started \(identity.cacheKey): file=\(file)"
+      case .ended(let result):
+        return "\(prefix) ended \(identity.cacheKey): file=\(file) result=\(result)"
       }
     }
 

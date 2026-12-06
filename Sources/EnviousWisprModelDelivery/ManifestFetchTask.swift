@@ -127,6 +127,183 @@ struct ManifestFetchTask {
     let contentLength: Int64?
   }
 
+  /// #5266 (plan §3.1): how an attempt transfers its files, decided once by the
+  /// controller after the staging containment check (`transferPath(...)`).
+  enum TransferPath: Sendable, Equatable {
+    /// Today's ordered, failover-capable loop, one file at a time.
+    case serial
+    /// Whole files as a bounded pool of concurrent jobs, then any files with
+    /// parts on the serial path in the same attempt.
+    case pooled
+  }
+
+  /// #5266: a pooled file job's local-log witness, named by the file's relative
+  /// install path. `ended` carries `verified`, `cancelled` or `failed:<class>`.
+  enum FileJobPhase: Sendable, Equatable {
+    case started
+    case ended(String)
+  }
+
+  /// #5266 (plan §3.1): the pooled path only when every condition is confirmed:
+  /// one declared source, one effective source, no registered donor, and fresh
+  /// staging. Anything unknown is serial. Read-only.
+  static func transferPath(
+    manifest: DeliveryManifest, effectiveSources: [DeliveryManifest.Source],
+    donorDirectory: URL?, staging: URL
+  ) -> TransferPath {
+    guard manifest.sources.count == 1, effectiveSources.count == 1, donorDirectory == nil,
+      stagingIsFresh(staging) == true
+    else { return .serial }
+    return .pooled
+  }
+
+  /// True when staging is confirmed absent, or is a real directory confirmed
+  /// empty, hidden entries included; false when it holds anything; nil when
+  /// neither can be established. Staged byte totals and the `resumed` flag are
+  /// not evidence of emptiness.
+  static func stagingIsFresh(_ staging: URL) -> Bool? {
+    switch PathSafety.reachability(of: staging) {
+    case .absent?: return true
+    case .unreadable?, .indeterminate?: return nil
+    case nil: break
+    }
+    guard
+      let values = try? staging.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+      values.isDirectory == true, values.isSymbolicLink != true,
+      let entries = try? FileManager.default.contentsOfDirectory(atPath: staging.path)
+    else { return nil }
+    return entries.isEmpty
+  }
+
+  /// #5266 (plan §3.1): the pooled path's read-only staging inventory. Install
+  /// leaves, their resume sidecars and their shared parents must stay distinct
+  /// under the destination filesystem's name equivalence (case-insensitive
+  /// unless the volume says otherwise; Unicode-normalization-insensitive
+  /// always). Returns a failure detail on a collision, nil when clean. Creates
+  /// nothing.
+  static func stagingInventoryCollision(
+    manifest: DeliveryManifest, components: Set<String>, staging: URL
+  ) -> String? {
+    inventoryCollision(
+      installPaths: manifest.files.filter { components.contains($0.component) }
+        .map(\.resolvedInstallPath),
+      caseInsensitive: volumeIsCaseInsensitive(at: staging) ?? true)
+  }
+
+  static func inventoryCollision(installPaths: [String], caseInsensitive: Bool) -> String? {
+    func key(_ path: String) -> String {
+      let folded = path.decomposedStringWithCanonicalMapping
+      return caseInsensitive ? folded.lowercased() : folded
+    }
+    // The transport root is a parent the parts path creates.
+    var parents: Set<String> = [key(TransportLayout.rootName)]
+    var leaves: Set<String> = []
+    for path in installPaths {
+      let pieces = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+      guard !pieces.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else {
+        return "staging_inventory:invalid_path"
+      }
+      for depth in 1..<max(1, pieces.count) {
+        parents.insert(key(pieces[0..<depth].joined(separator: "/")))
+      }
+      for leaf in [path, path + ".resume.json"] {
+        guard leaves.insert(key(leaf)).inserted else { return "staging_inventory:collision" }
+      }
+    }
+    return leaves.isDisjoint(with: parents) ? nil : "staging_inventory:collision"
+  }
+
+  /// The case rule of the volume that holds (or will hold) `url`, read from its
+  /// nearest existing ancestor; nil when that cannot be read.
+  static func volumeIsCaseInsensitive(at url: URL) -> Bool? {
+    var candidate = url
+    while PathSafety.reachability(of: candidate) != nil {
+      let parent = candidate.deletingLastPathComponent()
+      guard parent.path != candidate.path else { return nil }
+      candidate = parent
+    }
+    guard
+      let sensitive = try? candidate.resourceValues(
+        forKeys: [.volumeSupportsCaseSensitiveNamesKey]
+      ).volumeSupportsCaseSensitiveNames
+    else { return nil }
+    return !sensitive
+  }
+
+  /// #5266 (plan §3.1): the pooled attempt's terminal choice. The first observed
+  /// non-cancellation failure stops refills; an `insufficient_disk` reported
+  /// later, during the drain, replaces it; cancellations never count.
+  struct PoolVerdict {
+    private(set) var first: DeliveryFailure?
+    private(set) var drainDiskFull: DeliveryFailure?
+    var stopped: Bool { first != nil }
+    var terminal: DeliveryFailure? { drainDiskFull ?? first }
+
+    mutating func observe(_ failure: DeliveryFailure) {
+      guard failure.reason != .cancelled else { return }
+      if first == nil {
+        first = failure
+      } else if drainDiskFull == nil, failure.reason == .insufficientDisk,
+        first?.reason != .insufficientDisk
+      {
+        drainDiskFull = failure
+      }
+    }
+  }
+
+  /// #5266 (plan §3.2): the pooled attempt's one shared-state owner: display
+  /// progress, verified and legacy downloaded bytes, and the GET observations.
+  /// The serial path keeps `inout AttemptState` and the transfer recorder.
+  actor AttemptLedger {
+    private let base: Int64
+    private let total: Int64
+    private let onProgress: @Sendable (_ bytesWritten: Int64, _ totalBytes: Int64) -> Void
+    /// Bytes present per file (relative install path); a verified file holds
+    /// its full size. Only ever raised, so display never moves backward.
+    private var present: [String: Int64] = [:]
+    private(set) var verifiedBytes: Int64 = 0
+    private(set) var bytesDownloaded: Int64 = 0
+    private(set) var observations: [ChunkAppendDelegate.Observation] = []
+    private var closed = false
+
+    init(
+      base: Int64, total: Int64,
+      onProgress: @escaping @Sendable (_ bytesWritten: Int64, _ totalBytes: Int64) -> Void
+    ) {
+      self.base = base
+      self.total = total
+      self.onProgress = onProgress
+    }
+
+    func noteWritten(_ file: String, bytes: Int64, size: Int64) {
+      let value = min(max(0, bytes), size)
+      guard value > present[file, default: 0] else { return }
+      present[file] = value
+      publish()
+    }
+
+    /// Called once per file, when its staged copy passed size and SHA-256.
+    func markVerified(_ file: String, size: Int64) {
+      present[file] = size
+      verifiedBytes += size
+      publish()
+    }
+
+    func addDownloaded(_ bytes: Int64) { bytesDownloaded += bytes }
+
+    func record(_ observation: ChunkAppendDelegate.Observation) {
+      observations.append(observation)
+    }
+
+    /// After the drain: late progress hops publish nothing.
+    func close() { closed = true }
+
+    private func publish() {
+      guard !closed else { return }
+      onProgress(min(total, base + present.values.reduce(0, +)), total)
+    }
+  }
+
   let manifest: DeliveryManifest
   let stagingDirectory: URL
   /// Ordered, flag-filtered sources (controller applies D5 sourceOrder /
@@ -152,6 +329,14 @@ struct ManifestFetchTask {
       async -> Void
   /// #5266: this attempt's per-GET link observations (§3.5).
   let transferRecorder = TransferRecorder()
+  /// #5266 (plan §3.1): set by the controller from its one path decision.
+  /// `var` for the same memberwise-init reason as `backoffSleep`.
+  var transferPath: TransferPath = .serial
+  /// #5266 (plan §3.4): the controller's accepted-fetch cap snapshot.
+  var maxConcurrentFiles = DeliveryFlags.defaultMaxConcurrentFiles
+  /// #5266: pooled file-job witnesses for the local log. Awaited, so a job's
+  /// `started` line precedes its `ended` line.
+  var onFileJob: @Sendable (_ file: String, _ phase: FileJobPhase) async -> Void = { _, _ in }
 
   /// Phase 2 (#1405): the inter-attempt backoff sleep, injectable so tests
   /// advance it without wall-clock waits (`swift-patterns` timing-seam-shapes;
@@ -249,6 +434,14 @@ struct ManifestFetchTask {
 
   func run() async throws -> Outcome {
     let fm = FileManager.default
+    let pooled = transferPath == .pooled && sources.count == 1
+    // #5266: the pooled inventory runs before the first staging write.
+    if pooled,
+      let collision = Self.stagingInventoryCollision(
+        manifest: manifest, components: componentsToFetch, staging: stagingDirectory)
+    {
+      throw DeliveryFailure(reason: .cacheRepairFailed, detail: collision)
+    }
     try fm.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
 
     let fetchFiles = manifest.files.filter { componentsToFetch.contains($0.component) }
@@ -265,8 +458,25 @@ struct ManifestFetchTask {
       throw DeliveryFailure(reason: .cacheRepairFailed, detail: "transport_root_collision")
     }
     var state = AttemptState(completedBytes: verifiedInPlaceBytes)
+    var serialFiles = fetchFiles
+    if pooled {
+      // #5266 (plan §3.1, §3.3): whole files run as the pool; files with parts
+      // follow on the serial path only after every pooled job verified and
+      // drained, seeded with the pool's totals and observations.
+      let source = sources[0]
+      serialFiles = fetchFiles.filter { source.deliversParts(of: $0) }
+      let ledger = AttemptLedger(
+        base: verifiedInPlaceBytes, total: manifest.totalBytes, onProgress: onProgress)
+      try await runPool(fetchFiles.filter { !source.deliversParts(of: $0) }, ledger: ledger)
+      await ledger.close()
+      state.completedBytes += await ledger.verifiedBytes
+      state.bytesDownloaded += await ledger.bytesDownloaded
+      for observation in await ledger.observations {
+        transferRecorder.record(observation)
+      }
+    }
 
-    for file in fetchFiles {
+    for file in serialFiles {
       try Task.checkCancellation()
       // Stage under the RESOLVED INSTALL path (contract §4b), not the fetch
       // path, so staging↔promotion stay symmetric when the two names differ.
@@ -279,6 +489,7 @@ struct ManifestFetchTask {
     // #3546: every file verified, so nothing in the transport area is needed.
     // Transport residue must be removed before promotion; a cleanup failure
     // ends the attempt without admission.
+    try Task.checkCancellation()
     try removeTransportItem(at: TransportLayout.root(in: stagingDirectory))
 
     return Outcome(
@@ -288,19 +499,96 @@ struct ManifestFetchTask {
       transfer: transferRecorder.summary())
   }
 
+  // MARK: - Pool (#5266)
+
+  /// Runs `files` as at most `maxConcurrentFiles` structured child jobs,
+  /// launched and refilled one slot per success in manifest order. The first
+  /// non-cancellation failure stops refills and cancels siblings; every started
+  /// job drains (writer closed, any hash awaited) before this returns.
+  private func runPool(_ files: [DeliveryManifest.File], ledger: AttemptLedger) async throws {
+    let fm = FileManager.default
+    // Shared parents are created once, here, before any child starts.
+    for file in files {
+      try Task.checkCancellation()
+      try fm.createDirectory(
+        at: stagingDirectory.appendingPathComponent(file.resolvedInstallPath)
+          .deletingLastPathComponent(),
+        withIntermediateDirectories: true)
+    }
+    let cap = max(1, maxConcurrentFiles)
+    var pending = files[...]
+    var verdict = PoolVerdict()
+    await withTaskGroup(of: DeliveryFailure?.self) { group in
+      var running = 0
+      while running < cap, !Task.isCancelled, let file = pending.popFirst() {
+        group.addTask { await self.runJob(file, ledger: ledger) }
+        running += 1
+      }
+      while let failure = await group.next() {
+        running -= 1
+        if let failure {
+          verdict.observe(failure)
+          if verdict.stopped { group.cancelAll() }
+        } else if !verdict.stopped, !Task.isCancelled, let file = pending.popFirst() {
+          group.addTask { await self.runJob(file, ledger: ledger) }
+          running += 1
+        }
+      }
+    }
+    if let terminal = verdict.terminal { throw terminal }
+    if Task.isCancelled || !pending.isEmpty {
+      throw DeliveryFailure(reason: .cancelled, failingSourceID: sources.first?.id)
+    }
+  }
+
+  /// One pooled whole-file job: the serial per-file policy on the attempt's one
+  /// source (so no failover), reporting through the ledger. Never throws: the
+  /// pool reads its failure.
+  private func runJob(_ file: DeliveryManifest.File, ledger: AttemptLedger) async
+    -> DeliveryFailure?
+  {
+    let name = file.resolvedInstallPath
+    await onFileJob(name, .started)
+    var failure: DeliveryFailure?
+    do {
+      var local = AttemptState(completedBytes: 0)
+      try await fetchVerified(
+        file, to: stagingDirectory.appendingPathComponent(name), state: &local, ledger: ledger)
+      await ledger.addDownloaded(local.bytesDownloaded)
+    } catch let thrown as DeliveryFailure {
+      failure = thrown
+    } catch is CancellationError {
+      failure = DeliveryFailure(reason: .cancelled, failingSourceID: sources.first?.id)
+    } catch {
+      failure = Self.classifyTransportError(error, sourceID: sources.first?.id)
+    }
+    let result =
+      failure.map { $0.reason == .cancelled ? "cancelled" : "failed:\($0.reason.rawValue)" }
+      ?? "verified"
+    await onFileJob(name, .ended(result))
+    return failure
+  }
+
   /// One file to a verified staged copy: skip when already staged and
   /// verified, else fetch with local/network retry and ordered failover,
-  /// hash-gating before the file counts (invariant 1).
+  /// hash-gating before the file counts (invariant 1). With a `ledger` (#5266
+  /// pooled job) progress, verified bytes and observations go there instead.
   private func fetchVerified(
-    _ file: DeliveryManifest.File, to stagedURL: URL, state: inout AttemptState
+    _ file: DeliveryManifest.File, to stagedURL: URL, state: inout AttemptState,
+    ledger: AttemptLedger? = nil
   ) async throws {
     // Already fully staged + verified (resumed attempt): skip.
     if CacheAdmission.sizeMatches(url: stagedURL, expected: file.sizeBytes),
       await CacheAdmission.streamingSHA256(of: stagedURL) == file.sha256
     {
+      if ledger != nil { try Task.checkCancellation() }
       discardResumeIdentity(at: stagedURL)
-      state.completedBytes += file.sizeBytes
-      onProgress(state.completedBytes, manifest.totalBytes)
+      if let ledger {
+        await ledger.markVerified(file.resolvedInstallPath, size: file.sizeBytes)
+      } else {
+        state.completedBytes += file.sizeBytes
+        onProgress(state.completedBytes, manifest.totalBytes)
+      }
       return
     }
 
@@ -331,7 +619,8 @@ struct ManifestFetchTask {
         } else {
           let result = try await fetchOneFile(
             locator: file.path, sizeBytes: file.sizeBytes, from: source, to: stagedURL,
-            progressBase: state.completedBytes)
+            progressBase: state.completedBytes, ledger: ledger,
+            ledgerKey: file.resolvedInstallPath)
           // Accepted P3 (code-diff review): on the transient-retry-then-resume
           // path a FAILED attempt's partial bytes are staged but not added here
           // (only the successful tail's `bytesReceived` counts), so
@@ -369,12 +658,19 @@ struct ManifestFetchTask {
           }
         }
         fetched = true
+        // #5266: a pooled job rechecks cancellation after the awaited
+        // verification and before its success-side staging mutation.
+        if ledger != nil { try Task.checkCancellation() }
         // The resume identity's job ends when the file verifies — clearing
         // it here keeps sidecars out of the promoted cache (the manifest
         // stays the exhaustive truth for the install dir).
         discardResumeIdentity(at: stagedURL)
-        state.completedBytes += file.sizeBytes
-        onProgress(state.completedBytes, manifest.totalBytes)
+        if let ledger {
+          await ledger.markVerified(file.resolvedInstallPath, size: file.sizeBytes)
+        } else {
+          state.completedBytes += file.sizeBytes
+          onProgress(state.completedBytes, manifest.totalBytes)
+        }
       } catch let failure as DeliveryFailure where failure.reason != .cancelled {
         // #3546: a LOCAL failure (disk full, no permission, staging that cannot
         // be kept clean) is not the source's fault and another source cannot
@@ -414,6 +710,10 @@ struct ManifestFetchTask {
           } catch is CancellationError {
             // A cancel during backoff unwinds as .cancelled — never a retry
             // or failover (cooperative cancel, invariant 5).
+            throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+          }
+          // #5266: a pooled job rechecks cancellation after any wait.
+          if ledger != nil, Task.isCancelled {
             throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
           }
           continue
@@ -459,7 +759,8 @@ struct ManifestFetchTask {
   /// `source` into `stagedURL`, resuming any partial there.
   private func fetchOneFile(
     locator: String, sizeBytes: Int64, from source: DeliveryManifest.Source, to stagedURL: URL,
-    progressBase: Int64, transportObject: Bool = false
+    progressBase: Int64, transportObject: Bool = false, ledger: AttemptLedger? = nil,
+    ledgerKey: String = ""
   ) async throws -> FileFetchResult {
     let fm = FileManager.default
     let fileURL = source.baseURL.appendingPathComponent(locator)
@@ -518,7 +819,12 @@ struct ManifestFetchTask {
     let delegate = ChunkAppendDelegate(
       handle: handle, startingBytes: existingBytes, expectedTotal: expectedSize,
       onBytesWritten: { written in
-        onProgressCallback(progressBase + written, totalBytes)
+        if let ledger {
+          // #5266: the ledger orders nothing by arrival; it only raises.
+          Task { await ledger.noteWritten(ledgerKey, bytes: written, size: expectedSize) }
+        } else {
+          onProgressCallback(progressBase + written, totalBytes)
+        }
       },
       onValidatedResponse: { http in
         // Persist the resume identity AS SOON AS HEADERS ARRIVE, before any
@@ -530,8 +836,13 @@ struct ManifestFetchTask {
       })
 
     let completion = await delegate.run(request: request)
-    // #5266: one observation per GET, on success and on failure.
-    transferRecorder.record(completion.observation)
+    // #5266: one observation per GET, on success and on failure; a pooled job's
+    // goes to the attempt ledger, the pool's one shared-state owner.
+    if let ledger {
+      await ledger.record(completion.observation)
+    } else {
+      transferRecorder.record(completion.observation)
+    }
     let outcome: ChunkAppendDelegate.Outcome
     do {
       outcome = try completion.result.get()

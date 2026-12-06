@@ -179,6 +179,35 @@ import Testing
         sequences == Array(1...UInt64(total)),
         "the sequence must be dense and monotonic, so a reader can see a gap")
     }
+
+    /// #5266: a pooled file job's start/end witnesses reach the local log through
+    /// the production chain, name the file by its relative install path, and
+    /// share the event lines' sequence. They are not telemetry events.
+    @Test("pooled file-job witnesses reach the local log in order")
+    func fileJobWitnessesReachTheLocalLog() async {
+      let controller = ModelDeliveryController(defaults: testDefaults())
+      actor Recorder {
+        var lines: [String] = []
+        func record(_ line: String) { lines.append(line) }
+      }
+      let recorder = Recorder()
+      await controller.setDeliveryLogSinkForTesting { line in await recorder.record(line) }
+      await controller.noteFileJob(Self.identity, file: "Encoder/weight.bin", phase: .started)
+      await controller.noteFlagActive(identity: Self.identity, flag: "probe", value: "1")
+      await controller.noteFileJob(
+        Self.identity, file: "Encoder/weight.bin", phase: .ended("verified"))
+      await controller.noteFileJob(
+        Self.identity, file: "vocab.json", phase: .ended("failed:source_4xx"))
+      await controller.flushDeliveryLogsForTesting()
+      let key = Self.identity.cacheKey
+      #expect(
+        await recorder.lines == [
+          "[#1] Model delivery file job started \(key): file=Encoder/weight.bin",
+          "[#2] Model delivery flag active \(key): probe=1",
+          "[#3] Model delivery file job ended \(key): file=Encoder/weight.bin result=verified",
+          "[#4] Model delivery file job ended \(key): file=vocab.json result=failed:source_4xx",
+        ])
+    }
   }
 
 #endif
