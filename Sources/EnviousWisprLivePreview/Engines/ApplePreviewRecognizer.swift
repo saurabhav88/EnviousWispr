@@ -152,8 +152,9 @@ actor ApplePreviewRecognizer: LivePreviewEngine {
     }
     // **Give the lease BACK.** A prepared engine is cached; holding anything per language previewed
     // is what once filled Apple's five places through ordinary use (#2145's history in
-    // `LocaleClaims`). Sessions take their own lease.
-    await LocaleClaims.shared.endUse(lease)
+    // `LocaleClaims`). Sessions take their own lease. No sweep here: one queued now could release
+    // this language before the session's lease, so the session's end sweeps instead.
+    await LocaleClaims.shared.endUse(lease, sweep: false)
   }
 
   /// Lease this recognizer's language, then confirm its module still lists it installed, right

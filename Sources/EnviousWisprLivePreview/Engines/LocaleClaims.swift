@@ -288,11 +288,15 @@ package actor LocaleClaims {
 
   /// End one lease. Once-only per lease; returns at once. The last lease on a tag queues a sweep,
   /// which the caller never awaits, so a slow Apple release cannot delay the next preview.
-  package func endUse(_ lease: UseLease) {
+  ///
+  /// `sweep: false` is for a warm-up that succeeded: the session it hands off to takes its own
+  /// lease right after, and a sweep queued in between could start releasing the language first and
+  /// refuse that session. Its end queues the sweep instead. A pending Remove still sweeps at once.
+  package func endUse(_ lease: UseLease, sweep: Bool = true) {
     guard var ids = leases[lease.tag], ids.remove(lease.id) != nil else { return }
     if ids.isEmpty {
       leases.removeValue(forKey: lease.tag)
-      scheduleSweep()
+      if sweep || dispositions[lease.tag] == .removal { scheduleSweep() }
     } else {
       leases[lease.tag] = ids
     }

@@ -968,6 +968,30 @@ struct LocaleClaimsTests {
     #expect(store.load().count == 2, "never drops a keep")
   }
 
+  @Test("A warm-up's end leaves a leftover for the session's end, but a pending Remove sweeps at once")
+  func warmUpEndDoesNotSweepLeftovers() async throws {
+    let fake = FakeInventory(reserved: ["de-DE"])
+    let subject = await claims(fake, store: .ephemeral())
+    let de = Locale(identifier: "de-DE")
+    let warmUp = try #require(await subject.beginUse(de))
+    await subject.endUse(warmUp, sweep: false)
+    _ = try await BoundedWait.result(of: Task { await subject.waitForQueuedSweeps() })
+    #expect(await fake.releaseCalls.isEmpty, "the session opening next must not meet a release")
+
+    let session = try #require(await subject.beginUse(de))
+    await subject.endUse(session)
+    _ = try await BoundedWait.result(of: Task { await subject.waitForQueuedSweeps() })
+    #expect(await fake.reserved.isEmpty, "the session's end gives the leftover back")
+
+    let removed = FakeInventory(reserved: ["hr-HR"])
+    let removing = await claims(removed, store: .ephemeral(["hr-HR": .removal]))
+    let hr = Locale(identifier: "hr-HR")
+    let lease = try #require(await removing.beginUse(hr))
+    await removing.endUse(lease, sweep: false)
+    _ = try await BoundedWait.result(of: Task { await removing.waitForQueuedSweeps() })
+    #expect(await removed.reserved.isEmpty, "a Remove the user asked for is not held back")
+  }
+
   @Test("Launch finishes an interrupted Remove, but not on an empty read")
   func launchReplaysRemoval() async {
     let fake = FakeInventory(reserved: ["hr-HR"])
