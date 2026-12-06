@@ -47,8 +47,13 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
   /// continuation picks it up — otherwise the awaiter (and any cancel drain)
   /// would hang forever (#1405 Codex r2).
   private let handoffLock = NSLock()
-  private var continuation: CheckedContinuation<Outcome, Error>?
-  private var pendingCompletion: Result<Outcome, Error>?
+  private var continuation: CheckedContinuation<Completion, Never>?
+  private var pendingCompletion: Completion?
+  /// #5266 transfer observation, delegate-queue state like the fields above.
+  private var lastBodyByteAt: ContinuousClock.Instant?
+  private var acceptedResponseAt: ContinuousClock.Instant?
+  private var edgeColo: String?
+  private var transactions: [Observation.Transaction] = []
 
   struct Outcome {
     let response: HTTPURLResponse
@@ -57,6 +62,50 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     /// resumed request restarts the count with the restarted body), so the
     /// caller's telemetry byte accounting never undercounts.
     let bytesReceived: Int64
+  }
+
+  /// #5266: what one request observed about the link, sanitized at capture
+  /// (no URL, address, raw Ray ID or raw metrics object is kept). Returned with
+  /// the request's one-shot result on success AND failure; optional metrics
+  /// that have not arrived by completion are simply absent.
+  struct Observation: Sendable {
+    /// One network-loaded transaction of this GET.
+    struct Transaction: Sendable, Equatable {
+      let protocolName: String?
+      let reusedConnection: Bool
+      let connectMilliseconds: Double?
+      let firstByteMilliseconds: Double?
+    }
+    /// Body bytes the file writer accepted during this request; pre-existing
+    /// bytes are excluded and a failed request still reports what it wrote.
+    var acceptedBytes: Int64 = 0
+    var requestStartedAt: ContinuousClock.Instant?
+    var lastBodyByteAt: ContinuousClock.Instant?
+    /// When a 200/206 artifact response was accepted (response order).
+    var acceptedResponseAt: ContinuousClock.Instant?
+    /// The anchored three-letter `CF-Ray` suffix of the accepted response.
+    var edgeColo: String?
+    /// The request completed with its body written and no self-cancel.
+    var transferSucceeded = false
+    var transactions: [Transaction] = []
+  }
+
+  /// The one-shot result plus its observation.
+  struct Completion {
+    let result: Result<Outcome, Error>
+    var observation: Observation
+  }
+
+  /// `CF-Ray: <id>-<COLO>`: only an anchored suffix of exactly three ASCII
+  /// capital letters is kept; anything else is absent. The Ray ID itself is
+  /// never returned.
+  static func coloSuffix(fromCFRay value: String?) -> String? {
+    guard let value, let dash = value.lastIndex(of: "-") else { return nil }
+    let suffix = value[value.index(after: dash)...]
+    guard value.startIndex < dash, suffix.count == 3,
+      suffix.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) })
+    else { return nil }
+    return String(suffix)
   }
 
   init(
@@ -73,7 +122,8 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     self.lastReported = startingBytes
   }
 
-  func run(request: URLRequest) async throws -> Outcome {
+  func run(request: URLRequest) async -> Completion {
+    let requestStartedAt = ContinuousClock.now
     // delegateQueue nil → URLSession creates its own SERIAL queue. The
     // delegate's single-touch state and in-order FileHandle appends depend on
     // serial delivery (EG-1 Codex r5 P1).
@@ -88,15 +138,15 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     // invalidation; a post-invalidation `resume()` is a safe no-op that completes
     // as cancelled.
     let dataTask = session.dataTask(with: request)
-    return try await withTaskCancellationHandler {
-      try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Outcome, Error>) in
+    var completion = await withTaskCancellationHandler {
+      await withCheckedContinuation { (cont: CheckedContinuation<Completion, Never>) in
         handoffLock.lock()
         // Completion already delivered (cancel won the pre-start window)? Take it
         // now instead of installing a continuation nothing will resume.
         if let pending = pendingCompletion {
           pendingCompletion = nil
           handoffLock.unlock()
-          cont.resume(with: pending)
+          cont.resume(returning: pending)
           return
         }
         continuation = cont
@@ -106,6 +156,8 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     } onCancel: {
       session.invalidateAndCancel()
     }
+    completion.observation.requestStartedAt = requestStartedAt
+    return completion
   }
 
   /// Constrained/expensive network access is ALLOWED — a deliberate policy
@@ -171,6 +223,8 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
       completionHandler(.cancel)
       return
     }
+    acceptedResponseAt = ContinuousClock.now
+    edgeColo = Self.coloSuffix(fromCFRay: http.value(forHTTPHeaderField: "CF-Ray"))
     onValidatedResponse(http)
     completionHandler(.allow)
   }
@@ -180,6 +234,7 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
       try handle.write(contentsOf: data)
       written += Int64(data.count)
       bytesReceived += Int64(data.count)
+      lastBodyByteAt = ContinuousClock.now
       // Report every ~16 MB to keep the UI live without churn (EG-1 dial).
       if written - lastReported >= (16 << 20) {
         lastReported = written
@@ -188,6 +243,24 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     } catch {
       writeError = error
       dataTask.cancel()
+    }
+  }
+
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics
+  ) {
+    transactions = metrics.transactionMetrics.compactMap { transaction in
+      guard transaction.resourceFetchType == .networkLoad else { return nil }
+      func milliseconds(_ start: Date?, _ end: Date?) -> Double? {
+        guard let start, let end, end >= start else { return nil }
+        return end.timeIntervalSince(start) * 1_000
+      }
+      return Observation.Transaction(
+        protocolName: transaction.networkProtocolName,
+        reusedConnection: transaction.isReusedConnection,
+        connectMilliseconds: milliseconds(transaction.connectStartDate, transaction.connectEndDate),
+        firstByteMilliseconds: milliseconds(
+          transaction.requestStartDate, transaction.responseStartDate))
     }
   }
 
@@ -211,6 +284,16 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     } else {
       result = .failure(error ?? URLError(.unknown))
     }
+    var observation = Observation()
+    observation.acceptedBytes = bytesReceived
+    observation.lastBodyByteAt = lastBodyByteAt
+    observation.acceptedResponseAt = acceptedResponseAt
+    observation.edgeColo = edgeColo
+    if case .success(let outcome) = result, outcome.selfCancelReason == nil {
+      observation.transferSucceeded = true
+    }
+    observation.transactions = transactions
+    let completion = Completion(result: result, observation: observation)
     // Hand off under the lock: if `run()` has not installed the continuation yet
     // (pre-start cancellation window), stash the result for it to pick up so the
     // completion is never dropped (#1405 Codex r2).
@@ -218,9 +301,9 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     if let cont = continuation {
       continuation = nil
       handoffLock.unlock()
-      cont.resume(with: result)
+      cont.resume(returning: completion)
     } else {
-      pendingCompletion = result
+      pendingCompletion = completion
       handoffLock.unlock()
     }
   }

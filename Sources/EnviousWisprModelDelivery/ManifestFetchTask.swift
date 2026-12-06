@@ -12,6 +12,93 @@ struct ManifestFetchTask {
     let sourcesUsed: Int
     let finalSourceID: String
     let bytesDownloaded: Int64
+    /// #5266: what this attempt's GETs observed about the link (§3.5).
+    let transfer: TransferSummary
+  }
+
+  /// #5266 (plan §3.5, D3 §4): the attempt's link observations, reduced to
+  /// the values the completion event reports. Unknown values are nil, never
+  /// defaulted.
+  struct TransferSummary: Sendable, Equatable {
+    /// Bytes accepted by file writers during this attempt, partials from failed
+    /// requests included, bytes present before it excluded. Separate from the
+    /// legacy `bytesDownloaded` counter, whose accounting is unchanged.
+    let acceptedBytes: Int64
+    /// `acceptedBytes` over the monotonic interval from the first GET start to
+    /// the last body byte; nil without accepted bytes or a positive interval.
+    let bytesPerSecond: Double?
+    /// Most common network protocol over the GET transactions; ties go to the
+    /// latest transaction.
+    let httpProtocol: String?
+    /// Medians over non-reused GET transactions with valid dates.
+    let connectMilliseconds: Double?
+    let firstByteMilliseconds: Double?
+    /// Colo of the earliest accepted artifact response whose transfer succeeded.
+    let edgeColo: String?
+
+    static func make(from observations: [ChunkAppendDelegate.Observation]) -> TransferSummary {
+      let accepted = observations.reduce(Int64(0)) { $0 + $1.acceptedBytes }
+      var rate: Double?
+      if accepted > 0, let start = observations.compactMap(\.requestStartedAt).min(),
+        let end = observations.compactMap(\.lastBodyByteAt).max()
+      {
+        let interval = start.duration(to: end)
+        let seconds =
+          Double(interval.components.seconds) + Double(interval.components.attoseconds) / 1e18
+        if seconds > 0 { rate = Double(accepted) / seconds }
+      }
+      let transactions = observations.flatMap(\.transactions)
+      var counts: [String: Int] = [:]
+      var latest: [String: Int] = [:]
+      for (index, name) in transactions.enumerated().compactMap({ pair in
+        pair.element.protocolName.map { (pair.offset, $0) }
+      }) {
+        counts[name, default: 0] += 1
+        latest[name] = index
+      }
+      let httpProtocol = counts.max { lhs, rhs in
+        lhs.value != rhs.value ? lhs.value < rhs.value : latest[lhs.key]! < latest[rhs.key]!
+      }?.key
+      let fresh = transactions.filter { !$0.reusedConnection }
+      let colo = observations
+        .filter { $0.transferSucceeded && $0.acceptedResponseAt != nil }
+        .min { $0.acceptedResponseAt! < $1.acceptedResponseAt! }?
+        .edgeColo
+      return TransferSummary(
+        acceptedBytes: accepted, bytesPerSecond: rate, httpProtocol: httpProtocol,
+        connectMilliseconds: median(fresh.compactMap(\.connectMilliseconds)),
+        firstByteMilliseconds: median(fresh.compactMap(\.firstByteMilliseconds)),
+        edgeColo: colo)
+    }
+
+    private static func median(_ values: [Double]) -> Double? {
+      guard !values.isEmpty else { return nil }
+      let sorted = values.sorted()
+      let middle = sorted.count / 2
+      return sorted.count.isMultiple(of: 2)
+        ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
+    }
+  }
+
+  /// #5266: collects one observation per GET, exactly once, from every path
+  /// that issues one (whole files, parts, retries, failover). A lock rather
+  /// than `inout` state so the concurrent file jobs of a later chunk can share
+  /// it.
+  final class TransferRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var observations: [ChunkAppendDelegate.Observation] = []
+
+    func record(_ observation: ChunkAppendDelegate.Observation) {
+      lock.lock()
+      observations.append(observation)
+      lock.unlock()
+    }
+
+    func summary() -> TransferSummary {
+      lock.lock()
+      defer { lock.unlock() }
+      return TransferSummary.make(from: observations)
+    }
   }
 
   /// Recorded at download start per FILE; a changed remote object invalidates
@@ -44,6 +131,8 @@ struct ManifestFetchTask {
   let onSourceFailover:
     @Sendable (_ reason: DeliveryFailureClass, _ fromSourceID: String, _ toSourceID: String)
       async -> Void
+  /// #5266: this attempt's per-GET link observations (§3.5).
+  let transferRecorder = TransferRecorder()
 
   /// Phase 2 (#1405): the inter-attempt backoff sleep, injectable so tests
   /// advance it without wall-clock waits (`swift-patterns` timing-seam-shapes;
@@ -176,7 +265,8 @@ struct ManifestFetchTask {
     return Outcome(
       sourcesUsed: state.sourcesUsed,
       finalSourceID: sources[state.sourceIndex].id,
-      bytesDownloaded: state.bytesDownloaded)
+      bytesDownloaded: state.bytesDownloaded,
+      transfer: transferRecorder.summary())
   }
 
   /// One file to a verified staged copy: skip when already staged and
@@ -233,8 +323,21 @@ struct ManifestFetchTask {
           // itself. Not worth per-attempt byte plumbing on the hot fetch path.
           state.bytesDownloaded += result.bytesReceived
 
-          // Hash gate BEFORE this file counts (invariant 1).
+          // #5266: exact size BEFORE the hash. The response's length gate cannot
+          // see a body sent without Content-Length, so a short or long body is
+          // refused here with its own detail rather than at the SHA.
           try Task.checkCancellation()
+          guard CacheAdmission.sizeMatches(url: stagedURL, expected: file.sizeBytes) else {
+            discardPartial(at: stagedURL)
+            if result.usedLocalBytes, !localRetryUsed {
+              localRetryUsed = true
+              continue
+            }
+            throw DeliveryFailure(
+              reason: .integrityMismatch, detail: "size:\(file.component)",
+              failingSourceID: source.id)
+          }
+          // Hash gate BEFORE this file counts (invariant 1).
           guard await CacheAdmission.streamingSHA256(of: stagedURL) == file.sha256 else {
             discardPartial(at: stagedURL)
             if result.usedLocalBytes, !localRetryUsed {
@@ -407,9 +510,12 @@ struct ManifestFetchTask {
         try? JSONEncoder().encode(identity).write(to: identityURL)
       })
 
+    let completion = await delegate.run(request: request)
+    // #5266: one observation per GET, on success and on failure.
+    transferRecorder.record(completion.observation)
     let outcome: ChunkAppendDelegate.Outcome
     do {
-      outcome = try await delegate.run(request: request)
+      outcome = try completion.result.get()
     } catch let urlError as URLError where urlError.code == .cancelled {
       // Session teardown from cooperative cancel surfaces as URLError.cancelled
       // (EG-1 Codex r4) — never a network failure.

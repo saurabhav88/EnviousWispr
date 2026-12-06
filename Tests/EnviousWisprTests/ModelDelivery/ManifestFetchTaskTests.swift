@@ -47,6 +47,19 @@ final class DeliveryStubProtocol: URLProtocol {
   /// recorded apart from the shared list, so that rig counts only its own.
   nonisolated(unsafe) static var scopedPrefixes: Set<String> = []
   nonisolated(unsafe) static var scopedRequests: [String: [String]] = [:]
+  /// #5266: hung requests by URL path, so a test can fail one after its body
+  /// bytes were written (a failure sent straight after the body drops them).
+  nonisolated(unsafe) static var hung: [String: DeliveryStubProtocol] = [:]
+
+  static func failHung(url: String, with error: any Error) {
+    let key = URL(string: url)!.path
+    lock.lock()
+    let request = hung.removeValue(forKey: key)
+    lock.unlock()
+    guard let request, !request.didComplete else { return }
+    request.didComplete = true
+    request.client?.urlProtocol(request, didFailWithError: error)
+  }
 
   static func reset() {
     lock.lock()
@@ -122,8 +135,12 @@ final class DeliveryStubProtocol: URLProtocol {
       client?.urlProtocol(self, didLoad: stub.body)
     }
     if stub.hangAfterBody {
+      Self.lock.lock()
+      Self.hung[key] = self
+      Self.lock.unlock()
       return  // leave the request in-flight; stopLoading() completes it on cancel
     }
+
     didComplete = true
     client?.urlProtocolDidFinishLoading(self)
   }
@@ -339,6 +356,151 @@ final class DeliveryStubProtocol: URLProtocol {
       } catch {
         Issue.record("unexpected error type: \(error)")
       }
+    }
+  }
+
+  @Test func aWholeFileBodyOfTheWrongSizeWithoutContentLengthFailsAtTheSizeGate() async throws {
+    // #5266: no Content-Length, so the response's length gate cannot see the
+    // extra byte; the staged size check refuses it before the hash.
+    let files = [ManifestFixture.smallFiles[2]]
+    let manifest = try ManifestFixture.manifest(files: files)
+    let staging = try makeStaging()
+    await withStubs {
+      let long = files[0].content + Data("X".utf8)
+      for host in ["mirror", "upstream"] {
+        DeliveryStubProtocol.enqueue(
+          url: "https://\(host).invalid.example/base/vocab.json",
+          .init(status: 200, headers: ["ETag": "\"v\""], body: long))
+      }
+      do {
+        _ = try await task(manifest: manifest, staging: staging).run()
+        Issue.record("expected a size failure")
+      } catch let failure as DeliveryFailure {
+        #expect(failure.reason == .integrityMismatch)
+        #expect(failure.detail == "size:vocab.json", "refused at the size gate, not the SHA")
+      } catch {
+        Issue.record("unexpected error type: \(error)")
+      }
+      let staged = staging.appendingPathComponent("vocab.json")
+      #expect(!FileManager.default.fileExists(atPath: staged.path))
+      #expect(!FileManager.default.fileExists(atPath: staged.path + ".resume.json"))
+    }
+  }
+
+  @Test func bytesWrittenByAFailedRequestCountInTheTransferSummary() async throws {
+    // #5266: the first GET writes 16 MiB of a 17 MiB file (one progress report
+    // at the writer's 16 MiB dial), then its connection drops; the retry
+    // resumes the last 1 MiB. The writer accepted 17 MiB this attempt; the
+    // legacy counter keeps its accounting (only the successful tail).
+    let full = Data(repeating: 3, count: 17 << 20)
+    let files = [("big.bin", full, "big.bin")]
+    let manifest = try ManifestFixture.manifest(files: files)
+    let staging = try makeStaging()
+    try await withStubs {
+      let url = "https://mirror.invalid.example/base/big.bin"
+      DeliveryStubProtocol.enqueue(
+        url: url,
+        .init(
+          status: 200, headers: ["Content-Length": String(full.count), "ETag": "\"e\""],
+          body: full.prefix(16 << 20), hangAfterBody: true))
+      DeliveryStubProtocol.enqueue(
+        url: url,
+        .init(
+          status: 200, headers: ["Content-Length": String(full.count), "ETag": "\"e\""],
+          body: Data()))
+      DeliveryStubProtocol.enqueue(
+        url: url,
+        .init(
+          status: 206, headers: ["Content-Length": String(1 << 20)],
+          body: full.suffix(1 << 20)))
+      // The first progress report means 16 MiB are on disk: drop the connection.
+      let dropped = DropOnce()
+      let fetch = ManifestFetchTask(
+        manifest: manifest, stagingDirectory: staging, sources: manifest.sources,
+        componentsToFetch: ["big.bin"], verifiedInPlaceBytes: 0,
+        onProgress: { written, _ in
+          if written >= 16 << 20, dropped.first() {
+            DeliveryStubProtocol.failHung(url: url, with: URLError(.networkConnectionLost))
+          }
+        },
+        onSourceFailover: { _, _, _ in }, backoffSleep: { _ in }, jitterFraction: { 1.0 })
+      let outcome = try await fetch.run()
+      #expect(outcome.transfer.acceptedBytes == Int64(17 << 20))
+      #expect(outcome.bytesDownloaded == Int64(1 << 20))
+    }
+  }
+
+  private final class DropOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fired = false
+    func first() -> Bool {
+      lock.lock()
+      defer { lock.unlock() }
+      if fired { return false }
+      fired = true
+      return true
+    }
+  }
+
+  @Test func theTransferSummaryReducesObservationsByItsStatedRules() {
+    typealias Observation = ChunkAppendDelegate.Observation
+    typealias Transaction = Observation.Transaction
+    let t0 = ContinuousClock.now
+    func transaction(_ name: String?, reused: Bool = false, connect: Double?, firstByte: Double?)
+      -> Transaction
+    {
+      Transaction(
+        protocolName: name, reusedConnection: reused, connectMilliseconds: connect,
+        firstByteMilliseconds: firstByte)
+    }
+    var failed = Observation()  // earliest response, but its transfer failed
+    failed.acceptedBytes = 1_000
+    failed.requestStartedAt = t0
+    failed.lastBodyByteAt = t0 + .seconds(1)
+    failed.acceptedResponseAt = t0 + .milliseconds(10)
+    failed.edgeColo = "LHR"
+    failed.transactions = [transaction("h2", connect: 10, firstByte: 100)]
+    var first = Observation()
+    first.acceptedBytes = 3_000
+    first.requestStartedAt = t0 + .milliseconds(5)
+    first.lastBodyByteAt = t0 + .seconds(2)
+    first.acceptedResponseAt = t0 + .milliseconds(20)
+    first.edgeColo = "SIN"
+    first.transferSucceeded = true
+    first.transactions = [
+      transaction("http/1.1", connect: 30, firstByte: 300),
+      transaction("h2", reused: true, connect: 1, firstByte: 1),
+    ]
+    var later = Observation()
+    later.acceptedBytes = 0
+    later.acceptedResponseAt = t0 + .milliseconds(30)
+    later.edgeColo = "NRT"
+    later.transferSucceeded = true
+    later.transactions = [transaction("http/1.1", connect: nil, firstByte: nil)]
+
+    let summary = ManifestFetchTask.TransferSummary.make(from: [failed, first, later])
+    #expect(summary.acceptedBytes == 4_000)
+    #expect(summary.bytesPerSecond == 2_000, "4,000 bytes from first start to last byte, 2 s")
+    // h2 twice (one reused), http/1.1 twice: the tie goes to the latest.
+    #expect(summary.httpProtocol == "http/1.1")
+    #expect(summary.connectMilliseconds == 20, "median of 10 and 30; reused excluded")
+    #expect(summary.firstByteMilliseconds == 200)
+    #expect(summary.edgeColo == "SIN", "earliest accepted response whose transfer succeeded")
+
+    let empty = ManifestFetchTask.TransferSummary.make(from: [later])
+    #expect(empty.bytesPerSecond == nil, "no accepted bytes")
+    #expect(empty.connectMilliseconds == nil && empty.firstByteMilliseconds == nil)
+    #expect(empty.httpProtocol == "http/1.1")
+    var instant = Observation()
+    instant.acceptedBytes = 10
+    instant.requestStartedAt = t0
+    instant.lastBodyByteAt = t0
+    #expect(ManifestFetchTask.TransferSummary.make(from: [instant]).bytesPerSecond == nil)
+    #expect(ManifestFetchTask.TransferSummary.make(from: []).httpProtocol == nil)
+
+    #expect(ChunkAppendDelegate.coloSuffix(fromCFRay: "8a1b2c3d4e5f6789-SIN") == "SIN")
+    for bad in ["8a1b2c3d4e5f6789-sin", "8a1b2c3d4e5f6789-SINX", "SIN", "-SIN", "abc-S1N", nil] {
+      #expect(ChunkAppendDelegate.coloSuffix(fromCFRay: bad) == nil)
     }
   }
 
