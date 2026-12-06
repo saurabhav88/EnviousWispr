@@ -408,10 +408,10 @@ import EnviousWisprAppKitTestSupport
 
   @Test func reservationIsHeldThroughProgressUntilTerminalRelease() async throws {
     // D4 §2 as amended by #5266: A's acceptance-time hold survives its progress.
-    // A: one 32 MiB file; the mirror streams 17 MiB (one progress report past
-    // the 16 MiB dial) and hangs. Full hold = Int64(33_554_432 x 2.2) =
-    // 73_819_750. The deleted shrink would have dropped it to 15 MiB x 2.2 =
-    // 34_603_008 after that report. B needs 20 x 2.2 = 44. Disk = full hold + 20:
+    // A: one 32 MiB file; the mirror streams 17 MiB and hangs, so the writer
+    // reports at least once at its 16 MiB dial. Full hold = Int64(33_554_432 x
+    // 2.2) = 73_819_750. The deleted shrink would have dropped it to at most
+    // 16 MiB x 2.2 = 36_909_875 after that report. B needs 20 x 2.2 = 44. Disk = full hold + 20:
     // B fits under the shrunken hold, not under the full one. Literal figures.
     let regA = try parkedRegistration(size: 32 << 20, bodyBytes: 17 << 20)
     let identityA = regA.manifest.identity
@@ -437,7 +437,7 @@ import EnviousWisprAppKitTestSupport
     await controller.addEventObserver { identity, event in log.append(identity, event) }
     let (progressed, signal) = AsyncStream<Void>.makeStream()
     await controller.addStateObserver { identity, state in
-      if identity == identityA, case .downloading(_, let written, _) = state, written >= 17 << 20 {
+      if identity == identityA, case .downloading(_, let written, _) = state, written >= 16 << 20 {
         signal.yield(())
       }
     }

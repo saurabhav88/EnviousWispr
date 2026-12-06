@@ -1692,76 +1692,10 @@ extension ManifestFetchTaskTests {
     }
   }
 
-  @Test func theAcceptanceHoldCoversTheAssemblyOutputWhenItExceedsTheMissingBytes() async throws {
-    // #5266: the hold is set once at acceptance as max(missing x headroom,
-    // assembly output x headroom). A: 10-byte parts file, both parts staged and
-    // verified, plus a 3-byte partial whole file. Missing = 10 - 3 = 7 -> 15
-    // reserved; assembly output 10 -> 22 reserved. B needs 20 x 2.2 = 44.
-    // Disk 60: B fits under a 15-byte hold (45 free), not under 22 (38 free).
-    let manifestA = try Self.partsManifest()
-    let regA = try partsRegistration(manifestA)
-    let manifestB = try DeliveryManifest.load(
-      from: ManifestFixture.manifestJSON(
-        files: [("other-model.bin", Data(repeating: 7, count: 20), "other-model.bin")],
-        sources: [["id": "our_copy", "baseURL": "https://other.invalid.example/b/"]]
-      ) { object in
-        var identity = object["identity"] as! [String: Any]
-        identity["family"] = "eg_one"
-        identity["name"] = "fixture-b"
-        object["identity"] = identity
-      })
-    let regB = try partsRegistration(manifestB)
-    try await withStubs {
-      let staging = ModelDeliveryController.stagingDirectoryURL(for: regA)
-      _ = try stagePart(manifestA, staging: staging, index: 0, Data("01234".utf8))
-      _ = try stagePart(manifestA, staging: staging, index: 1, Data("56789".utf8))
-      try Data("012".utf8).write(to: stagedFile(staging))
-      let controller = ModelDeliveryController(
-        defaults: freshDefaults(), availableDiskBytes: { _ in 60 })
-      let (gate, open) = AsyncStream<Void>.makeStream()
-      let (inAssembly, entered) = AsyncStream<Void>.makeStream()
-      await controller.setAssemblyWriteForTesting { handle, chunk in
-        entered.yield(())
-        for await _ in gate { break }
-        try handle.write(contentsOf: chunk)
-      }
-      let a = Task { await controller.ensureModelAvailable(regA) }
-      let reached = await withTaskGroup(of: Bool.self) { group in
-        group.addTask {
-          for await _ in inAssembly { return true }
-          return false
-        }
-        group.addTask {
-          try? await Task.sleep(for: .seconds(5))  // deadline-fallback: bounded signal wait
-          return false
-        }
-        let result = await group.next() ?? false
-        group.cancelAll()
-        entered.finish()
-        return result
-      }
-      guard reached else {
-        open.finish()
-        _ = await controller.cancel(manifestA.identity)
-        _ = await a.value
-        Issue.record("A never reached its assembly step")
-        return
-      }
-      let b = await controller.ensureModelAvailable(regB)
-      open.yield(())
-      open.finish()
-      #expect(await a.value == .admitted)
-      guard case .failed(let failure) = b else {
-        Issue.record("B got past preflight under a hold smaller than the assembly output: \(b)")
-        return
-      }
-      #expect(failure.reason == .insufficientDisk)
-      #expect(failure.detail == "preflight:44")
-    }
-  }
+  enum AssemblyHoldCase: CaseIterable, Sendable { case partsFirst, wholeFirst, partialWhole }
 
-  @Test(arguments: [false, true])
-  func theAssemblyReservationOutlivesNetworkProgress(wholeFirst: Bool) async throws {
+  @Test(arguments: AssemblyHoldCase.allCases)
+  func theAssemblyReservationOutlivesNetworkProgress(_ holdCase: AssemblyHoldCase) async throws {
     // A: 10-byte parts file. When its network bytes reach the total, assembly
     // is still owed: 10 x 2.2 = 22 stays reserved. B: a 20-byte whole file needs
     // 44. Disk 60: B fits only if A's reservation dropped to zero.
@@ -1769,6 +1703,9 @@ extension ManifestFetchTaskTests {
     // Whole-first with verified parts already staged needs only the assembly
     // output; after failover, logical progress would erase that reservation
     // without the explicit floor. B needs 44 bytes; A must retain 22.
+    // #5266 partial whole: both parts staged plus a 3-byte partial whole file.
+    // Missing = 10 - 3 = 7 -> 15 reserved, under which B fits (45 free); the
+    // acceptance hold must take the assembly output (22) instead.
     let manifestA = try Self.partsManifest()
     let regA = try partsRegistration(manifestA)
     let manifestB = try DeliveryManifest.load(
@@ -1784,18 +1721,23 @@ extension ManifestFetchTaskTests {
     let regB = try partsRegistration(manifestB)
     try await withStubs {
       let defaults = freshDefaults()
-      if wholeFirst {
+      let staging = ModelDeliveryController.stagingDirectoryURL(for: regA)
+      switch holdCase {
+      case .wholeFirst:
         defaults.set(
           "backup,our_copy", forKey: DeliveryFlags.key("sourceOrder", family: .parakeet))
-        let staging = ModelDeliveryController.stagingDirectoryURL(for: regA)
         _ = try stagePart(manifestA, staging: staging, index: 0, Data("01234".utf8))
         _ = try stagePart(manifestA, staging: staging, index: 1, Data("56789".utf8))
         DeliveryStubProtocol.enqueue(
           url: "\(Self.backupBase)\(Self.partsFile)",
           .init(status: 404, headers: [:], body: Data()))
-      } else {
+      case .partsFirst:
         servePart(1, Data("01234".utf8))
         servePart(2, Data("56789".utf8))
+      case .partialWhole:
+        _ = try stagePart(manifestA, staging: staging, index: 0, Data("01234".utf8))
+        _ = try stagePart(manifestA, staging: staging, index: 1, Data("56789".utf8))
+        try Data("012".utf8).write(to: stagedFile(staging))
       }
       let controller = ModelDeliveryController(defaults: defaults, availableDiskBytes: { _ in 60 })
       // Hold A inside assembly, after its network bytes landed, until B has
