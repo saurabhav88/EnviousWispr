@@ -169,23 +169,30 @@ def run_probe(probe, w, u, sn, pid):
     u.set_attr(field, "AXValue", probe["query"])
 
     def matching_rows():
-        rows = []
+        rows, titled = [], []
         for b in u.find_all_elements(w._app, role="AXButton"):
             label = _label(u, b)
             if any(label.startswith(t) or (" " + t) in (" " + label) for t in titles) and (
                     hints is None or any(h in label for h in hints)):
                 rows.append((b, label))
-        return rows
+                if any(label.startswith(t) for t in titles):
+                    titled.append((b, label))
+        return titled, rows
 
     found = {}
 
-    def rows_shown():
-        found["rows"] = matching_rows()
-        return bool(found["rows"])
+    def titled_shown():
+        found["titled"], found["rows"] = matching_rows()
+        return bool(found["titled"])
 
-    if not u.wait_for_condition(rows_shown, timeout=5.0, description="result rows"):
+    # A row whose own title is the probe's beats one that only shows it in its path
+    # ("Forget learning memory, Dictionary › Self-Learning › Learn new words", #5007). Results
+    # arrive in two passes, so wait for a titled row before settling for a path match.
+    u.wait_for_condition(titled_shown, timeout=5.0, description="a result row titled by the probe")
+    chosen = found.get("titled") or found.get("rows")
+    if not chosen:
         return instrument(f"no result row titled {probe['title']!r}")
-    element, label = found["rows"][0]
+    element, label = chosen[0]
     row["chosen_row"] = label.strip()
     u.perform_action(element, "AXPress")
 
