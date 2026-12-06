@@ -770,18 +770,17 @@ package actor LocaleClaims {
       await log("sweep tag=\(tag) result=\(ok ? "released" : "release_refused")")
     }
     // A Remove whose claim macOS no longer lists (released just before a quit, or never re-taken
-    // after a lowered cap) is done: this read was not empty, so it proves the claim is gone. Only
-    // while no other copy runs, and never for a protected tag (its own pass settles it).
-    if !(await otherCopyRunning()) {
+    // after a lowered cap) is done. A fresh read, then the copy probe, then every check and clear
+    // in ONE actor turn with no suspension: a copy that starts later cannot slip a claim in between.
+    // An empty read proves nothing (#4937); a protected tag is settled by its own pass.
+    let fresh = Set((await inventory.reserved()).map { $0.identifier(.bcp47) })
+    if !fresh.isEmpty, !(await otherCopyRunning()) {
       reloadRecord()
-      let listedSet = Set(listed)
       let settled = dispositions.filter { tag, disposition in
-        disposition == .removal && !listedSet.contains(tag) && protection(of: tag) == nil
+        disposition == .removal && !fresh.contains(tag) && protection(of: tag) == nil
       }.keys.sorted()
-      for tag in settled {
-        forgetReleased(tag)
-        await log("sweep tag=\(tag) result=removal_settled")
-      }
+      settled.forEach { forgetReleased($0) }
+      for tag in settled { await log("sweep tag=\(tag) result=removal_settled") }
     }
     if retake, released > 0, let installedTags {
       await retakeMissingKeptLocked(installed: await installedTags())
