@@ -338,7 +338,7 @@ struct TelemetryEmitterRegistryTests {
   /// content. The row stays `ungraded`, unchanged. Reader: the #4923 weekly query
   /// (`posthog-events.md`).
   static let sitesFingerprint =
-    "27114c2f9e00c81fe75b6df684a16aaffaad4fa7906d18e41ae48c3731aa0cc2"
+    "32f53e51c6a21260a2cdcbef5259c2d8d24f78a204cd6b954de50041cfca4847"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.
