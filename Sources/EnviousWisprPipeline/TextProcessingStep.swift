@@ -10,6 +10,8 @@ public struct TextProcessingContext: Sendable {
   var fileBatchCompletionID: UUID?
   /// The current text being processed. Steps modify this.
   public var text: String
+  /// UTF-8 ranges in the current text, passed from Word Correction to Learned Word Check.
+  var hardSwapRanges: [Range<Int>] = []
   /// Optional polished/enhanced version of the text.
   public var polishedText: String?
   /// The live take's selected written language. Other processing paths leave it unset.

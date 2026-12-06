@@ -45,8 +45,8 @@ public struct CorrectorVocabulary: Sendable, Equatable {
       guard term.learnedAt == nil else { return nil }
       guard term.source != .builtin, !term.learnedAliases.isEmpty else { return term }
       var savedTerm = term
-      let learnedAliases = Set(term.learnedAliases)
-      savedTerm.aliases.removeAll { learnedAliases.contains($0) }
+      let learnedKeys = term.learnedAliasKeys
+      savedTerm.aliases.removeAll { learnedKeys.contains(CustomWord.persistedSpellingKey($0)) }
       savedTerm.learnedAliases.removeAll()
       return savedTerm
     }

@@ -100,11 +100,11 @@ public final class WordCorrectionStep: TextProcessingStep, CorrectorVocabularyCo
     // task cancellation propagates here too. Cap-trip telemetry now lives in
     // `TextProcessingRunner` where the actual discard happens.
     let result = try await withThrowingTimeout(seconds: 5.0) {
-      WordCorrector().correct(inputText, using: lookups)
+      WordCorrector().correctProtectingHardSwaps(inputText, using: lookups)
     }
     let elapsedMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
 
-    let (fixed, replacements) = result
+    let (fixed, replacements, hardSwapRanges) = result
     if !replacements.isEmpty {
       customWordsManager?.recordReplacements(replacements.map(\.sourceID))
       let count = replacements.count
@@ -138,6 +138,7 @@ public final class WordCorrectionStep: TextProcessingStep, CorrectorVocabularyCo
     }
     var ctx = context
     ctx.text = fixed
+    ctx.hardSwapRanges = hardSwapRanges
     return ctx
   }
 

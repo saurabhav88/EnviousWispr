@@ -86,7 +86,20 @@ public struct CustomWord: Codable, Identifiable, Sendable, Hashable {
   /// #3105: a learned sound-alike, or any alias of a word the app created from
   /// an edit, may only be applied by the learned-word checker.
   public func isCheckerOnly(alias: String) -> Bool {
-    learnedAt != nil || learnedAliases.contains(alias)
+    learnedAt != nil || hasLearnedAlias(alias)
+  }
+
+  package static func persistedSpellingKey(_ spelling: String) -> String {
+    spelling.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+  }
+
+  package var learnedAliasKeys: Set<String> {
+    Set(learnedAliases.map(Self.persistedSpellingKey))
+  }
+
+  package func hasLearnedAlias(_ alias: String) -> Bool {
+    let key = Self.persistedSpellingKey(alias)
+    return learnedAliases.contains { Self.persistedSpellingKey($0) == key }
   }
 
   /// Whether a spelling added to this word can be a hard swap (#5075). Every alias of a word

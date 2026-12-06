@@ -104,7 +104,7 @@ public enum LearnedWordCandidates: Sendable {
   /// writes "Sarab A V". Every spelling built this way is still only a question.
   package static func search(
     for text: String, learned: [LearnedWord], maxSpots: Int = 16,
-    knownSpellings: [String] = []
+    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = []
   ) -> Search {
     guard text.isEmpty == false, learned.isEmpty == false else {
       return Search(questions: [], composed: 0, truncated: 0)
@@ -115,6 +115,29 @@ public enum LearnedWordCandidates: Sendable {
     // was asked about and swapped for the learned "EnviousSales". Text already spelled
     // exactly as one of the user's words is final: no spot overlapping it is asked.
     let settled = settledRanges(in: text, knownSpellings: knownSpellings)
+    // The corrector emits ordered, disjoint UTF-8 ranges for this exact text.
+    // Advance through the UTF-8 view once, including on bridged strings.
+    var hardSwapEnd = text.utf8.startIndex
+    var hardSwapEndOffset = 0
+    let hardSwaps = hardSwapRanges.map { span in
+      let start = text.utf8.index(hardSwapEnd, offsetBy: span.lowerBound - hardSwapEndOffset)
+      hardSwapEnd = text.utf8.index(start, offsetBy: span.count)
+      hardSwapEndOffset = span.upperBound
+      return start..<hardSwapEnd
+    }
+    func overlapsHardSwap(_ range: Range<String.Index>) -> Bool {
+      var lower = 0
+      var upper = hardSwaps.count
+      while lower < upper {
+        let middle = lower + (upper - lower) / 2
+        if hardSwaps[middle].upperBound <= range.lowerBound {
+          lower = middle + 1
+        } else {
+          upper = middle
+        }
+      }
+      return lower < hardSwaps.count && hardSwaps[lower].overlaps(range)
+    }
 
     // One budget for every question the checker is asked (Codex PR-3 review: a
     // common alias repeated through a long dictation must not turn into hundreds
@@ -126,6 +149,7 @@ public enum LearnedWordCandidates: Sendable {
     // the phrase itself contains, left as written. Text the expansion substituted earns no
     // exemption, and a spelling equal to the whole match or only partly inside it never does.
     func add(_ range: Range<String.Index>, word: String, variant: Variant) -> Bool {
+      guard !overlapsHardSwap(range) else { return false }
       let retained = retainedRanges(of: variant, matchedAt: range, in: text)
       guard
         settled.allSatisfy({ !$0.overlaps(range) || ($0 != range && retained.contains($0)) })

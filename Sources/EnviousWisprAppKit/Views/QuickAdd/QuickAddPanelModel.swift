@@ -64,7 +64,7 @@ final class QuickAddPanelModel {
     static func stored(_ spelling: String, on word: CustomWord) -> SaveKind? {
       let key = CustomWordEditRequest.persistenceKey
       guard let alias = word.aliases.first(where: { key($0) == key(spelling) }) else { return nil }
-      if word.learnedAliases.contains(alias) { return .selfLearning }
+      if word.hasLearnedAlias(alias) { return .selfLearning }
       return word.acceptsHardSwap ? .hardSwap : nil
     }
   }

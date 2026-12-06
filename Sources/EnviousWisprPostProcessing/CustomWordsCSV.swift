@@ -169,9 +169,10 @@ package enum CustomWordsCSV {
       // are Self-Learning.
       // `CustomWord.isCheckerOnly(alias:)`'s rule, with the learned list looked up as a set so a
       // word with thousands of spellings encodes in linear time.
-      let learned = Set(word.learnedAliases)
-      let selfLearning =
-        word.learnedAt != nil ? word.aliases : word.aliases.filter { learned.contains($0) }
+      let learned = word.learnedAliasKeys
+      let selfLearning = word.learnedAt != nil ? word.aliases : word.aliases.filter {
+        learned.contains(CustomWord.persistedSpellingKey($0))
+      }
       let cells = [
         word.canonical,
         encodeList(word.aliases),

@@ -82,7 +82,7 @@ struct CustomWordsPropagatorTests {
       canonical: "Tuist", aliases: ["toast"], learnedAliases: ["toast"],
       learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
     let manual = CustomWord(
-      canonical: "Saoirse", aliases: ["sur-sha", "source"], learnedAliases: ["source"])
+      canonical: "Saoirse", aliases: ["sur-sha", "source", "SOURCE"], learnedAliases: ["source"])
     let lanes = LanePartitioner.split([learned, manual], generation: 7)
     #expect(lanes.corrector.terms == [learned, manual])
     #expect(lanes.polish.terms.map(\.canonical) == ["Saoirse"])

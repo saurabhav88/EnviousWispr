@@ -103,22 +103,87 @@ struct LearnedClaimPolicyTests {
     #expect(correct("the hack clubs met", [multi]) == "the hack clubs met")
   }
 
-  @Test("no pass rewrites a word inside a learned phrase (Codex PR-1 review r2 P1)")
-  func manualAliasInsideLearnedPhraseStays() {
-    let tool = CustomWord(
-      canonical: "AIDesignTool", aliases: ["ai design tool"], learnedAliases: ["ai design tool"])
+  private func expectCorrection(
+    _ input: String, _ expected: String, words: [CustomWord], owner: CustomWord? = nil, owners: [CustomWord] = [],
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    let result = WordCorrector().correct(input, against: words)
+    #expect(result.corrected.utf8.elementsEqual(expected.utf8), sourceLocation: sourceLocation)
+    #expect(result.replacements.map(\.sourceID) == (owner.map { [$0.id] } ?? owners.map(\.id)), sourceLocation: sourceLocation)
+  }
+  @Test("Hard swaps win both directions of learned overlap",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5107"))
+  func hardSwapBeatsLearnedOverlap() {
+    let actions = CustomWord(
+      canonical: "GitHub Actions", aliases: ["axons", "GitHub axons", "emoji axons"], learnedAliases: ["axons"])
+    expectCorrection("¿GitHub axons? then ¿Emoji axons?", "¿GitHub Actions? then ¿Emoji axons?", words: [actions], owner: actions)
+    let learned = CustomWord(canonical: "Design Tool", aliases: ["ai design tool"], learnedAliases: ["ai design tool"])
     let ai = CustomWord(canonical: "AI", aliases: ["ai"])
-    #expect(correct("try the ai design tool now", [tool, ai]) == "try the ai design tool now")
-    #expect(correct("ask the ai now", [tool, ai]) == "ask the AI now")
+    expectCorrection("try the ai design tool", "try the AI design tool", words: [learned, ai], owner: ai)
+  }
+
+  @Test("the longest valid Hard swap outranks a shorter compound at the same start")
+  func longestHardSwapWins() {
+    let short = CustomWord(canonical: "GitHub", aliases: ["get hub", "githib", "blue"])
+    let long = CustomWord(canonical: "Actions Dashboard", aliases: ["get hub axons dashboard", "hub memo", "memo", "github actions", "blue lantern"], learnedAliases: ["memo"])
+    expectCorrection("blue lantern", "Actions Dashboard", words: [CustomWord(canonical: "BlueLantern"), short, long], owner: long)
+    expectCorrection("get hub, axons dashboard", "GitHub, axons dashboard", words: [short, long], owner: short)
+    expectCorrection("get hub memo", "GitHub memo", words: [short, long], owner: short)
+    expectCorrection("githib actions", "Actions Dashboard", words: [short, long], owners: [short, long])
+  }
+  @Test("the same-span literal owner keeps its claim inside a learned phrase", arguments: [
+    WordSource.user, .builtin,
+  ])
+  func sameSpellingKeepsItsOwner(_ source: WordSource) {
+    let first = CustomWord(canonical: "GitHub", aliases: ["get hub"], source: source)
+    let second = CustomWord(canonical: "Other", aliases: ["get hub"])
+    let learned = CustomWord(canonical: "Release", aliases: ["hub"], learnedAliases: ["hub"])
+    expectCorrection("get hub was installed", "GitHub was installed", words: [first, second, learned], owner: first)
+    expectCorrection("get hub  today", "GitHub  today", words: [first, second, learned], owner: first)
+  }
+
+  @Test("a domain-derived match does not gain literal Hard swap priority")
+  func peeledAliasRemainsInFallback() {
+    let literal = CustomWord(canonical: "Trip", aliases: ["twoer"])
+    let derived = CustomWord(canonical: "Tour", aliases: ["twoer group"])
+    expectCorrection("twoer group.com", "Trip group.com", words: [literal, derived], owner: literal)
+  }
+  @Test("inferred compounds preserve their earlier or complete span and remain eligible for learning", arguments: [
+    ("GrandDevTools", [], "grand dev", "grand dev tools meeting", "GrandDevTools meeting", 1),
+    ("DevTools", [], "dev tools", "grand dev tools meeting", "grand DevTools meeting", 1),
+    ("North Star.com", [], "north star", "north star.com", "North Star.com", 2),
+    ("GitHub", ["git hub"], "git", "Git Hub", "GitHub", 1),
+  ])
+  func inferredCompoundKeepsItsSpan(_ row: (canonical: String, aliases: [String], alias: String, input: String, output: String, credits: Int)) {
+    let owner = CustomWord(canonical: row.canonical, aliases: row.aliases, source: .builtin)
+    let hard = CustomWord(canonical: "Other", aliases: [row.alias, "tools meeting"] + (row.alias == "grand dev" ? ["grand", "dev tools"] : []))
+    let result = WordCorrector().correctProtectingHardSwaps(row.input, using: WordCorrector.buildLookups(words: [owner, hard]))
+    #expect(result.corrected == row.output)
+    #expect(result.replacements.map(\.sourceID) == Array(repeating: owner.id, count: row.credits))
+    #expect(result.hardSwapRanges.isEmpty)
+  }
+
+  @Test("equivalent spellings and invisible boundaries keep their original authority")
+  func hardSwapPreservesTextAndOwner() {
+    let learned = CustomWord(canonical: "Coffee", aliases: ["café"], learnedAliases: ["café"])
+    let other = CustomWord(canonical: "Cafeteria", aliases: ["cafe\u{301}"])
+    let marker = "\u{E000}\u{E100}\u{E001}"
+    expectCorrection("\(marker) café", "\(marker) Cafeteria", words: [learned, other], owner: other)
+    let actions = CustomWord(
+      canonical: "GitHub Actions", aliases: ["GitHub axons", "axons"], learnedAliases: ["axons"])
+    expectCorrection("GitHub\u{200B}axons", "GitHub\u{200B}axons", words: [actions])
+    let domain = CustomWord(canonical: "Deploy", aliases: ["nightly build", "nightly build.com"], learnedAliases: ["nightly build.com"])
+    expectCorrection("nightly build.com", "nightly build.com", words: [domain])
+    let builtin = CustomWord(canonical: "GitHub", aliases: ["get hub"], source: .builtin)
+    expectCorrection("please\u{200B}get hub", "please GitHub", words: [builtin], owner: builtin)
   }
 
   @Test("a born-learned multi-word word is not fuzzy-rewritten to another word (r2 P1)")
   func bornLearnedMultiWordIsProtected() {
     let club = CustomWord(canonical: "Hack Club", learnedAt: learnedAt)
-    let other = CustomWord(canonical: "HackClubs", aliases: ["hack clubs"])
+    let other = CustomWord(canonical: "HackClubs", aliases: ["hack clubs", "club"])
     #expect(correct("the hack club met", [club, other]) == "the hack club met")
   }
-
   @Test("the domain-peeled form of a learned surface is protected too (r2 P2)")
   func peeledLearnedSurfaceIsProtected() {
     let mic = CustomWord(
