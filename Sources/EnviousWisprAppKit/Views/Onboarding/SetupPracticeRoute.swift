@@ -127,7 +127,8 @@ struct SetupPracticeRoute: View {
       onFocusChange: { editorFocused = $0 },
       editorIdentifier: editorID,
       mayFocusEditor: { isCurrent && !sources.live.isDictationActive },
-      voiceLevel: { [live = sources.live] in Double(live.audioLevel) }
+      voiceLevel: { [live = sources.live] in Double(live.audioLevel) },
+      forwardAllowed: !model.state.readiness.accessibilityChecking
     )
     .background(EGOneHostWindowReader(host: window).allowsHitTesting(false))
     .onAppear {
@@ -231,7 +232,10 @@ struct SetupPracticeRoute: View {
   }
 
   private func finish(_ event: OnboardingEvent) {
-    guard isCurrent, !sources.live.isDictationActive else { return }
+    // #4923: the flow refuses the move while Accessibility is checking; report nothing then.
+    guard isCurrent, !sources.live.isDictationActive,
+      !model.state.readiness.accessibilityChecking
+    else { return }
     let state = displayed(sources.live.practiceTake)
     let result: SetupPracticeResult
     if event == .practiceSucceeded {

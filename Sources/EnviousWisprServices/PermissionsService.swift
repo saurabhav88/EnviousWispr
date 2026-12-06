@@ -846,6 +846,9 @@ public final class PermissionsService {
   private let limitedRepairPollIntervalNanoseconds: UInt64
 
   private let accessibilityLane: PermissionQueryLane<AccessibilityReading>
+  /// #4923: trust alone, for `liveAccessibilityGranted` (History paste and other trust-only
+  /// callers), so a slow posting read never delays a trust answer that does not use it.
+  private let accessibilityTrustLane: PermissionQueryLane<Bool>
   private let microphoneLane: PermissionQueryLane<AVAuthorizationStatus>
   private let calendarLane: PermissionQueryLane<CalendarAccess.Status>
 
@@ -942,6 +945,9 @@ public final class PermissionsService {
         }
         return AccessibilityReading(trusted: true, posting: eventPostingReader())
       })
+    self.accessibilityTrustLane = PermissionQueryLane(
+      label: "com.enviouswispr.permissions.accessibility-trust",
+      reader: accessibilityReader)
     self.microphoneLane = PermissionQueryLane(
       label: "com.enviouswispr.permissions.microphone",
       reader: microphoneReader)
@@ -1420,7 +1426,7 @@ public final class PermissionsService {
     #endif
 
     let simGen = simulationGeneration
-    let outcome = await accessibilityLane.fetchLive(deadline: deadline)
+    let outcome = await accessibilityTrustLane.fetchLive(deadline: deadline)
     if Task.isCancelled { return .cancelled }
     if case .cancelled = outcome { return .cancelled }
     if case .unavailable = outcome { return .unavailable }
@@ -1431,8 +1437,8 @@ public final class PermissionsService {
       #endif
       return .unavailable
     }
-    guard case .value(let reading) = outcome else { return .unavailable }
-    return .value(reading.trusted)
+    guard case .value(let trusted) = outcome else { return .unavailable }
+    return .value(trusted)
   }
 
   /// #4923: a bounded, nonpublishing fresh Accessibility classification for Setup's Skip ahead.

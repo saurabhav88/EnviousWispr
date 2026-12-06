@@ -1400,6 +1400,21 @@ import Testing
       #expect(await unchecked.liveSetupAccessibility() == .value(.full) && off.posting.readCount == 0)
     }
 
+    @Test("the trust-only live read answers while a posting read is held")
+    func trustReadIgnoresPosting() async {
+      // When this fails, History's Paste waits on the posting check and reports it could not
+      // paste although Accessibility is allowed.
+      let f = Fixture(trusted: true, posting: true)
+      let gate = PostingGate()
+      f.postingGate = gate
+      let svc = f.service(seedPosting: true, onboarded: false)
+      let setup = Task { await svc.liveSetupAccessibility(deadline: .now + .seconds(5)) }
+      #expect(await gate.waitForRead())  // the paired read is holding posting
+      #expect(await svc.liveAccessibilityGranted(deadline: .now + .seconds(1)) == .value(true))
+      gate.open()
+      _ = await setup.value
+    }
+
     @Test("a newer blocking decision during Setup's fresh read wins over its full answer")
     func newerBlockingDecisionWins() async {
       // When this fails, Skip ahead opens Practice on a fresh "full" answer although Accessibility
