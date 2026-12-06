@@ -344,7 +344,7 @@ import Testing
     #expect(DictationNarrator.coldStartTitle == "Getting dictation ready…")
     #expect(
       DictationNarrator.coldStartSubtitle(engineLabel: "Parakeet")
-        == "Parakeet is warming up after a restart")
+        == "Parakeet is warming up")
     #expect(DictationNarrator.readyTitle == "Ready — press to dictate")
     #expect(DictationNarrator.clipboardFallbackText == "Copied. Press \u{2318}V to paste")
     #expect(DictationNarrator.accessibilityToastText == "Auto-paste needs Accessibility")

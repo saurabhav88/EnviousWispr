@@ -8538,12 +8538,31 @@
       }
     },
     "recordingChime.whisperTick": {
+      "de": {
+        "words": [
+          "Ticken",
+          "Tick",
+          "Tickgeräusch",
+          "Flüstertick",
+          "Leises Ticken"
+        ]
+      },
       "es": {
         "words": [
           "Whisper Tick",
           "tic",
           "casi inaudible",
-          "Tic tenue"
+          "Tic tenue",
+          "Tic de Whisper",
+          "Tic suave"
+        ]
+      },
+      "fr": {
+        "words": [
+          "tic",
+          "presque inaudible",
+          "Tic Whisper",
+          "Tic discret"
         ]
       }
     },

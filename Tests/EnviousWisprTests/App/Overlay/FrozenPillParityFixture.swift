@@ -239,12 +239,13 @@ enum FrozenPillParity {
       announcement: FrozenAnnouncement(text: "Detected Spanish", isHighPriority: false)),
 
     // #3912 re-froze this row's box (founder-approved wrap design, 2026-10-17): it wraps at
-    // the 320-point message width with a content height. Every other value is the capture.
+    // the 320-point message width with a content height.
+    // #4992 removed "after a restart" from the captured subtitle so idle warm-up is accurate.
     FrozenRow(
       label: "cachingModel", hasDefinition: true, contentTag: "notice",
       notice: FrozenNotice(
         kind: "warmingUp", text: "Getting dictation ready…",
-        secondary: "Parakeet is warming up after a restart", severity: "neutral",
+        secondary: "Parakeet is warming up", severity: "neutral",
         isMultiline: false, actionLabel: nil, actionCase: nil),
       width: .fixed(320), fixedHeight: nil,
       expiry: .after(seconds: 2, hover: "ignore"),

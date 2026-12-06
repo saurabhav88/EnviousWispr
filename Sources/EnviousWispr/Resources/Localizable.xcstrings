@@ -1613,25 +1613,25 @@
         }
       }
     },
-    "%@ is warming up after a restart" : {
-      "comment" : "Pill subtitle while the speech engine loads after a restart. %@ is the engine's name.",
+    "%@ is warming up" : {
+      "comment" : "Pill subtitle while the speech engine is preparing. %@ is the engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ wird nach einem Neustart vorbereitet"
+            "value" : "%@ wird vorbereitet"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ se prépare après un redémarrage"
+            "value" : "%@ se prépare"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ se está preparando tras un reinicio"
+            "value" : "%@ se está preparando"
           }
         }
       }
@@ -27469,7 +27469,7 @@
       }
     },
     "Getting dictation ready…" : {
-      "comment" : "Pill title while the speech engine loads after a restart.",
+      "comment" : "Pill title while dictation is getting ready.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -66612,24 +66612,24 @@
       }
     },
     "Whisper Tick" : {
-      "comment" : "Chimes settings: a recording chime's name. A playful name; translate its feel, or keep it.",
+      "comment" : "Chimes settings: a very quiet tick for starting and stopping recording.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flüstertick"
+            "value" : "Leises Ticken"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tic Whisper"
+            "value" : "Tic discret"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tic de Whisper"
+            "value" : "Tic suave"
           }
         }
       }

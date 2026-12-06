@@ -96,10 +96,8 @@ func displayNameResource(for pairing: RecordingSoundPairing) -> LocalizedStringR
         "Chimes settings: a recording chime's name. A playful name; translate its feel, or keep it."
     )
   case .whisperTick:
-    return LocalizedStringResource("Whisper Tick",
-      comment:
-        "Chimes settings: a recording chime's name. A playful name; translate its feel, or keep it."
-    )
+    return LocalizedStringResource(
+      "Whisper Tick", comment: "Chimes settings: a very quiet tick for starting and stopping recording.")
   case .roundPebble:
     return LocalizedStringResource("Round Pebble",
       comment:
