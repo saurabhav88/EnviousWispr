@@ -3,8 +3,8 @@ import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprStorage
 import Foundation
-import os
 import Observation
+import os
 
 /// Writes each meeting's summary after its transcript is ready (#3972 R39, R44, R46, R50, R54),
 /// with the user's own AI Polish provider and key, held by `MeetingCoordinator`.
@@ -64,7 +64,8 @@ final class MeetingSummaryOwner {
     var wakes: MeetingWakeSignal?
     var emitFinished: @MainActor (MeetingSummaryFinishedTelemetry) -> Void
     var log: @MainActor (String) -> Void
-    var presentLimit: @MainActor (LimitFailure, @escaping @MainActor () -> Bool) -> Void = { _, _ in }
+    var presentLimit: @MainActor (LimitFailure, @escaping @MainActor () -> Bool) -> Void = { _, _ in
+    }
     /// #4012 D8, R6: names a meeting that has no name yet with the summary's AI title
     /// (`MeetingCoordinator.assignAITitle`).
     var assignTitle: @MainActor (UUID, String) async -> Void = { _, _ in }
@@ -107,7 +108,11 @@ final class MeetingSummaryOwner {
     /// change (EG-1), so a new release makes an older summary out of date; nil for the rest.
     var artifactRevision: @MainActor (LLMProvider) -> String? = { _ in nil }
     var prepareEGOneOverride:
-      (@MainActor (EGOneSize) -> Result<MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable>)? = nil
+      (
+        @MainActor (EGOneSize) -> Result<
+          MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable
+        >
+      )? = nil
     var overrideArtifactRevision: @MainActor (EGOneSize) -> String? = { _ in nil }
     /// #4319: the app is quitting; an engine lent to a summary must not be loaded or restored.
     var beginTermination: @MainActor () -> Void = {}
@@ -416,7 +421,8 @@ final class MeetingSummaryOwner {
       // read) give no answer, so the new summary is dropped as Cancel does.
       let first =
         firstAttempts[id]
-        ?? (documents.loadState(meetingID) == .loaded && documents.manifest(meetingID)?.summary == nil)
+        ?? (documents.loadState(meetingID) == .loaded
+          && documents.manifest(meetingID)?.summary == nil)
       if first { return }
       discardPreview(meetingID)
     case .comparing(let candidate)? where candidate.replacesNoSummary:
@@ -705,7 +711,10 @@ final class MeetingSummaryOwner {
   /// True once `task` has finished; false as soon as the waiting task is cancelled.
   static func waitUnlessCancelled(_ task: Task<Void, Never>) async -> Bool {
     let shot = OneShot()
-    Task { await task.value; shot.resolve(true) }
+    Task {
+      await task.value
+      shot.resolve(true)
+    }
     return await withTaskCancellationHandler {
       await shot.wait()
     } onCancel: {
@@ -715,7 +724,9 @@ final class MeetingSummaryOwner {
 
   /// One answer, from whichever side gives it first; safe from any thread.
   final class OneShot: Sendable {
-    private let state = OSAllocatedUnfairLock<(waiter: CheckedContinuation<Bool, Never>?, value: Bool?)>(
+    private let state = OSAllocatedUnfairLock<
+      (waiter: CheckedContinuation<Bool, Never>?, value: Bool?)
+    >(
       initialState: (nil, nil))
 
     func wait() async -> Bool {
@@ -820,9 +831,15 @@ final class MeetingSummaryOwner {
       inputs.sources.flatMap { $0.notes.isEmpty ? nil : $0.taggedNotes } ?? inputs.notes
     let answer: MeetingSummary.Written
     do {
+      let callTimeout =
+        local
+        ? (selection.provider == .egM
+          ? max(deps.localCallTimeoutSeconds, EGMSummaryEngine.callTimeoutSeconds)
+          : deps.localCallTimeoutSeconds)
+        : deps.hostedCallTimeoutSeconds
       answer = try await deps.write(
         transcriptText, notesText, inputs.factsBlock, prepared.window,
-        local ? deps.localCallTimeoutSeconds : deps.hostedCallTimeoutSeconds, references, admit,
+        callTimeout, references, admit,
         complete)
     } catch let failure as MeetingSummary.Failure {
       if local {
@@ -831,9 +848,12 @@ final class MeetingSummaryOwner {
       switch failure {
       case .cancelled: return Ending(end: .cancelled)
       case .tooLong, .truncated:
-        return Ending(end: .problem(.modelLimit(LimitFailure(
-          reason: failure == .tooLong ? .tooLong : .truncated,
-          provider: selection.provider, attempt: attempt))))
+        return Ending(
+          end: .problem(
+            .modelLimit(
+              LimitFailure(
+                reason: failure == .tooLong ? .tooLong : .truncated,
+                provider: selection.provider, attempt: attempt))))
       case .windowTooSmall: return Ending(end: .problem(.notForSummaries))
       case .providerFailed:
         return Ending(end: .problem(.providerFailed), generationFailure: "providerFailed")
@@ -866,14 +886,16 @@ final class MeetingSummaryOwner {
     // The meeting changed while the summary was written (a rename, new notes, a Retry, a model
     // change): the answer describes something else and is not saved.
     let latestSelection = preview == nil ? deps.selection() : selection
-    guard currentInputs(
-      meetingID, selection: latestSelection, override: preview, withSources: true) == inputs
+    guard
+      currentInputs(
+        meetingID, selection: latestSelection, override: preview, withSources: true) == inputs
     else {
       return Ending(end: .stale)
     }
     if let preview {
       guard case .generating(let id) = previews[meetingID], id == attempt,
-        documents.manifest(meetingID)?.summary == baseSummary, !documents.hasUnsavedSummary(meetingID)
+        documents.manifest(meetingID)?.summary == baseSummary,
+        !documents.hasUnsavedSummary(meetingID)
       else { return Ending(end: .stale) }
       // #4722: shown by `run` once the attempt has ended, so Keep new is never refused as
       // still writing while the model cleans up.
@@ -909,7 +931,9 @@ final class MeetingSummaryOwner {
   }
 
   /// Publish links only for the exact accepted text. A failed save costs only the links.
-  private func publishReferences(_ meetingID: UUID, answer: MeetingSummary.Written, text: String) async {
+  private func publishReferences(_ meetingID: UUID, answer: MeetingSummary.Written, text: String)
+    async
+  {
     let document = answer.document.flatMap {
       MeetingDocumentHash.sameBytes($0.renderedMarkdownSHA256, MeetingDocumentHash.sha256(text))
         ? $0 : nil
@@ -1012,11 +1036,12 @@ final class MeetingSummaryOwner {
       ? deps.referenceSources(meetingID).flatMap {
         MeetingDocumentHash.sameBytes($0.plainTranscript, transcript.text) ? $0 : nil
       } : nil
-    let revision = if let size = override?.egOneSize {
-      deps.overrideArtifactRevision(size)
-    } else {
-      deps.artifactRevision(selection.provider)
-    }
+    let revision =
+      if let size = override?.egOneSize {
+        deps.overrideArtifactRevision(size)
+      } else {
+        deps.artifactRevision(selection.provider)
+      }
     return Inputs(
       transcript: transcript, notes: notes, factsBlock: factsBlock,
       summaryInputs: SummaryInputs(
@@ -1053,7 +1078,8 @@ final class MeetingSummaryOwner {
       guard let provider = LLMProvider(rawValue: recorded.providerID) else { return true }
       selection = (provider, manual.model)
       choice = HistoryPolishChoice(
-        provider: provider, model: manual.model, egOneSize: manual.egOneSize.flatMap(EGOneSize.init))
+        provider: provider, model: manual.model, egOneSize: manual.egOneSize.flatMap(EGOneSize.init)
+      )
     }
     guard let current = currentInputs(meetingID, selection: selection, override: choice) else {
       return true
@@ -1086,10 +1112,13 @@ final class MeetingSummaryOwner {
     else { return nil }
     var selection = deps.selection()
     var choice: HistoryPolishChoice?
-    if let manual = recorded.modelOverride, let provider = LLMProvider(rawValue: recorded.providerID) {
+    if let manual = recorded.modelOverride,
+      let provider = LLMProvider(rawValue: recorded.providerID)
+    {
       selection = (provider, manual.model)
       choice = HistoryPolishChoice(
-        provider: provider, model: manual.model, egOneSize: manual.egOneSize.flatMap(EGOneSize.init))
+        provider: provider, model: manual.model, egOneSize: manual.egOneSize.flatMap(EGOneSize.init)
+      )
     }
     let current = currentInputs(meetingID, selection: selection, override: choice)?.summaryInputs
     let unsaved = documents.hasUnsavedNotes(meetingID)
@@ -1205,7 +1234,7 @@ final class MeetingSummaryOwner {
   {
     switch provider {
     case .openAI, .gemini, .claude: return .hosted
-    case .ollama, .appleIntelligence, .egOne, .s1Mini: return .local
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini: return .local
     case .none: return .none
     }
   }
@@ -1287,7 +1316,8 @@ final class MeetingSummaryOwner {
         MeetingSummaryFinishedTelemetry(
           outcome: outcome, providerKind: outcome == .noProvider ? .none : kind))
       let reason = generationFailure.map { " reason=\($0)" } ?? ""
-      deps.log("meeting summary finished outcome=\(outcome.rawValue) provider=\(kind.rawValue)\(reason)")
+      deps.log(
+        "meeting summary finished outcome=\(outcome.rawValue) provider=\(kind.rawValue)\(reason)")
     } else {
       deps.log("meeting summary unsettled; stays owed")
     }

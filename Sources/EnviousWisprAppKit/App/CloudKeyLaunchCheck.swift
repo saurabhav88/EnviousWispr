@@ -204,7 +204,7 @@ final class CloudKeyLaunchCheck {
     case .openAI: KeychainManager.openAIKeyID
     case .gemini: KeychainManager.geminiKeyID
     case .claude: KeychainManager.claudeKeyID
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: nil
     }
   }
 }

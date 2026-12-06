@@ -97,7 +97,7 @@ public enum MeetingSummaryReferences {
     // every size failed the long meeting, as its plain prompt also does), hosted routes
     // (qualifying them is cloud spend that needs the founder's approval), and engines that
     // write no summary.
-    case .egOne, .openAI, .gemini, .claude, .s1Mini, .none: return false
+    case .egOne, .egM, .openAI, .gemini, .claude, .s1Mini, .none: return false
     }
   }
 

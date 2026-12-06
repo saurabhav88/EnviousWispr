@@ -135,7 +135,7 @@ public struct DefaultPromptPlanner: PromptPlanning {
       // could only arise from upstream publishing a different format, which
       // would be a new artifact and a new manifest.
       return .s1ControlLine
-    case .appleIntelligence, .none:
+    case .appleIntelligence, .egM, .none:
       // Should not reach the planner — Apple Intelligence has its own prompt path
       // (`LLMPolishStep` branches before planning). Fall back to the fixed cloud prompt,
       // which is provider-agnostic and mode-independent.

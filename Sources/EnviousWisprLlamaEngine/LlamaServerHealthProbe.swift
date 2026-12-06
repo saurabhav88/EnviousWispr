@@ -65,7 +65,7 @@ package enum LlamaServerHealthProbe {
     case .s1Mini:
       spec = .s1Mini
     // #4473: EG-1 is probed by its own engine, with its own connector.
-    case .egOne, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none:
+    case .egOne, .egM, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none:
       preconditionFailure(
         "LlamaServerHealthProbe probes a model on llama-server; \(modelID.provider) is not one")
     }

@@ -1,0 +1,388 @@
+import EnviousWisprCore
+import EnviousWisprLLM
+import EnviousWisprLocalPolish
+import EnviousWisprServices
+import Foundation
+import os
+
+/// Owns the private `llama-server-egm` process for one EnviousMeet `EG-M` summary attempt.
+///
+/// Runs through a dedicated symlink (`Models/eg-m/bin/llama-server-egm` -> bundled `llama-server`)
+/// and a private `ewlp` Unix socket + `EW_STOP_ON_STDIN_EOF=1` pipe so `EG-M` never touches or
+/// evicts dictation's bundled `envious-decode` or `S1-mini` (`llama-server`) helper, and exits
+/// cleanly as soon as the attempt finishes.
+@MainActor
+final class EGMSummaryEngine {
+  static let versionLabel = "EG-M V1.0"
+  static let downloadSizeLabel = "6.0 GB"
+  static let artifactRevision = "egm-1.0-g4-12b-biz-v2-s045-v52m"
+  static let contextTokens = 49_152
+  static let outputReserveTokens = 2_304
+  static let loraScale = 0.45
+  static let callTimeoutSeconds: Double = 900
+
+  nonisolated static var modelDirectory: URL {
+    FileManager.default.homeDirectoryForCurrentUser
+      .appendingPathComponent(
+        "Library/Application Support/EnviousWispr/Models/eg-m", isDirectory: true)
+  }
+
+  nonisolated static var modelURL: URL {
+    modelDirectory.appendingPathComponent("gemma-4-12b-it-IQ4_XS.gguf")
+  }
+
+  nonisolated static var loraURL: URL {
+    modelDirectory.appendingPathComponent("egm-12b-biz-dpo-v2-lora.gguf")
+  }
+
+  nonisolated static var serverSymlinkURL: URL {
+    modelDirectory.appendingPathComponent("bin", isDirectory: true)
+      .appendingPathComponent("llama-server-egm")
+  }
+
+  nonisolated static var bundledLlamaServerURL: URL? {
+    guard let bundled = Bundle.main.url(forResource: "llama-server", withExtension: nil),
+      FileManager.default.isExecutableFile(atPath: bundled.path)
+    else { return nil }
+    return bundled
+  }
+
+  nonisolated static var isInstalled: Bool {
+    let fm = FileManager.default
+    return bundledLlamaServerURL != nil
+      && fm.fileExists(atPath: modelURL.path)
+      && fm.fileExists(atPath: loraURL.path)
+  }
+
+  nonisolated static var installState: EGOneInstallState {
+    isInstalled ? .installed(version: "1.0") : .notInstalled
+  }
+
+  private struct OwnedChild: @unchecked Sendable {
+    let process: Process
+    let connection: LocalPolishLaunchConnection
+  }
+
+  private(set) var isTerminating = false
+  private let ownedChild = OSAllocatedUnfairLock<OwnedChild?>(initialState: nil)
+  private let send: LocalPolishHelperExchange.Perform
+
+  init(send: @escaping LocalPolishHelperExchange.Perform = LocalPolishHelperExchange.perform) {
+    self.send = send
+  }
+
+  func beginTermination() {
+    isTerminating = true
+    let child = ownedChild.withLock { current -> OwnedChild? in
+      let taken = current
+      current = nil
+      return taken
+    }
+    if let child {
+      child.connection.release()
+      if child.process.isRunning {
+        child.process.terminate()
+      }
+    }
+  }
+
+  func prepare() -> Result<MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable> {
+    guard !isTerminating, SettingsManager.supportsEGMOnThisMac, Self.isInstalled else {
+      return .failure(.notReady)
+    }
+    let attempt = Attempt(engine: self)
+    return .success(
+      MeetingSummaryProviders.Prepared(
+        execution: .local,
+        window: MeetingSummary.Window(
+          contextTokens: Self.contextTokens,
+          outputReserveTokens: Self.outputReserveTokens,
+          recovery: .highlights,
+          usesEGMRecipe: true),
+        complete: { stage, messagesJSON in
+          try await attempt.complete(stage: stage, messagesJSON: messagesJSON)
+        },
+        finish: { await attempt.finish() },
+        borrow: { try await attempt.borrow() },
+        artifactRevision: Self.artifactRevision))
+  }
+
+  private func clearOwnedChild(matching process: Process? = nil) -> OwnedChild? {
+    ownedChild.withLock { state -> OwnedChild? in
+      guard let current = state else { return nil }
+      if let process, current.process !== process { return nil }
+      state = nil
+      return current
+    }
+  }
+
+  @MainActor
+  final class Attempt {
+    private weak var engine: EGMSummaryEngine?
+    private var endpoint: LocalPolishEndpoint?
+    private var activeChild: OwnedChild?
+    private var finished = false
+
+    init(engine: EGMSummaryEngine) {
+      self.engine = engine
+    }
+
+    func borrow() async throws -> MeetingSummaryProviders.BorrowOutcome {
+      guard let engine, !engine.isTerminating, !finished else { throw CancellationError() }
+      if let existing = activeChild, existing.process.isRunning, endpoint != nil {
+        return .ready
+      }
+      await teardownActiveChild()
+
+      guard let bundled = EGMSummaryEngine.bundledLlamaServerURL else {
+        throw LLMError.requestFailed("Bundled llama-server is missing for EG-M")
+      }
+      let loraPath = EGMSummaryEngine.loraURL.path
+      guard !loraPath.contains(","), !loraPath.contains(":") else {
+        throw LLMError.requestFailed("Invalid EG-M adapter path")
+      }
+
+      let symlinkURL = try ensureServerSymlink(to: bundled)
+      Self.reapOrphans(binaryPath: symlinkURL.path)
+
+      let secret = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+      let connection = try LocalPolishLaunchConnection.create(secret: secret)
+      do {
+        try connection.writeKeyFile()
+      } catch {
+        connection.release()
+        throw error
+      }
+
+      let proc = Process()
+      proc.executableURL = symlinkURL
+      proc.arguments = Self.launchArguments(
+        modelPath: EGMSummaryEngine.modelURL.path,
+        loraPath: loraPath,
+        inputs: connection.inputs)
+      proc.standardInput = connection.standardInput
+      proc.standardOutput = FileHandle.nullDevice
+      proc.standardError = FileHandle.nullDevice
+      var env = ProcessInfo.processInfo.environment
+      env["EW_STOP_ON_STDIN_EOF"] = "1"
+      proc.environment = env
+
+      do {
+        try proc.run()
+        connection.closeParentReadEnd()
+      } catch {
+        connection.closeParentReadEnd()
+        connection.release()
+        throw error
+      }
+
+      let child = OwnedChild(process: proc, connection: connection)
+      activeChild = child
+      engine.ownedChild.withLock { $0 = child }
+
+      let ep = LocalPolishEndpoint(
+        socketPath: connection.inputs.socketPath,
+        authToken: connection.inputs.secret,
+        contextTokens: EGMSummaryEngine.contextTokens)
+
+      do {
+        try await waitForHealthy(process: proc, endpoint: ep, send: engine.send)
+        connection.removeKeyFile()
+        try await verifyLoRAAdapter(endpoint: ep, send: engine.send)
+        guard !engine.isTerminating, !finished else { throw CancellationError() }
+        endpoint = ep
+        return .ready
+      } catch {
+        await teardownActiveChild()
+        throw error
+      }
+    }
+
+    func complete(stage: String, messagesJSON: String) async throws -> String {
+      guard let engine, !engine.isTerminating, !finished, let endpoint else {
+        throw LLMError.requestFailed("EG-M is not running")
+      }
+      guard let rawData = messagesJSON.data(using: .utf8),
+        let messages = try JSONSerialization.jsonObject(with: rawData) as? [[String: Any]]
+      else {
+        throw MeetingSummary.Failure.providerFailed
+      }
+
+      for attemptThink in [true, false] {
+        try Task.checkCancellation()
+        let maxTokens = stage == "map" ? 1792 : (attemptThink ? 3584 : 2304)
+        let payload: [String: Any] = [
+          "messages": messages,
+          "max_tokens": maxTokens,
+          "temperature": 0,
+          "stream": false,
+          "chat_template_kwargs": ["enable_thinking": attemptThink],
+        ]
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        let request = LocalPolishHelperRequest(
+          method: .post,
+          path: "/v1/chat/completions",
+          body: body,
+          timeout: .seconds(EGMSummaryEngine.callTimeoutSeconds + 10))
+
+        let response: LocalPolishHelperResponse
+        do {
+          response = try await engine.send(request, endpoint)
+        } catch LocalPolishHelperClientError.timedOut {
+          throw MeetingSummary.Failure.timedOut
+        } catch LocalPolishHelperClientError.notConnectable {
+          throw URLError(.cannotConnectToHost)
+        } catch LocalPolishHelperClientError.connectionLost {
+          throw URLError(.networkConnectionLost)
+        }
+
+        if response.status != 200 {
+          if response.status == 400, Self.isContextOverflow(response.body) {
+            throw LLMError.classified(.inputTooLong)
+          }
+          throw LLMError.requestFailed("EG-M summary HTTP \(response.status)")
+        }
+
+        let json = try? JSONSerialization.jsonObject(with: response.body) as? [String: Any]
+        let choice = (json?["choices"] as? [[String: Any]])?.first
+        if (choice?["finish_reason"] as? String)?.lowercased() == "length" {
+          if attemptThink { continue }
+          throw MeetingSummary.Failure.truncated
+        }
+        let rawContent = (choice?["message"] as? [String: Any])?["content"] as? String ?? ""
+        let cleaned = EGMSummaryRecipe.stripInlineThink(rawContent)
+        guard !cleaned.isEmpty else { throw MeetingSummary.Failure.empty }
+        return cleaned
+      }
+      throw MeetingSummary.Failure.truncated
+    }
+
+    func finish() async {
+      guard !finished else { return }
+      finished = true
+      await teardownActiveChild()
+    }
+
+    private func teardownActiveChild() async {
+      endpoint = nil
+      let child = activeChild
+      activeChild = nil
+      guard let child else { return }
+      _ = engine?.clearOwnedChild(matching: child.process)
+      child.connection.release()
+
+      let proc = child.process
+      if proc.isRunning {
+        Task.detached {
+          let deadline = ContinuousClock.now + .seconds(5)
+          while proc.isRunning, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          if proc.isRunning {
+            proc.terminate()
+          }
+        }
+      }
+    }
+
+    private func ensureServerSymlink(to target: URL) throws -> URL {
+      let symlink = EGMSummaryEngine.serverSymlinkURL
+      let binDir = symlink.deletingLastPathComponent()
+      let fm = FileManager.default
+      try fm.createDirectory(at: binDir, withIntermediateDirectories: true)
+      try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binDir.path)
+
+      if let existingTarget = try? fm.destinationOfSymbolicLink(atPath: symlink.path) {
+        if existingTarget == target.path { return symlink }
+        try fm.removeItem(at: symlink)
+      } else if fm.fileExists(atPath: symlink.path) {
+        try fm.removeItem(at: symlink)
+      }
+      try fm.createSymbolicLink(atPath: symlink.path, withDestinationPath: target.path)
+      return symlink
+    }
+
+    private static func reapOrphans(binaryPath: String) {
+      let escaped = NSRegularExpression.escapedPattern(for: binaryPath)
+      let sweep = Process()
+      sweep.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+      sweep.arguments = ["-f", "^\(escaped)( |$)"]
+      sweep.standardOutput = FileHandle.nullDevice
+      sweep.standardError = FileHandle.nullDevice
+      do {
+        try sweep.run()
+        sweep.waitUntilExit()
+      } catch {
+        // Sweep failure should not block a clean launch attempt.
+      }
+    }
+
+    private static func launchArguments(
+      modelPath: String, loraPath: String, inputs: LocalPolishLaunchConnection.Inputs
+    ) -> [String] {
+      [
+        "-m", modelPath,
+        "--host", inputs.socketPath,
+        "-c", String(EGMSummaryEngine.contextTokens),
+        "--api-key-file", inputs.keyFileURL.path,
+        "-fa", "on",
+        "--cache-type-k", "q8_0",
+        "--cache-type-v", "q8_0",
+        "--cache-ram", "0",
+        "--cache-prompt",
+        "--jinja",
+        "-np", "1",
+        "--repeat-penalty", "1.0",
+        "--dry-multiplier", "0.8",
+        "--dry-allowed-length", "4",
+        "--dry-penalty-last-n", "256",
+        "--reasoning", "on",
+        "--reasoning-format", "deepseek",
+        "--reasoning-budget", "512",
+        "--lora-scaled", "\(loraPath):\(String(format: "%.4f", EGMSummaryEngine.loraScale))",
+        "--sleep-idle-seconds", "120",
+      ]
+    }
+
+    private func waitForHealthy(
+      process: Process, endpoint: LocalPolishEndpoint, send: LocalPolishHelperExchange.Perform
+    ) async throws {
+      let deadline = ContinuousClock.now + .seconds(120)
+      while ContinuousClock.now < deadline {
+        try Task.checkCancellation()
+        if !process.isRunning {
+          throw LLMError.requestFailed(
+            "EG-M server exited during boot (\(process.terminationStatus))")
+        }
+        let req = LocalPolishHelperRequest(method: .get, path: "/health", timeout: .seconds(2))
+        if let resp = try? await send(req, endpoint), resp.status == 200 {
+          return
+        }
+        try await Task.sleep(for: .milliseconds(250))
+      }
+      throw MeetingSummary.Failure.timedOut
+    }
+
+    private func verifyLoRAAdapter(
+      endpoint: LocalPolishEndpoint, send: LocalPolishHelperExchange.Perform
+    ) async throws {
+      let req = LocalPolishHelperRequest(
+        method: .get, path: "/lora-adapters", timeout: .seconds(5))
+      let resp = try await send(req, endpoint)
+      guard resp.status == 200,
+        let adapters = try? JSONSerialization.jsonObject(with: resp.body) as? [[String: Any]],
+        adapters.contains(where: { ($0["scale"] as? Double ?? 0.0) > 0.0 })
+      else {
+        throw LLMError.requestFailed("EG-M LoRA adapter activation check failed")
+      }
+    }
+
+    private static func isContextOverflow(_ data: Data) -> Bool {
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+      if (json?["error"] as? [String: Any])?["type"] as? String == "exceed_context_size_error" {
+        return true
+      }
+      return OllamaConnector.isContextOverflow(String(decoding: data, as: UTF8.self))
+    }
+  }
+}

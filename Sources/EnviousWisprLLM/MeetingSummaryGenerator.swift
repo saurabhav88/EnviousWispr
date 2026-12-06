@@ -62,7 +62,7 @@ public enum MeetingSummary {
         return .notForSummaries
       }
       return .supported(ollamaModelIsRemote == true ? .hosted : .local)
-    case .appleIntelligence, .egOne: return .supported(.local)
+    case .appleIntelligence, .egOne, .egM: return .supported(.local)
     case .s1Mini: return .notForSummaries
     case .none: return .noProvider
     }
@@ -98,11 +98,12 @@ public enum MeetingSummary {
     /// #5027: when true (Apple Intelligence), a call hitting its timeout or cancelled by the
     /// caller returns immediately without awaiting a stubborn child that ignores `Task.cancel()`.
     public let abandonsTimedOutCall: Bool
+    public let usesEGMRecipe: Bool
 
     public init(
       contextTokens: Int, outputReserveTokens: Int, listTarget: ListTarget = .words,
       endReminder: Bool = false, recovery: Recovery = .none,
-      abandonsTimedOutCall: Bool = false
+      abandonsTimedOutCall: Bool = false, usesEGMRecipe: Bool = false
     ) {
       self.contextTokens = contextTokens
       self.outputReserveTokens = outputReserveTokens
@@ -110,6 +111,7 @@ public enum MeetingSummary {
       self.endReminder = endReminder
       self.recovery = recovery
       self.abandonsTimedOutCall = abandonsTimedOutCall
+      self.usesEGMRecipe = usesEGMRecipe
     }
   }
 
@@ -223,7 +225,9 @@ public enum MeetingSummary {
       title = String(title.dropFirst(2)).trimmingCharacters(in: .whitespaces)
     }
     // A wrapper only when it wraps the whole title: a pair of quotes or of bold marks.
-    for (open, close) in [("\"", "\""), ("“", "”"), ("„", "“"), ("«", "»"), ("'", "'"), ("**", "**")] {
+    for (open, close) in [
+      ("\"", "\""), ("“", "”"), ("„", "“"), ("«", "»"), ("'", "'"), ("**", "**"),
+    ] {
       if title.count > open.count + close.count, title.hasPrefix(open), title.hasSuffix(close) {
         title = String(title.dropFirst(open.count).dropLast(close.count))
           .trimmingCharacters(in: .whitespaces)
@@ -563,7 +567,8 @@ public enum MeetingSummary {
         plan(
           transcript: transcript, notes: notes, facts: block, window: window, counting: counting,
           referencing: referencing),
-        transcript: transcript, facts: block, referencing: referencing, listTarget: window.listTarget,
+        transcript: transcript, facts: block, referencing: referencing,
+        listTarget: window.listTarget,
         endReminder: window.endReminder, timeoutSeconds: callTimeoutSeconds,
         abandonsTimedOutCall: window.abandonsTimedOutCall, waitForDeadline: waitForDeadline,
         attempts: attempts, admit: admit, complete: complete)
@@ -571,6 +576,11 @@ public enum MeetingSummary {
       return withReferences(written, references)
     }
     func runWithReplan() async throws -> Written {
+      if window.usesEGMRecipe {
+        return try await EGMSummaryRecipe.write(
+          transcript: transcript, notes: notes, facts: block, window: window,
+          callTimeoutSeconds: callTimeoutSeconds, admit: admit, complete: complete)
+      }
       do { return try await run(.estimate) } catch is ContextExceeded {}
       do { return try await run(.bytes) } catch is ContextExceeded { throw Failure.tooLong }
     }

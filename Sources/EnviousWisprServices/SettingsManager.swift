@@ -181,8 +181,14 @@ public final class SettingsManager {
     SettingsManager.meetingSummaryCloudModelMemoryKey,
     "s1MiniStyling", "s1MiniStructure", "s1MiniContext",
     "automaticDictationPasteEnabled",
-    "autoCopyToClipboard", "meetingCaptureCallSound", "meetingCallSoundExplained", "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute", "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingCallDetection", "meetingCallAppsOff", "meetingCallNoCounts", "meetingCallFirstTipShown", "meetingLanguageMode", "meetingTranscriptEngine", "meetingLiveWordsEngine", "meetingLiveWordsLanguage", "hotkeyEnabled", "vadAutoStop", "vadSilenceTimeout",
-    "vadSensitivity", "vadEnergyGate", "silentMicWarnings", "onboardingState", "hasCompletedOnboarding",
+    "autoCopyToClipboard", "meetingCaptureCallSound", "meetingCallSoundExplained",
+    "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute",
+    "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingCallDetection",
+    "meetingCallAppsOff", "meetingCallNoCounts", "meetingCallFirstTipShown", "meetingLanguageMode",
+    "meetingTranscriptEngine", "meetingLiveWordsEngine", "meetingLiveWordsLanguage",
+    "hotkeyEnabled", "vadAutoStop", "vadSilenceTimeout",
+    "vadSensitivity", "vadEnergyGate", "silentMicWarnings", "onboardingState",
+    "hasCompletedOnboarding",
     SettingsManager.onboardingCheckpointKey,
     "cancelKeyCode", "cancelModifiersRaw", "recordUnpolishedBinding",
     "toggleKeyCode", "toggleModifiersRaw",
@@ -197,13 +203,15 @@ public final class SettingsManager {
     "spokenPunctuationStartWords", "spokenPunctuationEnglishPeriodWord", "casualModeEnabled",
     "crashRecoveryEnabled", "shareUsageMetrics", "sendCrashReports", "contactsSyncOnLaunchEnabled",
     "isDebugModeEnabled", "debugLogLevel",
-    "egOneSize", "whisperKitLanguage", "languageMode", "englishSpelling", "dictationTranslationTarget",
+    "egOneSize", "whisperKitLanguage", "languageMode", "englishSpelling",
+    "dictationTranslationTarget",
     "selectedInputDeviceUID", "preferredInputDeviceIDOverride", "inputChannelByDeviceUID",
     "useStreamingASR", "livePreviewEnabled", "livePreviewEngine",
     "warmEnginePolicy", "appearancePreference",
     "overlayPillPosition",
     "recordingPillDesignWithoutWords", "recordingPillDesignWithWords",
-    "showBluetoothTips", "showInDock", "showMenuBarUpdateAlert", "playRecordingSounds", "recordingSoundPairing",
+    "showBluetoothTips", "showInDock", "showMenuBarUpdateAlert", "playRecordingSounds",
+    "recordingSoundPairing",
     "otherAudioWhileDictating", "learnFromEdits", "fixLearnedWords",
     "saveDictationRecordings", "dictationRecordingRetention", "meetingRecordingRetention",
     "recordingStorageWarningThreshold", "recordingThresholdBehavior",
@@ -434,6 +442,8 @@ public final class SettingsManager {
       return "apple-intelligence"
     case .egOne:
       return LLMProvider.egOneModelName
+    case .egM:
+      return LLMProvider.egMModelName
     case .s1Mini:
       return LLMProvider.s1MiniModelName
     case .ollama:
@@ -505,7 +515,8 @@ public final class SettingsManager {
   /// Transcribe a File's own memory, written only while the import overrides dictation.
   public private(set) var fileImportCloudModelMemory: CloudModelMemory {
     didSet {
-      Self.persist(fileImportCloudModelMemory, key: Self.fileImportCloudModelMemoryKey, in: defaults)
+      Self.persist(
+        fileImportCloudModelMemory, key: Self.fileImportCloudModelMemoryKey, in: defaults)
     }
   }
 
@@ -808,8 +819,9 @@ public final class SettingsManager {
     }
     switch source {
     case .appleIntelligence: return .appleIntelligence
-    // EG-1 writes summaries, loaded only while one is written (#4319).
-    case .egOne: return .egOne
+    // EG-1 no longer summarizes once EG-M is supported; 16 GB+ Macs move to EG-M, <16 GB Macs use Apple Intelligence.
+    case .egOne: return Self.supportsEGMOnThisMac ? .egM : .appleIntelligence
+    case .egM: return .egM
     // Decision 14 taken literally (plan I5): an Ollama user keeps provider AND model, even an
     // EG-1/S1 Ollama model that cannot summarize; capability reports that, never migration.
     case .ollama: return .ollama
@@ -845,6 +857,35 @@ public final class SettingsManager {
     meetingSummaryOllamaModel = ollamaModel
     recordCloudModel(llmModel, for: mapped, in: \.meetingSummaryCloudModelMemory)
     meetingSummaryLLMProvider = mapped
+    return true
+  }
+
+  public nonisolated static var supportsEGMOnThisMac: Bool {
+    ProcessInfo.processInfo.physicalMemory >= 16 * 1_073_741_824
+  }
+
+  public static let meetingSummaryEGMMigrationKey = "meetingSummaryEGMMigration.v1"
+
+  @discardableResult
+  public func migrateMeetingSummaryEGOneToEGMIfNeeded() -> Bool {
+    guard !defaults.bool(forKey: Self.meetingSummaryEGMMigrationKey) else { return false }
+    guard onboardingState == .completed || onboardingEverCompleted else { return false }
+    guard meetingSummaryLLMProvider == .egOne else {
+      if meetingSummaryLLMProvider != nil {
+        defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
+      }
+      return false
+    }
+    defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
+    isApplyingSystemWrite = true
+    defer { isApplyingSystemWrite = false }
+    if Self.supportsEGMOnThisMac {
+      meetingSummaryLLMModel = LLMProvider.egMModelName
+      meetingSummaryLLMProvider = .egM
+    } else {
+      meetingSummaryLLMModel = "apple-intelligence"
+      meetingSummaryLLMProvider = .appleIntelligence
+    }
     return true
   }
 
@@ -1145,6 +1186,7 @@ public final class SettingsManager {
         // #4287: a fresh install maps its summary engine from the polish engine it just
         // picked; a no-op once a choice is stored.
         migrateMeetingSummaryEngineIfNeeded()
+        migrateMeetingSummaryEGOneToEGMIfNeeded()
       }
       onChange?(.onboardingState)
     }
@@ -2119,6 +2161,7 @@ public final class SettingsManager {
     // #1271: fixed literal, the apple-intelligence pattern — Services cannot
     // import the LLM-module manifest; version detail rides eg1.* telemetry.
     case .egOne: return LLMProvider.egOneModelName
+    case .egM: return LLMProvider.egMModelName
     // #2649: same fixed-literal pattern. The value is deliberately NOT the
     // Ollama route's id, so polish telemetry can tell the managed path from a
     // model the user pulled themselves.
@@ -2390,7 +2433,8 @@ public final class SettingsManager {
       defaults.object(forKey: "keepDictationsOutOfClipboardHistory") as? Bool
       ?? SettingsDefaultValues.keepDictationsOutOfClipboardHistory
     remoteDesktopPasteMode =
-      defaults.string(forKey: "remoteDesktopPasteMode").flatMap(RemoteDesktopPasteMode.init(rawValue:))
+      defaults.string(forKey: "remoteDesktopPasteMode").flatMap(
+        RemoteDesktopPasteMode.init(rawValue:))
       ?? SettingsDefaultValues.remoteDesktopPasteMode
     quickAddClipboardFallback =
       defaults.object(forKey: "quickAddClipboardFallback") as? Bool
@@ -2444,7 +2488,8 @@ public final class SettingsManager {
       defaults.set(SettingsDefaultValues.learnFromEdits, forKey: "learnFromEdits")
     }
 
-    fixLearnedWords = defaults.object(forKey: "fixLearnedWords") as? Bool
+    fixLearnedWords =
+      defaults.object(forKey: "fixLearnedWords") as? Bool
       ?? SettingsDefaultValues.fixLearnedWords
     // #3147: absent or unknown values resolve to the canonical defaults, never seeded, so an
     // unreadable value cannot turn on deletion.
@@ -2637,6 +2682,7 @@ public final class SettingsManager {
       \.fileImportCloudModelMemory, key: Self.fileImportCloudModelMemoryKey,
       rawModel: rawFileImportLLMModel, provider: fileImportLLMProvider)
     let migratedSummary = migrateMeetingSummaryEngineIfNeeded()
+    migrateMeetingSummaryEGOneToEGMIfNeeded()
     seedCloudModelMemoryIfAbsent(
       \.meetingSummaryCloudModelMemory, key: Self.meetingSummaryCloudModelMemoryKey,
       rawModel: migratedSummary ? rawLLMModel : rawMeetingSummaryLLMModel,
@@ -2693,7 +2739,7 @@ public final class SettingsManager {
   ) -> DiscoveredModelRepair {
     switch provider {
     case .openAI, .gemini, .claude: return DiscoveredModelRepair()
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: break
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: break
     }
     if models.isEmpty {
       // #1305: for Ollama, empty discovery means NOTHING is installed (or, since #2884,

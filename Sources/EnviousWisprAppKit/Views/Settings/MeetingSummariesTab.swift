@@ -7,25 +7,27 @@ import SwiftUI
 /// #4287: the engines the Summaries tab offers, in the AI Polish list's order. S1-mini is left
 /// out (founder 2026-10-31: tested, not good enough to summarize).
 enum MeetingSummaryEngineChoices {
-  static let providers: [PolishRailProvider] = PolishRailCatalog.all.filter {
-    $0.provider != .s1Mini
-  }
+  static let providers: [PolishRailProvider] =
+    [PolishRailCatalog.egM]
+    + PolishRailCatalog.all.filter {
+      $0.provider != .egOne && $0.provider != .s1Mini
+    }
 
-  /// Whether a provider card can be picked now. The single gate is `MeetingSummary.capability`
-  /// (native EG-1 summarizes since #4319).
+  /// Whether a provider card can be picked now. The single gate is `MeetingSummary.capability`.
   static func isSelectable(_ provider: LLMProvider) -> Bool {
     switch provider {
-    case .egOne:
-      return MeetingSummary.capability(
-        .egOne, model: LLMProvider.egOneModelName, ollamaModelIsRemote: nil) != .notForSummaries
+    case .egM: return SettingsManager.supportsEGMOnThisMac
     case .appleIntelligence, .ollama, .openAI, .gemini, .claude: return true
-    case .s1Mini, .none: return false
+    case .egOne, .s1Mini, .none: return false
     }
   }
 
   /// The line under a card's name: where it runs, or that it is not ready to pick yet.
   static func subtitle(for entry: PolishRailProvider) -> String {
-    isSelectable(entry.provider)
+    if entry.provider == .egM && !SettingsManager.supportsEGMOnThisMac {
+      return "Needs 16 GB of memory"
+    }
+    return isSelectable(entry.provider)
       ? entry.group.heading : String(localized: MeetingsCopy.engineComingSoon)
   }
 }
@@ -139,8 +141,7 @@ struct MeetingSummariesTab: View {
   /// Pure, for tests: nil says nothing (no engine, or a state never observed).
   static func cardStatus(
     provider: LLMProvider, model: String, facts: PolishSetupFacts, healthApplies: Bool
-  ) -> ProviderStatus?
-  {
+  ) -> ProviderStatus? {
     guard provider != .none else { return nil }
     if MeetingSummary.capability(provider, model: model, ollamaModelIsRemote: nil)
       == .notForSummaries

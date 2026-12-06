@@ -278,7 +278,7 @@ enum OllamaModelPickerPresentation {
     switch provider {
     case .openAI, .gemini, .claude:
       return cloudGroups(from: models, chosenModel: chosenModel, list: list)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       break
     }
     var recommended: [LLMModelInfo] = []
@@ -428,8 +428,9 @@ struct AIPolishSettingsView: View {
               Text(SettingsItemCopy.AIPolish.enable)
                 .settingsRowTitle()
               Text(
-                String(localized: SettingsItemCopy.AIPolish.enableShort))
-                .settingsReadingCopy()
+                String(localized: SettingsItemCopy.AIPolish.enableShort)
+              )
+              .settingsReadingCopy()
             }
           }
           .toggleStyle(BrandedToggleStyle())
@@ -443,7 +444,8 @@ struct AIPolishSettingsView: View {
       if settings.llmProvider != .none {
         VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
           SettingsSectionHeading(
-            map: .id(.sectionAiPolishModel), casing: .uppercased) {
+            map: .id(.sectionAiPolishModel), casing: .uppercased
+          ) {
             Text(SettingsCopy.frozenPerRecording)
               .font(.stHelper)
               .foregroundStyle(Color.stTextSecondary)
@@ -460,9 +462,10 @@ struct AIPolishSettingsView: View {
           SettingsRow(
             map: .id(.dictationOutputLanguage),
             icon: "globe",
-            runtimeShort: String(localized: canTranslate
-              ? SettingsItemCopy.AIPolish.translationSummary
-              : SettingsItemCopy.AIPolish.translationUnavailable),
+            runtimeShort: String(
+              localized: canTranslate
+                ? SettingsItemCopy.AIPolish.translationSummary
+                : SettingsItemCopy.AIPolish.translationUnavailable),
             resolvedHelp: String(localized: SettingsItemCopy.AIPolish.translationHelp)
           ) {
             if canTranslate {
@@ -493,11 +496,12 @@ struct AIPolishSettingsView: View {
   }
 
   private func translationLabel(_ target: DictationTranslationTarget?) -> String {
-    guard let target else { return String(localized: SettingsItemCopy.AIPolish.translationSameAsSpoken) }
+    guard let target else {
+      return String(localized: SettingsItemCopy.AIPolish.translationSameAsSpoken)
+    }
     return Locale.current.localizedString(forLanguageCode: target.rawValue) ?? target.promptName
   }
 }
-
 
 // MARK: - S1-mini control-line card visibility (#2649)
 
@@ -512,7 +516,7 @@ enum S1ControlCardVisibility {
     switch provider {
     case .s1Mini: return true
     case .ollama: return OllamaSetupService.isS1MiniModel(effectiveModel)
-    case .egOne, .appleIntelligence, .openAI, .gemini, .claude, .none: return false
+    case .egOne, .egM, .appleIntelligence, .openAI, .gemini, .claude, .none: return false
     }
   }
 }
@@ -536,31 +540,41 @@ enum S1ControlCopy {
       "AI Polish, S1-mini writing-style card on Transcribe a File: introduction. %@ is the model name, S1-mini. Keep Superwhisper as written."
   )
 
-  static let stylingLabelResource = LocalizedStringResource("Tone", comment: "AI Polish, S1-mini writing-style card: the tone setting's name.")
+  static let stylingLabelResource = LocalizedStringResource(
+    "Tone", comment: "AI Polish, S1-mini writing-style card: the tone setting's name.")
   static var stylingLabel: String { String(localized: stylingLabelResource) }
-  static let stylingShortResource = LocalizedStringResource("Choose how formal your text sounds.",
+  static let stylingShortResource = LocalizedStringResource(
+    "Choose how formal your text sounds.",
     comment: "AI Polish, S1-mini: the line under Tone.")
-  static let structureLabelResource = LocalizedStringResource("Structure",
+  static let structureLabelResource = LocalizedStringResource(
+    "Structure",
     comment: "AI Polish, S1-mini writing-style card: the structure setting's name.")
   static var structureLabel: String { String(localized: structureLabelResource) }
-  static let structureShortResource = LocalizedStringResource("Keep sentences or turn spoken items into lists.",
+  static let structureShortResource = LocalizedStringResource(
+    "Keep sentences or turn spoken items into lists.",
     comment: "AI Polish, S1-mini: the line under Structure.")
-  static let contextLabelResource = LocalizedStringResource("Context",
+  static let contextLabelResource = LocalizedStringResource(
+    "Context",
     comment: "AI Polish, S1-mini writing-style card: the context setting's name.")
   static var contextLabel: String { String(localized: contextLabelResource) }
-  static let contextShortResource = LocalizedStringResource("Format dictated greetings and sign-offs as email.",
+  static let contextShortResource = LocalizedStringResource(
+    "Format dictated greetings and sign-offs as email.",
     comment: "AI Polish, S1-mini: the line under Context.")
 
   static func labelResource(for styling: S1Styling) -> LocalizedStringResource {
     switch styling {
     case .casual:
-      return LocalizedStringResource("Casual", comment: "AI Polish, S1-mini writing-style card: tone option.")
+      return LocalizedStringResource(
+        "Casual", comment: "AI Polish, S1-mini writing-style card: tone option.")
     case .semiCasual:
-      return LocalizedStringResource("Semi-casual", comment: "AI Polish, S1-mini writing-style card: tone option.")
+      return LocalizedStringResource(
+        "Semi-casual", comment: "AI Polish, S1-mini writing-style card: tone option.")
     case .semiFormal:
-      return LocalizedStringResource("Semi-formal", comment: "AI Polish, S1-mini writing-style card: tone option.")
+      return LocalizedStringResource(
+        "Semi-formal", comment: "AI Polish, S1-mini writing-style card: tone option.")
     case .formal:
-      return LocalizedStringResource("Formal", comment: "AI Polish, S1-mini writing-style card: tone option.")
+      return LocalizedStringResource(
+        "Formal", comment: "AI Polish, S1-mini writing-style card: tone option.")
     }
   }
 
@@ -571,10 +585,12 @@ enum S1ControlCopy {
   static func labelResource(for structure: S1Structure) -> LocalizedStringResource {
     switch structure {
     case .prose:
-      return LocalizedStringResource("Prose",
+      return LocalizedStringResource(
+        "Prose",
         comment: "AI Polish, S1-mini writing-style card: structure option: plain sentences.")
     case .lists:
-      return LocalizedStringResource("Lists",
+      return LocalizedStringResource(
+        "Lists",
         comment: "AI Polish, S1-mini writing-style card: structure option: bullet points.")
     }
   }
@@ -586,9 +602,11 @@ enum S1ControlCopy {
   static func labelResource(for context: S1Context) -> LocalizedStringResource {
     switch context {
     case .general:
-      return LocalizedStringResource("General", comment: "AI Polish, S1-mini writing-style card: context option.")
+      return LocalizedStringResource(
+        "General", comment: "AI Polish, S1-mini writing-style card: context option.")
     case .email:
-      return LocalizedStringResource("Email",
+      return LocalizedStringResource(
+        "Email",
         comment: "AI Polish, S1-mini writing-style card: context option: an email layout.")
     }
   }

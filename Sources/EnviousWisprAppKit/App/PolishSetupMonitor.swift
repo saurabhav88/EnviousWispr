@@ -625,7 +625,7 @@ final class PolishSetupMonitor {
           return nil
         }
         return .cloudKeyRejected
-      case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+      case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
         return nil
       }
     case .ollamaUnreachable:
@@ -733,7 +733,8 @@ final class PolishSetupMonitor {
         }
       case .cloudModelUnavailable?:
         if outcome.setupProblem == .cloudModelUnavailable {
-          recordCloudModelTake(works: false, take: take, configuration: configuration,
+          recordCloudModelTake(
+            works: false, take: take, configuration: configuration,
             observedAt: outcome.observedAt)
         }
       case .localEngineNotReady?, .localEngineDownloadPending?, .ollamaUnreachable?,
@@ -918,7 +919,7 @@ final class PolishSetupMonitor {
     else { return nil }
     switch stop.provider {
     case .egOne, .s1Mini: break
-    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return nil
+    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .egM, .none: return nil
     }
     switch outcome.result {
     case .skippedSilently, .skippedWithNotice, .failed: return stop
@@ -1031,7 +1032,7 @@ final class PolishSetupMonitor {
   static func usesCloudKey(_ provider: LLMProvider) -> Bool {
     switch provider {
     case .openAI, .gemini, .claude: return true
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return false
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return false
     }
   }
 
@@ -1270,7 +1271,7 @@ extension PolishSetupInputs {
     let revision: UInt64?
     switch provider {
     case .openAI, .gemini, .claude: revision = savedKeyPresence.revision(for: provider)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: revision = nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: revision = nil
     }
     let validation = engine.validation(
       stateProvider: llmDiscovery.stateProvider, state: llmDiscovery.keyValidationState)

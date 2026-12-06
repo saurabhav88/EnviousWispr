@@ -64,8 +64,10 @@
       .quickAddKeyCode,
       .quickAddModifiers, .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode,
       .copyLastModifiers, .toggleKeyCode, .toggleModifiers, .pushToTalkKeyCode,
-      .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy, .restoreClipboardAfterPaste,
-      .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback, .smartInsertion,
+      .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy,
+      .restoreClipboardAfterPaste,
+      .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback,
+      .smartInsertion,
       .escapeRecoveryEnabled, .wordCorrectionEnabled, .switchingCardHiddenOnYourWords,
       .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
       .emojiFormatterEnabled, .spokenPunctuation, .casualModeEnabled, .crashRecoveryEnabled,
@@ -76,7 +78,7 @@
       .warmEnginePolicy, .appearance, .overlayPillPosition, .recordingPillDesignWithoutWords,
       .recordingPillDesignWithWords, .showBluetoothTips, .showInDock, .showMenuBarUpdateAlert,
       .playRecordingSounds, .recordingSoundPairing, .otherAudioWhileDictating, .learnFromEdits,
-        .fixLearnedWords,
+      .fixLearnedWords,
       .saveDictationRecordings, .dictationRecordingRetention, .meetingRecordingRetention,
       .recordingStorageWarningThreshold, .recordingThresholdBehavior,
     ]
@@ -102,7 +104,8 @@
         .meetingFollowsCallMute, .meetingOnboardingComplete,
         .meetingUseCalendarForNames, .meetingCallDetection, .meetingCallAppsOff,
         .meetingCallNoCounts, .meetingCallFirstTipShown, .meetingLanguageMode,
-        .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop, .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
+        .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop,
+        .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
         .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode,
         .quickAddClipboardFallback, .smartInsertion, .escapeRecoveryEnabled,
         .wordCorrectionEnabled, .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets,
@@ -379,7 +382,11 @@
       case .onboardingState:
         return set(Codec.raw(value, OnboardingState.self)) {
           // #4528: a reset goes through the one restart entry, which also deletes the checkpoint.
-          if $0 == .notStarted { settings.restartOnboarding() } else { settings.onboardingState = $0 }
+          if $0 == .notStarted {
+            settings.restartOnboarding()
+          } else {
+            settings.onboardingState = $0
+          }
         }
       case .hasCompletedOnboarding:
         return set(Codec.bool(value)) { settings.hasCompletedOnboarding = $0 }
@@ -413,7 +420,9 @@
       case .modelUnloadPolicy:
         return set(Codec.raw(value, ModelUnloadPolicy.self)) { settings.modelUnloadPolicy = $0 }
       case .localPolishUnloadPolicy:
-        return set(Codec.raw(value, ModelUnloadPolicy.self)) { settings.localPolishUnloadPolicy = $0 }
+        return set(Codec.raw(value, ModelUnloadPolicy.self)) {
+          settings.localPolishUnloadPolicy = $0
+        }
       case .restoreClipboardAfterPaste:
         return set(Codec.bool(value)) { settings.restoreClipboardAfterPaste = $0 }
       case .keepDictationsOutOfClipboardHistory:
@@ -602,7 +611,9 @@
 
     /// Providers whose model is a fixed literal the provider setter pins; there is no model
     /// to choose, so an ordinary `llmModel` write is refused.
-    static let fixedModelProviders: Set<LLMProvider> = [.appleIntelligence, .egOne, .s1Mini, .none]
+    static let fixedModelProviders: Set<LLMProvider> = [
+      .appleIntelligence, .egOne, .egM, .s1Mini, .none,
+    ]
 
     /// How an ordinary (non-forced) write is checked before the typed assignment.
     enum Route: Equatable {
@@ -682,18 +693,22 @@
         .toggleKeyCode, .toggleModifiers:
         return .shortcutField
       case .selectedBackend, .recordingMode, .llmProvider, .s1MiniStyling, .s1MiniStructure,
-        .s1MiniContext, .automaticDictationPasteEnabled, .autoCopyToClipboard, .meetingCaptureCallSound,
+        .s1MiniContext, .automaticDictationPasteEnabled, .autoCopyToClipboard,
+        .meetingCaptureCallSound,
         .meetingCallSoundExplained,
         .meetingWriteSummary, .meetingTurnsOffDictation, .meetingFollowsCallMute,
         .meetingOnboardingComplete, .meetingUseCalendarForNames,
         .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts, .meetingCallFirstTipShown,
-        .meetingLanguageMode, .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .hotkeyEnabled,
+        .meetingLanguageMode, .meetingTranscriptEngine, .meetingLiveWordsEngine,
+        .meetingLiveWordsLanguage, .hotkeyEnabled,
         .vadAutoStop, .silentMicWarnings, .vadSensitivity,
         .vadEnergyGate, .onboardingState, .hasCompletedOnboarding, .pushToTalkKeyCode,
-        .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy, .restoreClipboardAfterPaste,
-        .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback, .smartInsertion,
+        .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy,
+        .restoreClipboardAfterPaste,
+        .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback,
+        .smartInsertion,
         .escapeRecoveryEnabled, .wordCorrectionEnabled, .switchingCardHiddenOnYourWords,
-      .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
+        .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
         .emojiFormatterEnabled, .casualModeEnabled, .crashRecoveryEnabled, .shareUsageMetrics,
         .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
         .debugLogLevel, .whisperKitLanguage, .useStreamingASR,
@@ -726,6 +741,9 @@
       if force { return outcome(forceWrite(key, value: value, to: settings)) }
       switch route(key) {
       case .typed:
+        if key == .llmProvider, Codec.raw(value, LLMProvider.self) == .egM {
+          return .refused(code: "checkFailed", message: "EG-M is a meeting summary engine only")
+        }
         return outcome(assign(key, value: value, to: settings, forced: false))
       case .modelCatalog:
         return writeModel(value, surface: .dictation, context: context, to: settings)
@@ -736,6 +754,9 @@
         }
         guard let provider = Codec.raw(value, LLMProvider.self) else {
           return .refused(code: "badValue", message: "wrong type or unknown value")
+        }
+        if provider == .egM {
+          return .refused(code: "checkFailed", message: "EG-M is a meeting summary engine only")
         }
         PolishSettings.setProvider(provider, on: .fileImport, in: settings)
         return .written(forced: false)
@@ -764,7 +785,9 @@
         guard PolishSettings.provider(on: surface, in: settings) == .ollama else {
           return .refused(
             code: "checkFailed",
-            message: "that screen's provider is not Ollama; pick Ollama first, or use force to stage the field")
+            message:
+              "that screen's provider is not Ollama; pick Ollama first, or use force to stage the field"
+          )
         }
         return writeModel(value, surface: surface, context: context, to: settings)
       case .inputDevice:
@@ -772,7 +795,8 @@
           return .refused(code: "badValue", message: "wrong type or unknown value")
         }
         guard
-          MicrophoneChoiceValidation.isSelectable(uid: uid, connectedUIDs: context.connectedInputUIDs)
+          MicrophoneChoiceValidation.isSelectable(
+            uid: uid, connectedUIDs: context.connectedInputUIDs)
         else {
           return .refused(code: "checkFailed", message: "that input device is not connected")
         }
@@ -797,7 +821,8 @@
           return .refused(
             code: "checkFailed",
             message:
-              "the pause slider offers \(SilenceTimeoutSlider.range.lowerBound) to \(SilenceTimeoutSlider.range.upperBound) seconds in \(SilenceTimeoutSlider.step) steps; use force to stage another value")
+              "the pause slider offers \(SilenceTimeoutSlider.range.lowerBound) to \(SilenceTimeoutSlider.range.upperBound) seconds in \(SilenceTimeoutSlider.step) steps; use force to stage another value"
+          )
         }
         return outcome(assign(key, value: value, to: settings, forced: false))
       case .channelCommand:
@@ -851,7 +876,8 @@
       guard keyCode < 128 else {
         return .refused(
           code: "badValue",
-          message: "keyCode must be 0 to 127; use settings.set with force to stage another UInt16 value")
+          message:
+            "keyCode must be 0 to 127; use settings.set with force to stage another UInt16 value")
       }
       let candidate = ShortcutSettings.binding(keyCode: keyCode, modifiers: modifiers)
       let refusal = attributed(settings) {
@@ -950,7 +976,8 @@
         return .refused(code: "checkFailed", message: "no connected input device has that UID")
       }
       guard InputChannelSettings.offersChoice(uid: uid, inputChannelCount: count) else {
-        return .refused(code: "checkFailed", message: "that device has one input; the row is not offered")
+        return .refused(
+          code: "checkFailed", message: "that device has one input; the row is not offered")
       }
       guard InputChannelSettings.offers(channel, inputChannelCount: count) else {
         return .refused(code: "checkFailed", message: "that device has inputs 0 to \(count - 1)")
@@ -977,7 +1004,9 @@
         if !LanguageLockOptions.isLockHonoured(found.lockCode, by: settings.selectedBackend) {
           return .refused(
             code: "checkFailed",
-            message: "the \(settings.selectedBackend.rawValue) language picker does not offer that language")
+            message:
+              "the \(settings.selectedBackend.rawValue) language picker does not offer that language"
+          )
         }
         entry = found
       }
@@ -1016,7 +1045,8 @@
         return .refused(
           code: "catalogUnavailable",
           message:
-            "no usable cached model catalog for the current provider; discover its models in the app first, then retry")
+            "no usable cached model catalog for the current provider; discover its models in the app first, then retry"
+        )
       }
       // #4287: the same offered list the surface's menu shows (the summary surface leaves
       // out the first-party Ollama models).

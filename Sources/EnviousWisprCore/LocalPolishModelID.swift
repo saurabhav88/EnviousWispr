@@ -41,7 +41,7 @@ public struct LocalPolishModelID: Sendable, Hashable {
     switch provider {
     case .egOne:
       return .egOne(.full)
-    case .s1Mini, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none:
+    case .s1Mini, .egM, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none:
       return LocalPolishModelID(provider: provider, size: nil)
     }
   }
