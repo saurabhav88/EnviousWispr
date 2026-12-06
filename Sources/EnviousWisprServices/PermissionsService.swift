@@ -948,6 +948,7 @@ public final class PermissionsService {
         suppressGrantEdge = true
         publishAccessibility()
         suppressGrantEdge = false
+        restartMonitoringIfNeeded()  // #4923: a simulated limited grant is watched like a real one
         if simulated?.microphone == nil {
           microphoneLane.invalidate()
           microphoneLane.trigger()
@@ -1459,16 +1460,21 @@ public final class PermissionsService {
     // the same projection the warnings show, so the click always does what the (now refreshed)
     // wording says. A denial first seen here is a real revocation: the read re-arms the warning
     // and reports the flip. A background read already running started before this one: drop it.
+    // #4923: a press on a limited warning stays on the pane path even if the click-time read now
+    // sees the grant removed (the user is mid-switch): a reset then would undo their work.
+    let enteredLimited = accessibilityProblem == .limited
     applyAccessibilityResult(accessibilityReader())
     accessibilityLane.invalidate()
     // #4923: Choose Apps. A prompt, a reset or a repair restart cannot fix it: open the pane,
     // where the user switches to Override, and read again. No prompt and no telemetry here.
-    if accessibilityProblem == .limited {
+    if enteredLimited || accessibilityProblem == .limited {
       openAccessibilitySettings()
       accessibilityLane.trigger()
       return false
     }
-    if let selfHeal, let problem = accessibilityProblem, problem != .notAllowed {
+    if let selfHeal, let problem = accessibilityProblem,
+      problem == .stuckWillRestart || problem == .stuckOpensSettings
+    {
       repairStuck(selfHeal)
       return false
     }
@@ -1817,10 +1823,10 @@ public final class PermissionsService {
           try? await Task.sleep(nanoseconds: pollInterval)
           guard let self, !Task.isCancelled else { return }
           #if DEBUG
-            if let simAX = self.simulated?.accessibility {
+            if self.simulated?.accessibility != nil {
               self.publishAccessibility()
-              // #4923: a simulated limited grant keeps polling, like a real one.
-              if simAX && !self.accessibilityLimited {
+              // #4923: the same stop decision as a real read (limited and stuck keep polling).
+              if !self.accessibilityMonitoringNeeded {
                 self.accessibilityMonitorTask = nil
                 return
               }
@@ -1838,6 +1844,8 @@ public final class PermissionsService {
             if !self.accessibilityGranted && !self.isSimulated && self.accessibilityPrompter() {
               self.applyAccessibilityResult(true)
               self.accessibilityLane.invalidate()
+              // #4923: a new grant waits for its posting answer: read the pair now.
+              if self.accessibilityAccess == .pending { self.accessibilityLane.trigger() }
             }
           }
           if !self.accessibilityMonitoringNeeded {
