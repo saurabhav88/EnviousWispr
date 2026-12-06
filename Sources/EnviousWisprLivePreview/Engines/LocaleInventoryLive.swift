@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 import Speech
 
@@ -10,8 +11,20 @@ import Speech
 /// `AppleLocaleClaim`,
 /// where a test can reach it. This adapter is deliberately dumb: four calls, no policy, nothing to
 /// get wrong that a reader cannot see at a glance. #2145 is what the opposite arrangement cost.
+extension LocaleClaims {
+  /// The process-wide claim owner, the one user of the live adapter below.
+  package static let shared = LocaleClaims(
+    keptStore: .live,
+    inventory: .live,
+    copies: nil,
+    waitsForLaunch: true,
+    log: { await AppLogger.shared.log("LIVE_PREVIEW \($0)", category: "LivePreview") })
+}
+
 extension LocaleInventory {
-  package static let live = LocaleInventory(
+  /// `fileprivate` (#5167): only `LocaleClaims.shared` above can reach Apple's claim calls, so no
+  /// code can take a claim around the claim owner.
+  fileprivate static let live = LocaleInventory(
     reserved: {
       guard #available(macOS 26.0, *) else { return [] }
       return await AssetInventory.reservedLocales

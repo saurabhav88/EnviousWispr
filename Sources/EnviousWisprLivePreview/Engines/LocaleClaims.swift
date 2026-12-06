@@ -193,12 +193,7 @@ package struct KeepAttempt: Sendable, Equatable {
 /// **The lock protects this process only.** Nothing here can serialise against another copy, which is
 /// why the copy check refuses to act rather than racing it.
 package actor LocaleClaims {
-  package static let shared = LocaleClaims(
-    keptStore: .live,
-    inventory: .live,
-    copies: nil,
-    waitsForLaunch: true,
-    log: { await AppLogger.shared.log("LIVE_PREVIEW \($0)", category: "LivePreview") })
+  // `shared` lives in LocaleInventoryLive.swift, beside the live adapter it alone may use.
 
   private let inventory: LocaleInventory
   private let log: @Sendable (String) async -> Void

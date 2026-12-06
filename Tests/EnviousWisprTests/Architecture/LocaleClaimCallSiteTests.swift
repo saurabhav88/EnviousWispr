@@ -12,8 +12,9 @@ import os
 /// fails, someone added a claim path the sweep does not know about, which is how #5167 leaked
 /// places ("no room" while the list showed "2 of 4").
 ///
-/// The catalogue's raw installer closure is `fileprivate`, so the compiler, not this guard, stops
-/// a call to `Dependencies.live(...).install` from elsewhere.
+/// Two paths are closed by the compiler instead: the catalogue's raw installer closure and the
+/// live adapter `LocaleInventory.live` are `fileprivate`, so no code elsewhere can call
+/// `Dependencies.live(...).install` or hold the live adapter (this guard follows no values).
 ///
 /// Structural evidence only: it reads where calls are written, not what runs at runtime.
 @Suite("Locale claim call sites — #5167", .tags(.driftGuard))
