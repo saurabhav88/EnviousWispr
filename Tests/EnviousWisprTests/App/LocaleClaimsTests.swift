@@ -616,6 +616,20 @@ struct LocaleClaimsTests {
     #expect(await fake.reserved == ["fr-FR"], "and nothing is released during overlap")
   }
 
+  @Test("A kept language's second module that ends while another copy runs stays kept")
+  func keptSecondModuleDuringOverlapStaysKept() async throws {
+    let fake = FakeInventory(reserved: ["hr-HR"])
+    let store = KeptLocaleStore.ephemeral(["hr-HR": .kept])
+    let copies = FakeCopies()
+    let subject = await claims(fake, store: store, copies: copies)
+    let attempt = try await subject.beginKeepDownload(Locale(identifier: "hr-HR"))
+
+    copies.start()  // a relocation handoff starts during the transfer
+    #expect(await subject.endKeepDownload(attempt, outcome: .installed) == .kept)
+    #expect(store.load() == ["hr-HR": .kept])
+    #expect(await fake.reserved == ["hr-HR"])
+  }
+
   @Test("macOS 26's dead table: the download runs unclaimed and ends installedUnsecured")
   func deadTableDownload() async throws {
     let fake = FakeInventory()

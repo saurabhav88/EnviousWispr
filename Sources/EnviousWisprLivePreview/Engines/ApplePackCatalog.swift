@@ -98,7 +98,9 @@ package actor ApplePackCatalog {
   package struct Dependencies: Sendable {
     package var supportedTags: @Sendable () async -> [String]
     package var installedTags: @Sendable () async -> [String]
-    package var install: @Sendable (String) async throws -> Void
+    /// #5167: readable only here, so nothing outside `install(tag:)` can start Apple's installation
+    /// request (which can reserve on its own) around the claim owner's `confirmTransfer`.
+    fileprivate let install: @Sendable (String) async throws -> Void
     /// #5123: installed tags across BOTH Apple modules, for kept status. A kept language is kept
     /// at the locale level (one claim covers it), so a meeting-only download must not read as
     /// missing from the dictation catalogue. Nil means this catalogue's own list.

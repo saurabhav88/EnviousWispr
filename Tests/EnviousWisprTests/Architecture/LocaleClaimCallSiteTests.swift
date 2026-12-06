@@ -4,13 +4,16 @@ import SwiftSyntax
 import Testing
 import os
 
-/// Drift guard (#5167 G1): every call that can take an Apple language claim sits in one of four
+/// Drift guard (#5167 G1): every call or reference that can take an Apple language claim sits in one of four
 /// written places. `LocaleClaims` reserves only for a keep download it admitted and for the launch
 /// re-take of a kept language; Apple's installation request (which can reserve on its own) runs
 /// only inside the catalogue's `install:` closure, which `LocaleClaims.confirmTransfer` gates; the
 /// one direct `AssetInventory.reserve` is the live adapter behind `inventory.reserve`. When this
 /// fails, someone added a claim path the sweep does not know about, which is how #5167 leaked
 /// places ("no room" while the list showed "2 of 4").
+///
+/// The catalogue's raw installer closure is `fileprivate`, so the compiler, not this guard, stops
+/// a call to `Dependencies.live(...).install` from elsewhere.
 ///
 /// Structural evidence only: it reads where calls are written, not what runs at runtime.
 @Suite("Locale claim call sites — #5167", .tags(.driftGuard))
@@ -85,8 +88,11 @@ struct LocaleClaimCallSiteTests {
       super.init(viewMode: .sourceAccurate)
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-      if let callee = LocaleClaimCallSiteTests.normalizedCallee(node.calledExpression),
+    /// Every REFERENCE, not only calls: a call's callee is itself a member access, and a bare
+    /// reference (`let take = AssetInventory.reserve(locale:)`) would let code elsewhere take a
+    /// claim through an alias. Inner links of a chain (`self.inventory`) never match.
+    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+      if let callee = LocaleClaimCallSiteTests.normalizedCallee(ExprSyntax(node)),
         LocaleClaimCallSiteTests.watched.contains(callee)
       {
         found.append(
@@ -320,6 +326,17 @@ struct LocaleClaimCallSiteTests {
         actor ApplePreviewRecognizer {
           func prepare() async throws {
             _ = try await `AssetInventory`.`reserve`(locale: locale)
+          }
+        }
+        """
+      ),
+      (
+        "Sources/EnviousWisprLivePreview/Engines/ApplePreviewRecognizer.swift",
+        """
+        actor ApplePreviewRecognizer {
+          func prepare() async throws {
+            let take = AssetInventory.reserve(locale:)
+            _ = try await take(locale)
           }
         }
         """

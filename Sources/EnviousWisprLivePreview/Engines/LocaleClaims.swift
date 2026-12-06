@@ -448,7 +448,9 @@ package actor LocaleClaims {
     if effective == .installed {
       // Merge into a fresh record: a copy that saved and exited meanwhile must not be overwritten.
       reloadRecord()
-      commit = (visible && !overlap) ? .kept : .installedUnsecured
+      // During overlap no NEW keep is saved; a language the fresh record already keeps, with its
+      // claim visible, stays reported as kept (e.g. its second module finished).
+      commit = (visible && (!overlap || dispositions[tag] == .kept)) ? .kept : .installedUnsecured
       // The admission limit again, on the fresh record: a copy that kept languages during the
       // transfer must not push this one past it. A language already kept is always within it.
       if commit == .kept, dispositions[tag] != .kept, keptCount >= keepLimit { commit = .limitReached }
