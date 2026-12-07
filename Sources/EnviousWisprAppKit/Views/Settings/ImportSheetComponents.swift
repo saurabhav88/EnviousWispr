@@ -15,9 +15,6 @@ struct ImportMethodCard: View {
   /// import sheet's own method cards, which keep their original single-button body unchanged.
   var dismiss: Dismiss? = nil
 
-  /// The card's corner, shared by its face, border and hover so they stay in step.
-  private static let cornerRadius: CGFloat = 10
-
   struct Dismiss {
     /// Spoken by VoiceOver and shown as the tooltip.
     let label: String
@@ -81,13 +78,13 @@ struct ImportMethodCard: View {
       .accessibilityLabel(dismiss.label)
       .help(dismiss.label)
     }
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: Self.cornerRadius))
+    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.lg))
     .overlay(
       // Decoration only: the border must never take a click meant for either button.
-      RoundedRectangle(cornerRadius: Self.cornerRadius).strokeBorder(Color.stDivider, lineWidth: 1)
+      RoundedRectangle(cornerRadius: DesignRadius.lg).strokeBorder(Color.stDivider, lineWidth: 1)
         .allowsHitTesting(false)
     )
-    .settingsHoverCard(cornerRadius: Self.cornerRadius)
+    .settingsHoverCard(cornerRadius: DesignRadius.lg)
   }
 
   private var importButton: some View {
@@ -96,13 +93,13 @@ struct ImportMethodCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: Self.cornerRadius))
+        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.lg))
         .overlay(
-          RoundedRectangle(cornerRadius: Self.cornerRadius).strokeBorder(Color.stDivider, lineWidth: 1)
+          RoundedRectangle(cornerRadius: DesignRadius.lg).strokeBorder(Color.stDivider, lineWidth: 1)
         )
         // The first screen of the import flow is three of these and nothing else,
         // so if they do not read as choices the flow has no visible entry point.
-        .settingsHoverCard(cornerRadius: Self.cornerRadius)
+        .settingsHoverCard(cornerRadius: DesignRadius.lg)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
