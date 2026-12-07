@@ -29,6 +29,8 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
   private let startingBytes: Int64
   private let expectedTotal: Int64
   private let onBytesWritten: @Sendable (Int64) -> Void
+  /// The EG-1 dial: one report per ~16 MB on a serial attempt.
+  static let defaultReportEvery: Int64 = 16 << 20
   /// Fired once when a 200/206 response is accepted, BEFORE body bytes stream —
   /// the fetcher persists the resume identity here so an interrupted first
   /// download still leaves a resumable pair (EG-1 Codex r2 lesson).
@@ -37,6 +39,9 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
   private var written: Int64
   private var bytesReceived: Int64 = 0
   private var lastReported: Int64
+  /// Bytes between progress reports. #5266: a pooled job reports more often,
+  /// so jobs sharing one link keep the attempt's bar moving.
+  private let reportEvery: Int64
   private var response: HTTPURLResponse?
   private var writeError: Error?
   private var selfCancelReason: SelfCancelReason?
@@ -113,9 +118,11 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
 
   init(
     handle: FileHandle, startingBytes: Int64, expectedTotal: Int64,
+    reportEvery: Int64 = ChunkAppendDelegate.defaultReportEvery,
     onBytesWritten: @escaping @Sendable (Int64) -> Void,
     onValidatedResponse: @escaping @Sendable (HTTPURLResponse) -> Void = { _ in }
   ) {
+    self.reportEvery = reportEvery
     self.handle = handle
     self.startingBytes = startingBytes
     self.expectedTotal = expectedTotal
@@ -245,7 +252,7 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
       written += Int64(data.count)
       bytesReceived += Int64(data.count)
       // Report every ~16 MB to keep the UI live without churn (EG-1 dial).
-      if written - lastReported >= (16 << 20) {
+      if written - lastReported >= reportEvery {
         lastReported = written
         onBytesWritten(written)
       }

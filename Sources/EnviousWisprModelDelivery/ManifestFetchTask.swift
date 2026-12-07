@@ -858,8 +858,15 @@ struct ManifestFetchTask {
     let expectedSize = sizeBytes
     let onProgressCallback = onProgress
     let totalBytes = manifest.totalBytes
+    // #5266: pooled jobs split the serial dial by the cap, so the attempt's
+    // combined reporting rate stays what one serial stream gives (floor 1 MiB).
+    let reportEvery =
+      ledger == nil
+      ? ChunkAppendDelegate.defaultReportEvery
+      : max(1 << 20, ChunkAppendDelegate.defaultReportEvery / Int64(max(1, maxConcurrentFiles)))
     let delegate = ChunkAppendDelegate(
       handle: handle, startingBytes: existingBytes, expectedTotal: expectedSize,
+      reportEvery: reportEvery,
       onBytesWritten: { written in
         if let ledger {
           // #5266: the ledger orders nothing by arrival; it only raises.

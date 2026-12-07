@@ -25,10 +25,13 @@ final class DeliveryStubProtocol: URLProtocol {
     var hangAfterBody: Bool
     /// #5266: a scoped, bounded start/release/stop signal for this request.
     var gate: StubGate?
+    /// #5266: send the body in slices of this many bytes, so a test can watch
+    /// progress arrive while one file is still downloading. nil sends it whole.
+    var sliceSize: Int?
 
     init(
       status: Int, headers: [String: String], body: Data, error: (any Error)? = nil,
-      hangAfterBody: Bool = false, gate: StubGate? = nil
+      hangAfterBody: Bool = false, gate: StubGate? = nil, sliceSize: Int? = nil
     ) {
       self.status = status
       self.headers = headers
@@ -36,6 +39,7 @@ final class DeliveryStubProtocol: URLProtocol {
       self.error = error
       self.hangAfterBody = hangAfterBody
       self.gate = gate
+      self.sliceSize = sliceSize
     }
   }
 
@@ -179,7 +183,14 @@ final class DeliveryStubProtocol: URLProtocol {
       url: request.url!, statusCode: stub.status, httpVersion: "HTTP/1.1",
       headerFields: stub.headers)!
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    if !stub.body.isEmpty {
+    if let slice = stub.sliceSize, slice > 0 {
+      var offset = stub.body.startIndex
+      while offset < stub.body.endIndex {
+        let end = min(offset + slice, stub.body.endIndex)
+        client?.urlProtocol(self, didLoad: stub.body.subdata(in: offset..<end))
+        offset = end
+      }
+    } else if !stub.body.isEmpty {
       client?.urlProtocol(self, didLoad: stub.body)
     }
     if stub.hangAfterBody {
@@ -1554,10 +1565,13 @@ extension ManifestFetchTaskTests {
   private final class ProgressLog: @unchecked Sendable {
     private let lock = NSLock()
     private var values: [Int64] = []
+    private let onAppend: (@Sendable (Int64) -> Void)?
+    init(onAppend: (@Sendable (Int64) -> Void)? = nil) { self.onAppend = onAppend }
     func append(_ value: Int64) {
       lock.lock()
       values.append(value)
       lock.unlock()
+      onAppend?(value)
     }
     var all: [Int64] {
       lock.lock()
@@ -2582,6 +2596,44 @@ extension ManifestFetchTaskTests {
     #expect(started == [false, true])
     #expect(completed.map(\.resumed) == [true], "completed must reuse the started value")
     #expect(completed.map(\.parallelFiles) == [2], "the configured cap, on a serial attempt")
+  }
+
+  @Test func aPooledJobReportsProgressBeforeItsFileCompletes() async throws {
+    // #5266: one 9 MiB file in a cap-4 pool. Each pooled job reports every
+    // 16 MiB / cap, so the bar moves before the file ends; at a flat 16 MiB a
+    // large file reports only at its end, and four large files sharing one
+    // link would leave Setup's bar still for the whole stride. The server
+    // sends 5 MiB in 1 MiB slices and then stalls, so the only progress that
+    // can appear is a mid-file report.
+    let content = Data(repeating: 9, count: 9 << 20)
+    let total = Int64(content.count)
+    let scope = "/pool-\(UUID().uuidString)/"
+    let base = "https://mirror.invalid.example\(scope)"
+    DeliveryStubProtocol.beginScope(pathPrefix: scope)
+    let manifest = try DeliveryManifest.load(
+      from: ManifestFixture.manifestJSON(
+        files: [("big.bin", content, "big.bin")], sources: [["id": "our_copy", "baseURL": base]]))
+    let staging = try makeStaging()
+    let midFile = AsyncHold()
+    let progress = ProgressLog { value in
+      if value > 0 && value < total { Task { await midFile.pass() } }
+    }
+    try await withStubs {
+      DeliveryStubProtocol.enqueue(
+        url: base + "big.bin",
+        .init(
+          status: 200, headers: ["Content-Length": String(content.count)],
+          body: content.prefix(5 << 20), hangAfterBody: true, sliceSize: 1 << 20))
+      let fetch = pooledTask(manifest: manifest, staging: staging, cap: 4, progress: progress)
+      let run = Task { try await fetch.run() }
+      try await failFast(run, beforeDrain: { midFile.release() }) {
+        #expect(
+          await midFile.waitEntered(), "no progress before the file completed: \(progress.all)")
+      }
+      run.cancel()
+      midFile.release()
+      _ = await run.result
+    }
   }
 
   @Test func capOneRunsOneJobAtATimeInManifestOrder() async throws {
