@@ -353,25 +353,6 @@ import EnviousWisprAppKitTestSupport
     #expect(!(await controller.isAdmitted(registration)))
   }
 
-  /// Events attributed to the identity that emitted them.
-  private final class IdentityEventLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var events: [(ModelIdentity, DeliveryEvent)] = []
-    func append(_ identity: ModelIdentity, _ event: DeliveryEvent) {
-      lock.lock()
-      events.append((identity, event))
-      lock.unlock()
-    }
-    func started(_ identity: ModelIdentity) -> Int {
-      lock.lock()
-      defer { lock.unlock() }
-      return events.filter {
-        guard $0.0 == identity, case .attemptStarted = $0.1 else { return false }
-        return true
-      }.count
-    }
-  }
-
   /// Bounded signal wait: true when `signal` fires within five seconds.
   private func waitFor(_ signal: AsyncStream<Void>) async -> Bool {
     await withTaskGroup(of: Bool.self) { group in
@@ -406,13 +387,13 @@ import EnviousWisprAppKitTestSupport
     return registration
   }
 
-  @Test func reservationIsHeldThroughProgressUntilTerminalRelease() async throws {
-    // D4 §2 as amended by #5266: A's acceptance-time hold survives its progress.
-    // A: one 32 MiB file; the mirror streams 17 MiB and hangs, so the writer
-    // reports at least once at its 16 MiB dial. Full hold = Int64(33_554_432 x
-    // 2.2) = 73_819_750. The deleted shrink would have dropped it to at most
-    // 16 MiB x 2.2 = 36_909_875 after that report. B needs 20 x 2.2 = 44. Disk = full hold + 20:
-    // B fits under the shrunken hold, not under the full one. Literal figures.
+  @Test func aRunningDownloadsWrittenBytesAreNotCountedTwice() async throws {
+    // D4 §2 (#5266): A holds its full reservation, but bytes A has written are
+    // already gone from the volume's free space, so B's preflight credits them.
+    // A: one 32 MiB file; the mirror streams 17 MiB and hangs, so A reports at
+    // least once at its 16 MiB dial. Full hold = Int64(33_554_432 x 2.2) =
+    // 73_819_750. B needs 20 x 2.2 = 44. Disk starts at full hold + 44 and drops
+    // by what A wrote: counting A's written bytes twice would refuse B.
     let regA = try parkedRegistration(size: 32 << 20, bodyBytes: 17 << 20)
     let identityA = regA.manifest.identity
     let manifestB = try DeliveryManifest.load(
@@ -430,15 +411,19 @@ import EnviousWisprAppKitTestSupport
         .appendingPathComponent("install-b", isDirectory: true),
       metadataDirectory: regA.metadataDirectory)
 
+    let written = WrittenBytes()
     let controller = ModelDeliveryController(
-      defaults: testDefaults(), availableDiskBytes: { _ in 73_819_750 + 20 })
+      defaults: testDefaults(), availableDiskBytes: { _ in 73_819_750 + 44 - written.value })
     await controller.setBackoffSleepForTesting(Self.noBackoff)
-    let log = IdentityEventLog()
-    await controller.addEventObserver { identity, event in log.append(identity, event) }
+    let (bStarted, bSignal) = AsyncStream<Void>.makeStream()
+    await controller.addEventObserver { identity, event in
+      if identity == manifestB.identity, case .attemptStarted = event { bSignal.yield(()) }
+    }
     let (progressed, signal) = AsyncStream<Void>.makeStream()
     await controller.addStateObserver { identity, state in
-      if identity == identityA, case .downloading(_, let written, _) = state, written >= 16 << 20 {
-        signal.yield(())
+      if identity == identityA, case .downloading(_, let bytes, _) = state {
+        written.value = bytes
+        if bytes >= 16 << 20 { signal.yield(()) }
       }
     }
 
@@ -451,26 +436,22 @@ import EnviousWisprAppKitTestSupport
       Issue.record("A never reported progress while live")
       return
     }
-
-    // While A is live, past its progress report: B is refused at preflight.
-    let refused = await controller.ensureModelAvailable(regB)
-    guard case .failed(let failure) = refused else {
-      _ = await controller.cancel(identityA)
-      _ = await a.value
-      Issue.record("B got past preflight while A's full hold was live: \(refused)")
-      return
-    }
-    #expect(failure.reason == .insufficientDisk)
-    #expect(failure.detail == "preflight:44")
-    #expect(log.started(manifestB.identity) == 0, "a preflight refusal emits no attempt_started")
-
-    // A's terminal release (cancel after drain) frees the hold: the same
-    // capacity now accepts B.
+    let b = Task { await controller.ensureModelAvailable(regB) }
+    #expect(await waitFor(bStarted), "B was refused while it fit")
+    bSignal.finish()
     _ = await controller.cancel(identityA)
+    _ = await controller.cancel(manifestB.identity)
     _ = await a.value
-    _ = await controller.ensureModelAvailable(regB)
-    #expect(log.started(manifestB.identity) == 1, "B is accepted once A's hold is released")
-    #expect(log.started(identityA) == 1)
+    _ = await b.value
+  }
+
+  private final class WrittenBytes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes: Int64 = 0
+    var value: Int64 {
+      get { lock.lock(); defer { lock.unlock() }; return bytes }
+      set { lock.lock(); bytes = newValue; lock.unlock() }
+    }
   }
 
 

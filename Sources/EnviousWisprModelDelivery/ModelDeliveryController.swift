@@ -146,6 +146,12 @@ public actor ModelDeliveryController {
     /// release (#5266): progress never writes it, so concurrent file jobs
     /// reporting out of order cannot hand disk credit to another identity.
     var reservedBytes: Int64 = 0
+    /// Bytes already on disk at acceptance, and the assembly part of the
+    /// reservation. Another identity's preflight credits back only the bytes
+    /// this attempt has since written (the volume's free space already shows
+    /// them), never below the floor; `reservedBytes` itself stays unchanged.
+    var progressBaseline: Int64 = 0
+    var reservedFloor: Int64 = 0
     /// First-wins cancel latch: ties the cancel EVENT to the winning exit so
     /// a racing failure can't double-emit (audit-all-terminal-paths rule).
     var cancelLatched = false
@@ -1150,7 +1156,12 @@ public actor ModelDeliveryController {
     let reservedRequirement = Int64(
       Double(max(0, missingBytes)) * manifest.admission.headroomFactor)
     let otherReservations = entries.reduce(Int64(0)) { sum, kv in
-      kv.key == identity ? sum : sum + kv.value.reservedBytes
+      guard kv.key != identity else { return sum }
+      var written: Int64 = 0
+      if case .downloading(_, let shown, _) = kv.value.state {
+        written = max(0, shown - kv.value.progressBaseline)
+      }
+      return sum + max(kv.value.reservedFloor, kv.value.reservedBytes - written)
     }
     let available = availableDiskBytes(registration.installDirectory) ?? .max
     // Staged partials are NOT reclaimable headroom here: `remainingBytes`
@@ -1171,8 +1182,9 @@ public actor ModelDeliveryController {
       // the two is held unchanged until the attempt's ordinary
       // success/failure/cancel release; progress never shrinks it.
       let assemblyFloor = accounting.reduce(Int64(0)) { $0 + $1.staged.assemblyFloor }
-      entry.reservedBytes = max(
-        reservedRequirement, Int64(Double(assemblyFloor) * manifest.admission.headroomFactor))
+      entry.reservedFloor = Int64(Double(assemblyFloor) * manifest.admission.headroomFactor)
+      entry.reservedBytes = max(reservedRequirement, entry.reservedFloor)
+      entry.progressBaseline = verifiedInPlaceBytes + stagedBytes
       entries[identity] = entry
     }
 
