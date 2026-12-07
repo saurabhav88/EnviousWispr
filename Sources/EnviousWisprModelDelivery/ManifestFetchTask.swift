@@ -113,6 +113,15 @@ struct ManifestFetchTask {
       lock.unlock()
     }
 
+    /// Marks a recorded GET's transfer succeeded once its object verified.
+    func confirm(_ id: UUID) {
+      lock.lock()
+      if let index = observations.firstIndex(where: { $0.id == id }) {
+        observations[index].transferSucceeded = true
+      }
+      lock.unlock()
+    }
+
     func summary() -> TransferSummary {
       lock.lock()
       defer { lock.unlock() }
@@ -145,8 +154,9 @@ struct ManifestFetchTask {
   }
 
   /// #5266 (plan §3.1): the pooled path only when every condition is confirmed:
-  /// one declared source, one effective source, no registered donor, and fresh
-  /// staging. Anything unknown is serial. Read-only.
+  /// one declared source, one effective source, no registered donor, fresh
+  /// staging, and ASCII install names that stay distinct. Anything unknown is
+  /// serial. Read-only.
   static func transferPath(
     manifest: DeliveryManifest, effectiveSources: [DeliveryManifest.Source],
     donorDirectory: URL?, staging: URL
@@ -158,7 +168,8 @@ struct ManifestFetchTask {
       // jobs write at once.
       (manifest.files + manifest.optionalFiles).allSatisfy({
         $0.resolvedInstallPath.unicodeScalars.allSatisfy(\.isASCII)
-      })
+      }),
+      namesAreDistinct(manifest.files.map(\.resolvedInstallPath))
     else { return .serial }
     return .pooled
   }
@@ -181,71 +192,31 @@ struct ManifestFetchTask {
     return entries.isEmpty
   }
 
-  /// #5266 (plan §3.1): the pooled path's read-only staging inventory. Install
-  /// leaves, their resume sidecars and their shared parents must stay distinct
-  /// under the destination filesystem's name equivalence (case-insensitive
-  /// unless the volume says otherwise; Unicode-normalization-insensitive
-  /// always). Top-level roots are what promotion moves one by one, so two
-  /// differently spelled roots that name one directory collide, while paths
-  /// inside one root may share parents. Nothing may sit at or under the
-  /// reserved transport root. Returns a failure detail on a collision, nil when
-  /// clean. Creates nothing.
-  static func stagingInventoryCollision(
-    manifest: DeliveryManifest, components: Set<String>, staging: URL
-  ) -> String? {
-    inventoryCollision(
-      installPaths: manifest.files.filter { components.contains($0.component) }
-        .map(\.resolvedInstallPath),
-      caseInsensitive: volumeIsCaseInsensitive(at: staging) ?? true)
-  }
-
-  static func inventoryCollision(installPaths: [String], caseInsensitive: Bool) -> String? {
-    // Unicode case folding, not `lowercased()`: on case-insensitive APFS
-    // `σ`/`ς` and `ß`/`SS` name one file, which `lowercased()` keeps apart.
-    func key(_ path: String) -> String {
-      let normalized = path.decomposedStringWithCanonicalMapping
-      guard caseInsensitive else { return normalized }
-      return normalized.folding(options: .caseInsensitive, locale: nil)
-        .decomposedStringWithCanonicalMapping
-    }
-    let transportRoot = key(TransportLayout.rootName)
+  /// #5266 (plan §3.1): true when the install leaves, their resume sidecars and
+  /// their shared parents stay distinct when case is ignored, no two top-level
+  /// roots differ only in case, and nothing sits at or under the transport
+  /// root. Only ASCII names reach it, so `lowercased()` is exact. A clash keeps
+  /// the serial path, which writes one file at a time. Creates nothing.
+  static func namesAreDistinct(_ installPaths: [String]) -> Bool {
+    let transportRoot = TransportLayout.rootName.lowercased()
     var parents: Set<String> = []
     var leaves: Set<String> = []
     var roots: [String: String] = [:]
     for path in installPaths {
       let pieces = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-      guard !pieces.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else {
-        return "staging_inventory:invalid_path"
-      }
       let root = pieces[0]
-      guard key(root) != transportRoot else { return "staging_inventory:collision" }
-      if let spelled = roots[key(root)], spelled != root { return "staging_inventory:collision" }
-      roots[key(root)] = root
+      guard !pieces.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }),
+        root.lowercased() != transportRoot, roots[root.lowercased(), default: root] == root
+      else { return false }
+      roots[root.lowercased()] = root
       for depth in 1..<max(1, pieces.count) {
-        parents.insert(key(pieces[0..<depth].joined(separator: "/")))
+        parents.insert(pieces[0..<depth].joined(separator: "/").lowercased())
       }
       for leaf in [path, path + ".resume.json"] {
-        guard leaves.insert(key(leaf)).inserted else { return "staging_inventory:collision" }
+        guard leaves.insert(leaf.lowercased()).inserted else { return false }
       }
     }
-    return leaves.isDisjoint(with: parents) ? nil : "staging_inventory:collision"
-  }
-
-  /// The case rule of the volume that holds (or will hold) `url`, read from its
-  /// nearest existing ancestor; nil when that cannot be read.
-  static func volumeIsCaseInsensitive(at url: URL) -> Bool? {
-    var candidate = url
-    while PathSafety.reachability(of: candidate) != nil {
-      let parent = candidate.deletingLastPathComponent()
-      guard parent.path != candidate.path else { return nil }
-      candidate = parent
-    }
-    guard
-      let sensitive = try? candidate.resourceValues(
-        forKeys: [.volumeSupportsCaseSensitiveNamesKey]
-      ).volumeSupportsCaseSensitiveNames
-    else { return nil }
-    return !sensitive
+    return leaves.isDisjoint(with: parents)
   }
 
   /// #5266 (plan §3.1): the pooled attempt's terminal choice. The first observed
@@ -311,6 +282,13 @@ struct ManifestFetchTask {
 
     func record(_ observation: ChunkAppendDelegate.Observation) {
       observations.append(observation)
+    }
+
+    /// Marks a recorded GET's transfer succeeded once its file verified.
+    func confirm(_ id: UUID) {
+      if let index = observations.firstIndex(where: { $0.id == id }) {
+        observations[index].transferSucceeded = true
+      }
     }
 
     /// After the drain: late progress hops publish nothing.
@@ -453,13 +431,6 @@ struct ManifestFetchTask {
   func run() async throws -> Outcome {
     let fm = FileManager.default
     let pooled = transferPath == .pooled && sources.count == 1
-    // #5266: the pooled inventory runs before the first staging write.
-    if pooled,
-      let collision = Self.stagingInventoryCollision(
-        manifest: manifest, components: componentsToFetch, staging: stagingDirectory)
-    {
-      throw DeliveryFailure(reason: .cacheRepairFailed, detail: collision)
-    }
     try fm.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
 
     let fetchFiles = manifest.files.filter { componentsToFetch.contains($0.component) }
@@ -696,6 +667,9 @@ struct ManifestFetchTask {
               reason: .integrityMismatch, detail: "sha256:\(file.component)",
               failingSourceID: source.id)
           }
+          if let id = result.edgeCandidate {
+            if let ledger { await ledger.confirm(id) } else { transferRecorder.confirm(id) }
+          }
         }
         fetched = true
         // The resume identity's job ends when the file verifies — clearing
@@ -790,6 +764,10 @@ struct ManifestFetchTask {
     /// True when pre-existing staged bytes fed the verify (complete-partial
     /// fast path or a ranged resume).
     let usedLocalBytes: Bool
+    /// #5266: this GET's observation, when the request itself succeeded; the
+    /// caller confirms it only after the object passes size and SHA-256, so
+    /// a refused response can never name the edge.
+    var edgeCandidate: UUID? = nil
   }
 
   /// One transport object (a whole file, or one §4d part) from `locator` on
@@ -888,17 +866,11 @@ struct ManifestFetchTask {
       })
 
     let completion = await delegate.run(request: request)
-    // #5266: a transfer counts as succeeded (and may name the edge location)
-    // only when the staged object also has its expected size. A body without
-    // Content-Length can end cleanly yet be short or long; the size gate later
-    // refuses it, and its edge must not be credited after a failover.
+    // #5266: recorded unconfirmed; the caller confirms it after the object
+    // verifies, so only a verified transfer may name the edge.
     var observation = completion.observation
-    if observation.transferSucceeded {
-      let stagedSize =
-        (try? FileManager.default.attributesOfItem(atPath: stagedURL.path)[.size] as? NSNumber)?
-        .int64Value
-      observation.transferSucceeded = stagedSize == expectedSize
-    }
+    let edgeCandidate = observation.transferSucceeded ? observation.id : nil
+    observation.transferSucceeded = false
     // #5266: one observation per GET, on success and on failure; a pooled job's
     // goes to the attempt ledger, the pool's one shared-state owner.
     if let ledger {
@@ -931,6 +903,11 @@ struct ManifestFetchTask {
     case .nonSuccessStatus:
       let status = outcome.response.statusCode
       if status == 416 {
+        // #5266: a cancel that won while the observation was recorded keeps
+        // the partial; the clean retry that justifies the discard never runs.
+        if Task.isCancelled {
+          throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+        }
         // A 416 on a ranged resume is healed by discarding the partial and
         // retrying the SAME source from byte zero (exhaustive r7 finding 2)
         // — the caller's local-retry policy handles it via usedLocalBytes;
@@ -944,7 +921,9 @@ struct ManifestFetchTask {
         sourceID: source.id)
     }
 
-    return FileFetchResult(bytesReceived: outcome.bytesReceived, usedLocalBytes: existingBytes > 0)
+    return FileFetchResult(
+      bytesReceived: outcome.bytesReceived, usedLocalBytes: existingBytes > 0,
+      edgeCandidate: edgeCandidate)
   }
 
   // MARK: - Parts (contract §4d)
@@ -1028,6 +1007,7 @@ struct ManifestFetchTask {
             reason: .integrityMismatch, detail: "sha256:\(file.component):part\(index + 1)",
             failingSourceID: source.id)
         }
+        if let id = result.edgeCandidate { transferRecorder.confirm(id) }
         verified = true
       }
       discardResumeIdentity(at: partURL)

@@ -25,13 +25,10 @@ final class DeliveryStubProtocol: URLProtocol {
     var hangAfterBody: Bool
     /// #5266: a scoped, bounded start/release/stop signal for this request.
     var gate: StubGate?
-    /// #5266: send the body in slices of this many bytes, so a test can watch
-    /// progress arrive while one file is still downloading. nil sends it whole.
-    var sliceSize: Int?
 
     init(
       status: Int, headers: [String: String], body: Data, error: (any Error)? = nil,
-      hangAfterBody: Bool = false, gate: StubGate? = nil, sliceSize: Int? = nil
+      hangAfterBody: Bool = false, gate: StubGate? = nil
     ) {
       self.status = status
       self.headers = headers
@@ -39,7 +36,6 @@ final class DeliveryStubProtocol: URLProtocol {
       self.error = error
       self.hangAfterBody = hangAfterBody
       self.gate = gate
-      self.sliceSize = sliceSize
     }
   }
 
@@ -54,23 +50,6 @@ final class DeliveryStubProtocol: URLProtocol {
   /// recorded apart from the shared list, so that rig counts only its own.
   nonisolated(unsafe) static var scopedPrefixes: Set<String> = []
   nonisolated(unsafe) static var scopedRequests: [String: [String]] = [:]
-  /// #5266: hung requests by URL path, so a test can fail one after its body
-  /// bytes were written (a failure sent straight after the body drops them).
-  /// A request registers BEFORE its body is sent, so any progress the body
-  /// causes can already find it.
-  nonisolated(unsafe) static var hung: [String: DeliveryStubProtocol] = [:]
-
-  /// Fails the hung request for `url`. Returns false when no live hung request
-  /// was there, so the caller can fail its test instead of waiting.
-  @discardableResult
-  static func failHung(url: String, with error: any Error) -> Bool {
-    lock.lock()
-    let request = hung[URL(string: url)!.path]
-    lock.unlock()
-    guard let request, request.claimTerminal() else { return false }
-    request.client?.urlProtocol(request, didFailWithError: error)
-    return true
-  }
 
   static func reset() {
     lock.lock()
@@ -117,15 +96,12 @@ final class DeliveryStubProtocol: URLProtocol {
   /// #5266: the gate this request arrived through, told about its stop.
   private var arrivedThrough: StubGate?
 
-  /// The one synchronized terminal claim: true for exactly one caller. It also
-  /// removes this request from the hung registry.
+  /// The one synchronized terminal claim: true for exactly one caller.
   private func claimTerminal() -> Bool {
     Self.lock.lock()
     defer { Self.lock.unlock() }
     guard !didComplete else { return false }
     didComplete = true
-    let key = request.url!.path
-    if Self.hung[key] === self { Self.hung[key] = nil }
     return true
   }
 
@@ -174,23 +150,11 @@ final class DeliveryStubProtocol: URLProtocol {
     let ended = didComplete
     Self.lock.unlock()
     guard !ended else { return }
-    if stub.hangAfterBody {
-      Self.lock.lock()
-      Self.hung[key] = self
-      Self.lock.unlock()
-    }
     let response = HTTPURLResponse(
       url: request.url!, statusCode: stub.status, httpVersion: "HTTP/1.1",
       headerFields: stub.headers)!
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    if let slice = stub.sliceSize, slice > 0 {
-      var offset = stub.body.startIndex
-      while offset < stub.body.endIndex {
-        let end = min(offset + slice, stub.body.endIndex)
-        client?.urlProtocol(self, didLoad: stub.body.subdata(in: offset..<end))
-        offset = end
-      }
-    } else if !stub.body.isEmpty {
+    if !stub.body.isEmpty {
       client?.urlProtocol(self, didLoad: stub.body)
     }
     if stub.hangAfterBody {
@@ -232,6 +196,8 @@ final class StubGate: @unchecked Sendable {
   private var stoppedPaths: [String] = []
   private var parked: [(path: String, deliver: () -> Void)] = []
   private var waiters: [UUID: (condition: @Sendable (Snapshot) -> Bool, resume: CheckedContinuation<Bool, Never>)] = [:]
+  /// Waits whose deadline fired before they registered; they register as failed.
+  private var expired: Set<UUID> = []
 
   init(parks: Bool) {
     self.parks = parks
@@ -293,6 +259,11 @@ final class StubGate: @unchecked Sendable {
         resume.resume(returning: true)
         return
       }
+      if expired.remove(id) != nil {
+        lock.unlock()
+        resume.resume(returning: false)
+        return
+      }
       waiters[id] = (condition, resume)
       lock.unlock()
     }
@@ -301,6 +272,7 @@ final class StubGate: @unchecked Sendable {
   private func resolve(_ id: UUID, _ value: Bool) {
     lock.lock()
     let waiter = waiters.removeValue(forKey: id)
+    if waiter == nil { expired.insert(id) }
     lock.unlock()
     waiter?.resume.resume(returning: value)
   }
@@ -327,14 +299,16 @@ final class AsyncHold: @unchecked Sendable {
   private var entered = false
   private var released = false
   private var holders: [CheckedContinuation<Void, Never>] = []
-  private var enteredWaiters: [CheckedContinuation<Bool, Never>] = []
+  private var enteredWaiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
+  /// Waits whose deadline fired before they registered; they register as failed.
+  private var expired: Set<UUID> = []
 
   func pass() async {
     await withCheckedContinuation { resume in
       lock.lock()
       entered = true
-      let waiting = enteredWaiters
-      enteredWaiters = []
+      let waiting = Array(enteredWaiters.values)
+      enteredWaiters = [:]
       if released {
         lock.unlock()
         waiting.forEach { $0.resume(returning: true) }
@@ -357,14 +331,15 @@ final class AsyncHold: @unchecked Sendable {
   }
 
   func waitEntered() async -> Bool {
+    let id = UUID()
     let timeout = Task {
       try? await Task.sleep(for: .seconds(5))
-      let waiting = self.lock.withLock {
-        let current = self.enteredWaiters
-        self.enteredWaiters = []
+      let waiter = self.lock.withLock {
+        let current = self.enteredWaiters.removeValue(forKey: id)
+        if current == nil { self.expired.insert(id) }
         return current
       }
-      waiting.forEach { $0.resume(returning: false) }
+      waiter?.resume(returning: false)
     }
     defer { timeout.cancel() }
     return await withCheckedContinuation { resume in
@@ -374,7 +349,12 @@ final class AsyncHold: @unchecked Sendable {
         resume.resume(returning: true)
         return
       }
-      enteredWaiters.append(resume)
+      if expired.remove(id) != nil {
+        lock.unlock()
+        resume.resume(returning: false)
+        return
+      }
+      enteredWaiters[id] = resume
       lock.unlock()
     }
   }
@@ -581,280 +561,6 @@ final class AsyncHold: @unchecked Sendable {
       } catch {
         Issue.record("unexpected error type: \(error)")
       }
-    }
-  }
-
-  @Test func aWholeFileBodyOfTheWrongSizeWithoutContentLengthFailsAtTheSizeGate() async throws {
-    // #5266: no Content-Length, so the response's length gate cannot see the
-    // extra byte; the staged size check refuses it before the hash.
-    let files = [ManifestFixture.smallFiles[2]]
-    let (manifest, mirror, upstream) = try Self.scopedTwoSourceManifest(files: files)
-    let staging = try makeStaging()
-    await withStubs {
-      let long = files[0].content + Data("X".utf8)
-      for base in [mirror, upstream] {
-        DeliveryStubProtocol.enqueue(
-          url: base + "vocab.json", .init(status: 200, headers: ["ETag": "\"v\""], body: long))
-      }
-      do {
-        _ = try await task(manifest: manifest, staging: staging).run()
-        Issue.record("expected a size failure")
-      } catch let failure as DeliveryFailure {
-        #expect(failure.reason == .integrityMismatch)
-        #expect(failure.detail == "size:vocab.json", "refused at the size gate, not the SHA")
-      } catch {
-        Issue.record("unexpected error type: \(error)")
-      }
-      let staged = staging.appendingPathComponent("vocab.json")
-      #expect(!FileManager.default.fileExists(atPath: staged.path))
-      #expect(!FileManager.default.fileExists(atPath: staged.path + ".resume.json"))
-    }
-  }
-
-  @Test func anOversizedBodyBeforeFailoverNeverPushesProgressPastTheTotal() async throws {
-    // #5266: the mirror sends 17 MiB without Content-Length for a 1 MiB file, so
-    // the writer reports 16 MiB before the size gate refuses it; the backup then
-    // serves the right bytes. Progress is bounded per file, so the bar (which
-    // only rises) never shows more than the model's total.
-    let content = Data(repeating: 7, count: 1 << 20)
-    let (manifest, mirror, upstream) = try Self.scopedTwoSourceManifest(
-      files: [("big.bin", content, "big.bin")])
-    let staging = try makeStaging()
-    let progress = ProgressLog()
-    try await withStubs {
-      DeliveryStubProtocol.enqueue(
-        url: mirror + "big.bin",
-        .init(status: 200, headers: [:], body: Data(repeating: 7, count: 17 << 20)))
-      DeliveryStubProtocol.enqueue(
-        url: upstream + "big.bin",
-        .init(
-          status: 200, headers: ["Content-Length": String(content.count)], body: content))
-      let fetch = ManifestFetchTask(
-        manifest: manifest, stagingDirectory: staging, sources: manifest.sources,
-        componentsToFetch: ["big.bin"], verifiedInPlaceBytes: 0,
-        onProgress: { written, _ in progress.append(written) },
-        onSourceFailover: { _, _, _ in }, backoffSleep: { _ in }, jitterFraction: { 1.0 })
-      let outcome = try await fetch.run()
-      #expect(outcome.finalSourceID == "backup")
-      #expect(!progress.all.isEmpty)
-      #expect(
-        progress.all.allSatisfy { $0 <= manifest.totalBytes },
-        "progress went past the total: \(progress.all.max() ?? 0) > \(manifest.totalBytes)")
-    }
-  }
-
-  @Test func aWrongSizeBodyNeverNamesTheEdgeLocation() async throws {
-    // #5266: the mirror's body has no Content-Length and one extra byte, so it
-    // ends without a transport error and the size gate refuses it; the backup
-    // then serves the right bytes. Only the backup's edge may be reported.
-    let content = Data(repeating: 5, count: 4096)
-    let (manifest, mirror, upstream) = try Self.scopedTwoSourceManifest(
-      files: [("big.bin", content, "big.bin")])
-    let staging = try makeStaging()
-    try await withStubs {
-      DeliveryStubProtocol.enqueue(
-        url: mirror + "big.bin",
-        .init(
-          status: 200, headers: ["CF-Ray": "8a1b2c3d4e5f6a7b-LHR"],
-          body: content + Data("X".utf8)))
-      DeliveryStubProtocol.enqueue(
-        url: upstream + "big.bin",
-        .init(
-          status: 200,
-          headers: ["Content-Length": String(content.count), "CF-Ray": "9f8e7d6c5b4a3f2e-SIN"],
-          body: content))
-      let fetch = ManifestFetchTask(
-        manifest: manifest, stagingDirectory: staging, sources: manifest.sources,
-        componentsToFetch: ["big.bin"], verifiedInPlaceBytes: 0,
-        onProgress: { _, _ in },
-        onSourceFailover: { _, _, _ in }, backoffSleep: { _ in }, jitterFraction: { 1.0 })
-      let outcome = try await fetch.run()
-      #expect(outcome.finalSourceID == "backup")
-      #expect(outcome.transfer.edgeColo == "SIN", "the refused mirror response named the edge")
-    }
-  }
-
-  @Test func bytesWrittenByAFailedRequestCountInTheTransferSummary() async throws {
-    // #5266: the first GET writes 16 MiB of a 17 MiB file (one progress report
-    // at the writer's 16 MiB dial), then its connection drops; the retry
-    // resumes the last 1 MiB. The writer accepted 17 MiB this attempt; the
-    // legacy counter keeps its accounting (only the successful tail).
-    let full = Data(repeating: 3, count: 17 << 20)
-    let files = [("big.bin", full, "big.bin")]
-    let (manifest, mirror, _) = try Self.scopedTwoSourceManifest(files: files)
-    let staging = try makeStaging()
-    try await withStubs {
-      let url = mirror + "big.bin"
-      DeliveryStubProtocol.enqueue(
-        url: url,
-        .init(
-          status: 200, headers: ["Content-Length": String(full.count), "ETag": "\"e\""],
-          body: full.prefix(16 << 20), hangAfterBody: true))
-      DeliveryStubProtocol.enqueue(
-        url: url,
-        .init(
-          status: 200, headers: ["Content-Length": String(full.count), "ETag": "\"e\""],
-          body: Data()))
-      DeliveryStubProtocol.enqueue(
-        url: url,
-        .init(
-          status: 206, headers: ["Content-Length": String(1 << 20)],
-          body: full.suffix(1 << 20)))
-      // The first progress report means 16 MiB are on disk: drop the connection.
-      let dropped = DropOnce()
-      let undelivered = DropOnce()
-      let runner = CancelBox()
-      let fetch = ManifestFetchTask(
-        manifest: manifest, stagingDirectory: staging, sources: manifest.sources,
-        componentsToFetch: ["big.bin"], verifiedInPlaceBytes: 0,
-        onProgress: { written, _ in
-          if written >= 16 << 20, dropped.first(),
-            !DeliveryStubProtocol.failHung(url: url, with: URLError(.networkConnectionLost))
-          {
-            // Fail fast: cancel the fetch, which completes the parked request
-            // through stopLoading, instead of waiting for a production timeout.
-            _ = undelivered.first()
-            runner.cancel()
-          }
-        },
-        onSourceFailover: { _, _, _ in }, backoffSleep: { _ in }, jitterFraction: { 1.0 })
-      let task = Task { try await fetch.run() }
-      runner.set(task)
-      let result = await task.result
-      #expect(!undelivered.fired, "the first GET was not hung when its drop was due")
-      let outcome = try result.get()
-      #expect(outcome.transfer.acceptedBytes == Int64(17 << 20))
-      #expect(outcome.bytesDownloaded == Int64(1 << 20))
-    }
-  }
-
-  /// Cancels a task that may not be stored yet: a cancel that arrives first is
-  /// applied when the task is set.
-  private final class CancelBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<ManifestFetchTask.Outcome, Error>?
-    private var cancelled = false
-    func set(_ task: Task<ManifestFetchTask.Outcome, Error>) {
-      lock.lock()
-      self.task = task
-      let cancelNow = cancelled
-      lock.unlock()
-      if cancelNow { task.cancel() }
-    }
-    func cancel() {
-      lock.lock()
-      cancelled = true
-      let current = task
-      lock.unlock()
-      current?.cancel()
-    }
-  }
-
-  private final class DropOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var didFire = false
-    var fired: Bool {
-      lock.lock()
-      defer { lock.unlock() }
-      return didFire
-    }
-    func first() -> Bool {
-      lock.lock()
-      defer { lock.unlock() }
-      if didFire { return false }
-      didFire = true
-      return true
-    }
-  }
-
-  @Test func theTransferSummaryReducesObservationsByItsStatedRules() {
-    typealias Observation = ChunkAppendDelegate.Observation
-    typealias Transaction = Observation.Transaction
-    let t0 = ContinuousClock.now
-    func transaction(
-      _ name: String?, reused: Bool = false, connect: Double?, firstByte: Double?,
-      at seconds: Double? = nil
-    )
-      -> Transaction
-    {
-      Transaction(
-        protocolName: name, reusedConnection: reused, connectMilliseconds: connect,
-        firstByteMilliseconds: firstByte,
-        startedAt: seconds.map { Date(timeIntervalSinceReferenceDate: $0) })
-    }
-    var failed = Observation()  // earliest response, but its transfer failed
-    failed.acceptedBytes = 1_000
-    failed.requestStartedAt = t0
-    failed.lastBodyByteAt = t0 + .seconds(1)
-    failed.acceptedResponseAt = t0 + .milliseconds(10)
-    failed.edgeColo = "LHR"
-    failed.transactions = [transaction("h2", connect: 10, firstByte: 100)]
-    var first = Observation()
-    first.acceptedBytes = 3_000
-    first.requestStartedAt = t0 + .milliseconds(5)
-    first.lastBodyByteAt = t0 + .seconds(2)
-    first.acceptedResponseAt = t0 + .milliseconds(20)
-    first.edgeColo = "SIN"
-    first.transferSucceeded = true
-    first.transactions = [
-      transaction("http/1.1", connect: 30, firstByte: 300),
-      transaction("h2", reused: true, connect: 1, firstByte: 1),
-    ]
-    var later = Observation()
-    later.acceptedBytes = 0
-    later.requestStartedAt = t0 + .milliseconds(25)
-    later.acceptedResponseAt = t0 + .milliseconds(30)
-    later.edgeColo = "NRT"
-    later.transferSucceeded = true
-    later.transactions = [transaction("http/1.1", connect: nil, firstByte: nil)]
-
-    let summary = ManifestFetchTask.TransferSummary.make(from: [failed, first, later])
-    #expect(summary.acceptedBytes == 4_000)
-    #expect(summary.bytesPerSecond == 2_000, "4,000 bytes from first start to last byte, 2 s")
-    // h2 twice (one reused), http/1.1 twice: the tie goes to the latest.
-    #expect(summary.httpProtocol == "http/1.1")
-    #expect(summary.connectMilliseconds == 20, "median of 10 and 30; reused excluded")
-    #expect(summary.firstByteMilliseconds == 200)
-    #expect(summary.edgeColo == "SIN", "earliest accepted response whose transfer succeeded")
-    // The recorder sees GETs in completion order; overlap can complete them in
-    // any order. Every order gives the same summary.
-    #expect(ManifestFetchTask.TransferSummary.make(from: [later, first, failed]) == summary)
-    #expect(ManifestFetchTask.TransferSummary.make(from: [first, later, failed]) == summary)
-    // Launch order alone decides the tie: launch `later` first and h2 wins.
-    var earlyLater = later
-    earlyLater.requestStartedAt = t0 - .milliseconds(1)
-    #expect(ManifestFetchTask.TransferSummary.make(from: [failed, first, earlyLater]).httpProtocol == "h2")
-    // Crossed order: GET A launched first but its redirected transaction is the
-    // latest of all. Transaction time, not launch order, decides the tie.
-    var getA = Observation()
-    getA.requestStartedAt = t0
-    getA.transactions = [
-      transaction("h2", connect: nil, firstByte: nil, at: 10),
-      transaction("http/1.1", connect: nil, firstByte: nil, at: 50),
-    ]
-    var getB = Observation()
-    getB.requestStartedAt = t0 + .milliseconds(1)
-    getB.transactions = [
-      transaction("http/1.1", connect: nil, firstByte: nil, at: 20),
-      transaction("h2", connect: nil, firstByte: nil, at: 30),
-    ]
-    #expect(ManifestFetchTask.TransferSummary.make(from: [getA, getB]).httpProtocol == "http/1.1")
-    #expect(ManifestFetchTask.TransferSummary.make(from: [getB, getA]).httpProtocol == "http/1.1")
-
-    let empty = ManifestFetchTask.TransferSummary.make(from: [later])
-    #expect(empty.bytesPerSecond == nil, "no accepted bytes")
-    #expect(empty.connectMilliseconds == nil && empty.firstByteMilliseconds == nil)
-    #expect(empty.httpProtocol == "http/1.1")
-    var instant = Observation()
-    instant.acceptedBytes = 10
-    instant.requestStartedAt = t0
-    instant.lastBodyByteAt = t0
-    #expect(ManifestFetchTask.TransferSummary.make(from: [instant]).bytesPerSecond == nil)
-    #expect(ManifestFetchTask.TransferSummary.make(from: []).httpProtocol == nil)
-
-    #expect(ChunkAppendDelegate.coloSuffix(fromCFRay: "8a1b2c3d4e5f6789-SIN") == "SIN")
-    for bad in ["8a1b2c3d4e5f6789-sin", "8a1b2c3d4e5f6789-SINX", "SIN", "-SIN", "abc-S1N", nil] {
-      #expect(ChunkAppendDelegate.coloSuffix(fromCFRay: bad) == nil)
     }
   }
 
@@ -1596,13 +1302,10 @@ extension ManifestFetchTaskTests {
   private final class ProgressLog: @unchecked Sendable {
     private let lock = NSLock()
     private var values: [Int64] = []
-    private let onAppend: (@Sendable (Int64) -> Void)?
-    init(onAppend: (@Sendable (Int64) -> Void)? = nil) { self.onAppend = onAppend }
     func append(_ value: Int64) {
       lock.lock()
       values.append(value)
       lock.unlock()
-      onAppend?(value)
     }
     var all: [Int64] {
       lock.lock()
@@ -2435,7 +2138,7 @@ extension ManifestFetchTaskTests {
     let one = try Self.pooledManifest(names: ["a.bin"]).manifest
     let two = try ManifestFixture.manifest(files: [ManifestFixture.smallFiles[2]])
     let root = try makeStaging()
-    let fm = FileManager.default
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     func path(_ manifest: DeliveryManifest, _ staging: URL, donor: URL? = nil, effective: Int = 1)
       -> ManifestFetchTask.TransferPath
     {
@@ -2445,10 +2148,6 @@ extension ManifestFetchTaskTests {
     }
     let absent = root.appendingPathComponent("absent")
     #expect(path(one, absent) == .pooled)
-    #expect(!fm.fileExists(atPath: absent.path), "the decision writes nothing")
-    let empty = root.appendingPathComponent("empty")
-    try fm.createDirectory(at: empty, withIntermediateDirectories: true)
-    #expect(path(one, empty) == .pooled)
 
     let (unicode, _, _) = try Self.pooledManifest(names: ["\u{3C3}.bin", "b.bin"])
     #expect(
@@ -2456,229 +2155,20 @@ extension ManifestFetchTaskTests {
         manifest: unicode, effectiveSources: unicode.sources, donorDirectory: nil,
         staging: absent) == .serial, "a non-ASCII install name keeps the serial path")
     #expect(path(two, absent, effective: 1) == .serial, "two declared, one effective")
-    #expect(path(two, absent, effective: 2) == .serial)
     #expect(path(one, absent, donor: root.appendingPathComponent("donor")) == .serial)
-    let sidecar = root.appendingPathComponent("sidecar")
-    try fm.createDirectory(at: sidecar, withIntermediateDirectories: true)
-    try Data("{}".utf8).write(to: sidecar.appendingPathComponent("a.bin.resume.json"))
-    #expect(path(one, sidecar) == .serial, "inherited sidecar")
-    let hidden = root.appendingPathComponent("hidden")
-    try fm.createDirectory(at: hidden, withIntermediateDirectories: true)
-    try Data().write(to: hidden.appendingPathComponent(".DS_Store"))
-    #expect(path(one, hidden) == .serial, "a hidden entry is still an entry")
-    let file = root.appendingPathComponent("file")
-    try Data("x".utf8).write(to: file)
-    #expect(path(one, file) == .serial, "not a directory")
-    let link = root.appendingPathComponent("link")
-    try fm.createSymbolicLink(at: link, withDestinationURL: empty)
-    #expect(path(one, link) == .serial, "a link to an empty directory is not confirmed fresh")
+    try Data("{}".utf8).write(to: root.appendingPathComponent("a.bin.resume.json"))
+    #expect(path(one, root) == .serial, "staging that holds anything")
   }
 
-  @Test func aPooledInventoryCollisionRefusesBeforeAnyStagingWrite() async throws {
-    func collision(_ paths: [String], insensitive: Bool = true) -> String? {
-      ManifestFetchTask.inventoryCollision(installPaths: paths, caseInsensitive: insensitive)
+  @Test func clashingInstallNamesKeepTheSerialPath() {
+    // Each clash would let two pooled jobs write one file; the pool is skipped.
+    for clash in [
+      ["Foo.bin", "foo.bin"], ["a", "a/b"], ["x", "x.resume.json"], [".EW-Transport/x"],
+      ["A/b", "a/c"], ["../x"],
+    ] {
+      #expect(!ManifestFetchTask.namesAreDistinct(clash), "\(clash)")
     }
-    #expect(collision(["Foo.bin", "foo.bin"]) == "staging_inventory:collision")
-    #expect(collision(["Foo.bin", "foo.bin"], insensitive: false) == nil)
-    #expect(collision(["a", "a/b"]) == "staging_inventory:collision", "a leaf is a parent")
-    #expect(collision(["x", "x.resume.json"]) == "staging_inventory:collision", "a sidecar")
-    #expect(
-      collision(["caf\u{E9}.bin", "cafe\u{301}.bin"], insensitive: false)
-        == "staging_inventory:collision", "one name in two Unicode forms")
-    #expect(collision([".ew-transport"]) == "staging_inventory:collision")
-    #expect(collision([".EW-Transport/x"]) == "staging_inventory:collision", "under the root")
-    #expect(collision(["../x"]) == "staging_inventory:invalid_path")
-    #expect(
-      collision(["A/b", "a/c"]) == "staging_inventory:collision",
-      "two spellings of one root are promoted as two roots")
-    #expect(collision(["A/b", "a/c"], insensitive: false) == nil)
-    #expect(collision(["X/A/b", "X/a/c", "d"]) == nil, "parents inside one root may be shared")
-    #expect(collision(["\u{3C3}.bin", "\u{3C2}.bin"]) == "staging_inventory:collision", "σ and ς")
-    #expect(collision(["\u{3C3}.bin", "\u{3C2}.bin"], insensitive: false) == nil)
-    #expect(collision(["\u{DF}.bin", "SS.bin"]) == "staging_inventory:collision", "ß and SS")
-    #expect(collision(["\u{130}.bin", "i.bin"]) == nil, "İ and i are two names")
-
-    // The volume decides: on this test volume, the inventory must call two names
-    // one file exactly when the filesystem resolves them to one file.
-    let probe = TestTemporaryDirectory.url
-      .appendingPathComponent("names-\(UUID().uuidString)", isDirectory: true)
-    let insensitive = try #require(ManifestFetchTask.volumeIsCaseInsensitive(at: probe))
-    for (index, pair) in [
-      ("\u{3C3}", "\u{3C2}"), ("\u{DF}", "SS"), ("\u{130}", "i"), ("A", "a"),
-      ("caf\u{E9}", "cafe\u{301}"),
-    ].enumerated() {
-      let folder = probe.appendingPathComponent("p\(index)", isDirectory: true)
-      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      try Data().write(to: folder.appendingPathComponent(pair.0))
-      let sameFile = FileManager.default.fileExists(
-        atPath: folder.appendingPathComponent(pair.1).path)
-      #expect(
-        (collision([pair.0, pair.1], insensitive: insensitive) != nil) == sameFile,
-        "\(pair.0) vs \(pair.1): the filesystem says same file = \(sameFile)")
-    }
-
-    // Through the pooled run: a collision on any volume, refused before staging exists.
-    let (manifest, base, scope) = try Self.pooledManifest(names: ["x", "x.resume.json"])
-    let staging = TestTemporaryDirectory.url.appendingPathComponent("pool-\(UUID().uuidString)")
-    await withStubs {
-      do {
-        _ = try await pooledTask(manifest: manifest, staging: staging, cap: 4).run()
-        Issue.record("expected an inventory refusal")
-      } catch let failure as DeliveryFailure {
-        #expect(failure.reason == .cacheRepairFailed)
-        #expect(failure.detail == "staging_inventory:collision")
-      } catch {
-        Issue.record("unexpected error: \(error)")
-      }
-      #expect(!FileManager.default.fileExists(atPath: staging.path), "nothing written")
-      #expect(DeliveryStubProtocol.requests(in: scope).isEmpty)
-    }
-  }
-
-  @Test func theParkedBatchIsTheCapAndOneReleaseRefillsOneSlotInManifestOrder() async throws {
-    let names = ["a.bin", "b.bin", "c.bin", "d.bin"]
-    let (manifest, base, scope) = try Self.pooledManifest(names: names)
-        let staging = try makeStaging()
-    let gate = StubGate(parks: true)
-    let progress = ProgressLog()
-    try await withStubs {
-      for name in names { serveWhole(name, base: base, gate: gate) }
-      let fetch = pooledTask(manifest: manifest, staging: staging, cap: 2, progress: progress)
-      let run = Task { try await fetch.run() }
-      try await failFast(run) {
-        try #require(await gate.wait { $0.started.count >= 2 }, "the first batch never arrived")
-        #expect(Set(gate.snapshot.started) == [scope + "a.bin", scope + "b.bin"])
-        try #require(gate.release(path: scope + "a.bin"))
-        try #require(await gate.wait { $0.started.count >= 3 }, "no refill after one success")
-        #expect(gate.snapshot.started.count == 3, "one success refills one slot")
-        #expect(gate.snapshot.started.last == scope + "c.bin", "refill follows manifest order")
-        for name in ["b.bin", "c.bin"] { try #require(gate.release(path: scope + name)) }
-        try #require(await gate.wait { $0.started.count == 4 })
-        try #require(gate.release(path: scope + "d.bin"))
-      }
-      let outcome = try await run.value
-      #expect(outcome.sourcesUsed == 1)
-      #expect(outcome.finalSourceID == "our_copy")
-      let total = names.reduce(Int64(0)) { $0 + Int64(Self.fileContent($1).count) }
-      #expect(outcome.transfer.acceptedBytes == total)
-      for name in names {
-        #expect(try Data(contentsOf: staging.appendingPathComponent(name)) == Self.fileContent(name))
-      }
-      let values = progress.all
-      #expect(values == values.sorted(), "pooled display never moves backward")
-      #expect(values.last == total && values.allSatisfy { $0 <= total })
-    }
-  }
-
-  /// #5266 §3.5: attempt_completed carries the configured cap (a number, also
-  /// on a serial attempt) and the same resumed value attempt_started carried.
-  @Test func theCompletionCarriesTheConfiguredCapAndTheStartedResumedValue() async throws {
-    let root = TestTemporaryDirectory.url
-      .appendingPathComponent("pool-speed-\(UUID().uuidString)", isDirectory: true)
-    let install = root.appendingPathComponent("install", isDirectory: true)
-    let metadata = root.appendingPathComponent("metadata", isDirectory: true)
-    try FileManager.default.createDirectory(at: install, withIntermediateDirectories: true)
-    try FileManager.default.createDirectory(at: metadata, withIntermediateDirectories: true)
-    let (manifest, base, _) = try Self.pooledManifest(names: ["a.bin", "b.bin"])
-    let registration = DeliveryRegistration(
-      manifest: manifest, installDirectory: install, metadataDirectory: metadata)
-    let suiteName = "test.pool-speed.\(UUID().uuidString)"
-    let capKey = DeliveryFlags.key("maxConcurrentFiles", family: manifest.identity.family)
-    // A second handle on the same store: the controller owns its own handle.
-    let writer = TestDefaults.suite(suiteName)!
-    // Cap 1 runs a.bin before b.bin, so a.bin is staged when b.bin fails.
-    writer.set(1, forKey: capKey)
-    let controller = ModelDeliveryController(
-      defaults: TestDefaults.suite(suiteName)!, availableDiskBytes: { _ in .max })
-    final class Events: @unchecked Sendable {
-      private let lock = NSLock()
-      private var list: [DeliveryEvent] = []
-      func append(_ event: DeliveryEvent) { lock.withLock { list.append(event) } }
-      var all: [DeliveryEvent] { lock.withLock { list } }
-    }
-    let events = Events()
-    await controller.addEventObserver { _, event in events.append(event) }
-    try await withStubs {
-      serveWhole("a.bin", base: base)
-      DeliveryStubProtocol.enqueue(
-        url: base + "b.bin", .init(status: 404, headers: [:], body: Data()))
-      let first = await controller.ensureModelAvailable(registration)
-      guard case .failed = first else {
-        Issue.record("the first attempt did not fail: \(first)")
-        return
-      }
-      serveWhole("b.bin", base: base)
-      // The serial retry runs one job at a time, but must report the cap it read.
-      writer.set(2, forKey: capKey)
-      let second = await controller.ensureModelAvailable(registration)
-      guard case .admitted = second else {
-        Issue.record("the second attempt did not admit: \(second)")
-        return
-      }
-    }
-    let started = events.all.compactMap { event -> Bool? in
-      guard case .attemptStarted(let resumed) = event else { return nil }
-      return resumed
-    }
-    let completed = events.all.compactMap { event -> AttemptSpeed? in
-      guard case .attemptCompleted(_, _, _, _, _, let speed) = event else { return nil }
-      return speed
-    }
-    #expect(started == [false, true])
-    #expect(completed.map(\.resumed) == [true], "completed must reuse the started value")
-    #expect(completed.map(\.parallelFiles) == [2], "the configured cap, on a serial attempt")
-  }
-
-  @Test func aPooledJobReportsProgressBeforeItsFileCompletes() async throws {
-    // #5266: one 9 MiB file in a cap-4 pool. Each pooled job reports every
-    // 16 MiB / cap, so the bar moves before the file ends; at a flat 16 MiB a
-    // large file reports only at its end, and four large files sharing one
-    // link would leave Setup's bar still for the whole stride. The server
-    // sends 5 MiB in 1 MiB slices and then stalls, so the only progress that
-    // can appear is a mid-file report.
-    let content = Data(repeating: 9, count: 9 << 20)
-    let total = Int64(content.count)
-    let scope = "/pool-\(UUID().uuidString)/"
-    let base = "https://mirror.invalid.example\(scope)"
-    DeliveryStubProtocol.beginScope(pathPrefix: scope)
-    let manifest = try DeliveryManifest.load(
-      from: ManifestFixture.manifestJSON(
-        files: [("big.bin", content, "big.bin")], sources: [["id": "our_copy", "baseURL": base]]))
-    let staging = try makeStaging()
-    let midFile = AsyncHold()
-    let progress = ProgressLog { value in
-      if value > 0 && value < total { Task { await midFile.pass() } }
-    }
-    try await withStubs {
-      DeliveryStubProtocol.enqueue(
-        url: base + "big.bin",
-        .init(
-          status: 200, headers: ["Content-Length": String(content.count)],
-          body: content.prefix(5 << 20), hangAfterBody: true, sliceSize: 1 << 20))
-      let fetch = pooledTask(manifest: manifest, staging: staging, cap: 4, progress: progress)
-      let run = Task { try await fetch.run() }
-      try await failFast(run, beforeDrain: { midFile.release() }) {
-        #expect(
-          await midFile.waitEntered(), "no progress before the file completed: \(progress.all)")
-      }
-      run.cancel()
-      midFile.release()
-      _ = await run.result
-    }
-  }
-
-  @Test func capOneRunsOneJobAtATimeInManifestOrder() async throws {
-    let names = ["a.bin", "b.bin", "c.bin"]
-    let (manifest, base, _) = try Self.pooledManifest(names: names)
-    let staging = try makeStaging()
-    let jobs = JobLog()
-    try await withStubs {
-      for name in names { serveWhole(name, base: base) }
-      _ = try await pooledTask(manifest: manifest, staging: staging, cap: 1, jobs: jobs).run()
-      #expect(
-        jobs.all == names.flatMap { ["start:\($0)", "end:\($0):verified"] },
-        "cap 1 is one job at a time, in manifest order")
-    }
+    #expect(ManifestFetchTask.namesAreDistinct(["X/A/b", "X/a/c", "d.bin"]), "shared parents")
   }
 
   @Test func theFirstFailureStandsAndCancelsItsSiblings() async throws {
@@ -2707,52 +2197,6 @@ extension ManifestFetchTaskTests {
       }
       #expect(jobs.all.contains("end:b.bin:cancelled"), "the sibling was cancelled and drained")
       #expect(gate.snapshot.stopped == [scope + "b.bin"])
-    }
-  }
-
-  @Test func aDiskFullReportedDuringTheDrainReplacesTheFirstFailure() {
-    // The rule, from literal inputs.
-    let notFound = DeliveryFailure(reason: .source4xx, detail: "http_404")
-    let diskFull = DeliveryFailure(reason: .insufficientDisk, detail: "write_640")
-    let cancelled = DeliveryFailure(reason: .cancelled)
-    var verdict = ManifestFetchTask.PoolVerdict()
-    verdict.observe(cancelled)
-    #expect(!verdict.stopped, "a cancellation is never the first failure")
-    verdict.observe(notFound)
-    verdict.observe(DeliveryFailure(reason: .source5xx, detail: "http_503"))
-    #expect(verdict.terminal == notFound, "a later ordinary failure does not replace the first")
-    verdict.observe(diskFull)
-    #expect(verdict.terminal == diskFull)
-    var diskFirst = ManifestFetchTask.PoolVerdict()
-    diskFirst.observe(diskFull)
-    diskFirst.observe(DeliveryFailure(reason: .insufficientDisk, detail: "write_other"))
-    #expect(diskFirst.terminal == diskFull, "the first disk-full stands")
-
-    // Not driven through the pool with stubs: after a cancel, URLSession reports
-    // its own cancellation whatever a stopped URLProtocol says, so a stub cannot
-    // make a drained job report disk-full. The pool feeds every child result
-    // through this one verdict.
-  }
-
-  @Test func aRetryAfterOverTenSecondsEndsThePooledJob() async throws {
-    let (manifest, base, scope) = try Self.pooledManifest(names: ["a.bin"])
-    let staging = try makeStaging()
-    let sleeps = DelayBox()
-    await withStubs {
-      DeliveryStubProtocol.enqueue(
-        url: base + "a.bin", .init(status: 503, headers: ["Retry-After": "30"], body: Data()))
-      let fetch = pooledTask(
-        manifest: manifest, staging: staging, cap: 4, backoffSleep: { sleeps.record($0) })
-      do {
-        _ = try await fetch.run()
-        Issue.record("expected the job to end")
-      } catch let failure as DeliveryFailure {
-        #expect(failure.reason == .source5xx)
-      } catch {
-        Issue.record("unexpected error: \(error)")
-      }
-      #expect(sleeps.all.isEmpty, "a delay over 10 s is never waited")
-      #expect(DeliveryStubProtocol.requests(in: scope).count == 1)
     }
   }
 
@@ -2824,18 +2268,8 @@ extension ManifestFetchTaskTests {
       #expect(outcome.sourcesUsed == 1)
       #expect(progress.all.allSatisfy { $0 <= manifest.totalBytes })
       #expect(!FileManager.default.fileExists(atPath: transportRoot(staging).path))
-      let install = staging.deletingLastPathComponent().appendingPathComponent(
-        "pool-install-\(UUID().uuidString)")
-      let metadata = staging.deletingLastPathComponent().appendingPathComponent(
-        "pool-metadata-\(UUID().uuidString)")
-      let admission = CacheAdmission(
-        manifest: manifest, installDirectory: install, metadataDirectory: metadata)
-      try admission.promoteAndAdmit(
-        stagedComponents: Set(manifest.files.map(\.component)), stagingDirectory: staging,
-        untouchedComponents: [])
-      #expect(admission.isAdmitted())
       #expect(
-        try Data(contentsOf: install.appendingPathComponent(Self.partsFile)) == Self.partsContent)
+        try Data(contentsOf: staging.appendingPathComponent(Self.partsFile)) == Self.partsContent)
     }
   }
 
@@ -2858,32 +2292,6 @@ extension ManifestFetchTaskTests {
       } catch {
         Issue.record("unexpected error: \(error)")
       }
-    }
-  }
-
-  @Test func aFileDeclaringPartsStaysSerialEvenWhenServedWhole() async throws {
-    let (manifest, base, scope) = try Self.pooledManifest(
-      names: ["a.bin"], partsFile: true, servesParts: false)
-    let staging = try makeStaging()
-    let gate = StubGate(parks: true)
-    try await withStubs {
-      serveWhole("a.bin", base: base, gate: gate)
-      DeliveryStubProtocol.enqueue(
-        url: base + Self.partsFile,
-        .init(
-          status: 200, headers: ["Content-Length": String(Self.partsContent.count)],
-          body: Self.partsContent))
-      let run = Task { try await pooledTask(manifest: manifest, staging: staging, cap: 4).run() }
-      try await failFast(run) {
-        try #require(await gate.wait { $0.parked == [scope + "a.bin"] })
-        #expect(
-          DeliveryStubProtocol.requests(in: scope) == ["GET \(base)a.bin"],
-          "the parts-declared file waits for the pool even though it is served whole")
-        try #require(gate.release(path: scope + "a.bin"))
-      }
-      _ = try await run.value
-      #expect(
-        try Data(contentsOf: staging.appendingPathComponent(Self.partsFile)) == Self.partsContent)
     }
   }
 

@@ -1078,20 +1078,11 @@ public actor ModelDeliveryController {
 
     // #5266 (plan §3.1): one source snapshot and one transfer-path decision,
     // after containment and before staged accounting, writing nothing. The same
-    // snapshot goes to the fetcher. A pooled attempt's read-only inventory runs
-    // here too, so a collision fails before accounting, the reservation or any
-    // staging write.
+    // snapshot goes to the fetcher.
     let sources = flags.orderedSources(from: manifest)
     let transferPath = ManifestFetchTask.transferPath(
       manifest: manifest, effectiveSources: sources,
       donorDirectory: registration.legacyDonorDirectory, staging: staging)
-    if transferPath == .pooled,
-      let collision = ManifestFetchTask.stagingInventoryCollision(
-        manifest: manifest, components: componentsToFetch, staging: staging)
-    {
-      let failure = DeliveryFailure(reason: .cacheRepairFailed, detail: collision)
-      return await finishFailed(identity, failure, generation: generation)
-    }
 
     // #3546 (contract §4d): one accounting per file, from the transport layout
     // the fetcher writes. `logicalStaged` feeds progress; `diskNeeded` feeds the

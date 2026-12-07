@@ -93,9 +93,11 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     var acceptedResponseAt: ContinuousClock.Instant?
     /// The anchored three-letter `CF-Ray` suffix of the accepted response.
     var edgeColo: String?
-    /// The request completed with its body written and no self-cancel. The
-    /// fetcher clears it when the staged object does not have its expected
-    /// size, so only a full, correct-size transfer can name the edge.
+    /// Identifies this GET so the fetcher can confirm it after verification.
+    var id = UUID()
+    /// The delegate sets it when the request completed with its body written
+    /// and no self-cancel; the fetcher records it false and confirms it only
+    /// after the object passes size and SHA-256.
     var transferSucceeded = false
     var transactions: [Transaction] = []
   }
