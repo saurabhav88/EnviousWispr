@@ -370,7 +370,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
 - **No default blue.** macOS settings use the brand accent purple, never the system blue.
 - Onboarding uses the `ob*` family, which mirrors the Settings values.
 - The first-run Setup window (#4528) uses the `firstRun*` family on top of `ob*` surfaces and accent: its type scale (11, 13, 15, 17, 20, 28, 64) and its contrast-raised quiet, success and error text come from the founder-approved Setup mockup. Meetings setup and other `ob*` screens keep their values.
-- The closing film's picture of a Mac desktop (wallpaper, menu bar, Dock, traffic lights, a Slack sidebar, a misheard word) uses the `firstRunFilm*` group, copied from the approved Setup mockup. Film scenes only: no other screen uses these colors.
+- The closing film's picture of a Mac desktop (wallpaper, menu bar, Dock, traffic lights, a Slack sidebar, a misheard word) uses the `firstRunFilm*` group, copied from the approved Setup mockup. Film scenes only: no other screen uses these colors, except the Dictionary Help tour, which draws its pictures with the same Film parts (#5268).
 
 The founder reasons recorded with the palette and the type scale live in the values block under `reasons`, so the generator can repeat them in the Swift file.
 
@@ -512,6 +512,8 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | `OnboardingButtonStyle` (`OnboardingDesignTokens.swift`) | The onboarding primary button | A new onboarding button |
 | Pill notice bubble and strip (`RecordingOverlayView` `noticeBubble`/`noticeStrip`, `OverlayCapsuleBackground` `.bubble`) | Any notice on the live recording pill: a solid dark 13 pt bubble 4 pt from the Capsule or Level Rail (below at Top, above at Bottom), or a strip inside the Reading Well. Sizes from `PillNoticeLayout`, text `Font.pillNotice`, strong level in `stWarning` (approved mockup #4841) | Text inside the capsule, a second floating panel, a new notice view |
 | `CorrectionLearnedPillFace` (`App/Overlay/Views/CorrectionLearnedPillView.swift`) | The "word learned" pill and its Undone, removed and Pending states: round icon, word, subtitle, filled Undo, quiet ×, brand countdown line. Colors from `PillPalette` and `Color.pillAccent` / `Color.pillAccentWash`, sizes from `LearnedPillMetrics` | A second learned-word card, a hand-drawn Undo pill in a mockup |
+| `DictionaryHelpTour` (`DictionaryHelpTour.swift`, scenes in `DictionaryHelpTourScenes.swift`) | The Dictionary Help guided tour: a strip of three ways, a stage that plays one short pass of a Film-kit picture (`FilmMacScreen`, `FilmWindow`, `FilmKeyCap`, `FilmRecordingPill`, `FilmLearnedPill`) only while it is seen, numbered captions and a footer with Play again and the way's link (approved mock v3, #5268) | A video, a looping animation, a new picture kit |
+| `HelpQuestionRow` (`DictionaryHelpSection.swift`) | A question that opens to show its answer: icon, question in `.stRowLabel`, a chevron that turns 90°, VoiceOver value Expanded or Collapsed | `DisclosureGroup`, an always-open list of answers |
 
 A control must answer on the whole area it paints (`code-conventions.md` FACT: view-patterns).
 

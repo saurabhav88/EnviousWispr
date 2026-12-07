@@ -25,7 +25,8 @@ import SwiftUI
 /// (plan §11.1).
 ///
 /// Every symbol used here exists unchanged at the PR 1 baseline revision (c80a4b958), so the same
-/// sheets render on both sides of the before/after comparison.
+/// sheets render on both sides of the before/after comparison. Later additions name their own
+/// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268).
 enum DesignPartsSheets {
   /// DESIGN.md "Approved parts" names, mapped to where each appears in the sheets below.
   /// `DesignRenderHarness.partsSheetsCoverTheBook` compares this list with DESIGN.md.
@@ -60,6 +61,8 @@ enum DesignPartsSheets {
     "SettingsSummaryCard": "cards",
     "EngineCard": "cards",
     "CorrectionLearnedPillFace": "cards",
+    "DictionaryHelpTour": "cards",
+    "HelpQuestionRow": "cards",
   ]
 
   static func sheet(_ name: String) -> AnyView? {
@@ -363,6 +366,7 @@ enum DesignPartsSheets {
         }
         .environment(\.settingsPR1Density, true)
         LearnedPillFaceSample()
+        HelpPartsSample()
       }
     }
   }
@@ -386,6 +390,27 @@ enum DesignPartsSheets {
         )
         .fixedSize()
         .allowsHitTesting(false)
+      }
+    }
+  }
+
+  /// `DictionaryHelpTour` on its first way, and `HelpQuestionRow` closed and open (#5268).
+  private struct HelpPartsSample: View {
+    var body: some View {
+      VStack(alignment: .leading, spacing: 6) {
+        DesignPartsSheets.label("DictionaryHelpTour")
+        DictionaryHelpTour(
+          way: .learns, replayRequest: 0, shortcutLabel: "⌃⇧W", onSelect: { _ in },
+          onOpenLink: { _ in })
+        DesignPartsSheets.label("HelpQuestionRow")
+        BrandedSection {
+          ForEach(Array(DictionaryHelpCopy.questions.prefix(2).enumerated()), id: \.offset) {
+            index, question in
+            BrandedRow(showDivider: index == 0) {
+              HelpQuestionRow(question: question, isOpen: index == 1, onToggle: {})
+            }
+          }
+        }
       }
     }
   }

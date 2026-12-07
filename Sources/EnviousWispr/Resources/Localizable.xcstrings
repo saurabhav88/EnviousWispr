@@ -2063,7 +2063,7 @@
       }
     },
     "%@ of %@" : {
-      "comment" : "Snippets: count while searching. The first %@ is shown, the second the total.\nTranscribe a File, Working page: sections cleaned. The first %@ is done, the second the total.",
+      "comment" : "Dictionary Help tour: which of the ways is shown, as in 1 of 3. The first %@ is the way's number, the second how many ways there are.\nSnippets: count while searching. The first %@ is shown, the second the total.\nTranscribe a File, Working page: sections cleaned. The first %@ is done, the second the total.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2077,16 +2077,16 @@
             "value" : "%1$@ von %2$@"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ sur %2$@"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ de %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sur %2$@"
           }
         }
       }
@@ -7300,6 +7300,52 @@
         }
       }
     },
+    "Add a word yourself" : {
+      "comment" : "Dictionary Help tour: way 2, adding a word on Your Words.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Wort selbst hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un mot manuellement"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una palabra manualmente"
+          }
+        }
+      }
+    },
+    "Add from any app" : {
+      "comment" : "Dictionary Help tour: way 3, Quick Add from a word highlighted in any app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus jeder App hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter depuis n’importe quelle app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir desde cualquier app"
+          }
+        }
+      }
+    },
     "Add my key later" : {
       "localizations" : {
         "de" : {
@@ -7498,6 +7544,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir al Diccionario"
+          }
+        }
+      }
+    },
+    "Add what it mishears" : {
+      "comment" : "Dictionary Help tour, way 2, step 3: add the wrong forms dictation hears instead of the word.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge falsch erkannte Formen hinzu"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez les formes mal reconnues"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade las formas que se reconocen por error"
           }
         }
       }
@@ -7918,6 +7987,29 @@
         }
       }
     },
+    "Adding words" : {
+      "comment" : "Dictionary Help, questions filter: show questions about adding words yourself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajout de mots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir palabras"
+          }
+        }
+      }
+    },
     "Adding..." : {
       "comment" : "AI Polish, Ollama setup: a hosted model is being added; nothing downloads.",
       "localizations" : {
@@ -8235,6 +8327,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alias (errores de reconocimiento habituales)"
+          }
+        }
+      }
+    },
+    "All" : {
+      "comment" : "Dictionary Help, questions filter: show every question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas"
           }
         }
       }
@@ -11473,7 +11588,7 @@
       }
     },
     "Back" : {
-      "comment" : "EnviousMeet setup: goes to the previous screen.\nEnviousMeet setup: shows the previous how-it-works card.\nHistory More menu: leaves the Polish again list.\nTranscribe a File: button that returns to the previous step.",
+      "comment" : "Dictionary Help tour: button for the previous way.\nEnviousMeet setup: goes to the previous screen.\nEnviousMeet setup: shows the previous how-it-works card.\nHistory More menu: leaves the Polish again list.\nTranscribe a File: button that returns to the previous step.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11481,16 +11596,16 @@
             "value" : "Zurück"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retour"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atrás"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour"
           }
         }
       }
@@ -13579,6 +13694,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar el motor de resúmenes"
+          }
+        }
+      }
+    },
+    "Change the shortcut" : {
+      "comment" : "Dictionary Help tour: button that opens Keybinds to change the Quick Add shortcut.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel ändern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le raccourci"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el atajo"
           }
         }
       }
@@ -20458,6 +20596,29 @@
         }
       }
     },
+    "Dictate as usual" : {
+      "comment" : "Dictionary Help tour, way 1, step 1: you dictate as you always do.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktiere wie gewohnt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictez comme d’habitude"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dicta como siempre"
+          }
+        }
+      }
+    },
     "Dictation" : {
       "comment" : "History detail title for a row made by dictating. Also starts the default file name when saving it and the app is unknown.",
       "localizations" : {
@@ -24534,6 +24695,29 @@
         }
       }
     },
+    "Expanded" : {
+      "comment" : "Dictionary Help: VoiceOver value of a question whose answer is shown.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeklappt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Développé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expandido"
+          }
+        }
+      }
+    },
     "Export" : {
       "localizations" : {
         "de" : {
@@ -26161,6 +26345,29 @@
         }
       }
     },
+    "Fix the wrong word" : {
+      "comment" : "Dictionary Help tour, way 1, step 2: you correct a misheard word yourself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korrigiere das falsche Wort"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigez le mot erroné"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrige la palabra incorrecta"
+          }
+        }
+      }
+    },
     "Fix words it learned" : {
       "comment" : "Dictionary: the switch that applies learned corrections.",
       "localizations" : {
@@ -27242,7 +27449,7 @@
       }
     },
     "General" : {
-      "comment" : "AI Polish, S1-mini writing-style card: context option.\nEnviousMeet settings: tab name.",
+      "comment" : "AI Polish, S1-mini writing-style card: context option.\nDictionary Help, questions filter: show general questions.\nEnviousMeet settings: tab name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27250,16 +27457,16 @@
             "value" : "Allgemein"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Général"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "General"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Général"
           }
         }
       }
@@ -28545,6 +28752,29 @@
         }
       }
     },
+    "Hide this card" : {
+      "comment" : "Dictionary and Snippets: label and tooltip of the X that hides the 'Switching from another dictation app?' card for good.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Karte ausblenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer cette carte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar esta tarjeta"
+          }
+        }
+      }
+    },
     "High" : {
       "comment" : "Settings slider: label at the high end.",
       "localizations" : {
@@ -28569,7 +28799,7 @@
       }
     },
     "Highlight a word" : {
-      "comment" : "Dictionary settings, Quick Add teaching card: step 1 title.",
+      "comment" : "Dictionary Help tour, way 3, step 1: select a misheard word in any app.\nDictionary settings, Quick Add teaching card: step 1 title.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28577,16 +28807,16 @@
             "value" : "Wort markieren"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sélectionner un mot"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selecciona una palabra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner un mot"
           }
         }
       }
@@ -30349,6 +30579,29 @@
         }
       }
     },
+    "It learns by itself" : {
+      "comment" : "Dictionary Help tour: way 1, words EnviousWispr learns from your corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App lernt von selbst"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app apprend seule"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprende sola"
+          }
+        }
+      }
+    },
     "It may still be getting ready. You can pick another model." : {
       "comment" : "Card after a dictation: Apple Intelligence's model is not ready yet. Apple Intelligence is a product name.",
       "localizations" : {
@@ -30413,6 +30666,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Graba desde tu Mac, sin añadir a la llamada un asistente que tome notas."
+          }
+        }
+      }
+    },
+    "It remembers" : {
+      "comment" : "Dictionary Help tour, way 1, step 3: EnviousWispr learns the correction.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App merkt es sich"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app s’en souvient"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo recuerda"
           }
         }
       }
@@ -36367,6 +36643,29 @@
         }
       }
     },
+    "Monday 9:41" : {
+      "comment" : "Dictionary Help tour: the date line at the top of a sample note in Apple Notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montag, 9:41"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lundi à 9 h 41"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lunes, 9:41"
+          }
+        }
+      }
+    },
     "Mongolian" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -37329,7 +37628,7 @@
       }
     },
     "Next" : {
-      "comment" : "EnviousMeet setup: shows the next how-it-works card.\nHistory page header: opens the older item below this one in the list.",
+      "comment" : "Dictionary Help tour: button for the next way.\nEnviousMeet setup: shows the next how-it-works card.\nHistory page header: opens the older item below this one in the list.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37337,16 +37636,16 @@
             "value" : "Weiter"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suivant"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siguiente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivant"
           }
         }
       }
@@ -39978,7 +40277,7 @@
       }
     },
     "Notes" : {
-      "comment" : "App name in the closing film (Apple Notes).\nDictionary Help, self-learning illustration: title of the pretend note window.\nHistory, a meeting: the notes box.\nHistory, a meeting: the tab with the user's own notes.",
+      "comment" : "App name in the closing film (Apple Notes).\nHistory, a meeting: the notes box.\nHistory, a meeting: the tab with the user's own notes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39986,16 +40285,16 @@
             "value" : "Notizen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notes"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes"
           }
         }
       }
@@ -41785,6 +42084,29 @@
         }
       }
     },
+    "Open Self-Learning" : {
+      "comment" : "Dictionary Help tour: button that opens the Self-Learning tab of Dictionary.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Selbstlernen“ öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Autoapprentissage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Autoaprendizaje"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "comment" : "Button label to open Settings.\nEnviousMeet setup: opens System Settings for a permission.\nPill button: opens the macOS microphone privacy settings.",
       "localizations" : {
@@ -41895,6 +42217,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre “Ajustes del Sistema” y, después, “Teclado”"
+          }
+        }
+      }
+    },
+    "Open Your Words" : {
+      "comment" : "Dictionary Help tour: button that opens the Your Words tab of Dictionary.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Deine Wörter“ öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Vos mots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Tus palabras"
           }
         }
       }
@@ -43975,6 +44320,29 @@
         }
       }
     },
+    "Pick the right word" : {
+      "comment" : "Dictionary Help tour, way 3, step 3: choose the saved word the highlighted text should become.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle das richtige Wort"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le bon mot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige la palabra correcta"
+          }
+        }
+      }
+    },
     "Pick this for everyday English and European dictation." : {
       "comment" : "Speech engine settings, engine card: when to pick the fast engine.",
       "localizations" : {
@@ -44113,6 +44481,75 @@
         }
       }
     },
+    "Picture: in Mail you highlight sir sha, open Quick Add, and add it as a spelling of Saoirse." : {
+      "comment" : "Dictionary Help tour: VoiceOver description of the way 3 picture. sir sha and Saoirse are example words; keep them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild: In Mail markierst du sir sha, öffnest „Schnell hinzufügen“ und fügst es als Schreibvariante von Saoirse hinzu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image : dans Mail, vous sélectionnez sir sha, ouvrez Ajout rapide et l’ajoutez comme variante orthographique de Saoirse."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen: en Mail seleccionas sir sha, abres Añadir rápidamente y lo añades como variante de Saoirse."
+          }
+        }
+      }
+    },
+    "Picture: on Your Words you press Add word, type Tuist, choose Brand and add twist as a mishearing. Tuist appears in your words." : {
+      "comment" : "Dictionary Help tour: VoiceOver description of the way 2 picture. Tuist and twist are example words; keep them. Add word and Brand are the app's own labels.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild: Unter „Deine Wörter“ klickst du auf „Wort hinzufügen“, gibst Tuist ein, wählst „Marke“ und fügst twist als falsch erkannte Form hinzu. Tuist erscheint in deinen Wörtern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image : dans Vos mots, vous cliquez sur Ajouter un mot, saisissez Tuist, choisissez Marque et ajoutez twist comme forme mal reconnue. Tuist apparaît dans votre liste de mots."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen: en Tus palabras pulsas Añadir palabra, escribes Tuist, eliges Marca y añades twist como forma reconocida por error. Tuist aparece en tu lista de palabras."
+          }
+        }
+      }
+    },
+    "Picture: you dictate in Notes and EnviousWispr types twist. You change it to Tuist, and a notice says EnviousWispr learned Tuist." : {
+      "comment" : "Dictionary Help tour: VoiceOver description of the way 1 picture. twist and Tuist are example words; keep them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild: Du diktierst in Notizen, und EnviousWispr schreibt twist. Du änderst es in Tuist, und eine Meldung zeigt, dass EnviousWispr Tuist gelernt hat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image : vous dictez dans Notes et EnviousWispr écrit twist. Vous le remplacez par Tuist, et un message indique qu’EnviousWispr a appris Tuist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen: dictas en Notas y EnviousWispr escribe twist. Lo cambias por Tuist y un aviso indica que EnviousWispr ha aprendido Tuist."
+          }
+        }
+      }
+    },
     "Pipeline benchmark complete" : {
       "comment" : "Settings > Diagnostics, speed test: the full-pipeline test finished.",
       "localizations" : {
@@ -44155,6 +44592,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reproducir"
+          }
+        }
+      }
+    },
+    "Play again" : {
+      "comment" : "Dictionary Help tour: button that plays the current picture again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut abspielen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejouer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a reproducir"
           }
         }
       }
@@ -44983,25 +45443,25 @@
         }
       }
     },
-    "Press %@, or open the EnviousWispr menu and choose the Add item." : {
-      "comment" : "Dictionary settings, Quick Add teaching card: step 2. %@ is a key combination. Add is the first word of the menu item; use the same word as that menu item in this language.",
+    "Press %@" : {
+      "comment" : "Dictionary Help tour, way 3, step 2. %@ is the Quick Add key combination.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drücke %@ oder öffne das EnviousWispr-Menü und wähle den Eintrag, der mit „hinzufügen“ endet."
+            "value" : "Drücke %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuyez sur %@ ou ouvrez le menu EnviousWispr et choisissez Ajouter."
+            "value" : "Appuyez sur %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa %@ o abre el menú de EnviousWispr y elige la opción que empieza por “Añadir”."
+            "value" : "Pulsa %@"
           }
         }
       }
@@ -45751,6 +46211,29 @@
         }
       }
     },
+    "Questions" : {
+      "comment" : "Dictionary Help: heading over the common questions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntas"
+          }
+        }
+      }
+    },
     "Quick Add" : {
       "comment" : "Clipboard settings: section heading for Quick Add, shown in capitals.",
       "localizations" : {
@@ -46017,6 +46500,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volver a buscar"
+          }
+        }
+      }
+    },
+    "Re: Launch deck" : {
+      "comment" : "Dictionary Help tour: subject of a sample email reply.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AW: Launch-Präsentation"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RE : Présentation du lancement"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RE: Presentación del lanzamiento"
           }
         }
       }
@@ -54182,6 +54688,29 @@
         }
       }
     },
+    "Standup" : {
+      "comment" : "Dictionary Help tour: the title of a sample note about a short daily team meeting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand-up"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point quotidien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reunión diaria"
+          }
+        }
+      }
+    },
     "Start" : {
       "comment" : "AI Polish, Ollama setup: the second step.",
       "localizations" : {
@@ -54453,6 +54982,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezar aquí"
+          }
+        }
+      }
+    },
+    "Start over" : {
+      "comment" : "Dictionary Help tour: button on the last way that goes back to way 1.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von vorn beginnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommencer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar de nuevo"
           }
         }
       }
@@ -56205,6 +56757,29 @@
         }
       }
     },
+    "Teach EnviousWispr your words" : {
+      "comment" : "Dictionary Help tour: the card's title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring EnviousWispr deine Wörter bei"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apprenez vos mots à EnviousWispr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enseña tus palabras a EnviousWispr"
+          }
+        }
+      }
+    },
     "Tech" : {
       "comment" : "Your Words, vocabulary packs: a pack's name. Technology terms.",
       "localizations" : {
@@ -56430,6 +57005,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¡Muchas gracias!"
+          }
+        }
+      }
+    },
+    "Thanks! I will ask %@ to send the final version tonight." : {
+      "comment" : "Dictionary Help tour: a sentence in a sample email. %@ is a misheard name (sir sha); keep it in the sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danke! Ich bitte %@, die finale Version heute Abend zu schicken."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merci ! Je vais demander à %@ d’envoyer la version finale ce soir."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Gracias! Le pediré a %@ que envíe la versión final esta noche."
           }
         }
       }
@@ -63532,6 +64130,52 @@
         }
       }
     },
+    "Type the spelling" : {
+      "comment" : "Dictionary Help tour, way 2, step 2: type the word as it should be written.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib die Schreibweise ein"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le mot tel qu’il doit s’écrire"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la ortografía correcta"
+          }
+        }
+      }
+    },
+    "Type the word in the Quick Add panel instead." : {
+      "comment" : "Dictionary Help answer. Quick Add is a feature name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib das Wort stattdessen im Fenster „Schnell hinzufügen“ ein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez plutôt le mot dans le panneau Ajout rapide."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En su lugar, escribe la palabra en el panel Añadir rápidamente."
+          }
+        }
+      }
+    },
     "Type your notes." : {
       "comment" : "History, a meeting: the empty Notes box's placeholder.",
       "localizations" : {
@@ -65788,6 +66432,29 @@
         }
       }
     },
+    "Watch how" : {
+      "comment" : "Dictionary Help, Quick Add block: button that shows the Quick Add tour picture again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So geht’s"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir comment faire"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver cómo se hace"
+          }
+        }
+      }
+    },
     "Watch how Push to Talk works" : {
       "comment" : "Keybinds, Recording mode help: spoken name of the Help Center video link.",
       "localizations" : {
@@ -67870,6 +68537,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sí, hoy avisaré al equipo de soporte."
+          }
+        }
+      }
+    },
+    "Yes. On Your Words, press Import and pick the app you used before." : {
+      "comment" : "Dictionary Help answer. Your Words is a tab name; Import a button name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja. Klicke unter „Deine Wörter“ auf „Importieren“ und wähle die App, die du bisher genutzt hast."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oui. Dans Vos mots, cliquez sur Importer et choisissez l’app que vous utilisiez avant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí. En Tus palabras, pulsa Importar y elige la app que usabas antes."
           }
         }
       }
@@ -74953,6 +75643,29 @@
         }
       }
     },
+    "to Team" : {
+      "comment" : "Dictionary Help tour: who a sample email goes to.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An: Team"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À : Équipe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para: Equipo"
+          }
+        }
+      }
+    },
     "transcribeFile.save.defaultName" : {
       "comment" : "Transcribe a File: the suggested file name when saving a transcript of an unnamed recording.",
       "extractionState" : "extracted_with_value",
@@ -75296,6 +76009,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“Eh, creo que deberíamos, eh, reunirnos mañana por la mañana.”"
+          }
+        }
+      }
+    },
+    "“…with Tuist this morning.”" : {
+      "comment" : "Dictionary Help tour: what the person says while dictating, the end of 'We set up the new project with Tuist this morning.' Use this language's quotation marks. Tuist is a tool name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„…heute Morgen mit Tuist eingerichtet.“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« …avec Tuist ce matin. »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«…con Tuist esta mañana.»"
           }
         }
       }
@@ -90474,6 +91210,29 @@
         }
       }
     },
+    "Self-learning" : {
+      "comment" : "Dictionary Help, questions filter: show questions about self-learning.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbstlernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoapprentissage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoaprendizaje"
+          }
+        }
+      }
+    },
     "Undo is no longer available." : {
       "comment" : "Blocked words window: Undo cannot put the fix back because the learning memory changed.",
       "localizations" : {
@@ -90585,6 +91344,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cmd+V (Mac)"
+          }
+        }
+      }
+    },
+    "Collapsed" : {
+      "comment" : "Dictionary Help: VoiceOver value of a question whose answer is hidden.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingeklappt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réduit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraído"
           }
         }
       }
@@ -91419,29 +92201,6 @@
         }
       }
     },
-    "Add how it sounds" : {
-      "comment" : "Dictionary Help, adding words: step 3 title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aussprache hinzufügen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajoutez la prononciation"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añade cómo suena"
-          }
-        }
-      }
-    },
     "Can I bring my words from another dictation app?" : {
       "comment" : "Dictionary Help question.",
       "localizations" : {
@@ -91461,98 +92220,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Puedo importar mis palabras desde otra app de dictado?"
-          }
-        }
-      }
-    },
-    "Common questions: adding words yourself" : {
-      "comment" : "Dictionary Help: heading over questions about adding words.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Häufige Fragen: Wörter selbst hinzufügen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questions fréquentes : ajout manuel de mots"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preguntas frecuentes: añadir palabras manualmente"
-          }
-        }
-      }
-    },
-    "Common questions: general" : {
-      "comment" : "Dictionary Help: heading over general questions.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Häufige Fragen: Allgemeines"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questions fréquentes : généralités"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preguntas frecuentes: información general"
-          }
-        }
-      }
-    },
-    "Common questions: self-learning" : {
-      "comment" : "Dictionary Help: heading over questions about self-learning.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Häufige Fragen: Selbstlernen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questions fréquentes : Autoapprentissage"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preguntas frecuentes: Autoaprendizaje"
-          }
-        }
-      }
-    },
-    "Correct it the way you normally would, right where you typed." : {
-      "comment" : "Dictionary Help, self-learning: step 2.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Korrigiere das Wort wie gewohnt direkt im Text."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrigez le mot comme d’habitude, directement dans le texte."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrige la palabra como siempre, directamente en el texto."
           }
         }
       }
@@ -91580,52 +92247,6 @@
         }
       }
     },
-    "EnviousWispr adds “Tuist” to your dictionary. Undo it from the pill, or remove it later in Your Words." : {
-      "comment" : "Dictionary Help, self-learning: step 3. Keep Tuist as is. Your Words is a tab name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr fügt „Tuist“ zu deinem Wörterbuch hinzu. Klicke in der Anzeige auf „Rückgängig“ oder entferne das Wort später unter „Deine Wörter“."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr ajoute « Tuist » à votre Dictionnaire. Cliquez sur « Annuler » dans la pastille ou supprimez le mot plus tard dans « Vos mots »."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr añade “Tuist” a tu Diccionario. Pulsa Deshacer en la píldora o elimina la palabra más tarde en Tus palabras."
-          }
-        }
-      }
-    },
-    "EnviousWispr pastes what it heard. Here it heard “twist”." : {
-      "comment" : "Dictionary Help, self-learning: step 1. Keep twist as is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr fügt ein, was es gehört hat. Hier hat es „twist“ gehört."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr colle ce qu’il a entendu. Ici, il a entendu « twist »."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr pega lo que ha oído. Aquí ha oído “twist”."
-          }
-        }
-      }
-    },
     "Fixes when you say" : {
       "comment" : "Your Words table: column heading over the misheard forms each word corrects, for example 'cube nets' for Kubernetes.",
       "localizations" : {
@@ -91645,29 +92266,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Formas mal reconocidas"
-          }
-        }
-      }
-    },
-    "How adding words yourself works" : {
-      "comment" : "Dictionary Help: heading over the three steps to add a word.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "So fügst du Wörter selbst hinzu"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment ajouter des mots manuellement"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cómo añadir palabras manualmente"
           }
         }
       }
@@ -91718,75 +92316,6 @@
         }
       }
     },
-    "How self-learning works" : {
-      "comment" : "Dictionary Help: heading over the self-learning illustration.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "So funktioniert Selbstlernen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment fonctionne la fonction « Autoapprentissage »"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cómo funciona Autoaprendizaje"
-          }
-        }
-      }
-    },
-    "Illustration: in a note, the misheard word “twist” is corrected to “Tuist”, and a pill says Tuist was added to your dictionary." : {
-      "comment" : "Dictionary Help: VoiceOver description of the self-learning illustration. Keep twist and Tuist as is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abbildung: In einer Notiz wird das falsch erkannte Wort „twist“ zu „Tuist“ korrigiert, und eine Anzeige meldet, dass Tuist zu deinem Wörterbuch hinzugefügt wurde."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Illustration : dans une note, le mot mal reconnu « twist » est corrigé en « Tuist », et une pastille indique que Tuist a été ajouté à votre Dictionnaire."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ilustración: en una nota, la palabra “twist”, reconocida por error, se sustituye por “Tuist”. Una píldora indica que Tuist se ha añadido a tu Diccionario."
-          }
-        }
-      }
-    },
-    "It learns the word" : {
-      "comment" : "Dictionary Help, self-learning: step 3 title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die App lernt das Wort"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app apprend le mot"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aprende la palabra"
-          }
-        }
-      }
-    },
     "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Corrections you saved as Self-Learning in Quick Add also stop applying. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work in dictation yet." : {
       "comment" : "Dictionary Help answer. Learn new words and Fix words it learned are switch names; Self-Learning and Hard swap are Quick Add save choices.",
       "localizations" : {
@@ -91810,54 +92339,8 @@
         }
       }
     },
-    "Open Your Words and press Add word." : {
-      "comment" : "Dictionary Help, adding words: step 1. Your Words is a tab name; Add word a button name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne „Deine Wörter“ und klicke auf „Wort hinzufügen“."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Vos mots et cliquez sur Ajouter un mot."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Tus palabras y pulsa Añadir palabra."
-          }
-        }
-      }
-    },
-    "Optional: add the ways dictation gets it wrong, so it fixes them too." : {
-      "comment" : "Dictionary Help, adding words: step 3.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Optional: Gib an, welche falschen Formen die App beim Diktieren erkennt, damit sie diese ebenfalls korrigiert."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Facultatif : indiquez les formes que la dictée reconnaît par erreur pour qu’elles soient corrigées elles aussi."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opcional: añade las formas que el dictado reconoce por error para que también las corrija."
-          }
-        }
-      }
-    },
     "Press Add word" : {
-      "comment" : "Dictionary Help, adding words: step 1 title. Add word is a button name.",
+      "comment" : "Dictionary Help tour, way 2, step 1. Add word is the button on Your Words; use the same words as that button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -91865,16 +92348,16 @@
             "value" : "Auf „Wort hinzufügen“ klicken"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cliquez sur Ajouter un mot"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulsa Añadir palabra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur Ajouter un mot"
           }
         }
       }
@@ -92017,29 +92500,6 @@
         }
       }
     },
-    "Type the word" : {
-      "comment" : "Dictionary Help, adding words: step 2 title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wort eingeben"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tapez le mot"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escribe la palabra"
-          }
-        }
-      }
-    },
     "We set up the new project with %@ this morning." : {
       "comment" : "Dictionary Help, self-learning illustration: a dictated sentence in a note. %@ is the word being corrected, shown as the misheard twist and then the right word Tuist; keep it as is.",
       "localizations" : {
@@ -92105,6 +92565,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Qué pasa si desactivo el Diccionario?"
+          }
+        }
+      }
+    },
+    "What if Quick Add can’t read the word I highlighted?" : {
+      "comment" : "Dictionary Help question. Quick Add is a feature name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was, wenn „Schnell hinzufügen“ das markierte Wort nicht lesen kann?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et si Ajout rapide ne parvient pas à lire le mot sélectionné ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Y si Añadir rápidamente no puede leer la palabra que he seleccionado?"
           }
         }
       }
@@ -92197,98 +92680,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabra"
-          }
-        }
-      }
-    },
-    "Write it the way it should be spelled, and pick a category." : {
-      "comment" : "Dictionary Help, adding words: step 2.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib das Wort in der richtigen Schreibweise ein und wähle eine Kategorie."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saisissez le mot avec la bonne orthographe et choisissez une catégorie."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escribe la palabra con la ortografía correcta y elige una categoría."
-          }
-        }
-      }
-    },
-    "Yes. On Your Words, press Import, or open “Switching from another dictation app?” and pick the app you used before." : {
-      "comment" : "Dictionary Help answer. Your Words is a tab name; Import a button; the quoted text is a card title on Your Words.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ja. Klicke unter „Deine Wörter“ auf „Importieren“ oder öffne „Wechselst du von einer anderen Diktier-App?“ und wähle die App, die du bisher genutzt hast."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oui. Dans Vos mots, cliquez sur Importer, ou ouvrez « Vous passez d’une autre app de dictée ? » et choisissez l’app que vous utilisiez avant."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sí. En Tus palabras, pulsa Importar, o abre “¿Vienes de otra app de dictado?” y elige la app que usabas antes."
-          }
-        }
-      }
-    },
-    "You dictate" : {
-      "comment" : "Dictionary Help, self-learning: step 1 title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du diktierst"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous dictez"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dictas"
-          }
-        }
-      }
-    },
-    "You fix the word" : {
-      "comment" : "Dictionary Help, self-learning: step 2 title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du korrigierst das Wort"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous corrigez le mot"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corriges la palabra"
           }
         }
       }
