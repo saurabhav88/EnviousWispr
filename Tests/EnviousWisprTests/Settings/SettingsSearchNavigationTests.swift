@@ -224,6 +224,48 @@ struct SettingsSearchNavigationTests {
     #expect(state.dictionaryTab == .selfLearning)
   }
 
+  // MARK: - Help tour way (#5268 §3.5)
+
+  @Test("a Quick Add step result opens the tour's third way before its reveal, every time")
+  func quickAddStepOpensThirdWay() throws {
+    var state = SettingsNavigationState()
+    #expect(state.helpTourWay == .learns)
+    for (entry, before) in [("quickAdd.step2", HelpTourWay.learns), ("quickAdd.step1", .addWord)] {
+      state.helpTourWay = before
+      state.perform(.search(try Self.request(entry)))
+      #expect(state.dictionaryTab == .help && state.helpTourWay == .quickAdd, "\(entry)")
+      let token = try #require(state.reveal?.token)
+      state.acknowledgeReveal(token: token)
+      state.noteTabChange()
+      #expect(state.helpTourWay == .quickAdd, "acknowledging \(entry) changed the way")
+    }
+    // The shortcut and menu bar places keep the way inside Help and start on the first from
+    // elsewhere.
+    state.helpTourWay = .addWord
+    state.perform(.search(try Self.request("quickAdd.shortcut")))
+    #expect(state.helpTourWay == .addWord)
+    state.perform(.sidebar(.history))
+    state.perform(.search(try Self.request("quickAdd.menuBar")))
+    #expect(state.helpTourWay == .learns)
+  }
+
+  @Test("leaving Help or closing the window sets the tour back to its first way")
+  func leavingHelpResetsTheWay() throws {
+    var state = SettingsNavigationState()
+    state.perform(.search(try Self.request("quickAdd.step3")))
+    state.dictionaryTab = .yourWords
+    state.noteTabChange()
+    #expect(state.helpTourWay == .learns, "direct tab change")
+    for leave in [SettingsNavigationIntent.sidebar(.history), .destination(.keybinds)] {
+      state.perform(.search(try Self.request("quickAdd.step3")))
+      state.perform(leave)
+      #expect(state.helpTourWay == .learns, "\(leave)")
+    }
+    state.perform(.search(try Self.request("quickAdd.step3")))
+    state.endWindowSession()
+    #expect(state.helpTourWay == .learns && state.dictionaryTab == .help, "window close")
+  }
+
   @Test("the Dictionary page shows the tab it is bound to")
   func dictionaryPageFollowsItsBinding() async throws {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
@@ -231,7 +273,7 @@ struct SettingsSearchNavigationTests {
     for tab in [DictionaryTab.help, .yourWords] {
       let list = try await SettingsMapRenderingTests.registrations(
         AnyView(
-          DictionaryPageView(selection: .constant(tab)).environment(home.settings).environment(words)))
+          DictionaryPageView(selection: .constant(tab), helpTourWay: .constant(.learns)).environment(home.settings).environment(words)))
       // The strip registers every tab whatever is selected; the content below it is the
       // bound tab's, and only it.
       let rail = Set(DictionaryTab.allCases.map(\.mapID))

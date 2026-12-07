@@ -41,6 +41,7 @@ struct DictionaryTabScroller<Content: View>: View {
     self.content = content()
   }
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   /// Measured heights behind `pinsListControls`.
   @State private var paneHeight: CGFloat = 0
   @State private var pinnedHeaderHeight: CGFloat = 0
@@ -106,8 +107,9 @@ struct DictionaryTabScroller<Content: View>: View {
             .onChange(of: proxy.size.height) { _, height in paneHeight = height }
         })
       .onPreferenceChange(DictionaryPinnedHeaderHeightKey.self) { pinnedHeaderHeight = $0 }
-      .environment(\.dictionaryScrollToTop) {
-        withAnimation(.easeOut(duration: 0.18)) {
+      // #5268 §3.5: Help's "Watch how" uses this action too; with Reduce Motion the pane jumps.
+      .environment(\.dictionaryScrollToTop) { [reduceMotion] in
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
           proxy.scrollTo(DictionaryPane.topAnchor, anchor: .top)
         }
       }
@@ -128,6 +130,9 @@ struct DictionaryPageView: View {
   /// The tab on screen. Owned by `SettingsNavigationState` (#3482), so a search result can open
   /// one; the page only reads and sets it, as `AppSettingsView(selection:)` does.
   @Binding var selection: DictionaryTab
+  /// The way the Help tour shows. Owned by `SettingsNavigationState` (#5268 §3.5) for the same
+  /// reason as `selection`: a search result for a Quick Add step opens the tour's third way.
+  @Binding var helpTourWay: HelpTourWay
   /// The Your Words list's search on opening; empty in the app. Lets the render tests reach the
   /// searching state through the real page (#3545).
   var initialSearchQuery = ""
@@ -215,7 +220,7 @@ struct DictionaryPageView: View {
     case .contacts:
       tabWithPausedNotice { ContactsSection() }
     case .help:
-      DictionaryHelpSection()
+      DictionaryHelpSection(tourWay: $helpTourWay, openTab: { selection = $0 })
     }
   }
 

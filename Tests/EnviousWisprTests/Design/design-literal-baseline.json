@@ -106,8 +106,7 @@
       "radius" : 4
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/DictionaryHelpSection.swift" : {
-      "fontSize" : 2,
-      "radius" : 2
+      "fontSize" : 2
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/EngineSummaryPresentation.swift" : {
       "fontSize" : 1,

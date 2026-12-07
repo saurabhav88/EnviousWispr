@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 
 /// The picture the tour shows now, and for which way (#5268 §3.4 E4). The playback writes it at
 /// beats only; the step strip's progress line, the stage and the bold caption read it, and
@@ -41,19 +42,30 @@ extension HelpTourWay {
 }
 
 /// The Dictionary Help tour card (#5268 §3.1, approved mock v3): a title, the three ways, the
-/// picture, three captions and a footer. Presentation only: the owner holds the selected way and
-/// the playback, and gets every press through the callbacks.
+/// picture, three captions and a footer. The owner holds the selected way (bound to
+/// `SettingsNavigationState`) and gets every pick and link through the callbacks; the card owns
+/// the playback.
+///
+/// Playback (§3.4): one pass of the selected way, only while the picture can be seen, then it rests
+/// on the last picture. Seen means mounted, the picture overlapping the visible part of the Help
+/// pane, and the main window on screen (`MainWindowOnScreen`, #5174), the gate the #5007 demo used.
+/// Help is an eager stack, so scrolling past the picture does not unmount it: the picture's own
+/// overlap with the scroll view is measured, as Apple's `onGeometryChange` example does. One
+/// `.task(id:)` keyed to the way, the replay count, what is seen and Reduce Motion runs the
+/// reviewed `HelpTourPlayer`; any key change cancels the pass. When the picture stops being seen,
+/// or with Reduce Motion, it settles on its last picture without animation; seen again, it plays
+/// from the start.
 ///
 /// This view reads the way but never the shown frame, so a beat redraws only the strip, the stage
 /// and the captions (§3.4 E4).
 struct DictionaryHelpTour: View {
   let way: HelpTourWay
-  let shown: HelpTourShownFrame
+  /// Raised by the owner to play the current way again ("Watch how" in the Quick Add block).
+  let replayRequest: Int
   /// The Quick Add shortcut as the menu bar shows it, or nil when it would not fire.
   let shortcutLabel: String?
   /// A way was picked: from the strip, Back, Next or Start over. Never the current way.
   let onSelect: (HelpTourWay) -> Void
-  let onPlayAgain: () -> Void
   /// The footer link of `way` was pressed (Open Self-Learning, Open Your Words, Change the
   /// shortcut).
   let onOpenLink: (HelpTourWay) -> Void
@@ -61,13 +73,54 @@ struct DictionaryHelpTour: View {
   /// The card's side inset (mock: 24 pt).
   static let inset: CGFloat = DesignSpacing.xxl + DesignSpacing.md
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  /// False while the main window is minimized, hidden or covered (#5174). Absent outside the main
+  /// window, where it counts as seen.
+  @Environment(MainWindowOnScreen.self) private var mainWindowOnScreen: MainWindowOnScreen?
+  @State private var shown = HelpTourShownFrame()
+  /// Play again presses.
+  @State private var replays = 0
+  @State private var isMounted = false
+  /// Whether the picture overlaps the visible part of the scroll view; nil until measured, so a
+  /// pass never starts before it is known.
+  @State private var stageInViewport: Bool?
+  /// The latest pass. A pass whose number is no longer the latest writes nothing.
+  @State private var pass = 0
+
+  /// Everything a pass depends on. Any change cancels the running pass and starts a new one.
+  struct PlaybackKey: Equatable {
+    let way: HelpTourWay
+    let replay: Int
+    /// Mounted, with the picture's overlap measured.
+    let isKnown: Bool
+    /// Mounted, the picture in the visible part of the scroll view, and the window on screen.
+    let isSeen: Bool
+    let reduceMotion: Bool
+  }
+
+  private var playbackKey: PlaybackKey {
+    let isKnown = isMounted && stageInViewport != nil
+    return PlaybackKey(
+      way: way, replay: replays + replayRequest, isKnown: isKnown,
+      isSeen: isKnown && stageInViewport == true && (mainWindowOnScreen?.isOnScreen ?? true),
+      reduceMotion: reduceMotion)
+  }
+
   var body: some View {
+    let key = playbackKey
     BrandedSection {
       VStack(alignment: .leading, spacing: 0) {
         header
         HelpTourStrip(way: way, shown: shown, onSelect: select)
           .padding(.horizontal, Self.inset)
         HelpTourStage(way: way, shown: shown, shortcutLabel: shortcutLabel)
+          // Only the picture counts as seen: in a short window the captions and footer can stay
+          // in view after it scrolls away. Outside a scroll view (no `.scrollView` bounds) the
+          // picture counts as in view.
+          .onGeometryChange(for: Bool.self) { proxy in
+            guard let viewport = proxy.bounds(of: .scrollView) else { return true }
+            return proxy.frame(in: .scrollView).intersects(CGRect(origin: .zero, size: viewport.size))
+          } action: { stageInViewport = $0 }
           .padding(.horizontal, Self.inset)
           .padding(.top, DesignSpacing.xxl + DesignSpacing.xxs)
         HelpTourCaptions(way: way, shown: shown, shortcutLabel: shortcutLabel)
@@ -76,11 +129,48 @@ struct DictionaryHelpTour: View {
         Rectangle().fill(Color.stDivider).frame(height: 1)
           .padding(.top, DesignSpacing.xxl + DesignSpacing.xxs)
         HelpTourFooter(
-          way: way, onSelect: select, onPlayAgain: onPlayAgain, onOpenLink: onOpenLink
+          way: way, onSelect: select, onPlayAgain: { replays += 1 }, onOpenLink: onOpenLink
         )
         .padding(.horizontal, Self.inset)
         .padding(.vertical, DesignSpacing.xl + DesignSpacing.xxs)
       }
+    }
+    .onAppear { isMounted = true }
+    .onDisappear { isMounted = false }
+    .task(id: key) { await play(key) }
+  }
+
+  /// One pass for `key`, or the settled last picture when the picture is not seen or motion is
+  /// reduced. Before the picture is mounted and measured there is nothing to do.
+  private func play(_ key: PlaybackKey) async {
+    pass += 1
+    let mine = pass
+    guard !Task.isCancelled, key.isKnown else { return }
+    guard key.isSeen, !key.reduceMotion else {
+      HelpTourSignpost.gateClosed()
+      show(HelpTourScript.finalFrame(for: key.way), for: key.way, animation: nil)
+      return
+    }
+    await HelpTourPlayer.live(
+      way: key.way, isCurrent: { pass == mine },
+      publish: { frame, animation in
+        HelpTourSignpost.beat()
+        show(frame, for: key.way, animation: animation)
+      }
+    ).run()
+  }
+
+  /// Shows `frame` with the standard motion curve stretched to `animation`, or at once with any
+  /// animation already running discarded.
+  private func show(_ frame: HelpTourFrame, for way: HelpTourWay, animation: Duration?) {
+    if let animation, animation > .zero {
+      withAnimation(DesignMotion.standard.speed(HelpTourScript.animationLength / animation)) {
+        shown.show(frame, for: way)
+      }
+    } else {
+      var transaction = Transaction()
+      transaction.disablesAnimations = true
+      withTransaction(transaction) { shown.show(frame, for: way) }
     }
   }
 
@@ -505,5 +595,28 @@ enum HelpTourCopy {
     LocalizedStringResource(
       "Start over", comment: "Dictionary Help tour: button on the last way that goes back to way 1."
     )
+  }
+}
+
+// MARK: - Signposts
+
+/// Debug-build events for the tour's speed check (#5268 §3a): one per beat shown and one each time
+/// the picture settles because it is not seen (or motion is reduced). After the picture leaves the
+/// screen no further beat event may appear. Release builds emit nothing.
+enum HelpTourSignpost {
+  #if DEBUG
+    static let signposter = OSSignposter(subsystem: "com.enviouswispr.app", category: "HelpTour")
+  #endif
+
+  static func beat() {
+    #if DEBUG
+      signposter.emitEvent("HelpTourBeat")
+    #endif
+  }
+
+  static func gateClosed() {
+    #if DEBUG
+      signposter.emitEvent("HelpTourGateClosed")
+    #endif
   }
 }

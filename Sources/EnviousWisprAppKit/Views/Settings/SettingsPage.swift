@@ -232,6 +232,10 @@ struct SettingsNavigationState: Equatable {
   /// Lifted out of the Dictionary page's own state (#3482) so a search result can open a tab;
   /// the page binds to it the way Dictation Settings binds `dictationTab`.
   var dictionaryTab: DictionaryTab = .yourWords
+  /// The way the Dictionary Help tour shows (#5268 §3.5). Bound through `DictionaryPageView`;
+  /// the tour owns playback. Help opens on the first way, a search for a Quick Add step opens the
+  /// third, and leaving Help or closing the window sets it back to the first.
+  var helpTourWay: HelpTourWay = .learns
   var appSettingsTab: AppSettingsTab = .appearance
   var meetingsTab: MeetingsTab = .general
   /// The arrival a search navigation asked for. Every other commit clears it, so a reveal never
@@ -249,6 +253,7 @@ struct SettingsNavigationState: Equatable {
     epoch += 1
     reveal = nil
     selectedPage = page
+    resetHelpTourWayUnlessShowingHelp()
   }
 
   /// A chosen search result: its page and tab, then its arrival. Choosing the same entry again
@@ -256,6 +261,12 @@ struct SettingsNavigationState: Equatable {
   mutating func apply(_ request: SettingsSearchRequest) {
     apply(request.destination)
     if let tab = request.dictionaryTab { dictionaryTab = tab }
+    // #5268 §3.5: a Quick Add step lives in the tour's third way, so that way is chosen before
+    // the reveal is published, on every arrival. Other Help entries keep the way inside Help.
+    if let id = SettingsMapID(rawValue: request.entryID), Self.quickAddSteps.contains(id) {
+      helpTourWay = .quickAdd
+    }
+    resetHelpTourWayUnlessShowingHelp()
     lastRevealToken += 1
     lastRevealEpoch = epoch
     reveal = SettingsReveal(request: request, token: lastRevealToken)
@@ -293,6 +304,7 @@ struct SettingsNavigationState: Equatable {
   /// A tab changed. When the person changed it directly (no pending reveal on that tab), it ends
   /// any arrival and ring in progress; the tab a search request opened keeps its own arrival.
   mutating func noteTabChange() {
+    resetHelpTourWayUnlessShowingHelp()
     if let reveal, let id = SettingsMapID(rawValue: reveal.entryID) {
       let node = SettingsMap.node(id)
       if isShowing(node.destination, dictionaryTab: node.dictionaryTab) { return }
@@ -305,6 +317,16 @@ struct SettingsNavigationState: Equatable {
   mutating func endWindowSession() {
     epoch += 1
     reveal = nil
+    helpTourWay = .learns
+  }
+
+  /// The search entries whose place is the tour's third way (#5268 §3.5).
+  static let quickAddSteps: Set<SettingsMapID> = [.quickAddStep1, .quickAddStep2, .quickAddStep3]
+
+  /// Any exit from Help sets the tour back to its first way, so the next entry starts there.
+  /// Called after every change of page or Dictionary tab, including a direct tab change.
+  private mutating func resetHelpTourWayUnlessShowingHelp() {
+    if !(selectedPage == .dictionary && dictionaryTab == .help) { helpTourWay = .learns }
   }
 
   mutating func apply(_ destination: SettingsDestination) {
@@ -320,5 +342,6 @@ struct SettingsNavigationState: Equatable {
       case .diagnostics: break
     #endif
     }
+    resetHelpTourWayUnlessShowingHelp()
   }
 }
