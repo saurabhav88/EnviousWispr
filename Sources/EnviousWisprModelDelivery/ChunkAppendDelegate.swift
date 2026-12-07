@@ -185,6 +185,11 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     let config = URLSessionConfiguration.default
     config.allowsExpensiveNetworkAccess = true
     config.allowsConstrainedNetworkAccess = true
+    // #5266: model bytes always come from the network and are hash-verified;
+    // an HTTP cache would keep copies of model files on disk and replay an
+    // old response (with its old CF-Ray) on a reinstall.
+    config.urlCache = nil
+    config.requestCachePolicy = .reloadIgnoringLocalCacheData
     if let stubs = protocolClassesForTesting {
       config.protocolClasses = stubs
     }
