@@ -24,7 +24,7 @@ struct SettingsShellEnglishTests {
     #expect(SettingsPage.dictionary.label == "Dictionary")
     #expect(SettingsPage.snippets.label == "Snippets")
     // #3385: the per-page description lines went with the page headers (tracker A5);
-    // Dictionary's moved to its Enable row's "?" (`dictionaryHeading`).
+    // Dictionary's moved to its Enable row's "?" (`dictionaryEnableRow`).
     #expect(SettingsGroup.allCases.map(\.rawValue) == ["RECORD", "PROCESS", "SYSTEM"])
     #expect(SettingsGroup.allCases.map(\.heading) == SettingsGroup.allCases.map(\.rawValue))
     #expect(SettingsGroup.record.sections == [.dictation, .keybinds, .transcribeFile, .meetings])

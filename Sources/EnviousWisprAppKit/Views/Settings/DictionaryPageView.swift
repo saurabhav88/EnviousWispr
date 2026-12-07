@@ -238,8 +238,9 @@ struct DictionaryPageView: View {
 /// The one line a Dictionary tab shows while Enable Dictionary is off (#5007). It owns the copy:
 /// one sentence per tab saying that dictation stops using what the tab holds, never that the
 /// tab's own switches stop (learning and Contacts sync keep their own switches). Help has none.
-/// `turnOn` adds a Turn on button: the tabs other than Your Words pass it, because the switch is
-/// on Your Words only (founder 2026-12-07). Your Words passes nil: its switch row is right below.
+/// `turnOn` adds a Turn on button: Vocabulary Packs, Self-Learning and Contacts pass it, because
+/// the switch is on Your Words only (founder 2026-12-07). Your Words passes nil: its switch row
+/// is in the card below the banners.
 struct DictionaryPausedNotice: View {
   let tab: DictionaryTab
   let dictionaryEnabled: Bool

@@ -91,7 +91,7 @@ public final class SettingsManager {
     case smartInsertion
     case escapeRecoveryEnabled
     case wordCorrectionEnabled
-    /// #5268: the X on the "Switching from another dictation app?" card, one flag per page.
+    /// #5268: the Dismiss button on the "Switching from another dictation app?" card, one flag per page.
     case switchingCardHiddenOnYourWords
     case switchingCardHiddenOnSnippets
     case fillerRemovalEnabled
@@ -1464,7 +1464,7 @@ public final class SettingsManager {
     }
   }
 
-  /// #5268: the person pressed the X on the switching card on Your Words. Hidden for good: there
+  /// #5268: the person pressed Dismiss on the switching card on Your Words. Hidden for good: there
   /// is no "show again" (founder 2026-12-06, reversing #3034's permanent card); the page's Import
   /// button opens the same app picker.
   package var switchingCardHiddenOnYourWords: Bool {

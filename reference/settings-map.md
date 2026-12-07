@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 340 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `38cc0c3dab188b47fd95407411b541df080ab3b68f84067a6b35ba5d73fd3b58`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
+Fingerprints: mapSHA256 `7b5d3369df4900cc96c504a821101848969cf04b214ef54286bc12bb8e3e1afa`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
 
 ## Structure
 
@@ -4375,6 +4375,30 @@ Fingerprints: mapSHA256 `38cc0c3dab188b47fd95407411b541df080ab3b68f84067a6b35ba5
 | Search (fr) | words: actualiser les modèles<br>phrases: recharger la liste des modèles disponibles pour AI Polish |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
+<a id="node-enableDictionary"></a>
+
+### Enable Dictionary / Wörterbuch aktivieren / Activar el Diccionario / Activer le Dictionnaire (`enableDictionary`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`dictionary.tab.yourWords`](#node-dictionary-tab-yourWords) |
+| Title source | catalog key `Enable Dictionary` |
+| Description | Use your words and vocabulary to improve recognition. / Nutze deine Wörter und dein Vokabular für eine bessere Erkennung. / Usa tus palabras y vocabulario para mejorar el reconocimiento. / Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance. |
+| Description source | catalog key `Use your words and vocabulary to improve recognition.` |
+| Destination | `dictionary` |
+| Dictionary tab | `yourWords` |
+| Shown when | `always` |
+| Arrival target | [`enableDictionary`](#node-enableDictionary) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: recognition<br>phrases: use my dictionary to improve dictation recognition; stop using my dictionary when I dictate |
+| Search (de) | words: Worterkennung, Erkennung<br>phrases: mein Wörterbuch beim Diktieren berücksichtigen; die Wörterbuchhilfe für die Erkennung ausschalten |
+| Search (es) | words: desactivar diccionario<br>phrases: usar mi diccionario para reconocer mejor lo que dicto |
+| Search (fr) | words: dictionnaire activé, reconnaissance personnalisée<br>phrases: activer ou désactiver l’utilisation de mon dictionnaire pour reconnaître mes dictées |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
 <a id="node-dictionary-tab-yourWords"></a>
 
 ### Your Words / Deine Wörter / Tus palabras / Vos mots (`dictionary.tab.yourWords`)
@@ -4493,30 +4517,6 @@ Fingerprints: mapSHA256 `38cc0c3dab188b47fd95407411b541df080ab3b68f84067a6b35ba5
 | Search (de) | words: FAQ, Anleitung, häufige Fragen<br>phrases: wie funktioniert das Wörterbuch; wie funktioniert das Selbstlernen |
 | Search (es) | words: guía del diccionario, preguntas frecuentes del diccionario<br>phrases: cómo funciona el diccionario |
 | Search (fr) | words: guide du dictionnaire<br>phrases: comment fonctionne le dictionnaire; questions fréquentes sur le dictionnaire |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-enableDictionary"></a>
-
-### Enable Dictionary / Wörterbuch aktivieren / Activar el Diccionario / Activer le Dictionnaire (`enableDictionary`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | setting |
-| Parent | [`dictionary.tab.yourWords`](#node-dictionary-tab-yourWords) |
-| Title source | catalog key `Enable Dictionary` |
-| Description | Use your words and vocabulary to improve recognition. / Nutze deine Wörter und dein Vokabular für eine bessere Erkennung. / Usa tus palabras y vocabulario para mejorar el reconocimiento. / Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance. |
-| Description source | catalog key `Use your words and vocabulary to improve recognition.` |
-| Destination | `dictionary` |
-| Dictionary tab | `yourWords` |
-| Shown when | `always` |
-| Arrival target | [`enableDictionary`](#node-enableDictionary) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: recognition<br>phrases: use my dictionary to improve dictation recognition; stop using my dictionary when I dictate |
-| Search (de) | words: Worterkennung, Erkennung<br>phrases: mein Wörterbuch beim Diktieren berücksichtigen; die Wörterbuchhilfe für die Erkennung ausschalten |
-| Search (es) | words: desactivar diccionario<br>phrases: usar mi diccionario para reconocer mejor lo que dicto |
-| Search (fr) | words: dictionnaire activé, reconnaissance personnalisée<br>phrases: activer ou désactiver l’utilisation de mon dictionnaire pour reconnaître mes dictées |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-yourWords-add"></a>

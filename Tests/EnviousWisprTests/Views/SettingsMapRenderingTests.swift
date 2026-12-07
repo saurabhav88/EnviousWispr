@@ -251,7 +251,7 @@ struct SettingsMapRenderingTests {
       "aiPolish.ollama.notInstalled", "aiPolish.ollama.notRunning", "aiPolish.ollama.noModels",
       "aiPolish.ollama.ready", "aiPolish.ollama.error", "aiPolish.ollama.pulling",
       "dictionary.yourWords.empty", "dictionary.yourWords.withWords",
-      // #5268: the switching card after its X was pressed.
+      // #5268: the switching card after its Dismiss button was pressed.
       "dictionary.yourWords.cardHidden",
       "dictionary.yourWords.searching", "dictionary.vocabularyPacks", "dictionary.selfLearning",
       "dictionary.selfLearning.memory", "dictionary.contacts", "dictionary.help",

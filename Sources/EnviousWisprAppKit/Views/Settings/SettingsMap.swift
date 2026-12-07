@@ -1110,17 +1110,19 @@ enum SettingsMap {
       description: nil,
       parent: .polishModel, destination: .aiPolish, dictionaryTab: nil,
       visibility: .providerSelected, target: .polishModelRefresh, fallbacks: [.aiPolishProvider, .enableAIPolish]),
-  ]
-    // #5007: one tab node per `DictionaryTab` case, in strip order, generated from the enum.
-    + dictionaryTabNodes
-    + [
     // Founder 2026-12-07: the first row of the Your Words card (was the page heading's switch).
+    // Declared here, before its parent tab node, to keep its place in search order: the meaning
+    // vectors and tokenizer fixture follow this order.
     SettingsMapNode(
       id: .enableDictionary, structure: .item, item: .setting,
       title: .resource(SettingsShellCopy.Dictionary.enableTitle),
       description: .resource(SettingsShellCopy.Dictionary.enableShort),
       parent: .dictionaryTabYourWords, destination: .dictionary, dictionaryTab: .yourWords,
       visibility: .always, target: .enableDictionary, fallbacks: []),
+  ]
+    // #5007: one tab node per `DictionaryTab` case, in strip order, generated from the enum.
+    + dictionaryTabNodes
+    + [
     SettingsMapNode(
       id: .yourWordsAdd, structure: .item, item: .action,
       title: .resource(SettingsItemCopy.Dictionary.addWord),

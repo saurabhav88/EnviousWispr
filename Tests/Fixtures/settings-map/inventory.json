@@ -4415,6 +4415,24 @@
    "seedParent": "polishModel"
   },
   {
+   "id": "enableDictionary",
+   "kind": "setting",
+   "destination": {
+    "page": "dictionary",
+    "dictionaryTab": "yourWords"
+   },
+   "disposition": "mapped",
+   "parent": "dictionary.tab.yourWords",
+   "target": "enableDictionary",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Use your words and vocabulary to improve recognition."
+   }
+  },
+  {
    "id": "dictionary.tab.yourWords",
    "kind": "feature",
    "destination": {
@@ -4497,24 +4515,6 @@
    "description": {
     "kind": "static",
     "english": "How the dictionary works"
-   }
-  },
-  {
-   "id": "enableDictionary",
-   "kind": "setting",
-   "destination": {
-    "page": "dictionary",
-    "dictionaryTab": "yourWords"
-   },
-   "disposition": "mapped",
-   "parent": "dictionary.tab.yourWords",
-   "target": "enableDictionary",
-   "fallbacks": [],
-   "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "static",
-    "english": "Use your words and vocabulary to improve recognition."
    }
   },
   {
