@@ -1156,7 +1156,8 @@ public actor ModelDeliveryController {
     let reservedRequirement = Int64(
       Double(max(0, missingBytes)) * manifest.admission.headroomFactor)
     let otherReservations = entries.reduce(Int64(0)) { sum, kv in
-      guard kv.key != identity else { return sum }
+      // A released entry (reservedBytes == 0) holds nothing, floor included.
+      guard kv.key != identity, kv.value.reservedBytes > 0 else { return sum }
       var written: Int64 = 0
       if case .downloading(_, let shown, _) = kv.value.state {
         written = max(0, shown - kv.value.progressBaseline)
