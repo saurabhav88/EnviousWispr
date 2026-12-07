@@ -15,10 +15,21 @@ final class HelpTourShownFrame {
     self.frame = Self.opening(for: way)
   }
 
+  /// Counts settles. The stage keys the picture to it, so a settle draws the picture afresh even
+  /// when the frame value is already the final one (the last beat writes the final frame when its
+  /// animation starts, so an animation still running has nothing else to stop it).
+  private(set) var settles = 0
+
   /// Shows `frame` as `way`'s current picture. Writes only what changed.
   func show(_ frame: HelpTourFrame, for way: HelpTourWay) {
     if self.way != way { self.way = way }
     if self.frame != frame { self.frame = frame }
+  }
+
+  /// Shows `frame` and drops any animation of the picture in flight.
+  func settle(on frame: HelpTourFrame, for way: HelpTourWay) {
+    show(frame, for: way)
+    settles += 1
   }
 
   /// What `way`'s picture draws: its last picture under Reduce Motion (§3.4 E7), the shown frame
@@ -136,19 +147,29 @@ struct DictionaryHelpTour: View {
       }
     }
     .onAppear { isMounted = true }
-    .onDisappear { isMounted = false }
+    .onDisappear {
+      // Leaving Help ends a seen picture too; mark it for the speed check like any other close.
+      if playbackKey.isSeen { HelpTourSignpost.gateClosed() }
+      isMounted = false
+    }
     .task(id: key) { await play(key) }
   }
 
   /// One pass for `key`, or the settled last picture when the picture is not seen or motion is
   /// reduced. Before the picture is mounted and measured there is nothing to do.
   private func play(_ key: PlaybackKey) async {
+    // A pass already replaced never claims the latest pass number.
+    guard !Task.isCancelled else { return }
     pass += 1
     let mine = pass
-    guard !Task.isCancelled, key.isKnown else { return }
+    guard key.isKnown else { return }
     guard key.isSeen, !key.reduceMotion else {
       HelpTourSignpost.gateClosed()
-      show(HelpTourScript.finalFrame(for: key.way), for: key.way, animation: nil)
+      var transaction = Transaction()
+      transaction.disablesAnimations = true
+      withTransaction(transaction) {
+        shown.settle(on: HelpTourScript.finalFrame(for: key.way), for: key.way)
+      }
       return
     }
     await HelpTourPlayer.live(
@@ -297,6 +318,8 @@ struct HelpTourStage: View {
           shortcutLabel: shortcutLabel
         )
         .frame(width: size.width, height: size.height)
+        // A settle draws the picture afresh, so an animation in flight stops at once.
+        .id(shown.settles)
         .scaleEffect(scale, anchor: .topLeading)
         .allowsHitTesting(false)
       }

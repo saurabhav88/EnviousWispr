@@ -230,11 +230,16 @@ struct SettingsSearchNavigationTests {
   func quickAddStepOpensThirdWay() throws {
     var state = SettingsNavigationState()
     #expect(state.helpTourWay == .learns)
-    for (entry, before) in [("quickAdd.step2", HelpTourWay.learns), ("quickAdd.step1", .addWord)] {
+    var lastToken = 0
+    for (entry, before) in [
+      ("quickAdd.step2", HelpTourWay.learns), ("quickAdd.step2", .addWord), ("quickAdd.step1", .learns),
+    ] {
       state.helpTourWay = before
       state.perform(.search(try Self.request(entry)))
       #expect(state.dictionaryTab == .help && state.helpTourWay == .quickAdd, "\(entry)")
       let token = try #require(state.reveal?.token)
+      #expect(token > lastToken, "\(entry) did not publish a fresh reveal")
+      lastToken = token
       state.acknowledgeReveal(token: token)
       state.noteTabChange()
       #expect(state.helpTourWay == .quickAdd, "acknowledging \(entry) changed the way")
