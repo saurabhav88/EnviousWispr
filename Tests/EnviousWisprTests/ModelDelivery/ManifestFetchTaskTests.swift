@@ -2661,33 +2661,41 @@ extension ManifestFetchTaskTests {
       }
       let lines = Lines()
       await controller.setDeliveryLogSinkForTesting { await lines.record($0) }
-      let gate = StubGate(parks: false)
+      // a's first answer is a transient 503; its retry wait does not end on
+      // cancel, so a's job stays inside the draining pool until released.
+      let retryWait = AsyncHold()
+      await controller.setBackoffSleepForTesting { _ in await retryWait.pass() }
       let checks = JobLog()
       let draining = AsyncHold()
+      let decided = AsyncHold()
       try await withStubs {
-        // The predecessor's two writers take their bodies and hang; the
-        // successor's requests (queued behind them) succeed.
-        serveWhole("a.bin", base: base, gate: gate, hang: true)
-        serveWhole("b.bin", base: base, gate: gate, hang: true)
-        serveWhole("a.bin", base: base)
+        DeliveryStubProtocol.enqueue(
+          url: base + "a.bin", .init(status: 503, headers: [:], body: Data()))
         serveWhole("b.bin", base: base)
+        serveWhole("a.bin", base: base)  // the successor's request
         let first = Task { await controller.ensureModelAvailable(registration) }
-        #expect(await gate.wait { $0.started.count == 2 }, "both pooled writers started")
-        // From here, the existing-cache validation hook marks the successor's
-        // runAttempt reaching the step before it reads staging. At that point
-        // both predecessor writers must already have ended.
+        #expect(await retryWait.waitEntered(), "a never reached its retry wait")
         await controller.setBeforeExistingCacheValidationForTesting {
           await controller.flushDeliveryLogsForTesting()
-          let ended = await lines.all.filter {
-            $0.contains("file job ended") && $0.hasSuffix("result=cancelled")
-          }
-          checks.append("successor saw \(ended.count) ended writers")
+          let ended = await lines.all.filter { $0.contains("file job ended") }
+          checks.append("successor reached staging after \(ended.count) ended jobs")
         }
         await controller.setAfterMovedToDrainingForTesting { Task { await draining.pass() } }
         let cancel = Task { await controller.cancel(identity) }
         #expect(await draining.waitEntered(), "the predecessor never moved to draining")
         draining.release()
-        let successor = Task { await controller.ensureModelAvailable(registration) }
+        let successor = Task {
+          await controller.ensureModelAvailable(registration) { _ in
+            Task { await decided.pass() }
+          }
+        }
+        #expect(await decided.waitEntered(), "the successor never entered the controller")
+        decided.release()
+        // The successor entered while a's job is still held in the drain (its
+        // retry wait is not released yet): it must not have reached the step
+        // before staging.
+        #expect(checks.all.isEmpty, "the successor ran ahead of a live pooled job")
+        retryWait.release()
         _ = await cancel.value
         _ = await first.value
         let outcome = await successor.value
@@ -2695,7 +2703,8 @@ extension ManifestFetchTaskTests {
           Issue.record("the successor did not admit: \(outcome)")
           return
         }
-        #expect(checks.all == ["successor saw 2 ended writers"])
+        #expect(checks.all == ["successor reached staging after 2 ended jobs"])
+        #expect(await lines.all.contains { $0.hasSuffix("file=a.bin result=cancelled") })
       }
     }
   #endif

@@ -571,6 +571,8 @@ struct ManifestFetchTask {
     await onFileJob(name, .started)
     var failure: DeliveryFailure?
     do {
+      // A cancel that landed during the awaited witness stops the job here.
+      try Task.checkCancellation()
       var local = AttemptState(completedBytes: 0)
       try await fetchVerified(
         file, to: stagingDirectory.appendingPathComponent(name), state: &local, ledger: ledger)
@@ -626,6 +628,10 @@ struct ManifestFetchTask {
     // local-byte retry above (a 416-local retry never consumes it).
     var networkRetriesUsed = 0
     while !fetched {
+      // #5266: a pooled job starts no new try or retry after a cancel.
+      if ledger != nil, Task.isCancelled {
+        throw DeliveryFailure(reason: .cancelled, failingSourceID: sources[state.sourceIndex].id)
+      }
       let source = sources[state.sourceIndex]
       do {
         if source.deliversParts(of: file), let parts = file.parts {
@@ -816,6 +822,11 @@ struct ManifestFetchTask {
       }
     }
 
+    // #5266: a pooled job touches no staging after a cancel that landed during
+    // the awaited HEAD.
+    if ledger != nil, Task.isCancelled {
+      throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+    }
     // Re-checked after the awaited HEAD: the transport area may have changed.
     if transportObject {
       try checkTransportDestination(stagedURL)
