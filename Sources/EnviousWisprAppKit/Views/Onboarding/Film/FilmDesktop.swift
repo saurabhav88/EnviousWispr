@@ -30,6 +30,8 @@ struct FilmMacScreen<Content: View>: View {
   let first: String
   var second: String? = nil
   var secondShown: Double = 0
+  /// The menu bar's EnviousWispr icon; nil draws today's idle lips (`FilmMenuBar.menuBarIcon`).
+  var menuBarIcon: Image? = nil
   @ViewBuilder var content: Content
 
   var body: some View {
@@ -42,7 +44,8 @@ struct FilmMacScreen<Content: View>: View {
         ],
         startPoint: FilmMetrics.wallStart, endPoint: FilmMetrics.wallEnd)
       content
-      FilmMenuBar(first: first, second: second, secondShown: secondShown)
+      FilmMenuBar(
+        first: first, second: second, secondShown: secondShown, menuBarIcon: menuBarIcon)
       FilmDock()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, DesignSpacing.sm)
@@ -56,6 +59,10 @@ struct FilmMenuBar: View {
   let first: String
   var second: String? = nil
   var secondShown: Double = 0
+  /// #5268: a picture of the EnviousWispr icon in another state, such as the recording lips from
+  /// `MenuBarIconAnimator.renderRecordingLips()` for the Dictionary Help tour. Nil, the default,
+  /// keeps the idle lips Setup's film has always shown.
+  var menuBarIcon: Image? = nil
 
   var body: some View {
     HStack(spacing: DesignSpacing.xl) {
@@ -71,7 +78,13 @@ struct FilmMenuBar: View {
       Text("View", comment: "Menu bar menu in the closing film's picture of a Mac.")
       Spacer(minLength: 0)
       HStack(spacing: DesignSpacing.lg) {
-        RainbowLipsIcon(size: DesignSpacing.xxl, audioLevel: 0)
+        if let menuBarIcon {
+          menuBarIcon
+            .resizable()
+            .frame(width: DesignSpacing.xxl, height: DesignSpacing.xxl)
+        } else {
+          RainbowLipsIcon(size: DesignSpacing.xxl, audioLevel: 0)
+        }
         Image(systemName: "wifi")
         Text("Thu 9:41", comment: "Clock in the closing film's picture of a Mac menu bar.")
       }

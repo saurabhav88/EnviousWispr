@@ -180,7 +180,7 @@ final class MenuBarIconAnimator {
     removeObservers()
     self.button = button
     self.idleImage = Self.renderIdleLips()
-    self.recordingImage = renderRecordingLips()
+    self.recordingImage = Self.renderRecordingLips()
     self.errorImage = renderErrorLips()
     setButtonImage(self.idleImage)
 
@@ -606,8 +606,9 @@ final class MenuBarIconAnimator {
 
   /// Render rainbow lip bars at full height (static — see class doc for why
   /// this isn't audio-reactive). Bar geometry and colors match RainbowLipsIcon
-  /// in `App/Brand/RainbowLipsIcon.swift`.
-  private func renderRecordingLips() -> NSImage {
+  /// in `App/Brand/RainbowLipsIcon.swift`. Static so the Dictionary Help tour can draw the same
+  /// recording icon without an animator, timer or status item (#5268).
+  static func renderRecordingLips() -> NSImage {
     Self.renderRainbowLips(intensities: Array(repeating: 1, count: 9), alpha: 1)
   }
 
