@@ -888,12 +888,23 @@ struct ManifestFetchTask {
       })
 
     let completion = await delegate.run(request: request)
+    // #5266: a transfer counts as succeeded (and may name the edge location)
+    // only when the staged object also has its expected size. A body without
+    // Content-Length can end cleanly yet be short or long; the size gate later
+    // refuses it, and its edge must not be credited after a failover.
+    var observation = completion.observation
+    if observation.transferSucceeded {
+      let stagedSize =
+        (try? FileManager.default.attributesOfItem(atPath: stagedURL.path)[.size] as? NSNumber)?
+        .int64Value
+      observation.transferSucceeded = stagedSize == expectedSize
+    }
     // #5266: one observation per GET, on success and on failure; a pooled job's
     // goes to the attempt ledger, the pool's one shared-state owner.
     if let ledger {
-      await ledger.record(completion.observation)
+      await ledger.record(observation)
     } else {
-      transferRecorder.record(completion.observation)
+      transferRecorder.record(observation)
     }
     let outcome: ChunkAppendDelegate.Outcome
     do {

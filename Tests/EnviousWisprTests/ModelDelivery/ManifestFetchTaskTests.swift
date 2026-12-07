@@ -643,6 +643,37 @@ final class AsyncHold: @unchecked Sendable {
     }
   }
 
+  @Test func aWrongSizeBodyNeverNamesTheEdgeLocation() async throws {
+    // #5266: the mirror's body has no Content-Length and one extra byte, so it
+    // ends without a transport error and the size gate refuses it; the backup
+    // then serves the right bytes. Only the backup's edge may be reported.
+    let content = Data(repeating: 5, count: 4096)
+    let (manifest, mirror, upstream) = try Self.scopedTwoSourceManifest(
+      files: [("big.bin", content, "big.bin")])
+    let staging = try makeStaging()
+    try await withStubs {
+      DeliveryStubProtocol.enqueue(
+        url: mirror + "big.bin",
+        .init(
+          status: 200, headers: ["CF-Ray": "8a1b2c3d4e5f6a7b-LHR"],
+          body: content + Data("X".utf8)))
+      DeliveryStubProtocol.enqueue(
+        url: upstream + "big.bin",
+        .init(
+          status: 200,
+          headers: ["Content-Length": String(content.count), "CF-Ray": "9f8e7d6c5b4a3f2e-SIN"],
+          body: content))
+      let fetch = ManifestFetchTask(
+        manifest: manifest, stagingDirectory: staging, sources: manifest.sources,
+        componentsToFetch: ["big.bin"], verifiedInPlaceBytes: 0,
+        onProgress: { _, _ in },
+        onSourceFailover: { _, _, _ in }, backoffSleep: { _ in }, jitterFraction: { 1.0 })
+      let outcome = try await fetch.run()
+      #expect(outcome.finalSourceID == "backup")
+      #expect(outcome.transfer.edgeColo == "SIN", "the refused mirror response named the edge")
+    }
+  }
+
   @Test func bytesWrittenByAFailedRequestCountInTheTransferSummary() async throws {
     // #5266: the first GET writes 16 MiB of a 17 MiB file (one progress report
     // at the writer's 16 MiB dial), then its connection drops; the retry
