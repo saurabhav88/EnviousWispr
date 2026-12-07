@@ -7,9 +7,6 @@ enum SettingsShellCopy {
     static let enableTitle = LocalizedStringResource(
       "Enable Dictionary",
       comment: "Dictionary settings: the switch that turns Dictionary on or off.")
-    static let enableShort = LocalizedStringResource(
-      "Use your words and vocabulary to improve recognition.",
-      comment: "Dictionary settings: short line under Enable Dictionary.")
     /// The sentence the page header showed under "Dictionary" before #3385, unchanged.
     static let enableHelp = LocalizedStringResource(
       "Improve recognition with your words and vocabulary.",

@@ -1116,7 +1116,7 @@ enum SettingsMap {
     SettingsMapNode(
       id: .enableDictionary, structure: .item, item: .setting,
       title: .resource(SettingsShellCopy.Dictionary.enableTitle),
-      description: .resource(SettingsShellCopy.Dictionary.enableShort),
+      description: nil,  // A title-only row: its "?" explains it (founder 2026-12-07).
       parent: .dictionaryTabYourWords, destination: .dictionary, dictionaryTab: .yourWords,
       visibility: .always, target: .enableDictionary, fallbacks: []),
   ]

@@ -77,12 +77,15 @@ struct SettingsRowIcon: View {
 /// founder's words "one short grey line + ? on every row" (2026-10-02), so the
 /// row says what the control is for at a glance while the full explanation
 /// stays behind the "?". Every row has help; there is no help-less variant.
+/// One approved exception has no grey line: Enable Dictionary, whose "?" says it all
+/// (founder 2026-12-07); it passes `shortLine: .none`.
 struct SettingsRow<Control: View, HelpContent: View>: View {
   /// The row's Settings Map identity or its approved exemption (#3482).
   let registration: SettingsMapRegistration
   let icon: String
   let title: String
-  let short: String
+  /// The grey line under the title; nil only for a title-only row (`shortLine: .none`).
+  let short: String?
   /// The sentence a mouse hover shows (`.help`). Structured help has none.
   let tooltip: String?
   let helpContent: HelpContent
@@ -142,10 +145,12 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
             Text(title)
               .font(.stRowLabel)
               .foregroundStyle(.stTextPrimary)
-            Text(short)
-              .font(.stRowHelper)
-              .foregroundStyle(.stTextSecondary)
-              .fixedSize(horizontal: false, vertical: true)
+            if let short {
+              Text(short)
+                .font(.stRowHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
             statusContent
           }
           Spacer(minLength: 8)
@@ -160,7 +165,7 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
       .buttonStyle(.plain)
       .settingsArrivalFocusControl()
       .accessibilityLabel(title)
-      .accessibilityHint(short)
+      .accessibilityHint(short ?? "")
       SettingsInfoButton(rowTitle: title, tooltip: tooltip) { helpContent }
     }
   }
@@ -191,10 +196,12 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
       }
       // Secondary, not the tertiary helper colour: tertiary measures 3.7:1
       // on the dark card, under the 4.5:1 a 14pt regular line needs (#3385).
-      Text(short)
-        .font(.stRowHelper)
-        .foregroundStyle(.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
+      if let short {
+        Text(short)
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
     }
   }
 }
@@ -313,6 +320,22 @@ extension SettingsRow where HelpContent == SettingsHelpText {
       resolvedShort: map.shortLine, resolvedHelp: String(localized: help), control: control)
   }
 
+  /// A mapped row with no grey line: the title, "?" and control only. Its node must declare no
+  /// description, so the row and search still describe it the same way. Approved for Enable
+  /// Dictionary alone (founder 2026-12-07); every other row keeps its line.
+  init(
+    map: SettingsMapRef,
+    icon: String,
+    help: LocalizedStringResource,
+    shortLine: SettingsRowShortLine,
+    @ViewBuilder control: () -> Control
+  ) {
+    map.requireNoShortLine()
+    self.init(
+      registration: .mapped(map.id), icon: icon, title: map.title,
+      resolvedShort: nil, resolvedHelp: String(localized: help), control: control)
+  }
+
   /// A mapped row whose help is an already-translated runtime string (for example a help
   /// sentence chosen by the current setting). Never pass an untranslated literal.
   init(
@@ -388,7 +411,7 @@ extension SettingsRow where HelpContent == SettingsHelpText {
     registration: SettingsMapRegistration,
     icon: String,
     title: String,
-    resolvedShort: String,
+    resolvedShort: String?,
     resolvedHelp: String,
     @ViewBuilder control: () -> Control
   ) {
@@ -485,6 +508,11 @@ extension SettingsRow {
     self.helpContent = helpContent()
     self.control = control()
   }
+}
+
+/// Asks a mapped row to draw no grey line. Its one case keeps the choice spelled out at the call.
+enum SettingsRowShortLine {
+  case none
 }
 
 /// A small "?" affordance that reveals a row's explanatory sentence on

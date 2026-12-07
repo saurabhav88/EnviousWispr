@@ -488,7 +488,7 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | `BrandedSection` | A titled card of rows | Your own rounded rectangle card |
 | `BrandedPanel` | A card with icon, header, description and footnote | A new header card |
 | `BrandedRow` | One row inside a card, with its divider | Hand-padded `HStack`s |
-| `SettingsRow` | A setting: icon, title, short grey line, `?` help, control | Your own row layout |
+| `SettingsRow` | A setting: icon, title, short grey line, `?` help, control. Enable Dictionary alone has no grey line (`shortLine: .none`, founder 2026-12-07) | Your own row layout |
 | `SettingsRowIcon` | The leading icon of a row | A bare `Image` |
 | `SettingsSectionHeading` | An eyebrow above a group | Your own uppercased `Text` |
 | `SettingsInfoButton` | The `?` help bubble | Hover-only tooltips |
