@@ -152,7 +152,7 @@ struct DictionaryHelpTour: View {
     .onAppear { isMounted = true }
     .onDisappear {
       // Leaving Help ends a seen picture too; mark it for the speed check like any other close.
-      if playbackKey.isSeen { HelpTourSignpost.gateClosed() }
+      if playbackKey.isSeen { HelpTourSignpost.gateClosed(way: way, pass: pass) }
       isMounted = false
     }
     .task(id: key) { await play(key) }
@@ -169,7 +169,7 @@ struct DictionaryHelpTour: View {
     guard key.isSeen, !key.reduceMotion else {
       // Superseded already: the task for the new key settles or plays instead.
       guard playbackKey == key else { return }
-      HelpTourSignpost.gateClosed()
+      HelpTourSignpost.gateClosed(way: key.way, pass: mine)
       var transaction = Transaction()
       transaction.disablesAnimations = true
       withTransaction(transaction) {
@@ -182,7 +182,7 @@ struct DictionaryHelpTour: View {
       // in that gap must not paint.
       way: key.way, isCurrent: { pass == mine && playbackKey == key },
       publish: { frame, animation in
-        HelpTourSignpost.beat()
+        HelpTourSignpost.beat(way: key.way, pass: mine)
         show(frame, for: key.way, animation: animation)
       }
     ).run()
@@ -641,15 +641,16 @@ enum HelpTourSignpost {
     static let signposter = OSSignposter(subsystem: "com.enviouswispr.app", category: "HelpTour")
   #endif
 
-  static func beat() {
+  /// `way` and `pass` let a trace tell a stale beat from the new pass's first one.
+  static func beat(way: HelpTourWay, pass: Int) {
     #if DEBUG
-      signposter.emitEvent("HelpTourBeat")
+      signposter.emitEvent("HelpTourBeat", "way \(way.rawValue) pass \(pass)")
     #endif
   }
 
-  static func gateClosed() {
+  static func gateClosed(way: HelpTourWay, pass: Int) {
     #if DEBUG
-      signposter.emitEvent("HelpTourGateClosed")
+      signposter.emitEvent("HelpTourGateClosed", "way \(way.rawValue) pass \(pass)")
     #endif
   }
 }
