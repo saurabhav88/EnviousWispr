@@ -210,10 +210,6 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
     try await #require(words.add(CustomWord(canonical: "AlphaCustomTerm")) == nil)
     try await #require(words.add(CustomWord(canonical: "BetaCustomTerm")) == nil)
-    // #5268: the switching card is closed (its X), a real user state. At the 276 pt pane its wrapped
-    // text pushed this toolbar 68 pt lower, below the part of the test window that takes clicks;
-    // this test is about the toolbar, and the card has its own render states.
-    home.settings.switchingCardHiddenOnYourWords = true
     let lineH = lineHeight("Mass edit", size: .regular)
     let dictPlaceholderW = ceil(NSAttributedString(
       string: "Search words",
@@ -234,6 +230,11 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       #expect(abs(massMin.midY - srMin.midY) < 6 && massMin.minX > srMin.maxX && frameInHost(tfMin, host: host).width >= 200)
     }
 
+    // #5268: the real 750 and 1100 pt windows keep the default (card shown). For the synthetic
+    // 276 pt pane below, the switching card is closed (its X), a real user state: there its
+    // wrapped text pushed this toolbar 68 pt lower, below the part of the test window that takes
+    // clicks. This test is about the toolbar; the card has its own render states.
+    home.settings.switchingCardHiddenOnYourWords = true
     try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w750) { host, window, state in
       try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) {
         state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil && state.anchors.rects[.yourWordsCategoryFilter] != nil
@@ -269,6 +270,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       #expect(abs(catDeselect.minY - catIdle.minY) <= 2)
     }
 
+    home.settings.switchingCardHiddenOnYourWords = false
     try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w1100) { host, window, state in
       try await pumpUntil(host, window: window, state: state, width: w1100) {
         state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil

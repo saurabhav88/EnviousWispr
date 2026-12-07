@@ -124,7 +124,7 @@
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/ImportSheetComponents.swift" : {
       "fontSize" : 1,
-      "radius" : 3
+      "radius" : 0
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/LanguageLockSheet.swift" : {
       "fontSize" : 3,

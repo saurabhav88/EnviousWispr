@@ -15,6 +15,9 @@ struct ImportMethodCard: View {
   /// import sheet's own method cards, which keep their original single-button body unchanged.
   var dismiss: Dismiss? = nil
 
+  /// The card's corner, shared by its face, border and hover so they stay in step.
+  private static let cornerRadius: CGFloat = 10
+
   struct Dismiss {
     /// Spoken by VoiceOver and shown as the tooltip.
     let label: String
@@ -65,20 +68,26 @@ struct ImportMethodCard: View {
       .buttonStyle(.plain)
       .accessibilityLabel("\(title). \(subtitle)")
       Button(action: dismiss.action) {
+        // The click region is the label itself: the 22 pt glyph plus 3 pt on each side, a 28 pt
+        // square (Apple's default macOS control size), so the X is easy to hit. Padding outside
+        // the label would not add to it.
         EnviousCloseGlyph()
-          .minimumHitRegion()
+          .padding(3)
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .padding(.top, 9)
-      .padding(.trailing, 9)
+      .padding(.top, 6)
+      .padding(.trailing, 6)
       .accessibilityLabel(dismiss.label)
       .help(dismiss.label)
     }
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 10))
+    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: Self.cornerRadius))
     .overlay(
-      RoundedRectangle(cornerRadius: 10).strokeBorder(Color.stDivider, lineWidth: 1)
+      // Decoration only: the border must never take a click meant for either button.
+      RoundedRectangle(cornerRadius: Self.cornerRadius).strokeBorder(Color.stDivider, lineWidth: 1)
+        .allowsHitTesting(false)
     )
-    .settingsHoverCard(cornerRadius: 10)
+    .settingsHoverCard(cornerRadius: Self.cornerRadius)
   }
 
   private var importButton: some View {
@@ -87,13 +96,13 @@ struct ImportMethodCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: Self.cornerRadius))
         .overlay(
-          RoundedRectangle(cornerRadius: 10).strokeBorder(Color.stDivider, lineWidth: 1)
+          RoundedRectangle(cornerRadius: Self.cornerRadius).strokeBorder(Color.stDivider, lineWidth: 1)
         )
         // The first screen of the import flow is three of these and nothing else,
         // so if they do not read as choices the flow has no visible entry point.
-        .settingsHoverCard(cornerRadius: 10)
+        .settingsHoverCard(cornerRadius: Self.cornerRadius)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

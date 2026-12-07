@@ -1467,7 +1467,7 @@ public final class SettingsManager {
   /// #5268: the person pressed the X on the switching card on Your Words. Hidden for good: there
   /// is no "show again" (founder 2026-12-06, reversing #3034's permanent card); the page's Import
   /// button opens the same app picker.
-  public var switchingCardHiddenOnYourWords: Bool {
+  package var switchingCardHiddenOnYourWords: Bool {
     didSet {
       defaults.set(switchingCardHiddenOnYourWords, forKey: "switchingCardHiddenYourWords")
       onChange?(.switchingCardHiddenOnYourWords)
@@ -1475,7 +1475,7 @@ public final class SettingsManager {
   }
 
   /// #5268: the same for the Snippets page's card; each page decides alone.
-  public var switchingCardHiddenOnSnippets: Bool {
+  package var switchingCardHiddenOnSnippets: Bool {
     didSet {
       defaults.set(switchingCardHiddenOnSnippets, forKey: "switchingCardHiddenSnippets")
       onChange?(.switchingCardHiddenOnSnippets)

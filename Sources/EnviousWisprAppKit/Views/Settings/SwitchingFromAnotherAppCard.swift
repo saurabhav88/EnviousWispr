@@ -24,8 +24,8 @@ struct SwitchingFromAnotherAppCard: View {
       action: action,
       dismiss: ImportMethodCard.Dismiss(label: SwitchingFromAnotherAppCopy.hideLabel, action: onHide)
     )
-    // A discovery card is hidden for nobody, but it carries no setting, and the import it opens
-    // keeps its own map id (`yourWordsImport`, `snippetsImport`), which is the search target.
+    // A discovery card with no setting of its own (its X only hides it, #5268), and the import it
+    // opens keeps its own map id (`yourWordsImport`, `snippetsImport`), which is the search target.
     .settingsMapRegistration(.exempt(.switchingHandoffCard))
   }
 }
