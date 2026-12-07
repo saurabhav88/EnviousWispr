@@ -7400,13 +7400,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter un mot manuellement"
+            "value" : "Ajouter un mot vous-même"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir una palabra manualmente"
+            "value" : "Añadir una palabra a mano"
           }
         }
       }
