@@ -1,6 +1,9 @@
 import EnviousWisprCore
+import EnviousWisprServices
 import Foundation
 import Testing
+
+@testable import EnviousWisprAppKit
 
 @testable import EnviousWisprModelDelivery
 
@@ -21,6 +24,13 @@ import Testing
     private static let identity = ModelIdentity(
       family: .parakeet, name: "test-model", revision: "v1", variant: "unit",
       runtimeABI: "test")
+
+    static let knownSpeed = AttemptSpeed(
+      throughputBucket: "5_20mbs", httpProtocol: "h2", connectMsBucket: "under_50",
+      ttfbMsBucket: "150_400", edgeColo: "SJC", parallelFiles: 4, resumed: true)
+    static let unknownSpeed = AttemptSpeed(
+      throughputBucket: nil, httpProtocol: nil, connectMsBucket: nil, ttfbMsBucket: nil,
+      edgeColo: nil, parallelFiles: 1, resumed: false)
 
     /// This suite's OWN defaults suite, never the shared one. A controller
     /// reading the real store would make these assertions depend on whatever
@@ -60,9 +70,21 @@ import Testing
         line(
           .attemptCompleted(
             durationBucket: "10_30s", bytesDownloadedBucket: "100_500mb", sourcesUsed: 2,
-            finalSourceID: "backup", repairedComponentsCount: 1))
+            finalSourceID: "backup", repairedComponentsCount: 1, speed: Self.knownSpeed))
           == "[#1] Model delivery admitted \(key): duration=10_30s "
-            + "bytes=100_500mb sources=2 final_source=backup repaired=1")
+            + "bytes=100_500mb sources=2 final_source=backup repaired=1 "
+            + "throughput=5_20mbs protocol=h2 connect=under_50 ttfb=150_400 colo=SJC "
+            + "parallel_files=4 resumed=true")
+
+      #expect(
+        line(
+          .attemptCompleted(
+            durationBucket: "under_1m", bytesDownloadedBucket: "under_50mb", sourcesUsed: 1,
+            finalSourceID: "our_copy", repairedComponentsCount: 0, speed: Self.unknownSpeed))
+          == "[#1] Model delivery admitted \(key): duration=under_1m "
+            + "bytes=under_50mb sources=1 final_source=our_copy repaired=0 "
+            + "parallel_files=1 resumed=false",
+        "an unknown speed field must add nothing to the line")
 
       #expect(
         line(
@@ -207,6 +229,108 @@ import Testing
           "[#3] Model delivery file job ended \(key): file=Encoder/weight.bin result=verified",
           "[#4] Model delivery file job ended \(key): file=vocab.json result=failed:source_4xx",
         ])
+    }
+
+    /// #5266: each bucket's lower bound is inclusive; MiB per second for rate.
+    @Test("speed buckets put each boundary in the upper bucket")
+    func speedBucketBoundaries() {
+      let mib = Double(1 << 20)
+      let rate: [(Double, String)] = [
+        (0, "under_1mbs"), (mib - 1, "under_1mbs"), (mib, "1_5mbs"), (5 * mib - 1, "1_5mbs"),
+        (5 * mib, "5_20mbs"), (20 * mib, "20_50mbs"), (50 * mib - 1, "20_50mbs"),
+        (50 * mib, "over_50mbs"),
+      ]
+      for (value, bucket) in rate {
+        #expect(ModelDeliveryController.throughputBucket(value) == bucket, "\(value) B/s")
+      }
+      let timing: [(Double, String)] = [
+        (0, "under_50"), (49.9, "under_50"), (50, "50_150"), (149.9, "50_150"),
+        (150, "150_400"), (399.9, "150_400"), (400, "over_400"),
+      ]
+      for (value, bucket) in timing {
+        #expect(ModelDeliveryController.timingBucket(value) == bucket, "\(value) ms")
+      }
+    }
+
+    /// #5266: the transfer summary maps field by field; unknown stays unknown,
+    /// and the cap and resumed value are the ones the caller passes.
+    @Test("the transfer summary maps to speed fields and unknown stays nil")
+    func transferSummaryMapsToSpeed() {
+      let known = ManifestFetchTask.TransferSummary(
+        acceptedBytes: 10, bytesPerSecond: 6 * Double(1 << 20), httpProtocol: "h2",
+        connectMilliseconds: 12, firstByteMilliseconds: 200, edgeColo: "SJC")
+      #expect(
+        ModelDeliveryController.attemptSpeed(known, parallelFiles: 4, resumed: true)
+          == Self.knownSpeed)
+      let unknown = ManifestFetchTask.TransferSummary(
+        acceptedBytes: 0, bytesPerSecond: nil, httpProtocol: nil, connectMilliseconds: nil,
+        firstByteMilliseconds: nil, edgeColo: nil)
+      #expect(
+        ModelDeliveryController.attemptSpeed(unknown, parallelFiles: 1, resumed: false)
+          == Self.unknownSpeed)
+    }
+  }
+
+  /// #5266: the PostHog bridge carries the speed fields, omits unknown ones,
+  /// and sends the cap as a number. Uses the process-wide hook, so serialized.
+  @MainActor
+  @Suite(.tags(.observabilityContract), .serialized)
+  struct DeliverySpeedTelemetryBridgeTests {
+    final class Box: @unchecked Sendable { var events: [CapturedTelemetryEvent] = [] }
+
+    private func captured(_ speed: AttemptSpeed, model: String) -> CapturedTelemetryEvent? {
+      let identity = ModelIdentity(
+        family: .parakeet, name: model, revision: "v1", variant: "unit", runtimeABI: "test")
+      let box = Box()
+      let previousHook = TelemetryService.shared.testEventHook
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        MainActor.assumeIsolated {
+          if event.name == "model_delivery.attempt_completed",
+            event.stringProps["model_name"] == model
+          {
+            box.events.append(event)
+          }
+        }
+      }
+      defer { TelemetryService.shared.testEventHook = previousHook }
+      ModelDeliveryTelemetryBridge.capture(
+        .attemptCompleted(
+          durationBucket: "under_1m", bytesDownloadedBucket: "under_50mb", sourcesUsed: 1,
+          finalSourceID: "our_copy", repairedComponentsCount: 0, speed: speed),
+        identity: identity, firstRun: true)
+      return box.events.count == 1 ? box.events.first : nil
+    }
+
+    @Test("known speed fields ride attempt_completed, with the cap as a number")
+    func knownFieldsAreSent() throws {
+      let model = "speed-known-\(UUID().uuidString)"
+      let event = try #require(captured(DeliveryLocalLogTests.knownSpeed, model: model))
+      #expect(event.stringProps["throughput_bucket"] == "5_20mbs")
+      #expect(event.stringProps["http_protocol"] == "h2")
+      #expect(event.stringProps["connect_ms_bucket"] == "under_50")
+      #expect(event.stringProps["ttfb_ms_bucket"] == "150_400")
+      #expect(event.stringProps["edge_colo"] == "SJC")
+      #expect(event.stringProps["resumed"] == "true")
+      #expect(event.intProps["parallel_files"] == 4)
+      #expect(event.stringProps["parallel_files"] == nil, "the cap must not be a string")
+      // The existing fields keep their names and string types.
+      #expect(event.stringProps["sources_used"] == "1")
+      #expect(event.stringProps["final_source_id"] == "our_copy")
+      #expect(event.stringProps["repaired_components_count"] == "0")
+      #expect(event.stringProps["first_run"] == "true")
+    }
+
+    @Test("unknown speed fields are omitted, never defaulted")
+    func unknownFieldsAreOmitted() throws {
+      let model = "speed-unknown-\(UUID().uuidString)"
+      let event = try #require(captured(DeliveryLocalLogTests.unknownSpeed, model: model))
+      for key in [
+        "throughput_bucket", "http_protocol", "connect_ms_bucket", "ttfb_ms_bucket", "edge_colo",
+      ] {
+        #expect(event.stringProps[key] == nil, "\(key) was sent without a value")
+      }
+      #expect(event.stringProps["resumed"] == "false")
+      #expect(event.intProps["parallel_files"] == 1)
     }
   }
 

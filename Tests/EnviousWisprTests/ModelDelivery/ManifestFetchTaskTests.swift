@@ -2430,6 +2430,61 @@ extension ManifestFetchTaskTests {
     }
   }
 
+  /// #5266 §3.5: attempt_completed carries the configured cap (a number, also
+  /// on a serial attempt) and the same resumed value attempt_started carried.
+  @Test func theCompletionCarriesTheConfiguredCapAndTheStartedResumedValue() async throws {
+    let root = TestTemporaryDirectory.url
+      .appendingPathComponent("pool-speed-\(UUID().uuidString)", isDirectory: true)
+    let install = root.appendingPathComponent("install", isDirectory: true)
+    let metadata = root.appendingPathComponent("metadata", isDirectory: true)
+    try FileManager.default.createDirectory(at: install, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: metadata, withIntermediateDirectories: true)
+    let (manifest, base, _) = try Self.pooledManifest(names: ["a.bin", "b.bin"])
+    let registration = DeliveryRegistration(
+      manifest: manifest, installDirectory: install, metadataDirectory: metadata)
+    let defaults = TestDefaults.suite("test.pool-speed.\(UUID().uuidString)")!
+    // Cap 1 runs a.bin before b.bin, so a.bin is staged when b.bin fails.
+    defaults.set(
+      1, forKey: DeliveryFlags.key("maxConcurrentFiles", family: manifest.identity.family))
+    let controller = ModelDeliveryController(
+      defaults: defaults, availableDiskBytes: { _ in .max })
+    final class Events: @unchecked Sendable {
+      private let lock = NSLock()
+      private var list: [DeliveryEvent] = []
+      func append(_ event: DeliveryEvent) { lock.withLock { list.append(event) } }
+      var all: [DeliveryEvent] { lock.withLock { list } }
+    }
+    let events = Events()
+    await controller.addEventObserver { _, event in events.append(event) }
+    try await withStubs {
+      serveWhole("a.bin", base: base)
+      DeliveryStubProtocol.enqueue(
+        url: base + "b.bin", .init(status: 404, headers: [:], body: Data()))
+      let first = await controller.ensureModelAvailable(registration)
+      guard case .failed = first else {
+        Issue.record("the first attempt did not fail: \(first)")
+        return
+      }
+      serveWhole("b.bin", base: base)
+      let second = await controller.ensureModelAvailable(registration)
+      guard case .admitted = second else {
+        Issue.record("the second attempt did not admit: \(second)")
+        return
+      }
+    }
+    let started = events.all.compactMap { event -> Bool? in
+      guard case .attemptStarted(let resumed) = event else { return nil }
+      return resumed
+    }
+    let completed = events.all.compactMap { event -> AttemptSpeed? in
+      guard case .attemptCompleted(_, _, _, _, _, let speed) = event else { return nil }
+      return speed
+    }
+    #expect(started == [false, true])
+    #expect(completed.map(\.resumed) == [true], "completed must reuse the started value")
+    #expect(completed.map(\.parallelFiles) == [1], "the configured cap, on a serial attempt")
+  }
+
   @Test func capOneRunsOneJobAtATimeInManifestOrder() async throws {
     let names = ["a.bin", "b.bin", "c.bin"]
     let (manifest, base, _) = try Self.pooledManifest(names: names)

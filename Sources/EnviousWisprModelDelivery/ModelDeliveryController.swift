@@ -1306,7 +1306,9 @@ public actor ModelDeliveryController {
           durationBucket: Self.durationBucket(since: startedAt),
           bytesDownloadedBucket: Self.bytesBucket(outcome.bytesDownloaded),
           sourcesUsed: outcome.sourcesUsed, finalSourceID: outcome.finalSourceID,
-          repairedComponentsCount: repairedCount))
+          repairedComponentsCount: repairedCount,
+          speed: Self.attemptSpeed(
+            outcome.transfer, parallelFiles: maxConcurrentFiles, resumed: resumed)))
       setState(identity, .admitted)
       try? FileManager.default.removeItem(at: staging)
       // Post-admission reclamation (#2119). The bootstrap call catches staging
@@ -1586,11 +1588,20 @@ public actor ModelDeliveryController {
         return "\(prefix) Model delivery attempt started \(key): resumed=\(resumed)"
       case .attemptCompleted(
         let durationBucket, let bytesDownloadedBucket, let sourcesUsed, let finalSourceID,
-        let repairedComponentsCount):
+        let repairedComponentsCount, let speed):
+        // #5266: unknown speed fields add nothing to the line.
+        let optional: [(String, String?)] = [
+          ("throughput", speed.throughputBucket), ("protocol", speed.httpProtocol),
+          ("connect", speed.connectMsBucket), ("ttfb", speed.ttfbMsBucket),
+          ("colo", speed.edgeColo),
+        ]
+        let speedFields = optional.compactMap { name, value in value.map { " \(name)=\($0)" } }
+          .joined()
         return
           "\(prefix) Model delivery admitted \(key): duration=\(durationBucket) "
           + "bytes=\(bytesDownloadedBucket) sources=\(sourcesUsed) "
           + "final_source=\(finalSourceID) repaired=\(repairedComponentsCount)"
+          + speedFields + " parallel_files=\(speed.parallelFiles) resumed=\(speed.resumed)"
       case .attemptFailed(let reason, let failingSourceID, let detail):
         let detailSuffix = detail.map { " (\($0))" } ?? ""
         let sourceSuffix = failingSourceID.map { " source=\($0)" } ?? ""
@@ -1855,6 +1866,40 @@ public actor ModelDeliveryController {
     case ..<300: return "1m_5m"
     case ..<1200: return "5m_20m"
     default: return "over_20m"
+    }
+  }
+
+  /// #5266 (plan §3.5): the completion's speed fields from the attempt's
+  /// transfer summary, as reduced by the fetch task. Unknown stays nil.
+  static func attemptSpeed(
+    _ transfer: ManifestFetchTask.TransferSummary, parallelFiles: Int, resumed: Bool
+  ) -> AttemptSpeed {
+    AttemptSpeed(
+      throughputBucket: transfer.bytesPerSecond.map(throughputBucket),
+      httpProtocol: transfer.httpProtocol,
+      connectMsBucket: transfer.connectMilliseconds.map(timingBucket),
+      ttfbMsBucket: transfer.firstByteMilliseconds.map(timingBucket),
+      edgeColo: transfer.edgeColo, parallelFiles: parallelFiles, resumed: resumed)
+  }
+
+  /// MiB per second, lower bound inclusive.
+  static func throughputBucket(_ bytesPerSecond: Double) -> String {
+    switch bytesPerSecond / Double(1 << 20) {
+    case ..<1: return "under_1mbs"
+    case ..<5: return "1_5mbs"
+    case ..<20: return "5_20mbs"
+    case ..<50: return "20_50mbs"
+    default: return "over_50mbs"
+    }
+  }
+
+  /// Milliseconds, lower bound inclusive.
+  static func timingBucket(_ milliseconds: Double) -> String {
+    switch milliseconds {
+    case ..<50: return "under_50"
+    case ..<150: return "50_150"
+    case ..<400: return "150_400"
+    default: return "over_400"
     }
   }
 

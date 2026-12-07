@@ -2446,13 +2446,16 @@ enum ModelDeliveryTelemetryBridge {
       "source_id": "n/a",
       "schema_version": "1",
     ]
+    // #5266: numeric properties stay numbers in PostHog.
+    var intProps: [String: Int] = [:]
     let name: String
     switch event {
     case .attemptStarted(let resumed):
       name = "attempt_started"
       props["resumed"] = String(resumed)
     case .attemptCompleted(
-      let durationBucket, let bytesBucket, let sourcesUsed, let finalSourceID, let repaired):
+      let durationBucket, let bytesBucket, let sourcesUsed, let finalSourceID, let repaired,
+      let speed):
       name = "attempt_completed"
       props["duration_bucket"] = durationBucket
       props["bytes_downloaded_bucket"] = bytesBucket
@@ -2460,6 +2463,14 @@ enum ModelDeliveryTelemetryBridge {
       props["final_source_id"] = finalSourceID
       props["source_id"] = finalSourceID
       props["repaired_components_count"] = String(repaired)
+      // #5266 (plan §3.5): unknown speed fields are omitted, never defaulted.
+      if let value = speed.throughputBucket { props["throughput_bucket"] = value }
+      if let value = speed.httpProtocol { props["http_protocol"] = value }
+      if let value = speed.connectMsBucket { props["connect_ms_bucket"] = value }
+      if let value = speed.ttfbMsBucket { props["ttfb_ms_bucket"] = value }
+      if let value = speed.edgeColo { props["edge_colo"] = value }
+      props["resumed"] = String(speed.resumed)
+      intProps["parallel_files"] = speed.parallelFiles
     case .attemptFailed(let reason, let failingSourceID, let detail):
       name = "attempt_failed"
       props["reason"] = reason.rawValue
@@ -2494,7 +2505,8 @@ enum ModelDeliveryTelemetryBridge {
       name = "admitted_without_fetch"
       props["reason"] = reason.rawValue
     }
-    TelemetryService.shared.modelDeliveryEvent(name: name, properties: props)
+    TelemetryService.shared.modelDeliveryEvent(
+      name: name, properties: props, intProperties: intProps)
   }
 }
 

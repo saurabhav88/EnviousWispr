@@ -174,7 +174,10 @@ struct DictationActivationOutcomeTests {
       family: .egOne, name: "eg-1", revision: "r2", variant: "", runtimeABI: "gguf")
     let completed = DeliveryEvent.attemptCompleted(
       durationBucket: "lt_1m", bytesDownloadedBucket: "1_5gb", sourcesUsed: 1,
-      finalSourceID: "cdn", repairedComponentsCount: 0)
+      finalSourceID: "cdn", repairedComponentsCount: 0,
+      speed: AttemptSpeed(
+        throughputBucket: nil, httpProtocol: nil, connectMsBucket: nil, ttfbMsBucket: nil,
+        edgeColo: nil, parallelFiles: 4, resumed: false))
     let filter = EGOneDeliveryAdapter.isCompletedTransfer
     #expect(filter(completed, identity, identity))
     #expect(!filter(completed, identity, other), "another model's download counted")
