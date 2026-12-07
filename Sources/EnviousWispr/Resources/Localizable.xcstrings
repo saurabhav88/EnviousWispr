@@ -64329,25 +64329,25 @@
         }
       }
     },
-    "Type the word in the Quick Add panel instead." : {
-      "comment" : "Dictionary Help answer. Quick Add is a feature name.",
+    "Type the word in the Quick Add panel instead. If the panel does not open, go to Your Words and press Add word." : {
+      "comment" : "Dictionary Help answer. Quick Add is a feature name; Your Words is a tab name; Add word a button name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib das Wort stattdessen im Fenster „Schnell hinzufügen“ ein."
+            "value" : "Gib das Wort stattdessen im Fenster „Schnell hinzufügen“ ein. Wenn sich das Fenster nicht öffnet, gehe zu „Deine Wörter“ und klicke auf „Wort hinzufügen“."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tapez plutôt le mot dans le panneau Ajout rapide."
+            "value" : "Tapez plutôt le mot dans le panneau Ajout rapide. Si le panneau ne s’ouvre pas, allez dans Vos mots et cliquez sur Ajouter un mot."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En su lugar, escribe la palabra en el panel Añadir rápidamente."
+            "value" : "En su lugar, escribe la palabra en el panel Añadir rápidamente. Si el panel no se abre, ve a Tus palabras y pulsa Añadir palabra."
           }
         }
       }

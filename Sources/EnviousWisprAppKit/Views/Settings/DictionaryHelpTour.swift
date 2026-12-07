@@ -173,7 +173,9 @@ struct DictionaryHelpTour: View {
       return
     }
     await HelpTourPlayer.live(
-      way: key.way, isCurrent: { pass == mine },
+      // The live key too: a gate can close before SwiftUI cancels this task, and a beat that wakes
+      // in that gap must not paint.
+      way: key.way, isCurrent: { pass == mine && playbackKey == key },
       publish: { frame, animation in
         HelpTourSignpost.beat()
         show(frame, for: key.way, animation: animation)
@@ -284,6 +286,9 @@ struct HelpTourStrip: View {
         .overlay {
           Capsule().fill(Color.stAccent)
             .scaleEffect(x: fill, y: 1, anchor: .leading)
+            // A settle draws the fill afresh, so its animation stops with the picture's; only the
+            // fill, so the step buttons and their focus stay.
+            .id(shown.settles)
         }
     }
     .frame(maxWidth: .infinity, alignment: .leading)

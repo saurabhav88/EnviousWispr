@@ -134,7 +134,7 @@ enum DictionaryHelpCopy {
         "What if Quick Add can\u{2019}t read the word I highlighted?",
         comment: "Dictionary Help question. Quick Add is a feature name."),
       answer: LocalizedStringResource(
-        "Type the word in the Quick Add panel instead.",
-        comment: "Dictionary Help answer. Quick Add is a feature name.")),
+        "Type the word in the Quick Add panel instead. If the panel does not open, go to Your Words and press Add word.",
+        comment: "Dictionary Help answer. Quick Add is a feature name; Your Words is a tab name; Add word a button name.")),
   ]
 }

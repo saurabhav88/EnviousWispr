@@ -119,11 +119,9 @@ struct DictionaryHelpSection: View {
       }
       VStack(alignment: .leading, spacing: 0) {
         ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-          BrandedRow(showDivider: index < shown.count - 1) {
-            HelpQuestionRow(
-              question: item, isOpen: openQuestions.contains(item.id),
-              onToggle: { toggle(item.id) })
-          }
+          HelpQuestionRow(
+            question: item, isOpen: openQuestions.contains(item.id),
+            showDivider: index < shown.count - 1, onToggle: { toggle(item.id) })
         }
       }
       // One animation for the whole list (swift-patterns RULE: animate-the-container-not-children);
@@ -301,17 +299,20 @@ struct HelpStepNumber: View {
 
 /// One Help question that opens (#5268 §3.3, approved mock v3): a button with the topic icon, the
 /// question and a chevron that turns when open, and the answer below it while open. The owner keeps
-/// which questions are open and animates the list as one container.
+/// which questions are open and animates the list as one container. It draws its own row padding
+/// and divider (as `BrandedRow` would) so the padding sits inside the button and the whole header
+/// opens the question.
 struct HelpQuestionRow: View {
   let question: DictionaryHelpCopy.Question
   let isOpen: Bool
+  let showDivider: Bool
   let onToggle: () -> Void
 
   /// The icon column's width, so answers line up under the question text.
   static let iconWidth: CGFloat = 20
 
   var body: some View {
-    VStack(alignment: .leading, spacing: DesignSpacing.sm) {
+    VStack(alignment: .leading, spacing: 0) {
       Button(action: onToggle) {
         HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.xl) {
           Image(systemName: question.icon)
@@ -328,7 +329,11 @@ struct HelpQuestionRow: View {
             .rotationEffect(.degrees(isOpen ? 90 : 0))
             .accessibilityHidden(true)
         }
-        // The whole row, padding included, opens the question.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, SettingsLayout.rowPaddingH)
+        .padding(.top, SettingsLayout.rowPaddingV)
+        .padding(.bottom, isOpen ? DesignSpacing.sm : SettingsLayout.rowPaddingV)
+        // The whole header, padding included, opens the question.
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -338,7 +343,15 @@ struct HelpQuestionRow: View {
         Text(question.answer)
           .foregroundStyle(.stTextBody)
           .fixedSize(horizontal: false, vertical: true)
-          .padding(.leading, Self.iconWidth + DesignSpacing.xl)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.leading, SettingsLayout.rowPaddingH + Self.iconWidth + DesignSpacing.xl)
+          .padding(.trailing, SettingsLayout.rowPaddingH)
+          .padding(.bottom, SettingsLayout.rowPaddingV)
+      }
+      if showDivider {
+        Divider()
+          .overlay(Color.stDivider)
+          .padding(.horizontal, SettingsLayout.rowPaddingH)
       }
     }
   }

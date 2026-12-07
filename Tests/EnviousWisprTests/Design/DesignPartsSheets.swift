@@ -406,9 +406,8 @@ enum DesignPartsSheets {
         BrandedSection {
           ForEach(Array(DictionaryHelpCopy.questions.prefix(2).enumerated()), id: \.offset) {
             index, question in
-            BrandedRow(showDivider: index == 0) {
-              HelpQuestionRow(question: question, isOpen: index == 1, onToggle: {})
-            }
+            HelpQuestionRow(
+              question: question, isOpen: index == 1, showDivider: index == 0, onToggle: {})
           }
         }
       }
