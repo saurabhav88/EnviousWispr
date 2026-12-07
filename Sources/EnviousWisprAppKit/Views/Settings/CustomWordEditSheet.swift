@@ -85,10 +85,10 @@ struct CustomWordEditSheet: View {
     // designed (founder, 2026-09-10).
     VStack(alignment: .leading, spacing: 16) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(word.canonical.isEmpty ? "Add Custom Word" : "Edit Custom Word")
+        Text(CustomWordEditSheetCopy.title(isNew: word.canonical.isEmpty))
           .font(.stRowTitle)
           .foregroundStyle(.stTextPrimary)
-        Text("Set how this word is recognized in what you dictate.")
+        Text(CustomWordEditSheetCopy.subtitle)
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
       }
@@ -98,20 +98,15 @@ struct CustomWordEditSheet: View {
       Group {
         // Canonical
         VStack(alignment: .leading, spacing: 5) {
-          groupLabel(
-            LocalizedStringResource(
-              "The correct word",
-              comment: "Edit word sheet: section label for the word as it should be written."))
-          TextField("How it should be written", text: $word.canonical)
+          groupLabel(CustomWordEditSheetCopy.correctWordLabel)
+          TextField(CustomWordEditSheetCopy.wordPlaceholder, text: $word.canonical)
             .focused($wordFieldFocused)
             .settingsFieldChrome(focused: $wordFieldFocused)
         }
 
         // Category
         VStack(alignment: .leading, spacing: 5) {
-          groupLabel(
-            LocalizedStringResource(
-              "Category", comment: "Edit word sheet: section label for the word's category."))
+          groupLabel(CustomWordEditSheetCopy.categoryLabel)
           Picker("Category", selection: $word.category) {
             ForEach(WordCategory.allCases, id: \.self) { cat in
               Text(cat.displayName).tag(cat)
@@ -294,12 +289,7 @@ struct CustomWordEditSheet: View {
   private var aliasesCard: some View {
     card {
       HStack(alignment: .firstTextBaseline) {
-        groupLabel(
-          LocalizedStringResource(
-            "Aliases (aka the common mishearings)",
-            comment:
-              "Edit word sheet: section label for the misheard forms that should become this word.")
-        )
+        groupLabel(CustomWordEditSheetCopy.aliasesLabel)
         Spacer()
         Text(aliasCountLabel)
           .font(.stHelper)
@@ -307,7 +297,7 @@ struct CustomWordEditSheet: View {
       }
 
       HStack(spacing: 8) {
-        TextField("Add a mishearing (e.g. clawed)", text: $newAlias)
+        TextField(CustomWordEditSheetCopy.aliasPlaceholder, text: $newAlias)
           .focused($aliasFieldFocused)
           .settingsFieldChrome(focused: $aliasFieldFocused)
           .onSubmit { addAlias() }
@@ -348,7 +338,7 @@ struct CustomWordEditSheet: View {
   @ViewBuilder
   private var aliasChips: some View {
     if word.aliases.isEmpty {
-      Text("No mishearings yet. Type one above and click Add.")
+      Text(CustomWordEditSheetCopy.noAliases)
         .font(.stHelper)
         .foregroundStyle(.stTextSecondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -393,18 +383,15 @@ struct CustomWordEditSheet: View {
 
   private var recognitionCard: some View {
     card {
-      groupLabel(
-        LocalizedStringResource(
-          "Recognition behavior",
-          comment: "Edit word sheet: section label for how strictly a spoken word must match."))
+      groupLabel(CustomWordEditSheetCopy.recognitionLabel)
 
-      Text("Match strictness")
+      Text(CustomWordEditSheetCopy.matchStrictness)
         .font(.stHelper)
         .foregroundStyle(.stTextSecondary)
-      Picker("Match strictness", selection: strictnessBinding) {
-        Text("Loose").tag(MatchStrictness.loose)
-        Text("Default").tag(MatchStrictness.standard)
-        Text("Strict").tag(MatchStrictness.strict)
+      Picker(CustomWordEditSheetCopy.matchStrictness, selection: strictnessBinding) {
+        Text(CustomWordEditSheetCopy.loose).tag(MatchStrictness.loose)
+        Text(CustomWordEditSheetCopy.standard).tag(MatchStrictness.standard)
+        Text(CustomWordEditSheetCopy.strict).tag(MatchStrictness.strict)
       }
       .labelsHidden()
       .pickerStyle(.segmented)
@@ -576,4 +563,43 @@ enum CustomWordSuggestionFlow {
       noSuggestionsAvailable: noSuggestionsAvailable
     )
   }
+}
+
+/// #5268: the word sheet's own words, read by `CustomWordEditSheet` and by the Dictionary Help
+/// tour's picture of it, so the two can never say different things. Each phrase keeps the
+/// localization form it had in the sheet (a SwiftUI key or a resource with its translator note),
+/// so the extracted catalog entries do not change. The count line stays
+/// `CustomWordEditSheet.mishearingCount(_:)`; Cancel, Save and Add are the shared button words.
+enum CustomWordEditSheetCopy {
+  static func title(isNew: Bool) -> LocalizedStringKey {
+    isNew ? "Add Custom Word" : "Edit Custom Word"
+  }
+  static var subtitle: LocalizedStringKey { "Set how this word is recognized in what you dictate." }
+  static var correctWordLabel: LocalizedStringResource {
+    LocalizedStringResource(
+      "The correct word",
+      comment: "Edit word sheet: section label for the word as it should be written.")
+  }
+  static var wordPlaceholder: LocalizedStringKey { "How it should be written" }
+  static var categoryLabel: LocalizedStringResource {
+    LocalizedStringResource(
+      "Category", comment: "Edit word sheet: section label for the word's category.")
+  }
+  static var aliasesLabel: LocalizedStringResource {
+    LocalizedStringResource(
+      "Aliases (aka the common mishearings)",
+      comment:
+        "Edit word sheet: section label for the misheard forms that should become this word.")
+  }
+  static var aliasPlaceholder: LocalizedStringKey { "Add a mishearing (e.g. clawed)" }
+  static var noAliases: LocalizedStringKey { "No mishearings yet. Type one above and click Add." }
+  static var recognitionLabel: LocalizedStringResource {
+    LocalizedStringResource(
+      "Recognition behavior",
+      comment: "Edit word sheet: section label for how strictly a spoken word must match.")
+  }
+  static var matchStrictness: LocalizedStringKey { "Match strictness" }
+  static var loose: LocalizedStringKey { "Loose" }
+  static var standard: LocalizedStringKey { "Default" }
+  static var strict: LocalizedStringKey { "Strict" }
 }

@@ -251,9 +251,11 @@ struct SettingsMapRenderingTests {
       "aiPolish.ollama.notInstalled", "aiPolish.ollama.notRunning", "aiPolish.ollama.noModels",
       "aiPolish.ollama.ready", "aiPolish.ollama.error", "aiPolish.ollama.pulling",
       "dictionary.yourWords.empty", "dictionary.yourWords.withWords",
+      // #5268: the switching card after its X was pressed.
+      "dictionary.yourWords.cardHidden",
       "dictionary.yourWords.searching", "dictionary.vocabularyPacks", "dictionary.selfLearning",
       "dictionary.selfLearning.memory", "dictionary.contacts", "dictionary.help",
-      "snippets", "snippets.empty", "snippets.searching", "keybinds",
+      "snippets", "snippets.empty", "snippets.searching", "snippets.cardHidden", "keybinds",
     ] + AppSettingsTab.allCases.map { "appSettings.\($0.rawValue)" } + [
       "appSettings.permissions.denied", "appSettings.privacy.restartNeeded",
       "appSettings.appearance.languageChange", "transcribeFile",
@@ -615,9 +617,10 @@ struct SettingsMapRenderingTests {
       }
       let (home, words) = try dictionaryHome()
       if state != "empty" { try await #require(words.add(CustomWord(canonical: "Envious")) == nil) }
+      if state == "cardHidden" { home.settings.switchingCardHiddenOnYourWords = true }
       let list = try await registrations(
         AnyView(
-          DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(
+          DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(
             words)))
       let always = alwaysShown(on: .dictionary).filter {
         let node = SettingsMap.node($0)
@@ -667,7 +670,7 @@ struct SettingsMapRenderingTests {
       case .vocabularyPacks: AnyView(VocabPacksSection())
       case .selfLearning: AnyView(SelfLearningSection())
       case .contacts: AnyView(ContactsSection())
-      case .help: AnyView(DictionaryHelpSection())
+      case .help: AnyView(DictionaryHelpSection(tourWay: .constant(.learns), openTab: { _ in }))
       }
     return try await Self.registrations(
       try dictionaryEnvironment(
@@ -733,10 +736,11 @@ struct SettingsMapRenderingTests {
     } else {
       try #require(!coordinator.vocabulary.snippets.isEmpty, "the starters were not seeded")
     }
+    if state == "cardHidden" { home.settings.switchingCardHiddenOnSnippets = true }
     let list = try await registrations(
       AnyView(
         SnippetsView(initialQuery: state == "searching" ? "zzz-no-match" : "")
-          .environment(coordinator)))
+          .environment(coordinator).environment(home.settings)))
     return Rendered(
       list: list, destination: .snippets,
       alwaysOnThisPage: alwaysShown(on: .snippets))
@@ -1011,7 +1015,7 @@ struct SettingsMapRenderingTests {
       view = try dictionaryEnvironment(
         AnyView(
           DictionaryPageView(
-            selection: .constant(tab),
+            selection: .constant(tab), helpTourWay: .constant(.learns),
             initialSearchQuery: label.hasSuffix(".searching") ? "envious" : "")),
         home: home, words: words)
       _ = try await $pageTag.withValue(content.pageOnly) {
@@ -1112,7 +1116,7 @@ struct SettingsMapRenderingTests {
       let (home, words) = try Self.dictionaryHome()
       try await #require(words.add(CustomWord(canonical: "Envious")) == nil)
       let view = try Self.dictionaryEnvironment(
-        AnyView(DictionaryPageView(selection: .constant(tab))), home: home, words: words)
+        AnyView(DictionaryPageView(selection: .constant(tab), helpTourWay: .constant(.learns))), home: home, words: words)
       pages.append(
         (
           SettingsArrivalContent(page: .dictionary, dictionaryTab: tab),

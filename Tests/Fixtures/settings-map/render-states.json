@@ -928,6 +928,24 @@
   "exempt": {},
   "mapped": []
  },
+ "dictionary.yourWords.cardHidden": {
+  "exempt": {},
+  "mapped": [
+   "dictionary.tab.contacts",
+   "dictionary.tab.help",
+   "dictionary.tab.selfLearning",
+   "dictionary.tab.vocabularyPacks",
+   "dictionary.tab.yourWords",
+   "enableDictionary",
+   "section.dictionary",
+   "yourWords.add",
+   "yourWords.categoryFilter",
+   "yourWords.export",
+   "yourWords.import",
+   "yourWords.massEdit",
+   "yourWords.search"
+  ]
+ },
  "dictionary.yourWords.empty": {
   "exempt": {
    "switchingHandoffCard": 1
@@ -1134,6 +1152,18 @@
   "exempt": {
    "switchingHandoffCard": 1
   },
+  "mapped": [
+   "snippetKeyword",
+   "snippets",
+   "snippets.add",
+   "snippets.export",
+   "snippets.import",
+   "snippets.search",
+   "yourSnippets"
+  ]
+ },
+ "snippets.cardHidden": {
+  "exempt": {},
   "mapped": [
    "snippetKeyword",
    "snippets",

@@ -109,7 +109,8 @@ struct SwitchingFromAnotherAppTests {
   /// checked live in the running app.
   @Test("The card renders from a line of text and an action alone")
   func cardRendersFromTextAndActionOnly() {
-    let card = SwitchingFromAnotherAppCard(subtitle: "Bring your words across from Vox.") {}
+    let card = SwitchingFromAnotherAppCard(
+      subtitle: "Bring your words across from Vox.", action: {}, onHide: {})
     let host = NSHostingView(rootView: card.frame(width: 600))
     host.layoutSubtreeIfNeeded()
     #expect(host.fittingSize.height > 0)

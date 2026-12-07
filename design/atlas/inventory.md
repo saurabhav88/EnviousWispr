@@ -126,11 +126,11 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 - **Fixture state:** only the tab content is shown, on the page colour, without the Dictionary heading or tab strip. With Enable Dictionary off, one paused notice sits above the card (not pictured).
 
 ## page-dictionary-help
-**Dictionary > Help.** Teaches self-learning, adding words by hand and Quick Add, then answers common questions.
-- **Top to bottom:** HOW SELF-LEARNING WORKS (a Notes window demo beside steps 1 You dictate, 2 You fix the word, 3 It learns the word), HOW ADDING WORDS YOURSELF WORKS (step cards 1 Press Add word, 2 Type the word, 3 Add how it sounds), QUICK ADD: ADD A WORD FROM ANY APP (step cards 1 Highlight a word, 2 Trigger Quick Add, 3 Choose and save, then Keyboard shortcut "^⇧ W. Change it under Keybinds." and Menu bar), then COMMON QUESTIONS in three groups: SELF-LEARNING (3 answers), ADDING WORDS YOURSELF (3 answers), GENERAL (2 answers). Every answer is always open.
-- **Controls:** none. The demo plays once Help is on screen: "twist" is selected, becomes "Tuist", and the real learned-word pill appears below. With Reduce Motion it shows only the last frame. VoiceOver reads the demo as one picture with one label. The photo test does not play the demo, so the picture shows its first frame with no pill.
-- **Buttons:** Keybinds (link, inside the keyboard shortcut card).
-- **Parts:** BrandedSection, CorrectionLearnedPillFace (in the demo).
+**Dictionary > Help.** A guided tour of three ways to teach words, then common questions, then a short Quick Add section (#5268).
+- **Top to bottom:** the tour card "Teach EnviousWispr your words" with "1 of 3", a strip of three ways (It learns by itself, Add a word yourself, Add from any app), a picture of a Mac screen (way 1: a Notes window "Standup", "Monday 9:41", with the Dock), three numbered step captions (1 Dictate as usual, 2 Fix the wrong word, 3 It remembers) and a footer. Then QUESTIONS: a filter bar (All, Self-learning, Adding words, General) over 9 question rows, all closed. Then QUICK ADD: ADD A WORD FROM ANY APP: three step tiles (1 Highlight a word, 2 Trigger Quick Add, 3 Choose and save), the Keyboard shortcut card ("^⇧ W. Change it under Keybinds."), the Menu bar card and Watch how.
+- **Controls:** the way strip (selects a way), the question filter (`BrandedSegmentedPicker`), each question row opens and closes its answer. The picture plays one pass of about 5 seconds only while it is on screen, then rests on its last frame; with Reduce Motion it shows only the last frame. The photo test shows the first frame of way 1.
+- **Buttons:** Open Self-Learning (quiet; way 2 shows Open Your Words, way 3 Change the shortcut), Play again (quiet), Back (quiet; hidden on way 1), Next (filled; Start over on way 3), Keybinds (link, inside the keyboard shortcut card), Watch how (quiet; opens way 3, plays it and scrolls to the tour).
+- **Parts:** DictionaryHelpTour, HelpQuestionRow, BrandedSection, BrandedSegmentedPicker; the tour picture uses the setup film's parts (FilmMacScreen, FilmWindow, FilmKeyCap, FilmRecordingPill, FilmLearnedPill).
 - **Fixture state:** only the tab content is shown, on the page colour. Help never shows the paused notice.
 
 ## page-dictionary-selfLearning
@@ -153,7 +153,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 **Dictionary > Your Words (with words).** Lists, searches and edits the words you added to the dictionary.
 - **Top to bottom:** DICTIONARY with Enable Dictionary switch and intro line, then the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help); these stay fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, 13 WORDS card with toolbar (`SearchActionToolbarLayout`), category filter buttons, the column header (Word, Category, Edit) and the word table.
 - **Controls:** Enable Dictionary: switch (on). Search field "Search words" (via `SearchActionToolbarLayout`). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
-- **Buttons:** Add word (filled), Import (outlined), Export your words (outlined), Mass edit (outlined), Edit (outlined) per row, chevron on the switching card.
+- **Buttons:** Add word (filled), Import (outlined), Export your words (outlined), Mass edit (outlined), Edit (outlined) per row, chevron and X (Hide this card) on the switching card.
 - **Parts:** SettingsSectionHeading, SettingsInfoButton, SettingsTabStrip, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
 - **Fixture state:** 13 sample words (API, ChatGPT, Claude, CLI, EG-1, Envious, Envious Labs, EnviousWispr, GitHub, iOS, macOS, OpenAI, VS Code).
 
@@ -206,7 +206,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 **Snippets.** Saves text you paste often and inserts it when you say a keyword and trigger.
 - **Top to bottom:** "Switching from another dictation app?" card, "Paste the text you type over and over, by voice" card with Keyword row, YOUR SNIPPETS ("6 snippets") with `SearchActionToolbarLayout` toolbar and list.
 - **Controls:** Keyword: field "backslash". Search snippets: field. Snippet list rows with "Example" tag and chevron: my email, my phone, my address, my calendar, my signature, my intro.
-- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add snippet (filled rounded-rect), chevron on the switching card.
+- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add snippet (filled rounded-rect), chevron and X (Hide this card) on the switching card.
 - **Parts:** BrandedSection, SettingsSectionHeading, SettingsInfoButton, .settingsFieldChrome, .settingsButton, WrappingHStack.
 - **Fixture state:** six example snippets.
 
@@ -382,7 +382,7 @@ Every approved part on one sheet, from `DesignPartsSheets` (`Tests/EnviousWisprT
 **Tabs, choices, switches, fields, buttons.** Tab strip (Engine selected, underline), choice bars (Casual, Neutral, Formal; Always, Continue), drop-downs (a square outlined `SettingsMenuPicker` button "Until I delete them" with an up-down chevron; two `SettingsDropdownRow` menu rows "Auto / Follows macOS" with a check and "MacBook Pro Microphone / Built-in"), switches on, off, self-disabled and parent-disabled, a slider with value badge and Low/High labels, a text field and a focused field (2pt accent border); buttons filled "Download", outlined "Test", quiet "Back", destructive "Delete", each enabled, self-disabled and parent-disabled; wizard pair "Back" and large "Continue →"; outlined "Preview" with a play glyph; decorative button; close X; onboarding "Onboarding continue". Settings buttons use the rounded rectangle shown in the wizard pair.
 
 ## parts-cards
-**Summary and engine cards.** A summary card (bolt icon tile, "Fast Parakeet v3", description, "Change" button, "Ready" status) and two engine cards: "Fast" selected (accent border, check badge) and "All Languages" not selected, each with Model and Runs on facts. Below them, labelled "CorrectionLearnedPillFace", the learned-word pill at rest (`CorrectionLearnedPillFace`): a round book icon, "Tuist" with "Added to dictionary" under it, a filled "Undo" button, a quiet ×, and the brand countdown line along the bottom edge, drawn 40% of the way.
+**Summary and engine cards.** A summary card (bolt icon tile, "Fast Parakeet v3", description, "Change" button, "Ready" status) and two engine cards: "Fast" selected (accent border, check badge) and "All Languages" not selected, each with Model and Runs on facts. Below them, labelled "CorrectionLearnedPillFace", the learned-word pill at rest (`CorrectionLearnedPillFace`): a round book icon, "Tuist" with "Added to dictionary" under it, a filled "Undo" button, a quiet ×, and the brand countdown line along the bottom edge, drawn 40% of the way. Below that, labelled "DictionaryHelpTour", the Help tour card on its first way (`DictionaryHelpTour`): title, the three-way strip, the Notes picture, the three step captions and the footer (Open Self-Learning, Play again, Next). Last, labelled "HelpQuestionRow", two question rows (`HelpQuestionRow`) in a card: the first closed, the second open with its answer.
 
 # Hand photos
 

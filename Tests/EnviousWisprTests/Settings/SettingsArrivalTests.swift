@@ -1072,7 +1072,7 @@ struct SettingsArrivalTests {
     let environment: (AnyView) -> AnyView
 
     var body: some View {
-      environment(AnyView(DictionaryPageView(selection: $tab)))
+      environment(AnyView(DictionaryPageView(selection: $tab, helpTourWay: .constant(.learns))))
         // What the window's `page { }` sets; DictionaryPageView tags its own tab inside (#3545).
         .environment(\.settingsArrivalContent, SettingsArrivalContent(page: .dictionary))
         .onPreferenceChange(SettingsRevealAnchorKey.self) { places in

@@ -127,7 +127,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     let ids: [SettingsMapID] = [.snippetsImport, .snippetsExport, .snippetsAdd]
     let w750 = SettingsRenderGeometry.pageWidth(window: 750), w1100 = SettingsRenderGeometry.pageWidth(window: 1100)
 
-    try await withObservedPage(SnippetsView().environment(coordinator), width: w750) { host, window, state in
+    try await withObservedPage(SnippetsView().environment(coordinator).environment(home.settings), width: w750) { host, window, state in
       try await pumpUntil(host, window: window, state: state, width: w750) {
         ids.allSatisfy { state.anchors.rects[$0] != nil } && state.anchors.rects[.snippetsSearch] != nil
       }
@@ -221,7 +221,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     let window750 = SettingsRenderGeometry.pageWidth(window: 750)
     let w1100 = SettingsRenderGeometry.pageWidth(window: 1100)
 
-    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: window750) { host, window, state in
+    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(words), width: window750) { host, window, state in
       try await pumpUntil(host, window: window, state: state, width: window750) {
         state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil
       }
@@ -230,7 +230,12 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       #expect(abs(massMin.midY - srMin.midY) < 6 && massMin.minX > srMin.maxX && frameInHost(tfMin, host: host).width >= 200)
     }
 
-    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w750) { host, window, state in
+    // #5268: the real 750 and 1100 pt windows keep the default (card shown). For the synthetic
+    // 276 pt pane below, the switching card is closed (its X), a real user state: there its
+    // wrapped text pushed this toolbar 68 pt lower, below the part of the test window that takes
+    // clicks. This test is about the toolbar; the card has its own render states.
+    home.settings.switchingCardHiddenOnYourWords = true
+    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(words), width: w750) { host, window, state in
       try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) {
         state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil && state.anchors.rects[.yourWordsCategoryFilter] != nil
       }
@@ -265,7 +270,8 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       #expect(abs(catDeselect.minY - catIdle.minY) <= 2)
     }
 
-    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w1100) { host, window, state in
+    home.settings.switchingCardHiddenOnYourWords = false
+    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(words), width: w1100) { host, window, state in
       try await pumpUntil(host, window: window, state: state, width: w1100) {
         state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil
       }
@@ -290,7 +296,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     #expect(showsAliases(w1100 - 2 * SettingsLayout.contentH))
     #expect(!showsAliases(w750 - 2 * SettingsLayout.contentH))
 
-    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords)).environment(home.settings).environment(words), width: w1100) { host, window, state in
+    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(words), width: w1100) { host, window, state in
       let initial = try #require(searchField(in: host, matching: "Search words")), id = ObjectIdentifier(initial)
       #expect(window.makeFirstResponder(initial))
       let editor = try #require(initial.currentEditor() as? NSTextView)

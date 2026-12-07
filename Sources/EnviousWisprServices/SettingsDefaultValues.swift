@@ -134,6 +134,8 @@ enum SettingsDefaultValues {
   static let escapeRecoveryEnabled = true
 
   static let wordCorrectionEnabled = true
+  static let switchingCardHiddenOnYourWords = false
+  static let switchingCardHiddenOnSnippets = false
   static let fillerRemovalEnabled = true
   // #636: opt-in launch re-scan of Contacts (add-only). Default OFF — the
   // feature only runs when the user enables both import and this sub-toggle.

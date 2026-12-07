@@ -6,6 +6,7 @@ import Testing
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprPostProcessing
 import EnviousWisprAppKitTestSupport
+import EnviousWisprServices
 
 /// When this fails, long snippet content hides an editor, fill-in or footer action (#2631).
 /// Hosts the real sheet with an isolated store and a real duplicate-trigger save refusal.
@@ -118,7 +119,8 @@ struct SnippetEditSheetLayoutTests {
       for width in [750, 820, 1300] {
         for dark in [false, true] {
           let pageWidth = SettingsRenderGeometry.pageWidth(window: CGFloat(width))
-          let (host, window) = Self.host(SnippetsView().environment(pageCoordinator),
+          let (host, window) = Self.host(SnippetsView().environment(pageCoordinator)
+                                         .environment(SettingsManager(defaults: TestDefaults.suite("ew.snippetsHost.\(UUID().uuidString)")!)),
                                        width: pageWidth, height: 900, dark: dark)
           defer { window.contentView = nil }
           try Self.png(host, name: "page-\(width)-\(dark ? "dark" : "light")")

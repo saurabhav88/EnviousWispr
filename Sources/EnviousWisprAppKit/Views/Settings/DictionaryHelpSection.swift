@@ -1,15 +1,14 @@
 import EnviousWisprServices
 import SwiftUI
 
-/// Help tab of the Dictionary page (#5007, founder-approved mock 2026-12-06), in order: how
-/// self-learning works (`DictionaryHelpDemo`, a real learned-word pill over a short note), how
-/// to add a word yourself, the Quick Add steps below, then always-open answers to common
-/// questions in three groups. One eager stack inside the Dictionary pane: no second scroller,
-/// no expanding rows (no approved expanding part exists, DESIGN.md Approved parts), and no
-/// paused notice (Help holds nothing that Enable Dictionary pauses).
+/// Help tab of the Dictionary page (#5007; redesigned in #5268 from the founder-approved guided
+/// tour mock v3, 2026-12-06), in order: the tour (`DictionaryHelpTour`: three ways to teach
+/// EnviousWispr words, one moving picture each), the common questions (closed until clicked, with a
+/// topic filter), then the compact Quick Add block. One eager stack inside the Dictionary pane: no
+/// second scroller, and no paused notice (Help holds nothing that Enable Dictionary pauses).
 ///
-/// The Quick Add part below was the Quick Add tab (#2497); its record follows, unchanged
-/// except where #5007 changed the facts (noted in place). Quick Add itself shipped in
+/// The Quick Add block below was the Quick Add tab (#2497); its record follows, unchanged
+/// except where #5007 and #5268 changed the facts (noted in place). Quick Add itself shipped in
 /// v2.4.6 (#2381) but has no dedicated teaching page. Select a word in another
 /// app, trigger Quick Add by shortcut or from the menu bar, and save it to the
 /// dictionary without opening this settings window first. This tab teaches
@@ -24,8 +23,8 @@ import SwiftUI
 /// than record the video, the founder cut the panel: the three steps and the
 /// two callouts already carry the whole explanation, and a permanent IOU
 /// drawn in the release build is a worse claim than no picture at all. Do not
-/// reintroduce a placeholder frame — a real recording, or nothing. (#5007's demo is not
-/// that frame: it is a finished illustration built from the real pill, about self-learning.)
+/// reintroduce a placeholder frame — a real recording, or nothing. (#5268's tour pictures are not
+/// that frame: they are finished illustrations drawn from the real pills, sheet copy and panel copy.)
 ///
 /// **No standalone intro line either, and that is the same decision.** One was
 /// drafted to stand where the frame had been, on the worry that the tab would
@@ -36,12 +35,14 @@ import SwiftUI
 /// any app". Nobody arrives here without having asked for it. (#5007: the steps now sit
 /// under their own "Quick Add" heading inside Help, so they still never open cold.)
 ///
-/// The three written steps and the keyboard/menu-bar callouts are the real,
+/// The step titles and the keyboard/menu-bar callouts are the real,
 /// final copy — verified
 /// against `ShortcutBinding.swift` (default chord) and `MenuBarController.swift`
 /// (the menu item's real title and behavior) rather than composed from memory
 /// (cloud review, PR caught two invented product claims: a default-off
-/// shortcut and a category picker that don't exist).
+/// shortcut and a category picker that don't exist). #5268 keeps only the step titles here: the
+/// tour's third way shows the steps, and the block stays so the five Quick Add search places are
+/// always on the page (§3.5).
 ///
 /// **The shortcut shown is the LIVE configured one, run through the SAME
 /// ownership check the menu bar's own hint uses
@@ -52,9 +53,18 @@ import SwiftUI
 /// live binding can still lose arbitration to Record or Cancel
 /// (`ShortcutMatcher.ownsItsBinding`) — this tab must not advertise a
 /// chord that will not actually fire, so it falls back to pointing at the
-/// menu bar when that happens.
+/// menu bar when that happens. #5268: the label is worked out once per change of any binding
+/// (Record or Cancel can change who owns the chord) and kept, never in `body`: a shortcut label
+/// lookup during layout was caught in a main-thread hang (#5222).
 struct DictionaryHelpSection: View {
+  /// The tour's way, owned by `SettingsNavigationState` (#5268 §3.5).
+  @Binding var tourWay: HelpTourWay
+  /// Opens another Dictionary tab (the tour's Open Self-Learning and Open Your Words links).
+  let openTab: (DictionaryTab) -> Void
+
   @Environment(\.settingsNavigate) private var navigate
+  @Environment(\.dictionaryScrollToTop) private var scrollToTop
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(SettingsManager.self) private var settings
 
   /// The chord to teach, or `nil` when Quick Add's configured binding has
@@ -62,52 +72,122 @@ struct DictionaryHelpSection: View {
   /// .shortcutLabel`, the same authority the menu bar's own hint
   /// uses — never a second ownership check re-derived here). Showing a chord
   /// that will not actually trigger Quick Add is worse than showing nothing.
-  private var shortcutDisplay: String? {
-    MenuBarController.shortcutLabel(for: .quickAdd, bindings: settings.shortcutBindings)
-  }
-
-  /// Step 2's full sentence, and now the ONLY place the chord is rendered. It
-  /// names the chord only when that chord will actually fire, and otherwise says
-  /// nothing about a shortcut at all — the "or the menu bar" half only makes
-  /// sense as an ALTERNATIVE when one exists.
-  private var triggerStepBody: String {
-    if let shortcutDisplay {
-      return String(
-        localized:
-          "Press \(shortcutDisplay), or open the EnviousWispr menu and choose the Add item.",
-        comment:
-          "Dictionary settings, Quick Add teaching card: step 2. %@ is a key combination. Add is the first word of the menu item; use the same word as that menu item in this language."
-      )
-    }
-    return String(
-      localized: "Open the EnviousWispr menu and choose the Add item.",
-      comment:
-        "Dictionary settings, Quick Add teaching card: step 2 when no keybind is set. Add is the first word of the menu item; use the same word as that menu item in this language."
-    )
-  }
+  /// Shared by the tour's third picture, its caption and the shortcut callout.
+  @State private var shortcutLabel: String?
+  /// Raised by "Watch how" to play the tour's third way again.
+  @State private var tourReplay = 0
+  @State private var topic: DictionaryHelpCopy.Topic?
+  /// The questions whose answers are shown. Window life only.
+  @State private var openQuestions: Set<String> = []
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-      BrandedSection(header: DictionaryHelpCopy.demoHeader) {
-        DictionaryHelpDemo()
-      }
-      BrandedSection(header: DictionaryHelpCopy.manualHeader) {
-        BrandedRow(showDivider: false) {
-          cardRow { manualCards }
-        }
-      }
-      BrandedSection(header: DictionaryHelpCopy.quickAddHeader) {
-        BrandedRow(showDivider: false) {
-          VStack(alignment: .leading, spacing: 16) {
-            cardRow { stepCards }
-            calloutRow
-          }
-        }
-      }
-      faqGroup(DictionaryHelpCopy.faqSelfLearningHeader, DictionaryHelpCopy.faqSelfLearning)
-      faqGroup(DictionaryHelpCopy.faqManualHeader, DictionaryHelpCopy.faqManual)
-      faqGroup(DictionaryHelpCopy.faqGeneralHeader, DictionaryHelpCopy.faqGeneral)
+      DictionaryHelpTour(
+        way: $tourWay, replayRequest: $tourReplay, shortcutLabel: shortcutLabel,
+        onSelect: { tourWay = $0 }, onOpenLink: openLink)
+      questions
+      quickAddBlock
     }
+    .onChange(of: settings.shortcutBindings, initial: true) { _, bindings in
+      let label = MenuBarController.shortcutLabel(for: .quickAdd, bindings: bindings)
+      if label != shortcutLabel { shortcutLabel = label }
+    }
+  }
+
+  private func openLink(_ way: HelpTourWay) {
+    switch way {
+    case .learns: openTab(.selfLearning)
+    case .addWord: openTab(.yourWords)
+    case .quickAdd: navigate(.keybinds)
+    }
+  }
+
+  // MARK: Questions
+
+  private var questions: some View {
+    BrandedSection(header: DictionaryHelpCopy.questionsHeader) {
+      let shown = DictionaryHelpCopy.questions.filter { topic == nil || $0.topic == topic }
+      BrandedRow(showDivider: true) {
+        BrandedSegmentedPicker(
+          options: [
+            (String(localized: DictionaryHelpCopy.filterAll), nil, nil),
+            (String(localized: DictionaryHelpCopy.filterSelfLearning), nil, .selfLearning),
+            (String(localized: DictionaryHelpCopy.filterAddingWords), nil, .addingWords),
+            (String(localized: DictionaryHelpCopy.filterGeneral), nil, .general),
+          ],
+          selection: $topic, comfortable: true)
+      }
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+          HelpQuestionRow(
+            question: item, isOpen: openQuestions.contains(item.id),
+            showDivider: index < shown.count - 1, onToggle: { toggle(item.id) })
+        }
+      }
+      // One animation for the whole list (swift-patterns RULE: animate-the-container-not-children);
+      // none with Reduce Motion.
+      .animation(reduceMotion ? nil : DesignMotion.brisk, value: openQuestions)
+      .animation(reduceMotion ? nil : DesignMotion.brisk, value: topic)
+    }
+  }
+
+  private func toggle(_ id: String) {
+    if openQuestions.contains(id) { openQuestions.remove(id) } else { openQuestions.insert(id) }
+  }
+
+  // MARK: Quick Add
+
+  /// The step titles and the two callouts, always on the page whatever way or filter is shown:
+  /// the five Quick Add search results land here (#5268 §3.5).
+  private var quickAddBlock: some View {
+    BrandedSection(header: DictionaryHelpCopy.quickAddHeader) {
+      BrandedRow(showDivider: false) {
+        VStack(alignment: .leading, spacing: DesignSpacing.xxl) {
+          stepTitles
+          calloutRow
+          Button {
+            watchHow()
+          } label: {
+            EnviousButtonLabel(
+              DictionaryHelpCopy.watchHow, size: .medium,
+              systemImage: "play.circle")
+          }
+          .settingsButton(.quiet, size: .medium, isEnabled: true)
+        }
+      }
+    }
+  }
+
+  /// Shows the tour's third way and plays it again once its picture is back in view.
+  private func watchHow() {
+    tourWay = .quickAdd
+    tourReplay += 1
+    scrollToTop()
+  }
+
+  /// The three steps' titles, numbered, in a row or a column when the row does not fit.
+  private var stepTitles: some View {
+    cardRow {
+      stepTitle(1, SettingsItemCopy.Dictionary.quickAddStep1)
+        .settingsMapRegistration(.quickAddStep1)
+      stepTitle(2, SettingsItemCopy.Dictionary.quickAddStep2)
+        .settingsMapRegistration(.quickAddStep2)
+      stepTitle(3, SettingsItemCopy.Dictionary.quickAddStep3)
+        .settingsMapRegistration(.quickAddStep3)
+    }
+  }
+
+  private func stepTitle(_ number: Int, _ title: LocalizedStringResource) -> some View {
+    HStack(spacing: DesignSpacing.lg) {
+      HelpStepNumber(number: number)
+      Text(title)
+        .settingsRowLabel()
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(DesignSpacing.xl)
+    .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: DesignRadius.lg, style: .continuous))
+    .accessibilityElement(children: .combine)
   }
 
   /// Three cards in one row, or a column when the row does not fit.
@@ -120,82 +200,6 @@ struct DictionaryHelpSection: View {
       HStack(alignment: .top, spacing: 12) { cards }
       VStack(alignment: .leading, spacing: 12) { cards }
     }
-  }
-
-  @ViewBuilder
-  private var manualCards: some View {
-    stepCard(
-      1, title: String(localized: DictionaryHelpCopy.manualStep1),
-      body: String(localized: DictionaryHelpCopy.manualStep1Body))
-    stepCard(
-      2, title: String(localized: DictionaryHelpCopy.manualStep2),
-      body: String(localized: DictionaryHelpCopy.manualStep2Body))
-    stepCard(
-      3, title: String(localized: DictionaryHelpCopy.manualStep3),
-      body: String(localized: DictionaryHelpCopy.manualStep3Body))
-  }
-
-  /// One group of questions, every answer always shown.
-  private func faqGroup(_ header: LocalizedStringResource, _ items: [DictionaryHelpCopy.Question])
-    -> some View
-  {
-    BrandedSection(header: header) {
-      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-        BrandedRow(showDivider: index < items.count - 1) {
-          HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: item.icon)
-              .foregroundStyle(.stAccent)
-              .frame(width: 20)
-              .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-              Text(item.question)
-                .font(.stRowTitle)
-                .foregroundStyle(.stTextPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-              Text(item.answer)
-                .foregroundStyle(.stTextBody)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-          }
-        }
-      }
-    }
-  }
-
-  @ViewBuilder
-  private var stepCards: some View {
-    stepCard(
-      1,
-      title: String(localized: SettingsItemCopy.Dictionary.quickAddStep1),
-      body: String(localized: SettingsItemCopy.Dictionary.quickAddStep1Body))
-    .settingsMapRegistration(.quickAddStep1)
-    stepCard(
-      2,
-      title: String(localized: SettingsItemCopy.Dictionary.quickAddStep2),
-      body: triggerStepBody)
-    .settingsMapRegistration(.quickAddStep2)
-    stepCard(
-      3,
-      title: String(localized: SettingsItemCopy.Dictionary.quickAddStep3),
-      body: String(localized: SettingsItemCopy.Dictionary.quickAddStep3Body)
-    )
-    .settingsMapRegistration(.quickAddStep3)
-  }
-
-  private func stepCard(_ number: Int, title: String, body: String) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HelpStepNumber(number: number)
-      Text(title)
-        .settingsRowLabel()
-      Text(body)
-        .font(.stHelper)
-        .foregroundStyle(.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(12)
-    .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
   }
 
   private var calloutRow: some View {
@@ -222,7 +226,7 @@ struct DictionaryHelpSection: View {
         // stay correct after someone rebinds Quick Add on Keybinds. When it
         // currently conflicts with Record or Cancel, say so rather than
         // showing a chord that will not fire.
-        value: shortcutDisplay.map {
+        value: shortcutLabel.map {
           String(
             localized: "\($0). Change it under Keybinds.",
             comment:
@@ -276,7 +280,7 @@ struct DictionaryHelpSection: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(12)
-    .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: DesignRadius.lg, style: .continuous))
   }
 }
 
@@ -290,5 +294,65 @@ struct HelpStepNumber: View {
       .foregroundStyle(.stAccent)
       .frame(width: 22, height: 22)
       .background(Color.stAccentLight, in: Circle())
+  }
+}
+
+/// One Help question that opens (#5268 §3.3, approved mock v3): a button with the topic icon, the
+/// question and a chevron that turns when open, and the answer below it while open. The owner keeps
+/// which questions are open and animates the list as one container. It draws its own row padding
+/// and divider (as `BrandedRow` would) so the padding sits inside the button and the whole header
+/// opens the question.
+struct HelpQuestionRow: View {
+  let question: DictionaryHelpCopy.Question
+  let isOpen: Bool
+  let showDivider: Bool
+  let onToggle: () -> Void
+
+  /// The icon column's width, so answers line up under the question text.
+  static let iconWidth: CGFloat = 20
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Button(action: onToggle) {
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.xl) {
+          Image(systemName: question.icon)
+            .foregroundStyle(.stAccent)
+            .frame(width: Self.iconWidth)
+            .accessibilityHidden(true)
+          Text(question.question)
+            .font(.stRowLabel)
+            .foregroundStyle(.stTextPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+          Image(systemName: "chevron.right")
+            .foregroundStyle(.stTextTertiary)
+            .rotationEffect(.degrees(isOpen ? 90 : 0))
+            .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, SettingsLayout.rowPaddingH)
+        .padding(.top, SettingsLayout.rowPaddingV)
+        .padding(.bottom, isOpen ? DesignSpacing.sm : SettingsLayout.rowPaddingV)
+        // The whole header, padding included, opens the question.
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityValue(
+        Text(isOpen ? DictionaryHelpCopy.questionOpen : DictionaryHelpCopy.questionClosed))
+      if isOpen {
+        Text(question.answer)
+          .foregroundStyle(.stTextBody)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.leading, SettingsLayout.rowPaddingH + Self.iconWidth + DesignSpacing.xl)
+          .padding(.trailing, SettingsLayout.rowPaddingH)
+          .padding(.bottom, SettingsLayout.rowPaddingV)
+      }
+      if showDivider {
+        Divider()
+          .overlay(Color.stDivider)
+          .padding(.horizontal, SettingsLayout.rowPaddingH)
+      }
+    }
   }
 }
