@@ -2442,12 +2442,14 @@ extension ManifestFetchTaskTests {
     let (manifest, base, _) = try Self.pooledManifest(names: ["a.bin", "b.bin"])
     let registration = DeliveryRegistration(
       manifest: manifest, installDirectory: install, metadataDirectory: metadata)
-    let defaults = TestDefaults.suite("test.pool-speed.\(UUID().uuidString)")!
+    let suiteName = "test.pool-speed.\(UUID().uuidString)"
+    let capKey = DeliveryFlags.key("maxConcurrentFiles", family: manifest.identity.family)
+    // A second handle on the same store: the controller owns its own handle.
+    let writer = TestDefaults.suite(suiteName)!
     // Cap 1 runs a.bin before b.bin, so a.bin is staged when b.bin fails.
-    defaults.set(
-      1, forKey: DeliveryFlags.key("maxConcurrentFiles", family: manifest.identity.family))
+    writer.set(1, forKey: capKey)
     let controller = ModelDeliveryController(
-      defaults: defaults, availableDiskBytes: { _ in .max })
+      defaults: TestDefaults.suite(suiteName)!, availableDiskBytes: { _ in .max })
     final class Events: @unchecked Sendable {
       private let lock = NSLock()
       private var list: [DeliveryEvent] = []
@@ -2466,6 +2468,8 @@ extension ManifestFetchTaskTests {
         return
       }
       serveWhole("b.bin", base: base)
+      // The serial retry runs one job at a time, but must report the cap it read.
+      writer.set(2, forKey: capKey)
       let second = await controller.ensureModelAvailable(registration)
       guard case .admitted = second else {
         Issue.record("the second attempt did not admit: \(second)")
@@ -2482,7 +2486,7 @@ extension ManifestFetchTaskTests {
     }
     #expect(started == [false, true])
     #expect(completed.map(\.resumed) == [true], "completed must reuse the started value")
-    #expect(completed.map(\.parallelFiles) == [1], "the configured cap, on a serial attempt")
+    #expect(completed.map(\.parallelFiles) == [2], "the configured cap, on a serial attempt")
   }
 
   @Test func capOneRunsOneJobAtATimeInManifestOrder() async throws {

@@ -333,7 +333,7 @@ struct TelemetryEmitterRegistryTests {
   /// #5266: `modelDeliveryEvent` gains `intProperties:` (default empty; numeric values sent as
   /// numbers), which changes that one site's enclosing-function identity. Same family, same
   /// single site, no new event. `model_delivery.attempt_completed` gains seven additive fields
-  /// (six strings omitted when unknown, `parallel_files` an Int); cadence unchanged, no new
+  /// (five strings omitted when unknown, `resumed` an always-present String, `parallel_files` an Int); cadence unchanged, no new
   /// row/month. The row stays `ungraded`, with its reader now named (the #5266 second-CDN query).
   static let sitesFingerprint =
     "42805e6cb688fda0a58f8561394d4757eaea7dd7406daed4cb49ee05aea86e19"
