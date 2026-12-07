@@ -810,6 +810,11 @@ struct ManifestFetchTask {
     // the partial is garbage — discard and restart (EG-1 semantics).
     if existingBytes > 0 {
       let head = try await headIdentity(url: fileURL, sourceID: source.id)
+      // #5266: a pooled job reads no sidecar and touches no staging after a
+      // cancel that landed during the awaited HEAD.
+      if ledger != nil, Task.isCancelled {
+        throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+      }
       let recorded = try? JSONDecoder().decode(
         ResumeIdentity.self, from: Data(contentsOf: identityURL))
       if shouldDiscardPartial(
@@ -822,11 +827,6 @@ struct ManifestFetchTask {
       }
     }
 
-    // #5266: a pooled job touches no staging after a cancel that landed during
-    // the awaited HEAD.
-    if ledger != nil, Task.isCancelled {
-      throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
-    }
     // Re-checked after the awaited HEAD: the transport area may have changed.
     if transportObject {
       try checkTransportDestination(stagedURL)

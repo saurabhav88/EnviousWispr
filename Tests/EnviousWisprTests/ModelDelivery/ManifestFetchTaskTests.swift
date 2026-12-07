@@ -2675,7 +2675,16 @@ extension ManifestFetchTaskTests {
         serveWhole("a.bin", base: base)  // the successor's request
         let first = Task { await controller.ensureModelAvailable(registration) }
         #expect(await retryWait.waitEntered(), "a never reached its retry wait")
+        // b must be verified before the cancel, so the successor needs only a.
+        var bEnded = false
+        for _ in 0..<500 where !bEnded {
+          await controller.flushDeliveryLogsForTesting()
+          bEnded = await lines.all.contains { $0.hasSuffix("file=b.bin result=verified") }
+          if !bEnded { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        #expect(bEnded, "b never verified before the cancel")
         await controller.setBeforeExistingCacheValidationForTesting {
+          checks.append("successor entered the step before staging")
           await controller.flushDeliveryLogsForTesting()
           let ended = await lines.all.filter { $0.contains("file job ended") }
           checks.append("successor reached staging after \(ended.count) ended jobs")
@@ -2703,7 +2712,11 @@ extension ManifestFetchTaskTests {
           Issue.record("the successor did not admit: \(outcome)")
           return
         }
-        #expect(checks.all == ["successor reached staging after 2 ended jobs"])
+        #expect(
+          checks.all == [
+            "successor entered the step before staging",
+            "successor reached staging after 2 ended jobs",
+          ])
         #expect(await lines.all.contains { $0.hasSuffix("file=a.bin result=cancelled") })
       }
     }
