@@ -2298,6 +2298,22 @@ extension ManifestFetchTaskTests {
         body: body, hangAfterBody: hang, gate: gate))
   }
 
+  /// #5266: runs the gated steps of a pool test against a started fetch. A
+  /// required step that fails cancels and drains the fetch before the error
+  /// surfaces, so a scheduling regression fails at the gate's 5 s deadline and
+  /// never waits for a network timeout.
+  private func failFast<T: Sendable>(
+    _ run: Task<T, Error>, _ steps: () async throws -> Void
+  ) async throws {
+    do {
+      try await steps()
+    } catch {
+      run.cancel()
+      _ = await run.result
+      throw error
+    }
+  }
+
   private func pooledTask(
     manifest: DeliveryManifest, staging: URL, cap: Int, jobs: JobLog? = nil,
     progress: ProgressLog? = nil,
@@ -2378,6 +2394,29 @@ extension ManifestFetchTaskTests {
       "two spellings of one root are promoted as two roots")
     #expect(collision(["A/b", "a/c"], insensitive: false) == nil)
     #expect(collision(["X/A/b", "X/a/c", "d"]) == nil, "parents inside one root may be shared")
+    #expect(collision(["\u{3C3}.bin", "\u{3C2}.bin"]) == "staging_inventory:collision", "σ and ς")
+    #expect(collision(["\u{3C3}.bin", "\u{3C2}.bin"], insensitive: false) == nil)
+    #expect(collision(["\u{DF}.bin", "SS.bin"]) == "staging_inventory:collision", "ß and SS")
+    #expect(collision(["\u{130}.bin", "i.bin"]) == nil, "İ and i are two names")
+
+    // The volume decides: on this test volume, the inventory must call two names
+    // one file exactly when the filesystem resolves them to one file.
+    let probe = TestTemporaryDirectory.url
+      .appendingPathComponent("names-\(UUID().uuidString)", isDirectory: true)
+    let insensitive = try #require(ManifestFetchTask.volumeIsCaseInsensitive(at: probe))
+    for (index, pair) in [
+      ("\u{3C3}", "\u{3C2}"), ("\u{DF}", "SS"), ("\u{130}", "i"), ("A", "a"),
+      ("caf\u{E9}", "cafe\u{301}"),
+    ].enumerated() {
+      let folder = probe.appendingPathComponent("p\(index)", isDirectory: true)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try Data().write(to: folder.appendingPathComponent(pair.0))
+      let sameFile = FileManager.default.fileExists(
+        atPath: folder.appendingPathComponent(pair.1).path)
+      #expect(
+        (collision([pair.0, pair.1], insensitive: insensitive) != nil) == sameFile,
+        "\(pair.0) vs \(pair.1): the filesystem says same file = \(sameFile)")
+    }
 
     // Through the pooled run: a collision on any volume, refused before staging exists.
     let (manifest, base, scope) = try Self.pooledManifest(names: ["x", "x.resume.json"])
@@ -2407,15 +2446,17 @@ extension ManifestFetchTaskTests {
       for name in names { serveWhole(name, base: base, gate: gate) }
       let fetch = pooledTask(manifest: manifest, staging: staging, cap: 2, progress: progress)
       let run = Task { try await fetch.run() }
-      #expect(await gate.wait { $0.started.count >= 2 }, "the first batch never arrived")
-      #expect(Set(gate.snapshot.started) == [scope + "a.bin", scope + "b.bin"])
-      #expect(gate.release(path: scope + "a.bin"))
-      #expect(await gate.wait { $0.started.count >= 3 }, "no refill after one success")
-      #expect(gate.snapshot.started.count == 3, "one success refills one slot")
-      #expect(gate.snapshot.started.last == scope + "c.bin", "refill follows manifest order")
-      for name in ["b.bin", "c.bin"] { #expect(gate.release(path: scope + name)) }
-      #expect(await gate.wait { $0.started.count == 4 })
-      #expect(gate.release(path: scope + "d.bin"))
+      try await failFast(run) {
+        try #require(await gate.wait { $0.started.count >= 2 }, "the first batch never arrived")
+        #expect(Set(gate.snapshot.started) == [scope + "a.bin", scope + "b.bin"])
+        try #require(gate.release(path: scope + "a.bin"))
+        try #require(await gate.wait { $0.started.count >= 3 }, "no refill after one success")
+        #expect(gate.snapshot.started.count == 3, "one success refills one slot")
+        #expect(gate.snapshot.started.last == scope + "c.bin", "refill follows manifest order")
+        for name in ["b.bin", "c.bin"] { try #require(gate.release(path: scope + name)) }
+        try #require(await gate.wait { $0.started.count == 4 })
+        try #require(gate.release(path: scope + "d.bin"))
+      }
       let outcome = try await run.value
       #expect(outcome.sourcesUsed == 1)
       #expect(outcome.finalSourceID == "our_copy")
@@ -2508,14 +2549,16 @@ extension ManifestFetchTaskTests {
     let staging = try makeStaging()
     let gate = StubGate(parks: true)
     let jobs = JobLog()
-    await withStubs {
+    try await withStubs {
       DeliveryStubProtocol.enqueue(
         url: base + "a.bin", .init(status: 404, headers: [:], body: Data(), gate: gate))
       serveWhole("b.bin", base: base, gate: gate)
       let fetch = pooledTask(manifest: manifest, staging: staging, cap: 2, jobs: jobs)
       let run = Task { try await fetch.run() }
-            #expect(await gate.wait { $0.parked.count == 2 })
-      #expect(gate.release(path: scope + "a.bin"))
+      try await failFast(run) {
+        try #require(await gate.wait { $0.parked.count == 2 })
+        try #require(gate.release(path: scope + "a.bin"))
+      }
       do {
         _ = try await run.value
         Issue.record("expected the first failure")
@@ -2581,14 +2624,16 @@ extension ManifestFetchTaskTests {
     let staging = try makeStaging()
     let gate = StubGate(parks: false)
     let jobs = JobLog()
-    await withStubs {
+    try await withStubs {
       // a and b deliver their bodies, then hang inside the writer.
       serveWhole("a.bin", base: base, gate: gate, hang: true)
       serveWhole("b.bin", base: base, gate: gate, hang: true)
       serveWhole("c.bin", base: base, gate: gate)
       let fetch = pooledTask(manifest: manifest, staging: staging, cap: 2, jobs: jobs)
       let run = Task { try await fetch.run() }
-      #expect(await gate.wait { $0.started.count == 2 })
+      try await failFast(run) {
+        try #require(await gate.wait { $0.started.count == 2 })
+      }
       run.cancel()
       let result = await run.result
       jobs.append("returned")
@@ -2625,14 +2670,20 @@ extension ManifestFetchTaskTests {
           try handle.write(contentsOf: chunk)
         })
       let run = Task { try await fetch.run() }
-      #expect(await gate.wait { $0.parked == [scope + "a.bin"] })
-      #expect(
-        !DeliveryStubProtocol.requests(in: scope).contains { $0.contains(".part-") },
-        "no part starts while a whole-file job is unverified")
-      #expect(gate.release(path: scope + "a.bin"))
-      #expect(await hold.waitEntered(), "assembly never started")
-      #expect(
-        progress.all.max() == manifest.totalBytes, "the bar is full while assembly runs")
+      // A failed step releases the assembly hold too, so the drain cannot park there.
+      defer { hold.release() }
+      try await failFast(run) {
+        try #require(await gate.wait { $0.parked == [scope + "a.bin"] })
+        #expect(
+          !DeliveryStubProtocol.requests(in: scope).contains { $0.contains(".part-") },
+          "no part starts while a whole-file job is unverified")
+        try #require(gate.release(path: scope + "a.bin"))
+        let entered = await hold.waitEntered()
+        if !entered { hold.release() }
+        try #require(entered, "assembly never started")
+        #expect(
+          progress.all.max() == manifest.totalBytes, "the bar is full while assembly runs")
+      }
       hold.release()
       let outcome = try await run.value
       #expect(outcome.sourcesUsed == 1)
@@ -2688,11 +2739,13 @@ extension ManifestFetchTaskTests {
           status: 200, headers: ["Content-Length": String(Self.partsContent.count)],
           body: Self.partsContent))
       let run = Task { try await pooledTask(manifest: manifest, staging: staging, cap: 4).run() }
-      #expect(await gate.wait { $0.parked == [scope + "a.bin"] })
-      #expect(
-        DeliveryStubProtocol.requests(in: scope) == ["GET \(base)a.bin"],
-        "the parts-declared file waits for the pool even though it is served whole")
-      #expect(gate.release(path: scope + "a.bin"))
+      try await failFast(run) {
+        try #require(await gate.wait { $0.parked == [scope + "a.bin"] })
+        #expect(
+          DeliveryStubProtocol.requests(in: scope) == ["GET \(base)a.bin"],
+          "the parts-declared file waits for the pool even though it is served whole")
+        try #require(gate.release(path: scope + "a.bin"))
+      }
       _ = try await run.value
       #expect(
         try Data(contentsOf: staging.appendingPathComponent(Self.partsFile)) == Self.partsContent)

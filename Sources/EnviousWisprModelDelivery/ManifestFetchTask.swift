@@ -194,9 +194,13 @@ struct ManifestFetchTask {
   }
 
   static func inventoryCollision(installPaths: [String], caseInsensitive: Bool) -> String? {
+    // Unicode case folding, not `lowercased()`: on case-insensitive APFS
+    // `σ`/`ς` and `ß`/`SS` name one file, which `lowercased()` keeps apart.
     func key(_ path: String) -> String {
-      let folded = path.decomposedStringWithCanonicalMapping
-      return caseInsensitive ? folded.lowercased() : folded
+      let normalized = path.decomposedStringWithCanonicalMapping
+      guard caseInsensitive else { return normalized }
+      return normalized.folding(options: .caseInsensitive, locale: nil)
+        .decomposedStringWithCanonicalMapping
     }
     let transportRoot = key(TransportLayout.rootName)
     var parents: Set<String> = []
