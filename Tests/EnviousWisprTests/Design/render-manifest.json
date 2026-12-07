@@ -1666,7 +1666,7 @@
       "scroll": 0,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 1 of 4"
+      "state": "scroll position 1 of 3"
     },
     {
       "name": "page-dictionary-yourWords-withWords-820-light-s1",
@@ -1678,7 +1678,7 @@
       "scroll": 1,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 2 of 4"
+      "state": "scroll position 2 of 3"
     },
     {
       "name": "page-dictionary-yourWords-withWords-820-light-s2",
@@ -1690,19 +1690,7 @@
       "scroll": 2,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 3 of 4"
-    },
-    {
-      "name": "page-dictionary-yourWords-withWords-820-light-s3",
-      "producer": "DesignRenderHarness",
-      "fixture": "page:dictionary.yourWords.withWords",
-      "window": 820,
-      "pageWidth": 578,
-      "viewport": 560,
-      "scroll": 3,
-      "appearance": "light",
-      "locale": "en_US",
-      "state": "scroll position 4 of 4"
+      "state": "scroll position 3 of 3"
     },
     {
       "name": "page-dictionary-yourWords-withWords-820-dark-s0",
@@ -1714,7 +1702,7 @@
       "scroll": 0,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 1 of 4"
+      "state": "scroll position 1 of 3"
     },
     {
       "name": "page-dictionary-yourWords-withWords-820-dark-s1",
@@ -1726,7 +1714,7 @@
       "scroll": 1,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 2 of 4"
+      "state": "scroll position 2 of 3"
     },
     {
       "name": "page-dictionary-yourWords-withWords-820-dark-s2",
@@ -1738,19 +1726,7 @@
       "scroll": 2,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 3 of 4"
-    },
-    {
-      "name": "page-dictionary-yourWords-withWords-820-dark-s3",
-      "producer": "DesignRenderHarness",
-      "fixture": "page:dictionary.yourWords.withWords",
-      "window": 820,
-      "pageWidth": 578,
-      "viewport": 560,
-      "scroll": 3,
-      "appearance": "dark",
-      "locale": "en_US",
-      "state": "scroll position 4 of 4"
+      "state": "scroll position 3 of 3"
     },
     {
       "name": "page-dictionary-vocabularyPacks-750-light-s0",

@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-341 nodes, 312 searchable, 9984 vocabulary blocks.
+340 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4688071ca3`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
+Fingerprints: mapSHA256 `38cc0c3dab188b47fd95407411b541df080ab3b68f84067a6b35ba5d73fd3b58`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
 
 ## Structure
 
@@ -264,9 +264,8 @@ Fingerprints: mapSHA256 `5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4
       - [Quick Add / Schnell hinzufügen / Añadir rápidamente / Ajout rapide](#node-section-quickAddClipboard) `section.quickAddClipboard` (section)
         - [Read selections through the clipboard / Auswahl über die Zwischenablage lesen / Leer las selecciones mediante el portapapeles / Lire les sélections via le presse-papiers](#node-quickAddClipboardFallback) `quickAddClipboardFallback` (setting)
   - [Dictionary / Wörterbuch / Diccionario / Dictionnaire](#node-page-dictionary) `page.dictionary` (page)
-    - [Dictionary / Wörterbuch / Diccionario / Dictionnaire](#node-section-dictionary) `section.dictionary` (section)
-    - [Enable Dictionary / Wörterbuch aktivieren / Activar el Diccionario / Activer le Dictionnaire](#node-enableDictionary) `enableDictionary` (setting)
     - [Your Words / Deine Wörter / Tus palabras / Vos mots](#node-dictionary-tab-yourWords) `dictionary.tab.yourWords` (feature)
+      - [Enable Dictionary / Wörterbuch aktivieren / Activar el Diccionario / Activer le Dictionnaire](#node-enableDictionary) `enableDictionary` (setting)
       - [Add word / Wort hinzufügen / Añadir palabra / Ajouter un mot](#node-yourWords-add) `yourWords.add` (action)
       - [Import / Importieren / Importar / Importer](#node-yourWords-import) `yourWords.import` (action)
       - [Export your words / Deine Wörter exportieren / Exportar tus palabras / Exporter vos mots](#node-yourWords-export) `yourWords.export` (action)
@@ -754,24 +753,6 @@ Fingerprints: mapSHA256 `5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4
 | Destination | `aiPolish` |
 | Dictionary tab | none |
 | Shown when | `aiPolishEnabled` |
-| Arrival target | none |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-
-<a id="node-section-dictionary"></a>
-
-### Dictionary / Wörterbuch / Diccionario / Dictionnaire (`section.dictionary`)
-
-| Field | Value |
-|---|---|
-| Structure | section |
-| Kind | structure only, not searchable |
-| Parent | [`page.dictionary`](#node-page-dictionary) |
-| Title source | catalog key `Dictionary` |
-| Description | none |
-| Destination | `dictionary` |
-| Dictionary tab | none |
-| Shown when | `always` |
 | Arrival target | none |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
@@ -4394,30 +4375,6 @@ Fingerprints: mapSHA256 `5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4
 | Search (fr) | words: actualiser les modèles<br>phrases: recharger la liste des modèles disponibles pour AI Polish |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
-<a id="node-enableDictionary"></a>
-
-### Enable Dictionary / Wörterbuch aktivieren / Activar el Diccionario / Activer le Dictionnaire (`enableDictionary`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | setting |
-| Parent | [`page.dictionary`](#node-page-dictionary) |
-| Title source | catalog key `Enable Dictionary` |
-| Description | Use your words and vocabulary to improve recognition. / Nutze deine Wörter und dein Vokabular für eine bessere Erkennung. / Usa tus palabras y vocabulario para mejorar el reconocimiento. / Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance. |
-| Description source | catalog key `Use your words and vocabulary to improve recognition.` |
-| Destination | `dictionary` |
-| Dictionary tab | none |
-| Shown when | `always` |
-| Arrival target | [`enableDictionary`](#node-enableDictionary) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: recognition<br>phrases: use my dictionary to improve dictation recognition; stop using my dictionary when I dictate |
-| Search (de) | words: Worterkennung, Erkennung<br>phrases: mein Wörterbuch beim Diktieren berücksichtigen; die Wörterbuchhilfe für die Erkennung ausschalten |
-| Search (es) | words: desactivar diccionario<br>phrases: usar mi diccionario para reconocer mejor lo que dicto |
-| Search (fr) | words: dictionnaire activé, reconnaissance personnalisée<br>phrases: activer ou désactiver l’utilisation de mon dictionnaire pour reconnaître mes dictées |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
 <a id="node-dictionary-tab-yourWords"></a>
 
 ### Your Words / Deine Wörter / Tus palabras / Vos mots (`dictionary.tab.yourWords`)
@@ -4536,6 +4493,30 @@ Fingerprints: mapSHA256 `5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4
 | Search (de) | words: FAQ, Anleitung, häufige Fragen<br>phrases: wie funktioniert das Wörterbuch; wie funktioniert das Selbstlernen |
 | Search (es) | words: guía del diccionario, preguntas frecuentes del diccionario<br>phrases: cómo funciona el diccionario |
 | Search (fr) | words: guide du dictionnaire<br>phrases: comment fonctionne le dictionnaire; questions fréquentes sur le dictionnaire |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-enableDictionary"></a>
+
+### Enable Dictionary / Wörterbuch aktivieren / Activar el Diccionario / Activer le Dictionnaire (`enableDictionary`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`dictionary.tab.yourWords`](#node-dictionary-tab-yourWords) |
+| Title source | catalog key `Enable Dictionary` |
+| Description | Use your words and vocabulary to improve recognition. / Nutze deine Wörter und dein Vokabular für eine bessere Erkennung. / Usa tus palabras y vocabulario para mejorar el reconocimiento. / Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance. |
+| Description source | catalog key `Use your words and vocabulary to improve recognition.` |
+| Destination | `dictionary` |
+| Dictionary tab | `yourWords` |
+| Shown when | `always` |
+| Arrival target | [`enableDictionary`](#node-enableDictionary) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: recognition<br>phrases: use my dictionary to improve dictation recognition; stop using my dictionary when I dictate |
+| Search (de) | words: Worterkennung, Erkennung<br>phrases: mein Wörterbuch beim Diktieren berücksichtigen; die Wörterbuchhilfe für die Erkennung ausschalten |
+| Search (es) | words: desactivar diccionario<br>phrases: usar mi diccionario para reconocer mejor lo que dicto |
+| Search (fr) | words: dictionnaire activé, reconnaissance personnalisée<br>phrases: activer ou désactiver l’utilisation de mon dictionnaire pour reconnaître mes dictées |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-yourWords-add"></a>

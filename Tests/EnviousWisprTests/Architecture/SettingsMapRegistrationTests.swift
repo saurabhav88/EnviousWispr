@@ -111,7 +111,7 @@ struct SettingsMapRegistrationTests {
     ".aiPolishProvider", ".aiPolishProviderSection", ".apiKeyClear", ".apiKeyGetKeyLink",
     ".apiKeyReveal", ".apiKeySave", ".appLanguageRelaunch", ".appleIntelligenceRecheck",
     ".autoDetectLanguageResetSuggestions", ".bluetoothGuideLearnMore", ".contactsSyncOnLaunch",
-    ".enableAIPolish", ".enableDictionary", ".fixLearnedWords", ".importContacts",
+    ".enableAIPolish", ".fixLearnedWords", ".importContacts",
     ".licenseGplView", ".licenseNoticesView", ".livePreviewBrowseDownloads",
     ".livePreviewLanguage", ".localModelCancel", ".localModelDownload", ".localModelResume",
     ".localModelTestLive", ".localModelTryAgain", ".lockedLanguageChange",

@@ -4,7 +4,7 @@ import SwiftSyntax
 import Testing
 
 /// #3385: the Settings window's frame after page headers went away. The header mechanism is
-/// gone from code; Dictionary's Enable switch keeps its one binding in its new heading row; every
+/// gone from code; Dictionary's Enable switch keeps its one binding in its row on Your Words; every
 /// page still gets the window's navigation action; the sidebar's dot comes from the right source
 /// for each page; updates live in the toolbar; a selected row rests flat and
 /// glows only under the pointer. Read with SwiftParser: comments and strings cannot satisfy it.
@@ -30,26 +30,24 @@ struct SettingsShellWiringTests {
   // MARK: - Dictionary
 
   struct DictionaryWiring: Equatable {
-    var headingCalls: [String] = []
+    /// The `dictionaryEnabled:` argument of each `CustomTermsSection` call in `YourWordsTab`.
+    var sectionBindings: [String] = []
+    /// Toggles anywhere on the page view: the switch lives on Your Words (founder 2026-12-07).
     var pageToggles = 0
-    var settingReferences = 0
-    /// Every Toggle in the heading file: binding, caption, modifiers and their arguments.
+    /// Every Toggle in the row file: binding, caption, modifiers and their arguments.
     var toggles: [String] = []
-    /// Whether the property holding the switch is drawn inside the heading's trailing slot.
-    var controlInHeading = false
-    var infoButtons: [String] = []
-    var cards = 0
+    /// The `map:` argument of each `SettingsRow` in the row file.
+    var rowMaps: [String] = []
   }
 
-  static func dictionaryWiring(page: SourceFileSyntax, heading: SourceFileSyntax)
+  static func dictionaryWiring(tab: SourceFileSyntax, page: SourceFileSyntax, row: SourceFileSyntax)
     -> DictionaryWiring
   {
     var wiring = DictionaryWiring()
-    wiring.headingCalls = ClipboardSettingsWiringTests.calls(named: "DictionarySettingsHeading", in: page)
-      .map { $0.arguments.map(\.trimmedDescription).joined(separator: " ") }
+    wiring.sectionBindings = ClipboardSettingsWiringTests.calls(named: "CustomTermsSection", in: tab)
+      .map { ClipboardSettingsWiringTests.argument("dictionaryEnabled", of: $0) ?? "<none>" }
     wiring.pageToggles = ClipboardSettingsWiringTests.calls(named: "Toggle", in: page).count
-    wiring.settingReferences = identifierCount(["wordCorrectionEnabled"], in: page)
-    for toggle in ClipboardSettingsWiringTests.calls(named: "Toggle", in: heading) {
+    for toggle in ClipboardSettingsWiringTests.calls(named: "Toggle", in: row) {
       var parts = [
         "caption=" + (toggle.arguments.first { $0.label == nil }?.expression.trimmedDescription ?? "<none>"),
         "isOn=" + (ClipboardSettingsWiringTests.argument("isOn", of: toggle) ?? ""),
@@ -63,72 +61,51 @@ struct SettingsShellWiringTests {
         current = Syntax(outer)
       }
       wiring.toggles.append(parts.joined(separator: " "))
-      // The property that holds this Toggle, and whether a heading's trailing slot draws it.
-      var owner: Syntax? = Syntax(toggle)
-      while let node = owner, node.as(VariableDeclSyntax.self) == nil { owner = node.parent }
-      if let property = owner?.as(VariableDeclSyntax.self)?.bindings.first?.pattern.trimmedDescription {
-        wiring.controlInHeading = ClipboardSettingsWiringTests.calls(
-          named: "SettingsSectionHeading", in: heading
-        ).contains { call in
-          call.trailingClosure.map { identifierCount([property], in: $0) > 0 } ?? false
-        }
-      }
     }
-    wiring.infoButtons = ClipboardSettingsWiringTests.calls(named: "SettingsInfoButton", in: heading)
-      .map { $0.arguments.map(\.trimmedDescription).joined(separator: " ") }
-    wiring.cards = ClipboardSettingsWiringTests.calls(named: "BrandedSection", in: heading).count
+    wiring.rowMaps = ClipboardSettingsWiringTests.calls(named: "SettingsRow", in: row)
+      .map { ClipboardSettingsWiringTests.argument("map", of: $0) ?? "<none>" }
     return wiring
   }
 
-  @Test("Enable Dictionary is one switch in the heading row, bound only to wordCorrectionEnabled")
+  @Test("Enable Dictionary is one mapped switch row on Your Words, bound only to wordCorrectionEnabled")
   func dictionaryEnableBinding() throws {
     let wiring = Self.dictionaryWiring(
+      tab: try Self.parse("\(Self.settingsDir)/YourWordsTab.swift"),
       page: try Self.parse("\(Self.settingsDir)/DictionaryPageView.swift"),
-      heading: try Self.parse("\(Self.settingsDir)/DictionarySettingsHeading.swift"))
+      row: try Self.parse("\(Self.settingsDir)/DictionaryEnableRow.swift"))
     #expect(
       wiring
         == DictionaryWiring(
-          headingCalls: ["isEnabled: $settings.wordCorrectionEnabled"],
+          sectionBindings: ["$settings.wordCorrectionEnabled"],
           pageToggles: 0,
-          // #5007: the heading's one binding, plus one read-only read that feeds
-          // DictionaryPausedNotice for the non-Your-Words tabs (YourWordsTab reads its own).
-          settingReferences: 2,
           toggles: [
             "caption=\"\" isOn=$isEnabled .labelsHidden() .toggleStyle(BrandedToggleStyle()) .fixedSize() .accessibilityLabel(Text(Copy.enableTitle))"
           ],
-          controlInHeading: true,
-          infoButtons: [
-            "rowTitle: String(localized: Copy.enableTitle), tooltip: String(localized: Copy.enableHelp)"
-          ],
-          cards: 0),
+          rowMaps: [".id(.enableDictionary)"]),
       "\(wiring)")
   }
 
-  @Test("a misbound switch, a switch outside the heading or a card is seen")
+  @Test("a misbound switch, a switch on the page or an unmapped row is seen")
   func dictionaryControl() {
+    let tab = CachedSwiftParser.parse(
+      source: "CustomTermsSection(list: list, dictionaryEnabled: $settings.otherSetting) { actions }")
     let page = CachedSwiftParser.parse(
+      source: #"Toggle("Enable Dictionary", isOn: $settings.wordCorrectionEnabled)"#)
+    let row = CachedSwiftParser.parse(
       source: """
-        DictionarySettingsHeading(isEnabled: $settings.otherSetting)
-        Toggle("Enable Dictionary", isOn: $settings.wordCorrectionEnabled)
-        """)
-    let heading = CachedSwiftParser.parse(
-      source: """
-        struct DictionarySettingsHeading: View {
+        struct DictionaryEnableRow: View {
           var body: some View {
-            SettingsSectionHeading(resolvedTitle: title) { Text("x") }
-            BrandedSection { control }
-          }
-          private var control: some View {
-            Toggle(isOn: $isEnabled) { Text("Enable Dictionary") }.toggleStyle(.switch)
+            SettingsRow(notInSettingsMap: .x, icon: "power") {
+              Toggle(isOn: $isEnabled) { Text("Enable Dictionary") }.toggleStyle(.switch)
+            }
           }
         }
         """)
-    let wiring = Self.dictionaryWiring(page: page, heading: heading)
-    #expect(wiring.headingCalls == ["isEnabled: $settings.otherSetting"])
+    let wiring = Self.dictionaryWiring(tab: tab, page: page, row: row)
+    #expect(wiring.sectionBindings == ["$settings.otherSetting"])
     #expect(wiring.pageToggles == 1)
     #expect(wiring.toggles == ["caption=<none> isOn=$isEnabled .toggleStyle(.switch)"])
-    #expect(wiring.controlInHeading == false)
-    #expect(wiring.cards == 1)
+    #expect(wiring.rowMaps == ["<none>"])
   }
 
   // MARK: - Shell

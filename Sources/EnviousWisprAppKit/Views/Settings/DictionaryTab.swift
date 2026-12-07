@@ -51,7 +51,7 @@ enum DictionaryTab: String, CaseIterable, Identifiable {
 
   var icon: String {
     switch self {
-    case .yourWords: "textformat.abc"
+    case .yourWords: "text.book.closed"
     case .vocabularyPacks: "shippingbox"
     case .selfLearning: "sparkle.magnifyingglass"
     case .contacts: "person.crop.circle"

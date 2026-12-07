@@ -1,12 +1,9 @@
 import Foundation
 
-/// Copy for the Settings window's frame (#3385): the Dictionary page's heading row, which
-/// replaced its banner when page headers went away, and what a sidebar row says to VoiceOver.
+/// Copy for the Settings window's frame (#3385): the Enable Dictionary row (on Your Words since
+/// founder 2026-12-07), and what a sidebar row says to VoiceOver.
 enum SettingsShellCopy {
   enum Dictionary {
-    static let heading = LocalizedStringResource(
-      "Dictionary",
-      comment: "Dictionary settings: section heading at the top of the page, shown in capitals.")
     static let enableTitle = LocalizedStringResource(
       "Enable Dictionary",
       comment: "Dictionary settings: the switch that turns Dictionary on or off.")

@@ -142,12 +142,6 @@ enum SettingsMap {
       parent: .pageAiPolish, destination: .aiPolish, dictionaryTab: nil,
       visibility: .aiPolishEnabled, target: nil, fallbacks: []),
     SettingsMapNode(
-      id: .sectionDictionary, structure: .section, item: nil,
-      title: .resource(SettingsShellCopy.Dictionary.heading),
-      description: nil,
-      parent: .pageDictionary, destination: .dictionary, dictionaryTab: nil,
-      visibility: .always, target: nil, fallbacks: []),
-    SettingsMapNode(
       id: .sectionAppearance, structure: .section, item: nil,
       title: .resource(SettingsItemCopy.AppSettings.appearanceSection),
       description: nil,
@@ -1116,16 +1110,17 @@ enum SettingsMap {
       description: nil,
       parent: .polishModel, destination: .aiPolish, dictionaryTab: nil,
       visibility: .providerSelected, target: .polishModelRefresh, fallbacks: [.aiPolishProvider, .enableAIPolish]),
-    SettingsMapNode(
-      id: .enableDictionary, structure: .item, item: .setting,
-      title: .resource(SettingsShellCopy.Dictionary.enableTitle),
-      description: .resource(SettingsShellCopy.Dictionary.enableShort),
-      parent: .pageDictionary, destination: .dictionary, dictionaryTab: nil,
-      visibility: .always, target: .enableDictionary, fallbacks: []),
   ]
     // #5007: one tab node per `DictionaryTab` case, in strip order, generated from the enum.
     + dictionaryTabNodes
     + [
+    // Founder 2026-12-07: the first row of the Your Words card (was the page heading's switch).
+    SettingsMapNode(
+      id: .enableDictionary, structure: .item, item: .setting,
+      title: .resource(SettingsShellCopy.Dictionary.enableTitle),
+      description: .resource(SettingsShellCopy.Dictionary.enableShort),
+      parent: .dictionaryTabYourWords, destination: .dictionary, dictionaryTab: .yourWords,
+      visibility: .always, target: .enableDictionary, fallbacks: []),
     SettingsMapNode(
       id: .yourWordsAdd, structure: .item, item: .action,
       title: .resource(SettingsItemCopy.Dictionary.addWord),
@@ -1747,7 +1742,7 @@ extension SettingsMap {
     switch destination {
     case .dictation(let tab): tab.mapID
     case .appSettings(let tab): tab.mapID
-    case .dictionary: dictionaryTab?.mapID ?? .sectionDictionary
+    case .dictionary: (dictionaryTab ?? .yourWords).mapID
     case .keybinds: .sectionKeybindsRecording
     case .transcribeFile: .transcribeFileSteps
     case .meetings(let tab): tab.mapID

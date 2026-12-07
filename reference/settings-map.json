@@ -1,11 +1,11 @@
 {
   "counts" : {
-    "nodes" : 341,
+    "nodes" : 340,
     "searchable" : 312,
     "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4688071ca3",
+    "mapSHA256" : "38cc0c3dab188b47fd95407411b541df080ab3b68f84067a6b35ba5d73fd3b58",
     "vocabularyCanonicalization" : "length-prefixed-v1",
     "vocabularySHA256" : "f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791"
   },
@@ -7656,38 +7656,6 @@
         "table" : "Localizable"
       },
       "visibility" : "aiPolishEnabled"
-    },
-    {
-      "context" : [
-        "window.settings",
-        "page.dictionary"
-      ],
-      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : null,
-      "destination" : {
-        "page" : "dictionary"
-      },
-      "dictionaryTab" : null,
-      "fallbacks" : [
-
-      ],
-      "id" : "section.dictionary",
-      "kind" : null,
-      "parent" : "page.dictionary",
-      "searchable" : false,
-      "structure" : "section",
-      "target" : null,
-      "title" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Wörterbuch",
-        "en" : "Dictionary",
-        "es" : "Diccionario",
-        "fr" : "Dictionnaire",
-        "key" : "Dictionary",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
-      "visibility" : "always"
     },
     {
       "context" : [
@@ -62508,395 +62476,6 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Nutze deine Wörter und dein Vokabular für eine bessere Erkennung.",
-        "en" : "Use your words and vocabulary to improve recognition.",
-        "es" : "Usa tus palabras y vocabulario para mejorar el reconocimiento.",
-        "fr" : "Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance.",
-        "key" : "Use your words and vocabulary to improve recognition.",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
-      "destination" : {
-        "page" : "dictionary"
-      },
-      "dictionaryTab" : null,
-      "fallbacks" : [
-
-      ],
-      "id" : "enableDictionary",
-      "kind" : "setting",
-      "parent" : "page.dictionary",
-      "searchable" : true,
-      "structure" : "item",
-      "target" : "enableDictionary",
-      "title" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Wörterbuch aktivieren",
-        "en" : "Enable Dictionary",
-        "es" : "Activar el Diccionario",
-        "fr" : "Activer le Dictionnaire",
-        "key" : "Enable Dictionary",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
-      "visibility" : "always",
-      "vocabulary" : {
-        "ar" : {
-          "phrases" : [
-            "استخدم قاموسي عشان تتعرف على كلامي بشكل أفضل",
-            "وقف استخدام قاموسي أثناء الإملاء"
-          ],
-          "title" : "تفعيل القاموس",
-          "words" : [
-            "تشغيل القاموس",
-            "استخدام القاموس"
-          ]
-        },
-        "bg" : {
-          "phrases" : [
-            "използвай речника ми, за да разпознаваш думите по-добре",
-            "спри да използваш речника при диктовка"
-          ],
-          "title" : "Включване на речника",
-          "words" : [
-            "включване речник",
-            "използване речник"
-          ]
-        },
-        "cs" : {
-          "phrases" : [
-            "zapnout nebo vypnout používání slovníku při rozpoznávání diktátu"
-          ],
-          "title" : "Zapnout slovník",
-          "words" : [
-            "zapnutí slovníku",
-            "používání slovníku"
-          ]
-        },
-        "da" : {
-          "phrases" : [
-            "brug min ordbog til at genkende diktering bedre",
-            "stop med at bruge min ordbog når jeg dikterer"
-          ],
-          "title" : "Slå ordbogen til",
-          "words" : [
-            "ordbogsbrug",
-            "aktiver ordbog",
-            "deaktiver ordbog"
-          ]
-        },
-        "de" : {
-          "phrases" : [
-            "mein Wörterbuch beim Diktieren berücksichtigen",
-            "die Wörterbuchhilfe für die Erkennung ausschalten"
-          ],
-          "words" : [
-            "Worterkennung",
-            "Erkennung"
-          ]
-        },
-        "el" : {
-          "phrases" : [
-            "να χρησιμοποιεί το λεξικό μου για καλύτερη αναγνώριση όταν υπαγορεύω"
-          ],
-          "title" : "Ενεργοποίηση λεξικού",
-          "words" : [
-            "χρήση λεξικού"
-          ]
-        },
-        "en" : {
-          "phrases" : [
-            "use my dictionary to improve dictation recognition",
-            "stop using my dictionary when I dictate"
-          ],
-          "words" : [
-            "recognition"
-          ]
-        },
-        "es" : {
-          "phrases" : [
-            "usar mi diccionario para reconocer mejor lo que dicto"
-          ],
-          "words" : [
-            "desactivar diccionario"
-          ]
-        },
-        "et" : {
-          "phrases" : [
-            "kasuta mu sõnastikku kõnetuvastuse parandamiseks",
-            "lülita dikteerimisel sõnastiku kasutamine välja"
-          ],
-          "title" : "Lülita sõnastik sisse",
-          "words" : [
-            "sõnastik",
-            "dictionary",
-            "sõnastiku kasutamine"
-          ]
-        },
-        "fi" : {
-          "phrases" : [
-            "käytä sanakirjaani puheentunnistuksen parantamiseen",
-            "lopeta sanakirjan käyttö sanelussa"
-          ],
-          "title" : "Ota sanakirja käyttöön",
-          "words" : [
-            "sanakirja päälle",
-            "sanakirja pois"
-          ]
-        },
-        "fr" : {
-          "phrases" : [
-            "activer ou désactiver l’utilisation de mon dictionnaire pour reconnaître mes dictées"
-          ],
-          "words" : [
-            "dictionnaire activé",
-            "reconnaissance personnalisée"
-          ]
-        },
-        "hi" : {
-          "phrases" : [
-            "डिक्टेशन पहचानने में मेरी डिक्शनरी के शब्द इस्तेमाल करो",
-            "डिक्टेशन में मेरी डिक्शनरी इस्तेमाल करना बंद करो"
-          ],
-          "title" : "डिक्शनरी चालू करें",
-          "words" : [
-            "डिक्शनरी चालू",
-            "डिक्शनरी बंद",
-            "डिक्शनरी इस्तेमाल"
-          ]
-        },
-        "hr" : {
-          "phrases" : [
-            "uključi moj rječnik za bolje prepoznavanje diktata",
-            "prestani koristiti moj rječnik pri diktiranju"
-          ],
-          "title" : "Uključi rječnik",
-          "words" : [
-            "rječnik",
-            "dictionary",
-            "korištenje rječnika"
-          ]
-        },
-        "hu" : {
-          "phrases" : [
-            "használja a szótáramat a diktálás felismeréséhez",
-            "ne használja a szótáramat diktáláskor"
-          ],
-          "title" : "Szótár bekapcsolása",
-          "words" : [
-            "szótár kapcsolója",
-            "szótár használata"
-          ]
-        },
-        "it" : {
-          "phrases" : [
-            "usa il mio dizionario per riconoscere meglio le parole",
-            "smetti di usare il dizionario quando detto"
-          ],
-          "title" : "Attiva il dizionario",
-          "words" : [
-            "attiva dizionario",
-            "disattiva dizionario"
-          ]
-        },
-        "ja" : {
-          "phrases" : [
-            "音声入力に登録した単語や語彙の辞書を使う",
-            "音声入力で辞書を使わないようにする"
-          ],
-          "title" : "辞書を有効にする",
-          "words" : [
-            "辞書オンオフ",
-            "辞書補正"
-          ]
-        },
-        "ko" : {
-          "phrases" : [
-            "내 사전의 단어를 받아쓰기 인식에 사용하기"
-          ],
-          "title" : "사전 사용",
-          "words" : [
-            "사전 켜기",
-            "사전 끄기",
-            "사전 적용"
-          ]
-        },
-        "lt" : {
-          "phrases" : [
-            "naudoti mano žodyną, kad diktavimas būtų geriau atpažįstamas",
-            "išjungti mano žodyno naudojimą diktuojant"
-          ],
-          "title" : "Įjungti žodyną",
-          "words" : [
-            "žodyno naudojimas",
-            "išjungti žodyną"
-          ]
-        },
-        "lv" : {
-          "phrases" : [
-            "izmantot manu vārdnīcu precīzākai diktēšanai",
-            "izslēgt vārdnīcas lietošanu diktējot"
-          ],
-          "title" : "Ieslēgt vārdnīcu",
-          "words" : [
-            "izslēgt vārdnīcu",
-            "lietot vārdnīcu"
-          ]
-        },
-        "mt" : {
-          "phrases" : [
-            "uża d-dizzjunarju tiegħi biex tagħraf id-dettatura aħjar"
-          ],
-          "title" : "Attiva d-dizzjunarju",
-          "words" : [
-            "attivazzjoni tad-dizzjunarju",
-            "rikonoxximent bil-kliem personali"
-          ]
-        },
-        "nl" : {
-          "phrases" : [
-            "gebruik mijn woordenboek om dictatie beter te herkennen",
-            "zet het gebruik van mijn woordenboek bij dictatie uit"
-          ],
-          "title" : "Woordenboek inschakelen",
-          "words" : [
-            "woordenboek",
-            "dictionary",
-            "woordenboekgebruik"
-          ]
-        },
-        "pl" : {
-          "phrases" : [
-            "włącz używanie mojego słownika przy rozpoznawaniu dyktowania"
-          ],
-          "title" : "Włącz słownik",
-          "words" : [
-            "wyłącz słownik"
-          ]
-        },
-        "pt" : {
-          "phrases" : [
-            "usar meu dicionário para reconhecer melhor as palavras do ditado",
-            "parar de usar meu dicionário ao ditar"
-          ],
-          "title" : "Ativar dicionário",
-          "words" : [
-            "desativar dicionário",
-            "reconhecimento personalizado"
-          ]
-        },
-        "ro" : {
-          "phrases" : [
-            "folosește dicționarul meu pentru a recunoaște mai bine dictarea",
-            "nu mai folosi dicționarul când dictez"
-          ],
-          "title" : "Activează dicționarul",
-          "words" : [
-            "activare dicționar",
-            "dezactivare dicționar"
-          ]
-        },
-        "ru" : {
-          "phrases" : [
-            "использовать мой словарь для улучшения распознавания диктовки",
-            "отключить использование словаря при диктовке"
-          ],
-          "title" : "Включить словарь",
-          "words" : [
-            "включение словаря",
-            "использование словаря"
-          ]
-        },
-        "sk" : {
-          "phrases" : [
-            "používaj môj slovník na lepšie rozpoznávanie diktovania",
-            "vypni používanie slovníka pri diktovaní"
-          ],
-          "title" : "Zapnúť slovník",
-          "words" : [
-            "zapnutie slovníka",
-            "vypnutie slovníka",
-            "používanie slovníka"
-          ]
-        },
-        "sl" : {
-          "phrases" : [
-            "uporabi moj slovar za boljše prepoznavanje narekovanja",
-            "prenehaj uporabljati slovar pri narekovanju"
-          ],
-          "title" : "Vklopi slovar",
-          "words" : [
-            "vklop slovarja",
-            "izklop slovarja",
-            "uporaba slovarja"
-          ]
-        },
-        "sv" : {
-          "phrases" : [
-            "slå på ordboken för bättre igenkänning av min diktering",
-            "sluta använda min ordbok när jag dikterar"
-          ],
-          "title" : "Aktivera ordboken",
-          "words" : [
-            "ordbok på",
-            "ordbok av",
-            "ordboksstöd"
-          ]
-        },
-        "tr" : {
-          "phrases" : [
-            "dikte yaparken sözlüğümdeki kelimeleri kullan",
-            "diktede sözlüğümü kullanmayı kapat"
-          ],
-          "title" : "Sözlüğü Aç",
-          "words" : [
-            "sözlük kullanımı",
-            "sözlük açık",
-            "sözlük kapalı"
-          ]
-        },
-        "uk" : {
-          "phrases" : [
-            "увімкнути використання мого словника для кращого розпізнавання диктування",
-            "не використовувати словник під час диктування"
-          ],
-          "title" : "Увімкнути словник",
-          "words" : [
-            "увімкнення словника",
-            "використання словника"
-          ]
-        },
-        "vi" : {
-          "phrases" : [
-            "dùng từ điển để nhận dạng lời tôi nói chính xác hơn",
-            "ngừng dùng từ điển khi nhập văn bản bằng giọng nói"
-          ],
-          "title" : "Bật từ điển",
-          "words" : [
-            "tắt từ điển"
-          ]
-        },
-        "zh" : {
-          "phrases" : [
-            "用我的词典提高听写识别准确度",
-            "听写时不要使用我的词典"
-          ],
-          "title" : "启用词典",
-          "words" : [
-            "词典开关",
-            "词典辅助识别"
-          ]
-        }
-      }
-    },
-    {
-      "context" : [
-        "window.settings",
-        "page.dictionary"
-      ],
-      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
         "de" : "Eigene Wörter",
         "en" : "Words you added",
         "es" : "Palabras añadidas",
@@ -64704,6 +64283,396 @@
           "words" : [
             "词典用法",
             "词典指南"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictionary",
+        "dictionary.tab.yourWords"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Nutze deine Wörter und dein Vokabular für eine bessere Erkennung.",
+        "en" : "Use your words and vocabulary to improve recognition.",
+        "es" : "Usa tus palabras y vocabulario para mejorar el reconocimiento.",
+        "fr" : "Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance.",
+        "key" : "Use your words and vocabulary to improve recognition.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "dictionary"
+      },
+      "dictionaryTab" : "yourWords",
+      "fallbacks" : [
+
+      ],
+      "id" : "enableDictionary",
+      "kind" : "setting",
+      "parent" : "dictionary.tab.yourWords",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "enableDictionary",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Wörterbuch aktivieren",
+        "en" : "Enable Dictionary",
+        "es" : "Activar el Diccionario",
+        "fr" : "Activer le Dictionnaire",
+        "key" : "Enable Dictionary",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "استخدم قاموسي عشان تتعرف على كلامي بشكل أفضل",
+            "وقف استخدام قاموسي أثناء الإملاء"
+          ],
+          "title" : "تفعيل القاموس",
+          "words" : [
+            "تشغيل القاموس",
+            "استخدام القاموس"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "използвай речника ми, за да разпознаваш думите по-добре",
+            "спри да използваш речника при диктовка"
+          ],
+          "title" : "Включване на речника",
+          "words" : [
+            "включване речник",
+            "използване речник"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "zapnout nebo vypnout používání slovníku při rozpoznávání diktátu"
+          ],
+          "title" : "Zapnout slovník",
+          "words" : [
+            "zapnutí slovníku",
+            "používání slovníku"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "brug min ordbog til at genkende diktering bedre",
+            "stop med at bruge min ordbog når jeg dikterer"
+          ],
+          "title" : "Slå ordbogen til",
+          "words" : [
+            "ordbogsbrug",
+            "aktiver ordbog",
+            "deaktiver ordbog"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "mein Wörterbuch beim Diktieren berücksichtigen",
+            "die Wörterbuchhilfe für die Erkennung ausschalten"
+          ],
+          "words" : [
+            "Worterkennung",
+            "Erkennung"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "να χρησιμοποιεί το λεξικό μου για καλύτερη αναγνώριση όταν υπαγορεύω"
+          ],
+          "title" : "Ενεργοποίηση λεξικού",
+          "words" : [
+            "χρήση λεξικού"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "use my dictionary to improve dictation recognition",
+            "stop using my dictionary when I dictate"
+          ],
+          "words" : [
+            "recognition"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "usar mi diccionario para reconocer mejor lo que dicto"
+          ],
+          "words" : [
+            "desactivar diccionario"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "kasuta mu sõnastikku kõnetuvastuse parandamiseks",
+            "lülita dikteerimisel sõnastiku kasutamine välja"
+          ],
+          "title" : "Lülita sõnastik sisse",
+          "words" : [
+            "sõnastik",
+            "dictionary",
+            "sõnastiku kasutamine"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "käytä sanakirjaani puheentunnistuksen parantamiseen",
+            "lopeta sanakirjan käyttö sanelussa"
+          ],
+          "title" : "Ota sanakirja käyttöön",
+          "words" : [
+            "sanakirja päälle",
+            "sanakirja pois"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "activer ou désactiver l’utilisation de mon dictionnaire pour reconnaître mes dictées"
+          ],
+          "words" : [
+            "dictionnaire activé",
+            "reconnaissance personnalisée"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "डिक्टेशन पहचानने में मेरी डिक्शनरी के शब्द इस्तेमाल करो",
+            "डिक्टेशन में मेरी डिक्शनरी इस्तेमाल करना बंद करो"
+          ],
+          "title" : "डिक्शनरी चालू करें",
+          "words" : [
+            "डिक्शनरी चालू",
+            "डिक्शनरी बंद",
+            "डिक्शनरी इस्तेमाल"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "uključi moj rječnik za bolje prepoznavanje diktata",
+            "prestani koristiti moj rječnik pri diktiranju"
+          ],
+          "title" : "Uključi rječnik",
+          "words" : [
+            "rječnik",
+            "dictionary",
+            "korištenje rječnika"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "használja a szótáramat a diktálás felismeréséhez",
+            "ne használja a szótáramat diktáláskor"
+          ],
+          "title" : "Szótár bekapcsolása",
+          "words" : [
+            "szótár kapcsolója",
+            "szótár használata"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "usa il mio dizionario per riconoscere meglio le parole",
+            "smetti di usare il dizionario quando detto"
+          ],
+          "title" : "Attiva il dizionario",
+          "words" : [
+            "attiva dizionario",
+            "disattiva dizionario"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "音声入力に登録した単語や語彙の辞書を使う",
+            "音声入力で辞書を使わないようにする"
+          ],
+          "title" : "辞書を有効にする",
+          "words" : [
+            "辞書オンオフ",
+            "辞書補正"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "내 사전의 단어를 받아쓰기 인식에 사용하기"
+          ],
+          "title" : "사전 사용",
+          "words" : [
+            "사전 켜기",
+            "사전 끄기",
+            "사전 적용"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "naudoti mano žodyną, kad diktavimas būtų geriau atpažįstamas",
+            "išjungti mano žodyno naudojimą diktuojant"
+          ],
+          "title" : "Įjungti žodyną",
+          "words" : [
+            "žodyno naudojimas",
+            "išjungti žodyną"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "izmantot manu vārdnīcu precīzākai diktēšanai",
+            "izslēgt vārdnīcas lietošanu diktējot"
+          ],
+          "title" : "Ieslēgt vārdnīcu",
+          "words" : [
+            "izslēgt vārdnīcu",
+            "lietot vārdnīcu"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "uża d-dizzjunarju tiegħi biex tagħraf id-dettatura aħjar"
+          ],
+          "title" : "Attiva d-dizzjunarju",
+          "words" : [
+            "attivazzjoni tad-dizzjunarju",
+            "rikonoxximent bil-kliem personali"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "gebruik mijn woordenboek om dictatie beter te herkennen",
+            "zet het gebruik van mijn woordenboek bij dictatie uit"
+          ],
+          "title" : "Woordenboek inschakelen",
+          "words" : [
+            "woordenboek",
+            "dictionary",
+            "woordenboekgebruik"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "włącz używanie mojego słownika przy rozpoznawaniu dyktowania"
+          ],
+          "title" : "Włącz słownik",
+          "words" : [
+            "wyłącz słownik"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "usar meu dicionário para reconhecer melhor as palavras do ditado",
+            "parar de usar meu dicionário ao ditar"
+          ],
+          "title" : "Ativar dicionário",
+          "words" : [
+            "desativar dicionário",
+            "reconhecimento personalizado"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "folosește dicționarul meu pentru a recunoaște mai bine dictarea",
+            "nu mai folosi dicționarul când dictez"
+          ],
+          "title" : "Activează dicționarul",
+          "words" : [
+            "activare dicționar",
+            "dezactivare dicționar"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "использовать мой словарь для улучшения распознавания диктовки",
+            "отключить использование словаря при диктовке"
+          ],
+          "title" : "Включить словарь",
+          "words" : [
+            "включение словаря",
+            "использование словаря"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "používaj môj slovník na lepšie rozpoznávanie diktovania",
+            "vypni používanie slovníka pri diktovaní"
+          ],
+          "title" : "Zapnúť slovník",
+          "words" : [
+            "zapnutie slovníka",
+            "vypnutie slovníka",
+            "používanie slovníka"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "uporabi moj slovar za boljše prepoznavanje narekovanja",
+            "prenehaj uporabljati slovar pri narekovanju"
+          ],
+          "title" : "Vklopi slovar",
+          "words" : [
+            "vklop slovarja",
+            "izklop slovarja",
+            "uporaba slovarja"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "slå på ordboken för bättre igenkänning av min diktering",
+            "sluta använda min ordbok när jag dikterar"
+          ],
+          "title" : "Aktivera ordboken",
+          "words" : [
+            "ordbok på",
+            "ordbok av",
+            "ordboksstöd"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "dikte yaparken sözlüğümdeki kelimeleri kullan",
+            "diktede sözlüğümü kullanmayı kapat"
+          ],
+          "title" : "Sözlüğü Aç",
+          "words" : [
+            "sözlük kullanımı",
+            "sözlük açık",
+            "sözlük kapalı"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "увімкнути використання мого словника для кращого розпізнавання диктування",
+            "не використовувати словник під час диктування"
+          ],
+          "title" : "Увімкнути словник",
+          "words" : [
+            "увімкнення словника",
+            "використання словника"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "dùng từ điển để nhận dạng lời tôi nói chính xác hơn",
+            "ngừng dùng từ điển khi nhập văn bản bằng giọng nói"
+          ],
+          "title" : "Bật từ điển",
+          "words" : [
+            "tắt từ điển"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "用我的词典提高听写识别准确度",
+            "听写时不要使用我的词典"
+          ],
+          "title" : "启用词典",
+          "words" : [
+            "词典开关",
+            "词典辅助识别"
           ]
         }
       }

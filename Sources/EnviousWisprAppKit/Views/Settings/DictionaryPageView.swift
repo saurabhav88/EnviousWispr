@@ -26,7 +26,7 @@ enum DictionaryPane {
   static let topAnchor = "dictionaryPaneTop"
 }
 
-/// The scrolling pane under the Dictionary heading and tab strip: one per mounted tab
+/// The scrolling pane under the Dictionary tab strip: one per mounted tab
 /// (#5007 moved it out of `DictionaryPageView` so `YourWordsTab` can own its pane). It
 /// tags its content and lazy top with the drawn tab for search arrival, hands the paged
 /// lists their scroll-to-top action, and pins a section header (the Your Words controls)
@@ -49,7 +49,7 @@ struct DictionaryTabScroller<Content: View>: View {
   /// Whether the Your Words controls stay at the top while the words scroll.
   ///
   /// Only while they take at most half the pane. In a short window the
-  /// controls wrap onto several lines and the Dictionary heading takes its
+  /// controls wrap onto several lines and the tab strip takes its
   /// share too, so a pinned header could cover the whole pane and leave no
   /// word visible (review, PR #3460). Unpinned, they scroll away as they
   /// always did, and the words are reachable again. A tab with no pinned
@@ -117,14 +117,14 @@ struct DictionaryTabScroller<Content: View>: View {
   }
 }
 
-/// #2492 — the Dictionary page (was "Your Words"): a fixed heading and tab strip
-/// above an independently-scrolling pane. `SettingsContentView` puts its whole page
-/// (header included) inside ONE `ScrollView`, and the founder's ask here is the
-/// opposite — the heading and the tabs never move, only the selected tab's content
-/// does. (#3385: the heading is `DictionarySettingsHeading`, the DICTIONARY heading
-/// and the Enable Dictionary row.) #5007 replaced the left rail with the shared
+/// #2492 — the Dictionary page (was "Your Words"): a fixed tab strip above an
+/// independently-scrolling pane. `SettingsContentView` puts its whole page inside ONE
+/// `ScrollView`, and the founder's ask here is the opposite — the tabs never move, only
+/// the selected tab's content does. #5007 replaced the left rail with the shared
 /// `SettingsTabStrip` every other tabbed Settings page uses, and moved the Your Words
-/// body into `YourWordsTab`; this view keeps the heading, the strip and the routing.
+/// body into `YourWordsTab`; this view keeps the strip and the routing. Founder 2026-12-07
+/// removed the DICTIONARY heading (#3385) and moved its Enable switch into the Your Words
+/// card (`DictionaryEnableRow`).
 struct DictionaryPageView: View {
   @Environment(SettingsManager.self) private var settings
   /// The tab on screen. Owned by `SettingsNavigationState` (#3482), so a search result can open
@@ -141,14 +141,9 @@ struct DictionaryPageView: View {
   @State private var exportNotice: CustomWordsExportNotice?
 
   var body: some View {
-    @Bindable var settings = settings
-
-    // #3482 §3.4: the window's page owner arrives at the heading (a fixed target) and in the
+    // #3482 §3.4: the window's page owner arrives at the tab strip (a fixed target) and in the
     // scrolled pane; lazy rows are reached by scrolling the pane to its top first.
     VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-      // #3385: the banner became the shared heading and row (tracker A5).
-      DictionarySettingsHeading(isEnabled: $settings.wordCorrectionEnabled)
-
       // #5007: the shared strip, as on Dictation, App Settings and Meetings. Each item carries
       // its map id, so search arrival focuses the tab and the map registers it.
       SettingsTabStrip(
@@ -231,7 +226,10 @@ struct DictionaryPageView: View {
     -> some View
   {
     VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-      DictionaryPausedNotice(tab: selection, dictionaryEnabled: settings.wordCorrectionEnabled)
+      // The switch lives on Your Words (founder 2026-12-07), so these tabs turn it back on here.
+      DictionaryPausedNotice(
+        tab: selection, dictionaryEnabled: settings.wordCorrectionEnabled,
+        turnOn: { settings.wordCorrectionEnabled = true })
       content()
     }
   }
@@ -240,9 +238,16 @@ struct DictionaryPageView: View {
 /// The one line a Dictionary tab shows while Enable Dictionary is off (#5007). It owns the copy:
 /// one sentence per tab saying that dictation stops using what the tab holds, never that the
 /// tab's own switches stop (learning and Contacts sync keep their own switches). Help has none.
+/// `turnOn` adds a Turn on button: the tabs other than Your Words pass it, because the switch is
+/// on Your Words only (founder 2026-12-07). Your Words passes nil: its switch row is right below.
 struct DictionaryPausedNotice: View {
   let tab: DictionaryTab
   let dictionaryEnabled: Bool
+  var turnOn: (() -> Void)? = nil
+
+  static var turnOnLabel: String {
+    String(localized: "Turn on", comment: "Dictionary tabs: button in the Dictionary is off note that turns Enable Dictionary back on.")
+  }
 
   static func text(for tab: DictionaryTab) -> LocalizedStringResource? {
     switch tab {
@@ -273,7 +278,16 @@ struct DictionaryPausedNotice: View {
 
   var body: some View {
     if !dictionaryEnabled, let text = Self.text(for: tab) {
-      InsetNotice(text: text, systemImage: "pause.circle")
+      if let turnOn {
+        InsetNotice(verbatim: String(localized: text), systemImage: "pause.circle") {
+          Button(action: turnOn) {
+            EnviousButtonLabel(verbatim: Self.turnOnLabel)
+          }
+          .settingsButton(.outlined, isEnabled: true)
+        }
+      } else {
+        InsetNotice(text: text, systemImage: "pause.circle")
+      }
     }
   }
 }

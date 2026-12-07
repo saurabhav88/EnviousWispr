@@ -2,13 +2,13 @@ import EnviousWisprServices
 import Foundation
 import Testing
 
-/// #5268: the X on the "Switching from another dictation app?" card hides it for good, one page at
+/// #5268: the Dismiss button on the "Switching from another dictation app?" card hides it for good, one page at
 /// a time (founder reversal of the #3034 "always shown" decision).
 ///
 /// `.productOutcome`: when this fails the card comes back after the user closed it, a fresh install
 /// never shows it, or closing it on one page hides it on the other.
 @MainActor
-@Suite("Switching card X keeps the card hidden per page (#5268)", .tags(.productOutcome))
+@Suite("Switching card Dismiss keeps the card hidden per page (#5268)", .tags(.productOutcome))
 struct SwitchingCardHideTests {
 
   static func freshSuite() throws -> UserDefaults {

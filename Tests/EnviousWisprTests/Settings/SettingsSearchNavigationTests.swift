@@ -41,7 +41,7 @@ struct SettingsSearchNavigationTests {
       entryID: "inputSocket", destination: .dictation(.microphone), dictionaryTab: nil,
       target: .inputSocket, fallbacks: [.inputDevice]),
     Row(
-      entryID: "enableDictionary", destination: .dictionary, dictionaryTab: nil,
+      entryID: "enableDictionary", destination: .dictionary, dictionaryTab: .yourWords,
       target: .enableDictionary, fallbacks: []),
     Row(
       entryID: "selfLearningDictionary", destination: .dictionary, dictionaryTab: .selfLearning,
@@ -108,7 +108,7 @@ struct SettingsSearchNavigationTests {
       ("apiKey.openAI", [.enableAIPolish], .enableAIPolish),
       // input socket, single-input device
       ("inputSocket", [.inputDevice], .inputDevice),
-      // dictionary enable heading and the learning switch, defaults
+      // Enable Dictionary (Your Words) and the learning switch, defaults
       ("enableDictionary", [.enableDictionary], .enableDictionary),
       ("selfLearningDictionary", [.selfLearningDictionary], .selfLearningDictionary),
       ("theme", [.theme], .theme),
@@ -219,9 +219,9 @@ struct SettingsSearchNavigationTests {
     state.perform(.destination(.dictionary))
     #expect(state.dictionaryTab == .selfLearning)
 
-    // An entry with no Dictionary tab (the fixed Enable Dictionary heading) keeps it as well.
+    // Enable Dictionary is on Your Words (founder 2026-12-07): its result opens that tab.
     state.perform(.search(try Self.request("enableDictionary")))
-    #expect(state.dictionaryTab == .selfLearning)
+    #expect(state.dictionaryTab == .yourWords)
   }
 
   // MARK: - Help tour way (#5268 §3.5)

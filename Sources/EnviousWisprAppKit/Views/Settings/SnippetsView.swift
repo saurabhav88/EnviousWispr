@@ -46,14 +46,14 @@ struct SnippetsView: View {
   /// with nothing on screen saying Return was required.
   @FocusState private var keywordFocused: Bool
   @FocusState private var searchFocused: Bool
-  /// #5268: where focus goes after the switching card's X removes the card.
+  /// #5268: where focus goes after the switching card's Dismiss button removes the card.
   @FocusState private var importFocused: Bool
   @AccessibilityFocusState private var importVoiceOverFocused: Bool
   @State private var measuredSearchMinWidth: CGFloat = 150
 
   var body: some View {
     SettingsContentView {
-      // #3034: opens the import on the app picker. #5268: until its X hides it for good here.
+      // #3034: opens the import on the app picker. #5268: until its Dismiss button hides it for good here.
       if !settings.switchingCardHiddenOnSnippets {
         SwitchingFromAnotherAppCard(
           subtitle: SwitchingFromAnotherAppCopy.snippetsSubtitle(
