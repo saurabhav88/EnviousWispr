@@ -577,14 +577,13 @@ final class AsyncHold: @unchecked Sendable {
     // #5266: no Content-Length, so the response's length gate cannot see the
     // extra byte; the staged size check refuses it before the hash.
     let files = [ManifestFixture.smallFiles[2]]
-    let manifest = try ManifestFixture.manifest(files: files)
+    let (manifest, mirror, upstream) = try Self.scopedTwoSourceManifest(files: files)
     let staging = try makeStaging()
     await withStubs {
       let long = files[0].content + Data("X".utf8)
-      for host in ["mirror", "upstream"] {
+      for base in [mirror, upstream] {
         DeliveryStubProtocol.enqueue(
-          url: "https://\(host).invalid.example/base/vocab.json",
-          .init(status: 200, headers: ["ETag": "\"v\""], body: long))
+          url: base + "vocab.json", .init(status: 200, headers: ["ETag": "\"v\""], body: long))
       }
       do {
         _ = try await task(manifest: manifest, staging: staging).run()
@@ -607,15 +606,16 @@ final class AsyncHold: @unchecked Sendable {
     // serves the right bytes. Progress is bounded per file, so the bar (which
     // only rises) never shows more than the model's total.
     let content = Data(repeating: 7, count: 1 << 20)
-    let manifest = try ManifestFixture.manifest(files: [("big.bin", content, "big.bin")])
+    let (manifest, mirror, upstream) = try Self.scopedTwoSourceManifest(
+      files: [("big.bin", content, "big.bin")])
     let staging = try makeStaging()
     let progress = ProgressLog()
     try await withStubs {
       DeliveryStubProtocol.enqueue(
-        url: "https://mirror.invalid.example/base/big.bin",
+        url: mirror + "big.bin",
         .init(status: 200, headers: [:], body: Data(repeating: 7, count: 17 << 20)))
       DeliveryStubProtocol.enqueue(
-        url: "https://upstream.invalid.example/base/big.bin",
+        url: upstream + "big.bin",
         .init(
           status: 200, headers: ["Content-Length": String(content.count)], body: content))
       let fetch = ManifestFetchTask(
@@ -639,10 +639,10 @@ final class AsyncHold: @unchecked Sendable {
     // legacy counter keeps its accounting (only the successful tail).
     let full = Data(repeating: 3, count: 17 << 20)
     let files = [("big.bin", full, "big.bin")]
-    let manifest = try ManifestFixture.manifest(files: files)
+    let (manifest, mirror, _) = try Self.scopedTwoSourceManifest(files: files)
     let staging = try makeStaging()
     try await withStubs {
-      let url = "https://mirror.invalid.example/base/big.bin"
+      let url = mirror + "big.bin"
       DeliveryStubProtocol.enqueue(
         url: url,
         .init(
@@ -2287,6 +2287,22 @@ extension ManifestFetchTaskTests {
 
   private static func fileContent(_ name: String) -> Data { Data("content-of-\(name)".utf8) }
 
+  /// #5266: the default two-source manifest (mirror, then upstream) under a
+  /// URL path no other suite's `reset()` can clear.
+  private static func scopedTwoSourceManifest(
+    files: [(path: String, content: Data, component: String)]
+  ) throws -> (manifest: DeliveryManifest, mirror: String, upstream: String) {
+    let scope = "/scoped-\(UUID().uuidString)/"
+    DeliveryStubProtocol.beginScope(pathPrefix: scope)
+    let mirror = "https://mirror.invalid.example\(scope)"
+    let upstream = "https://upstream.invalid.example\(scope)"
+    let manifest = try DeliveryManifest.load(
+      from: ManifestFixture.manifestJSON(
+        files: files,
+        sources: [["id": "our_copy", "baseURL": mirror], ["id": "backup", "baseURL": upstream]]))
+    return (manifest, mirror, upstream)
+  }
+
   /// A one-source manifest of whole files (and, optionally, one two-part file
   /// the source serves as parts), rooted at a scope no other suite resets.
   private static func pooledManifest(
@@ -2334,12 +2350,14 @@ extension ManifestFetchTaskTests {
   /// surfaces, so a scheduling regression fails at the gate's 5 s deadline and
   /// never waits for a network timeout.
   private func failFast<T: Sendable>(
-    _ run: Task<T, Error>, _ steps: () async throws -> Void
+    _ run: Task<T, Error>, beforeDrain: () -> Void = {}, _ steps: () async throws -> Void
   ) async throws {
     do {
       try await steps()
     } catch {
       run.cancel()
+      // A test hold that cancellation cannot end is released before the drain.
+      beforeDrain()
       _ = await run.result
       throw error
     }
@@ -2706,17 +2724,15 @@ extension ManifestFetchTaskTests {
           try handle.write(contentsOf: chunk)
         })
       let run = Task { try await fetch.run() }
-      // A failed step releases the assembly hold too, so the drain cannot park there.
-      defer { hold.release() }
-      try await failFast(run) {
+      // A failed step releases the assembly hold before the drain, so a parts
+      // phase that started early cannot park the drain there.
+      try await failFast(run, beforeDrain: { hold.release() }) {
         try #require(await gate.wait { $0.parked == [scope + "a.bin"] })
         #expect(
           !DeliveryStubProtocol.requests(in: scope).contains { $0.contains(".part-") },
           "no part starts while a whole-file job is unverified")
         try #require(gate.release(path: scope + "a.bin"))
-        let entered = await hold.waitEntered()
-        if !entered { hold.release() }
-        try #require(entered, "assembly never started")
+        try #require(await hold.waitEntered(), "assembly never started")
         #expect(
           progress.all.max() == manifest.totalBytes, "the bar is full while assembly runs")
       }
