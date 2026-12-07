@@ -2196,7 +2196,7 @@ extension ManifestFetchTaskTests {
         Issue.record("unexpected error: \(error)")
       }
       #expect(jobs.all.contains("end:b.bin:cancelled"), "the sibling was cancelled and drained")
-      #expect(gate.snapshot.stopped == [scope + "b.bin"])
+      #expect(await gate.wait { $0.stopped == [scope + "b.bin"] }, "the sibling never stopped")
     }
   }
 

@@ -169,7 +169,7 @@ struct ManifestFetchTask {
       (manifest.files + manifest.optionalFiles).allSatisfy({
         $0.resolvedInstallPath.unicodeScalars.allSatisfy(\.isASCII)
       }),
-      namesAreDistinct(manifest.files.map(\.resolvedInstallPath))
+      namesAreDistinct((manifest.files + manifest.optionalFiles).map(\.resolvedInstallPath))
     else { return .serial }
     return .pooled
   }
