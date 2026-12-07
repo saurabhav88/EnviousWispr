@@ -46,9 +46,23 @@ struct OnboardingReadiness: Equatable, Sendable {
   /// (plan M83).
   var polishFailed = false
   var microphoneGranted = false
+  /// Accessibility is ready: allowed, and with the #4923 posting check on, allowed with Override.
   var accessibilityGranted = false
+  /// #4923: allowed with Choose Apps, so the dictation key is blocked. Never ready.
+  var accessibilityLimited = false
+  /// #4923: allowed, and the posting answer for this grant has not arrived. Never ready; forward
+  /// and completion moves past Permissions wait for it.
+  var accessibilityChecking = false
 
   var permissionsGranted: Bool { microphoneGranted && accessibilityGranted }
+
+  /// #4923: the one mapping from the owner's committed classification to the blocking facts.
+  /// nil (not resolved yet) blocks with neither. Readiness (`accessibilityGranted`) is the
+  /// caller's choice: the measure sets it, the cached seed leaves it for the next measure.
+  mutating func setAccessibilityBlockingFacts(_ access: PermissionsService.AccessibilityAccess?) {
+    accessibilityLimited = access == .limited
+    accessibilityChecking = access == .pending
+  }
 
   /// A new language or engine makes the old speech facts stale (plan §3.3.1). Grants stay.
   mutating func clearSpeech() {
@@ -204,6 +218,31 @@ struct OnboardingTransition: Equatable, Sendable {
 enum OnboardingFlow {
   static func reduce(_ state: OnboardingFlowState, _ event: OnboardingEvent) -> OnboardingTransition
   {
+    let t = reduceTable(state, event)
+    // #4923: while Accessibility's answer is still on its way, nothing moves forward into the
+    // steps after Permissions or completes Setup (Key's Next, Practice, the film, a Downloads or
+    // recovery return). Moving back, and Macs without the posting check, are unchanged.
+    if t.outcome == .moved, t.state.readiness.accessibilityChecking, Self.movesForwardPastPermissions(
+      from: state.step, to: t.state.step)
+    {
+      return OnboardingTransition(
+        state: state, outcome: .refused("accessibility is checking"), effects: [])
+    }
+    return t
+  }
+
+  /// #4923: a move to a later step that is after Permissions (or completes Setup).
+  static func movesForwardPastPermissions(from: OnboardingStep, to: OnboardingStep) -> Bool {
+    let order = OnboardingStep.allCases
+    guard let a = order.firstIndex(of: from), let b = order.firstIndex(of: to), b > a else {
+      return false
+    }
+    return pastPermissions.contains(to) || to == .done
+  }
+
+  private static func reduceTable(
+    _ state: OnboardingFlowState, _ event: OnboardingEvent
+  ) -> OnboardingTransition {
     var s = state
     func move(_ step: OnboardingStep, _ extra: [OnboardingEffect] = []) -> OnboardingTransition {
       s.step = step
@@ -252,6 +291,22 @@ enum OnboardingFlow {
     // Facts are recorded at any step; they move the flow only where the table says.
     if case .readinessChanged(let fact) = event {
       s.readiness = fact
+      // #4923: a committed Choose Apps grant sends unfinished Setup back to Permissions, keeping
+      // every choice and download. Routes that would skip Permissions are dropped.
+      if fact.accessibilityLimited {
+        let wentPast = Self.pastPermissions.contains(state.step)
+          || (state.step == .downloads
+            && state.downloadsReturn.map(Self.pastPermissions.contains) == true)
+        let staleRoute =
+          s.recoveringReadiness
+          || s.downloadsReturn.map(Self.pastPermissions.contains) == true
+        if wentPast || staleRoute {
+          s.recoveringReadiness = false
+          if s.downloadsReturn.map(Self.pastPermissions.contains) == true { s.downloadsReturn = nil }
+          if wentPast { return move(.permissions) }
+          return OnboardingTransition(state: s, outcome: .noOp, effects: [.persistCheckpoint])
+        }
+      }
       switch state.step {
       case .permissions where fact.permissionsGranted:
         return finishRecovery(or: .key)
@@ -404,6 +459,10 @@ enum OnboardingFlow {
     default: return noOp
     }
   }
+
+  /// #4923: the unfinished steps after Permissions. A Choose Apps grant seen on one of them
+  /// returns Setup to Permissions.
+  static let pastPermissions: Set<OnboardingStep> = [.key, .gettingReady, .practice, .film]
 
   /// The step Back returns to; nil where Back does nothing.
   static func previousStep(_ step: OnboardingStep) -> OnboardingStep? {

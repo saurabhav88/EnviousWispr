@@ -410,6 +410,10 @@ public enum TimingConstants {
   /// Accessibility permission polling interval (seconds).
   public static let accessibilityPollIntervalSec: Double = 5.0
 
+  /// #4923: Accessibility polling while a Choose Apps repair runs (limited, through the removal
+  /// and the re-add), so a quick remove and re-add is not missed between two normal polls.
+  public static let accessibilityLimitedRepairPollIntervalSec: Double = 1.0
+
   /// Maximum recording duration before graceful auto-stop (seconds).
   /// Prevents runaway recordings from consuming unbounded memory/CPU.
   /// AudioCaptureManager has a hard emergency limit at 3660s; this fires earlier and gracefully.

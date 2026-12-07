@@ -10,6 +10,10 @@ struct SetupPermissionsScreen: View {
   let microphone: SetupPermissions.Microphone
   let accessibilityAllowed: Bool
   let accessibilityResolved: Bool
+  /// #4923: allowed with Choose Apps; the row shows the repair box instead of a request control.
+  let accessibilityLimited: Bool
+  /// #4923: the limited repair restart was refused; the box adds the quit-and-reopen line.
+  let limitedRelaunchRefused: Bool
   /// The dictation key's name for the Accessibility card ("such as Right Option").
   let dictationKey: String
   let actions: SetupPermissionsActions
@@ -25,19 +29,24 @@ struct SetupPermissionsScreen: View {
   /// `waiting` seeds the view-local waiting rows (render checks); a live screen starts with none.
   init(
     microphone: SetupPermissions.Microphone, accessibilityAllowed: Bool,
-    accessibilityResolved: Bool = true, dictationKey: String,
+    accessibilityResolved: Bool = true, accessibilityLimited: Bool = false,
+    limitedRelaunchRefused: Bool = false, dictationKey: String,
     actions: SetupPermissionsActions, onContinue: @escaping () -> Void,
     onBack: @escaping () -> Void, waiting: SetupPermissions.Waiting = .init()
   ) {
     self.microphone = microphone
     self.accessibilityAllowed = accessibilityAllowed
     self.accessibilityResolved = accessibilityResolved
+    self.accessibilityLimited = accessibilityLimited
+    self.limitedRelaunchRefused = limitedRelaunchRefused
     self.dictationKey = dictationKey
     self.actions = actions
     self.onContinue = onContinue
     self.onBack = onBack
     var seeded = waiting
-    seeded.sync(microphone: microphone, accessibilityAllowed: accessibilityAllowed)
+    // #4923: a limited grant ends the wait too; the repair box takes over that row.
+    seeded.sync(
+      microphone: microphone, accessibilityAllowed: accessibilityAllowed || accessibilityLimited)
     _waiting = State(initialValue: seeded)
   }
 
@@ -103,10 +112,16 @@ struct SetupPermissionsScreen: View {
     .onChange(of: accessibilityAllowed) { old, new in
       if new, !old { granted() }
     }
+    .onChange(of: accessibilityLimited) { _, limited in
+      if limited {
+        waiting.sync(microphone: microphone, accessibilityAllowed: true)
+      }
+    }
   }
 
   private func granted() {
-    waiting.sync(microphone: microphone, accessibilityAllowed: accessibilityAllowed)
+    waiting.sync(
+      microphone: microphone, accessibilityAllowed: accessibilityAllowed || accessibilityLimited)
     if !reduceMotion { burst += 1 }
   }
 
@@ -177,8 +192,27 @@ struct SetupPermissionsScreen: View {
   @ViewBuilder private var accessibilityRow: some View {
     switch SetupPermissions.accessibilityRow(
       microphone: microphone, accessibilityAllowed: accessibilityAllowed,
-      accessibilityResolved: accessibilityResolved)
+      accessibilityResolved: accessibilityResolved, accessibilityLimited: accessibilityLimited)
     {
+    case .limited:
+      VStack(spacing: DesignSpacing.md) {
+        HStack(spacing: DesignSpacing.xl) {
+          SetupPermissionTile(symbol: "accessibility", allowed: false)
+          rowText(title: "Accessibility", detail: "Needs one quick fix.")
+        }
+        .padding(.vertical, DesignSpacing.xl)
+        .padding(.horizontal, DesignSpacing.xxl)
+        .background(
+          RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obSurface)
+        )
+        .accessibilityElement(children: .combine)
+        ChooseAppsRepairBox(host: .setup, restartRefused: limitedRelaunchRefused) {
+          SetupPermissionButton(
+            title: "Open Settings", accessibilityName: "Open System Settings", waiting: false
+          ) { actions.openAccessibilitySettings() }
+        }
+      }
+      .modifier(SetupRise(delay: 0, reduceMotion: reduceMotion, duration: 0.3))
     case .allowed:
       SetupPermissionAllowedRow(
         symbol: "accessibility", title: "Accessibility",
@@ -275,7 +309,7 @@ struct SetupPermissionsScreen: View {
       Text(
         SetupPermissions.note(
           microphone, accessibilityAllowed: accessibilityAllowed, waiting: isWaiting,
-          accessibilityResolved: accessibilityResolved)
+          accessibilityResolved: accessibilityResolved, accessibilityLimited: accessibilityLimited)
       )
       .font(.firstRunCaption)
       .foregroundStyle(Color.obTextSecondary)

@@ -426,7 +426,8 @@ enum SetupGate {
   }
 
   /// Getting ready's permission rows: the microphone always (mockup `gateMic`), Accessibility
-  /// only when it is off (a revoked grant needs the way back).
+  /// only when it is off (a revoked grant needs the way back); never while #4923's posting
+  /// answer is still on its way.
   static func permissionRows(_ p: OnboardingDownloadsPresentation) -> [PermissionRow] {
     var rows = [
       PermissionRow(
@@ -439,7 +440,7 @@ enum SetupGate {
           : String(localized: "Needs your OK.", comment: "Setup Getting ready: microphone off."),
         done: p.microphoneGranted)
     ]
-    if !p.accessibilityGranted {
+    if !p.accessibilityGranted && !p.accessibilityChecking {
       rows.append(
         PermissionRow(
           id: "accessibility",
@@ -456,7 +457,7 @@ enum SetupGate {
   static func gettingReadyRoutes(_ p: OnboardingDownloadsPresentation) -> (
     permissions: Bool, withoutPolish: Bool
   ) {
-    let permissions = !p.microphoneGranted || !p.accessibilityGranted
+    let permissions = !p.microphoneGranted || (!p.accessibilityGranted && !p.accessibilityChecking)
     let withoutPolish: Bool = {
       switch p.polishPreparation {
       case .failed, .downloadStopped: return true

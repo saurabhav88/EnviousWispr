@@ -403,6 +403,24 @@ struct KeyboardListenerRecoveryTests {
       ])
   }
 
+  /// #4923: a listener made under Choose Apps holds a live token that hears nothing.
+  @Test("limited cleared replaces a live listener once; stopped or suspended installs nothing")
+  func limitClearedReplacesLiveListener() throws {
+    let rig = Rig()
+    rig.service.start()
+    let deaf = try #require(rig.effects.keyboardListenerToken)
+    rig.service.accessibilityLimitCleared()
+    #expect(rig.effects.keyboardListenerInstalls == 2 && rig.effects.removed.contains(deaf))
+    #expect(try #require(rig.effects.keyboardListenerToken) != deaf)
+    rig.service.suspend()
+    rig.service.accessibilityLimitCleared()
+    #expect(rig.effects.keyboardListenerInstalls == 2)
+    rig.service.resume()  // resume installs as usual
+    rig.service.stop()
+    rig.service.accessibilityLimitCleared()
+    #expect(rig.effects.keyboardListenerInstalls == 3 && rig.effects.keyboardListenerToken == nil)
+  }
+
   @Test("each failure episode reports once: one ended by success, a later one by suspend")
   func successiveFailureEpisodes() async {
     let rig = Rig()

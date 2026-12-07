@@ -119,6 +119,9 @@ final class OnboardingCoordinator {
       (@MainActor (_ deadline: ContinuousClock.Instant) async -> (
         microphone: Bool, accessibility: Bool
       )?)? = nil
+    /// #4923: the permission owner's Accessibility decision counter. Skip ahead reads it before
+    /// its fresh check and again at acceptance: a newer decision that blocks wins.
+    var accessibilityDecisionMark: (@MainActor () -> UInt64)? = nil
   }
 
   private let deps: Dependencies
@@ -259,6 +262,9 @@ final class OnboardingCoordinator {
     }
     minDiskGeneration = deps.refreshDiskSpace()
     isActive = true
+    // #4923: a restored later step meets the cached Accessibility answer before it is shown, so
+    // a Choose Apps grant saves and presents Permissions and a still-checking one blocks.
+    applyCachedAccessibilityBlock()
     onChange?()
     return true
   }
@@ -278,8 +284,21 @@ final class OnboardingCoordinator {
 
   // MARK: Events
 
+  /// #4923: whether `send(event)` would move the flow now, decided like `send` on the owner's
+  /// newest Accessibility answer. A screen whose press has an effect that must come first (a
+  /// result report, a one-time exit) asks this at click time and acts only on true.
+  func admits(_ event: OnboardingEvent) -> Bool {
+    guard isActive else { return false }
+    if case .readinessChanged = event {} else if applyCachedAccessibilityBlock() { return false }
+    return OnboardingFlow.reduce(state, event).outcome == .moved
+  }
+
   func send(_ event: OnboardingEvent) {
     guard isActive else { return }
+    // #4923: a press decides on the owner's newest Accessibility answer, even before the
+    // observation callback has re-measured readiness. A press made on a step that answer just
+    // left is consumed, never replayed on Permissions.
+    if case .readinessChanged = event {} else if applyCachedAccessibilityBlock() { return }
     let before = state
     var transition = OnboardingFlow.reduce(state, event)
     if case .refused(let why) = transition.outcome {
@@ -478,6 +497,7 @@ final class OnboardingCoordinator {
       onChange?()
       return false
     }
+    let markBefore = deps.accessibilityDecisionMark?()
     let grants: (microphone: Bool, accessibility: Bool)
     if let freshCheck = deps.freshPermissions {
       guard let checked = await freshCheck(.now + .seconds(2)) else {
@@ -502,6 +522,15 @@ final class OnboardingCoordinator {
       }
       return false
     }
+    // #4923: checked at acceptance, after every await: an Accessibility decision published since
+    // the fresh check began that is not full (turned off, Choose Apps, checking) wins over it.
+    if let markBefore, deps.accessibilityDecisionMark?() != markBefore,
+      let read = deps.readinessSources.accessibility, read() != .full
+    {
+      lastRefusal = "the Skip ahead offer is no longer current"
+      onChange?()
+      return false
+    }
     let postFacts = skipAheadFacts(verifiedPermissions: grants)
     guard postFacts.polishPick == pick, OnboardingSkipOffer.isEligible(postFacts) else {
       lastRefusal = "the Skip ahead offer is no longer current"
@@ -518,6 +547,8 @@ final class OnboardingCoordinator {
     fresh.engineWarm = true
     fresh.microphoneGranted = true
     fresh.accessibilityGranted = true
+    fresh.accessibilityLimited = false
+    fresh.accessibilityChecking = false
     send(.readinessChanged(fresh))
     // The polish model may itself have become ready in that pass: Practice opened with polish.
     guard state.step == .gettingReady else { return false }
@@ -579,12 +610,57 @@ final class OnboardingCoordinator {
 
   /// A readiness-relevant fact changed: clear the facts first, so an old pass (a replaced key, a
   /// revoked grant, an unloaded model) can never stand while the re-measure is pending, then
-  /// re-measure. Clearing never moves the flow backward.
+  /// re-measure. Clearing never moves the flow backward, except #4923: a committed Choose Apps
+  /// grant is carried into the cleared facts, so Setup returns to Permissions (and writes that
+  /// checkpoint) in this same main-actor turn, before any later Accessibility sample can ask for
+  /// the limited repair restart.
   func invalidateReadiness() {
     guard isActive else { return }
     readinessTask?.cancel()
-    send(.readinessChanged(OnboardingReadiness()))
+    var cleared = OnboardingReadiness()
+    seedAccessibilityFacts(&cleared)
+    send(.readinessChanged(cleared))
     refreshReadiness()
+  }
+
+  /// #4923: records a blocking Accessibility fact (limited, checking) that the cached
+  /// classification has and the current readiness lacks. A limited fact moves unfinished Setup
+  /// back to Permissions and saves that checkpoint (reducer), in this main-actor turn.
+  /// Returns whether it moved Setup to another step.
+  @discardableResult
+  func applyCachedAccessibilityBlock() -> Bool {
+    var readiness = state.readiness
+    seedAccessibilityFacts(&readiness)
+    let adds =
+      (readiness.accessibilityLimited && !state.readiness.accessibilityLimited)
+      || (readiness.accessibilityChecking && !state.readiness.accessibilityChecking)
+    guard adds else { return false }
+    readiness.accessibilityGranted = false
+    let step = state.step
+    send(.readinessChanged(readiness))
+    return state.step != step
+  }
+
+  /// #4923: called before a limited repair restart quits. Running Setup moves through `send`;
+  /// dormant Setup rewrites its saved checkpoint through the same reducer, with no window and
+  /// no download. Completed Setup and a checkpoint already on Permissions are left alone.
+  func saveForLimitedRestart() {
+    if isActive {
+      applyCachedAccessibilityBlock()
+      return
+    }
+    if let data = OnboardingCheckpoint.movedForLimitedAccessibility(
+      legacyState: deps.legacyState(), data: deps.checkpointData(), now: deps.now())
+    {
+      deps.writeCheckpoint(data)
+    }
+  }
+
+  /// #4923: the blocking Accessibility facts (limited, checking) from the owner's cached
+  /// classification. Readiness itself (granted) waits for the next measure.
+  private func seedAccessibilityFacts(_ readiness: inout OnboardingReadiness) {
+    guard let read = deps.readinessSources.accessibility else { return }
+    readiness.setAccessibilityBlockingFacts(read())
   }
 
   // MARK: Downloads

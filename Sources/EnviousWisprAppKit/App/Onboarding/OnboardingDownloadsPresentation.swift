@@ -55,6 +55,9 @@ struct OnboardingDownloadsPresentation: Equatable, Sendable {
   /// #4845: a paused polish transfer that keeps its partial bytes (Resume continues it). An update
   /// that never started reads paused too but has nothing to resume.
   var polishResumable = true
+  /// #4923: Accessibility is allowed and its posting answer has not arrived. Getting ready then
+  /// shows no Accessibility problem and no way back to Permissions; it still waits.
+  var accessibilityChecking = false
 
   static func make(
     state: OnboardingFlowState, block: OnboardingDownloadBlock?, warmFailed: Bool,
@@ -83,7 +86,8 @@ struct OnboardingDownloadsPresentation: Equatable, Sendable {
       warmFailed: warmFailed, microphoneGranted: readiness.microphoneGranted,
       accessibilityGranted: readiness.accessibilityGranted, downloadsFinished: downloadsFinished,
       isNetworkSlow: isNetworkSlow, isCountingDown: isCountingDown,
-      polishResumable: polish.map(polishResumable) ?? true)
+      polishResumable: polish.map(polishResumable) ?? true,
+      accessibilityChecking: readiness.accessibilityChecking)
   }
 
   /// One mapping, in priority order: an owner-reported failure, then readiness for the CURRENT

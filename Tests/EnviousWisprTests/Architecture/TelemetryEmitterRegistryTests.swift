@@ -330,13 +330,20 @@ struct TelemetryEmitterRegistryTests {
   /// `relaunch_refused`, `relaunch_cancelled`, `relaunch_fixed`, `relaunch_still_stuck` at most
   /// once per repair restart. No content. The row stays `ungraded`, unchanged. Reader: the #4532
   /// repair funnel query (`posthog-events.md`).
+  /// #4923: `permissionStatus` gains `resolvedAfterRelaunch:` (Bool `resolved_after_relaunch`,
+  /// omitted when nil), which changes that one site's enclosing-function identity again. Same
+  /// event, same single site. On macOS 27.3+ only: `status` gains `limited`; `context=launch` at
+  /// most once per launch (first reading limited) and `changed` per real classified change replace
+  /// the raw `changed` row there; `context=limited_relaunch` at most once per limited restart. No
+  /// content. The row stays `ungraded`, unchanged. Reader: the #4923 weekly query
+  /// (`posthog-events.md`).
   /// #5266: `modelDeliveryEvent` gains `intProperties:` (default empty; numeric values sent as
   /// numbers), which changes that one site's enclosing-function identity. Same family, same
   /// single site, no new event. `model_delivery.attempt_completed` gains seven additive fields
   /// (five strings omitted when unknown, `resumed` an always-present String, `parallel_files` an Int); cadence unchanged, no new
   /// row/month. The row stays `ungraded`, with its reader now named (the #5266 second-CDN query).
   static let sitesFingerprint =
-    "42805e6cb688fda0a58f8561394d4757eaea7dd7406daed4cb49ee05aea86e19"
+    "a902db8d86b49edb60846d59fadaf0a7f70d3a036dd9e5ce9a350416d424b32d"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

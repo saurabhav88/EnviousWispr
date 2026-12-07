@@ -1126,8 +1126,11 @@ public final class TelemetryService {
 
   /// #4532: `healID` is a random, content-free id for one Accessibility repair attempt, so the
   /// attempt's events (reset, restart, outcome) join across a relaunch. Omitted when nil.
+  /// #4923: `resolvedAfterRelaunch` is the limited restart's permission outcome (full after the
+  /// restart), sent only on that one event.
   public func permissionStatus(
-    permission: String, status: String, context: String, healID: String? = nil
+    permission: String, status: String, context: String, healID: String? = nil,
+    resolvedAfterRelaunch: Bool? = nil
   ) {
     var props: [String: String] = [
       "permission": permission,
@@ -1135,10 +1138,17 @@ public final class TelemetryService {
       "context": context,
     ]
     if let healID { props["heal_id"] = healID }
+    var properties: [String: Any] = props
+    var bools: [String: Bool] = [:]
+    if let resolvedAfterRelaunch {
+      bools["resolved_after_relaunch"] = resolvedAfterRelaunch
+      properties["resolved_after_relaunch"] = resolvedAfterRelaunch
+    }
     #if DEBUG
-      testEventHook?(CapturedTelemetryEvent(name: "permission.status", stringProps: props))
+      testEventHook?(
+        CapturedTelemetryEvent(name: "permission.status", stringProps: props, boolProps: bools))
     #endif
-    postHogLane.capture("permission.status", properties: props)
+    postHogLane.capture("permission.status", properties: properties)
   }
 
   // MARK: - Dictation Lifecycle

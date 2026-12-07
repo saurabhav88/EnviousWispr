@@ -123,6 +123,24 @@ struct SetupGateTests {
     #expect(SetupGate.gettingReadyRoutes(revoked).permissions)
   }
 
+  @Test("while Accessibility is checking, Getting ready shows no Accessibility problem and waits")
+  func checkingShowsNoProblem() {
+    // When this fails, a grant still waiting for its posting answer is shown as off, with a way
+    // back to Permissions that the answer a moment later makes wrong.
+    var checking = Self.p(
+      speech: .installed, polishPhase: .installed, prep: .ready, warm: true, ax: false)
+    checking.accessibilityChecking = true
+    #expect(SetupGate.permissionRows(checking).map(\.id) == ["microphone"])
+    #expect(!SetupGate.gettingReadyRoutes(checking).permissions)
+    var state = OnboardingFlowState()
+    state.readiness.accessibilityChecking = true
+    let made = P.make(
+      state: state, block: nil, warmFailed: false, queuedPolish: nil, isNetworkSlow: false,
+      isCountingDown: false, speechPhase: { _ in .installed }, polishPhase: { _ in nil },
+      downloadsFinished: true)
+    #expect(made.accessibilityChecking && !made.accessibilityGranted)
+  }
+
   @Test("Apple Intelligence unavailable and an expired cloud check are distinct, each with a route")
   func nonLocalPolish() {
     let afm = Self.p(

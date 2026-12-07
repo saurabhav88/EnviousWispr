@@ -86,6 +86,10 @@ struct OnboardingCoordinatorTests {
     var permissions = (microphone: true, accessibility: true)
     var freshPermissions:
       (@MainActor @Sendable (ContinuousClock.Instant) async -> (microphone: Bool, accessibility: Bool)?)?
+    /// #4923: the owner's Accessibility classification and decision counter; nil leaves them
+    /// unwired (the old behavior). Set before `coordinator()`.
+    var access: PermissionsService.AccessibilityAccess??
+    var mark: UInt64?
     var selected: ASRBackendType = .parakeet
     /// An upgrade-served Parakeet (P1): the base mirror stays `.notReady`, and only the owner's
     /// installed read settles the installation fact Setup's phase reads (as `SpeechModelLibrary`
@@ -168,6 +172,10 @@ struct OnboardingCoordinatorTests {
     func makeCoordinator(owners: OnboardingDownloadOwners, diskCache: VolumeSpaceCache? = nil)
       -> OnboardingCoordinator
     {
+      var accessRead: (() -> PermissionsService.AccessibilityAccess?)?
+      if access != nil { accessRead = { self.access ?? nil } }
+      var markRead: (@MainActor () -> UInt64)?
+      if mark != nil { markRead = { self.mark ?? 0 } }
       let sources = OnboardingReadinessSources(
         speechAdmitted: { engine in
           if engine == .parakeet, self.upgradeServed {
@@ -180,7 +188,8 @@ struct OnboardingCoordinatorTests {
         localPolish: { self.local[$0] },
         appleIntelligence: { .available },
         cloudEvidence: { _ in nil },
-        permissions: { self.permissions })
+        permissions: { self.permissions },
+        accessibility: accessRead)
       return OnboardingCoordinator(
         dependencies: .init(
           downloads: OnboardingDownloads(owners: owners), readinessSources: sources,
@@ -227,7 +236,8 @@ struct OnboardingCoordinatorTests {
           warmEngine: { self.warm?($0) ?? nil },
           onPracticeOutcome: { self.log.append("practice(\($0.rawValue))") },
           onCompleted: { self.log.append("onCompleted") },
-          freshPermissions: self.freshPermissions),
+          freshPermissions: self.freshPermissions,
+          accessibilityDecisionMark: markRead),
         trackTasksForTests: true)
     }
 
@@ -1264,5 +1274,111 @@ struct OnboardingCoordinatorTests {
     probe.handler = { _ in (true, true) }
     #expect(await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70))
     #expect(c.state.step == .practice && c.state.deferredPolish == "eg1.mini" && c.isPracticeUsable)
+  }
+
+  @Test("Choose Apps and checking reach Setup from the owner: restore, a press in the gap, dormant")
+  func limitedAndCheckingFromTheOwner() async throws {
+    // When this fails, a restored or running Setup moves on while Accessibility is still being
+    // checked, a Choose Apps grant leaves Setup on a later step until some later measure, or
+    // the Permissions step is shown before it is saved (a restart would reopen the later step).
+    let world = World()
+    world.access = .some(.pending)
+    world.speechPhase[.parakeet] = .installed
+    var practice = OnboardingFlowState()
+    practice.step = .practice
+    practice.choices = OnboardingChoices(languageMode: .auto, speech: .parakeet, polish: "eg1.mini")
+    practice.deferredPolish = "eg1.mini"
+    world.legacy = .needsPermissions
+    world.checkpoint = try OnboardingCheckpoint(
+      state: practice, startedAt: Date(timeIntervalSince1970: 1), savedAt: Date(timeIntervalSince1970: 2)
+    ).encoded()
+    let c = world.coordinator()
+    #expect(c.begin() && c.state.step == .practice && c.state.readiness.accessibilityChecking)
+    // A press with an effect asks first: refused forward, accepted back, nothing moved.
+    #expect(!c.admits(.skipPractice) && c.admits(.back) && c.state.step == .practice)
+    c.send(.skipPractice)
+    #expect(c.state.step == .practice, "a restored step moved on while checking")
+    c.invalidateReadiness()
+    #expect(c.state.readiness.accessibilityChecking, "invalidation dropped the checking state")
+
+    world.access = .some(.limited)  // published; the observation callback has not run yet
+    var savedWhenShown: OnboardingStep?
+    c.onChange = {
+      if c.state.step == .permissions, savedWhenShown == nil {
+        savedWhenShown = OnboardingCheckpoint.decode(world.checkpoint)?.step
+      }
+    }
+    let logBefore = world.log.count
+    c.send(.back)  // a press in that gap is consumed, never replayed on Permissions (Downloads)
+    #expect(c.state.step == .permissions && savedWhenShown == .permissions)
+    #expect(Array(world.log.dropFirst(logBefore)).first == "checkpoint(permissions)")
+    #expect(!world.log.dropFirst(logBefore).contains { $0.hasPrefix("request(") }, "a download restarted")
+    await c.settle()
+
+    // Restored Film with a cached Choose Apps grant: Permissions is saved, then shown.
+    var film = practice
+    film.step = .film
+    let filmSaved = try OnboardingCheckpoint(state: film, startedAt: .distantPast, savedAt: .distantPast).encoded()
+    let restored = World()
+    restored.access = .some(.limited)
+    restored.legacy = .settingUp
+    restored.checkpoint = filmSaved
+    let r = restored.coordinator()
+    var firstShown: (step: OnboardingStep, saved: OnboardingStep?)?
+    r.onChange = {
+      if firstShown == nil { firstShown = (r.state.step, OnboardingCheckpoint.decode(restored.checkpoint)?.step) }
+    }
+    #expect(r.begin())
+    #expect(firstShown?.step == .permissions && firstShown?.saved == .permissions, "Film was shown")
+    await r.settle()
+
+    // Dormant Setup (never begun this launch) saves the same checkpoint before the restart.
+    let dormant = World()
+    dormant.access = .some(.limited)
+    dormant.legacy = .settingUp
+    dormant.checkpoint = filmSaved
+    let d = dormant.coordinator()
+    d.saveForLimitedRestart()
+    let out = try #require(OnboardingCheckpoint.decode(dormant.checkpoint))
+    #expect(out.step == .permissions && out.choices == practice.choices && !d.isActive)
+  }
+
+  @Test("Skip ahead refuses a fresh full answer once a newer blocking decision has arrived")
+  func skipAheadRefusesASupersededFreshAnswer() async throws {
+    // When this fails, Practice opens on an Accessibility answer that Choose Apps (or turning it
+    // off) replaced while the microphone part of the check was still running.
+    @MainActor
+    final class Hold {
+      var resume: CheckedContinuation<(microphone: Bool, accessibility: Bool)?, Never>?
+      let started = BoundedWait.Signal()
+    }
+    for newerDecision in [true, false] {
+      let world = World()
+      world.speechPhase[.parakeet] = .installed
+      world.polishPhase[.egOne(.mini)] = .downloading(fraction: 0.3)
+      world.access = .some(.full)
+      world.mark = 7
+      let hold = Hold()
+      world.freshPermissions = { _ in
+        await withCheckedContinuation { cont in
+          hold.resume = cont
+          hold.started.fire()
+        }
+      }
+      let c = try Self.atGettingReady(world)
+      let press = Task { await c.acceptSkipAhead(pick: "eg1.mini", secondsLeft: 300, waitedSeconds: 70) }
+      // Bounded: if Skip ahead stops asking, this fails instead of hanging the run. No read was
+      // held then, so nothing is left to release.
+      try await BoundedWait.until(hold.started)
+      if newerDecision {  // Accessibility answered full; Choose Apps lands; the microphone ends
+        world.access = .some(.limited)
+        world.mark = 8
+      }
+      hold.resume?.resume(returning: (true, true))
+      let accepted = await press.value
+      #expect(accepted == !newerDecision, "newer decision: \(newerDecision)")
+      #expect((c.state.step == .practice) == !newerDecision)
+      await c.settle()
+    }
   }
 }

@@ -199,6 +199,9 @@ struct SetupPracticeScreen: View {
   var mayFocusEditor: @MainActor () -> Bool = { true }
   /// #4590: the live microphone level; the lips follow it while listening.
   var voiceLevel: (@MainActor () -> Double)? = nil
+  /// #4923: false while Accessibility's answer is on its way. The flow refuses the move to the
+  /// film then, so Continue and Skip practice are off instead of reporting a result it drops.
+  var forwardAllowed = true
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
   @Environment(\.openURL) private var openURL
@@ -413,7 +416,8 @@ struct SetupPracticeScreen: View {
   private var footer: some View {
     SetupFooter(
       title: state.needsPermission ? "Open System Settings" : "Continue",
-      isEnabled: state.needsPermission || state.canContinue(hasSucceeded: hasSucceeded),
+      isEnabled: state.needsPermission
+        || (forwardAllowed && state.canContinue(hasSucceeded: hasSucceeded)),
       action: primary
     ) {
       // A visible way back (founder 2026-11-13: Escape alone traps mouse-only people); never
@@ -423,8 +427,9 @@ struct SetupPracticeScreen: View {
         .disabled(state.inFlight)
       if state.canSkip(hasSucceeded: hasSucceeded) {
         SetupLinkButton(title: "Skip practice", quiet: true) {
-          if state.canSkip(hasSucceeded: hasSucceeded) { onSkip() }
+          if forwardAllowed && state.canSkip(hasSucceeded: hasSucceeded) { onSkip() }
         }
+        .disabled(!forwardAllowed)
       } else if hasSucceeded && !state.inFlight && state.acceptsFocus {
         Text("Next: a few quick tips.")
           .font(.firstRunCaption)
@@ -436,7 +441,7 @@ struct SetupPracticeScreen: View {
   private func primary() {
     if state.needsPermission {
       onOpenPermissions()
-    } else if state.canContinue(hasSucceeded: hasSucceeded) {
+    } else if forwardAllowed && state.canContinue(hasSucceeded: hasSucceeded) {
       onSucceeded()
     }
   }

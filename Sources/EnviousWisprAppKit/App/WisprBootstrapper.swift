@@ -303,7 +303,10 @@ package final class WisprBootstrapper {
     // pinned Dark never flashes white. `.system` clears the override (follow OS).
     AppearanceController.apply(settings.appearancePreference)
     // #4532: a completed Setup marks a returning user, so Grant may repair a stale entry.
+    // #4923: the event-posting check (Choose Apps) runs only on macOS 27.3 and later.
     let permissions = PermissionsService(
+      eventPostingReader: PermissionsService.liveEventPostingReader(
+        os: ProcessInfo.processInfo.operatingSystemVersion),
       onboardingEverCompleted: { [weak settings] in settings?.onboardingEverCompleted ?? false })
     // #1177 (Telemetry Bible Phase 8): inject the live LLM-module telemetry sink at the
     // composition root. This is the ONLY KeychainManager that gets `.live`; it carries
@@ -1085,6 +1088,10 @@ package final class WisprBootstrapper {
     // #4532 D3: a returning Accessibility grant installs the missing keyboard listener at once.
     permissions.onAccessibilityGranted = { [weak hotkeyService] in
       hotkeyService?.accessibilityDidReturn()
+    }
+    // #4923: limited (Choose Apps) became full: replace the deaf listener once.
+    permissions.onAccessibilityLimitCleared = { [weak hotkeyService] in
+      hotkeyService?.accessibilityLimitCleared()
     }
     // #4532 W3'': real listener install results settle a repair restart's outcome.
     hotkeyService.onListenerInstalled = { [weak permissions] in
@@ -4243,10 +4250,18 @@ package final class WisprBootstrapper {
       meetings: meetingCoordinator)
     // #4532 W2'': Grant while the shortcut is stuck restarts the app once, through the same safe
     // relaunch. While a dictation, a file import or Setup is busy it waits and then restarts
-    // (founder 2026-12-04), unless the shortcut recovers first.
-    permissions.requestRepairRelaunch = { [weak self] commit, notRelaunched, stillWanted in
+    // (founder 2026-12-04), unless the shortcut recovers first. #4923: a limited restart may close
+    // the Setup window (Setup reopens on its saved Permissions step); every other guard applies.
+    permissions.requestRepairRelaunch = { [weak self] kind, commit, notRelaunched, stillWanted in
       AppRelauncher.relaunchWhenIdle(
-        isBusy: { [weak self] in self?.repairRelaunchBusy ?? true }, stillWanted: stillWanted,
+        isBusy: { [weak self] in
+          guard let self else { return true }
+          Self.prepareRepairRelaunch(
+            kind: kind, stillWanted: stillWanted,
+            setupCompleted: settings.onboardingState == .completed,
+            saveSetup: { [weak self] in self?.setupSession.saveForLimitedRestart() })
+          return repairRelaunchBusy(kind)
+        }, stillWanted: stillWanted,
         onTerminationCommit: commit, onNotRelaunched: { notRelaunched($0 == .notWanted) })
     }
     AppLanguagePreference.live.forgetUnshippedOverride()
@@ -4410,15 +4425,42 @@ package final class WisprBootstrapper {
   /// accepted coverage; the waiting restart shows no waiting state and has no cancel, and other
   /// work is not tracked (subtitle and text exports, History Transcribe again and Polish again).
   /// Listed in the #4532 PR's Known limits.
-  private var repairRelaunchBusy: Bool {
+  private func repairRelaunchBusy(_ kind: PermissionsService.RepairRelaunchKind) -> Bool {
+    Self.repairRelaunchBusy(
+      kind: kind,
+      setupWindowShown: NSApp.windows.contains {
+        OnboardingWindowIdentity.matches($0) && ($0.isVisible || $0.isMiniaturized)
+      },
+      otherWorkBusy: repairRelaunchOtherWorkBusy)
+  }
+
+  /// #4923: before every limited restart check, unfinished Setup is saved on Permissions, so the
+  /// restart reopens it there whether Setup is running, dormant or never opened this launch. A
+  /// request that is no longer wanted writes nothing; completed Setup builds nothing.
+  static func prepareRepairRelaunch(
+    kind: PermissionsService.RepairRelaunchKind, stillWanted: () -> Bool, setupCompleted: Bool,
+    saveSetup: () -> Void
+  ) {
+    guard kind == .limited, !setupCompleted, stillWanted() else { return }
+    saveSetup()
+  }
+
+  /// #4923: the one place the Setup-window clause differs by kind; every other guard is shared.
+  static func repairRelaunchBusy(
+    kind: PermissionsService.RepairRelaunchKind, setupWindowShown: Bool, otherWorkBusy: Bool
+  ) -> Bool {
+    switch kind {
+    case .stuck: return otherWorkBusy || setupWindowShown
+    case .limited: return otherWorkBusy
+    }
+  }
+
+  private var repairRelaunchOtherWorkBusy: Bool {
     AppRelauncher.workInFlight(
       dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
       || meetingCoordinator.isMeetingActive
       || fileImportCoordinator.externalImportBlock != nil
       || !historyAudioExport.inFlight.isEmpty
-      || NSApp.windows.contains {
-        OnboardingWindowIdentity.matches($0) && ($0.isVisible || $0.isMiniaturized)
-      }
       // The shortcut box is recording a new binding (it suspends hotkeys while open).
       || hotkeyService.isSuspended
       // A sheet or modal holds a draft until Save (custom word edit, for one); a queued restart
