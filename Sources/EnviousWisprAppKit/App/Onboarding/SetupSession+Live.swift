@@ -48,6 +48,8 @@ extension SetupSession {
           permissions: SetupPermissionsSources(
             microphone: { owners.permissions.resolvedMicrophoneStatus },
             accessibilityAllowed: { owners.permissions.resolvedAccessibilityGranted },
+            accessibilityAccess: { owners.permissions.resolvedAccessibilityAccess },
+            limitedRelaunchRefused: { owners.permissions.limitedRelaunchRefused },
             dictationKey: {
               // The same spoken name the key screen reads for this binding.
               let record = owners.settings.shortcutBindings.record

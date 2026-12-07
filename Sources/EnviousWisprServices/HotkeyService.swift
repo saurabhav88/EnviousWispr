@@ -1551,6 +1551,15 @@ public final class HotkeyService {
     installKeyboardListener()
   }
 
+  /// #4923: Accessibility moved from limited (macOS 27.3 "Choose Apps") to full. A listener made
+  /// while limited holds a live token but hears nothing, so it is replaced now through the guarded
+  /// install, which releases a live token first. A stopped or suspended service installs nothing:
+  /// its `start()` or `resume()` installs as usual.
+  public func accessibilityLimitCleared() {
+    guard isEnabled, !isSuspended else { return }
+    installKeyboardListener()
+  }
+
   /// Route one failed listener install (#3848). A missing Accessibility grant is an OS permission
   /// condition, not our defect (founder 2026-10-17), reported once per failure run as
   /// `listenerAwaitingAccessibility`. With the grant, the failure may be ours and

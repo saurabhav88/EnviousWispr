@@ -48,6 +48,22 @@
       #expect(service.microphoneStatus == .denied && service.accessibilityGranted == false)
     }
 
+    @Test("a simulated Choose Apps grant shows Setup's repair with no prompt, pane or real read")
+    func simulatedLimited() async {
+      // When this fails, CLI UAT of the Choose Apps repair shows a real macOS prompt, opens System
+      // Settings, or Setup reads the real Accessibility state instead of the simulated one.
+      let calls = Calls()
+      let service = Self.service(calls)
+      service.simulated = .init(microphone: .authorized, accessibility: true, accessibilityLimited: true)
+      #expect(service.resolvedAccessibilityAccess == .limited && service.accessibilityLimited)
+      #expect(await service.liveSetupAccessibility() == .value(.limited))
+      SetupPermissionsActions.live(service).openAccessibilitySettings()
+      #expect(service.requestAccessibilityAccess() == false)
+      #expect(calls.opened.isEmpty && calls.requests == 0)
+      service.simulated = nil
+      #expect(service.resolvedAccessibilityAccess == .denied, "the real value returns")
+    }
+
     @Test("simulated requests show no prompt, open no pane and send no permission telemetry")
     func noPromptsNoTelemetry() async {
       let calls = Calls()
@@ -387,6 +403,16 @@
       let simulated = reply["simulated"] as? [String: Any]
       #expect((simulated?["permissions"] as? [String: Any])?["mic"] as? String == "granted")
       #expect(service.resolvedMicrophoneStatus == .authorized)
+      #expect(code(door.permissionsCommand(["ax": "maybe"])) == "badArgs")
+      guard case .ok(let limitedReply, _) = door.permissionsCommand(["ax": "limited"]) else {
+        Issue.record("limited refused")
+        return
+      }
+      #expect(service.resolvedAccessibilityAccess == .limited)
+      let limitedSim = limitedReply["simulated"] as? [String: Any]
+      #expect((limitedSim?["permissions"] as? [String: Any])?["ax"] as? String == "limited")
+      _ = door.permissionsCommand(["ax": "granted"])
+      #expect(service.resolvedAccessibilityAccess == .full, "granted clears the simulated limit")
       _ = door.fault(["name": "disk-short"])
       #expect(OnboardingDebugFaults.active == [.diskShort])
       _ = door.fault(["clear": true])

@@ -23,7 +23,12 @@ struct SetupFilmRoute: View {
       canSavePlayback: {
         model.state.step == .film && model.routeEpoch == epoch
       },
-      isVisible: model.isWindowVisible
+      isVisible: model.isWindowVisible,
+      exitAllowed: !model.state.readiness.accessibilityChecking,
+      mayExit: { finished in
+        model.state.step == .film && model.routeEpoch == epoch && model.isWindowVisible
+          && model.admits(finished ? .filmFinished : .skipFilm)
+      }
     )
     .onAppear { model.screenMounted(.film, epoch: epoch) }
   }
