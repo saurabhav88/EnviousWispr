@@ -601,6 +601,37 @@ final class AsyncHold: @unchecked Sendable {
     }
   }
 
+  @Test func anOversizedBodyBeforeFailoverNeverPushesProgressPastTheTotal() async throws {
+    // #5266: the mirror sends 17 MiB without Content-Length for a 1 MiB file, so
+    // the writer reports 16 MiB before the size gate refuses it; the backup then
+    // serves the right bytes. Progress is bounded per file, so the bar (which
+    // only rises) never shows more than the model's total.
+    let content = Data(repeating: 7, count: 1 << 20)
+    let manifest = try ManifestFixture.manifest(files: [("big.bin", content, "big.bin")])
+    let staging = try makeStaging()
+    let progress = ProgressLog()
+    try await withStubs {
+      DeliveryStubProtocol.enqueue(
+        url: "https://mirror.invalid.example/base/big.bin",
+        .init(status: 200, headers: [:], body: Data(repeating: 7, count: 17 << 20)))
+      DeliveryStubProtocol.enqueue(
+        url: "https://upstream.invalid.example/base/big.bin",
+        .init(
+          status: 200, headers: ["Content-Length": String(content.count)], body: content))
+      let fetch = ManifestFetchTask(
+        manifest: manifest, stagingDirectory: staging, sources: manifest.sources,
+        componentsToFetch: ["big.bin"], verifiedInPlaceBytes: 0,
+        onProgress: { written, _ in progress.append(written) },
+        onSourceFailover: { _, _, _ in }, backoffSleep: { _ in }, jitterFraction: { 1.0 })
+      let outcome = try await fetch.run()
+      #expect(outcome.finalSourceID == "backup")
+      #expect(!progress.all.isEmpty)
+      #expect(
+        progress.all.allSatisfy { $0 <= manifest.totalBytes },
+        "progress went past the total: \(progress.all.max() ?? 0) > \(manifest.totalBytes)")
+    }
+  }
+
   @Test func bytesWrittenByAFailedRequestCountInTheTransferSummary() async throws {
     // #5266: the first GET writes 16 MiB of a 17 MiB file (one progress report
     // at the writer's 16 MiB dial), then its connection drops; the retry
@@ -2356,6 +2387,11 @@ extension ManifestFetchTaskTests {
     try fm.createDirectory(at: empty, withIntermediateDirectories: true)
     #expect(path(one, empty) == .pooled)
 
+    let (unicode, _, _) = try Self.pooledManifest(names: ["\u{3C3}.bin", "b.bin"])
+    #expect(
+      ManifestFetchTask.transferPath(
+        manifest: unicode, effectiveSources: unicode.sources, donorDirectory: nil,
+        staging: absent) == .serial, "a non-ASCII install name keeps the serial path")
     #expect(path(two, absent, effective: 1) == .serial, "two declared, one effective")
     #expect(path(two, absent, effective: 2) == .serial)
     #expect(path(one, absent, donor: root.appendingPathComponent("donor")) == .serial)

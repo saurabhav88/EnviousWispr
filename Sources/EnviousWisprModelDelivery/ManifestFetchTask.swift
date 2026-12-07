@@ -152,7 +152,13 @@ struct ManifestFetchTask {
     donorDirectory: URL?, staging: URL
   ) -> TransferPath {
     guard manifest.sources.count == 1, effectiveSources.count == 1, donorDirectory == nil,
-      stagingIsFresh(staging) == true
+      stagingIsFresh(staging) == true,
+      // Name equivalence on a case-insensitive volume is only certain for
+      // ASCII; any other install name keeps today's serial path, where no two
+      // jobs write at once.
+      (manifest.files + manifest.optionalFiles).allSatisfy({
+        $0.resolvedInstallPath.unicodeScalars.allSatisfy(\.isASCII)
+      })
     else { return .serial }
     return .pooled
   }
@@ -859,7 +865,10 @@ struct ManifestFetchTask {
           // #5266: the ledger orders nothing by arrival; it only raises.
           Task { await ledger.noteWritten(ledgerKey, bytes: written, size: expectedSize) }
         } else {
-          onProgressCallback(progressBase + written, totalBytes)
+          // #5266: bounded by this file's (or part's) size, so an oversized
+          // body the size gate later refuses cannot raise the higher-only bar
+          // past the total.
+          onProgressCallback(progressBase + min(written, expectedSize), totalBytes)
         }
       },
       onValidatedResponse: { http in
