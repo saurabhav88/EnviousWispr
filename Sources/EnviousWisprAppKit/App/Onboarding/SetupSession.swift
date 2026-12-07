@@ -161,6 +161,12 @@ final class SetupSession {
     components?.screenSources.practiceProgress?.reset()
   }
 
+  /// #4923: before a limited repair restart quits, the coordinator saves Setup on Permissions,
+  /// running or dormant (no window, no download). Completed Setup writes nothing.
+  func saveForLimitedRestart() {
+    ensureComponents().coordinator.saveForLimitedRestart()
+  }
+
   private func ensureComponents() -> Components {
     if let components { return components }
     let built = makeComponents(self)

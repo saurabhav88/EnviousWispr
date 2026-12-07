@@ -30,7 +30,9 @@ enum SetupPermissions {
 
   /// What each row shows (mockup `micGranted`/`micAsk`/`micFix`, `axGranted`/`axAsk`/`axLater`).
   enum MicrophoneRow: Equatable { case checking, allowed, ask, fix }
-  enum AccessibilityRow: Equatable { case allowed, ask, later }
+  /// `limited` (#4923): allowed with Choose Apps; the row says it needs one quick fix and the
+  /// repair box replaces the ordinary request control.
+  enum AccessibilityRow: Equatable { case allowed, ask, later, limited }
 
   /// The two permissions the screen asks for; a row waits for System Settings after Open Settings.
   enum Permission: Hashable { case microphone, accessibility }
@@ -47,11 +49,34 @@ enum SetupPermissions {
   /// Accessibility is asked only once the microphone is allowed ("Step 2 of 2" until then) and
   /// stays non-actionable while Accessibility status has not yet resolved.
   static func accessibilityRow(
-    microphone: Microphone, accessibilityAllowed: Bool, accessibilityResolved: Bool = true
+    microphone: Microphone, accessibilityAllowed: Bool, accessibilityResolved: Bool = true,
+    accessibilityLimited: Bool = false
   ) -> AccessibilityRow {
     guard accessibilityResolved else { return .later }
+    if accessibilityLimited { return .limited }
     if accessibilityAllowed { return .allowed }
     return microphone == .allowed ? .ask : .later
+  }
+
+  /// #4923: where the Accessibility state comes from: the permission owner's classification, or
+  /// raw trust where no classification is wired.
+  enum AccessibilityInput: Equatable {
+    case classified(PermissionsService.AccessibilityAccess?)
+    case raw(Bool?)
+  }
+
+  /// #4923: the screen's Accessibility inputs. With the classification only full is allowed, and
+  /// pending reads as not resolved yet (Checking, no progress); raw trust behaves as before.
+  static func accessibilityInputs(_ input: AccessibilityInput) -> (
+    allowed: Bool, resolved: Bool, limited: Bool
+  ) {
+    switch input {
+    case .classified(nil), .classified(.pending?): (false, false, false)
+    case .classified(.denied?): (false, true, false)
+    case .classified(.limited?): (false, true, true)
+    case .classified(.full?): (true, true, false)
+    case .raw(let allowed): (allowed ?? false, allowed != nil, false)
+    }
   }
 
   static func bothAllowed(
@@ -94,8 +119,9 @@ enum SetupPermissions {
 
   static func note(
     _ microphone: Microphone, accessibilityAllowed: Bool, waiting: Bool,
-    accessibilityResolved: Bool = true
+    accessibilityResolved: Bool = true, accessibilityLimited: Bool = false
   ) -> LocalizedStringKey {
+    if accessibilityLimited && accessibilityResolved { return "Setup goes on by itself once it's fixed." }
     if waiting { return "Waiting for the switch in System Settings…" }
     if microphone == .checking || !accessibilityResolved { return "Checking permissions…" }
     return bothAllowed(
@@ -170,6 +196,8 @@ struct SetupPermissionsActions {
   /// Accessibility: `again` is false on the first press (the macOS alert that lists the app) and
   /// true afterwards (the Accessibility pane), so a person who dismissed the alert is not stuck.
   var accessibility: @MainActor (_ again: Bool) -> Void
+  /// #4923: the repair box's Open Settings, straight to System Settings (never a request).
+  var openAccessibilitySettings: @MainActor () -> Void = {}
 
   /// The live owners. While the DEBUG simulation is on, every path shows no prompt and opens no
   /// pane (`PermissionsService.simulated`).
@@ -182,6 +210,7 @@ struct SetupPermissionsActions {
         } else {
           _ = permissions.requestAccessibilityAccess()
         }
-      })
+      },
+      openAccessibilitySettings: { permissions.openAccessibilitySettings() })
   }
 }

@@ -340,15 +340,20 @@ public final class PermissionsService {
     public var microphoneStatus: AVAuthorizationStatus
     public var calendarStatus: CalendarAccess.Status
     public var accessibilityGranted: Bool
+    /// #4923: the event-posting answer paired with a trusted seed; nil = none yet. Read only when
+    /// the service has a posting reader.
+    public var accessibilityEventPosting: Bool?
 
     public init(
       microphoneStatus: AVAuthorizationStatus = .notDetermined,
       calendarStatus: CalendarAccess.Status = .notAsked,
-      accessibilityGranted: Bool = false
+      accessibilityGranted: Bool = false,
+      accessibilityEventPosting: Bool? = nil
     ) {
       self.microphoneStatus = microphoneStatus
       self.calendarStatus = calendarStatus
       self.accessibilityGranted = accessibilityGranted
+      self.accessibilityEventPosting = accessibilityEventPosting
     }
 
     public static let authorized = Snapshot(
@@ -363,6 +368,28 @@ public final class PermissionsService {
     case calendar
   }
 
+  /// #4923: what Accessibility lets the app do. On macOS 27.3 "Choose Apps" leaves Accessibility
+  /// trusted but blocks event posting, so the dictation key hears nothing (limited); only
+  /// "Override System Protections" is full. Without a posting reader (older macOS, tests) a
+  /// trusted read is full, as before.
+  public enum AccessibilityAccess: Equatable, Sendable {
+    /// Accessibility is not trusted.
+    case denied
+    /// Trusted, and the posting answer for this grant has not arrived yet: never treated as full.
+    case pending
+    /// Trusted, but event posting is blocked (Choose Apps on macOS 27.3).
+    case limited
+    /// Trusted and posting works, or no posting check runs on this Mac.
+    case full
+  }
+
+  /// #4923: one background Accessibility read. `posting` is read only when trusted and a posting
+  /// reader exists; nil otherwise, and nil for an Accessibility-only answer (a prompt, a click).
+  struct AccessibilityReading: Equatable, Sendable {
+    var trusted: Bool
+    var posting: Bool?
+  }
+
   public private(set) var microphoneStatus: AVAuthorizationStatus
   /// #4017: calendar access, stored so the EnviousMeet page's rows redraw when it changes.
   /// Refreshed after each request and when the app becomes active.
@@ -374,14 +401,30 @@ public final class PermissionsService {
       guard !isSimulated, accessibilityGranted else { return }
       // #4532 D2: remember that Accessibility worked for this build on this Mac.
       markAccessibilityEverGranted()
-      // #4532 D3: a real false-to-true edge, once (never the first resolved read).
-      if !oldValue && !suppressGrantEdge { onAccessibilityGranted?() }
+      // #4532 D3: a real false-to-true edge, once (never the first resolved read). #4923: not
+      // during a limited repair episode; its paired re-add sample decides the one listener action.
+      if !oldValue && !suppressGrantEdge && limitedRepair == nil { onAccessibilityGranted?() }
     }
   }
+
+  /// #4923: the classified Accessibility state; nil before the first read resolves. Written only
+  /// by `publishAccessibility()`, always before `accessibilityGranted`, so the grant callback and
+  /// every observer see both. `accessibilityGranted` keeps meaning raw Accessibility trust.
+  public private(set) var accessibilityAccess: AccessibilityAccess? = nil
+
+  /// #4923: true while Accessibility is trusted but event posting is blocked (Choose Apps).
+  public var accessibilityLimited: Bool { accessibilityAccess == .limited }
+
+  /// #4923: whether this service pairs each trusted read with an event-posting read. Off by
+  /// default; then a trusted read is full (the behavior before #4923).
+  public let eventPostingCheckEnabled: Bool
 
   private var realMicrophoneStatus: AVAuthorizationStatus
   private var realCalendarStatus: CalendarAccess.Status
   private var realAccessibilityGranted: Bool
+  /// #4923: the real posting answer paired with the current real grant. Cleared by a denied read,
+  /// so a new grant never borrows an earlier grant's answer; nil while that grant has none.
+  private var realEventPosting: Bool? = nil
 
   private var hasResolvedMicrophone: Bool
   private var hasResolvedCalendar: Bool
@@ -570,7 +613,17 @@ public final class PermissionsService {
       refreshAccessibilityStatus()
       restartMonitoringIfNeeded()
     }
+    invalidateIneligibleRepairRelaunch()  // #4923: an ended stuck episode never restarts later
     onPermissionChange?()
+  }
+
+  /// #4532 W2'' / #4923: why a repair restart is asked for. AppKit's busy check differs only in
+  /// the Setup window, which a limited restart may close (Setup reopens on its saved step).
+  public enum RepairRelaunchKind: Sendable, Equatable {
+    /// The shortcut listener cannot make a tap (#4532); Grant asked.
+    case stuck
+    /// A confirmed re-add still reads limited (#4923); the app asks once by itself.
+    case limited
   }
 
   /// #4532 W2'': restarts the app once to repair a stuck listener; wired by AppKit, nil = none.
@@ -578,13 +631,33 @@ public final class PermissionsService {
   public var requestRepairRelaunch:
     (
       @MainActor (
+        _ kind: RepairRelaunchKind,
         _ commit: @escaping @MainActor () -> Void,
         _ notRelaunched: @escaping @MainActor (_ cancelled: Bool) -> Void,
         _ stillWanted: @escaping @MainActor () -> Bool
       ) -> Void
     )?
-  /// The episode whose restart request is pending; a repeat click shares its outcome.
-  private var repairRelaunchPendingID: String?
+
+  /// One repair restart request: its kind and the episode (stuck) or edge (limited) id.
+  private struct RepairRelaunchRequest: Equatable {
+    let kind: RepairRelaunchKind
+    let id: String
+  }
+  /// One hand-off to AppKit: a request plus its own submission id, so a callback from an earlier
+  /// submission of the same episode (a manual retry after a refusal) is told apart.
+  private struct RepairRelaunchSubmission {
+    let request: RepairRelaunchRequest
+    let token = UUID()
+    /// Latched once the request is no longer eligible: it never becomes wanted again, even if the
+    /// state comes back before AppKit checks. The slot stays owned until its own callback.
+    var invalidated = false
+  }
+  /// #4923: the one submission handed to AppKit (waiting or quitting), across both kinds. Only its
+  /// own callbacks release it or commit.
+  private var relaunchOwner: RepairRelaunchSubmission?
+  /// A request that arrived while another owned the slot; handed over, if still wanted, when the
+  /// owner is cancelled or refused.
+  private var relaunchWaiting: RepairRelaunchRequest?
   /// A repair restart ran this episode: Grant opens the pane until a real install succeeds.
   private var repairRestartSpent = false
   /// The current stuck episode's id: set on the stuck transition, ended when stuck clears or a
@@ -664,6 +737,20 @@ public final class PermissionsService {
     return hasResolvedAccessibility ? realAccessibilityGranted : nil
   }
 
+  /// #4923: the one Accessibility classification Setup reads, cached. Pending (a trusted answer
+  /// still waiting for its posting answer, or with the posting check on no answer at all yet) is
+  /// never ready. With the check off it is nil until the first read and a trusted read is full,
+  /// so Setup keeps its old behavior.
+  public var resolvedAccessibilityAccess: AccessibilityAccess? {
+    #if DEBUG
+      if let simAX = simulated?.accessibility {
+        return simAX ? (simulated?.accessibilityLimited == true ? .limited : .full) : .denied
+      }
+    #endif
+    guard hasResolvedAccessibility else { return eventPostingCheckEnabled ? .pending : nil }
+    return accessibilityAccess
+  }
+
   /// #4532 W1'': which Accessibility warning the menu, the History banner and the Permissions row
   /// show. The stuck kinds name what Grant does now.
   public enum AccessibilityWarning: Equatable, Sendable {
@@ -673,6 +760,9 @@ public final class PermissionsService {
     case stuckWillRestart
     /// Stuck after the repair restart (or no restart is available): Grant opens the pane.
     case stuckOpensSettings
+    /// #4923: allowed with Choose Apps, so the dictation key is blocked; Fix Now opens the
+    /// Permissions settings page, where the user switches to Override.
+    case limited
   }
 
   /// The one warning projection, ignoring dismissal; nil when nothing is wrong. Stuck wins over
@@ -682,6 +772,9 @@ public final class PermissionsService {
   public var accessibilityProblem: AccessibilityWarning? {
     // Nothing shows before the first Accessibility read resolves (#4973).
     guard resolvedAccessibilityGranted != nil else { return nil }
+    // #4923: limited wins over stuck. A Choose Apps grant also leaves the listener deaf, and a
+    // repair restart or Smart Grant cannot fix it; only switching to Override can.
+    if accessibilityAccess == .limited { return .limited }
     if accessibilityStuck, !isSimulated, selfHeal != nil, accessibilityGranted {
       let restarts = selfHeal != nil && !repairRestartSpent && requestRepairRelaunch != nil
       return restarts ? .stuckWillRestart : .stuckOpensSettings
@@ -694,10 +787,15 @@ public final class PermissionsService {
   /// stuck episode only (the menu ignores it: `menuAccessibilityWarning`).
   public var accessibilityWarning: AccessibilityWarning? {
     guard let problem = accessibilityProblem else { return nil }
-    if problem == .notAllowed {
+    switch problem {
+    case .notAllowed:
       return accessibilityWarningDismissed ? nil : problem
+    case .limited:
+      // #4923: a limited dismissal hides the History banner for that limited episode only.
+      return dismissedLimitedEpisode == limitedEpisode ? nil : problem
+    case .stuckWillRestart, .stuckOpensSettings:
+      return dismissedStuckEpisode == stuckEpisode ? nil : problem
     }
-    return dismissedStuckEpisode == stuckEpisode ? nil : problem
   }
 
   /// The menu bar's warning: a stuck shortcut stays in the menu after the History banner is
@@ -716,6 +814,24 @@ public final class PermissionsService {
   /// Counts stuck transitions this launch; a History dismissal names the episode it hid.
   private var stuckEpisode = 0
   private var dismissedStuckEpisode: Int?
+  /// #4923: counts entries into limited this launch; a History dismissal names the one it hid.
+  private var limitedEpisode = 0
+  private var dismissedLimitedEpisode: Int?
+
+  /// #4923: everything an observer reads about Accessibility. A change in any part notifies
+  /// `onPermissionChange`, also when raw trust and warning visibility stay the same.
+  private struct AccessibilityPublication: Equatable {
+    var granted: Bool
+    var access: AccessibilityAccess?
+    var warning: AccessibilityWarning?
+    var menuWarning: AccessibilityWarning?
+  }
+
+  private var accessibilityPublication: AccessibilityPublication {
+    AccessibilityPublication(
+      granted: accessibilityGranted, access: accessibilityAccess, warning: accessibilityWarning,
+      menuWarning: menuAccessibilityWarning)
+  }
 
   private let accessibilityReader: @Sendable () -> Bool
   private let microphoneReader: @Sendable () -> AVAuthorizationStatus
@@ -725,14 +841,20 @@ public final class PermissionsService {
   private let calendarReader: @Sendable () -> CalendarAccess.Status
   private let calendarRequester: @Sendable () async -> Bool
   private let emitTelemetry: @MainActor (String, String, String) -> Void
+  private let emitLimitedRelaunchOutcome: @MainActor (String, String, Bool) -> Void
   private let permissionPollIntervalNanoseconds: UInt64
+  private let limitedRepairPollIntervalNanoseconds: UInt64
 
-  private let accessibilityLane: PermissionQueryLane<Bool>
+  private let accessibilityLane: PermissionQueryLane<AccessibilityReading>
+  /// #4923: trust alone, for `liveAccessibilityGranted` (History paste and other trust-only
+  /// callers), so a slow posting read never delays a trust answer that does not use it.
+  private let accessibilityTrustLane: PermissionQueryLane<Bool>
   private let microphoneLane: PermissionQueryLane<AVAuthorizationStatus>
   private let calendarLane: PermissionQueryLane<CalendarAccess.Status>
 
   public init(
     accessibilityReader: @escaping @Sendable () -> Bool = { AXIsProcessTrusted() },
+    eventPostingReader: (@Sendable () -> Bool)? = nil,
     microphoneReader: @escaping @Sendable () -> AVAuthorizationStatus = {
       AVCaptureDevice.authorizationStatus(for: .audio)
     },
@@ -749,8 +871,17 @@ public final class PermissionsService {
     emitTelemetry: @escaping @MainActor (String, String, String) -> Void = {
       TelemetryService.shared.permissionStatus(permission: $0, status: $1, context: $2)
     },
+    emitLimitedRelaunchOutcome: @escaping @MainActor (
+      _ status: String, _ id: String, _ resolved: Bool
+    ) -> Void = {
+      TelemetryService.shared.permissionStatus(
+        permission: "accessibility", status: $0, context: "limited_relaunch", healID: $1,
+        resolvedAfterRelaunch: $2)
+    },
     permissionPollIntervalNanoseconds: UInt64 = UInt64(
       TimingConstants.accessibilityPollIntervalSec * 1_000_000_000),
+    limitedRepairPollIntervalNanoseconds: UInt64 = UInt64(
+      TimingConstants.accessibilityLimitedRepairPollIntervalSec * 1_000_000_000),
     initialSnapshot: Snapshot? = nil,
     selfHeal: AccessibilitySelfHeal? = .live,
     onboardingEverCompleted: @escaping @MainActor () -> Bool = { false },
@@ -758,6 +889,7 @@ public final class PermissionsService {
     now: @escaping () -> Date = Date.init
   ) {
     self.accessibilityReader = accessibilityReader
+    self.eventPostingCheckEnabled = eventPostingReader != nil
     self.microphoneReader = microphoneReader
     self.microphoneRequester = microphoneRequester
     self.openMicrophoneSettings = openMicrophoneSettings
@@ -765,7 +897,9 @@ public final class PermissionsService {
     self.calendarReader = calendarReader
     self.calendarRequester = calendarRequester
     self.emitTelemetry = emitTelemetry
+    self.emitLimitedRelaunchOutcome = emitLimitedRelaunchOutcome
     self.permissionPollIntervalNanoseconds = permissionPollIntervalNanoseconds
+    self.limitedRepairPollIntervalNanoseconds = limitedRepairPollIntervalNanoseconds
     self.selfHeal = selfHeal
     self.onboardingEverCompleted = onboardingEverCompleted
     self.flagStore = flagStore
@@ -776,12 +910,18 @@ public final class PermissionsService {
       self.realMicrophoneStatus = initialSnapshot.microphoneStatus
       self.realCalendarStatus = initialSnapshot.calendarStatus
       self.realAccessibilityGranted = initialSnapshot.accessibilityGranted
+      let seededPosting =
+        initialSnapshot.accessibilityGranted ? initialSnapshot.accessibilityEventPosting : nil
+      self.realEventPosting = seededPosting
       self.microphoneStatus = initialSnapshot.microphoneStatus
       self.calendarStatus = initialSnapshot.calendarStatus
       self.accessibilityGranted = initialSnapshot.accessibilityGranted
       self.hasResolvedMicrophone = true
       self.hasResolvedCalendar = true
       self.hasResolvedAccessibility = true
+      self.accessibilityAccess = Self.classify(
+        trusted: initialSnapshot.accessibilityGranted, posting: seededPosting,
+        checked: eventPostingReader != nil)
     } else {
       self.realMicrophoneStatus = .notDetermined
       self.realCalendarStatus = .notAsked
@@ -794,8 +934,19 @@ public final class PermissionsService {
       self.hasResolvedAccessibility = false
     }
 
+    // #4923: Accessibility first; posting only when trusted, in the same background read, so a
+    // trusted answer always arrives with its own posting answer.
     self.accessibilityLane = PermissionQueryLane(
       label: "com.enviouswispr.permissions.accessibility",
+      reader: {
+        let trusted = accessibilityReader()
+        guard trusted, let eventPostingReader else {
+          return AccessibilityReading(trusted: trusted, posting: nil)
+        }
+        return AccessibilityReading(trusted: true, posting: eventPostingReader())
+      })
+    self.accessibilityTrustLane = PermissionQueryLane(
+      label: "com.enviouswispr.permissions.accessibility-trust",
       reader: accessibilityReader)
     self.microphoneLane = PermissionQueryLane(
       label: "com.enviouswispr.permissions.microphone",
@@ -804,8 +955,8 @@ public final class PermissionsService {
       label: "com.enviouswispr.permissions.calendar",
       reader: calendarReader)
 
-    self.accessibilityLane.onPublish = { [weak self] granted in
-      self?.applyAccessibilityResult(granted)
+    self.accessibilityLane.onPublish = { [weak self] reading in
+      self?.applyAccessibilityResult(reading, confirmed: true)
     }
     self.microphoneLane.onPublish = { [weak self] status in
       self?.applyMicrophoneResult(status)
@@ -840,10 +991,17 @@ public final class PermissionsService {
     public struct SimulatedPermissions: Equatable, Sendable {
       public var microphone: AVAuthorizationStatus?
       public var accessibility: Bool?
+      /// #4923: with `accessibility: true`, simulates a Choose Apps grant (limited). Ignored
+      /// unless `accessibility` is true.
+      public var accessibilityLimited: Bool
 
-      public init(microphone: AVAuthorizationStatus? = nil, accessibility: Bool? = nil) {
+      public init(
+        microphone: AVAuthorizationStatus? = nil, accessibility: Bool? = nil,
+        accessibilityLimited: Bool = false
+      ) {
         self.microphone = microphone
         self.accessibility = accessibility
+        self.accessibilityLimited = accessibilityLimited
       }
     }
 
@@ -852,14 +1010,16 @@ public final class PermissionsService {
         simulationGeneration &+= 1
         microphoneStatus = simulated?.microphone ?? realMicrophoneStatus
         suppressGrantEdge = true
-        accessibilityGranted = simulated?.accessibility ?? realAccessibilityGranted
+        publishAccessibility()
         suppressGrantEdge = false
+        restartMonitoringIfNeeded()  // #4923: a simulated limited grant is watched like a real one
+        invalidateIneligibleRepairRelaunch()  // a simulation ends any waiting restart for good
         if simulated?.microphone == nil {
           microphoneLane.invalidate()
           microphoneLane.trigger()
         }
         if simulated?.accessibility == nil {
-          accessibilityLane.invalidate()
+          invalidateAccessibilityReads()
           accessibilityLane.trigger()
         }
         resolveInitialSnapshotGatesIfReady()
@@ -884,31 +1044,127 @@ public final class PermissionsService {
     return realStatus
   }
 
-  private func effectiveAccessibility(_ realGranted: Bool) -> Bool {
-    #if DEBUG
-      if let accessibility = simulated?.accessibility { return accessibility }
-    #endif
-    return realGranted
+  /// #4923: the classification for one trusted answer and its posting answer.
+  /// #4923: the production posting reader. Choose Apps exists from macOS 27.3; older systems get
+  /// no reader, so the check is off and Accessibility stays AX-only there. The lane calls the
+  /// reader only after AX reads trusted.
+  public static func liveEventPostingReader(
+    os: OperatingSystemVersion,
+    preflight: @escaping @Sendable () -> Bool = { CGPreflightPostEventAccess() }
+  ) -> (@Sendable () -> Bool)? {
+    os.majorVersion > 27 || (os.majorVersion == 27 && os.minorVersion >= 3) ? preflight : nil
   }
 
+  /// `permission.status` value for a committed classification (#4923); pending is never one.
+  private static func statusName(_ access: AccessibilityAccess) -> String? {
+    switch access {
+    case .full: "granted"
+    case .denied: "denied"
+    case .limited: "limited"
+    case .pending: nil
+    }
+  }
+
+  /// The last committed real classification `permission.status` accounted for (#4923).
+  private var reportedAccess: AccessibilityAccess?
+
+  /// #4923, posting check on: one `permission.status` per committed classification change, from
+  /// the real values (never a DEBUG simulation, never pending). The first committed value is the
+  /// launch state: only a limited one is sent, as `launch`. Later changes are `changed`. This
+  /// replaces the raw-trust `changed` row while the check is on, so a Choose Apps grant is never
+  /// reported as granted.
+  private func reportClassification(emit: Bool) {
+    guard eventPostingCheckEnabled, hasResolvedAccessibility, !isSimulated else { return }
+    let access = Self.classify(
+      trusted: realAccessibilityGranted, posting: realEventPosting, checked: true)
+    guard let status = Self.statusName(access), access != reportedAccess else { return }
+    let first = reportedAccess == nil
+    reportedAccess = access
+    guard emit else { return }
+    if first {
+      if access == .limited { emitTelemetry("accessibility", status, "launch") }
+    } else {
+      emitTelemetry("accessibility", status, "changed")
+    }
+  }
+
+  private static func classify(trusted: Bool, posting: Bool?, checked: Bool) -> AccessibilityAccess {
+    guard trusted else { return .denied }
+    guard checked else { return .full }
+    switch posting {
+    case true?: return .full
+    case false?: return .limited
+    case nil: return .pending
+    }
+  }
+
+  /// #4923: the one writer of the published Accessibility state (raw trust and classification),
+  /// from the real values or a DEBUG simulation. The classification is published first, so the
+  /// grant callback in `accessibilityGranted`'s observer already sees it. Callers compare
+  /// `accessibilityPublication` around it to notify.
+  private func publishAccessibility() {
+    var granted = realAccessibilityGranted
+    var access: AccessibilityAccess? =
+      hasResolvedAccessibility
+      ? Self.classify(
+        trusted: realAccessibilityGranted, posting: realEventPosting,
+        checked: eventPostingCheckEnabled)
+      : nil
+    #if DEBUG
+      if let simAX = simulated?.accessibility {
+        granted = simAX
+        access = simAX ? (simulated?.accessibilityLimited == true ? .limited : .full) : .denied
+      }
+    #endif
+    if access == .limited, accessibilityAccess != .limited { limitedEpisode += 1 }
+    if accessibilityAccess != access || accessibilityGranted != granted {
+      accessibilityDecisionSerial &+= 1
+    }
+    if accessibilityAccess != access { accessibilityAccess = access }
+    accessibilityGranted = granted
+  }
+
+  /// #4923: bumped by every published change of the Accessibility state (raw trust or
+  /// classification). A nonpublishing fresh read, and Setup's Skip ahead at acceptance, use it to
+  /// notice a newer decision.
+  public private(set) var accessibilityDecisionSerial: UInt64 = 0
+
+  /// An Accessibility-only answer (a prompt or a click-time read): it carries no posting answer.
+  private func applyAccessibilityResult(_ nowGranted: Bool, emitChangeTelemetry: Bool = true) {
+    applyAccessibilityResult(
+      AccessibilityReading(trusted: nowGranted, posting: nil),
+      emitChangeTelemetry: emitChangeTelemetry)
+  }
+
+  /// `confirmed`: a published background read (the only source of repair edges, #4923).
   private func applyAccessibilityResult(
-    _ nowGranted: Bool,
+    _ reading: AccessibilityReading,
+    confirmed: Bool = false,
     emitChangeTelemetry: Bool = true
   ) {
+    let nowGranted = reading.trusted
     let hadPriorResolved = hasResolvedAccessibility
     let wasRealGranted = realAccessibilityGranted
-    let previousPublished = accessibilityGranted
-    let previousShowWarning = shouldShowAccessibilityWarning
+    let previous = accessibilityPublication
 
     realAccessibilityGranted = nowGranted
+    // #4923: a paired answer replaces the posting answer. An Accessibility-only trusted answer
+    // keeps the current grant's answer, but a new grant (no prior trusted read) has none yet:
+    // pending, never full, until a paired read arrives. A denial ends the grant's answer.
+    if !nowGranted {
+      realEventPosting = nil
+    } else if let posting = reading.posting {
+      realEventPosting = posting
+    } else if !(hadPriorResolved && wasRealGranted) {
+      realEventPosting = nil
+    }
     hasResolvedAccessibility = true
     // A repair's one retry prompt is for that repair's denial only: real trust ends it.
     if nowGranted { promptRetryPending = false }
-    let publishedNow = effectiveAccessibility(nowGranted)
     // #4532 D3: the first resolved read is the launch state, not a grant edge.
     let suppressed = suppressGrantEdge
     suppressGrantEdge = suppressed || !hadPriorResolved
-    accessibilityGranted = publishedNow
+    publishAccessibility()
     suppressGrantEdge = suppressed
 
     if launchAXDismissalPending {
@@ -926,12 +1182,16 @@ public final class PermissionsService {
         // below (`restartMonitoringIfNeeded`), whoever observed the denial.
         resolveRelaunchOutcome(fixed: false)
       }
-      if emitChangeTelemetry && !isSimulated {
+      if emitChangeTelemetry && !isSimulated && !eventPostingCheckEnabled {
         emitTelemetry("accessibility", nowGranted ? "granted" : "denied", "changed")
       }
     }
+    reportClassification(emit: emitChangeTelemetry)
 
-    if previousPublished != publishedNow || previousShowWarning != shouldShowAccessibilityWarning {
+    if confirmed, eventPostingCheckEnabled, !isSimulated { noteLimitedRepairSample(reading) }
+    invalidateIneligibleRepairRelaunch()
+    resolveLimitedRelaunchMarker()
+    if previous != accessibilityPublication {
       onPermissionChange?()
     }
     restartMonitoringIfNeeded()
@@ -990,11 +1250,10 @@ public final class PermissionsService {
   ) {
     if domains.contains(.accessibility) {
       #if DEBUG
-        if let simAX = simulated?.accessibility {
-          let prev = accessibilityGranted
-          let prevShow = shouldShowAccessibilityWarning
-          accessibilityGranted = simAX
-          if prev != simAX || prevShow != shouldShowAccessibilityWarning {
+        if simulated?.accessibility != nil {
+          let previous = accessibilityPublication
+          publishAccessibility()
+          if previous != accessibilityPublication {
             onPermissionChange?()
           }
         } else {
@@ -1167,7 +1426,7 @@ public final class PermissionsService {
     #endif
 
     let simGen = simulationGeneration
-    let outcome = await accessibilityLane.fetchLive(deadline: deadline)
+    let outcome = await accessibilityTrustLane.fetchLive(deadline: deadline)
     if Task.isCancelled { return .cancelled }
     if case .cancelled = outcome { return .cancelled }
     if case .unavailable = outcome { return .unavailable }
@@ -1178,8 +1437,41 @@ public final class PermissionsService {
       #endif
       return .unavailable
     }
-    guard case .value(let granted) = outcome else { return .unavailable }
-    return .value(granted)
+    guard case .value(let trusted) = outcome else { return .unavailable }
+    return .value(trusted)
+  }
+
+  /// #4923: a bounded, nonpublishing fresh Accessibility classification for Setup's Skip ahead.
+  /// It publishes nothing and confirms no repair edge. A timeout or cancellation is never an
+  /// answer. A newer published decision that blocks (denied, pending or limited) wins over this
+  /// read's answer, which is then unavailable.
+  public func liveSetupAccessibility(
+    deadline: ContinuousClock.Instant = .now + .seconds(2)
+  ) async -> PermissionQueryOutcome<AccessibilityAccess> {
+    if Task.isCancelled { return .cancelled }
+    if ContinuousClock.now > deadline { return .unavailable }
+    #if DEBUG
+      if simulated?.accessibility != nil, let access = resolvedAccessibilityAccess {
+        return .value(access)
+      }
+    #endif
+
+    let simGen = simulationGeneration
+    let serial = accessibilityDecisionSerial
+    let outcome = await accessibilityLane.fetchLive(deadline: deadline)
+    if Task.isCancelled { return .cancelled }
+    if case .cancelled = outcome { return .cancelled }
+    if case .unavailable = outcome { return .unavailable }
+    guard ContinuousClock.now <= deadline, simulationGeneration == simGen else {
+      return .unavailable
+    }
+    guard case .value(let reading) = outcome else { return .unavailable }
+    if accessibilityDecisionSerial != serial, resolvedAccessibilityAccess != .full {
+      return .unavailable
+    }
+    return .value(
+      Self.classify(
+        trusted: reading.trusted, posting: reading.posting, checked: eventPostingCheckEnabled))
   }
 
   /// Request microphone access. Returns true if granted.
@@ -1313,8 +1605,8 @@ public final class PermissionsService {
     if isSimulated {
       #if DEBUG
         if let simAX = simulated?.accessibility {
-          accessibilityGranted = simAX
-          return simAX
+          publishAccessibility()
+          return simAX && !accessibilityLimited
         }
       #endif
       return accessibilityGranted
@@ -1323,10 +1615,22 @@ public final class PermissionsService {
     // the same projection the warnings show, so the click always does what the (now refreshed)
     // wording says. A denial first seen here is a real revocation: the read re-arms the warning
     // and reports the flip. A background read already running started before this one: drop it.
+    // #4923: a press on a limited warning stays on the pane path even if the click-time read now
+    // sees the grant removed (the user is mid-switch): a reset then would undo their work.
+    let enteredLimited = accessibilityProblem == .limited
     applyAccessibilityResult(accessibilityReader())
-    accessibilityLane.invalidate()
-    if let selfHeal, let problem = accessibilityProblem, problem != .notAllowed {
-      repairStuck(selfHeal)
+    invalidateAccessibilityReads()
+    // #4923: Choose Apps. A prompt, a reset or a repair restart cannot fix it: open the pane,
+    // where the user switches to Override, and read again. No prompt and no telemetry here.
+    if enteredLimited || accessibilityProblem == .limited {
+      openAccessibilitySettings()
+      accessibilityLane.trigger()
+      return false
+    }
+    if selfHeal != nil, let problem = accessibilityProblem,
+      problem == .stuckWillRestart || problem == .stuckOpensSettings
+    {
+      repairStuck()
       return false
     }
     if !selfHealInFlight, let selfHeal, !accessibilityGranted,
@@ -1337,54 +1641,230 @@ public final class PermissionsService {
     }
     let trusted = accessibilityPrompter()
     applyAccessibilityResult(trusted, emitChangeTelemetry: false)
-    accessibilityLane.invalidate()
+    invalidateAccessibilityReads()
     accessibilityLane.trigger()
-    emitTelemetry("accessibility", trusted ? "granted" : "denied", "request")
+    // #4923: with the posting check on, a trusted answer is still pending (it may be Choose
+    // Apps), so it sends no `granted` row; the lane's classified read reports the real state as
+    // `changed`. A refusal is a real denial. Below 27.3 the row is unchanged.
+    if !(trusted && eventPostingCheckEnabled) {
+      emitTelemetry("accessibility", trusted ? "granted" : "denied", "request")
+    }
     return trusted
   }
 
   /// #4532 W2'': Grant while stuck. One restart per episode; after it, the pane only.
-  private func repairStuck(_ selfHeal: AccessibilitySelfHeal) {
-    guard !repairRestartSpent, let requestRepairRelaunch else {
+  private func repairStuck() {
+    guard !repairRestartSpent, requestRepairRelaunch != nil else {
       openAccessibilitySettings()
       return
     }
     let healID = stuckHealID ?? UUID().uuidString
     stuckHealID = healID
-    // One request per episode: a repeat click joins it; a request left by an ended episode
-    // cancels itself on its id check and never blocks this one.
-    guard repairRelaunchPendingID != healID else { return }
-    repairRelaunchPendingID = healID
-    requestRepairRelaunch(
-      { [weak self] in self?.commitRepairRelaunch(healID) },
-      { [weak self] cancelled in
-        if self?.repairRelaunchPendingID == healID { self?.repairRelaunchPendingID = nil }
-        // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
-        // Refused (the helper failed or the quit was refused): nothing restarted, so the restart
-        // stays available to retry, and the Accessibility pane opens now as the other way out.
-        guard let self, !self.isSimulated else { return }  // a debug simulation reports nothing
-        if !cancelled { self.openAccessibilitySettings() }
-        selfHeal.report(cancelled ? "relaunch_cancelled" : "relaunch_refused", healID)
-      },
-      // Read right before the quit: the episode that asked must still be stuck, and Accessibility
-      // must still read allowed (switched off, the ordinary repair applies instead).
-      { [weak self] in
-        guard let self else { return false }
-        // A debug simulation that started while it waited never turns into a real restart.
-        // The cached read, never a live one: this runs every second while the restart waits and
-        // again right before the quit. Each check also asks for a fresh background read, so the
-        // cache a later check sees is about a second old at most.
-        guard !isSimulated, accessibilityStuck, stuckHealID == healID else { return false }
-        refreshAccessibilityStatus()
-        return accessibilityGranted
-      })
+    // One request per episode: a repeat click joins it. A request left by an ended episode
+    // cancels itself on its id check and then hands the slot to this one.
+    admitRepairRelaunch(RepairRelaunchRequest(kind: .stuck, id: healID))
   }
 
-  /// Inside AppKit's termination callback: synchronous, before teardown.
-  private func commitRepairRelaunch(_ healID: String) {
-    flagStore.set(
-      ["t": now().timeIntervalSince1970, "id": healID], forKey: Self.healAfterRelaunchKey)
-    selfHeal?.report("relaunch", healID)
+  /// #4923: one waiting or quitting restart across both kinds. A repeat of the owner or of the
+  /// waiting request joins it; another request waits for the owner's cancellation or refusal.
+  private func admitRepairRelaunch(_ request: RepairRelaunchRequest) {
+    guard requestRepairRelaunch != nil else { return }
+    if let owner = relaunchOwner {
+      if owner.request == request, !owner.invalidated { return }
+      relaunchWaiting = request
+      return
+    }
+    submitRepairRelaunch(request)
+  }
+
+  private func submitRepairRelaunch(_ request: RepairRelaunchRequest) {
+    guard let requestRepairRelaunch else { return }
+    let submission = RepairRelaunchSubmission(request: request)
+    let token = submission.token
+    relaunchOwner = submission
+    requestRepairRelaunch(
+      request.kind,
+      { [weak self] in self?.commitRepairRelaunch(token) },
+      { [weak self] cancelled in self?.repairRelaunchEnded(token, cancelled: cancelled) },
+      { [weak self] in self?.repairRelaunchStillWanted(token) ?? false })
+  }
+
+  /// Whether `request` may still restart, from cached state only (no side effects).
+  private func repairRelaunchEligible(_ request: RepairRelaunchRequest) -> Bool {
+    guard !isSimulated else { return false }  // a debug simulation never turns into a restart
+    switch request.kind {
+    case .stuck:
+      // The episode that asked must still be stuck, Accessibility must still read allowed
+      // (switched off, the ordinary repair applies instead), and not limited (#4923: a restart
+      // cannot fix Choose Apps).
+      return accessibilityStuck && stuckHealID == request.id && accessibilityAccess != .limited
+        && accessibilityGranted
+    case .limited:
+      // #4923: the edge that asked must still be current and still read limited. Recovery,
+      // a denial (even one only a click saw) or a newer edge ends it.
+      return limitedRestartID == request.id && accessibilityAccess == .limited
+    }
+  }
+
+  /// #4923: latches the owner, and drops the waiting request, once no longer eligible. Run after
+  /// every state change that can end eligibility, so a quick change and change back between two
+  /// AppKit checks cannot revive a request.
+  /// A newer Accessibility answer supersedes every read in flight: the paired lane's and the
+  /// trust-only lane's (#4923), so neither returns an answer older than it.
+  private func invalidateAccessibilityReads() {
+    accessibilityLane.invalidate()
+    accessibilityTrustLane.invalidate()
+  }
+
+  private func invalidateIneligibleRepairRelaunch() {
+    if let owner = relaunchOwner, !owner.invalidated, !repairRelaunchEligible(owner.request) {
+      relaunchOwner?.invalidated = true
+    }
+    if let waiting = relaunchWaiting, !repairRelaunchEligible(waiting) { relaunchWaiting = nil }
+  }
+
+  /// Read every second while the restart waits and right before the quit. The cached read, never
+  /// a live one; each check also asks for a fresh background read, so the cache a later check sees
+  /// is about a second old at most.
+  private func repairRelaunchStillWanted(_ token: UUID) -> Bool {
+    invalidateIneligibleRepairRelaunch()
+    guard let owner = relaunchOwner, owner.token == token, !owner.invalidated else { return false }
+    refreshAccessibilityStatus()
+    return true
+  }
+
+  /// No quit happened. Only the owner submission's own callback acts: it releases the slot, reports,
+  /// and hands the slot to a waiting request that is still eligible.
+  private func repairRelaunchEnded(_ token: UUID, cancelled: Bool) {
+    guard let owner = relaunchOwner, owner.token == token else { return }
+    relaunchOwner = nil
+    let request = owner.request
+    // #4923: a request no longer wanted ends as cancelled, whatever AppKit answered: no refusal
+    // pane, no refusal hint.
+    let cancelled = cancelled || owner.invalidated
+    switch request.kind {
+    case .stuck:
+      // cancelled: no longer wanted while it waited (recovered, switched off, new episode).
+      // Refused (the helper failed or the quit was refused): nothing restarted, so the restart
+      // stays available to retry, and the Accessibility pane opens now as the other way out.
+      if !isSimulated, let selfHeal {  // a debug simulation reports nothing
+        if !cancelled { openAccessibilitySettings() }
+        selfHeal.report(cancelled ? "relaunch_cancelled" : "relaunch_refused", request.id)
+      }
+    case .limited:
+      // #4923: a refusal is not retried for the same edge; the episode remembers it so the
+      // repair box can say to quit and reopen. A cancellation is not a refusal.
+      if !cancelled, !isSimulated, limitedRestartID == request.id {
+        limitedRestartID = nil
+        limitedRelaunchRefused = true
+      }
+    }
+    guard let waiting = relaunchWaiting else { return }
+    relaunchWaiting = nil
+    if repairRelaunchEligible(waiting) { submitRepairRelaunch(waiting) }
+  }
+
+  /// Inside AppKit's termination callback: synchronous, before teardown. Only a still-wanted owner
+  /// commits.
+  private func commitRepairRelaunch(_ token: UUID) {
+    guard let owner = relaunchOwner, owner.token == token, !owner.invalidated else { return }
+    let request = owner.request
+    let marker: [String: Any] = ["t": now().timeIntervalSince1970, "id": request.id]
+    switch request.kind {
+    case .stuck:
+      flagStore.set(marker, forKey: Self.healAfterRelaunchKey)
+      selfHeal?.report("relaunch", request.id)
+    case .limited:
+      flagStore.set(marker, forKey: Self.limitedRelaunchKey)
+    }
+  }
+
+  /// #4923: the limited repair episode, from the first confirmed limited sample until a full
+  /// sample. `sawOff`: a confirmed denied sample came after it, so the next confirmed trusted
+  /// sample is the user's re-add.
+  private struct LimitedRepair {
+    var sawOff = false
+  }
+  private var limitedRepair: LimitedRepair?
+  /// #4923: the re-add edge whose limited restart may still run; nil when none may.
+  private var limitedRestartID: String?
+  /// #4923: this limited episode's restart was refused (nothing restarted). Cleared when the
+  /// episode ends.
+  public private(set) var limitedRelaunchRefused = false
+  /// #4923: Accessibility went from limited to full (directly or through a re-add): the keyboard
+  /// listener made under limited access is replaced once. Wired by AppKit.
+  public var onAccessibilityLimitCleared: (() -> Void)?
+  /// #4923: written at the limited restart's termination commit; observation only.
+  public static let limitedRelaunchKey = "ew.accessibility.limitedRelaunch"
+  /// #4923: what the first classified result after a limited restart showed: fixed when full,
+  /// not fixed when denied or limited. Says nothing about key delivery. Read by telemetry later.
+  public struct LimitedRelaunchResolution: Equatable, Sendable {
+    public let id: String
+    public let fixed: Bool
+  }
+  public private(set) var limitedRelaunchResolution: LimitedRelaunchResolution?
+  /// The marker's id until the first classified launch result resolves it.
+  private var pendingLimitedMarkerID: String?
+
+  /// #4923: one confirmed (paired background) sample, never an Accessibility-only answer, a
+  /// simulation or a nonpublishing read. Runs after the state is published.
+  private func noteLimitedRepairSample(_ reading: AccessibilityReading) {
+    guard reading.trusted else {
+      // A denial ends any waiting limited restart; the episode waits for the re-add.
+      limitedRestartID = nil
+      if limitedRepair != nil { limitedRepair?.sawOff = true }
+      return
+    }
+    guard let posting = reading.posting else { return }
+    if posting {
+      guard limitedRepair != nil else { return }
+      // Limited to full, directly or through a re-add: one listener replacement.
+      limitedRepair = nil
+      limitedRestartID = nil
+      limitedRelaunchRefused = false
+      onAccessibilityLimitCleared?()
+    } else if limitedRepair == nil {
+      limitedRepair = LimitedRepair()  // a new episode; the launch state never restarts
+      limitedRelaunchRefused = false
+      // A monitor asleep at the normal cadence would miss a quick removal: replace it, so the
+      // `restartMonitoringIfNeeded` at the end of this commit starts one at the repair cadence.
+      accessibilityMonitorTask?.cancel()
+      accessibilityMonitorTask = nil
+    } else if limitedRepair?.sawOff == true {
+      // The re-add, consumed once: still limited, so one restart may read posting afresh.
+      limitedRepair?.sawOff = false
+      let edgeID = UUID().uuidString
+      limitedRestartID = edgeID
+      admitRepairRelaunch(RepairRelaunchRequest(kind: .limited, id: edgeID))
+    }
+  }
+
+  /// #4923: at launch, read and delete the limited restart marker before acting on it.
+  private func consumeLimitedRelaunchMarker() {
+    let raw = flagStore.object(forKey: Self.limitedRelaunchKey)
+    flagStore.removeObject(forKey: Self.limitedRelaunchKey)
+    guard let marker = raw as? [String: Any], let stamp = marker["t"] as? Double,
+      let id = marker["id"] as? String, UUID(uuidString: id) != nil
+    else { return }
+    let age = now().timeIntervalSince1970 - stamp
+    guard age >= 0, age <= Self.healMarkerLifetime, !isSimulated else { return }
+    pendingLimitedMarkerID = id
+    resolveLimitedRelaunchMarker()
+  }
+
+  /// Resolves the marker once from the first real classified result; pending decides nothing.
+  private func resolveLimitedRelaunchMarker() {
+    guard let id = pendingLimitedMarkerID, !isSimulated, hasResolvedAccessibility else { return }
+    let access = Self.classify(
+      trusted: realAccessibilityGranted, posting: realEventPosting,
+      checked: eventPostingCheckEnabled)
+    guard let status = Self.statusName(access) else { return }  // pending decides nothing
+    let fixed = access == .full
+    pendingLimitedMarkerID = nil
+    limitedRelaunchResolution = LimitedRelaunchResolution(id: id, fixed: fixed)
+    // The one terminal outcome of a limited restart, from that same classification: the
+    // permission result, not key delivery. Only where the posting check runs (27.3+).
+    if eventPostingCheckEnabled { emitLimitedRelaunchOutcome(status, id, fixed) }
   }
 
   /// #4532 W3'': at launch, read and delete the marker before acting, so a crash cannot loop.
@@ -1410,8 +1890,8 @@ public final class PermissionsService {
       let firstResult = self.firstListenerResult
       self.pendingMarkerHealID = nil
       self.firstListenerResult = nil
-      guard !self.isSimulated, case .value(let trusted) = outcome else { return }
-      if !trusted {
+      guard !self.isSimulated, case .value(let reading) = outcome else { return }
+      if !reading.trusted {
         // Not listed or switched off after the restart: Smart Grant, under the same id.
         if let selfHeal = self.selfHeal, !self.selfHealInFlight {
           self.runSelfHeal(selfHeal, healID: healID)
@@ -1446,6 +1926,7 @@ public final class PermissionsService {
     listenerInstalledThisLaunch = true
     repairRestartSpent = false
     stuckHealID = nil
+    invalidateIneligibleRepairRelaunch()
     resolveRelaunchOutcome(fixed: true)
   }
 
@@ -1483,13 +1964,13 @@ public final class PermissionsService {
       // A fresh background read (it publishes before it returns).
       let fresh = await self.accessibilityLane.fetch(deadline: .now + .seconds(2))
       guard !self.isSimulated else { return }
-      guard case .value(let trustedBeforeReset) = fresh else {
+      guard case .value(let readingBeforeReset) = fresh else {
         // Accessibility did not answer in time: a reset would ask the same stalled call again.
         // Skip it and send the user to the pane, the repair's way out.
         self.openAccessibilitySettings()
         return
       }
-      if trustedBeforeReset { return }
+      if readingBeforeReset.trusted { return }
       let (finished, worker) = await AccessibilitySelfHeal.boundedReset(
         selfHeal.reset, selfHeal.bundleID, limit: AccessibilitySelfHeal.resetWaitLimit)
       guard let outcome = finished, outcome != .timedOut else {
@@ -1508,7 +1989,7 @@ public final class PermissionsService {
       // read from before the reset may still be landing; it is dropped.
       let trusted = self.accessibilityPrompter()
       self.applyAccessibilityResult(trusted)
-      self.accessibilityLane.invalidate()
+      self.invalidateAccessibilityReads()
       self.openAccessibilitySettings()
       self.refreshAccessibilityStatus()
       // One more prompt on the next poll, only while still untrusted; the monitor runs then.
@@ -1522,8 +2003,8 @@ public final class PermissionsService {
   /// Coalesced non-blocking Accessibility status refresh off `@MainActor`.
   public func refreshAccessibilityStatus() {
     #if DEBUG
-      if let simAX = simulated?.accessibility {
-        accessibilityGranted = simAX
+      if simulated?.accessibility != nil {
+        publishAccessibility()
         return
       }
     #endif
@@ -1538,19 +2019,27 @@ public final class PermissionsService {
       deadline: ContinuousClock.Instant = .now + .seconds(2)
     ) async -> PermissionQueryOutcome<Bool> {
       if let simAX = simulated?.accessibility {
-        accessibilityGranted = simAX
+        publishAccessibility()
         return .value(simAX)
       }
-      return await accessibilityLane.fetch(deadline: deadline)
+      switch await accessibilityLane.fetch(deadline: deadline) {
+      case .value(let reading): return .value(reading.trusted)
+      case .unavailable: return .unavailable
+      case .cancelled: return .cancelled
+      }
     }
   #endif
 
   /// Mark the accessibility warning as dismissed by the user. While a stuck warning shows, only
   /// this stuck episode's History banner is dismissed (#4532 W1''): a later episode warns again.
   public func dismissAccessibilityWarning() {
-    if let problem = accessibilityProblem, problem != .notAllowed {
+    switch accessibilityProblem {
+    case .limited:
+      // #4923: History only, this limited episode only; the menu line stays.
+      dismissedLimitedEpisode = limitedEpisode
+    case .stuckWillRestart, .stuckOpensSettings:
       dismissedStuckEpisode = stuckEpisode
-    } else {
+    case .notAllowed, nil:
       accessibilityWarningDismissed = true
     }
   }
@@ -1568,7 +2057,10 @@ public final class PermissionsService {
   /// Check Accessibility permission on launch (off-main, no prompt).
   /// When resolved denied, resets warning dismissal before releasing `afterInitialDictationSnapshot`.
   public func refreshOnLaunch() {
-    defer { consumeRepairMarker() }  // #4532 W3''
+    defer {
+      consumeRepairMarker()  // #4532 W3''
+      consumeLimitedRelaunchMarker()  // #4923
+    }
     if hasResolvedAccessibility {
       if !realAccessibilityGranted {
         resetAccessibilityWarningDismissal()
@@ -1614,7 +2106,7 @@ public final class PermissionsService {
       return
     }
     let remaining = deadline - ContinuousClock.now
-    guard let nanos = PermissionQueryLane<Bool>.clampedNanoseconds(remaining) else { return }
+    guard let nanos = PermissionQueryLane<AccessibilityReading>.clampedNanoseconds(remaining) else { return }
 
     let id = UUID()
     let workItem = Self.makeSnapshotExpireWorkItem(service: WeakServiceBox(self), id: id)
@@ -1642,8 +2134,11 @@ public final class PermissionsService {
   }
 
   /// #4532: also while the shortcut is stuck, so a switch-off is read within one poll.
+  /// #4923: also while limited (to see the switch to Override) and while a trusted grant still
+  /// waits for its posting answer.
   private var accessibilityMonitoringNeeded: Bool {
-    !accessibilityGranted || accessibilityStuck
+    !accessibilityGranted || accessibilityStuck || accessibilityAccess == .limited
+      || accessibilityAccess == .pending
   }
 
   private var microphoneMonitoringNeeded: Bool {
@@ -1658,14 +2153,19 @@ public final class PermissionsService {
     if accessibilityMonitoringNeeded
       && (accessibilityMonitorTask == nil || accessibilityMonitorTask?.isCancelled == true)
     {
+      let repairInterval = limitedRepairPollIntervalNanoseconds
       accessibilityMonitorTask = Task { [weak self] in
         while true {
-          try? await Task.sleep(nanoseconds: pollInterval)
+          // #4923: faster while a Choose Apps repair runs (limited, then the removal and re-add),
+          // so both edges are read at user speed. Everywhere else the normal cadence.
+          let inRepair = self?.limitedRepair != nil
+          try? await Task.sleep(nanoseconds: inRepair ? repairInterval : pollInterval)
           guard let self, !Task.isCancelled else { return }
           #if DEBUG
-            if let simAX = self.simulated?.accessibility {
-              self.accessibilityGranted = simAX
-              if simAX {
+            if self.simulated?.accessibility != nil {
+              self.publishAccessibility()
+              // #4923: the same stop decision as a real read (limited and stuck keep polling).
+              if !self.accessibilityMonitoringNeeded {
                 self.accessibilityMonitorTask = nil
                 return
               }
@@ -1676,13 +2176,15 @@ public final class PermissionsService {
           guard !Task.isCancelled else { return }
           // The retry prompt runs only on a fresh denied read: never from a timed-out read, where
           // another trust call could stall too.
-          if self.promptRetryPending, read == .value(false) {
+          if self.promptRetryPending, case .value(let reading) = read, !reading.trusted {
             self.promptRetryPending = false
             // #4532 §16: a retry prompt that answers trusted is applied like a lane read (one
             // `changed` flip), so the grant edge and the listener install happen on this tick.
             if !self.accessibilityGranted && !self.isSimulated && self.accessibilityPrompter() {
               self.applyAccessibilityResult(true)
-              self.accessibilityLane.invalidate()
+              self.invalidateAccessibilityReads()
+              // #4923: a new grant waits for its posting answer: read the pair now.
+              if self.accessibilityAccess == .pending { self.accessibilityLane.trigger() }
             }
           }
           if !self.accessibilityMonitoringNeeded {

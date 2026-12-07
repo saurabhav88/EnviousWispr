@@ -11,14 +11,27 @@ enum PermissionsPageControls {
     case openSystemSettings
     /// The same button reading "Fix Now" while the shortcut is stuck (#4532 W1'').
     case fixNow
+    /// #4923: Choose Apps. The repair box replaces the badge and button; its one "Open Settings"
+    /// button opens the same Accessibility pane and keeps this row's search identity.
+    case chooseAppsRepair
+    /// #4923: the posting answer for this grant has not arrived: "Checking permissions…", never
+    /// the badge, and no button.
+    case checking
   }
 
-  /// Stuck reads allowed, but the button stays so the repair is reachable (#4532 W1'').
+  /// Stuck reads allowed, but the button stays so the repair is reachable (#4532 W1''). `access`
+  /// is the committed classification (`resolvedAccessibilityAccess`); with the posting check off
+  /// it never reads pending or limited, so the row behaves as before.
   static func accessibility(
-    resolved: Bool?, problem: PermissionsService.AccessibilityWarning?
+    resolved: Bool?, access: PermissionsService.AccessibilityAccess?,
+    problem: PermissionsService.AccessibilityWarning?
   ) -> Accessibility {
-    if resolved == true, problem == nil { return .granted }
+    if problem == .limited || access == .limited { return .chooseAppsRepair }
+    // Pending wins over stuck: an AX-only re-grant can restore trust while the listener still
+    // reads stuck, before this grant's posting answer says whether it is Choose Apps.
+    if access == .pending { return .checking }
     if let problem, problem != .notAllowed { return .fixNow }
+    if resolved == true, problem == nil { return .granted }
     return .openSystemSettings
   }
 
@@ -32,7 +45,10 @@ enum PermissionsPageControls {
     accessibility: Accessibility, microphoneRequestShown: Bool
   ) -> Set<SettingsMapID> {
     var hidden: Set<SettingsMapID> = []
-    if accessibility != .openSystemSettings { hidden.insert(.permissionAccessibilityOpenSettings) }
+    // The repair box's "Open Settings" opens the same pane, so the entry stays listed (#4923).
+    if ![.openSystemSettings, .chooseAppsRepair].contains(accessibility) {
+      hidden.insert(.permissionAccessibilityOpenSettings)
+    }
     if !microphoneRequestShown { hidden.insert(.permissionMicrophoneRequest) }
     return hidden
   }
@@ -42,7 +58,7 @@ enum PermissionsPageControls {
     hiddenSearchEntries(
       accessibility: accessibility(
         resolved: permissions.resolvedAccessibilityGranted,
-        problem: permissions.accessibilityProblem),
+        access: permissions.resolvedAccessibilityAccess, problem: permissions.accessibilityProblem),
       microphoneRequestShown: microphoneRequestShown(permissions.resolvedMicrophoneStatus))
   }
 }

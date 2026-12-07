@@ -127,7 +127,8 @@ struct SetupPracticeRoute: View {
       onFocusChange: { editorFocused = $0 },
       editorIdentifier: editorID,
       mayFocusEditor: { isCurrent && !sources.live.isDictationActive },
-      voiceLevel: { [live = sources.live] in Double(live.audioLevel) }
+      voiceLevel: { [live = sources.live] in Double(live.audioLevel) },
+      forwardAllowed: !model.state.readiness.accessibilityChecking
     )
     .background(EGOneHostWindowReader(host: window).allowsHitTesting(false))
     .onAppear {
@@ -231,7 +232,9 @@ struct SetupPracticeRoute: View {
   }
 
   private func finish(_ event: OnboardingEvent) {
-    guard isCurrent, !sources.live.isDictationActive else { return }
+    // #4923: report only a move Setup will accept (it refuses one while Accessibility is
+    // checking), decided at the press on the newest answer.
+    guard isCurrent, !sources.live.isDictationActive, model.admits(event) else { return }
     let state = displayed(sources.live.practiceTake)
     let result: SetupPracticeResult
     if event == .practiceSucceeded {

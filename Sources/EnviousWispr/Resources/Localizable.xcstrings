@@ -4291,6 +4291,28 @@
         }
       }
     },
+    "1. Click **Open Settings**." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Klicke auf **Einstellungen öffnen**."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Cliquez sur **Ouvrir les réglages**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Haz clic en **Abrir Ajustes**."
+          }
+        }
+      }
+    },
     "10 sec" : {
       "comment" : "Microphone settings: readiness option, 10 seconds.",
       "localizations" : {
@@ -4333,6 +4355,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "2 GB"
+          }
+        }
+      }
+    },
+    "2. Select EnviousWispr and click **−** to remove it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Wähle EnviousWispr aus und klicke auf **−**, um es zu entfernen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Sélectionnez EnviousWispr et cliquez sur **−** pour le supprimer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Selecciona EnviousWispr y haz clic en **−** para eliminarlo."
           }
         }
       }
@@ -4383,6 +4427,28 @@
         }
       }
     },
+    "3. Click **+** and add EnviousWispr again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Klicke auf **+** und füge EnviousWispr erneut hinzu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Cliquez sur **+** et ajoutez de nouveau EnviousWispr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Haz clic en **+** y vuelve a añadir EnviousWispr."
+          }
+        }
+      }
+    },
     "30 days" : {
       "comment" : "App Settings, Recordings: keep period choice.",
       "localizations" : {
@@ -4425,6 +4491,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "30 s"
+          }
+        }
+      }
+    },
+    "4. Click **Override System Protections**." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4. Klicke auf **Systemschutz außer Kraft setzen**."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4. Cliquez sur **Ignorer les protections du système**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4. Haz clic en **Anular las protecciones del sistema**."
           }
         }
       }
@@ -24079,6 +24167,28 @@
         }
       }
     },
+    "EnviousWispr restarts by itself after step 4." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr startet nach Schritt 4 von selbst neu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr redémarre automatiquement après l’étape 4."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr se reinicia solo después del paso 4."
+          }
+        }
+      }
+    },
     "EnviousWispr types where your cursor is.\nClick here and try again." : {
       "localizations" : {
         "de" : {
@@ -29269,6 +29379,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si no hay coincidencias, escribe el nombre exacto de un modelo local que no aparezca en la lista para descargarlo. No se admiten los nombres que contienen / o cloud, los nombres de S1-mini ni las variantes de latest con otras combinaciones de mayúsculas y minúsculas. Si hay coincidencias parciales, puede que no aparezca la opción de descarga."
+          }
+        }
+      }
+    },
+    "If nothing changes, quit and reopen EnviousWispr." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn sich nichts ändert, beende EnviousWispr und öffne es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si rien ne change, quittez puis rouvrez EnviousWispr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si nada cambia, cierra EnviousWispr y vuelve a abrirlo."
           }
         }
       }
@@ -36936,6 +37068,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Necesita macOS 26 o posterior."
+          }
+        }
+      }
+    },
+    "Needs one quick fix." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das lässt sich schnell beheben."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une correction rapide est nécessaire."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un arreglo rápido."
           }
         }
       }
@@ -51893,6 +52047,28 @@
         }
       }
     },
+    "Setup goes on by itself once it's fixed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einrichtung geht von selbst weiter, sobald das behoben ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuration reprend automatiquement une fois le problème corrigé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuración sigue automáticamente cuando se resuelva el problema."
+          }
+        }
+      }
+    },
     "Setup required" : {
       "comment" : "Menu bar menu, VoiceOver: the icon beside Continue Setup.",
       "localizations" : {
@@ -63630,6 +63806,28 @@
         }
       }
     },
+    "Uh oh! Let's fix your permission." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoppla! Bringen wir deine Berechtigung in Ordnung."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oups ! Réglons votre autorisation."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Vaya! Vamos a corregir tu permiso."
+          }
+        }
+      }
+    },
     "Ukrainian" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -68424,6 +68622,28 @@
         }
       }
     },
+    "You picked **Choose Apps**, so EnviousWispr can't hear your dictation key. **Override System Protections** sounds scary, but it is how EnviousWispr hears your key and pastes into the app you are using." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast **Apps auswählen** gewählt, deshalb kann EnviousWispr deine Diktiertaste nicht hören. **Systemschutz außer Kraft setzen** klingt beängstigend, aber genau so hört EnviousWispr deine Taste und fügt Text in die App ein, die du gerade nutzt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez choisi **Choisir des apps**, donc EnviousWispr ne peut pas entendre votre touche de dictée. **Ignorer les protections du système** peut sembler inquiétant, mais c’est ainsi qu’EnviousWispr entend votre touche et colle le texte dans l’app que vous utilisez."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegiste **Elegir apps**, así que EnviousWispr no puede oír tu tecla de dictado. **Anular las protecciones del sistema** suena alarmante, pero así EnviousWispr oye tu tecla y pega el texto en la app que usas."
+          }
+        }
+      }
+    },
     "You said No to %@ a few times. Last reminder: you can turn off %@ in EnviousMeet settings." : {
       "comment" : "EnviousMeet: shown once after the third No for one app; the app's name twice.",
       "localizations" : {
@@ -69094,6 +69314,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dictado mantiene toda su velocidad. Desactiva “Transcripción más rápida” para ver la vista previa."
+          }
+        }
+      }
+    },
+    "Your dictation key is blocked." : {
+      "comment" : "History banner and menu bar menu: on macOS 27.3 Accessibility was allowed with Choose Apps instead of Override System Protections, so the one-key dictation shortcut cannot be heard; Fix Now opens the Permissions settings page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Diktiertaste ist blockiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre touche de dictée est bloquée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu tecla de dictado está bloqueada."
           }
         }
       }
@@ -90700,6 +90943,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pega en máquinas virtuales y escritorios remotos."
+          }
+        }
+      }
+    },
+    "Paste is blocked in some apps." : {
+      "comment" : "History banner and menu bar menu: on macOS 27.3 Accessibility was allowed with Choose Apps instead of Override System Protections; the key-combination shortcut still works but pasting into some apps fails. Fix Now opens the Permissions settings page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfügen ist in manchen Apps blockiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le collage est bloqué dans certaines apps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pegado está bloqueado en algunas apps."
           }
         }
       }

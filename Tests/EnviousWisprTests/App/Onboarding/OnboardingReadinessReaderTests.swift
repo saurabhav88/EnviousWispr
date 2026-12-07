@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import EnviousWisprPipeline
+import EnviousWisprServices
 import Foundation
 import Testing
 
@@ -21,6 +22,8 @@ struct OnboardingReadinessReaderTests {
     var afm: AppleIntelligenceSetupState = .available
     var cloud: OnboardingCloudEvidence?
     var permissions = (microphone: true, accessibility: true)
+    /// #4923: the classification source; nil leaves the fixture on raw `permissions` only.
+    var access: PermissionsService.AccessibilityAccess??
     var duringAdmission: () -> Void = {}
 
     func sources() -> OnboardingReadinessSources {
@@ -33,7 +36,8 @@ struct OnboardingReadinessReaderTests {
         localPolish: { self.local[$0] },
         appleIntelligence: { self.afm },
         cloudEvidence: { provider in self.cloud?.provider == provider ? self.cloud : nil },
-        permissions: { self.permissions })
+        permissions: { self.permissions },
+        accessibility: access.map { _ in { self.access ?? nil } })
     }
   }
 
@@ -137,4 +141,28 @@ struct OnboardingReadinessReaderTests {
     #expect(r.microphoneGranted && !r.accessibilityGranted && r.speech == .whisper)
     #expect(!(await Self.ready(Self.choices(.parakeet, OnboardingChoices.polishOff), facts)))
   }
+
+  @Test("the Accessibility classification decides readiness: only full is ready")
+  func classificationDecidesAccessibility() async {
+    // When this fails, Setup counts a Choose Apps or still-checking grant as ready, or a Mac
+    // without the posting check loses its old Accessibility readiness.
+    let facts = Facts()
+    let pick = Self.choices(.parakeet, OnboardingChoices.polishOff)
+    let table: [(PermissionsService.AccessibilityAccess?, granted: Bool, limited: Bool, checking: Bool)] = [
+      (.full, true, false, false), (.limited, false, true, false), (.pending, false, false, true),
+      (.denied, false, false, false), (nil, false, false, false),
+    ]
+    for row in table {
+      facts.access = .some(row.0)
+      let r = await OnboardingReadinessReader.measure(pick, from: facts.sources())
+      #expect(r.accessibilityGranted == row.granted, "\(String(describing: row.0))")
+      #expect(r.accessibilityLimited == row.limited && r.accessibilityChecking == row.checking)
+      #expect(await Self.ready(pick, facts) == row.granted)
+    }
+    // No classification wired (posting check off): raw trust decides, as before.
+    facts.access = nil
+    let legacy = await OnboardingReadinessReader.measure(pick, from: facts.sources())
+    #expect(legacy.accessibilityGranted && !legacy.accessibilityLimited && !legacy.accessibilityChecking)
+  }
+
 }

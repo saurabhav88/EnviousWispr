@@ -206,6 +206,11 @@ final class SetupScreenModel {
     coordinator?.send(event)
   }
 
+  /// Whether `send(event)` would be accepted now (`OnboardingCoordinator.admits`).
+  func admits(_ event: OnboardingEvent) -> Bool {
+    coordinator?.admits(event) ?? false
+  }
+
   /// The route epoch of the real screen that last mounted (its `onAppear`).
   @ObservationIgnored private var mountedEpoch: Int?
 
@@ -335,6 +340,11 @@ struct SetupPermissionsSources {
   var microphone: @MainActor () -> AVAuthorizationStatus?
   /// Cached resolved Accessibility trust (`nil` until the initial off-main read completes).
   var accessibilityAllowed: @MainActor () -> Bool?
+  /// #4923: the permission owner's Accessibility classification. When supplied the Permissions
+  /// screen reads it instead of raw trust: pending shows Checking, limited shows the repair box.
+  var accessibilityAccess: (@MainActor () -> PermissionsService.AccessibilityAccess?)? = nil
+  /// #4923: the limited repair restart was refused (the box adds the quit-and-reopen line).
+  var limitedRelaunchRefused: @MainActor () -> Bool = { false }
   /// The dictation key's spoken name for the Accessibility card ("Right Option").
   var dictationKey: @MainActor () -> String
   var actions: SetupPermissionsActions
@@ -433,13 +443,20 @@ private struct SetupPermissionsRoute: View {
     let sources = model.sources.permissions
     // Reading the flow's grants subscribes this route to them, so a change re-renders it with
     // fresh live states (the screen keeps its own waiting rows and bounce).
-    let _ = (model.state.readiness.microphoneGranted, model.state.readiness.accessibilityGranted)
+    let _ = (
+      model.state.readiness.microphoneGranted, model.state.readiness.accessibilityGranted,
+      model.state.readiness.accessibilityLimited, model.state.readiness.accessibilityChecking
+    )
     let micStatus = sources?.microphone()
-    let axStatus = sources?.accessibilityAllowed()
+    let ax = SetupPermissions.accessibilityInputs(
+      sources?.accessibilityAccess.map { .classified($0()) }
+        ?? .raw(sources?.accessibilityAllowed()))
     SetupPermissionsScreen(
       microphone: .init(micStatus),
-      accessibilityAllowed: axStatus ?? false,
-      accessibilityResolved: axStatus != nil,
+      accessibilityAllowed: ax.allowed,
+      accessibilityResolved: ax.resolved,
+      accessibilityLimited: ax.limited,
+      limitedRelaunchRefused: ax.limited && (sources?.limitedRelaunchRefused() ?? false),
       dictationKey: sources?.dictationKey() ?? "",
       actions: sources?.actions ?? SetupPermissionsActions(microphone: {}, accessibility: { _ in }),
       onContinue: { if model.state.step == .permissions { model.send(.next) } },

@@ -150,9 +150,17 @@
       }
       if let ax = args["ax"] {
         switch ax as? String {
-        case "granted": fake.accessibility = true
-        case "denied": fake.accessibility = false
-        default: return .failure(.badArgs, "ax must be granted or denied")
+        case "granted":
+          fake.accessibility = true
+          fake.accessibilityLimited = false
+        case "limited":
+          // #4923: a simulated Choose Apps grant; no prompt, pane or restart.
+          fake.accessibility = true
+          fake.accessibilityLimited = true
+        case "denied":
+          fake.accessibility = false
+          fake.accessibilityLimited = false
+        default: return .failure(.badArgs, "ax must be granted, limited or denied")
         }
       }
       guard args["mic"] != nil || args["ax"] != nil else {
@@ -453,7 +461,9 @@
           @unknown default: "unknown"
           }
         out["permissions"] = [
-          "mic": mic, "ax": fake.accessibility.map { $0 ? "granted" : "denied" } ?? NSNull(),
+          "mic": mic,
+          "ax": fake.accessibility.map { $0 ? (fake.accessibilityLimited ? "limited" : "granted") : "denied" }
+            ?? NSNull(),
         ]
       } else {
         out["permissions"] = NSNull()
@@ -481,6 +491,8 @@
         "engineWarm": r.engineWarm, "polish": r.polish ?? NSNull(), "polishReady": r.polishReady,
         "polishFailed": r.polishFailed,
         "microphone": r.microphoneGranted, "accessibility": r.accessibilityGranted,
+        "accessibilityLimited": r.accessibilityLimited,
+        "accessibilityChecking": r.accessibilityChecking,
       ]
     }
 
