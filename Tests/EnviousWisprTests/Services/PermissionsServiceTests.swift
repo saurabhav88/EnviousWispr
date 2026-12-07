@@ -1622,6 +1622,23 @@ import Testing
       #expect(cleared == 1)
     }
 
+    @Test(
+      "a first grant made while running that still reads limited asks one restart",
+      .bug("https://github.com/saurabhav88/EnviousWispr/issues/5279", "first grant reads limited"))
+    func firstGrantStillLimitedRestartsOnce() async throws {
+      let f = Fixture(trusted: false, posting: false)
+      let svc = f.service()
+      let relauncher = Relauncher(svc)
+      await svc.refreshAccessibilityStatusAsync()  // confirmed denied
+      f.ax.set(true)  // Override granted; this process still reads posting false
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityAccess == .limited)
+      try #require(relauncher.kinds == [.limited] && relauncher.stillWanted[0]())
+      relauncher.refusals[0](false)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(relauncher.kinds == [.limited])  // the edge is consumed once, not retried
+    }
+
     @Test("a re-add still limited asks one restart; a refusal is kept and not retried")
     func reAddStillLimitedRestartsOnce() async {
       let f = Fixture(trusted: true, posting: false)

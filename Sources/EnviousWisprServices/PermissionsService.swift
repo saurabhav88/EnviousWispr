@@ -1780,12 +1780,17 @@ public final class PermissionsService {
   }
 
   /// #4923: the limited repair episode, from the first confirmed limited sample until a full
-  /// sample. `sawOff`: a confirmed denied sample came after it, so the next confirmed trusted
-  /// sample is the user's re-add.
-  private struct LimitedRepair {
-    var sawOff = false
-  }
+  /// sample.
+  private struct LimitedRepair {}
   private var limitedRepair: LimitedRepair?
+  /// #4923 / #5279: a confirmed denial followed by a confirmed trusted result with posting false
+  /// permits one limited restart: a re-add inside a limited episode, or a first grant made while
+  /// the app runs. The readings cannot identify who changed the grant or tell stale posting from
+  /// Choose Apps: macOS keeps the posting answer this process read before the grant (measured on
+  /// 27.3 26C5047e: trusted 1, posting 0 after an Override grant), and a fresh process reads it
+  /// anew. A first confirmed limited sample without a prior confirmed denial (the launch state)
+  /// does not restart.
+  private var sawConfirmedOff = false
   /// #4923: the re-add edge whose limited restart may still run; nil when none may.
   private var limitedRestartID: String?
   /// #4923: this limited episode's restart was refused (nothing restarted). Cleared when the
@@ -1812,27 +1817,31 @@ public final class PermissionsService {
     guard reading.trusted else {
       // A denial ends any waiting limited restart; the episode waits for the re-add.
       limitedRestartID = nil
-      if limitedRepair != nil { limitedRepair?.sawOff = true }
+      sawConfirmedOff = true
       return
     }
     guard let posting = reading.posting else { return }
     if posting {
+      sawConfirmedOff = false
       guard limitedRepair != nil else { return }
       // Limited to full, directly or through a re-add: one listener replacement.
       limitedRepair = nil
       limitedRestartID = nil
       limitedRelaunchRefused = false
       onAccessibilityLimitCleared?()
-    } else if limitedRepair == nil {
-      limitedRepair = LimitedRepair()  // a new episode; the launch state never restarts
-      limitedRelaunchRefused = false
-      // A monitor asleep at the normal cadence would miss a quick removal: replace it, so the
-      // `restartMonitoringIfNeeded` at the end of this commit starts one at the repair cadence.
-      accessibilityMonitorTask?.cancel()
-      accessibilityMonitorTask = nil
-    } else if limitedRepair?.sawOff == true {
-      // The re-add, consumed once: still limited, so one restart may read posting afresh.
-      limitedRepair?.sawOff = false
+    } else {
+      if limitedRepair == nil {
+        limitedRepair = LimitedRepair()  // a new episode
+        limitedRelaunchRefused = false
+        // A monitor asleep at the normal cadence would miss a quick removal: replace it, so the
+        // `restartMonitoringIfNeeded` at the end of this commit starts one at the repair cadence.
+        accessibilityMonitorTask?.cancel()
+        accessibilityMonitorTask = nil
+      }
+      // The grant edge (a re-add, or #5279 a first grant), consumed once: still limited, so one
+      // restart may read posting afresh. Without the edge (the launch state) nothing restarts.
+      guard sawConfirmedOff else { return }
+      sawConfirmedOff = false
       let edgeID = UUID().uuidString
       limitedRestartID = edgeID
       admitRepairRelaunch(RepairRelaunchRequest(kind: .limited, id: edgeID))
