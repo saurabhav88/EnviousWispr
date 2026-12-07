@@ -65763,29 +65763,6 @@
         }
       }
     },
-    "Use your words and vocabulary to improve recognition." : {
-      "comment" : "Dictionary settings: short line under Enable Dictionary.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nutze deine Wörter und dein Vokabular für eine bessere Erkennung."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usa tus palabras y vocabulario para mejorar el reconocimiento."
-          }
-        }
-      }
-    },
     "Used Parakeet because Whisper was unavailable." : {
       "comment" : "EnviousMeet meeting page: the transcript was written by Parakeet because the chosen Whisper model was missing or turned off.",
       "localizations" : {

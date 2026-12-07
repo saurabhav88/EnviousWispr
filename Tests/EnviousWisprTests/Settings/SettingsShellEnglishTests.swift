@@ -60,9 +60,7 @@ struct SettingsShellEnglishTests {
   func dictionaryEnableRow() {
     typealias Copy = SettingsShellCopy.Dictionary
     #expect(String(localized: Copy.enableTitle) == "Enable Dictionary")
-    #expect(String(localized: Copy.enableShort) == "Use your words and vocabulary to improve recognition.")
     #expect(String(localized: Copy.enableHelp) == "Improve recognition with your words and vocabulary.")
-    #expect(String(localized: Copy.enableShort).count <= 60)
   }
 
   /// #3385: a sidebar row says whether it is selected AND what is running there, from one

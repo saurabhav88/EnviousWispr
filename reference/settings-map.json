@@ -5,7 +5,7 @@
     "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "7b5d3369df4900cc96c504a821101848969cf04b214ef54286bc12bb8e3e1afa",
+    "mapSHA256" : "d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f04f805dbc",
     "vocabularyCanonicalization" : "length-prefixed-v1",
     "vocabularySHA256" : "f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791"
   },
@@ -62475,16 +62475,7 @@
         "dictionary.tab.yourWords"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Nutze deine Wörter und dein Vokabular für eine bessere Erkennung.",
-        "en" : "Use your words and vocabulary to improve recognition.",
-        "es" : "Usa tus palabras y vocabulario para mejorar el reconocimiento.",
-        "fr" : "Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance.",
-        "key" : "Use your words and vocabulary to improve recognition.",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
+      "description" : null,
       "destination" : {
         "page" : "dictionary"
       },

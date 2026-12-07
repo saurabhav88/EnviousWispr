@@ -101,6 +101,14 @@ enum SettingsMapRef: Sendable {
     return String(localized: resource)
   }
 
+  /// A wiring fault unless the node declares no short line (a title-only row).
+  func requireNoShortLine() {
+    guard SettingsMap.node(id).description == nil else {
+      SettingsMap.wiringFault("Settings Map: \(id.rawValue) declares a short line its row hides")
+      return
+    }
+  }
+
   /// A wiring fault unless the node declares its short line as composed at runtime.
   func requireRuntimeShortLine() {
     guard case .runtime = SettingsMap.node(id).description else {

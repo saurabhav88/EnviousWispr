@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 340 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `7b5d3369df4900cc96c504a821101848969cf04b214ef54286bc12bb8e3e1afa`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
+Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f04f805dbc`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
 
 ## Structure
 
@@ -4385,8 +4385,7 @@ Fingerprints: mapSHA256 `7b5d3369df4900cc96c504a821101848969cf04b214ef54286bc12b
 | Kind | setting |
 | Parent | [`dictionary.tab.yourWords`](#node-dictionary-tab-yourWords) |
 | Title source | catalog key `Enable Dictionary` |
-| Description | Use your words and vocabulary to improve recognition. / Nutze deine Wörter und dein Vokabular für eine bessere Erkennung. / Usa tus palabras y vocabulario para mejorar el reconocimiento. / Utilisez vos mots et votre vocabulaire pour améliorer la reconnaissance. |
-| Description source | catalog key `Use your words and vocabulary to improve recognition.` |
+| Description | none |
 | Destination | `dictionary` |
 | Dictionary tab | `yourWords` |
 | Shown when | `always` |

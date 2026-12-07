@@ -4426,11 +4426,7 @@
    "target": "enableDictionary",
    "fallbacks": [],
    "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "static",
-    "english": "Use your words and vocabulary to improve recognition."
-   }
+   "seedParent": null
   },
   {
    "id": "dictionary.tab.yourWords",
