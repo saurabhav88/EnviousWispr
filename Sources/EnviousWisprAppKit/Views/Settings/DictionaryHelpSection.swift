@@ -83,7 +83,7 @@ struct DictionaryHelpSection: View {
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
       DictionaryHelpTour(
-        way: tourWay, replayRequest: tourReplay, shortcutLabel: shortcutLabel,
+        way: $tourWay, replayRequest: $tourReplay, shortcutLabel: shortcutLabel,
         onSelect: { tourWay = $0 }, onOpenLink: openLink)
       questions
       quickAddBlock

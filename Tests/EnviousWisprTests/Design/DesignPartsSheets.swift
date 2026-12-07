@@ -400,7 +400,7 @@ enum DesignPartsSheets {
       VStack(alignment: .leading, spacing: 6) {
         DesignPartsSheets.label("DictionaryHelpTour")
         DictionaryHelpTour(
-          way: .learns, replayRequest: 0, shortcutLabel: "⌃⇧W", onSelect: { _ in },
+          way: .constant(.learns), replayRequest: .constant(0), shortcutLabel: "⌃⇧W", onSelect: { _ in },
           onOpenLink: { _ in })
         DesignPartsSheets.label("HelpQuestionRow")
         BrandedSection {

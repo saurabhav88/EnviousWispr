@@ -70,9 +70,12 @@ extension HelpTourWay {
 /// This view reads the way but never the shown frame, so a beat redraws only the strip, the stage
 /// and the captions (§3.4 E4).
 struct DictionaryHelpTour: View {
-  let way: HelpTourWay
-  /// Raised by the owner to play the current way again ("Watch how" in the Quick Add block).
-  let replayRequest: Int
+  /// The way shown. Owned by navigation; the tour reads it live (a binding, so a running pass sees a
+  /// change at once) and changes it only through `onSelect`.
+  @Binding var way: HelpTourWay
+  /// Raised by the owner to play the current way again ("Watch how" in the Quick Add block). Read
+  /// live like `way`.
+  @Binding var replayRequest: Int
   /// The Quick Add shortcut as the menu bar shows it, or nil when it would not fire.
   let shortcutLabel: String?
   /// A way was picked: from the strip, Back, Next or Start over. Never the current way.
@@ -164,6 +167,8 @@ struct DictionaryHelpTour: View {
     let mine = pass
     guard key.isKnown else { return }
     guard key.isSeen, !key.reduceMotion else {
+      // Superseded already: the task for the new key settles or plays instead.
+      guard playbackKey == key else { return }
       HelpTourSignpost.gateClosed()
       var transaction = Transaction()
       transaction.disablesAnimations = true
