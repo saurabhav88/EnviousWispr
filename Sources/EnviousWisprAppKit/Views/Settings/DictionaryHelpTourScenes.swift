@@ -16,13 +16,12 @@ struct HelpTourFrame: Equatable, Sendable {
   var typed: Int
 }
 
-/// One step of a scene's timetable: the frame it shows from `at` (measured from the start of the
-/// pass), and whether the change animates. Phase changes animate; typed letters and the opening
-/// picture appear at once, as typing does.
+/// One step of a scene's timetable: the frame it shows from `at`, measured from the start of the
+/// pass. Every change animates (phase changes and typed letters alike), except the opening picture.
 struct HelpTourBeat: Equatable, Sendable {
   let at: Duration
   let frame: HelpTourFrame
-  let animates: Bool
+  var animates: Bool { at > .zero }
 }
 
 /// The tour's one timing authority (#5268 §3.4 E2, E3): every scene plays once in under 5 s, then
@@ -96,11 +95,9 @@ enum HelpTourScript {
     beat(4_300, phase: 4),
   ]
 
-  /// A phase change at `milliseconds`; the opening picture (time 0) does not animate.
+  /// A phase change at `milliseconds`.
   private static func beat(_ milliseconds: Int, phase: Int, typed: Int = 0) -> HelpTourBeat {
-    HelpTourBeat(
-      at: .milliseconds(milliseconds), frame: HelpTourFrame(phase: phase, typed: typed),
-      animates: milliseconds > 0)
+    HelpTourBeat(at: .milliseconds(milliseconds), frame: HelpTourFrame(phase: phase, typed: typed))
   }
 
   /// A phase that starts typing a word: the phase change, then one letter every `letterGap`.
@@ -109,14 +106,14 @@ enum HelpTourScript {
       + (1...letters).map { count in
         HelpTourBeat(
           at: .milliseconds(milliseconds) + letterGap * count,
-          frame: HelpTourFrame(phase: phase, typed: count), animates: false)
+          frame: HelpTourFrame(phase: phase, typed: count))
       }
   }
 }
 
 /// Plays one way once (#5268 §3.4 E2). Every beat is due at an absolute time from one start, so
 /// sleeps never add up; a late wake shows only the latest due frame (with its typed count); a
-/// phase change animates for at most the time left before 5 s; at or after 5 s the last picture
+/// change animates for at most the time left before 5 s; at or after 5 s the last picture
 /// appears without animation and the pass ends. Nothing is scheduled after the last beat.
 ///
 /// Before every write the player checks that its task is not cancelled and that its pass is still
