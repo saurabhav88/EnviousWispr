@@ -14,8 +14,7 @@ import EnviousWisprCore
 /// Live UAT. It draws production components: `SidebarNavRow` (the PR1 sidebar column, laid
 /// out as the shell lays it out: group headings and rows in a 200pt card padded 8pt, and a
 /// sheet of row states, hover forced through the render-only `hoverOverride`, which proves the
-/// paint and not pointer delivery), `DictionarySettingsHeading` at the shell's page widths,
-/// and `SettingsContentView` around a sentinel to show nothing sits above a page's content.
+/// paint and not pointer delivery), and `SettingsContentView` around a sentinel to show nothing sits above a page's content.
 /// The sidebar column is composed here because the real one needs the whole window's services;
 /// its rows and headings are the production row and group strings.
 ///
@@ -118,14 +117,6 @@ struct SettingsShellRenderHarness {
     .background(Color.stSidebarBg)
   }
 
-  static func dictionary(enabled: Bool) -> some View {
-    DictionarySettingsHeading(isEnabled: .constant(enabled))
-      .padding(.top, SettingsLayout.contentTop)
-      .padding(.horizontal, SettingsLayout.contentH)
-      .padding(.bottom, SettingsLayout.contentBottom)
-      .background(Color.stPageBg)
-  }
-
   static var sentinelPage: some View {
     SettingsContentView {
       Text(verbatim: "FIRST CONTENT")
@@ -137,27 +128,13 @@ struct SettingsShellRenderHarness {
   }
 
   @Test(
-    "render the sidebar, the Dictionary heading and a header-less page",
+    "render the sidebar and a header-less page",
     .enabled(if: ProcessInfo.processInfo.environment["EW_RENDER_SETTINGS_SHELL"] == "1"))
   func renderTheShell() throws {
     var made: [URL] = []
     for dark in [false, true] {
       made.append(try Self.render("sidebar-column", width: 200, dark: dark, Self.sidebarColumn))
       made.append(try Self.render("sidebar-states", width: 200, dark: dark, Self.stateSheet))
-      for (name, page) in [
-        ("min-750", SettingsRenderGeometry.pageWidth(window: 750)),
-        ("default-820", SettingsRenderGeometry.pageWidth(window: 820)),
-        ("wide-1300", SettingsRenderGeometry.pageWidth(window: 1300)),
-        ("stress-380", 380),
-      ] {
-        made.append(
-          try Self.render(
-            "dictionary-on-\(name)", width: page, dark: dark, Self.dictionary(enabled: true)))
-      }
-      made.append(
-        try Self.render(
-          "dictionary-off-default-820", width: SettingsRenderGeometry.pageWidth(window: 820),
-          dark: dark, Self.dictionary(enabled: false)))
       made.append(
         try Self.render(
           "content-first-min-750", width: SettingsRenderGeometry.pageWidth(window: 750),
@@ -168,7 +145,7 @@ struct SettingsShellRenderHarness {
           "content-first-wide-1300", width: SettingsRenderGeometry.pageWidth(window: 1300),
           dark: dark, Self.sentinelPage))
     }
-    #expect(made.count == 18, "rendered \(made.count) of 18 planned PNGs")
+    #expect(made.count == 8, "rendered \(made.count) of 8 planned PNGs")
     #expect(Set(made).count == made.count, "two renders wrote one file")
   }
   #if DEBUG

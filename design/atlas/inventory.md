@@ -123,7 +123,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 - **Controls:** Keep in sync on launch: switch (off), "Check for new contacts each time EnviousWispr starts. Off by default."
 - **Buttons:** Import (outlined). After an import is chosen, a confirm sheet lists the names (not pictured).
 - **Parts:** BrandedToggleStyle, settingsButton.
-- **Fixture state:** only the tab content is shown, on the page colour, without the Dictionary heading or tab strip. With Enable Dictionary off, one paused notice sits above the card (not pictured).
+- **Fixture state:** only the tab content is shown, on the page colour, without the tab strip. With Enable Dictionary off, one paused notice with a Turn on button (outlined) sits above the card (not pictured).
 
 ## page-dictionary-help
 **Dictionary > Help.** A guided tour of three ways to teach words, then common questions, then a short Quick Add section (#5268).
@@ -139,7 +139,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 - **Controls:** Independent learning and fixing switches. Learn more sits inside the Learn new words "?", and informational reasons inside each switch's "?"; a state you must act on adds one line with its button.
 - **Buttons:** "N blocked" (opens the Blocked words window: search, Remove with Undo, Forget all with a confirm; not pictured) and any action needed to restore availability.
 - **Parts:** SettingsInfoButton, SettingsHelpArticleLink, BrandedToggleStyle, settingsButton.
-- **Fixture state:** only the tab content is shown, on the page colour. With Enable Dictionary off, one paused notice sits above the card (not pictured).
+- **Fixture state:** only the tab content is shown, on the page colour. With Enable Dictionary off, one paused notice with a Turn on button (outlined) sits above the card (not pictured).
 
 ## page-dictionary-vocabularyPacks
 **Dictionary > Vocabulary Packs.** Turns on ready-made word lists for a field.
@@ -147,14 +147,14 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 - **Controls:** pack cards with switch (all off): Tech (76 fixes), Medical (87 fixes), Legal (32 fixes), Brands (106 fixes), Names (90 fixes).
 - **Buttons:** See all (outlined) on each card.
 - **Parts:** SettingsSectionHeading, BrandedToggleStyle.
-- **Fixture state:** only the tab content is shown, on the page colour.
+- **Fixture state:** only the tab content is shown, on the page colour. With Enable Dictionary off, one paused notice with a Turn on button (outlined) sits above the cards (not pictured).
 
 ## page-dictionary-yourWords-withWords
 **Dictionary > Your Words (with words).** Lists, searches and edits the words you added to the dictionary.
-- **Top to bottom:** DICTIONARY with Enable Dictionary switch and intro line, then the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help); these stay fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, 13 WORDS card with toolbar (`SearchActionToolbarLayout`), category filter buttons, the column header (Word, Category, Edit) and the word table.
-- **Controls:** Enable Dictionary: switch (on). Search field "Search words" (via `SearchActionToolbarLayout`). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
-- **Buttons:** Add word (filled), Import (outlined), Export your words (outlined), Mass edit (outlined), Edit (outlined) per row, chevron and X (Hide this card) on the switching card.
-- **Parts:** SettingsSectionHeading, SettingsInfoButton, SettingsTabStrip, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
+- **Top to bottom:** the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help), fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, then one card: the Enable Dictionary row (title, line, "?", switch), 13 WORDS with toolbar (`SearchActionToolbarLayout`), category filter buttons, the column header (Word, Category, Edit) and the word table.
+- **Controls:** Enable Dictionary: switch (on), "Use your words and vocabulary to improve recognition." With it off, a paused notice sits above the card, with no button: the switch is in the card. Search field "Search words" (via `SearchActionToolbarLayout`). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
+- **Buttons:** Add word (filled), Import (outlined), Export your words (outlined), Mass edit (outlined), Edit (outlined) per row, Dismiss (quiet) on the switching card.
+- **Parts:** SettingsRow, SettingsInfoButton, SettingsTabStrip, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
 - **Fixture state:** 13 sample words (API, ChatGPT, Claude, CLI, EG-1, Envious, Envious Labs, EnviousWispr, GitHub, iOS, macOS, OpenAI, VS Code).
 
 ## page-keybinds
@@ -206,7 +206,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 **Snippets.** Saves text you paste often and inserts it when you say a keyword and trigger.
 - **Top to bottom:** "Switching from another dictation app?" card, "Paste the text you type over and over, by voice" card with Keyword row, YOUR SNIPPETS ("6 snippets") with `SearchActionToolbarLayout` toolbar and list.
 - **Controls:** Keyword: field "backslash". Search snippets: field. Snippet list rows with "Example" tag and chevron: my email, my phone, my address, my calendar, my signature, my intro.
-- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add snippet (filled rounded-rect), chevron and X (Hide this card) on the switching card.
+- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add snippet (filled rounded-rect), Dismiss (quiet) on the switching card.
 - **Parts:** BrandedSection, SettingsSectionHeading, SettingsInfoButton, .settingsFieldChrome, .settingsButton, WrappingHStack.
 - **Fixture state:** six example snippets.
 

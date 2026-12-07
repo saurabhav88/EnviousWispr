@@ -24,7 +24,7 @@ struct SettingsShellEnglishTests {
     #expect(SettingsPage.dictionary.label == "Dictionary")
     #expect(SettingsPage.snippets.label == "Snippets")
     // #3385: the per-page description lines went with the page headers (tracker A5);
-    // Dictionary's moved to its Enable row's "?" (`dictionaryHeading`).
+    // Dictionary's moved to its Enable row's "?" (`dictionaryEnableRow`).
     #expect(SettingsGroup.allCases.map(\.rawValue) == ["RECORD", "PROCESS", "SYSTEM"])
     #expect(SettingsGroup.allCases.map(\.heading) == SettingsGroup.allCases.map(\.rawValue))
     #expect(SettingsGroup.record.sections == [.dictation, .keybinds, .transcribeFile, .meetings])
@@ -54,12 +54,11 @@ struct SettingsShellEnglishTests {
       == ["circle.lefthalf.filled", "hand.raised", "lock.shield", "waveform", "doc.text"])
   }
 
-  /// #3385: the Dictionary page's heading row replaced its banner. The "?" keeps the sentence
-  /// the page header showed under "Dictionary", typed here from the pre-#3385 source.
-  @Test("the Dictionary heading row keeps its approved English")
-  func dictionaryHeading() {
+  /// #3385: the Enable Dictionary row (on Your Words since founder 2026-12-07). The "?" keeps
+  /// the sentence the page header showed under "Dictionary", typed here from the pre-#3385 source.
+  @Test("the Enable Dictionary row keeps its approved English")
+  func dictionaryEnableRow() {
     typealias Copy = SettingsShellCopy.Dictionary
-    #expect(String(localized: Copy.heading) == "Dictionary")
     #expect(String(localized: Copy.enableTitle) == "Enable Dictionary")
     #expect(String(localized: Copy.enableShort) == "Use your words and vocabulary to improve recognition.")
     #expect(String(localized: Copy.enableHelp) == "Improve recognition with your words and vocabulary.")

@@ -110,7 +110,7 @@ struct SettingsArrivalTests {
     let other = SettingsArrivalLazyTop(
       scrollID: "top", content: SettingsArrivalContent(page: .dictionary, dictionaryTab: .selfLearning))
     let tab = try #require(reveal.ladder.last?.id)
-    let strip = Self.places(content.pageOnly, tab, .enableDictionary)
+    let strip = Self.places(content.pageOnly, tab)
     // Some of the tab's content is on screen, not the target.
     var partial = strip
     partial[.yourWordsSearch] = content

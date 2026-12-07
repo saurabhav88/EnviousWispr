@@ -251,7 +251,7 @@ struct SettingsMapRenderingTests {
       "aiPolish.ollama.notInstalled", "aiPolish.ollama.notRunning", "aiPolish.ollama.noModels",
       "aiPolish.ollama.ready", "aiPolish.ollama.error", "aiPolish.ollama.pulling",
       "dictionary.yourWords.empty", "dictionary.yourWords.withWords",
-      // #5268: the switching card after its X was pressed.
+      // #5268: the switching card after its Dismiss button was pressed.
       "dictionary.yourWords.cardHidden",
       "dictionary.yourWords.searching", "dictionary.vocabularyPacks", "dictionary.selfLearning",
       "dictionary.selfLearning.memory", "dictionary.contacts", "dictionary.help",
@@ -664,7 +664,10 @@ struct SettingsMapRenderingTests {
       switch tab {
       case .yourWords:
         AnyView(
-          CustomTermsSection(list: CustomTermListProjection(initialQuery: searching ? "envious" : "")) {
+          CustomTermsSection(
+            list: CustomTermListProjection(initialQuery: searching ? "envious" : ""),
+            dictionaryEnabled: .constant(true)
+          ) {
             EmptyView()
           })
       case .vocabularyPacks: AnyView(VocabPacksSection())
@@ -1029,15 +1032,13 @@ struct SettingsMapRenderingTests {
     return sink.places
   }
 
-  /// The page's fixed controls (tab strip, the Dictionary's fixed heading): the page's tag; every
-  /// other control: the tab's.
+  /// The page's fixed controls (the tab strip): the page's tag; every other control: the tab's.
   static func fixedControls(of page: SettingsPage) -> Set<SettingsMapID> {
     switch page {
     case .dictation: Set(DictationTab.allCases.map(\.mapID))
     case .appSettings: Set(AppSettingsTab.allCases.map(\.mapID))
     case .meetings: Set(MeetingsTab.allCases.map(\.mapID))
-    case .dictionary:
-      Set(DictionaryTab.allCases.map(\.mapID)).union([.enableDictionary, .sectionDictionary])
+    case .dictionary: Set(DictionaryTab.allCases.map(\.mapID))
     default: []
     }
   }
@@ -1121,7 +1122,7 @@ struct SettingsMapRenderingTests {
         (
           SettingsArrivalContent(page: .dictionary, dictionaryTab: tab),
           try await render(view, page: .dictionary),
-          Set(DictionaryTab.allCases.map(\.mapID)).union([.enableDictionary, .sectionDictionary])
+          Set(DictionaryTab.allCases.map(\.mapID))
         ))
     }
     for tab in MeetingsTab.allCases {

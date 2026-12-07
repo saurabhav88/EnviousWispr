@@ -157,14 +157,6 @@
    "parent": "page.aiPolish"
   },
   {
-   "id": "section.dictionary",
-   "kind": "section",
-   "destination": {
-    "page": "dictionary"
-   },
-   "parent": "page.dictionary"
-  },
-  {
    "id": "section.appearance",
    "kind": "section",
    "destination": {
@@ -4426,10 +4418,11 @@
    "id": "enableDictionary",
    "kind": "setting",
    "destination": {
-    "page": "dictionary"
+    "page": "dictionary",
+    "dictionaryTab": "yourWords"
    },
    "disposition": "mapped",
-   "parent": "page.dictionary",
+   "parent": "dictionary.tab.yourWords",
    "target": "enableDictionary",
    "fallbacks": [],
    "dynamicTitle": false,

@@ -27,7 +27,6 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case sectionKeybindsRecording = "section.keybindsRecording"
   case sectionKeybindsShortcuts = "section.keybindsShortcuts"
   case sectionAiPolishModel = "section.aiPolishModel"
-  case sectionDictionary = "section.dictionary"
   case sectionAppearance = "section.appearance"
   case sectionPermissions = "section.permissions"
   case sectionPrivacy = "section.privacy"

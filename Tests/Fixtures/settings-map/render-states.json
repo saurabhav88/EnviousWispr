@@ -937,7 +937,6 @@
    "dictionary.tab.vocabularyPacks",
    "dictionary.tab.yourWords",
    "enableDictionary",
-   "section.dictionary",
    "yourWords.add",
    "yourWords.categoryFilter",
    "yourWords.export",
@@ -957,7 +956,6 @@
    "dictionary.tab.vocabularyPacks",
    "dictionary.tab.yourWords",
    "enableDictionary",
-   "section.dictionary",
    "yourWords.add",
    "yourWords.categoryFilter",
    "yourWords.export",
@@ -968,6 +966,7 @@
  "dictionary.yourWords.searching": {
   "exempt": {},
   "mapped": [
+   "enableDictionary",
    "yourWords.categoryFilter",
    "yourWords.clearSearch",
    "yourWords.massEdit",
@@ -985,7 +984,6 @@
    "dictionary.tab.vocabularyPacks",
    "dictionary.tab.yourWords",
    "enableDictionary",
-   "section.dictionary",
    "yourWords.add",
    "yourWords.categoryFilter",
    "yourWords.export",

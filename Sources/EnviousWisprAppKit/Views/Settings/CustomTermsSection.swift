@@ -27,11 +27,18 @@ struct CustomTermsSection<Actions: View>: View {
   /// is the list's own projection. Taking them as a view keeps that ownership
   /// and still puts them on one line.
   @ViewBuilder let actions: Actions
+  /// Enable Dictionary, drawn as the card's first row (founder 2026-12-07). `YourWordsTab`
+  /// binds it to `settings.wordCorrectionEnabled`.
+  @Binding var dictionaryEnabled: Bool
 
   /// The projection is owned by the mounted `YourWordsTab` (#5007), which also hands it to
   /// the Export button, so the list and the toolbar read one instance.
-  init(list: CustomTermListProjection, @ViewBuilder actions: () -> Actions) {
+  init(
+    list: CustomTermListProjection, dictionaryEnabled: Binding<Bool>,
+    @ViewBuilder actions: () -> Actions
+  ) {
     self.list = list
+    _dictionaryEnabled = dictionaryEnabled
     self.actions = actions()
   }
 
@@ -101,14 +108,20 @@ struct CustomTermsSection<Actions: View>: View {
     }
   }
 
-  /// Top half of the card: count and page actions, search, category filters,
-  /// and the bulk-delete bar. Everything that acts on the list, so all of it
+  /// Top half of the card: Enable Dictionary, count and page actions, search, category
+  /// filters, and the bulk-delete bar. Everything that acts on the list, so all of it
   /// stays reachable while the words scroll.
   private var headerCard: some View {
     // #2492: no "Your Words" repeated here — the selected tab in the strip
-    // already says it. The count moved INSIDE the card as the first row,
-    // beside the actions, so the eyebrow above the card is gone too.
+    // already says it. The count moved INSIDE the card, beside the actions, so the
+    // eyebrow above the card is gone too. Since founder 2026-12-07 it is the second row,
+    // under Enable Dictionary.
     CardHalf(edge: .top) {
+      // Founder 2026-12-07: the switch lives with the words it turns on, as on Dictation.
+      BrandedRow(showDivider: true) {
+        DictionaryEnableRow(isEnabled: $dictionaryEnabled)
+      }
+
       // The top bar: what you have on the left, what you can do on the right,
       // one line. Founder, 2026-08-29 — the count and the three buttons "should
       // all be on one line to create a cleaner UI".

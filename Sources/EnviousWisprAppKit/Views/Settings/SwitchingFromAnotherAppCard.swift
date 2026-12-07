@@ -7,13 +7,13 @@ import SwiftUI
 /// because that check belongs to the picker, on screen, when the user has asked (see
 /// `SmartImportRegistry` and `SnippetImportAppRegistry`).
 ///
-/// #5268: its X hides it for good on that page (founder 2026-12-06, reversing #3034's "permanent,
+/// #5268: its Dismiss button (an X until founder 2026-12-07) hides it for good on that page (founder 2026-12-06, reversing #3034's "permanent,
 /// no close button, no saved state"). The page owns the saved flag and shows the card only while
 /// it is false; nothing is stranded, because the page's Import button opens the same app picker.
 struct SwitchingFromAnotherAppCard: View {
   let subtitle: String
   let action: () -> Void
-  /// The X: the page sets its own saved flag and moves focus to its Import button.
+  /// Dismiss: the page sets its own saved flag and moves focus to its Import button.
   let onHide: () -> Void
 
   var body: some View {
@@ -22,9 +22,9 @@ struct SwitchingFromAnotherAppCard: View {
       title: SwitchingFromAnotherAppCopy.title,
       subtitle: subtitle,
       action: action,
-      dismiss: ImportMethodCard.Dismiss(label: SwitchingFromAnotherAppCopy.hideLabel, action: onHide)
+      dismiss: ImportMethodCard.Dismiss(label: SwitchingFromAnotherAppCopy.dismissLabel, action: onHide)
     )
-    // A discovery card with no setting of its own (its X only hides it, #5268), and the import it
+    // A discovery card with no setting of its own (Dismiss only hides it, #5268), and the import it
     // opens keeps its own map id (`yourWordsImport`, `snippetsImport`), which is the search target.
     .settingsMapRegistration(.exempt(.switchingHandoffCard))
   }
@@ -38,12 +38,9 @@ enum SwitchingFromAnotherAppCopy {
       comment: "Dictionary and Snippets: title of the card that opens import from another app.")
   }
 
-  /// The X's VoiceOver label and tooltip (#5268).
-  static var hideLabel: String {
-    String(
-      localized: "Hide this card",
-      comment:
-        "Dictionary and Snippets: label and tooltip of the X that hides the 'Switching from another dictation app?' card for good.")
+  /// The words on the card's Dismiss button (#5268); the app's existing shared "Dismiss" string.
+  static var dismissLabel: String {
+    String(localized: "Dismiss")
   }
 
   /// The Dictionary card line. `names` come from `SmartImportRegistry.displayNames`.

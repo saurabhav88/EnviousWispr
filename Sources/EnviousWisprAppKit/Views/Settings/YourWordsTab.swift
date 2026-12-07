@@ -27,7 +27,7 @@ struct YourWordsTab: View {
   /// same instance the list draws from (#5007).
   @State private var list: CustomTermListProjection
   @State private var sheetRoute: YourWordsSheetRoute?
-  /// #5268: where focus goes after the switching card's X removes the card.
+  /// #5268: where focus goes after the switching card's Dismiss button removes the card.
   @FocusState private var importFocused: Bool
   @AccessibilityFocusState private var importVoiceOverFocused: Bool
   // Outcome-to-message mapping is shared with `BulkDeleteConfirmSheet` so both
@@ -44,6 +44,7 @@ struct YourWordsTab: View {
   }
 
   var body: some View {
+    @Bindable var settings = settings
     DictionaryTabScroller(
       arrivalContent: SettingsArrivalContent(page: .dictionary, dictionaryTab: .yourWords)
     ) {
@@ -57,7 +58,7 @@ struct YourWordsTab: View {
       // to it.
       // Not wrapped in a stack: the section inside must be a direct child of
       // the pane's `LazyVStack` for its header to pin.
-      CustomTermsSection(list: list) { actionButtons }
+      CustomTermsSection(list: list, dictionaryEnabled: $settings.wordCorrectionEnabled) { actionButtons }
     }
     // Outside the pane, so a sheet never depends on a lazy row being drawn.
     .sheet(item: $sheetRoute) { route in
@@ -110,7 +111,7 @@ struct YourWordsTab: View {
     return VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
       DictionaryPausedNotice(tab: .yourWords, dictionaryEnabled: settings.wordCorrectionEnabled)
 
-      // #3034: above any notice. #5268: until its X hides it for good on this page.
+      // #3034: above any notice. #5268: until its Dismiss button hides it for good on this page.
       if showsSwitchingCard {
         SwitchingFromAnotherAppCard(
           subtitle: SwitchingFromAnotherAppCopy.wordsSubtitle(names: SmartImportRegistry.v1.displayNames),

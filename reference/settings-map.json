@@ -1,11 +1,11 @@
 {
   "counts" : {
-    "nodes" : 341,
+    "nodes" : 340,
     "searchable" : 312,
     "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "5364ae41bfcc336b7ef8a40df7d2c6c9a6238f3bcd029ac7f9e6ea4688071ca3",
+    "mapSHA256" : "7b5d3369df4900cc96c504a821101848969cf04b214ef54286bc12bb8e3e1afa",
     "vocabularyCanonicalization" : "length-prefixed-v1",
     "vocabularySHA256" : "f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791"
   },
@@ -7656,38 +7656,6 @@
         "table" : "Localizable"
       },
       "visibility" : "aiPolishEnabled"
-    },
-    {
-      "context" : [
-        "window.settings",
-        "page.dictionary"
-      ],
-      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : null,
-      "destination" : {
-        "page" : "dictionary"
-      },
-      "dictionaryTab" : null,
-      "fallbacks" : [
-
-      ],
-      "id" : "section.dictionary",
-      "kind" : null,
-      "parent" : "page.dictionary",
-      "searchable" : false,
-      "structure" : "section",
-      "target" : null,
-      "title" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Wörterbuch",
-        "en" : "Dictionary",
-        "es" : "Diccionario",
-        "fr" : "Dictionnaire",
-        "key" : "Dictionary",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
-      "visibility" : "always"
     },
     {
       "context" : [
@@ -62503,7 +62471,8 @@
     {
       "context" : [
         "window.settings",
-        "page.dictionary"
+        "page.dictionary",
+        "dictionary.tab.yourWords"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -62519,13 +62488,13 @@
       "destination" : {
         "page" : "dictionary"
       },
-      "dictionaryTab" : null,
+      "dictionaryTab" : "yourWords",
       "fallbacks" : [
 
       ],
       "id" : "enableDictionary",
       "kind" : "setting",
-      "parent" : "page.dictionary",
+      "parent" : "dictionary.tab.yourWords",
       "searchable" : true,
       "structure" : "item",
       "target" : "enableDictionary",

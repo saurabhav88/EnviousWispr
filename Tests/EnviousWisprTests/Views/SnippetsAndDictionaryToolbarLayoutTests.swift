@@ -231,7 +231,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     }
 
     // #5268: the real 750 and 1100 pt windows keep the default (card shown). For the synthetic
-    // 276 pt pane below, the switching card is closed (its X), a real user state: there its
+    // 276 pt pane below, the switching card is closed (its Dismiss button), a real user state: there its
     // wrapped text pushed this toolbar 68 pt lower, below the part of the test window that takes
     // clicks. This test is about the toolbar; the card has its own render states.
     home.settings.switchingCardHiddenOnYourWords = true

@@ -6,9 +6,8 @@ import Testing
 @testable import EnviousWisprAppKit
 
 /// #3385: the Settings frame without page headers. **When this fails, a sidebar label is cut
-/// off or changes size when selected or busy (EnviousMeet's row with its BETA tag, #4346), the Dictionary heading row clips at a narrow
-/// window, or a page draws something above its own first section again.** Production views
-/// hosted here: `SidebarNavRow`, `DictionarySettingsHeading` and `SettingsContentView`, each
+/// off or changes size when selected or busy (EnviousMeet's row with its BETA tag, #4346), or a page draws something above its own first section again.** Production views
+/// hosted here: `SidebarNavRow` and `SettingsContentView`, each
 /// wrapped only in a background probe that reports its frame.
 ///
 /// Relations only; printed sizes are this Mac's. Limits: plain buttons are not NSViews and
@@ -137,40 +136,6 @@ struct SettingsShellLayoutTests {
     print("GiftButton width=\(width)")
     // A caption beside the icon would add ~150pt; an icon-only pill is ~36pt.
     #expect(width >= 28 && width <= 60)
-  }
-
-  /// Content widths inside the page margins for the shell's page widths.
-  static let contentWidths: [CGFloat] = [380, 508, 578, 1058].map {
-    $0 - 2 * SettingsLayout.contentH
-  }
-
-  @Test("the Dictionary heading row fits every width, taller rather than clipped when narrow")
-  func dictionaryHeading() throws {
-    var heights: [CGFloat] = []
-    for width in Self.contentWidths {
-      let frames = Self.frames(
-        width: width,
-        DictionarySettingsHeading(isEnabled: .constant(true)).background(Self.probe("heading")))
-      let frame = try #require(frames["heading"], "no heading frame at \(width)")
-      print("DictionaryHeading width=\(width) frame=\(frame)")
-      #expect(frame.height > 40, "\(width): \(frame.height)")
-      #expect(frame.maxX <= width + 0.5, "\(width): the heading overflows to \(frame.maxX)")
-      heights.append(frame.height)
-    }
-    #expect(zip(heights, heights.dropFirst()).allSatisfy { $0 >= $1 }, "\(heights)")
-    // At the wide window the heading, the switch and its name share one line, so the whole
-    // heading is two text lines tall; narrower, the short line wraps (and, narrower still than
-    // any window allows, the control drops under the heading) rather than clipping.
-    let wide = try #require(heights.last)
-    let narrow = try #require(heights.first)
-    #expect(wide < 64, "the Enable control is not on the heading line at the wide window: \(wide)")
-    #expect(narrow > wide, "the narrow heading did not reflow: \(narrow) vs \(wide)")
-    let off = try #require(
-      Self.frames(
-        width: Self.contentWidths[2],
-        DictionarySettingsHeading(isEnabled: .constant(false)).background(Self.probe("heading"))
-      )["heading"])
-    #expect(abs(off.height - heights[2]) < 0.5, "turning Dictionary off resized its heading")
   }
 
   @Test("a page's own content is the first thing in the shared container")

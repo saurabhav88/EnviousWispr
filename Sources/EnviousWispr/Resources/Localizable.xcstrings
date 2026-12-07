@@ -21330,7 +21330,6 @@
       }
     },
     "Dictionary" : {
-      "comment" : "Dictionary settings: section heading at the top of the page, shown in capitals.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28858,29 +28857,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocultar la clave"
-          }
-        }
-      }
-    },
-    "Hide this card" : {
-      "comment" : "Dictionary and Snippets: label and tooltip of the X that hides the 'Switching from another dictation app?' card for good.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Karte ausblenden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masquer cette carte"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ocultar esta tarjeta"
           }
         }
       }
@@ -64014,7 +63990,7 @@
       }
     },
     "Turn on" : {
-      "comment" : "Setup Downloads card: turn AI polish back on.",
+      "comment" : "Dictionary tabs: button in the Dictionary is off note that turns Enable Dictionary back on.\nSetup Downloads card: turn AI polish back on.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

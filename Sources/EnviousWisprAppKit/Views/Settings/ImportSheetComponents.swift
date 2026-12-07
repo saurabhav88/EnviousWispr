@@ -11,12 +11,12 @@ struct ImportMethodCard: View {
   let title: String
   let subtitle: String
   let action: () -> Void
-  /// #5268: a close control at the card's trailing edge (the switching card's X). Nil for the
+  /// #5268: a worded Dismiss button at the card's trailing edge (the switching card). Nil for the
   /// import sheet's own method cards, which keep their original single-button body unchanged.
   var dismiss: Dismiss? = nil
 
   struct Dismiss {
-    /// Spoken by VoiceOver and shown as the tooltip.
+    /// The button's words, also what VoiceOver says.
     let label: String
     let action: () -> Void
   }
@@ -29,8 +29,10 @@ struct ImportMethodCard: View {
     }
   }
 
-  /// The card's text row: icon, title and subtitle, then the chevron.
-  private var cardContent: some View {
+  /// The card's text row: icon, title and subtitle, then the chevron. The dismissible card drops
+  /// the chevron: beside a Dismiss button it reads as a second, misaligned control (founder
+  /// 2026-12-07); the card still answers a click and lights on hover.
+  private func cardContent(showsChevron: Bool) -> some View {
     HStack(alignment: .top, spacing: 11) {
       SettingsRowIcon(systemName: icon)
       VStack(alignment: .leading, spacing: 3) {
@@ -42,20 +44,22 @@ struct ImportMethodCard: View {
           .foregroundStyle(.stTextSecondary)
       }
       Spacer(minLength: 0)
-      Image(systemName: "chevron.right")
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.stTextTertiary)
-        .accessibilityHidden(true)
+      if showsChevron {
+        Image(systemName: "chevron.right")
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(.stTextTertiary)
+          .accessibilityHidden(true)
+      }
     }
   }
 
   /// Two sibling buttons side by side over one shared card face, so their click regions never
-  /// overlap: the import button's frame ends where the X's column begins (swift-patterns
-  /// RULE: plain-button-content-shape: never a real button nested inside another).
+  /// overlap: the import button's frame ends where the Dismiss button's column begins
+  /// (swift-patterns RULE: plain-button-content-shape: never a real button nested inside another).
   private func dismissibleCard(_ dismiss: Dismiss) -> some View {
-    HStack(alignment: .top, spacing: 0) {
+    HStack(alignment: .center, spacing: 0) {
       Button(action: action) {
-        cardContent
+        cardContent(showsChevron: false)
           .padding(.leading, 14)
           .padding(.trailing, 8)
           .padding(.vertical, 12)
@@ -64,19 +68,12 @@ struct ImportMethodCard: View {
       }
       .buttonStyle(.plain)
       .accessibilityLabel("\(title). \(subtitle)")
+      // A worded quiet button, as the pill preview's Dismiss (founder 2026-12-07, replacing the X).
       Button(action: dismiss.action) {
-        // The click region is the label itself: the 22 pt glyph plus 3 pt on each side, a 28 pt
-        // square (Apple's default macOS control size), so the X is easy to hit. Padding outside
-        // the label would not add to it.
-        EnviousCloseGlyph()
-          .padding(3)
-          .contentShape(Rectangle())
+        EnviousButtonLabel(verbatim: dismiss.label)
       }
-      .buttonStyle(.plain)
-      .padding(.top, 6)
-      .padding(.trailing, 6)
-      .accessibilityLabel(dismiss.label)
-      .help(dismiss.label)
+      .settingsButton(.quiet, isEnabled: true)
+      .padding(.trailing, 12)
     }
     .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.lg))
     .overlay(
@@ -89,7 +86,7 @@ struct ImportMethodCard: View {
 
   private var importButton: some View {
     Button(action: action) {
-      cardContent
+      cardContent(showsChevron: true)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
