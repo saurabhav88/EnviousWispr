@@ -560,6 +560,9 @@ struct HelpAddWordSheetPicture: View {
     frame.phase == 4 && frame.typed >= FilmLearnScene.heard.count ? [FilmLearnScene.heard] : []
   }
 
+  /// Save is drawn pressed on the last typing beat, after the mishearing is added.
+  private var savePressed: Bool { !aliases.isEmpty }
+
   var body: some View {
     VStack(alignment: .leading, spacing: DesignSpacing.xxl) {
       VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
@@ -630,6 +633,8 @@ struct HelpAddWordSheetPicture: View {
         EnviousButtonLabel("Save")
           .modifier(
             EnviousButtonFace(emphasis: .filled, size: .regular, paintsEnabled: !word.isEmpty))
+          // Pressed once the mishearing is in: the sheet then closes and the row appears.
+          .scaleEffect(savePressed ? 0.92 : 1)
       }
     }
     .padding(DesignSpacing.xxl + DesignSpacing.md)

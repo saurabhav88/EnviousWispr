@@ -223,8 +223,8 @@ struct HelpTourStage: View {
 
 // MARK: - Captions
 
-/// The current way's three steps, numbered. The step the picture is on is marked; the ones
-/// before it read as done.
+/// The current way's three steps, numbered. The step the picture is on is bold with a filled
+/// number; the numbers before it read as done.
 struct HelpTourCaptions: View {
   let way: HelpTourWay
   let shown: HelpTourShownFrame
@@ -239,9 +239,10 @@ struct HelpTourCaptions: View {
       ForEach(lines.indices, id: \.self) { index in
         HStack(alignment: .top, spacing: DesignSpacing.lg) {
           number(index, active: active)
+          // §3.1: the step the picture is on is bold; the others are secondary.
           Text(verbatim: lines[index])
-            .font(.stRowLabel)
-            .foregroundStyle(index <= active ? Color.stTextPrimary : Color.stTextTertiary)
+            .font(index == active ? .stRowLabel : .stBody)
+            .foregroundStyle(index == active ? Color.stTextPrimary : Color.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, DesignSpacing.xxs)
         }
