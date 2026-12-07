@@ -2660,7 +2660,12 @@ extension ManifestFetchTaskTests {
         func record(_ line: String) { all.append(line) }
       }
       let lines = Lines()
-      await controller.setDeliveryLogSinkForTesting { await lines.record($0) }
+      // The sink signals when b.bin's job ends verified.
+      let bVerified = AsyncHold()
+      await controller.setDeliveryLogSinkForTesting { line in
+        await lines.record(line)
+        if line.hasSuffix("file=b.bin result=verified") { Task { await bVerified.pass() } }
+      }
       // a's first answer is a transient 503; its retry wait does not end on
       // cancel, so a's job stays inside the draining pool until released.
       let retryWait = AsyncHold()
@@ -2676,13 +2681,15 @@ extension ManifestFetchTaskTests {
         let first = Task { await controller.ensureModelAvailable(registration) }
         #expect(await retryWait.waitEntered(), "a never reached its retry wait")
         // b must be verified before the cancel, so the successor needs only a.
-        var bEnded = false
-        for _ in 0..<500 where !bEnded {
-          await controller.flushDeliveryLogsForTesting()
-          bEnded = await lines.all.contains { $0.hasSuffix("file=b.bin result=verified") }
-          if !bEnded { try await Task.sleep(for: .milliseconds(10)) }
+        let bEnded = await bVerified.waitEntered()
+        bVerified.release()
+        guard bEnded else {
+          Issue.record("b never verified before the cancel")
+          retryWait.release()
+          await controller.cancel(identity)
+          _ = await first.value
+          return
         }
-        #expect(bEnded, "b never verified before the cancel")
         await controller.setBeforeExistingCacheValidationForTesting {
           checks.append("successor entered the step before staging")
           await controller.flushDeliveryLogsForTesting()
