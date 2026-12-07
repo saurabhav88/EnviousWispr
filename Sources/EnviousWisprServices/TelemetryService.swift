@@ -3406,13 +3406,21 @@ public final class TelemetryService {
   /// schema). Content-free by construction: identity fields come from OUR
   /// bundled manifest, reasons/details are closed string sets, and no user
   /// content exists on this path (EG-1 bridge precedent).
-  public func modelDeliveryEvent(name: String, properties: [String: String]) {
+  ///
+  /// `intProperties` (#5266) are sent as numbers; a key in both maps keeps
+  /// the number.
+  public func modelDeliveryEvent(
+    name: String, properties: [String: String], intProperties: [String: Int] = [:]
+  ) {
     let event = "model_delivery.\(name)"
     #if DEBUG
       testEventHook?(
-        CapturedTelemetryEvent(name: event, stringProps: properties, boolProps: [:]))
+        CapturedTelemetryEvent(
+          name: event, stringProps: properties, intProps: intProperties, boolProps: [:]))
     #endif
-    postHogLane.capture(event, properties: properties)
+    var payload: [String: Any] = properties
+    for (key, value) in intProperties { payload[key] = value }
+    postHogLane.capture(event, properties: payload)
   }
 
   /// #2060: `$value` carries the latency in SECONDS, matching every other

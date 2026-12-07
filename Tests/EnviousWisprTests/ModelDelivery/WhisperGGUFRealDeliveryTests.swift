@@ -89,7 +89,7 @@ struct WhisperGGUFRealDeliveryTests {
     #expect(outcome == .admitted, "delivery outcome: \(outcome)")
     let seen = events.lock.withLock { events.all }
     #expect(
-      seen.contains { if case .attemptCompleted(_, _, 1, "our_copy", _) = $0 { true } else { false } },
+      seen.contains { if case .attemptCompleted(_, _, 1, "our_copy", _, _) = $0 { true } else { false } },
       "events: \(seen)")
     #expect(seen.contains { if case .sourceFailover = $0 { true } else { false } } == false)
     #expect(await controller.isAdmitted(registration))

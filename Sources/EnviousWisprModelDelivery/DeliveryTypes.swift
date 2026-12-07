@@ -77,6 +77,38 @@ public enum CancelOutcome: Sendable, Equatable {
   case nothingToCancel
 }
 
+/// #5266 (plan §3.5, D3): the speed fields `attempt_completed` adds. Every
+/// optional is nil when the attempt did not observe it; nothing is defaulted.
+public struct AttemptSpeed: Sendable, Equatable {
+  /// under_1mbs / 1_5mbs / 5_20mbs / 20_50mbs / over_50mbs (MiB per second).
+  public let throughputBucket: String?
+  /// The most common `networkProtocolName` over the attempt's GET transactions.
+  public let httpProtocol: String?
+  /// under_50 / 50_150 / 150_400 / over_400 milliseconds.
+  public let connectMsBucket: String?
+  /// under_50 / 50_150 / 150_400 / over_400 milliseconds.
+  public let ttfbMsBucket: String?
+  /// The three-letter `CF-Ray` suffix only.
+  public let edgeColo: String?
+  /// The configured file-job cap read at the accepted fetch; not measured overlap.
+  public let parallelFiles: Int
+  /// The same value `attemptStarted` carried for this attempt.
+  public let resumed: Bool
+
+  public init(
+    throughputBucket: String?, httpProtocol: String?, connectMsBucket: String?,
+    ttfbMsBucket: String?, edgeColo: String?, parallelFiles: Int, resumed: Bool
+  ) {
+    self.throughputBucket = throughputBucket
+    self.httpProtocol = httpProtocol
+    self.connectMsBucket = connectMsBucket
+    self.ttfbMsBucket = ttfbMsBucket
+    self.edgeColo = edgeColo
+    self.parallelFiles = parallelFiles
+    self.resumed = resumed
+  }
+}
+
 /// Telemetry vocabulary published by the controller and mapped 1:1 by the
 /// AppKit bridge onto D3's `model_delivery.*` events. The controller never
 /// imports Services (dependency direction); it speaks values, the bridge
@@ -85,7 +117,7 @@ public enum DeliveryEvent: Sendable, Equatable {
   case attemptStarted(resumed: Bool)
   case attemptCompleted(
     durationBucket: String, bytesDownloadedBucket: String, sourcesUsed: Int,
-    finalSourceID: String, repairedComponentsCount: Int)
+    finalSourceID: String, repairedComponentsCount: Int, speed: AttemptSpeed)
   case attemptFailed(reason: DeliveryFailureClass, failingSourceID: String?, detail: String?)
   /// `fromSourceID`/`toSourceID` exist for the LOCAL log and nothing else
   /// (#2135). `reason` alone cannot say which mirror fell over or which took

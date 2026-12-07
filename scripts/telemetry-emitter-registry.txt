@@ -103,7 +103,7 @@ llm.polish_failed	ungraded	ungraded	-	pre-#2987
 llm.polish_skipped	ungraded	ungraded	-	pre-#2987
 llm.prewarm_started	ungraded	ungraded	-	pre-#2987
 llm.retry_completed	ungraded	ungraded	-	pre-#2987
-model_delivery.*	ungraded	ungraded	-	pre-#2987
+model_delivery.*	ungraded	ungraded	posthog-events.md model_delivery row (#5266: the second-CDN delivery view reads attempt_completed throughput_bucket, http_protocol, connect_ms_bucket, ttfb_ms_bucket and edge_colo by revision and release, kept separate from the Setup Mini slow-share query; review about three weeks after the release that ships them)	pre-#2987
 onboarding.abandoned	ungraded	ungraded	-	pre-#2987
 onboarding.completed	ungraded	ungraded	-	pre-#2987
 onboarding.started	ungraded	ungraded	-	pre-#2987

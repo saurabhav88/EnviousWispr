@@ -49,6 +49,24 @@ public struct DeliveryFlags: Sendable {
       forceRevalidate: defaults.bool(forKey: key("forceRevalidate", family: family)))
   }
 
+  /// #5266 (D5 §1): the cap on whole-file jobs one eligible attempt runs at
+  /// once, from `modelDelivery.<family>.maxConcurrentFiles`. Missing or not an
+  /// integer means the default 4 (a boolean, string or fraction is not an
+  /// integer); integers clamp to 1...8. Read once per ACCEPTED fetch, not in
+  /// `snapshot`, because `snapshot` runs before the cache-hit fast path and on
+  /// no-fetch probes, where a cap has no effect to report.
+  static let defaultMaxConcurrentFiles = 4
+
+  static func maxConcurrentFiles(family: ModelFamily, defaults: UserDefaults) -> Int {
+    guard
+      let number = defaults.object(forKey: key("maxConcurrentFiles", family: family)) as? NSNumber,
+      CFGetTypeID(number) != CFBooleanGetTypeID()
+    else { return defaultMaxConcurrentFiles }
+    let value = number.doubleValue
+    guard value.isFinite, value.rounded() == value else { return defaultMaxConcurrentFiles }
+    return Int(min(8, max(1, value)))
+  }
+
   /// Non-default observations for `flag_active` proof (D5 §1). `enabled` is
   /// reported by the ADAPTER at its bypass site (this snapshot only runs when
   /// delivery is on).
@@ -124,16 +142,16 @@ public actor ModelDeliveryController {
     /// delegate queue; task completion IS the drain signal (EG-1 #1287).
     var drainingTask: Task<DeliveryOutcome, Never>?
     /// Bytes reserved on this volume while the fetch runs (D4 §2 ledger).
+    /// Set once at acceptance and held unchanged until the attempt's terminal
+    /// release (#5266): progress never writes it, so concurrent file jobs
+    /// reporting out of order cannot hand disk credit to another identity.
     var reservedBytes: Int64 = 0
-    /// Fixed inputs for reservation shrink math: progress callbacks report
-    /// CUMULATIVE bytes, so the reservation is recomputed from these each
-    /// tick — never decremented repeatedly (code-diff r1 P2).
-    var reservationRemainingBase: Int64 = 0
-    var reservationProgressBaseline: Int64 = 0
-    /// #3546: assembly output a parts-capable file may still allocate after its
-    /// network bytes land; the reservation never shrinks below it.
-    var reservationAssemblyFloor: Int64 = 0
-    var reservationHeadroom: Double = 1.0
+    /// Bytes already on disk at acceptance, and the assembly part of the
+    /// reservation. Another identity's preflight credits back only the bytes
+    /// this attempt has since written (the volume's free space already shows
+    /// them), never below the floor; `reservedBytes` itself stays unchanged.
+    var progressBaseline: Int64 = 0
+    var reservedFloor: Int64 = 0
     /// First-wins cancel latch: ties the cancel EVENT to the winning exit so
     /// a racing failure can't double-emit (audit-all-terminal-paths rule).
     var cancelLatched = false
@@ -249,6 +267,12 @@ public actor ModelDeliveryController {
       }
       pendingEvents.removeAll()
     }
+  }
+
+  /// Test seam (#5266): the live generation, so a test can drive
+  /// `applyProgress` for the current attempt and for a superseded one.
+  func generationForTesting(_ identity: ModelIdentity) -> Int? {
+    entries[identity]?.generation
   }
 
   public func state(of identity: ModelIdentity) -> DeliveryState {
@@ -1058,12 +1082,19 @@ public actor ModelDeliveryController {
       return await finishFailed(identity, failure, generation: generation)
     }
 
+    // #5266 (plan §3.1): one source snapshot and one transfer-path decision,
+    // after containment and before staged accounting, writing nothing. The same
+    // snapshot goes to the fetcher.
+    let sources = flags.orderedSources(from: manifest)
+    let transferPath = ManifestFetchTask.transferPath(
+      manifest: manifest, effectiveSources: sources,
+      donorDirectory: registration.legacyDonorDirectory, staging: staging)
+
     // #3546 (contract §4d): one accounting per file, from the transport layout
     // the fetcher writes. `logicalStaged` feeds progress; `diskNeeded` feeds the
     // refusal and the reservation as the worst case over every permitted
     // source, which for a parts-capable file includes the whole assembly output
     // on top of the missing parts.
-    let sources = flags.orderedSources(from: manifest)
     var accounting:
       [(
         file: DeliveryManifest.File,
@@ -1125,7 +1156,13 @@ public actor ModelDeliveryController {
     let reservedRequirement = Int64(
       Double(max(0, missingBytes)) * manifest.admission.headroomFactor)
     let otherReservations = entries.reduce(Int64(0)) { sum, kv in
-      kv.key == identity ? sum : sum + kv.value.reservedBytes
+      // A released entry (reservedBytes == 0) holds nothing, floor included.
+      guard kv.key != identity, kv.value.reservedBytes > 0 else { return sum }
+      var written: Int64 = 0
+      if case .downloading(_, let shown, _) = kv.value.state {
+        written = max(0, shown - kv.value.progressBaseline)
+      }
+      return sum + max(kv.value.reservedFloor, kv.value.reservedBytes - written)
     }
     let available = availableDiskBytes(registration.installDirectory) ?? .max
     // Staged partials are NOT reclaimable headroom here: `remainingBytes`
@@ -1141,16 +1178,14 @@ public actor ModelDeliveryController {
     if var entry = entries[identity] {
       // The pessimistic figure: what this attempt could still need if every
       // donor file turns out to be stale.
-      entry.reservedBytes = reservedRequirement
-      entry.reservationRemainingBase = max(0, missingBytes)
-      // #3546: the assembly output stays reserved after the network reaches its
-      // total (`applyProgress` never shrinks below this floor) until the
-      // attempt's ordinary success/failure/cancel release.
-      entry.reservationAssemblyFloor = accounting.reduce(Int64(0)) {
-        $0 + $1.staged.assemblyFloor
-      }
-      entry.reservationProgressBaseline = verifiedInPlaceBytes + stagedBytes
-      entry.reservationHeadroom = manifest.admission.headroomFactor
+      // #3546: the assembly output a parts-capable file can still allocate
+      // after its network bytes land stays reserved too. #5266: the larger of
+      // the two is held unchanged until the attempt's ordinary
+      // success/failure/cancel release; progress never shrinks it.
+      let assemblyFloor = accounting.reduce(Int64(0)) { $0 + $1.staged.assemblyFloor }
+      entry.reservedFloor = Int64(Double(assemblyFloor) * manifest.admission.headroomFactor)
+      entry.reservedBytes = max(reservedRequirement, entry.reservedFloor)
+      entry.progressBaseline = verifiedInPlaceBytes + stagedBytes
       entries[identity] = entry
     }
 
@@ -1194,6 +1229,13 @@ public actor ModelDeliveryController {
     // reproduced files here for exactly this reason.
     let resumed = stagedBytes > 0 || donorStagedFiles > 0
     emit(identity, .attemptStarted(resumed: resumed))
+    // #5266: the file-job cap is read once here, at the accepted fetch, and
+    // reported only when it differs from the default (D5 §1).
+    let maxConcurrentFiles = DeliveryFlags.maxConcurrentFiles(
+      family: identity.family, defaults: defaults)
+    if maxConcurrentFiles != DeliveryFlags.defaultMaxConcurrentFiles {
+      emit(identity, .flagActive(flag: "maxConcurrentFiles", value: String(maxConcurrentFiles)))
+    }
     let startedAt = ContinuousClock.now
     setState(
       identity,
@@ -1205,7 +1247,7 @@ public actor ModelDeliveryController {
     let controller = self
     var fetchTask = ManifestFetchTask(
       manifest: manifest, stagingDirectory: staging,
-      sources: flags.orderedSources(from: manifest),
+      sources: sources,
       componentsToFetch: componentsToFetch,
       verifiedInPlaceBytes: verifiedInPlaceBytes,
       onProgress: { bytes, total in
@@ -1225,6 +1267,11 @@ public actor ModelDeliveryController {
           identity, reason: reason, fromSourceID: fromSourceID, toSourceID: toSourceID,
           generation: generation)
       })
+    fetchTask.transferPath = transferPath
+    fetchTask.maxConcurrentFiles = maxConcurrentFiles
+    fetchTask.onFileJob = { file, phase in
+      await controller.noteFileJob(identity, file: file, phase: phase)
+    }
     if let assemblyWriteForTesting { fetchTask.assemblyWrite = assemblyWriteForTesting }
     if let backoffSleepForTesting { fetchTask.backoffSleep = backoffSleepForTesting }
 
@@ -1263,7 +1310,9 @@ public actor ModelDeliveryController {
           durationBucket: Self.durationBucket(since: startedAt),
           bytesDownloadedBucket: Self.bytesBucket(outcome.bytesDownloaded),
           sourcesUsed: outcome.sourcesUsed, finalSourceID: outcome.finalSourceID,
-          repairedComponentsCount: repairedCount))
+          repairedComponentsCount: repairedCount,
+          speed: Self.attemptSpeed(
+            outcome.transfer, parallelFiles: maxConcurrentFiles, resumed: resumed)))
       setState(identity, .admitted)
       try? FileManager.default.removeItem(at: staging)
       // Post-admission reclamation (#2119). The bootstrap call catches staging
@@ -1333,21 +1382,15 @@ public actor ModelDeliveryController {
 
   // MARK: - Progress + state plumbing
 
-  private func applyProgress(_ identity: ModelIdentity, bytes: Int64, total: Int64, generation: Int)
-  {
+  /// Display only (#5266): the disk reservation is held from acceptance to
+  /// terminal release and is never touched here. Each progress callback hops
+  /// onto the actor in its own `Task`, so callbacks can arrive out of order;
+  /// only a strictly higher count for the live downloading generation is
+  /// published, which keeps the bar from moving backward.
+  func applyProgress(_ identity: ModelIdentity, bytes: Int64, total: Int64, generation: Int) {
     guard entries[identity]?.generation == generation,
-      case .downloading = entries[identity]?.state
+      case .downloading(_, let shown, _) = entries[identity]?.state, bytes > shown
     else { return }
-    // Shrink the reservation as bytes land (D4 §2): recomputed from the
-    // acceptance-time baseline because `bytes` is CUMULATIVE — remaining =
-    // base - landed, reserved = remaining x headroom.
-    if var entry = entries[identity] {
-      let landed = max(0, bytes - entry.reservationProgressBaseline)
-      let remaining = max(
-        entry.reservationAssemblyFloor, max(0, entry.reservationRemainingBase - landed))
-      entry.reservedBytes = Int64(Double(remaining) * entry.reservationHeadroom)
-      entries[identity] = entry
-    }
     setState(
       identity,
       .downloading(
@@ -1384,6 +1427,19 @@ public actor ModelDeliveryController {
   /// `emit` serves both. Do not "tidy" this by moving the log back below the
   /// guard, and do not fix it by relaxing the guard — the guard is right about
   /// its own question.
+  /// #5266: a pooled file job's start/end witness. Local log only, never a
+  /// telemetry event, and written whatever the generation did since, like the
+  /// failover line above: a log line records an occurrence.
+  func noteFileJob(
+    _ identity: ModelIdentity, file: String, phase: ManifestFetchTask.FileJobPhase
+  ) {
+    #if DEBUG
+      enqueueDeliveryLogLine { sequence in
+        Self.fileJobLogLine(identity: identity, file: file, phase: phase, sequence: sequence)
+      }
+    #endif
+  }
+
   private func noteFailover(
     _ identity: ModelIdentity, reason: DeliveryFailureClass, fromSourceID: String,
     toSourceID: String, generation: Int
@@ -1478,9 +1534,15 @@ public actor ModelDeliveryController {
     /// Render on the actor, in emit order, then hand the finished string off.
     /// The string is therefore correct whatever the writer does.
     private func enqueueDeliveryLog(_ identity: ModelIdentity, _ event: DeliveryEvent) {
+      enqueueDeliveryLogLine { sequence in
+        Self.deliveryLogLine(identity: identity, event: event, sequence: sequence)
+      }
+    }
+
+    /// #5266: the one sequenced, chained write; every local line goes through it.
+    private func enqueueDeliveryLogLine(_ render: (UInt64) -> String) {
       deliveryLogSequence &+= 1
-      let line = Self.deliveryLogLine(
-        identity: identity, event: event, sequence: deliveryLogSequence)
+      let line = render(deliveryLogSequence)
       let previous = deliveryLogTail
       let sink = deliveryLogSinkForTesting
       deliveryLogTail = Task {
@@ -1530,11 +1592,20 @@ public actor ModelDeliveryController {
         return "\(prefix) Model delivery attempt started \(key): resumed=\(resumed)"
       case .attemptCompleted(
         let durationBucket, let bytesDownloadedBucket, let sourcesUsed, let finalSourceID,
-        let repairedComponentsCount):
+        let repairedComponentsCount, let speed):
+        // #5266: unknown speed fields add nothing to the line.
+        let optional: [(String, String?)] = [
+          ("throughput", speed.throughputBucket), ("protocol", speed.httpProtocol),
+          ("connect", speed.connectMsBucket), ("ttfb", speed.ttfbMsBucket),
+          ("colo", speed.edgeColo),
+        ]
+        let speedFields = optional.compactMap { name, value in value.map { " \(name)=\($0)" } }
+          .joined()
         return
           "\(prefix) Model delivery admitted \(key): duration=\(durationBucket) "
           + "bytes=\(bytesDownloadedBucket) sources=\(sourcesUsed) "
           + "final_source=\(finalSourceID) repaired=\(repairedComponentsCount)"
+          + speedFields + " parallel_files=\(speed.parallelFiles) resumed=\(speed.resumed)"
       case .attemptFailed(let reason, let failingSourceID, let detail):
         let detailSuffix = detail.map { " (\($0))" } ?? ""
         let sourceSuffix = failingSourceID.map { " source=\($0)" } ?? ""
@@ -1558,6 +1629,21 @@ public actor ModelDeliveryController {
       case .admittedWithoutFetch(let reason):
         return
           "\(prefix) Model delivery admitted \(key) without fetch: reason=\(reason.rawValue)"
+      }
+    }
+
+    /// #5266: a pooled file job's witness line. `file` is the relative install
+    /// path; no URL or absolute path is written.
+    static func fileJobLogLine(
+      identity: ModelIdentity, file: String, phase: ManifestFetchTask.FileJobPhase,
+      sequence: UInt64
+    ) -> String {
+      let prefix = "[#\(sequence)] Model delivery file job"
+      switch phase {
+      case .started:
+        return "\(prefix) started \(identity.cacheKey): file=\(file)"
+      case .ended(let result):
+        return "\(prefix) ended \(identity.cacheKey): file=\(file) result=\(result)"
       }
     }
 
@@ -1784,6 +1870,40 @@ public actor ModelDeliveryController {
     case ..<300: return "1m_5m"
     case ..<1200: return "5m_20m"
     default: return "over_20m"
+    }
+  }
+
+  /// #5266 (plan §3.5): the completion's speed fields from the attempt's
+  /// transfer summary, as reduced by the fetch task. Unknown stays nil.
+  static func attemptSpeed(
+    _ transfer: ManifestFetchTask.TransferSummary, parallelFiles: Int, resumed: Bool
+  ) -> AttemptSpeed {
+    AttemptSpeed(
+      throughputBucket: transfer.bytesPerSecond.map(throughputBucket),
+      httpProtocol: transfer.httpProtocol,
+      connectMsBucket: transfer.connectMilliseconds.map(timingBucket),
+      ttfbMsBucket: transfer.firstByteMilliseconds.map(timingBucket),
+      edgeColo: transfer.edgeColo, parallelFiles: parallelFiles, resumed: resumed)
+  }
+
+  /// MiB per second, lower bound inclusive.
+  static func throughputBucket(_ bytesPerSecond: Double) -> String {
+    switch bytesPerSecond / Double(1 << 20) {
+    case ..<1: return "under_1mbs"
+    case ..<5: return "1_5mbs"
+    case ..<20: return "5_20mbs"
+    case ..<50: return "20_50mbs"
+    default: return "over_50mbs"
+    }
+  }
+
+  /// Milliseconds, lower bound inclusive.
+  static func timingBucket(_ milliseconds: Double) -> String {
+    switch milliseconds {
+    case ..<50: return "under_50"
+    case ..<150: return "50_150"
+    case ..<400: return "150_400"
+    default: return "over_400"
     }
   }
 

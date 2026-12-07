@@ -353,60 +353,107 @@ import EnviousWisprAppKitTestSupport
     #expect(!(await controller.isAdmitted(registration)))
   }
 
-  @Test func reservationLedgerBlocksSecondTenant() async throws {
-    // D4 §2 / drill 22 in miniature: disk fits ONE manifest set; the second
-    // identity's preflight must fail CLEANLY (insufficient_disk, no started)
-    // while the first proceeds past preflight.
-    let filesA = ManifestFixture.smallFiles
-    let filesB: [(path: String, content: Data, component: String)] = [
-      ("other-model.bin", Data(repeating: 7, count: 20), "other-model.bin")
-    ]
-    let regA = try makeRegistration(files: filesA)
-    let manifestBData = try ManifestFixture.manifestJSON(files: filesB) { object in
-      var identity = object["identity"] as! [String: Any]
-      identity["family"] = "eg_one"
-      identity["name"] = "fixture-b"
-      object["identity"] = identity
+  /// Bounded signal wait: true when `signal` fires within five seconds.
+  private func waitFor(_ signal: AsyncStream<Void>) async -> Bool {
+    await withTaskGroup(of: Bool.self) { group in
+      group.addTask {
+        for await _ in signal { return true }
+        return false
+      }
+      group.addTask {
+        try? await Task.sleep(for: .seconds(5))  // deadline-fallback: bounded signal wait
+        return false
+      }
+      let result = await group.next() ?? false
+      group.cancelAll()
+      return result
     }
-    // Recompute digest after mutation happened inside manifestJSON already.
-    let manifestB = try DeliveryManifest.load(from: manifestBData)
+  }
+
+  /// One-file registration whose mirror streams `bodyBytes` of the file and then
+  /// hangs, so the attempt stays live in `.downloading` until it is cancelled.
+  private func parkedRegistration(
+    size: Int, bodyBytes: Int
+  ) throws -> DeliveryRegistration {
+    let content = Data(repeating: 1, count: size)
+    let registration = try makeRegistration(files: [("held.bin", content, "held.bin")])
+    let mirror = registration.manifest.sources[0].baseURL
+    DeliveryStubProtocol.beginScope(pathPrefix: mirror.path)
+    DeliveryStubProtocol.enqueue(
+      url: mirror.appendingPathComponent("held.bin").absoluteString,
+      .init(
+        status: 200, headers: ["Content-Length": "\(size)"], body: content.prefix(bodyBytes),
+        hangAfterBody: true))
+    return registration
+  }
+
+  @Test func aRunningDownloadsWrittenBytesAreNotCountedTwice() async throws {
+    // D4 §2 (#5266): A holds its full reservation, but bytes A has written are
+    // already gone from the volume's free space, so B's preflight credits them.
+    // A: one 32 MiB file; the mirror streams 17 MiB and hangs, so A reports at
+    // least once at its 16 MiB dial. Full hold = Int64(33_554_432 x 2.2) =
+    // 73_819_750. B needs 20 x 2.2 = 44. Disk starts at full hold + 44 and drops
+    // by what A wrote: counting A's written bytes twice would refuse B.
+    let regA = try parkedRegistration(size: 32 << 20, bodyBytes: 17 << 20)
+    let identityA = regA.manifest.identity
+    let manifestB = try DeliveryManifest.load(
+      from: ManifestFixture.manifestJSON(
+        files: [("other-model.bin", Data(repeating: 7, count: 20), "other-model.bin")]
+      ) { object in
+        var identity = object["identity"] as! [String: Any]
+        identity["family"] = "eg_one"
+        identity["name"] = "fixture-b"
+        object["identity"] = identity
+      })
     let regB = DeliveryRegistration(
       manifest: manifestB,
       installDirectory: regA.installDirectory.deletingLastPathComponent()
         .appendingPathComponent("install-b", isDirectory: true),
       metadataDirectory: regA.metadataDirectory)
 
-    // Capacity: A needs 20 * 2.2 = 44; B needs 20 * 2.2 = 44. Give 50 —
-    // room for one, not both.
+    let written = WrittenBytes()
     let controller = ModelDeliveryController(
-      defaults: testDefaults(), availableDiskBytes: { _ in 50 })
+      defaults: testDefaults(), availableDiskBytes: { _ in 73_819_750 + 44 - written.value })
     await controller.setBackoffSleepForTesting(Self.noBackoff)
-    let log = EventLog()
-    await controller.addEventObserver { _, event in log.append(event) }
+    let (bStarted, bSignal) = AsyncStream<Void>.makeStream()
+    await controller.addEventObserver { identity, event in
+      if identity == manifestB.identity, case .attemptStarted = event { bSignal.yield(()) }
+    }
+    let (progressed, signal) = AsyncStream<Void>.makeStream()
+    await controller.addStateObserver { identity, state in
+      if identity == identityA, case .downloading(_, let bytes, _) = state {
+        written.value = bytes
+        if bytes >= 16 << 20 { signal.yield(()) }
+      }
+    }
 
-    // A starts (unreachable sources → will fail AFTER acceptance, holding
-    // its reservation while in flight); B preflights while A's reservation
-    // is held.
-    async let a = controller.ensureModelAvailable(regA)
-    // B must see A's reservation. A brief yield lets A pass its preflight
-    // first (actor turn ordering, not a clock).
-    await Task.yield()
-    let b = await controller.ensureModelAvailable(regB)
-    _ = await a
+    let a = Task { await controller.ensureModelAvailable(regA) }
+    let reached = await waitFor(progressed)
+    signal.finish()
+    guard reached else {
+      _ = await controller.cancel(identityA)
+      _ = await a.value
+      Issue.record("A never reported progress while live")
+      return
+    }
+    let b = Task { await controller.ensureModelAvailable(regB) }
+    #expect(await waitFor(bStarted), "B was refused while it fit")
+    bSignal.finish()
+    _ = await controller.cancel(identityA)
+    _ = await controller.cancel(manifestB.identity)
+    _ = await a.value
+    _ = await b.value
+  }
 
-    if case .failed(let failure) = b, failure.reason == .insufficientDisk {
-      // Ledger held: B rejected before any bytes with no started event for B.
-      let bEvents = log.names.filter { $0 == "failed:insufficient_disk" }
-      #expect(!bEvents.isEmpty)
-    } else if case .failed = b {
-      // A released its reservation before B preflighted (fast failure) — B
-      // then failed on unreachable sources instead. Both orders are legal;
-      // the invariant under test is "never two tenants past preflight into
-      // the same bytes," which the ledger math enforces by construction.
-    } else {
-      Issue.record("unexpected outcome for B: \(b)")
+  private final class WrittenBytes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes: Int64 = 0
+    var value: Int64 {
+      get { lock.lock(); defer { lock.unlock() }; return bytes }
+      set { lock.lock(); bytes = newValue; lock.unlock() }
     }
   }
+
 
   // MARK: - Nonisolated staging authority (#2109)
 
