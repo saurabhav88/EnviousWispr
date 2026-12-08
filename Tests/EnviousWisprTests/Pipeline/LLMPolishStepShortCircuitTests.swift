@@ -362,6 +362,33 @@ struct LLMPolishStepShortCircuitTests {
     #expect(await counter.outputTokens == .capped(text.count / 3 + 100))
   }
 
+  @Test("An unfinished Gemini translation is rejected, not pasted")
+  func unfinishedGeminiTranslationThrows() async throws {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
+    let step = makeStep(
+      counter: InvocationCounter(), result: "Por favor", provider: .gemini, stoppedEarly: true)
+    step.llmModel = "gemini-2.5-flash"
+    var input = TextProcessingContext(
+      text: "Please send the quarterly report to the marketing team before Friday.", language: "en")
+    input.requestedTranslationTarget = spanish
+
+    await #expect(throws: LLMError.self) { try await step.process(input) }
+  }
+
+  @Test("Same-language Gemini polish still accepts a reply marked unfinished")
+  func unfinishedGeminiPolishKeepsTodaysBehavior() async throws {
+    let reply = "Please send the quarterly report to the marketing team before Friday."
+    let step = makeStep(
+      counter: InvocationCounter(), result: reply, provider: .gemini, stoppedEarly: true)
+    step.llmModel = "gemini-2.5-flash"
+    let input = TextProcessingContext(
+      text: "please send the quarterly report to the marketing team before friday", language: "en")
+
+    let result = try await step.process(input)
+
+    #expect(result.polishedText == reply)
+  }
+
   @Test("A hosted Ollama translation cut off by the token cap is rejected, not pasted")
   func hostedOllamaTruncatedTranslationThrows() async throws {
     let spanish = try #require(DictationTranslationTarget(rawValue: "es"))

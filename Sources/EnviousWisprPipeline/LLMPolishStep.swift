@@ -1412,8 +1412,10 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // This source-owning boundary replaces connector chatter stripping. Native
     // cleaned-empty skips still precede completion breadcrumbs and warmth stamps.
     // An opening translated into another language won't match the source words.
-    // #5005: Ollama marks a reply cut off by its token cap but returns it; a partial
-    // translation would paste as if complete. OpenAI, Gemini and Claude already reject theirs.
+    // #5005: Ollama (at its token cap) and Gemini (no finish reason, or CONTINUATION) mark an
+    // unfinished reply but return it; a partial translation would paste as if complete, since
+    // the same-language length checks do not run on a translation. OpenAI and Claude reject
+    // their capped replies in the connector.
     if effectiveTarget != nil && response.stoppedEarly {
       throw LLMError.classified(.outputTruncated)
     }

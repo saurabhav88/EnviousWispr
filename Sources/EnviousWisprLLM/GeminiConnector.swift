@@ -221,9 +221,10 @@ public struct GeminiConnector: TranscriptPolisher {
     // recording live in ONE production authority (`streamBodyPhase`), so a
     // truncated stream records error_after_200, never a false 200 — and
     // tests drive the same function.
-    let fullText = try await Self.streamBodyPhase(
+    let streamed = try await Self.streamBodyPhase(
       lines: stream.lines, statusCode: httpResponse.statusCode, config: config,
       onToken: onToken, recordStatus: { statusForLog = $0 })
+    let fullText = streamed.text
 
     // Trimmed, not raw (#1710): see extractBatchResponseText's doc comment
     // for why a whitespace/newline-only accumulation must not pass as a
@@ -234,7 +235,8 @@ public struct GeminiConnector: TranscriptPolisher {
     }
 
     return LLMResult(
-      polishedText: fullText.trimmingCharacters(in: .whitespacesAndNewlines)
+      polishedText: fullText.trimmingCharacters(in: .whitespacesAndNewlines),
+      stoppedEarly: Self.endedEarly(finishReason: streamed.finishReason)
     )
   }
 
@@ -279,7 +281,8 @@ public struct GeminiConnector: TranscriptPolisher {
       recordStatus: { statusForLog = $0 })
 
     return LLMResult(
-      polishedText: extracted.text.trimmingCharacters(in: .whitespacesAndNewlines)
+      polishedText: extracted.text.trimmingCharacters(in: .whitespacesAndNewlines),
+      stoppedEarly: Self.endedEarly(finishReason: extracted.finishReason)
     )
   }
 
@@ -393,6 +396,15 @@ public struct GeminiConnector: TranscriptPolisher {
     throw LLMError.classified(.outputTruncated)
   }
 
+  /// #5005: a reply Gemini did not finish. `CONTINUATION` says more output follows, and no
+  /// finish reason at all means the stream closed before the final chunk. The text is
+  /// returned, not rejected, so same-language polish keeps today's behavior; a translation
+  /// (and a meeting summary) refuses it through `LLMResult.stoppedEarly`, because the
+  /// same-language length checks that caught a fragment do not run on a translation.
+  static func endedEarly(finishReason: String?) -> Bool {
+    finishReason == nil || finishReason == "CONTINUATION"
+  }
+
   /// The diagnostics status a post-header body failure records (#1710). One
   /// authority used by every production body-failure path — both body-phase
   /// catches (`batchBodyPhase`, `streamBodyPhase`) and the streaming non-200
@@ -433,11 +445,11 @@ public struct GeminiConnector: TranscriptPolisher {
     lines: S, statusCode: Int, config: LLMProviderConfig,
     onToken: @Sendable (String) -> Void,
     recordStatus: (String) -> Void
-  ) async throws -> String where S.Element == String {
+  ) async throws -> (text: String, finishReason: String?) where S.Element == String {
     do {
       let accumulated = try await accumulateSSELines(lines, onToken: onToken)
       try rejectTruncationIfNeeded(finishReason: accumulated.finishReason, config: config)
-      return accumulated.text
+      return accumulated
     } catch {
       recordStatus(bodyFailureStatus(httpStatus: statusCode, error: error))
       throw error

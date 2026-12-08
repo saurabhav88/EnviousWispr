@@ -159,9 +159,11 @@ public struct LLMResult: Sendable {
   public let polishMetadata: PolishMetadata?
   /// The bundled local engine's own report on this answer; nil for every other provider.
   public let localDecode: LocalDecodeStats?
-  /// The model stopped before finishing (its output cap), and the connector returned the text
-  /// anyway. Only Ollama's chat path sets it, where a user's own model and budget are accepted
-  /// as they are; polish ignores it. The meeting summary refuses such an answer (#3972).
+  /// The model stopped before finishing, and the connector returned the text anyway. Ollama's
+  /// chat path sets it at its output cap, where a user's own model and budget are accepted as
+  /// they are; Gemini sets it for a reply with no finish reason or `CONTINUATION` (#5005).
+  /// Same-language polish ignores it. A translation and the meeting summary (#3972) refuse
+  /// such an answer.
   public let stoppedEarly: Bool
 
   public init(
