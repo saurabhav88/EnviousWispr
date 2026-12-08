@@ -178,6 +178,16 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let expectedTarget: LearnTargetState
     /// `.repeat` holds are re-checked against the shape guard at release.
     let via: TelemetryService.LearnFromEditsTelemetry.LearnVia
+    /// #5281: set exactly for `.repeatLookAlike`; carried into every re-check.
+    var lookAlike: LookAlikeEvidence? = nil
+  }
+
+  /// #5281: what lets a look-alike fix learn without the judge, carried by value from the settle
+  /// that found it: the memory as published at the paste's booking (only fixes in it can witness)
+  /// and the Forget epoch the settle was accepted with. The baseline holds the booking epoch.
+  private struct LookAlikeEvidence {
+    let baseline: LearnMemory.WitnessBaseline
+    let settleEpoch: Int
   }
 
   /// The watch's state that its ordered work reads and writes. A reference, so a settle (or the
@@ -196,7 +206,15 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     var weakRefusedKeys: [String: Int] = [:]
     /// Cancelled (toggle off, model removed, capture never began). Kept with the watch's own
     /// books, so a newer paste that replaces the `Watch` cannot hide it from a settle still running.
-    var cancelled = false
+    /// Cancelling drops the look-alike holds and their baselines (#5281).
+    var cancelled = false {
+      didSet { if cancelled { dropLookAlikeHolds() } }
+    }
+
+    /// #5281: once no settle or replay can release them, look-alike holds go with their baselines.
+    func dropLookAlikeHolds() {
+      weakHeld.removeAll { $0.lookAlike != nil }
+    }
     /// #5157: pairs already released once after the observation ended; kept again, they drop.
     var releasedAfterEnd: Set<String> = []
 
@@ -230,6 +248,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let judgeable: Bool?
     /// The watch's books; a strong settle releases from them when it runs.
     let books: WatchBooks
+    /// #5281: the paste's look-alike baseline, copied at acceptance so ending the watch never
+    /// revokes work already accepted. Nil: this paste takes no look-alike shortcut.
+    let witnessBaseline: LearnMemory.WitnessBaseline?
     /// `LearnMemory.forgetEpoch` when the settle was accepted: a Forget admitted since means the
     /// settle's refusals must not be written (they would recreate what the user cleared).
     let forgetEpoch: Int
@@ -242,6 +263,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// #5157: `LearnMemory.forgetEpoch` when the paste was booked. A Forget admitted since stops
     /// the release after the end.
     let bookedForgetEpoch: Int
+    /// #5281: the memory as published when the paste was booked. Nil when it was unverified
+    /// (this paste takes no look-alike shortcut) and once observation ended (accepted settles
+    /// and holds keep their own copies).
+    var witnessBaseline: LearnMemory.WitnessBaseline?
     /// #5157: the last settle accepted with strong evidence, the region of the last event, and
     /// whether the observer's end reason permits replay
     /// (`PastedRegionEndReason.flushesPendingEdit`).
@@ -315,7 +340,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let gen = generation
     watch = Watch(
       generation: gen, event: event, pastedAtMs: deps.nowMs(),
-      bookedForgetEpoch: deps.memory.forgetEpoch)
+      bookedForgetEpoch: deps.memory.forgetEpoch, witnessBaseline: deps.memory.witnessBaseline())
     Task { @MainActor [weak self] in
       await self?.begin(generation: gen)
     }
@@ -523,7 +548,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           Settle(
             generation: gen, region: region, evidence: evidence, revision: w.revision,
             target: w.target, judgeable: nil, books: w.books,
-            forgetEpoch: deps.memory.forgetEpoch))
+            witnessBaseline: w.witnessBaseline, forgetEpoch: deps.memory.forgetEpoch))
         return
       }
       guard !w.settledSnapshots.contains(region) else { return }
@@ -538,9 +563,11 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         Settle(
           generation: gen, region: region, evidence: evidence, revision: w.revision,
           target: w.target, judgeable: judgeable, books: w.books,
-          forgetEpoch: deps.memory.forgetEpoch))
+          witnessBaseline: w.witnessBaseline, forgetEpoch: deps.memory.forgetEpoch))
     case .ended(let reason):
       watch?.ended = true
+      // #5281: intake is closed; settles and holds already accepted keep their own copies.
+      watch?.witnessBaseline = nil
       watch?.releasesAfterEnd = reason.flushesPendingEdit
       // Only an end the OBSERVER delivered carries its loss detail; a
       // capture-time end never started an observation (#3105). The row follows every settle
@@ -589,7 +616,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     if !fresh { _ = await deps.memory.admitRefresh().result() }
     judgeBurst(
       region: settle.region, evidence: settle.evidence, judgeable: judgeable,
-      generation: settle.generation, revision: settle.revision, forgetEpoch: settle.forgetEpoch)
+      generation: settle.generation, revision: settle.revision, forgetEpoch: settle.forgetEpoch,
+      witnessBaseline: settle.witnessBaseline)
   }
 
   /// The ONE place a watcher refusal is admitted to the memory. `epoch` is the Forget epoch of
@@ -648,7 +676,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// only (#3975).
   private func judgeBurst(
     region: String, evidence: SettleEvidence, judgeable: Bool, generation gen: UInt64,
-    revision: UInt64, forgetEpoch: Int
+    revision: UInt64, forgetEpoch: Int, witnessBaseline: LearnMemory.WitnessBaseline?
   ) {
     // Not `isLive`: a settle accepted before the observer ended still runs (see the header).
     guard let w = watch, w.generation == gen, !w.cancelled, let selected = w.selected,
@@ -680,14 +708,31 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // #3975: a pair the judge refused on a finished edit, fixed the same way
     // again and shaped like a name, brand or term, is learned without a judge
     // call, before any judge reservation, and never spends the judge budget.
+    // #5281: so is a fix of a different misheard word that looks like one refused or said no to
+    // before this paste, to the same word (the exact pair keeps precedence).
     var judged: [CorrectionCandidateFilter.Filtered] = []
     for f in eligible {
       guard case .candidate(let expectedTarget) = f.disposition,
-        deps.memory.isVerified, deps.memory.isRepeat(f.pairKey),
+        deps.memory.isVerified,
         RepeatShapeGuard.passes(
           corrected: f.run.coreReplacement, startToken: f.run.originalRange.lowerBound,
           pasted: target.pastedText)
       else {
+        judged.append(f)
+        continue
+      }
+      let via: TelemetryService.LearnFromEditsTelemetry.LearnVia
+      var lookAlike: LookAlikeEvidence?
+      if deps.memory.isRepeat(f.pairKey) {
+        via = .repeat
+      } else if let baseline = witnessBaseline,
+        hasWitness(
+          LookAlikeEvidence(baseline: baseline, settleEpoch: forgetEpoch),
+          original: f.run.coreOriginal, corrected: f.run.coreReplacement)
+      {
+        via = .repeatLookAlike
+        lookAlike = LookAlikeEvidence(baseline: baseline, settleEpoch: forgetEpoch)
+      } else {
         judged.append(f)
         continue
       }
@@ -703,10 +748,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       case .strong:
         save(
           original: f.run.coreOriginal, corrected: f.run.coreReplacement,
-          expectedTarget: expectedTarget, via: .repeat, generation: gen, revision: revision)
+          expectedTarget: expectedTarget, via: via, lookAlike: lookAlike, generation: gen,
+          revision: revision)
       case .weak:
         w.books.weakHeld.append(
-          HeldCorrection(pairKey: f.pairKey, expectedTarget: expectedTarget, via: .repeat))
+          HeldCorrection(
+            pairKey: f.pairKey, expectedTarget: expectedTarget, via: via, lookAlike: lookAlike))
       }
     }
     guard judgeable, !judged.isEmpty else { return }
@@ -908,15 +955,24 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// #5157: the release a strong settle runs, for corrections kept when no settle will follow,
   /// after the verified read a learn makes. Each pair is released at most once after the end.
   private func releaseKeptAfterEnd(generation gen: UInt64) async {
+    // #5281: the replay is the last chance for a look-alike hold; any exit before it takes the
+    // holds drops them (and their baselines). Exact repeats and judge holds are unchanged.
+    let books = watch?.generation == gen ? watch?.books : nil
     guard let initial = endReleaseSnapshot(generation: gen),
       initial.books.weakHeld.contains(where: {
         !initial.books.releasedAfterEnd.contains($0.pairKey)
       })
-    else { return }
+    else {
+      books?.dropLookAlikeHolds()
+      return
+    }
     guard await deps.memory.wait(for: deps.memory.admitRefresh()) == true,
       deps.memory.isVerified, let last = endReleaseSnapshot(generation: gen),
       let target = last.target
-    else { return }
+    else {
+      initial.books.dropLookAlikeHolds()
+      return
+    }
     releaseWeakHeld(
       last.books.takeWeakRelease(afterEnd: true), presentIn: last, target: target, afterEnd: true)
   }
@@ -939,11 +995,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// and the command's own block check sees every refusal an earlier command committed.
   private func save(
     original: String, corrected: String, expectedTarget: LearnTargetState,
-    via: TelemetryService.LearnFromEditsTelemetry.LearnVia, generation gen: UInt64,
-    revision: UInt64, afterEnd: Bool = false
+    via: TelemetryService.LearnFromEditsTelemetry.LearnVia, lookAlike: LookAlikeEvidence? = nil,
+    generation gen: UInt64, revision: UInt64, afterEnd: Bool = false
   ) {
     Task { @MainActor [weak self] in
       guard let self else { return }
+      let lookAlikeGone = Flag()
       let outcome = await deps.coordinator.learn(
         original: original, corrected: corrected, expectedTarget: expectedTarget, via: via,
         stillWanted: { [weak self] in
@@ -952,21 +1009,52 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           guard let self, stillWanted(generation: gen, revision: revision),
             !afterEnd || endReleaseSnapshot(generation: gen) != nil
           else { return false }
-          return via != .repeat
-            || deps.memory.isRepeat(CorrectionPairKey.make(original: original, corrected: corrected))
+          switch via {
+          case .judge: return true
+          case .repeat:
+            return deps.memory.isRepeat(CorrectionPairKey.make(original: original, corrected: corrected))
+          case .repeatLookAlike:
+            // An unverified read is retryable; a Forget, a replaced store or a verified memory
+            // without the witness is terminal (#5281 plan §3.5).
+            guard deps.memory.isVerified else { return false }
+            guard let lookAlike, hasWitness(lookAlike, original: original, corrected: corrected)
+            else {
+              lookAlikeGone.value = true
+              return false
+            }
+            return true
+          }
         })
       let pairKey = CorrectionPairKey.make(original: original, corrected: corrected)
       switch outcome {
       case .blocked: countBlocked(pairKey, generation: gen)
       // Rejected without a decision (text moved, unverified read, Quit): an ordinary save is kept
-      // for another release. A rejected after-end replay is dropped.
+      // for another release. A rejected after-end replay is dropped. A look-alike whose witness
+      // is gone, or one rejected while Quit closes the memory, is dropped (#5281).
       case .noLongerWanted:
+        if via == .repeatLookAlike, lookAlikeGone.value || !deps.memory.isAcceptingCommands {
+          break
+        }
         keepForNextSettle(
-          HeldCorrection(pairKey: pairKey, expectedTarget: expectedTarget, via: via),
+          HeldCorrection(pairKey: pairKey, expectedTarget: expectedTarget, via: via, lookAlike: lookAlike),
           generation: gen)
       default: break
       }
     }
+  }
+
+  /// #5281: the one look-alike check, at detection and in both save re-checks: no Forget admitted
+  /// since the settle was accepted, and `LearnMemory.lookAlikeWitness` (which owns the booking
+  /// epoch, store identity, verification and witness rules) still finds a witness.
+  private func hasWitness(_ evidence: LookAlikeEvidence, original: String, corrected: String) -> Bool {
+    evidence.settleEpoch == deps.memory.forgetEpoch
+      && deps.memory.lookAlikeWitness(
+        original: original, corrected: corrected, baseline: evidence.baseline) != nil
+  }
+
+  /// A mutable flag a `@MainActor` callback can set for its caller.
+  @MainActor private final class Flag {
+    var value = false
   }
 
   /// `learn_blocked_seen` once per distinct blocked pair per paste, with that
@@ -1073,7 +1161,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }
       save(
         original: run.original, corrected: run.corrected, expectedTarget: h.expectedTarget,
-        via: h.via, generation: gen, revision: settle.revision, afterEnd: afterEnd)
+        via: h.via, lookAlike: h.lookAlike, generation: gen, revision: settle.revision,
+        afterEnd: afterEnd)
     }
     return admitted
   }

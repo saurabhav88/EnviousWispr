@@ -359,6 +359,9 @@ package final class LearnMemory {
 
   /// False until a check confirmed the file, and after one that could not.
   package var isVerified: Bool { !isStale }
+  /// False from Quit's `closeAdmission` until a denied Quit reopens it (#5281: a look-alike save
+  /// rejected then is dropped, never held again).
+  package var isAcceptingCommands: Bool { isAdmissionOpen }
 
   /// The last published state, from memory only: expired entries are left out as they would
   /// be after a fresh launch.

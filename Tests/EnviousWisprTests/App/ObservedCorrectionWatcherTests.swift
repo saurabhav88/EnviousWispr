@@ -1475,6 +1475,234 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.count == 2)
   }
 
+  // MARK: Look-alike repeats (#5281)
+
+  /// The founder's two garbles of one word: the earlier one refused or said no to, the later one
+  /// fixed in a later paste.
+  private static let firstGarble = CorrectionPairKey.make(original: "Vesperize", corrected: "WisprEyes")
+  private static let lookAlikeKey = CorrectionPairKey.make(original: "Visparize", corrected: "WisprEyes")
+  private static let lookAlikeFixed = "Ask WisprEyes today"
+
+  private func lookAlikePaste(_ watcher: ObservedCorrectionWatcher, starts: Int) async {
+    await watchedPaste(watcher, starts: starts, pasted: "Ask Visparize today")
+  }
+
+  /// No offer appears within a short wait.
+  private func staysUnlearned() async -> Bool {
+    !(await waitUntil(deadlineMs: 400) { !presenter.offers.isEmpty })
+  }
+
+  @Test(
+    "a look-alike fix in a later paste learns with no judge call and via=repeat_look_alike, after a refusal, a no, or a block with no refusal",
+    arguments: [0, 1, 2])
+  func lookAlikeLearnsInALaterPaste(nos: Int) async {
+    if nos == 0 {
+      await memory.recordJudgeRefusal(Self.firstGarble)
+    } else {
+      for _ in 0..<nos { await memory.recordUndo(Self.firstGarble) }
+    }
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(judge.requests.isEmpty, "not judged")
+    #expect(telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
+  }
+
+  @Test("two look-alike fixes in one paste: the first refusal does not teach the second, which is judged")
+  func lookAlikeNeedsALaterPaste() async {
+    judge.answer = { _ in false }
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1, pasted: "Ask Vesperize and Visparize today")
+    observer.fire(.settled(region: "Ask WisprEyes and Visparize today", evidence: .strong))
+    #expect(await waitUntil { memory.entry(Self.firstGarble)?.judgeRefusals == 1 })
+    observer.fire(.changed(region: "Ask WisprEyes and WisprEyes today"))
+    observer.fire(.settled(region: "Ask WisprEyes and WisprEyes today", evidence: .strong))
+    #expect(await waitUntil { judge.requests.count == 2 }, "the second fix was judged")
+    #expect(await staysUnlearned())
+  }
+
+  @Test("an exact repeat keeps precedence over a look-alike witness")
+  func exactRepeatFirst() async {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    await memory.recordJudgeRefusal(Self.lookAlikeKey)
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(telemetry.events.contains(.added(.newWord, .repeat)))
+    #expect(!telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
+  }
+
+  @Test("a lowercase new word still goes to the judge, and a blocked current pair is never saved")
+  func shapeAndBlockStillApply() async {
+    judge.answer = { _ in false }
+    await memory.recordJudgeRefusal(CorrectionPairKey.make(original: "Vesperize", corrected: "wispreyes"))
+    let lower = makeWatcher()
+    await lookAlikePaste(lower, starts: 1)
+    observer.fire(.settled(region: "Ask wispreyes today", evidence: .strong))
+    #expect(await waitUntil { judge.requests.count == 1 }, "judged as today")
+    observer.fire(.ended(.focusChanged))
+    #expect(await waitUntil { !lower.isWatching })
+
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    await memory.recordUndo(Self.lookAlikeKey)
+    await memory.recordUndo(Self.lookAlikeKey)
+    let blocked = makeWatcher()
+    await watchedPaste(blocked, starts: 2, pasted: "Ask Visparize today", takeID: "TAKE-B")
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { telemetry.events.contains(.blockedSeen("TAKE-B")) })
+    #expect(judge.requests.count == 1 && presenter.offers.isEmpty)
+  }
+
+  @Test("a look-alike on weak evidence is held with no judge call and saved by the next strong settle")
+  func weakLookAlikeHoldReleases() async {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .weak))
+    #expect(await staysUnlearned())
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(judge.requests.isEmpty)
+    #expect(telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
+  }
+
+  @Test("a strong settle accepted just before the watch ends still learns after the watch let go of its baseline")
+  func acceptedSettleOutlivesTheEnd() async {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    observer.fire(.ended(.nextDictationStarted))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(judge.requests.isEmpty)
+  }
+
+  @Test("a witness written after booking, here by another app copy, does not teach that paste")
+  func witnessAfterBookingWaitsForTheNextPaste() async {
+    judge.answer = { _ in false }
+    await memory.recordJudgeRefusal(Self.cenitKey)  // a published, verified memory with an ID
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher, starts: 1)
+    await LearnMemory(fileURL: memory.fileURL).recordJudgeRefusal(Self.firstGarble)
+    await memory.reload()
+    #expect(memory.entry(Self.firstGarble) != nil, "this copy sees the witness before the settle")
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { judge.requests.count == 1 }, "judged: the witness was not in the baseline")
+    #expect(await staysUnlearned())
+  }
+
+  @Test("a Forget admitted after booking stops the look-alike, even with the witness written again")
+  func forgetAfterBooking() async {
+    judge.answer = { _ in false }
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher, starts: 1)
+    #expect(await memory.forgetAll())
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { judge.requests.count == 1 }, "judged instead")
+    #expect(await staysUnlearned())
+  }
+
+  @Test("a witness removed while the save waits: the look-alike is dropped, not held for later")
+  func witnessGoneBeforeSaveDrops() async throws {
+    await memory.recordUndo(Self.firstGarble)
+    await memory.recordUndo(Self.firstGarble)
+    let hold = QueueHold()
+    library.holdNextAction = hold.wait
+    let watcher = makeWatcher()
+    defer {
+      hold.open()
+      withExtendedLifetime(watcher) {}
+    }
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    try #require(await waitUntil { hold.isWaiting })
+    _ = await memory.removeBlocked(Self.firstGarble)
+    hold.open()
+    #expect(await staysUnlearned())
+    #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
+  }
+
+  @Test("an unverified read while the save waits keeps the look-alike for the next settle")
+  func unverifiedReadKeepsTheHold() async throws {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let hold = QueueHold()
+    library.holdNextAction = hold.wait
+    let watcher = makeWatcher()
+    let dir = memory.fileURL.deletingLastPathComponent()
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+      hold.open()
+      withExtendedLifetime(watcher) {}
+    }
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    try #require(await waitUntil { hold.isWaiting })
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
+    hold.open()
+    #expect(await waitUntil { watcher.keptForNextSettle == 1 }, "kept")
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+    observer.fire(.changed(region: "Ask  WisprEyes today"))
+    observer.fire(.settled(region: "Ask  WisprEyes today", evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 }, "the next settle learned it")
+    #expect(judge.requests.isEmpty)
+  }
+
+  @Test("a look-alike save rejected while Quit closes the memory is dropped, not held")
+  func quitDropsTheLookAlike() async throws {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let hold = QueueHold()
+    library.holdNextAction = hold.wait
+    let watcher = makeWatcher()
+    defer {
+      memory.reopenAdmission()
+      hold.open()
+      withExtendedLifetime(watcher) {}
+    }
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    try #require(await waitUntil { hold.isWaiting })
+    memory.closeAdmission()
+    hold.open()
+    #expect(await staysUnlearned())
+    #expect(watcher.keptForNextSettle == 0)
+  }
+
+  @Test("Undo of a look-alike learn records one no on the exact saved pair")
+  func undoOfALookAlikeLearn() async throws {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    let pill = try #require(presenter.offers.first)
+    await #expect(coordinator.undoThroughClaim(pillID: pill.id) == .undone)
+    #expect(await waitUntil { memory.entry(Self.lookAlikeKey)?.userNos == 1 })
+    #expect(memory.entry(Self.firstGarble)?.userNos == 0, "the witness is untouched")
+    #expect(telemetry.events.contains(.undone(.added, .undone, .repeatLookAlike, .watching)))
+    withExtendedLifetime(watcher) {}
+  }
+
+  @Test("an Undo inside a paste does not witness a look-alike fix later in the same paste")
+  func sameMomentUndoIsNotAWitness() async throws {
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1, pasted: "Ask Vesperize and Visparize today")
+    observer.fire(.settled(region: "Ask WisprEyes and Visparize today", evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    let pill = try #require(presenter.offers.first)
+    #expect(await coordinator.undoThroughClaim(pillID: pill.id) == .undone)
+    #expect(await waitUntil { memory.entry(Self.firstGarble)?.userNos == 1 })
+    observer.fire(.changed(region: "Ask WisprEyes and WisprEyes today"))
+    observer.fire(.settled(region: "Ask WisprEyes and WisprEyes today", evidence: .strong))
+    #expect(await waitUntil { judge.requests.count == 2 }, "the second fix was judged")
+    #expect(judge.requests.last?.candidates.map(\.original) == ["Visparize"])
+    #expect(!telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
+    withExtendedLifetime(watcher) {}
+  }
+
   // MARK: A kept correction when no settle follows the end (#5157)
 
   /// S1 (a strong repeat) has its learn held at the start of its dictionary command; the user
