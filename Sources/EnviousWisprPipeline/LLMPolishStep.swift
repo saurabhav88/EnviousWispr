@@ -1601,7 +1601,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       original: context.text,
       mode: mode,
       provider: provider, model: model, policy: policy,
-      translationTarget: translationTarget
+      translationTarget: translationTarget,
+      sourceLanguageKnown: LanguageNormalizer.baseCode(context.language) != nil
     )
     let validatedText = validation.text
 
@@ -1724,6 +1725,38 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     return counts
   }
 
+  /// #5005: the symbol tokens a translation must keep. Words joined by single slashes
+  /// (`tea/coffee`, `and/or`) are prose a translation rewrites, so they are left out; a
+  /// command, a path, a URL, a date or a number keeps its tokens.
+  nonisolated static func translationLiteralTokens(in text: String) -> [String: Int] {
+    var counts: [String: Int] = [:]
+    for word in text.split(whereSeparator: \.isWhitespace) {
+      let core = word.trimmingCharacters(in: .punctuationCharacters.union(.symbols)
+        .subtracting(CharacterSet(charactersIn: "/\\")))
+      if core.range(of: #"^\p{L}+(?:/\p{L}+)+$"#, options: .regularExpression) != nil { continue }
+      for (token, n) in symbolTokens(in: String(word)) { counts[token, default: 0] += n }
+    }
+    return counts
+  }
+
+  /// #5005: how often `token` appears in a translation as a whole literal. A translation can
+  /// join a URL or path to words with no space (Japanese 「https://example.com/docs」を), so the
+  /// token need not stand alone, but the next character must not continue it: `/clear-all`
+  /// does not count as `/clear`.
+  nonisolated static func literalOccurrences(of token: String, in text: String) -> Int {
+    var count = 0
+    var searchStart = text.startIndex
+    while let range = text.range(of: token, range: searchStart..<text.endIndex) {
+      let next = range.upperBound < text.endIndex ? text[range.upperBound] : nil
+      let continues = next.map {
+        $0.isASCII && ($0.isLetter || $0.isNumber || "-_~%+=&#@$".contains($0))
+      } ?? false
+      if !continues { count += 1 }
+      searchStart = range.upperBound
+    }
+    return count
+  }
+
   /// Validate LLM polish output with mode-aware thresholds.
   /// Falls back to original text when the output looks like a hallucination,
   /// content drop, question-to-answer conversion, or (#3038, Guard 4) when it lost a
@@ -1731,7 +1764,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   func validatePolishOutput(
     polished: String, original: String, mode: PolishMode,
     provider: LLMProvider, model: String, policy: ResultPolicy = .ordinary,
-    translationTarget: DictationTranslationTarget? = nil
+    translationTarget: DictationTranslationTarget? = nil, sourceLanguageKnown: Bool = true
   ) -> PolishValidation {
     guard !original.isEmpty else {
       return PolishValidation(text: polished, guardName: nil, symbolTokens: nil)
@@ -1741,9 +1774,10 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // and question checks below cannot compare it with the source (a correct Japanese, Korean,
     // Vietnamese or Greek translation failed them). It keeps the echo check and the symbol check.
     // Keyed on the requested target, not the source: a take whose spoken language was not
-    // detected is still a translation.
+    // detected is still a translation. The echo check alone needs a detected source: with none,
+    // an unchanged reply may already be in the target language (French said, French chosen).
     let translating = translationTarget != nil
-    if translating, polished.utf8.elementsEqual(original.utf8) {
+    if translating, sourceLanguageKnown, polished.utf8.elementsEqual(original.utf8) {
       return PolishValidation(text: original, guardName: "translation_echo", symbolTokens: nil)
     }
 
@@ -1827,17 +1861,15 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // in for `/clear`; a scheme stripped from a URL (`/example` gone) falls back too, the
     // conservative direction. Occurrences count: one of two identical commands gone is a
     // drop. The fallback delivers the whole deterministic text, like the three guards above.
-    let originalTokens = Self.symbolTokens(in: original)
+    let originalTokens = translating
+      ? Self.translationLiteralTokens(in: original) : Self.symbolTokens(in: original)
     let total = originalTokens.values.reduce(0, +)
     if total > 0 {
       let polishedTokens = Self.symbolTokens(in: polished)
-      // #5005: a translation can join a URL or path to words with no space (Japanese
-      // 「https://example.com/docs」を), which makes a different whole token; there the token
-      // only has to appear in the text.
       let lowerPolished = polished.lowercased()
       let missing = originalTokens.reduce(0) {
         let kept = translating
-          ? lowerPolished.components(separatedBy: $1.key).count - 1
+          ? Self.literalOccurrences(of: $1.key, in: lowerPolished)
           : polishedTokens[$1.key] ?? 0
         return $0 + max(0, $1.value - kept)
       }

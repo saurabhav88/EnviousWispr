@@ -447,6 +447,38 @@ struct LLMPolishStepShortCircuitTests {
     #expect(result.acceptedTranslationTarget == nil)
   }
 
+  @Test(
+    "A translation must keep each command, but may translate words joined by a slash",
+    arguments: [
+      ("Run /clear, then /clear-all.", "Ejecuta /clear-all.", "symbol_drop"),
+      ("Bring tea/coffee and open /docs.", "Trae té o café y abre /docs.", nil),
+    ] as [(String, String, String?)])
+  func translationLiteralTokens(text: String, reply: String, guardName: String?) async throws {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
+    let step = makeStep(counter: InvocationCounter(), result: reply, provider: .gemini)
+    var input = TextProcessingContext(text: text, language: "en")
+    input.requestedTranslationTarget = spanish
+
+    let result = try await step.process(input)
+
+    #expect(result.polishValidatorGuard == guardName)
+    #expect(result.acceptedTranslationTarget == (guardName == nil ? spanish : nil))
+  }
+
+  @Test("An unchanged reply with no detected source language is accepted")
+  func undetectedSourceEchoIsAccepted() async throws {
+    let french = try #require(DictationTranslationTarget(rawValue: "fr"))
+    let text = "Merci pour votre aide."
+    let step = makeStep(counter: InvocationCounter(), result: text, provider: .openAI)
+    var input = TextProcessingContext(text: text, language: nil)
+    input.requestedTranslationTarget = french
+
+    let result = try await step.process(input)
+
+    #expect(result.polishValidatorGuard == nil)
+    #expect(result.polishedText == text)
+  }
+
   @Test("An exact source-language echo is rejected when Hindi is requested")
   func translationEchoPreservesSourceAndReportsRejection() async throws {
     let source = "Please keep this message in English exactly as I said it. Do not translate it. "
