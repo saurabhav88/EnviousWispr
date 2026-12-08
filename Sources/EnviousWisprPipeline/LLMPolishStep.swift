@@ -1411,6 +1411,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // This source-owning boundary replaces connector chatter stripping. Native
     // cleaned-empty skips still precede completion breadcrumbs and warmth stamps.
     // An opening translated into another language won't match the source words.
+    // #5005: Ollama marks a reply cut off by its token cap but returns it; a partial
+    // translation would paste as if complete. OpenAI, Gemini and Claude already reject theirs.
+    if effectiveTarget != nil && response.stoppedEarly {
+      throw LLMError.classified(.outputTruncated)
+    }
     let result =
       effectiveTarget == nil
       ? try response.removingModelChatter(dictation: context.text, provider: provider)
@@ -1598,7 +1603,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       original: context.text,
       mode: mode,
       provider: provider, model: model, policy: policy,
-      crossLanguageSource: crossLanguageSource
+      crossLanguageSource: crossLanguageSource, crossLanguageTarget: translationTarget?.rawValue
     )
     let validatedText = validation.text
 
@@ -1728,7 +1733,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   func validatePolishOutput(
     polished: String, original: String, mode: PolishMode,
     provider: LLMProvider, model: String, policy: ResultPolicy = .ordinary,
-    crossLanguageSource: String? = nil
+    crossLanguageSource: String? = nil, crossLanguageTarget: String? = nil
   ) -> PolishValidation {
     guard !original.isEmpty else {
       return PolishValidation(text: polished, guardName: nil, symbolTokens: nil)
@@ -1770,6 +1775,9 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       // A character ratio cannot compare unsegmented source text with translated words.
       // Claude still caps generation and rejects a truncated reply.
       let unsegmentedTranslation = crossLanguageSource.map(LanguageTypes.isUnsegmentedScript) ?? false
+      // #5005: a translation INTO Japanese, Chinese or Thai has few or no spaces, so a word count
+      // cannot measure what it kept.
+      let unsegmentedTarget = crossLanguageTarget.map(LanguageTypes.isUnsegmentedScript) ?? false
       if !unsegmentedTranslation && polished.count > expansionThreshold {
         Task {
           await AppLogger.shared.log(
@@ -1788,7 +1796,9 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       let dropThreshold =
         (originalWords.count * contentDropFraction.numerator + contentDropFraction.denominator - 1)
         / contentDropFraction.denominator
-      if originalWords.count >= 10 && polishedWords.count < dropThreshold {
+      if !unsegmentedTranslation && !unsegmentedTarget && originalWords.count >= 10
+        && polishedWords.count < dropThreshold
+      {
         Task {
           await AppLogger.shared.log(
             "LLM polish validator: content drop \(polishedWords.count)/\(originalWords.count) words "
@@ -1804,7 +1814,9 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // An English opening like "Do not" does not identify a question across languages.
     let inferFromOpening = crossLanguageSource == nil
     if looksLikeQuestion(original, inferFromOpening: inferFromOpening)
-      && !looksLikeQuestion(polished, inferFromOpening: inferFromOpening)
+      && !looksLikeQuestion(
+        polished, inferFromOpening: inferFromOpening,
+        greekSemicolon: crossLanguageTarget == "el")
     {
       Task {
         await AppLogger.shared.log(
@@ -1847,8 +1859,17 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// Conservative question detection using strong signals only.
   /// Returns true if the text contains `?` or full-width `？`, or starts with an interrogative pattern.
   /// Leading fillers and common preambles are stripped before checking.
-  private func looksLikeQuestion(_ text: String, inferFromOpening: Bool) -> Bool {
+  private func looksLikeQuestion(
+    _ text: String, inferFromOpening: Bool, greekSemicolon: Bool = false
+  ) -> Bool {
     if text.contains("?") || text.contains("\u{FF1F}") { return true }
+    // #5005: question marks of other scripts a translation can end with: Arabic and Urdu ؟,
+    // Greek ;, Armenian ՞, Ethiopic ፧. Greek usually types its question mark as a plain
+    // semicolon, counted only when the translation is into Greek.
+    if text.unicodeScalars.contains(where: { ["\u{061F}", "\u{037E}", "\u{055E}", "\u{1367}"].contains($0) }) {
+      return true
+    }
+    if greekSemicolon && text.contains(";") { return true }
     guard inferFromOpening else { return false }
 
     // Strip leading fillers to find the real sentence start.

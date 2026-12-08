@@ -35,6 +35,7 @@ struct LLMPolishStepShortCircuitTests {
   private struct SpyPolisher: TranscriptPolisher {
     let counter: InvocationCounter
     let result: String
+    var stoppedEarly = false
 
     func polish(
       text: String,
@@ -43,19 +44,22 @@ struct LLMPolishStepShortCircuitTests {
       onToken: (@Sendable (String) -> Void)?
     ) async throws -> LLMResult {
       await counter.record(systemPrompt: instructions.systemPrompt)
-      return LLMResult(polishedText: result)
+      return LLMResult(polishedText: result, stoppedEarly: stoppedEarly)
     }
   }
 
   private func makeStep(
     counter: InvocationCounter,
     result: String = "unused",
-    provider: LLMProvider = .openAI
+    provider: LLMProvider = .openAI,
+    stoppedEarly: Bool = false
   ) -> LLMPolishStep {
     let step = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
     step.setPolish(provider: provider)
     step.llmModel = provider == .claude ? "claude-haiku-4-5" : "gpt-4o-mini"
-    step.makePolisher = { _, _, _, _ in SpyPolisher(counter: counter, result: result) }
+    step.makePolisher = { _, _, _, _ in
+      SpyPolisher(counter: counter, result: result, stoppedEarly: stoppedEarly)
+    }
     return step
   }
 
@@ -279,9 +283,10 @@ struct LLMPolishStepShortCircuitTests {
   }
 
   private func makeOllamaStep(
-    counter: InvocationCounter, result: String, remote: Bool
+    counter: InvocationCounter, result: String, remote: Bool, stoppedEarly: Bool = false
   ) -> LLMPolishStep {
-    let step = makeStep(counter: counter, result: result, provider: .ollama)
+    let step = makeStep(
+      counter: counter, result: result, provider: .ollama, stoppedEarly: stoppedEarly)
     step.llmModel = remote ? "gpt-oss:20b-cloud" : "llama3.2:3b"
     step.ollamaReadinessProbe = { _ in
       .ready(facts: OllamaModelFacts(isRemote: remote, thinks: false))
@@ -332,6 +337,63 @@ struct LLMPolishStepShortCircuitTests {
     #expect(result.polishedText == reply)
     #expect(result.acceptedTranslationTarget == spanish)
     #expect(reported == [spanish])
+  }
+
+  @Test("A hosted Ollama translation cut off by the token cap is rejected, not pasted")
+  func hostedOllamaTruncatedTranslationThrows() async throws {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
+    let step = makeOllamaStep(
+      counter: InvocationCounter(), result: "Claro, traigo", remote: true, stoppedEarly: true)
+    var input = TextProcessingContext(text: "Klar, ich bringe den Schlüssel mit.", language: "de")
+    input.requestedTranslationTarget = spanish
+
+    await #expect(throws: LLMError.self) { try await step.process(input) }
+  }
+
+  @Test("A Japanese translation with no spaces is kept, not dropped as lost content")
+  func japaneseTranslationSurvivesWordCount() async throws {
+    let japanese = try #require(DictationTranslationTarget(rawValue: "ja"))
+    let source = "Please send the revised document to the whole team before tomorrow morning."
+    let reply = "明日の朝までに修正した資料をチーム全員に送ってください。"
+    let step = makeStep(counter: InvocationCounter(), result: reply, provider: .claude)
+    var input = TextProcessingContext(text: source, language: "en")
+    input.requestedTranslationTarget = japanese
+
+    let result = try await step.process(input)
+
+    #expect(result.polishValidatorGuard == nil)
+    #expect(result.polishedText == reply)
+    #expect(result.acceptedTranslationTarget == japanese)
+  }
+
+  @Test("An Arabic question keeps its Arabic question mark and is not called an answer")
+  func arabicQuestionIsStillAQuestion() async throws {
+    let arabic = try #require(DictationTranslationTarget(rawValue: "ar"))
+    let reply = "أين يمكنني العثور على أقرب محطة قطار؟"
+    let step = makeStep(counter: InvocationCounter(), result: reply, provider: .gemini)
+    var input = TextProcessingContext(
+      text: "Where can I find the nearest train station?", language: "en")
+    input.requestedTranslationTarget = arabic
+
+    let result = try await step.process(input)
+
+    #expect(result.polishValidatorGuard == nil)
+    #expect(result.acceptedTranslationTarget == arabic)
+  }
+
+  @Test("A Greek question ending in the Greek question mark (a semicolon) is not called an answer")
+  func greekQuestionIsStillAQuestion() async throws {
+    let greek = try #require(DictationTranslationTarget(rawValue: "el"))
+    let reply = "Πού μπορώ να βρω τον πλησιέστερο σιδηροδρομικό σταθμό;"
+    let step = makeStep(counter: InvocationCounter(), result: reply, provider: .openAI)
+    var input = TextProcessingContext(
+      text: "Where can I find the nearest train station?", language: "en")
+    input.requestedTranslationTarget = greek
+
+    let result = try await step.process(input)
+
+    #expect(result.polishValidatorGuard == nil)
+    #expect(result.acceptedTranslationTarget == greek)
   }
 
   @Test("An exact source-language echo is rejected when Hindi is requested")
