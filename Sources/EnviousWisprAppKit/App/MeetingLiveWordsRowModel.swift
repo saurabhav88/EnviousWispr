@@ -135,7 +135,8 @@ final class MeetingLiveWordsRowModel {
   /// The Remove in flight, readable so a test can join it.
   private(set) var appleRemoveTask: Task<Void, Never>?
   /// The purge watch after a Remove; replaced by the next Remove.
-  private var removalWatch: Task<Void, Never>?
+  /// One watch per removed language, so a second Remove never stops the first one's recheck.
+  private(set) var removalWatches: [String: Task<Void, Never>] = [:]
   /// How a Remove rechecks that macOS dropped the language (the dictation sheet's pace).
   var removalRecheck: (interval: Duration, attempts: Int) = (.seconds(5), 12)
 
@@ -451,13 +452,17 @@ final class MeetingLiveWordsRowModel {
     let engine = settings.meetingLiveWordsEngine
     let live = settings.meetingLiveWordsLanguage
     let transcript = settings.meetingLanguageMode
+    let selection = selectionGeneration
+    let stored = choiceGeneration
     guard let inventory,
       await Self.bridge(
         engine: engine, live: live, transcript: transcript, inventory: inventory,
         appleEquivalent: environment.choice.appleEquivalent) == shown,
       // Nothing moved while the offer was re-read.
       settings.meetingLiveWordsEngine == engine, settings.meetingLiveWordsLanguage == live,
-      settings.meetingLanguageMode == transcript
+      settings.meetingLanguageMode == transcript,
+      // No choice started (an engine switch still looking up its language) or saved meanwhile.
+      selection == selectionGeneration, stored == choiceGeneration
     else { return }
     switch shown {
     case .useSame(_, let tag):
@@ -524,7 +529,7 @@ final class MeetingLiveWordsRowModel {
     appleRemoveConfirming = nil
     appleRemovingTag = tag
     appleRemoveNotice = nil
-    removalWatch?.cancel()
+    removalWatches[tag]?.cancel()
     appleRemoveTask = Task { [weak self, catalog = environment.appleCatalog] in
       let (result, fresh) = await catalog.remove(tag: tag)
       guard let self else { return }
@@ -555,7 +560,7 @@ final class MeetingLiveWordsRowModel {
   /// deferred release settles, and publish once it is gone.
   private func watchRemoval(of tag: String, afterRelease: Bool) {
     let (interval, attempts) = removalRecheck
-    removalWatch = Task { [weak self, catalog = environment.appleCatalog] in
+    removalWatches[tag] = Task { [weak self, catalog = environment.appleCatalog] in
       if afterRelease { await catalog.waitUntilRemovalSettles(tag: tag) }
       for _ in 0..<attempts {
         try? await Task.sleep(for: interval)

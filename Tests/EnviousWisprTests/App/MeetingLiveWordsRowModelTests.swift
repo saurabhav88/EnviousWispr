@@ -39,6 +39,18 @@ struct MeetingLiveWordsRowModelTests {
     /// Held: the inventory read waits here until opened (for stale-lookup tests).
     var inventoryGate: BoundedWait.Signal?
     let inventoryEntered = BoundedWait.Signal()
+    /// Held: Apple's equivalent of a code waits here until opened (for stale-bridge tests).
+    var equivalentGate: BoundedWait.Signal?
+    let equivalentEntered = BoundedWait.Signal()
+
+    func equivalent(_ code: String) async -> String? {
+      let gate = lock.withLock { equivalentGate }
+      if let gate {
+        equivalentEntered.fire()
+        try? await BoundedWait.until(gate)
+      }
+      return ["de": "de-DE", "en": "en-US", "fr": "fr-FR"][Choice.baseCode(code)]
+    }
 
     func inventory() async -> Choice.Inventory {
       let gate = lock.withLock { inventoryGate }
@@ -129,9 +141,7 @@ struct MeetingLiveWordsRowModelTests {
       choice = Choice.Initializer(
         environment: .init(
           settings: settings, inventory: { await mac.inventory() },
-          appleEquivalent: { code in
-            ["de": "de-DE", "en": "en-US", "fr": "fr-FR"][Choice.baseCode(code)]
-          }))
+          appleEquivalent: { await mac.equivalent($0) }))
       catalog = ApplePackCatalog(
         dependencies: .init(
           supportedTags: { mac.lock.withLock { mac.supported } },
@@ -683,6 +693,70 @@ struct MeetingLiveWordsRowModelTests {
     await rig.model.applyBridge(shown)
     #expect(rig.settings.meetingLiveWordsEngine == .universal, "the switch is not undone")
     #expect(rig.settings.meetingLiveWordsLanguage == "en")
+  }
+
+  @Test("#5282: an engine picked while a bridge press is still looking up its language wins")
+  func enginePickDuringBridgeLookupWins() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    let model = rig.model
+    let equivalentGate = BoundedWait.Signal()
+    rig.mac.lock.withLock { rig.mac.equivalentGate = equivalentGate }
+    let bridging = Task { await model.applyBridge(shown) }
+    try await BoundedWait.until(rig.mac.equivalentEntered)
+    // The engine pick starts while the bridge press waits, and is still reading when it ends.
+    let inventoryGate = BoundedWait.Signal()
+    rig.mac.lock.withLock {
+      rig.mac.equivalentGate = nil
+      rig.mac.inventoryGate = inventoryGate
+    }
+    let switching = Task { await model.selectEngine(.universal) }
+    try await BoundedWait.until(rig.mac.inventoryEntered)
+    rig.mac.lock.withLock { rig.mac.inventoryGate = nil }
+    equivalentGate.fire()
+    _ = try await BoundedWait.result(of: bridging).get()
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US", "the older bridge press writes nothing")
+    inventoryGate.fire()
+    _ = try await BoundedWait.result(of: switching).get()
+    #expect(rig.settings.meetingLiveWordsEngine == .universal, "the newer engine pick is kept")
+  }
+
+  @Test("#5282: a second Remove keeps watching the first language until macOS deletes it")
+  func secondRemoveKeepsFirstWatch() async throws {
+    let rig = Rig()
+    rig.model.removalRecheck = (.milliseconds(1), 2_000)
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    for tag in ["fr-FR", "de-DE"] {
+      #expect(rig.model.selectAndDownloadApple(tag) == .started)
+      await rig.model.appleDownloadTask?.value
+    }
+    await rig.model.refresh()
+    rig.model.removeApplePack("fr-FR")
+    await rig.model.appleRemoveTask?.value
+    rig.model.removeApplePack("de-DE")
+    await rig.model.appleRemoveTask?.value
+    #expect(rig.model.appleInstalled("fr-FR"), "control: macOS still lists it right after")
+    // macOS deletes the first language now; the second stays listed.
+    rig.mac.lock.withLock { rig.mac.installed.removeAll { $0 == "fr-FR" } }
+    let watch = try #require(rig.model.removalWatches["fr-FR"])
+    _ = try await BoundedWait.result(of: watch).get()
+    #expect(!rig.model.appleInstalled("fr-FR"), "the first removal is seen, not left Ready")
+  }
+
+  @Test("#5282: where macOS keeps no languages, the window says so instead of asking for a Remove")
+  func zeroCapacityWindowSaysSo() async throws {
+    let rig = Rig(claimsMaximum: 1)  // limit 0
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    try #require(rig.model.appleKeepLimit == 0)
+    let content = LanguagePickerContent.meetingLive(model: rig.model, query: "") {}
+    let german = try #require(content.extraSections.flatMap(\.rows).first { $0.code == "de-DE" })
+    #expect(german.subtitle == LivePreviewSettingsCopy.keptZeroCapacity)
+    #expect(content.managedSection == nil, "no kept list and nothing to explain")
   }
 
   @Test("#5282: with no engine saved, the window lists the row's engine and a pick saves both")

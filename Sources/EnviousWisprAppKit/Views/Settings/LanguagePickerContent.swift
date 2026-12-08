@@ -315,16 +315,20 @@ extension LanguagePickerContent {
     }
     let onMac = options.filter { model.appleInstalled($0.code) }.map(choose)
     let needsDownload = options.filter { !model.appleInstalled($0.code) }.map { option in
-      let subtitle: LocalizedStringResource =
+      let subtitle: LocalizedStringResource? =
         model.meetingActive
         ? MeetingTranscriptionCopy.downloadsAfterMeeting
-        : model.appleKeptListBlocks(option.code)
+        : model.appleKeepLimit == 0
+          ? nil
+          : model.appleKeptListBlocks(option.code)
           ? MeetingTranscriptionCopy.removeKeptFirst
           // One Apple download at a time: a second pick is saved, and its Download waits.
           : model.appleDownloadingTag != nil
             ? MeetingTranscriptionCopy.downloadsAfterCurrent
             : MeetingTranscriptionCopy.downloadsWhenChosen
-      return row(option, subtitle: String(localized: subtitle)) {
+      // macOS keeps no languages on this Mac right now: no Remove can help.
+      let text = subtitle.map { String(localized: $0) } ?? LivePreviewSettingsCopy.keptZeroCapacity
+      return row(option, subtitle: text) {
         model.selectAndDownloadApple(option.code)
         dismiss()
       }
@@ -357,7 +361,16 @@ extension LanguagePickerContent {
   static func keptSection(
     model: MeetingLiveWordsRowModel, dismiss: @escaping @MainActor () -> Void
   ) -> LanguagePickerManagedSection? {
-    guard let limit = model.appleKeepLimit, !model.appleKept.isEmpty else { return nil }
+    guard let limit = model.appleKeepLimit else { return nil }
+    let note = model.appleRemoveNotice ?? (model.meetingActive ? MeetingDownloadAdmission.refusal : nil)
+    guard !model.appleKept.isEmpty else {
+      // The last Remove emptied the list but did not finish (or it was already gone): say why.
+      return model.appleRemoveNotice.map {
+        LanguagePickerManagedSection(
+          heading: MeetingTranscriptionCopy.keptHeading(0, limit).localizedUppercase,
+          startsOpen: true, items: [], note: $0)
+      }
+    }
     let items = model.appleKept.map { pack -> LanguagePickerManagedItem in
       let name = pack.localizedName
       let removeTitle = String(localized: MeetingTranscriptionCopy.remove)
@@ -412,8 +425,7 @@ extension LanguagePickerContent {
     }
     return LanguagePickerManagedSection(
       heading: MeetingTranscriptionCopy.keptHeading(model.appleKept.count, limit).localizedUppercase,
-      startsOpen: model.appleKept.count >= limit, items: items,
-      note: model.appleRemoveNotice ?? (model.meetingActive ? MeetingDownloadAdmission.refusal : nil))
+      startsOpen: model.appleKept.count >= limit, items: items, note: note)
   }
 
   private static func meetingLiveContent(rows: [LanguagePickerRow], query: String)

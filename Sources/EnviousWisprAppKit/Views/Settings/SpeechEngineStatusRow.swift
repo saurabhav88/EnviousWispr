@@ -472,6 +472,7 @@ struct SpeechEngineStatusRow: View {
       if cancel {
         modelDelivery?.cancelParakeetUpgradeDownload()
       } else {
+        onSelectEngine?()
         modelDelivery?.resumeParakeetUpgradeDownload()
       }
     case .parakeetRetry:
