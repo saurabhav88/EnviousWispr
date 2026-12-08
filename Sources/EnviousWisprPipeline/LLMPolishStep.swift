@@ -1596,14 +1596,12 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       ctx.symbolTokens = nil
       return ctx
     }
-    let crossLanguageSource = translationTarget == nil
-      ? nil : LanguageNormalizer.baseCode(context.language)
     let validation = validatePolishOutput(
       polished: result.polishedText,
       original: context.text,
       mode: mode,
       provider: provider, model: model, policy: policy,
-      crossLanguageSource: crossLanguageSource, crossLanguageTarget: translationTarget?.rawValue
+      translationTarget: translationTarget
     )
     let validatedText = validation.text
 
@@ -1733,17 +1731,23 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   func validatePolishOutput(
     polished: String, original: String, mode: PolishMode,
     provider: LLMProvider, model: String, policy: ResultPolicy = .ordinary,
-    crossLanguageSource: String? = nil, crossLanguageTarget: String? = nil
+    translationTarget: DictationTranslationTarget? = nil
   ) -> PolishValidation {
     guard !original.isEmpty else {
       return PolishValidation(text: polished, guardName: nil, symbolTokens: nil)
     }
 
-    if crossLanguageSource != nil, polished.utf8.elementsEqual(original.utf8) {
+    // #5005: a translation is a different text in another language, so the length, word-count
+    // and question checks below cannot compare it with the source (a correct Japanese, Korean,
+    // Vietnamese or Greek translation failed them). It keeps the echo check and the symbol check.
+    // Keyed on the requested target, not the source: a take whose spoken language was not
+    // detected is still a translation.
+    let translating = translationTarget != nil
+    if translating, polished.utf8.elementsEqual(original.utf8) {
       return PolishValidation(text: original, guardName: "translation_echo", symbolTokens: nil)
     }
 
-    if policy == .ordinary {
+    if policy == .ordinary && !translating {
       // Mode-aware thresholds (from plan Appendix C).
       //
       // #1948: ONLY `.message` is reachable in production. `DefaultPromptPlanner` forces it for
@@ -1772,13 +1776,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         contentDropFraction = (1, 3)
       }
 
-      // A character ratio cannot compare unsegmented source text with translated words.
-      // Claude still caps generation and rejects a truncated reply.
-      let unsegmentedTranslation = crossLanguageSource.map(LanguageTypes.isUnsegmentedScript) ?? false
-      // #5005: a translation INTO Japanese, Chinese or Thai has few or no spaces, so a word count
-      // cannot measure what it kept.
-      let unsegmentedTarget = crossLanguageTarget.map(LanguageTypes.isUnsegmentedScript) ?? false
-      if !unsegmentedTranslation && polished.count > expansionThreshold {
+      if polished.count > expansionThreshold {
         Task {
           await AppLogger.shared.log(
             "LLM polish validator: expansion \(polished.count)/\(original.count) chars "
@@ -1796,9 +1794,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       let dropThreshold =
         (originalWords.count * contentDropFraction.numerator + contentDropFraction.denominator - 1)
         / contentDropFraction.denominator
-      if !unsegmentedTranslation && !unsegmentedTarget && originalWords.count >= 10
-        && polishedWords.count < dropThreshold
-      {
+      if originalWords.count >= 10 && polishedWords.count < dropThreshold {
         Task {
           await AppLogger.shared.log(
             "LLM polish validator: content drop \(polishedWords.count)/\(originalWords.count) words "
@@ -1811,12 +1807,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
     }
 
-    // An English opening like "Do not" does not identify a question across languages.
-    let inferFromOpening = crossLanguageSource == nil
-    if looksLikeQuestion(original, inferFromOpening: inferFromOpening)
-      && !looksLikeQuestion(
-        polished, inferFromOpening: inferFromOpening,
-        greekSemicolon: crossLanguageTarget == "el")
+    if !translating && looksLikeQuestion(original) && !looksLikeQuestion(polished)
     {
       Task {
         await AppLogger.shared.log(
@@ -1840,7 +1831,16 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     let total = originalTokens.values.reduce(0, +)
     if total > 0 {
       let polishedTokens = Self.symbolTokens(in: polished)
-      let missing = originalTokens.reduce(0) { $0 + max(0, $1.value - (polishedTokens[$1.key] ?? 0)) }
+      // #5005: a translation can join a URL or path to words with no space (Japanese
+      // 「https://example.com/docs」を), which makes a different whole token; there the token
+      // only has to appear in the text.
+      let lowerPolished = polished.lowercased()
+      let missing = originalTokens.reduce(0) {
+        let kept = translating
+          ? lowerPolished.components(separatedBy: $1.key).count - 1
+          : polishedTokens[$1.key] ?? 0
+        return $0 + max(0, $1.value - kept)
+      }
       if missing > 0 {
         Task {
           await AppLogger.shared.log(
@@ -1859,18 +1859,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// Conservative question detection using strong signals only.
   /// Returns true if the text contains `?` or full-width `？`, or starts with an interrogative pattern.
   /// Leading fillers and common preambles are stripped before checking.
-  private func looksLikeQuestion(
-    _ text: String, inferFromOpening: Bool, greekSemicolon: Bool = false
-  ) -> Bool {
+  private func looksLikeQuestion(_ text: String) -> Bool {
     if text.contains("?") || text.contains("\u{FF1F}") { return true }
-    // #5005: question marks of other scripts a translation can end with: Arabic and Urdu ؟,
-    // Greek ;, Armenian ՞, Ethiopic ፧. Greek usually types its question mark as a plain
-    // semicolon, counted only when the translation is into Greek.
-    if text.unicodeScalars.contains(where: { ["\u{061F}", "\u{037E}", "\u{055E}", "\u{1367}"].contains($0) }) {
-      return true
-    }
-    if greekSemicolon && text.contains(";") { return true }
-    guard inferFromOpening else { return false }
 
     // Strip leading fillers to find the real sentence start.
     let fillers: Set<String> = ["um", "uh", "so", "like", "well", "okay", "ok"]

@@ -183,7 +183,7 @@ struct LLMPolishStepShortCircuitTests {
     #expect(result.acceptedTranslationTarget == .english)
   }
 
-  @Test("A translated command survives, but the existing same-language question check still applies")
+  @Test("A translated command survives, and the same-language question check still applies")
   func translationDoesNotTreatCommandsAsQuestions() async throws {
     let source = "Do not send that email until Friday."
     let command = "Schick diese E-Mail erst am Freitag."
@@ -193,13 +193,6 @@ struct LLMPolishStepShortCircuitTests {
     let translatedResult = try await translated.process(input)
     #expect(translatedResult.polishedText == command)
     #expect(translatedResult.acceptedTranslationTarget == .german)
-
-    let question = "Can you send that email by Friday?"
-    input.text = question
-    let rejectedAnswer = try await translated.process(input)
-    #expect(rejectedAnswer.polishedText == nil)
-    #expect(rejectedAnswer.text == question)
-    #expect(rejectedAnswer.polishValidatorGuard == "question_flip")
 
     let english = makeStep(
       counter: InvocationCounter(), result: "Wait until Friday to send that email.",
@@ -215,8 +208,8 @@ struct LLMPolishStepShortCircuitTests {
       (ordinary.polishedText ?? ordinary.text).utf8))
   }
 
-  @Test("Only translation from a recognized unsegmented source can exceed the usual length ceiling")
-  func unsegmentedTranslationKeepsNaturalExpansion() async throws {
+  @Test("A translation can exceed the usual length ceiling, while ordinary polish cannot")
+  func translationKeepsNaturalExpansion() async throws {
     let source = "明早九点在北门集合。带护照、雨衣、水和车票。下雨就去车站咖啡馆等。别忘了告诉李娜改到周五。"
     let reply = "Meet at the north gate at nine tomorrow morning. Bring your passport, a raincoat, "
       + "some water, and your train ticket. If it rains, wait at the café inside the train station. "
@@ -396,6 +389,64 @@ struct LLMPolishStepShortCircuitTests {
     #expect(result.acceptedTranslationTarget == greek)
   }
 
+  @Test(
+    "Translations are not measured against the source by length, words or question marks",
+    arguments: [
+      // Korean → English: four faithful sentences are far longer than the Korean.
+      ("ko", "en", String(repeating: "재발 방지책을 마련했습니다. ", count: 4),
+       String(repeating: "We have put measures in place to prevent this from happening again. ", count: 4)),
+      // Vietnamese → English: 11 spaced syllables become three words.
+      ("vi", "en", "Bây giờ tôi không còn có khả năng thanh toán nữa.", "I’m now insolvent."),
+      // English → Japanese: a question ends with 。 in Japanese.
+      ("en", "ja", "Where is the train station please?", "駅はどこですか。"),
+      // Undetected source, English opening "Do not" → Spanish.
+      ("", "es", "Do not send the file to the client today.", "No envíes el archivo al cliente hoy."),
+    ])
+  func translationsSkipSameLanguageChecks(
+    source: String, target: String, text: String, reply: String
+  ) async throws {
+    let wanted = try #require(DictationTranslationTarget(rawValue: target))
+    let step = makeStep(counter: InvocationCounter(), result: reply, provider: .claude)
+    var input = TextProcessingContext(text: text, language: source.isEmpty ? nil : source)
+    input.requestedTranslationTarget = wanted
+
+    let result = try await step.process(input)
+
+    #expect(result.polishValidatorGuard == nil)
+    #expect(result.polishedText == reply)
+    #expect(result.acceptedTranslationTarget == wanted)
+  }
+
+  @Test("A URL kept inside a Japanese translation counts as kept")
+  func japaneseTranslationKeepsURL() async throws {
+    let japanese = try #require(DictationTranslationTarget(rawValue: "ja"))
+    let reply = "「https://example.com/docs」を開いてください。"
+    let step = makeStep(counter: InvocationCounter(), result: reply, provider: .openAI)
+    var input = TextProcessingContext(
+      text: "Please open the documentation at https://example.com/docs.", language: "en")
+    input.requestedTranslationTarget = japanese
+
+    let result = try await step.process(input)
+
+    #expect(result.polishValidatorGuard == nil)
+    #expect(result.acceptedTranslationTarget == japanese)
+  }
+
+  @Test("A translation that drops a URL is still rejected")
+  func translationDroppingURLIsRejected() async throws {
+    let japanese = try #require(DictationTranslationTarget(rawValue: "ja"))
+    let step = makeStep(
+      counter: InvocationCounter(), result: "ドキュメントを開いてください。", provider: .openAI)
+    var input = TextProcessingContext(
+      text: "Please open the documentation at https://example.com/docs.", language: "en")
+    input.requestedTranslationTarget = japanese
+
+    let result = try await step.process(input)
+
+    #expect(result.polishValidatorGuard == "symbol_drop")
+    #expect(result.acceptedTranslationTarget == nil)
+  }
+
   @Test("An exact source-language echo is rejected when Hindi is requested")
   func translationEchoPreservesSourceAndReportsRejection() async throws {
     let source = "Please keep this message in English exactly as I said it. Do not translate it. "
@@ -414,9 +465,11 @@ struct LLMPolishStepShortCircuitTests {
 
   @Test("A discarded translation leaves the entire prepared source for delivery")
   func translationRejectionKeepsSource() async throws {
-    let source = "Bitte bring mir am Freitag um 15 Uhr die drei Schlüssel mit."
+    let source = "Bitte öffne am Freitag https://example.com/plan und bring die drei Schlüssel mit."
     let counter = InvocationCounter()
-    let step = makeStep(counter: counter, result: "The keys.", provider: .claude)
+    let step = makeStep(
+      counter: counter, result: "Please open the plan on Friday and bring the three keys.",
+      provider: .claude)
     var input = TextProcessingContext(text: source, language: "de")
     input.requestedTranslationTarget = .english
 
@@ -425,7 +478,7 @@ struct LLMPolishStepShortCircuitTests {
     #expect(await counter.count == 1)
     #expect(result.polishedText == nil)
     #expect(result.text == source)
-    #expect(result.polishValidatorGuard == "content_drop")
+    #expect(result.polishValidatorGuard == "symbol_drop")
     #expect(result.acceptedTranslationTarget == nil)
   }
 
