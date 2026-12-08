@@ -172,6 +172,7 @@ public final class SettingsManager {
   /// EXCEPTION: the per-build `devAdapterPolishEnabled` knob (DEBUG only)
   /// deliberately uses `UserDefaults.standard` directly, never this store.
   private let defaults: UserDefaults
+  public let physicalMemoryBytes: UInt64
 
   /// The UserDefaults keys SettingsManager owns that are UNIFIED across builds
   /// (the #923 migration's source of truth). Excludes the per-build DEBUG
@@ -439,7 +440,8 @@ public final class SettingsManager {
     for provider: LLMProvider, cloudModel: String, ollamaModel: String, remembered: String?
   ) -> String {
     let fixedLiterals = [
-      "apple-intelligence", LLMProvider.egOneModelName, LLMProvider.s1MiniModelName,
+      "apple-intelligence", LLMProvider.egOneModelName, LLMProvider.egMModelName,
+      LLMProvider.s1MiniModelName,
     ]
     switch provider {
     case .appleIntelligence:
@@ -809,8 +811,21 @@ public final class SettingsManager {
   /// rather than to the default, which the user never chose. Presence is read with
   /// `object(forKey:)` by the caller because `string(forKey:)` reports a non-string value
   /// as absent. Every case is named so a new provider cannot compile without a decision.
+  public static func cachedAppleIntelligenceAvailable(
+    in defaults: UserDefaults,
+    macOSMajor: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+  ) -> Bool {
+    guard macOSMajor >= 26,
+      let data = defaults.data(forKey: "aiDiagnosticsLatestReport"),
+      let report = try? JSONDecoder().decode(AppleIntelligenceAvailabilityReport.self, from: data)
+    else { return false }
+    return report.overallStatus == .available
+  }
+
   static func migratedMeetingSummaryProvider(
-    storedDictationProvider stored: Any?, resolvedDictationProvider: LLMProvider
+    storedDictationProvider stored: Any?, resolvedDictationProvider: LLMProvider,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory,
+    appleIntelligenceAvailable: Bool = false
   ) -> LLMProvider {
     let source: LLMProvider
     if let stored {
@@ -823,9 +838,12 @@ public final class SettingsManager {
     }
     switch source {
     case .appleIntelligence: return .appleIntelligence
-    // EG-1 no longer summarizes once EG-M is supported; 16 GB+ Macs move to EG-M, <16 GB Macs use Apple Intelligence.
-    case .egOne: return Self.supportsEGMOnThisMac ? .egM : .appleIntelligence
-    case .egM: return .egM
+    // EG-1 no longer summarizes; dictation EG-1 migrates to EG-M on 16 GB+ Macs, or falls back on <16 GB.
+    case .egOne, .egM:
+      if LLMProvider.isEGMSupported(physicalMemoryBytes: physicalMemoryBytes) {
+        return .egM
+      }
+      return appleIntelligenceAvailable ? .appleIntelligence : .none
     // Decision 14 taken literally (plan I5): an Ollama user keeps provider AND model, even an
     // EG-1/S1 Ollama model that cannot summarize; capability reports that, never migration.
     case .ollama: return .ollama
@@ -856,7 +874,9 @@ public final class SettingsManager {
     guard onboardingState == .completed || onboardingEverCompleted else { return false }
     let mapped = Self.migratedMeetingSummaryProvider(
       storedDictationProvider: defaults.object(forKey: "llmProvider"),
-      resolvedDictationProvider: llmProvider)
+      resolvedDictationProvider: llmProvider,
+      physicalMemoryBytes: physicalMemoryBytes,
+      appleIntelligenceAvailable: Self.cachedAppleIntelligenceAvailable(in: defaults))
     meetingSummaryLLMModel = llmModel
     meetingSummaryOllamaModel = ollamaModel
     recordCloudModel(llmModel, for: mapped, in: \.meetingSummaryCloudModelMemory)
@@ -864,16 +884,38 @@ public final class SettingsManager {
     return true
   }
 
-  public nonisolated static var supportsEGMOnThisMac: Bool {
-    ProcessInfo.processInfo.physicalMemory >= 16 * 1_073_741_824
-  }
-
   public static let meetingSummaryEGMMigrationKey = "meetingSummaryEGMMigration.v1"
 
   @discardableResult
-  public func migrateMeetingSummaryEGOneToEGMIfNeeded() -> Bool {
-    guard !defaults.bool(forKey: Self.meetingSummaryEGMMigrationKey) else { return false }
+  public func migrateMeetingSummaryEGOneToEGMIfNeeded(
+    physicalMemoryBytes: UInt64? = nil,
+    appleIntelligenceAvailable: Bool? = nil
+  ) -> Bool {
     guard onboardingState == .completed || onboardingEverCompleted else { return false }
+    let memory = physicalMemoryBytes ?? self.physicalMemoryBytes
+    if !LLMProvider.isEGMSupported(physicalMemoryBytes: memory) {
+      if meetingSummaryLLMProvider == .egOne || meetingSummaryLLMProvider == .egM {
+        defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
+        let aiReady =
+          appleIntelligenceAvailable ?? Self.cachedAppleIntelligenceAvailable(in: defaults)
+        isApplyingSystemWrite = true
+        defer { isApplyingSystemWrite = false }
+        if aiReady {
+          meetingSummaryLLMModel = "apple-intelligence"
+          meetingSummaryLLMProvider = .appleIntelligence
+        } else {
+          meetingSummaryLLMProvider = LLMProvider.none
+        }
+        return true
+      }
+      if !defaults.bool(forKey: Self.meetingSummaryEGMMigrationKey),
+        meetingSummaryLLMProvider != nil
+      {
+        defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
+      }
+      return false
+    }
+    guard !defaults.bool(forKey: Self.meetingSummaryEGMMigrationKey) else { return false }
     guard meetingSummaryLLMProvider == .egOne else {
       if meetingSummaryLLMProvider != nil {
         defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
@@ -883,13 +925,8 @@ public final class SettingsManager {
     defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
     isApplyingSystemWrite = true
     defer { isApplyingSystemWrite = false }
-    if Self.supportsEGMOnThisMac {
-      meetingSummaryLLMModel = LLMProvider.egMModelName
-      meetingSummaryLLMProvider = .egM
-    } else {
-      meetingSummaryLLMModel = "apple-intelligence"
-      meetingSummaryLLMProvider = .appleIntelligence
-    }
+    meetingSummaryLLMModel = LLMProvider.egMModelName
+    meetingSummaryLLMProvider = .egM
     return true
   }
 
@@ -2246,9 +2283,13 @@ public final class SettingsManager {
         ?? SettingsDefaultValues.sendCrashReports)
   }
 
-  public init(defaults: UserDefaults? = nil) {
+  public init(
+    defaults: UserDefaults? = nil,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+  ) {
     let defaults = defaults ?? SettingsDefaults.store
     self.defaults = defaults
+    self.physicalMemoryBytes = physicalMemoryBytes
     // #1176: backfill the durable everCompleted flag for users who completed
     // onboarding before it existed — runs at launch, BEFORE any Diagnostics restart
     // resets the legacy key, so their first restart still reads diagnostics_restart.

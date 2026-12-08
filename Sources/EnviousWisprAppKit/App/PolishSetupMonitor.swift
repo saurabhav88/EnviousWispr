@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
+import EnviousWisprModelDelivery
 import EnviousWisprServices
 import Foundation
 import Observation
@@ -1264,7 +1265,7 @@ extension PolishSetupInputs {
     settings: SettingsManager, localPolishRuntimes: LocalPolishRuntimeSet,
     aiAvailability: AIAvailabilityCoordinator, setup: SetupCoordinator,
     llmDiscovery: LLMModelDiscoveryCoordinator, savedKeyPresence: SavedKeyPresence,
-    scope: PolishSetupScope = .dictation
+    scope: PolishSetupScope = .dictation, egmState: DeliveryState? = nil
   ) -> PolishSetupInputs {
     let engine = PolishSetupEngineSelection(settings: settings, scope: scope)
     let provider = engine.provider
@@ -1293,7 +1294,8 @@ extension PolishSetupInputs {
         ollamaModel: engine.ollamaModel,
         // #4353: the scope's own cloud model, judged for the chosen cloud provider only.
         selectedCloudModel: PolishSetupMonitor.usesCloudKey(provider) ? engine.model : nil,
-        cloudModelEvidence: llmDiscovery.cloudModelObservations),
+        cloudModelEvidence: llmDiscovery.cloudModelObservations,
+        egmState: egmState),
       ollamaLastCommitAt: setup.ollamaSetup.lastCommitAt,
       rememberedCloudModels: Self.rememberedCloudModels(settings: settings, scope: scope))
   }

@@ -7,16 +7,24 @@ import os
 
 /// Owns the private `llama-server-egm` process for one EnviousMeet `EG-M` summary attempt.
 ///
-/// Runs through a dedicated symlink (`Models/eg-m/bin/llama-server-egm` -> bundled `llama-server`)
-/// and a private `ewlp` Unix socket + `EW_STOP_ON_STDIN_EOF=1` pipe so `EG-M` never touches or
-/// evicts dictation's bundled `envious-decode` or `S1-mini` (`llama-server`) helper, and exits
-/// cleanly as soon as the attempt finishes.
+/// Runs through a dedicated symlink (`Runtime/eg-m/llama-server-egm` -> bundled `llama-server`)
+/// outside `Models/eg-m` so `CacheAdmission` never prunes it, and a private `ewlp` Unix socket +
+/// `EW_STOP_ON_STDIN_EOF=1` pipe so `EG-M` never touches or evicts dictation's bundled
+/// `envious-decode` or `S1-mini` (`llama-server`) helper, and exits cleanly as soon as the attempt
+/// finishes.
 @MainActor
 final class EGMSummaryEngine {
   static let versionLabel = "EG-M V1.0"
-  static let downloadSizeLabel = "6.0 GB"
+  static let downloadSizeLabel = "6.5 GB"
   static let artifactRevision = "egm-1.1-g4-12b-biz-v2-s045-v53"
-  static let contextTokens = 49_152
+  nonisolated static let modelEntrypointFilename = "egm-base-00001-of-00024.gguf"
+  nonisolated static let loraFilename = "egm-12b-biz-dpo-v2-lora.gguf"
+  nonisolated static func contextTokens(physicalMemoryBytes: UInt64) -> Int {
+    physicalMemoryBytes < 16 * 1_073_741_824 ? 16_384 : 49_152
+  }
+  nonisolated static var contextTokens: Int {
+    contextTokens(physicalMemoryBytes: ProcessInfo.processInfo.physicalMemory)
+  }
   static let outputReserveTokens = 2_304
   static let loraScale = 0.45
   static let callTimeoutSeconds: Double = 900
@@ -40,22 +48,13 @@ final class EGMSummaryEngine {
     return picked.joined(separator: ", ")
   }
 
-  nonisolated static var modelDirectory: URL {
-    FileManager.default.homeDirectoryForCurrentUser
-      .appendingPathComponent(
-        "Library/Application Support/EnviousWispr/Models/eg-m", isDirectory: true)
-  }
-
-  nonisolated static var modelURL: URL {
-    modelDirectory.appendingPathComponent("gemma-4-12b-it-IQ4_XS.gguf")
-  }
-
-  nonisolated static var loraURL: URL {
-    modelDirectory.appendingPathComponent("egm-12b-biz-dpo-v2-lora.gguf")
+  nonisolated static var defaultModelDirectory: URL {
+    StorageRoot.live.dataDirectory.appendingPathComponent("Models/eg-m", isDirectory: true)
   }
 
   nonisolated static var serverSymlinkURL: URL {
-    modelDirectory.appendingPathComponent("bin", isDirectory: true)
+    StorageRoot.live.dataDirectory
+      .appendingPathComponent("Runtime/eg-m", isDirectory: true)
       .appendingPathComponent("llama-server-egm")
   }
 
@@ -66,11 +65,15 @@ final class EGMSummaryEngine {
     return bundled
   }
 
-  nonisolated static var isInstalled: Bool {
+  nonisolated static func filesExist(in directory: URL) -> Bool {
     let fm = FileManager.default
-    return bundledLlamaServerURL != nil
-      && fm.fileExists(atPath: modelURL.path)
-      && fm.fileExists(atPath: loraURL.path)
+    let modelPath = directory.appendingPathComponent(modelEntrypointFilename).path
+    let loraPath = directory.appendingPathComponent(loraFilename).path
+    return fm.fileExists(atPath: modelPath) && fm.fileExists(atPath: loraPath)
+  }
+
+  nonisolated static var isInstalled: Bool {
+    bundledLlamaServerURL != nil && filesExist(in: defaultModelDirectory)
   }
 
   nonisolated static var installState: EGOneInstallState {
@@ -84,15 +87,34 @@ final class EGMSummaryEngine {
 
   private(set) var isTerminating = false
   private let ownedChild = OSAllocatedUnfairLock<OwnedChild?>(initialState: nil)
+  private weak var activeAttempt: Attempt?
   private let send: LocalPolishHelperExchange.Perform
   private let customVocabulary: @MainActor () -> String
+  private let modelDirectoryProvider: @MainActor () -> URL
+  private let isAdmittedProvider: (@MainActor () -> Bool)?
 
   init(
     send: @escaping LocalPolishHelperExchange.Perform = LocalPolishHelperExchange.perform,
-    customVocabulary: @escaping @MainActor () -> String = { "" }
+    customVocabulary: @escaping @MainActor () -> String = { "" },
+    modelDirectory: @escaping @MainActor () -> URL = { EGMSummaryEngine.defaultModelDirectory },
+    isAdmitted: (@MainActor () -> Bool)? = nil
   ) {
     self.send = send
     self.customVocabulary = customVocabulary
+    self.modelDirectoryProvider = modelDirectory
+    self.isAdmittedProvider = isAdmitted
+  }
+
+  var resolvedModelDirectory: URL { modelDirectoryProvider() }
+  var resolvedModelURL: URL {
+    resolvedModelDirectory.appendingPathComponent(Self.modelEntrypointFilename)
+  }
+  var resolvedLoraURL: URL { resolvedModelDirectory.appendingPathComponent(Self.loraFilename) }
+
+  var isInstalled: Bool {
+    guard Self.bundledLlamaServerURL != nil else { return false }
+    if let isAdmittedProvider, !isAdmittedProvider() { return false }
+    return Self.filesExist(in: resolvedModelDirectory)
   }
 
   func beginTermination() {
@@ -110,11 +132,55 @@ final class EGMSummaryEngine {
     }
   }
 
+  /// Stops and awaits any running EG-M helper before model removal deletes files on disk,
+  /// without setting `isTerminating` so a subsequent re-download works in the same launch.
+  func stopForRemoval() async {
+    if let attempt = activeAttempt {
+      activeAttempt = nil
+      await attempt.finish()
+    }
+    let child = ownedChild.withLock { current -> OwnedChild? in
+      let taken = current
+      current = nil
+      return taken
+    }
+    if let child {
+      await Self.terminateAndAwaitExit(child: child)
+    }
+  }
+
+  /// Sweeps leftover `Runtime/eg-m/llama-server-egm` processes on launch when no attempt is active.
+  func reapOrphansIfIdle() async {
+    let hasChild = ownedChild.withLock { $0 != nil }
+    guard !hasChild, activeAttempt == nil, !isTerminating else { return }
+    let binaryPath = Self.serverSymlinkURL.path
+    // Detached utility task so the synchronous `pkill` + wait never blocks the main actor at launch.
+    await Task.detached(priority: .utility) {
+      EGMSummaryEngine.reapOrphans(binaryPath: binaryPath)
+    }.value
+  }
+
+  private nonisolated static func reapOrphans(binaryPath: String) {
+    let escaped = NSRegularExpression.escapedPattern(for: binaryPath)
+    let sweep = Process()
+    sweep.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+    sweep.arguments = ["-f", "^\(escaped)( |$)"]
+    sweep.standardOutput = FileHandle.nullDevice
+    sweep.standardError = FileHandle.nullDevice
+    do {
+      try sweep.run()
+      sweep.waitUntilExit()
+    } catch {
+      // Sweep failure should not block a clean launch attempt.
+    }
+  }
+
   func prepare() -> Result<MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable> {
-    guard !isTerminating, SettingsManager.supportsEGMOnThisMac, Self.isInstalled else {
+    guard !isTerminating, LLMProvider.isEGMSupported(), isInstalled else {
       return .failure(.notReady)
     }
     let attempt = Attempt(engine: self)
+    activeAttempt = attempt
     return .success(
       MeetingSummaryProviders.Prepared(
         execution: .local,
@@ -139,6 +205,24 @@ final class EGMSummaryEngine {
       if let process, current.process !== process { return nil }
       state = nil
       return current
+    }
+  }
+
+  private nonisolated static func terminateAndAwaitExit(child: OwnedChild) async {
+    child.connection.release()
+    let proc = child.process
+    guard proc.isRunning else { return }
+    proc.terminate()
+    let deadline = ContinuousClock.now + .seconds(2)
+    while proc.isRunning, ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(50))
+    }
+    if proc.isRunning {
+      kill(proc.processIdentifier, SIGKILL)
+      let killDeadline = ContinuousClock.now + .milliseconds(500)
+      while proc.isRunning, ContinuousClock.now < killDeadline {
+        try? await Task.sleep(for: .milliseconds(25))
+      }
     }
   }
 
@@ -175,13 +259,14 @@ final class EGMSummaryEngine {
       guard let bundled = EGMSummaryEngine.bundledLlamaServerURL else {
         throw LLMError.requestFailed("Bundled llama-server is missing for EG-M")
       }
-      let loraPath = EGMSummaryEngine.loraURL.path
+      let modelPath = engine.resolvedModelURL.path
+      let loraPath = engine.resolvedLoraURL.path
       guard !loraPath.contains(","), !loraPath.contains(":") else {
         throw LLMError.requestFailed("Invalid EG-M adapter path")
       }
 
       let symlinkURL = try ensureServerSymlink(to: bundled)
-      Self.reapOrphans(binaryPath: symlinkURL.path)
+      EGMSummaryEngine.reapOrphans(binaryPath: symlinkURL.path)
 
       let secret = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
       let connection = try LocalPolishLaunchConnection.create(secret: secret)
@@ -195,7 +280,7 @@ final class EGMSummaryEngine {
       let proc = Process()
       proc.executableURL = symlinkURL
       proc.arguments = Self.launchArguments(
-        modelPath: EGMSummaryEngine.modelURL.path,
+        modelPath: modelPath,
         loraPath: loraPath,
         inputs: connection.inputs)
       proc.standardInput = connection.standardInput
@@ -355,6 +440,9 @@ final class EGMSummaryEngine {
     func finish() async {
       guard !finished else { return }
       finished = true
+      if engine?.activeAttempt === self {
+        engine?.activeAttempt = nil
+      }
       await teardownActiveChild()
     }
 
@@ -364,20 +452,7 @@ final class EGMSummaryEngine {
       activeChild = nil
       guard let child else { return }
       _ = engine?.clearOwnedChild(matching: child.process)
-      child.connection.release()
-
-      let proc = child.process
-      if proc.isRunning {
-        Task.detached {
-          let deadline = ContinuousClock.now + .seconds(5)
-          while proc.isRunning, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(100))
-          }
-          if proc.isRunning {
-            proc.terminate()
-          }
-        }
-      }
+      await EGMSummaryEngine.terminateAndAwaitExit(child: child)
     }
 
     private func ensureServerSymlink(to target: URL) throws -> URL {
@@ -395,21 +470,6 @@ final class EGMSummaryEngine {
       }
       try fm.createSymbolicLink(atPath: symlink.path, withDestinationPath: target.path)
       return symlink
-    }
-
-    private static func reapOrphans(binaryPath: String) {
-      let escaped = NSRegularExpression.escapedPattern(for: binaryPath)
-      let sweep = Process()
-      sweep.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-      sweep.arguments = ["-f", "^\(escaped)( |$)"]
-      sweep.standardOutput = FileHandle.nullDevice
-      sweep.standardError = FileHandle.nullDevice
-      do {
-        try sweep.run()
-        sweep.waitUntilExit()
-      } catch {
-        // Sweep failure should not block a clean launch attempt.
-      }
     }
 
     private static func launchArguments(

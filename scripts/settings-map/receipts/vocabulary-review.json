@@ -123,11 +123,6 @@
       "reviewSHA256": "bcd3684c253e9f1be6bc02087cb693326dfcb9e959fda3021624a062c892daa4"
     },
     {
-      "id": "meetingSummaryEngine.egOne",
-      "review": "additions/meetingSummaryEngine.egOne.json",
-      "reviewSHA256": "98306e91ca1b757c49a90a54a31a0a57896607f5fdb529ee06ff7244cdddc3ab"
-    },
-    {
       "id": "meetingSummaryEngine.ollama",
       "review": "additions/meetingSummaryEngine.ollama.json",
       "reviewSHA256": "65b67717f5095211f0a41b38090dcaf853a49556bb7673e9a2a56909ff6a37c6"
@@ -191,11 +186,6 @@
       "id": "meetingTranscriptAutoDetect",
       "review": "additions/meetingTranscriptAutoDetect.json",
       "reviewSHA256": "d2e457687b41a4fc5b70eee30251ddc283aa1a1364e05953ac127454854a56e5"
-    },
-    {
-      "id": "meetingSummaryEngine.egOne",
-      "review": "additions/meetingSummaryEngine.egOne-4319.json",
-      "reviewSHA256": "af7a48095b617ac1885a6099d19f54150ba3ebe463fffde6545a8d707ad82903"
     },
     {
       "id": "meetingSpeakerLabels",
@@ -351,6 +341,11 @@
       "id": "dictionary.tab.help",
       "review": "additions/dictionary.tab.help.json",
       "reviewSHA256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+    },
+    {
+      "id": "meetingSummaryEngine.egM",
+      "review": "additions/meetingSummaryEngine.egM.json",
+      "reviewSHA256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
     }
   ],
   "retiredIDs": [
@@ -372,8 +367,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791",
-    "bytes": 1996961
+    "sha256": "31a66188ce7e14ad9395b6b3c252dbe388d41fa0e7ed1f27668c3c24a87e4239",
+    "bytes": 1996898
   },
   "sources": [
     {
@@ -657,7 +652,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "ec2dbef9d776497a90eac9617189940ef4a3a086d0393942e4694b1807e658e3",
+      "contentSHA256": "2dd61b72bde962fdc21c9217b8a0e6b50a9f820a03137d8fe0ddea002c40f823",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2052,13 +2047,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "291227ab4e5d0fdb429c30a331ef245b031920a114cd832701ba4a9e9deb1be2",
+      "contentSHA256": "a656c52d98682a5b7159c85c61a80a9d00acf0f4b6be620a1d5817cf24f479da",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3444,13 +3451,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "3687cf623f87cfba0b04d124db3a8f3448287ff885063efa8abccdba0e5337ee",
+      "contentSHA256": "c01cfadb6520e8f3c5b123d13aaab9fd1afad45d2b466c1b4881d1cba9b78938",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4836,13 +4855,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "81bc796c0d29f1eb712b1a28f7467a2863fb4beb60048a11b6c9c4145d5b906b",
+      "contentSHA256": "01d3253a637e8b9cb05adeb4e66a8ac69647669627c06dd92b01d701baeaea86",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6228,13 +6259,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "c527b1c82890c7dfccbcfa66f954cac1bd7e289867f4f62d0e852dace24fbd9c",
+      "contentSHA256": "f7341e00777b381e0ebdcdaa047837207dce41b29de0873205622c23041dc6f7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7952,13 +7995,25 @@
           "date": "2026-12-06",
           "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "2a7043ca339c1ce32cbbf325b2bd5f91aac0d154cbe3131d67252fac91dd9976",
+      "contentSHA256": "4d163e7d4acc562720a7d5e7f9b4c5a8e0b1c499f1f80ae45e1b18146a0f7903",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9353,13 +9408,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "ba819dee074a32607bc3878eaca6674c6975c82c6ecb0b891bd569712ba85847",
+      "contentSHA256": "7bca2fdc8a3ac83da80d22d8d70209a66e068d7c657da78ceb4601f3177ef9b0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10779,13 +10846,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "d37d436db7b3c90cc793577a4bfcddf41cc349f981f2a5c020ebcad8c27e6a67",
+      "contentSHA256": "52f91a241aa2bec53f55f1f350e7813183d2fe3d9bced7f9ccfe33135c898915",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12213,13 +12292,25 @@
           "date": "2026-12-06",
           "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "11bc914dcd4cae35bacdf7a58deff47d6713c8fc9b0bde63f5e04e59aa10ce0f",
+      "contentSHA256": "195f333565de66c908cfe57c6096615292d36cc7d095a17a3a4ed89f518e85e6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13605,13 +13696,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "fe4dec21bff499e951c5ba85061c80f3b164ea7addef522d107f433d194315ba",
+      "contentSHA256": "28df1294b6a2910f2f0902217e871f5a1066c9894c95603074ea4a5c61005c93",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14997,13 +15100,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "ba76bcb9890295d6fa381593088b71e79c5a7ff936a75d07a6589d5325550335",
+      "contentSHA256": "c869ec126db240d5f4e8e24d628c1545f458ed2bc6320d08bacb5aa402fa0826",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16422,13 +16537,25 @@
           "date": "2026-12-06",
           "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "147a36ba91e9d377db2ffcaad03ad60e8afc3492f4a1bc103e72703085889aeb",
+      "contentSHA256": "c510950a7ce95561e8f3d72e26b12c3e3cc13119d68fa4069396e10b5a4f7cfa",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17814,13 +17941,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "97ea5485256bdf3df8386543ad29c9d4517e5d64475068b9427a25b8e637159b",
+      "contentSHA256": "4bc45608cfdeaabf74e50723aff461e144f97175cbc111ea42836176b5951ee0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19206,13 +19345,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "dbea6f0c751abd4fe63d6e7c8653cd46ed3cd855b2ef8df9def6ec35581971cc",
+      "contentSHA256": "739f351d263345c1a70ca6cbc7abcef07b7ca82a8cfb3bf771b98ed250f38d3b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20598,13 +20749,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "30d7c118abd9d0029af11306334f95cc65e6488f2141e7d37267b6cae1ce6a13",
+      "contentSHA256": "29f49e79884ce1b58f3a590570ee78664aa1df1f72560c13acf68b5a0e52fecb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21999,13 +22162,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "670fda51b84ab8ba75c912623e4ff1a21a1074565b36bfba6f9273f03bc45905",
+      "contentSHA256": "70209761c25cae669354d44945eb58896c9d7b7a76cb35b550ac3eb5d1aadec9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23391,13 +23566,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "e93e12cf3d1ff64d539ea426f60af6d3e82ea5420a17e8328773f52723bba26c",
+      "contentSHA256": "a01c7ded0a987bae12b6e22dafac7786d5a97d36ab8f80a869ea8d048883d20f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24783,13 +24970,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "90e8816ed8782b1178f64b8107a23f7229eca3f0b2ba99f656ec8c5bffb4f0b3",
+      "contentSHA256": "fb5381800a4a75db9f3b0ee974040e244c8c3a97be597094e3862d03e84b5cd3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26184,13 +26383,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "8e5155cfd3058df2df3e0b7a3fed77cec00e4b820a80921d1bd9d34d7fa0d027",
+      "contentSHA256": "c7ba3eff89d243a886699d3ae2dc71270f3b8b22348cb34af9918804c2fd077a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27576,13 +27787,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "742c2381157d2319e157e8a9981505abad21eb1d8af69d30f401fa77fac478d5",
+      "contentSHA256": "375b7f0f630a303c15f221a733c8ceeeef928d766fed28816d1c8f502da542da",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28977,13 +29200,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "9e27da5924e23fa303777cd1487206162cb01b899f1ebafd4a4059ca20eefe67",
+      "contentSHA256": "868ac35fae241b36663cff619e75e45575a50b345a57553c09f44abb71ab17f5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30369,13 +30604,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "65c792fc86ac790e03302e9e95e738ff8e62ea898a947a2f0a01b5529960df25",
+      "contentSHA256": "0af15a9ebe0addda67e481083032bd4879bbe15816e2889e12219cdb70434455",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31761,13 +32008,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "e46e779e340bc37ecdfa41e684b0c6654cc561ff73a0179f8bc675d897c8c478",
+      "contentSHA256": "e5b4b3bb7fb4a52c86a2dfc3a5f56be5e3a6f03272e97b2be9dd16f57eedca03",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33161,13 +33420,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "06f8e1cd52942b54f7fea5b1916e1884fac6b206f5858cf0b71fad1d646f57b6",
+      "contentSHA256": "bbae2dbf3b8b8304d8e789209433a48ffadaaf82d30ee2f1d16f85f94ffc4aa1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34553,13 +34824,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "df9ee41b54384de442017444f4a2c8d5fa6f61ffa5927fe204b103d500139553",
+      "contentSHA256": "a9fa0ff72765cdebfd07c88323eb1457ede3fe920a26d01250fd2c749fa84f72",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35945,13 +36228,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "1ea2de145e6e5e27cf6ed255050b0086c9159c3d2b4bc111bddcb605f44e105b",
+      "contentSHA256": "1b639e178eb0f0043dc0fc21bd1bab0a7844ec695e6bbfbadfd3d0d6b3b13cb4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37337,13 +37632,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "0b85d29d125f8f2575d7f7aa89c7b172a1417d34fcd25031589cba1e2c69de36",
+      "contentSHA256": "802352590686194af7f06a70764797d3391f20265fc1f028ef9c342954f1bf1c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38738,13 +39045,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "37c7d01adee63c495f18576cdd8f24c8f7a7e023b80620c8a50cda7345898409",
+      "contentSHA256": "58336e9c0e8723b292c1e78711551807efda4596bc9d0653f0c5c2d027f55c3d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40130,13 +40449,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "d0777c21d54bc23c6baddfa6a737e2771f5a96115b070504aa140c10f8ac1126",
+      "contentSHA256": "a1562b9c09a736d405981374752c7e7105a6d904c9caafb4abf7a8a0bc2d6528",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41522,13 +41853,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "25634273ed8ec10f0c5bb8eab35a12cf6448ac7a795b3b5bbdd8e90714ae155d",
+      "contentSHA256": "b53c52943b87702c2e8281e0b2a3fb136d88466837c38bfacfa5b59dafe61849",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42923,13 +43266,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "491e84de257f7259f5253ba006b052a3ec4e7815c89c822149109c7aa748ef6f",
+      "contentSHA256": "9e6ed189817d5721f404ec3f1a51bd5bac6fcdc8fc274ff9d5f62a91246a5cc6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44315,13 +44670,25 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "fb9cbc150509cc0e9896d930536040eecf3790bd6042d9dd2aa89e4b3c834c84",
+      "contentSHA256": "7aa4115fe66a476752b9b975e7b7474cc0ff7337313c2dc1a468410fdb3f53ad",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45707,6 +46074,18 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
@@ -45833,7 +46212,6 @@
     "meetingSummaryEngine.appleIntelligence": "edd6d793908512b37d4e975095884986eb2a2f29e7caaa96f307310151d79c46",
     "meetingSummaryEngine.change": "e1ca508730be536a4a9e5ea18c8da092f8556ed27d487e446e3af43add2f1121",
     "meetingSummaryEngine.claude": "4febbdf849fb3984fdcbe7f44aded148363e91ca9ad9da7f3c47bb05d3a13d4c",
-    "meetingSummaryEngine.egOne": "7e3c81110d9f61576e3d1adb787592aee5feafe356c582b51d2cefb4b37e5333",
     "meetingSummaryEngine.gemini": "368593b9334bba55d272eeb01d8f547d91bc1f3a149c9bb840660014f612bac0",
     "meetingSummaryEngine.keepCurrent": "e64c09cde6619aea0bbea790c3b8a01c9d614d2adcefa92469f420c04c35a04a",
     "meetingSummaryEngine.ollama": "c90bf53e67a856572f80cfe51b2944ae8af037e922191d4e3b72e149064ee9e8",
@@ -46024,7 +46402,8 @@
     "yourWords.export": "d28e07ce3afffe4cb87d63ae1280d03854e7c90d3da8c047b593b356f77121ef",
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
-    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0"
+    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
+    "meetingSummaryEngine.egM": "f82acd01941b42043889ec45dd3973613ac5f8ca1099a68772d442cbbf81cc02"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

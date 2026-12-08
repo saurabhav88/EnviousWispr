@@ -1,6 +1,7 @@
 import AppKit
 import EnviousWisprCore
 import EnviousWisprLLM
+import EnviousWisprModelDelivery
 import EnviousWisprPipeline
 import EnviousWisprPostProcessing
 import EnviousWisprServices
@@ -81,6 +82,8 @@ struct HistoryMeetingAfterView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(HistoryMenuPresenter.self) private var historyMenu
   @Environment(HistoryAudioExport.self) private var audioExport
+  @Environment(SettingsManager.self) private var settings
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @State private var pagePlayer = MeetingPagePlayer()
   @State private var followState = MeetingFollowState()
   @State private var notesPane = MeetingNotesPaneState()
@@ -773,6 +776,62 @@ struct HistoryMeetingAfterView: View {
             .foregroundStyle(state == .waitingForSpace ? Color.stError : Color.stTextSecondary)
         }
         .accessibilityElement(children: .combine)
+      } else if state == .none, record.committedTranscriptGeneration != nil,
+        meetings.documents.summary(meetingID) == nil,
+        settings.effectiveMeetingSummaryLLMProvider == .egM,
+        meetings.documents.manifest(meetingID)?.summaryPending == true
+          || settings.meetingWriteSummary,
+        let modelDelivery, modelDelivery.egmHandle != nil
+      {
+        switch modelDelivery.egmState {
+        case .downloading(let fraction, _, _):
+          HStack(spacing: DesignSpacing.sm) {
+            ProgressView(value: fraction)
+              .progressViewStyle(.linear)
+              .tint(.stAccent)
+              .frame(maxWidth: 160)
+            Text(
+              String(
+                localized: "Downloading EG-M… Summary will be written automatically once ready",
+                comment:
+                  "History meeting header strip: EG-M is downloading and will automatically write the summary once ready."
+              )
+            )
+            .font(.stHelper)
+            .foregroundStyle(Color.stTextSecondary)
+          }
+          .accessibilityElement(children: .combine)
+        case .verifying:
+          HStack(spacing: DesignSpacing.sm) {
+            ProgressView().controlSize(.small)
+            Text(
+              String(
+                localized: "Verifying EG-M… Summary will be written automatically once ready",
+                comment:
+                  "History meeting header strip: EG-M is verifying and will automatically write the summary once ready."
+              )
+            )
+            .font(.stHelper)
+            .foregroundStyle(Color.stTextSecondary)
+          }
+          .accessibilityElement(children: .combine)
+        case .preparing:
+          HStack(spacing: DesignSpacing.sm) {
+            ProgressView().controlSize(.small)
+            Text(
+              String(
+                localized: "Preparing EG-M… Summary will be written automatically once ready",
+                comment:
+                  "History meeting header strip: EG-M is preparing and will automatically write the summary once ready."
+              )
+            )
+            .font(.stHelper)
+            .foregroundStyle(Color.stTextSecondary)
+          }
+          .accessibilityElement(children: .combine)
+        case .notReady, .admitted, .cancelled, .failed:
+          EmptyView()
+        }
       }
     }
   }

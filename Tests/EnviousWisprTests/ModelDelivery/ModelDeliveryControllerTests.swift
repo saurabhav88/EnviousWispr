@@ -1,9 +1,9 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import Foundation
 import Testing
 
 @testable import EnviousWisprModelDelivery
-import EnviousWisprAppKitTestSupport
 
 /// Controller-level tests: preflight + reservation ledger, event sequencing
 /// invariants (failed-without-started on preflight rejection; started is
@@ -449,11 +449,18 @@ import EnviousWisprAppKitTestSupport
     private let lock = NSLock()
     private var bytes: Int64 = 0
     var value: Int64 {
-      get { lock.lock(); defer { lock.unlock() }; return bytes }
-      set { lock.lock(); bytes = newValue; lock.unlock() }
+      get {
+        lock.lock()
+        defer { lock.unlock() }
+        return bytes
+      }
+      set {
+        lock.lock()
+        bytes = newValue
+        lock.unlock()
+      }
     }
   }
-
 
   // MARK: - Nonisolated staging authority (#2109)
 
@@ -597,17 +604,19 @@ import EnviousWisprAppKitTestSupport
   private func fired(
     _ signal: AsyncStream<Void>, releasingOnTimeout release: AsyncStream<Void>.Continuation
   ) async -> Bool {
-    let received = await withDeadline(seconds: 5) {
-      var iterator = signal.makeAsyncIterator()
-      return await iterator.next() != nil
-    } == true
+    let received =
+      await withDeadline(seconds: 5) {
+        var iterator = signal.makeAsyncIterator()
+        return await iterator.next() != nil
+      } == true
     if received == false { release.finish() }
     return received
   }
 
   /// #4911: a Cancel still draining when a newer request starts must not publish "Cancelled" over
   /// the newer attempt. The old attempt gets its one cancel event; the new one is adopted.
-  @Test("a cancel that drains while a newer request starts leaves the newer attempt alone",
+  @Test(
+    "a cancel that drains while a newer request starts leaves the newer attempt alone",
     .timeLimit(.minutes(1)))
   func cancelMeetingNewerAttemptLeavesItAlone() async throws {
     let registration = try makeRegistration(files: ManifestFixture.smallFiles)
@@ -664,7 +673,9 @@ import EnviousWisprAppKitTestSupport
       return false
     }
     #expect(sawCancelled == false, "the old Cancel published .cancelled over the newer attempt")
-    #expect(cancelOutcome == .cancelled(resumable: true), "report what the old attempt left when it drained")
+    #expect(
+      cancelOutcome == .cancelled(resumable: true),
+      "report what the old attempt left when it drained")
     #expect(log.names.filter { $0 == "cancel" }.count == 1, "one cancel event for the old attempt")
     #expect(log.names.filter { $0 == "admitted_no_fetch:adopted_in_place" }.count == 1)
   }
@@ -701,8 +712,11 @@ import EnviousWisprAppKitTestSupport
       return first
     }
     #expect(requested, "Remove must ask the meeting gate before deleting")
-    let file = registration.installDirectory.appendingPathComponent(ManifestFixture.smallFiles[0].path)
-    #expect(FileManager.default.fileExists(atPath: file.path), "nothing is deleted while the meeting uses the model")
+    let file = registration.installDirectory.appendingPathComponent(
+      ManifestFixture.smallFiles[0].path)
+    #expect(
+      FileManager.default.fileExists(atPath: file.path),
+      "nothing is deleted while the meeting uses the model")
 
     await gate.endUse(key)
     #expect(await removal.value == .removed)
@@ -711,8 +725,9 @@ import EnviousWisprAppKitTestSupport
 
   // MARK: - #3972 R26 meeting gate at every install change
 
-  @Test("speaker mutations wait for use, withdraw on cancel, and delete after release",
-        .timeLimit(.minutes(1)))
+  @Test(
+    "speaker mutations wait for use, withdraw on cancel, and delete after release",
+    .timeLimit(.minutes(1)))
   func speakerMutationExclusion() async throws {
     for variant in ["low-v2", "offline-v2"] {
       let registration = try makeRegistration(
@@ -722,10 +737,14 @@ import EnviousWisprAppKitTestSupport
         defaults: testDefaults(), availableDiskBytes: { _ in .max })
       let gate = controller.meetingModelUseGate
       let key = gateKey(registration)
-      let file = registration.installDirectory.appendingPathComponent(ManifestFixture.smallFiles[0].path)
+      let file = registration.installDirectory.appendingPathComponent(
+        ManifestFixture.smallFiles[0].path)
       try await gate.beginUse(key)
       let removal = Task { await controller.remove(registration) }
-      let asked = await withDeadline(seconds: 5) { await gate.waitForMutationRequest(); return true }
+      let asked = await withDeadline(seconds: 5) {
+        await gate.waitForMutationRequest()
+        return true
+      }
       guard asked == true else {
         await gate.endUse(key)
         try await gate.beginMutation(key)
@@ -744,7 +763,10 @@ import EnviousWisprAppKitTestSupport
       try await gate.beginUse(key)
       await gate.endUse(key)
       let retry = Task { await controller.remove(registration) }
-      let retryAsked = await withDeadline(seconds: 5) { await gate.waitForMutationRequest(); return true }
+      let retryAsked = await withDeadline(seconds: 5) {
+        await gate.waitForMutationRequest()
+        return true
+      }
       await gate.endUse(key)
       #expect(retryAsked == true)
       #expect(try await BoundedWait.result(of: retry).get() == .removed)
@@ -752,8 +774,9 @@ import EnviousWisprAppKitTestSupport
     }
   }
 
-  @Test("a live speaker use does not block a separate final speaker install",
-        .timeLimit(.minutes(1)))
+  @Test(
+    "a live speaker use does not block a separate final speaker install",
+    .timeLimit(.minutes(1)))
   func speakerDirectoriesAreIndependent() async throws {
     let live = try makeRegistration(
       files: ManifestFixture.smallFiles, family: "speaker_live", variant: "low-v2")
@@ -840,7 +863,9 @@ import EnviousWisprAppKitTestSupport
     #expect(!FileManager.default.fileExists(atPath: broken.path))
   }
 
-  @Test("retirement waits for a meeting's use; a cancelled retirement deletes nothing", .timeLimit(.minutes(1)))
+  @Test(
+    "retirement waits for a meeting's use; a cancelled retirement deletes nothing",
+    .timeLimit(.minutes(1)))
   func retirementWaitsAndCancelKeepsFiles() async throws {
     let registration = try makeRegistration(files: ManifestFixture.smallFiles)
     try seedValidCache(registration)
@@ -848,10 +873,13 @@ import EnviousWisprAppKitTestSupport
     let controller = ModelDeliveryController(
       defaults: testDefaults(), availableDiskBytes: { _ in .max })
     let gate = controller.meetingModelUseGate
-    let file = registration.installDirectory.appendingPathComponent(ManifestFixture.smallFiles[0].path)
+    let file = registration.installDirectory.appendingPathComponent(
+      ManifestFixture.smallFiles[0].path)
     try await gate.beginUse(gateKey(registration))
 
-    let cancelled = Task { await controller.retireOwnedInstall(registration, ownedModelsRoot: owned) }
+    let cancelled = Task {
+      await controller.retireOwnedInstall(registration, ownedModelsRoot: owned)
+    }
     await gate.waitForMutationRequest()
     cancelled.cancel()
     #expect(await cancelled.value == false)
@@ -905,7 +933,9 @@ import EnviousWisprAppKitTestSupport
     await gate.waitForMutationRequest()
     removal.cancel()
     await gate.endUse(key)
-    #expect(await removal.value == .failed(DeliveryFailure(reason: .cancelled, detail: "remove:cancelled")))
+    #expect(
+      await removal.value
+        == .failed(DeliveryFailure(reason: .cancelled, detail: "remove:cancelled")))
     let file = registration.installDirectory.appendingPathComponent(
       ManifestFixture.smallFiles[0].path)
     #expect(try Data(contentsOf: file) == ManifestFixture.smallFiles[0].content)
@@ -936,7 +966,8 @@ import EnviousWisprAppKitTestSupport
     let registration = DeliveryRegistration(
       manifest: try ManifestFixture.manifest(files: ManifestFixture.smallFiles),
       installDirectory: root.appendingPathComponent("EnviousWispr/Models/model", isDirectory: true),
-      metadataDirectory: root.appendingPathComponent("EnviousWispr/ModelDelivery", isDirectory: true),
+      metadataDirectory: root.appendingPathComponent(
+        "EnviousWispr/ModelDelivery", isDirectory: true),
       legacyDonorDirectory: donor)
     let controller = ModelDeliveryController(
       defaults: testDefaults(), availableDiskBytes: { _ in .max })
@@ -1018,5 +1049,18 @@ import EnviousWisprAppKitTestSupport
     #expect(ModelDeliveryController.bytesBucket(100 << 20) == "50mb_200mb")
     #expect(ModelDeliveryController.bytesBucket(483_256_769) == "200mb_600mb")
     #expect(ModelDeliveryController.bytesBucket(700 << 20) == "over_600mb")
+  }
+
+  @Test func egMDefaultsToEightConcurrentStreamsWhileOtherFamiliesStayFour() {
+    let defaults = testDefaults()
+    #expect(DeliveryFlags.defaultMaxConcurrentFiles(for: .egM) == 8)
+    #expect(DeliveryFlags.defaultMaxConcurrentFiles(for: .egOneMini) == 4)
+    #expect(DeliveryFlags.maxConcurrentFiles(family: .egM, defaults: defaults) == 8)
+    #expect(DeliveryFlags.maxConcurrentFiles(family: .egOneMini, defaults: defaults) == 4)
+
+    defaults.set(1, forKey: DeliveryFlags.key("maxConcurrentFiles", family: .egM))
+    #expect(DeliveryFlags.maxConcurrentFiles(family: .egM, defaults: defaults) == 1)
+    defaults.set(99, forKey: DeliveryFlags.key("maxConcurrentFiles", family: .egM))
+    #expect(DeliveryFlags.maxConcurrentFiles(family: .egM, defaults: defaults) == 8)
   }
 }

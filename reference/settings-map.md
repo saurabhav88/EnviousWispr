@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 340 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f04f805dbc`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
+Fingerprints: mapSHA256 `e17e837b0998b2c51aae8cba277dd37b9d6337c0795b88529126f85bdc0fffff`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `31a66188ce7e14ad9395b6b3c252dbe388d41fa0e7ed1f27668c3c24a87e4239`
 
 ## Structure
 
@@ -337,7 +337,7 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
       - [Summary engine / Zusammenfassungs-Engine / Motor de resúmenes / Moteur de résumé](#node-meetingSummaryEngine) `meetingSummaryEngine` (setting)
         - [Change / Ändern / Cambiar / Modifier](#node-meetingSummaryEngine-change) `meetingSummaryEngine.change` (action)
         - [Keep current summary engine / Aktuelle Zusammenfassungs-Engine beibehalten / Mantener el motor actual de resúmenes / Conserver le moteur de résumé actuel](#node-meetingSummaryEngine-keepCurrent) `meetingSummaryEngine.keepCurrent` (action)
-        - [EG-1](#node-meetingSummaryEngine-egOne) `meetingSummaryEngine.egOne` (choice)
+        - [EG-M](#node-meetingSummaryEngine-egM) `meetingSummaryEngine.egM` (choice)
         - [Apple Intelligence](#node-meetingSummaryEngine-appleIntelligence) `meetingSummaryEngine.appleIntelligence` (choice)
         - [Ollama](#node-meetingSummaryEngine-ollama) `meetingSummaryEngine.ollama` (choice)
         - [OpenAI](#node-meetingSummaryEngine-openAI) `meetingSummaryEngine.openAI` (choice)
@@ -6409,9 +6409,9 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
 | Search (fr) | phrases: moteur Apple bientôt disponible pour la transcription complète des réunions dans EnviousMeet |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
-<a id="node-meetingSummaryEngine-egOne"></a>
+<a id="node-meetingSummaryEngine-egM"></a>
 
-### EG-1 (`meetingSummaryEngine.egOne`)
+### EG-M (`meetingSummaryEngine.egM`)
 
 | Field | Value |
 |---|---|
@@ -6426,10 +6426,10 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
 | Arrival target | [`meetingSummaryEngine`](#node-meetingSummaryEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: use EG-1 for meeting summaries |
-| Search (de) | phrases: EG-1 für Meetingzusammenfassungen auswählen |
-| Search (es) | phrases: usar EG-1 para resumir reuniones |
-| Search (fr) | phrases: utiliser EG-1 pour résumer les réunions |
+| Search (en) | phrases: use EG-M for meeting summaries |
+| Search (de) | phrases: EG-M für Meeting-Zusammenfassungen verwenden |
+| Search (es) | phrases: usa EG-M para resumir tus reuniones |
+| Search (fr) | phrases: utilisez EG-M pour résumer vos réunions |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingSummaryEngine-appleIntelligence"></a>

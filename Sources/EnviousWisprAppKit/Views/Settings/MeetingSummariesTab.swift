@@ -14,21 +14,29 @@ enum MeetingSummaryEngineChoices {
     }
 
   /// Whether a provider card can be picked now. The single gate is `MeetingSummary.capability`.
-  static func isSelectable(_ provider: LLMProvider) -> Bool {
+  static func isSelectable(
+    _ provider: LLMProvider,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+  ) -> Bool {
     switch provider {
-    case .egM: return SettingsManager.supportsEGMOnThisMac
+    case .egM: return LLMProvider.isEGMSupported(physicalMemoryBytes: physicalMemoryBytes)
     case .appleIntelligence, .ollama, .openAI, .gemini, .claude: return true
     case .egOne, .s1Mini, .none: return false
     }
   }
 
-  /// The line under a card's name: where it runs, or that it is not ready to pick yet.
-  static func subtitle(for entry: PolishRailProvider) -> String {
-    if entry.provider == .egM && !SettingsManager.supportsEGMOnThisMac {
-      return "Needs 16 GB of memory"
+  /// The line under a card's name: where it runs, or why it cannot be picked yet.
+  static func subtitle(
+    for entry: PolishRailProvider,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+  ) -> String {
+    if isSelectable(entry.provider, physicalMemoryBytes: physicalMemoryBytes) {
+      return entry.group.heading
     }
-    return isSelectable(entry.provider)
-      ? entry.group.heading : String(localized: MeetingsCopy.engineComingSoon)
+    if entry.provider == .egM {
+      return String(localized: MeetingsCopy.engineRequires16GBMemory)
+    }
+    return String(localized: MeetingsCopy.engineComingSoon)
   }
 }
 
@@ -36,12 +44,14 @@ enum MeetingSummaryEngineChoices {
 /// switch, the summary engine card with its engine choices, and the chosen engine's AI Polish
 /// setup controls on the `.meetingSummary` surface, all independent of dictation's AI Polish.
 struct MeetingSummariesTab: View {
+  var physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
   @Environment(SettingsManager.self) private var settings
   @Environment(SetupCoordinator.self) private var setup
   @Environment(AIAvailabilityCoordinator.self) private var aiAvailability
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @State private var setupModel = ProviderSetupModel()
   @State private var choicesOpen: Bool?
   @FocusState private var nameFieldFocused: Bool
@@ -75,9 +85,11 @@ struct MeetingSummariesTab: View {
         } choices: {
           choiceGrid
         }
-        // An engine that cannot be picked shows no setup. #4328: EG-1's setup here offers the same
-        // download and Remove as AI Polish; a removal moves every surface that used it.
-        if provider != .none, MeetingSummaryEngineChoices.isSelectable(provider) {
+        // An engine that cannot be picked shows no setup.
+        if provider != .none,
+          MeetingSummaryEngineChoices.isSelectable(
+            provider, physicalMemoryBytes: physicalMemoryBytes)
+        {
           ProviderSetupSection(model: setupModel, surface: .meetingSummary)
         }
         aboutYouSection
@@ -115,8 +127,7 @@ struct MeetingSummariesTab: View {
   private var status: some View {
     if let status = Self.cardStatus(
       provider: provider, model: settings.effectiveMeetingSummaryLLMModel, facts: statusFacts,
-      healthApplies: ProviderSetupSurface.mayActivateEGOne(
-        .meetingSummary, dictationProvider: settings.llmProvider) && provider == .egOne)
+      healthApplies: false, physicalMemoryBytes: physicalMemoryBytes)
     {
       ProviderStatusChip(status: status, isHeadline: true)
     }
@@ -138,15 +149,18 @@ struct MeetingSummariesTab: View {
       cloudVerdicts: llmDiscovery.cloudVerdicts,
       ollamaModel: settings.meetingSummaryOllamaModel,
       // #4353: the status chip reads the key; the model warning is the monitor's.
-      selectedCloudModel: nil, cloudModelEvidence: [:])
+      selectedCloudModel: nil, cloudModelEvidence: [:],
+      egmState: modelDelivery.flatMap { $0.egmHandle == nil ? nil : $0.egmState })
   }
 
   /// Pure, for tests: nil says nothing (no engine, or a state never observed).
   static func cardStatus(
-    provider: LLMProvider, model: String, facts: PolishSetupFacts, healthApplies: Bool
+    provider: LLMProvider, model: String, facts: PolishSetupFacts, healthApplies: Bool,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
   ) -> ProviderStatus? {
     guard provider != .none else { return nil }
-    if MeetingSummary.capability(provider, model: model, ollamaModelIsRemote: nil)
+    if MeetingSummary.capability(
+      provider, model: model, ollamaModelIsRemote: nil, physicalMemoryBytes: physicalMemoryBytes)
       == .notForSummaries
     {
       return ProviderStatus(
@@ -256,10 +270,14 @@ struct MeetingSummariesTab: View {
       alignment: .leading, spacing: 10
     ) {
       ForEach(MeetingSummaryEngineChoices.providers) { entry in
+        let selectable = MeetingSummaryEngineChoices.isSelectable(
+          entry.provider, physicalMemoryBytes: physicalMemoryBytes)
         MeetingSummaryEngineCard(
           entry: entry,
+          subtitle: MeetingSummaryEngineChoices.subtitle(
+            for: entry, physicalMemoryBytes: physicalMemoryBytes),
           isSelected: provider == entry.provider,
-          isSelectable: MeetingSummaryEngineChoices.isSelectable(entry.provider)
+          isSelectable: selectable
         ) {
           PolishSettings.setProvider(entry.provider, on: .meetingSummary, in: settings)
           choicesOpen = false
@@ -274,6 +292,7 @@ struct MeetingSummariesTab: View {
 /// VoiceOver, and says why.
 struct MeetingSummaryEngineCard: View {
   let entry: PolishRailProvider
+  let subtitle: String
   let isSelected: Bool
   let isSelectable: Bool
   let onSelect: () -> Void
@@ -289,7 +308,7 @@ struct MeetingSummaryEngineCard: View {
             .accessibilityHidden(true)
         }
         Text(entry.name).font(.stRowLabel).fixedSize(horizontal: false, vertical: true)
-        Text(MeetingSummaryEngineChoices.subtitle(for: entry))
+        Text(subtitle)
           .font(.stRowHelper)
           .foregroundStyle(Color.stTextSecondary)
           .fixedSize(horizontal: false, vertical: true)

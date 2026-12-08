@@ -3,6 +3,7 @@ import CryptoKit
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
+import EnviousWisprModelDelivery
 import EnviousWisprServices
 import OSLog
 import SwiftUI
@@ -119,18 +120,12 @@ enum ProviderSetupSurface: CaseIterable {
   case meetingSummary
 
   /// Whether EG-1's card on `surface` may start or probe its server (the health line and its
-  /// test button). There is ONE local inference slot (#2772): dictation's page always may; the
-  /// Summaries tab may only when dictation's own engine is EG-1 (#4328), because the slot then
-  /// holds or starts dictation's engine and never evicts another; a held engine is still refused
-  /// by the runtime. The import page never may: it would evict dictation's runtime.
-  static func mayActivateEGOne(_ surface: ProviderSetupSurface, dictationProvider: LLMProvider)
+  /// test button). There is ONE local inference slot (#2772): dictation's page always may;
+  /// Transcribe a File and EnviousMeet summaries never may.
+  static func mayActivateEGOne(_ surface: ProviderSetupSurface, dictationProvider _: LLMProvider)
     -> Bool
   {
-    switch surface {
-    case .dictation: return true
-    case .meetingSummary: return dictationProvider == .egOne
-    case .fileImport: return false
-    }
+    surface == .dictation
   }
 
   @MainActor
@@ -767,6 +762,7 @@ struct ProviderSetupSection: View {
   @Environment(CloudModelListHolder.self) private var cloudModelListHolder: CloudModelListHolder?
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(\.egOneSizeCatalog) private var egOneSizeCatalog
   @Environment(\.keychainManager) private var keychainManagerEnv
   /// #4353 D4: carries "open this screen's model menu" from the card's button. Optional: the
@@ -989,7 +985,8 @@ struct ProviderSetupSection: View {
       cloudVerdicts: llmDiscovery.cloudVerdicts,
       ollamaModel: surfaceOllamaModel,
       // #4353: the status chip reads the key; the model warning is the monitor's.
-      selectedCloudModel: nil, cloudModelEvidence: [:])
+      selectedCloudModel: nil, cloudModelEvidence: [:],
+      egmState: modelDelivery.flatMap { $0.egmHandle == nil ? nil : $0.egmState })
   }
 
   /// The chosen provider's status, as the card on the AI Polish page shows it. Health only
@@ -1096,44 +1093,218 @@ struct ProviderSetupSection: View {
     }
   }
 
+  private var effectiveEGMDeliveryState: DeliveryState {
+    if let modelDelivery {
+      if modelDelivery.egmHandle != nil {
+        return modelDelivery.egmState
+      }
+      return EGMSummaryEngine.isInstalled ? .admitted : .notReady
+    }
+    return EGMSummaryEngine.isInstalled ? .admitted : .notReady
+  }
+
   @ViewBuilder
   private var egmSummaryRows: some View {
-    if !SettingsManager.supportsEGMOnThisMac {
+    if modelDelivery?.isRemovingEGM == true {
       PolishRow(
         notInSettingsMap: .statusLine,
-        icon: "exclamationmark.triangle", iconTint: .stWarning,
-        title: "Needs a Mac with 16 GB of memory",
-        subtitle: "Choose Apple Intelligence or a cloud engine on this Mac."
+        icon: "trash",
+        showsSpinner: true,
+        title: String(
+          localized: "Removing EG-M…",
+          comment: "EnviousMeet Summaries, EG-M: deleting the model files.")
       ) {
         EmptyView()
-      }
-    } else if EGMSummaryEngine.isInstalled {
-      PolishRow(
-        notInSettingsMap: .statusLine,
-        icon: "checkmark.circle",
-        title: EGMSummaryEngine.versionLabel,
-        subtitle: "6.0 GB · Uses about 8 GB of memory while summarizing, freed when done"
-      ) {
-        Text("Ready for meeting summaries")
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextSecondary)
       }
     } else {
-      let bridgeAvailable: Bool = {
-        guard let rt = localPolishRuntimes.runtime(for: .egOne(settings.preferredEGOneSize)),
-          case .installed = rt.installState
-        else { return false }
-        return true
-      }()
-      PolishRow(
-        notInSettingsMap: .statusLine,
-        icon: "arrow.down.circle",
-        title: EGMSummaryEngine.versionLabel,
-        subtitle: bridgeAvailable
-          ? "6.0 GB · Using EG-1 until EG-M is installed on this Mac."
-          : "6.0 GB · Runs offline on this Mac."
-      ) {
-        EmptyView()
+      switch effectiveEGMDeliveryState {
+      case .notReady:
+        if modelDelivery != nil, modelDelivery?.egmHandle == nil {
+          PolishRow(
+            notInSettingsMap: .statusLine,
+            icon: "exclamationmark.circle",
+            title: EGMSummaryEngine.versionLabel,
+            subtitle: String(
+              localized: "EG-M is unavailable in this build.",
+              comment:
+                "EnviousMeet Summaries, EG-M: bundled delivery manifest is missing in this build.")
+          ) {
+            EmptyView()
+          }
+        } else {
+          PolishRow(
+            notInSettingsMap: .statusLine,
+            icon: "arrow.down.circle",
+            title: EGMSummaryEngine.versionLabel,
+            subtitle: String(
+              localized: "\(EGMSummaryEngine.downloadSizeLabel) download · stays on this Mac",
+              comment:
+                "EnviousMeet Summaries, EG-M: what downloading the model takes. %@ is the download size."
+            )
+          ) {
+            Button {
+              modelDelivery?.startEGMDownload()
+            } label: {
+              EnviousButtonLabel(SettingsItemCopy.AIPolish.localModelDownload, size: .medium)
+            }
+            .settingsButton(.filled, size: .medium, isEnabled: true)
+          }
+          if modelDelivery?.egmDownloadRefused == true {
+            PolishIndented {
+              InsetNotice(
+                text: LocalizedStringResource(
+                  "EG-M downloads are currently disabled.",
+                  comment:
+                    "EnviousMeet Summaries, EG-M: shown when a manual download request is refused."
+                ))
+            }
+          }
+        }
+      case .preparing:
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "arrow.down.circle",
+          showsSpinner: true,
+          title: String(
+            localized: "Preparing EG-M download…",
+            comment: "EnviousMeet Summaries, EG-M: preparing to download the model.")
+        ) {
+          PolishTextAction(title: String(localized: SettingsItemCopy.AIPolish.ollamaCancel)) {
+            modelDelivery?.cancelEGMDownload()
+          }
+        }
+      case .downloading(let fraction, _, _):
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "arrow.down.circle",
+          title: String(
+            localized:
+              "Downloading \(EGMSummaryEngine.versionLabel) (\(EGMSummaryEngine.downloadSizeLabel))",
+            comment:
+              "EnviousMeet Summaries, EG-M: downloading the model. First %@ is version, second is size."
+          ),
+          subtitle: String(
+            localized: "Summaries will be written automatically once ready.",
+            comment: "EnviousMeet Summaries, EG-M: while the model downloads."),
+          detail: {
+            PolishProgressBar(fraction: fraction)
+              .padding(.top, 6)
+          },
+          trailing: {
+            HStack(spacing: 10) {
+              Text("\(Int((max(0, min(1, fraction)) * 100).rounded()))%")
+                .font(.stHelper)
+                .monospacedDigit()
+                .foregroundStyle(Color.stTextSecondary)
+              PolishTextAction(title: String(localized: SettingsItemCopy.AIPolish.ollamaCancel)) {
+                modelDelivery?.cancelEGMDownload()
+              }
+            }
+          })
+      case .verifying:
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "checkmark.shield",
+          showsSpinner: true,
+          title: String(
+            localized: "Verifying download integrity",
+            comment: "AI Polish, local model: checking the downloaded file."),
+          subtitle: String(
+            localized: "Checking the file against its manifest before it is used.",
+            comment: "AI Polish, local model: what verifying does.")
+        ) {
+          EmptyView()
+        }
+      case .cancelled(let resumable):
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "pause.circle",
+          title: resumable
+            ? String(
+              localized: "Download paused. Resume anytime.",
+              comment: "EnviousMeet Summaries, EG-M: download was paused with resumable progress.")
+            : String(
+              localized: "Download canceled.",
+              comment: "EnviousMeet Summaries, EG-M: download was canceled.")
+        ) {
+          Button {
+            modelDelivery?.startEGMDownload()
+          } label: {
+            EnviousButtonLabel(
+              resumable
+                ? LocalizedStringResource(
+                  "Resume", comment: "EnviousMeet Summaries, EG-M: resume paused download.")
+                : SettingsItemCopy.AIPolish.localModelDownload,
+              size: .medium)
+          }
+          .settingsButton(.filled, size: .medium, isEnabled: true)
+        }
+      case .failed(let failure):
+        let message =
+          failure.reason == .insufficientDisk
+          ? String(
+            localized: "Not enough free disk space to install EG-M. Free up space and try again.",
+            comment: "EnviousMeet Summaries, EG-M: download failed because disk space is low.")
+          : ModelDeliveryCopy.message(reason: failure.reason, detail: failure.detail)
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "xmark.octagon",
+          iconTint: .stError,
+          title: message,
+          adaptsTrailing: true
+        ) {
+          Button {
+            modelDelivery?.startEGMDownload()
+          } label: {
+            EnviousButtonLabel(SettingsItemCopy.AIPolish.ollamaTryAgain, size: .medium)
+          }
+          .settingsButton(.filled, size: .medium, isEnabled: true)
+        }
+      case .admitted:
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "checkmark.circle",
+          title: EGMSummaryEngine.versionLabel,
+          subtitle: String(
+            localized: "\(EGMSummaryEngine.downloadSizeLabel) · Runs offline on this Mac",
+            comment:
+              "EnviousMeet Summaries, EG-M: installed model size and offline indicator. %@ is the size, such as 6.5 GB."
+          )
+        ) {
+          Text(
+            String(
+              localized: "Ready for meeting summaries",
+              comment: "EnviousMeet Summaries, EG-M: the model is downloaded and ready.")
+          )
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+        }
+        if modelDelivery?.egmHandle != nil {
+          PolishRowDivider()
+          HStack(spacing: 12) {
+            Text(
+              String(
+                localized:
+                  "Removing frees \(EGMSummaryEngine.downloadSizeLabel). You can download it again anytime.",
+                comment:
+                  "EnviousMeet Summaries, EG-M: what Remove Model does. %@ is the download size, such as 6.5 GB."
+              )
+            )
+            .font(.stRowHelper)
+            .foregroundStyle(Color.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            PolishTextAction(
+              title: String(
+                localized: "Remove Model", comment: "AI Polish, local model: deletes the model.")
+            ) {
+              modelDelivery?.removeEGMModel()
+            }
+          }
+          .padding(.leading, PolishSectionLayout.textIndent)
+          .padding(.trailing, PolishSectionLayout.rowPaddingH)
+          .padding(.vertical, PolishSectionLayout.rowPaddingV)
+        }
       }
     }
   }

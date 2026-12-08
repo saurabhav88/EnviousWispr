@@ -75,7 +75,8 @@
         writeContext: DevControlSettings.WriteContext(
           modelCatalog: { DevControlSettings.ModelCatalog(provider: nil, models: []) },
           loadCachedModelCatalog: { _ in }, cloudModelList: { nil },
-          connectedInputUIDs: { [] }, inputChannelCounts: { [:] }, pillWordsCapability: { .available }),
+          connectedInputUIDs: { [] }, inputChannelCounts: { [:] },
+          pillWordsCapability: { .available }),
         status: status.sources,
         history: DevControlFixtures.history(rows),
         models: models.actions,
@@ -336,7 +337,8 @@
       try await stop(door)
     }
 
-    @Test("a frame of exactly the limit is accepted; one byte over, or no newline past it, is refused")
+    @Test(
+      "a frame of exactly the limit is accepted; one byte over, or no newline past it, is refused")
     func requestFrameLimit() async throws {
       let door = DevControlDoor(dispatcher: Self.dispatcher())
       defer { door.uninstall() }
@@ -370,7 +372,9 @@
       try await stop(door)
     }
 
-    @Test("an oversized reply is replaced whole by responseTooLarge carrying identity, and the log says so")
+    @Test(
+      "an oversized reply is replaced whole by responseTooLarge carrying identity, and the log says so"
+    )
     func oversizedReplyIsRefusedWhole() async throws {
       let door = DevControlDoor(handler: { _, _ in
         .ok(["blob": String(repeating: "a", count: 2 << 20)])
@@ -440,7 +444,8 @@
         """#)
       #expect(outcomes.count == 2)
       #expect(outcomes.first?.contains("cmd=none ok=false forced=false code=malformed") == true)
-      #expect(outcomes.last?.contains("cmd=unknown ok=false forced=false code=unknownCommand") == true)
+      #expect(
+        outcomes.last?.contains("cmd=unknown ok=false forced=false code=unknownCommand") == true)
       for line in outcomes {
         #expect(line.contains("client-id") == false)
         #expect(line.contains("drop-tables") == false)
@@ -471,10 +476,11 @@
       #expect(forced["ok"] as? Bool == true)
       #expect((forced["result"] as? [String: Any])?["forced"] as? Bool == true)
       let plain = try #require(reply["plain"] as? [String: Any])
-      #expect((plain["error"] as? [String: Any])?["code"] as? String == "checkFailed", "Record's key")
+      #expect(
+        (plain["error"] as? [String: Any])?["code"] as? String == "checkFailed", "Record's key")
       let got = try #require(reply["got"] as? [String: Any])
       #expect((got["result"] as? [String: Any])?["value"] as? Int == 4321)
-      #expect(reply["count"] as? Int == 101)
+      #expect(reply["count"] as? Int == 103)
 
       try #require(outcomes.count == 5, "outcomes: \(outcomes)")
       #expect(outcomes[0].contains("cmd=settings.set ok=true forced=true code=none"))
@@ -495,7 +501,8 @@
       try await stop(door)
     }
 
-    @Test("keys.set and keys.clear cross the socket to the writer; no reply or log line holds the key")
+    @Test(
+      "keys.set and keys.clear cross the socket to the writer; no reply or log line holds the key")
     func keysOverTheSocket() async throws {
       let presence = SavedKeyPresence()
       let status = DevControlFixtures.StatusFake()
@@ -523,9 +530,11 @@
       #expect(saved["validation"] as? String == "started")
       let cleared = try #require((reply["cleared"] as? [String: Any])?["result"] as? [String: Any])
       #expect(cleared["presence"] as? String == "absent")
-      #expect(((reply["bad"] as? [String: Any])?["error"] as? [String: Any])?["code"] as? String
-        == "badValue")
-      let encoded = String(decoding: try JSONSerialization.data(withJSONObject: reply), as: UTF8.self)
+      #expect(
+        ((reply["bad"] as? [String: Any])?["error"] as? [String: Any])?["code"] as? String
+          == "badValue")
+      let encoded = String(
+        decoding: try JSONSerialization.data(withJSONObject: reply), as: UTF8.self)
       #expect(encoded.contains(secret) == false)
       try #require(outcomes.count == 3, "outcomes: \(outcomes)")
       #expect(outcomes[0].contains("cmd=keys.set ok=true forced=false code=none"))
@@ -658,7 +667,8 @@
       try await stop(door)
     }
 
-    @Test("each model command over the socket presses only its own button and reads that engine after")
+    @Test(
+      "each model command over the socket presses only its own button and reads that engine after")
     func modelCommandsOverTheSocket() async throws {
       let status = DevControlFixtures.StatusFake()
       let models = DevControlFixtures.ModelFake()
@@ -687,9 +697,10 @@
         out["extra"] = c.request("models.parakeet.download", {"model": "x"})
         print(json.dumps(out))
         """#)
-      #expect(models.pressed == [
-        "parakeetDownload", "parakeetCancel", "whisperDownload", "whisperCancel",
-      ])
+      #expect(
+        models.pressed == [
+          "parakeetDownload", "parakeetCancel", "whisperDownload", "whisperCancel",
+        ])
       func result(_ cmd: String) throws -> [String: Any] {
         try #require((reply[cmd] as? [String: Any])?["result"] as? [String: Any])
       }
@@ -707,7 +718,8 @@
       try #require(outcomes.count == 5, "outcomes: \(outcomes)")
       #expect(outcomes[0].contains("cmd=models.parakeet.download ok=true"))
       #expect(outcomes[3].contains("cmd=models.whisper.cancel ok=true"))
-      #expect(outcomes[4].contains("cmd=models.parakeet.download ok=false forced=false code=badArgs"))
+      #expect(
+        outcomes[4].contains("cmd=models.parakeet.download ok=false forced=false code=badArgs"))
       try await stop(door)
     }
 
@@ -753,7 +765,8 @@
       #expect(dispatcher.dictation.isClosed, "uninstall closes the receipt registry")
     }
 
-    @Test("words CRUD over the socket logs no word content; a list too large to send is refused whole")
+    @Test(
+      "words CRUD over the socket logs no word content; a list too large to send is refused whole")
     func wordsOverTheSocket() async throws {
       let temp = DevControlFixtures.TempWords()
       defer { temp.cleanUp() }
@@ -882,7 +895,9 @@
       try await stop(door)
     }
 
-    @Test("uninstall while starting resolves install as failed; the path stays reserved until the listener stops")
+    @Test(
+      "uninstall while starting resolves install as failed; the path stays reserved until the listener stops"
+    )
     func uninstallWhileStarting() async throws {
       let door = DevControlDoor(dispatcher: Self.dispatcher())
       defer { door.uninstall() }
@@ -926,7 +941,8 @@
       try await stop(replacement)
     }
 
-    @Test("an idle door's uninstall leaves an installed door alone; a replacement waits for the stop")
+    @Test(
+      "an idle door's uninstall leaves an installed door alone; a replacement waits for the stop")
     func pathReservationAcrossDoors() async throws {
       let first = DevControlDoor(dispatcher: Self.dispatcher())
       defer { first.uninstall() }

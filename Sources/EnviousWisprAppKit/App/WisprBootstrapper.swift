@@ -178,6 +178,7 @@ package final class WisprBootstrapper {
   /// #3438: the AI polish setup warnings as ONE slot (the `learnFromEdits` shape): which cloud
   /// keys are saved, and which warnings may show.
   let polishSetup: PolishSetupWiring
+  let egmSummaryEngine: EGMSummaryEngine
   /// #5073: once-per-launch discovery card when dictating into a remote desktop app while
   /// `remoteDesktopPasteMode == .off`.
   let remoteDesktopDiscovery: RemoteDesktopDiscoveryPresenter
@@ -741,11 +742,6 @@ package final class WisprBootstrapper {
     let egOneOtherSizes: [(size: EGOneSize, wiring: EGOneSizeWiring)] = [
       (.mini, egOneMini), (.micro, egOneMicro),
     ]
-    let egOneManifests: [LocalPolishModelID: EGOneManifest] = [
-      LocalPolishModelID.egOne(.full): egOneFull.facts,
-      LocalPolishModelID.egOne(.mini): egOneMini.facts,
-      LocalPolishModelID.egOne(.micro): egOneMicro.facts,
-    ].compactMapValues { $0 }
     let egOneRuntime = egOneFull.runtime
 
     // The upgrade coordinator belongs to the FULL size, whatever size the user prefers: it
@@ -1645,6 +1641,14 @@ package final class WisprBootstrapper {
       // #4248: "Leave my voice out when I'm muted" applies to a recording in progress at once.
       if key == .meetingFollowsCallMute {
         meetingBox.coordinator?.muteFollowingChanged()
+      }
+      if key == .meetingOnboardingComplete || key == .meetingSummaryLLMProvider {
+        modelDelivery.refreshEGMAutoDownload()
+      }
+      if key == .meetingSummaryLLMProvider, settings.effectiveMeetingSummaryLLMProvider != .egM {
+        Task { @MainActor in
+          await meetingBox.coordinator?.summaries?.resumeAfterModelDownload()
+        }
       }
       // #5034: call-detection setting changes arm or park the demand-driven presentation clock.
       if key == .meetingOnboardingComplete || key == .meetingCallDetection
@@ -3168,6 +3172,12 @@ package final class WisprBootstrapper {
             },
             s1MiniState: { [localPolishRuntimes] in
               localPolishRuntimes.runtime(for: .singleModel(for: .s1Mini))?.installState
+            },
+            egmDownload: { [modelDelivery] in modelDelivery.startEGMDownload() },
+            egmCancel: { [modelDelivery] in modelDelivery.cancelEGMDownload() },
+            egmRemove: { [modelDelivery] in modelDelivery.removeEGMModel() },
+            egmState: { [modelDelivery] in
+              modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState
             }),
           dictation: devControlDictation,
           credentials: CredentialWriter(
@@ -3379,28 +3389,22 @@ package final class WisprBootstrapper {
           }
         })
     }
-    // #4319: an EG-1 summary waits while a file import holds a bundled server.
-    meetingInputs.importPinnedLocalProvider = {
-      fileImportCoordinatorForGates?.pinnedLocalPolishProvider
-        ?? transcriptRetranscriptionForGates?.heldRun?.configuration.localPolishModel?.provider
-        ?? historyRepolishForGates?.heldRun?.configuration.localPolishModel?.provider
-    }
-    // #4319: EG-1 summaries borrow the bundled server and give it back to dictation's engine
-    // through the same forced reconcile a file import uses.
-    meetingInputs.egOneSummaryEngine = EGOneSummaryEngine(
-      runtimes: localPolishRuntimes,
-      // #4473: a summary freezes its model like every other piece of work.
-      model: { [settings] in settings.polishModelID(for: .egOne) },
-      // Each published size's own runtime facts; a size with none is not ready.
-      manifest: { egOneManifests[$0] },
-      restoreSelection: { [weak settingsSync, settings] in
-        settingsSync?.retryDeferredEGOneDeactivation(settings: settings, forceReconciliation: true)
-      })
-    meetingInputs.egmSummaryEngine = EGMSummaryEngine(
+    let egmSummaryEngine = EGMSummaryEngine(
       customVocabulary: { [weak customWordsCoordinator] in
         guard let words = customWordsCoordinator?.customWords else { return "" }
         return EGMSummaryEngine.formatVocabularyHint(words)
+      },
+      modelDirectory: { [modelDelivery] in
+        modelDelivery.egmDirectory ?? EGMSummaryEngine.defaultModelDirectory
+      },
+      isAdmitted: { [modelDelivery] in
+        modelDelivery.egmHandle != nil && modelDelivery.egmState == .admitted
       })
+    self.egmSummaryEngine = egmSummaryEngine
+    meetingInputs.egmSummaryEngine = egmSummaryEngine
+    meetingInputs.isEGMWaitingForDownload = { [modelDelivery] in
+      modelDelivery.isEGMWaitingForDownload
+    }
     meetingInputs.presentSummaryLimit = {
       [weak recordingOverlay, weak navigationCoordinator, weak appWindowCoordinator]
       failure, isCurrent in
@@ -3587,7 +3591,9 @@ package final class WisprBootstrapper {
     let historyChoices = HistoryPolishChoices(
       settings: settings, monitor: polishSetupMonitorHolder, runtime: localPolishRuntimes,
       availability: aiAvailability, setup: setup, discovery: llmDiscovery,
-      savedKeys: savedKeyPresence, ollamaRemoteness: { ollamaRemoteness($0) })
+      savedKeys: savedKeyPresence, ollamaRemoteness: { ollamaRemoteness($0) },
+      egmState: { [modelDelivery] in modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState }
+    )
     let historyRepolish = HistoryRepolishRunner(
       choices: historyChoices.available(for:),
       refreshAvailability: {
@@ -3728,6 +3734,22 @@ package final class WisprBootstrapper {
     // #4936: after the meeting activity and its end are bound.
     modelDelivery.startMissingFinalSpeakerModel(
       isSetUp: { [settings] in settings.meetingOnboardingComplete })
+    modelDelivery.onEGMAdmitted = { [weak meetingCoordinator] in
+      Task { @MainActor in
+        await meetingCoordinator?.summaries?.resumeAfterModelDownload()
+      }
+    }
+    modelDelivery.onEGMStateChanged = { [polishSetupMonitorHolder] in
+      polishSetupMonitorHolder.summaryMonitor?.configurationOrEligibilityChanged()
+    }
+    modelDelivery.drainEGMHoldersBeforeRemoval = { [weak meetingCoordinator, egmSummaryEngine] in
+      await meetingCoordinator?.summaries?.cancelEGMAttemptsForRemoval()
+      await egmSummaryEngine.stopForRemoval()
+    }
+    modelDelivery.startEGMAutoDownload(
+      isSetUp: { [settings] in settings.meetingOnboardingComplete },
+      isSummaryProviderEGM: { [settings] in settings.effectiveMeetingSummaryLLMProvider == .egM })
+    Task { await egmSummaryEngine.reapOrphansIfIdle() }
     self.meetingTranscriptEngineRow = MeetingTranscriptEngineRowModel(
       environment: .init(
         settings: settings, whisperSetup: whisper.setupService))
@@ -3993,11 +4015,15 @@ package final class WisprBootstrapper {
     // activation, since its warnings now show outside Settings; the refresh is single-flight.
     let summarySetupMonitor = PolishSetupMonitor(
       readInputs: {
-        [settings, localPolishRuntimes, aiAvailability, setup, llmDiscovery, savedKeyPresence] in
+        [
+          settings, localPolishRuntimes, aiAvailability, setup, llmDiscovery, savedKeyPresence,
+          modelDelivery
+        ] in
         PolishSetupInputs.live(
           settings: settings, localPolishRuntimes: localPolishRuntimes,
           aiAvailability: aiAvailability, setup: setup, llmDiscovery: llmDiscovery,
-          savedKeyPresence: savedKeyPresence, scope: .meetingSummary)
+          savedKeyPresence: savedKeyPresence, scope: .meetingSummary,
+          egmState: modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState)
       },
       ollamaRefresh: OllamaOffPageRefresh(
         requestOnce: { [weak setup] in setup?.requestOffPageOllamaRefresh() },
@@ -4568,6 +4594,7 @@ package final class WisprBootstrapper {
     // parent exit (Codex r1 proved empirically); crash orphans are reaped by
     // the stale-sweep in LocalPolishProcessManager.start on next launch.
     localPolishRuntimes.egOne.terminateServerForAppQuit()
+    egmSummaryEngine.beginTermination()
     // #3853: children first, then native runtimes. Drop the word check's MLX model without
     // waiting (its cleanup runs off this thread), before the lifecycle flush and the
     // transcribe.cpp release below.

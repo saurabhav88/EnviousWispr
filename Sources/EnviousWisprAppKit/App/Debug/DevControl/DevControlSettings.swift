@@ -777,7 +777,10 @@
         }
         // The Summaries tab offers no S1-mini card, keeps EG-1 disabled until it can summarize,
         // and has no "none" card; an ordinary write is what that screen can do.
-        guard MeetingSummaryEngineChoices.isSelectable(provider) else {
+        guard
+          MeetingSummaryEngineChoices.isSelectable(
+            provider, physicalMemoryBytes: settings.physicalMemoryBytes)
+        else {
           return .refused(
             code: "checkFailed",
             message: "the Summaries tab cannot pick that engine; use force to stage it")

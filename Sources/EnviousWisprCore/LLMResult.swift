@@ -27,6 +27,13 @@ extension LLMProvider {
   /// activate a manifest whose model name disagrees with this value.
   public static let egOneModelName = "eg-1"
   public static let egMModelName = "eg-m"
+  public static let egMMinimumMemoryBytes: UInt64 = 16 * (1 << 30)
+
+  public static func isEGMSupported(
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+  ) -> Bool {
+    physicalMemoryBytes >= egMMinimumMemoryBytes
+  }
 
   /// Canonical model-identity literal for S1-mini (#2649), same fixed-literal
   /// pattern as EG-1 and Apple Intelligence: Core and Services cannot import

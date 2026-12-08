@@ -194,7 +194,7 @@ enum FileImportPolishGate {
     case .s1Mini:
       return localServer(install: facts.s1MiniInstall, health: facts.s1MiniHealth)
     case .egM:
-      return .ready
+      return localServer(install: facts.egMInstall, health: .green)
     case .appleIntelligence:
       return apple(facts.appleStatus)
     case .openAI, .gemini, .claude:

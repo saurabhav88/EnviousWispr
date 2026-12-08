@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
+import EnviousWisprModelDelivery
 import EnviousWisprServices
 import Security
 
@@ -271,7 +272,8 @@ extension PolishSetupFacts {
     cloudVerdicts: [LLMProvider: PolishCloudVerdict],
     ollamaModel: String,
     selectedCloudModel: String?,
-    cloudModelEvidence: [LLMProvider: [String: CloudModelObservation]]
+    cloudModelEvidence: [LLMProvider: [String: CloudModelObservation]],
+    egmState: DeliveryState? = nil
   ) -> PolishSetupFacts {
     // #4473: EG-1's facts are the PREFERRED size's (plan §3.1.1 S3). Another size being
     // installed never answers for it, and a size with no runtime reads as not installed.
@@ -294,7 +296,33 @@ extension PolishSetupFacts {
       ollamaSetup: setup.ollamaSetup.setupState,
       ollamaModel: .from(model: ollamaModel, models: setup.ollamaSetup.downloadedModels),
       selectedCloudModel: selectedCloudModel, cloudModelEvidence: cloudModelEvidence,
-      egMInstall: EGMSummaryEngine.installState)
+      egMInstall: egmInstallState(from: egmState))
+  }
+
+  static func egmInstallState(from deliveryState: DeliveryState?) -> EGOneInstallState {
+    guard let deliveryState else { return EGMSummaryEngine.installState }
+    switch deliveryState {
+    case .notReady:
+      return .notInstalled
+    case .preparing(let validating):
+      return validating ? .verifying : .downloading(fractionCompleted: 0, upgrade: nil)
+    case .downloading(let fraction, _, _):
+      return .downloading(fractionCompleted: fraction, upgrade: nil)
+    case .verifying:
+      return .verifying
+    case .admitted:
+      return .installed(version: "1.0")
+    case .cancelled(let resumable):
+      return resumable ? .paused : .notInstalled
+    case .failed(let failure):
+      switch failure.reason {
+      case .sourceUnreachable, .sourceTimeout: return .failed(.network)
+      case .source4xx, .source5xx, .permissionDenied, .unknown: return .failed(.http)
+      case .integrityMismatch, .cacheRepairFailed: return .failed(.checksum)
+      case .insufficientDisk: return .failed(.disk)
+      case .cancelled: return .failed(.cancelled)
+      }
+    }
   }
 }
 
@@ -388,11 +416,6 @@ enum PolishSetupReadiness: Equatable {
     case .egOne:
       return local(.egOne, install: facts.egOneInstall, facts: facts)
     case .egM:
-      guard SettingsManager.supportsEGMOnThisMac else {
-        return .problem(.localEngineNotDownloaded(.egM))
-      }
-      if case .installed = facts.egMInstall { return .noProblem }
-      if case .installed = facts.egOneInstall { return .noProblem }
       return local(.egM, install: facts.egMInstall, facts: facts)
     case .s1Mini:
       return local(.s1Mini, install: facts.s1MiniInstall, facts: facts)

@@ -20,23 +20,32 @@ struct MeetingSummariesTabTests {
     #expect(MeetingsTab.summaries.icon == "sparkles")
   }
 
-  @Test("exactly six engines are offered, in the AI Polish order, without S1-mini")
+  @Test("exactly six engines are offered, starting with EG-M and without EG-1 or S1-mini")
   func offeredEngines() {
     #expect(
       MeetingSummaryEngineChoices.providers.map(\.provider)
-        == [.egOne, .appleIntelligence, .ollama, .openAI, .gemini, .claude])
+        == [.egM, .appleIntelligence, .ollama, .openAI, .gemini, .claude])
   }
 
-  @Test("EG-1 can be picked for summaries and shows where it runs, not Coming soon (#4319)")
-  func egOneSelectable() throws {
-    #expect(MeetingSummaryEngineChoices.isSelectable(.egOne))
-    let egOne = try #require(PolishRailCatalog.entry(for: .egOne))
-    #expect(MeetingSummaryEngineChoices.subtitle(for: egOne) == egOne.group.heading)
+  @Test("EG-M requires 16 GB+ memory while EG-1 and S1-mini remain retired (#4443)")
+  func egMSelectableAndEGOneRetired() throws {
+    let mem16GB: UInt64 = 16 * (1 << 30)
+    let mem8GB: UInt64 = 8 * (1 << 30)
+    #expect(MeetingSummaryEngineChoices.isSelectable(.egM, physicalMemoryBytes: mem16GB))
+    #expect(!MeetingSummaryEngineChoices.isSelectable(.egM, physicalMemoryBytes: mem8GB))
+    #expect(!MeetingSummaryEngineChoices.isSelectable(.egOne, physicalMemoryBytes: mem16GB))
+    #expect(!MeetingSummaryEngineChoices.isSelectable(.s1Mini, physicalMemoryBytes: mem16GB))
+    let egM = try #require(PolishRailCatalog.entry(for: .egM))
     #expect(
-      MeetingSummaryEngineChoices.subtitle(for: egOne)
-        != String(localized: MeetingsCopy.engineComingSoon))
+      MeetingSummaryEngineChoices.subtitle(for: egM, physicalMemoryBytes: mem16GB)
+        == egM.group.heading)
+    #expect(
+      MeetingSummaryEngineChoices.subtitle(for: egM, physicalMemoryBytes: mem8GB)
+        == String(localized: MeetingsCopy.engineRequires16GBMemory))
     for provider in [LLMProvider.appleIntelligence, .ollama, .openAI, .gemini, .claude] {
-      #expect(MeetingSummaryEngineChoices.isSelectable(provider), "\(provider)")
+      #expect(
+        MeetingSummaryEngineChoices.isSelectable(provider, physicalMemoryBytes: mem8GB),
+        "\(provider)")
     }
   }
 
@@ -48,10 +57,10 @@ struct MeetingSummariesTabTests {
     #expect(!LocalEngineStatusCard<EmptyView>.showsRemoveRow(missing), "nothing to remove")
   }
 
-  @Test("the Summaries tab starts EG-1 only when dictation's own engine is EG-1 (#4328)")
+  @Test("the Summaries tab never activates EG-1; only dictation does (#4328, #4443)")
   func egOneActivationFollowsDictation() {
     #expect(ProviderSetupSurface.mayActivateEGOne(.dictation, dictationProvider: .openAI))
-    #expect(ProviderSetupSurface.mayActivateEGOne(.meetingSummary, dictationProvider: .egOne))
+    #expect(!ProviderSetupSurface.mayActivateEGOne(.meetingSummary, dictationProvider: .egOne))
     #expect(!ProviderSetupSurface.mayActivateEGOne(.meetingSummary, dictationProvider: .s1Mini))
     #expect(!ProviderSetupSurface.mayActivateEGOne(.meetingSummary, dictationProvider: .openAI))
     #expect(!ProviderSetupSurface.mayActivateEGOne(.fileImport, dictationProvider: .egOne))
@@ -95,7 +104,8 @@ struct MeetingSummariesTabTests {
 @Suite("EnviousMeet Summaries card status (#4287)", .tags(.productOutcome))
 struct MeetingSummariesCardStatusTests {
   private func facts(
-    provider: LLMProvider, keySaved: Bool?, validation: LLMModelDiscoveryCoordinator.KeyValidationState
+    provider: LLMProvider, keySaved: Bool?,
+    validation: LLMModelDiscoveryCoordinator.KeyValidationState
   ) -> PolishSetupFacts {
     PolishSetupFacts(
       egOneInstall: .installed(version: "1"), egOneHealth: .green,
@@ -118,23 +128,47 @@ struct MeetingSummariesCardStatusTests {
   @Test("an engine or model that cannot summarize says so")
   func cannotSummarize() {
     let label = String(localized: MeetingsCopy.summaryEngineCantSummarize)
-    // #4319: native EG-1 summarizes; EG-1 picked through Ollama still cannot.
-    let f = facts(provider: .egOne, keySaved: nil, validation: .idle)
-    #expect(MeetingSummariesTab.cardStatus(provider: .egOne, model: "eg-1", facts: f, healthApplies: false)?.label != label)
+    // #4443: EG-M summarizes when admitted; EG-1 (native or Ollama) is retired from summaries.
+    let f = PolishSetupFacts(
+      egOneInstall: .installed(version: "1"), egOneHealth: .green,
+      s1MiniInstall: .installed(version: "1"), s1MiniHealth: .green,
+      appleStatus: .available, appleFailureReasons: [], appleIsChecking: false,
+      validationProvider: .egM, cloudValidation: .idle, credentialRevisions: [:],
+      cloudVerdicts: [:], openAIKeySaved: nil, geminiKeySaved: nil,
+      claudeKeySaved: nil, ollamaSetup: .ready, ollamaModel: .installed,
+      egMInstall: .installed(version: "1.0"))
     #expect(
-      MeetingSummariesTab.cardStatus(provider: .ollama, model: "eg-1:latest", facts: f, healthApplies: false)?.label
+      MeetingSummariesTab.cardStatus(
+        provider: .egM, model: "eg-m", facts: f, healthApplies: false,
+        physicalMemoryBytes: 16 * (1 << 30))?
+        .label != label)
+    #expect(
+      MeetingSummariesTab.cardStatus(
+        provider: .egM, model: "eg-m", facts: f, healthApplies: false,
+        physicalMemoryBytes: 8 * (1 << 30))?
+        .label == label)
+    #expect(
+      MeetingSummariesTab.cardStatus(
+        provider: .egOne, model: "eg-1", facts: f, healthApplies: false)?.label == label)
+    #expect(
+      MeetingSummariesTab.cardStatus(
+        provider: .ollama, model: "eg-1:latest", facts: f, healthApplies: false)?.label
         == label)
   }
 
-  @Test("a supported engine shows the same readiness as AI Polish, for ready and missing-key states")
+  @Test(
+    "a supported engine shows the same readiness as AI Polish, for ready and missing-key states")
   func readinessMatchesAIPolish() {
     for (keySaved, validation) in [
-      (Optional(true), LLMModelDiscoveryCoordinator.KeyValidationState.valid), (Optional(false), .idle),
+      (Optional(true), LLMModelDiscoveryCoordinator.KeyValidationState.valid),
+      (Optional(false), .idle),
     ] {
       let f = facts(provider: .openAI, keySaved: keySaved, validation: validation)
       let expected = ProviderStatusMapping.status(
-        for: .openAI, context: ProviderStatusContext(selected: true, healthApplies: false), facts: f)
-      let shown = MeetingSummariesTab.cardStatus(provider: .openAI, model: "gpt-4o-mini", facts: f, healthApplies: false)
+        for: .openAI, context: ProviderStatusContext(selected: true, healthApplies: false), facts: f
+      )
+      let shown = MeetingSummariesTab.cardStatus(
+        provider: .openAI, model: "gpt-4o-mini", facts: f, healthApplies: false)
       #expect(shown != nil, "a chosen cloud engine shows a status")
       #expect(shown == expected)
     }
@@ -147,7 +181,8 @@ struct MeetingSummariesCardStatusTests {
 @MainActor
 @Suite("EnviousMeet Summaries setup copy (#4287)", .tags(.productOutcome))
 struct MeetingSummariesSetupCopyTests {
-  @Test("every cloud engine's summary lines name the transcript and notes, never dictation or polish")
+  @Test(
+    "every cloud engine's summary lines name the transcript and notes, never dictation or polish")
   func cloudLines() throws {
     for provider in [LLMProvider.openAI, .gemini, .claude] {
       let key = try #require(ProviderSetupSummaryCopy.keyShort(provider))

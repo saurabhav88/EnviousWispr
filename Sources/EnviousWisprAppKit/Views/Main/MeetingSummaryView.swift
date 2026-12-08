@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import EnviousWisprLLM
+import EnviousWisprModelDelivery
 import EnviousWisprServices
 import SwiftUI
 
@@ -46,6 +47,7 @@ struct MeetingSummaryView: View {
   @Environment(MeetingCoordinator.self) private var meetings
   @Environment(SettingsManager.self) private var settings
   @Environment(HistoryRepolishRunner.self) private var historyRepolish
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
 
   private var isProcessingTranscript: Bool {
     meetings.processing?.meetingID == meetingID
@@ -92,8 +94,7 @@ struct MeetingSummaryView: View {
     // From the current setting, whatever any attempt did (R39): no provider, or one that
     // cannot summarize, is explained with the way to fix it.
     let configurationProblem = summaries?.configurationProblem()
-    let previewChoice = summaries?.defaultPreviewChoice(
-      in: historyRepolish.choices(.summary), egOneSize: settings.preferredEGOneSize)
+    let previewChoice = summaries?.defaultPreviewChoice(in: historyRepolish.choices(.summary))
     // #4148: a ready meeting with no summary and no visible transcript text has nothing a
     // model could summarize; say so instead of any attempt's progress or problem. Only once its
     // documents are read: before that (or after a failed read) the summary is unknown, and
@@ -110,7 +111,58 @@ struct MeetingSummaryView: View {
       case .failed?, .modelLimit?, nil: return false
       }
     }()
+    let egmDownloadingStatus: (line: String, fraction: Double?)? = {
+      guard documents.summary(meetingID) == nil, !nothingToSummarize, !previewing,
+        activity == nil, settings.effectiveMeetingSummaryLLMProvider == .egM,
+        let modelDelivery, modelDelivery.egmHandle != nil
+      else { return nil }
+      let autoPlanned =
+        documents.manifest(meetingID)?.summaryPending == true || settings.meetingWriteSummary
+      switch modelDelivery.egmState {
+      case .downloading(let fraction, _, _):
+        let line =
+          autoPlanned
+          ? String(
+            localized: "Downloading EG-M… Summary will be written automatically once ready",
+            comment:
+              "History, a meeting: EG-M is downloading and will automatically write the summary once ready."
+          )
+          : String(
+            localized: "Downloading EG-M…",
+            comment: "History, a meeting: EG-M is downloading.")
+        return (line, fraction)
+      case .verifying:
+        let line =
+          autoPlanned
+          ? String(
+            localized: "Verifying EG-M… Summary will be written automatically once ready",
+            comment:
+              "History, a meeting: EG-M is verifying and will automatically write the summary once ready."
+          )
+          : String(
+            localized: "Verifying EG-M…",
+            comment: "History, a meeting: EG-M is verifying.")
+        return (line, nil)
+      case .preparing:
+        let line =
+          autoPlanned
+          ? String(
+            localized: "Preparing EG-M… Summary will be written automatically once ready",
+            comment:
+              "History, a meeting: EG-M is preparing and will automatically write the summary once ready."
+          )
+          : String(
+            localized: "Preparing EG-M…",
+            comment: "History, a meeting: EG-M is preparing.")
+        return (line, nil)
+      case .notReady, .admitted, .cancelled, .failed:
+        return nil
+      }
+    }()
     VStack(alignment: .leading, spacing: 10) {
+      if let egmDownloadingStatus {
+        busy(egmDownloadingStatus.line, fraction: egmDownloadingStatus.fraction)
+      }
       if !nothingToSummarize, !previewing {
         switch activity {
         // #4724: the dictation wait is said only when the summary really waits its turn for a
@@ -190,7 +242,7 @@ struct MeetingSummaryView: View {
         .font(.stBody)
         .foregroundStyle(.stTextSecondary)
         .accessibilityIdentifier("history.meeting.nothingToSummarize")
-      } else if activity == nil, configurationProblem == nil {
+      } else if activity == nil, configurationProblem == nil, egmDownloadingStatus == nil {
         Text(
           settings.meetingWriteSummary
             ? String(
@@ -348,16 +400,19 @@ struct MeetingSummaryView: View {
     }
   }
 
-  private func busy(_ text: String, progress: SummaryWriteProgress? = nil) -> some View {
-    VStack(alignment: .leading, spacing: DesignSpacing.sm) {
+  private func busy(
+    _ text: String, progress: SummaryWriteProgress? = nil, fraction: Double? = nil
+  ) -> some View {
+    let displayFraction = progress?.fraction ?? fraction
+    return VStack(alignment: .leading, spacing: DesignSpacing.sm) {
       HStack(spacing: DesignSpacing.md) {
         ProgressView().controlSize(.small)
         Text(text)
           .font(.stBody)
           .foregroundStyle(.stTextPrimary)
       }
-      if let progress {
-        ProgressView(value: progress.fraction)
+      if let displayFraction {
+        ProgressView(value: displayFraction)
           .progressViewStyle(.linear)
           .tint(.stAccent)
           .frame(maxWidth: 260)

@@ -37,7 +37,8 @@ struct MeetingSummaryMigrationTests {
   /// Independent literal oracle, one row per shipped `LLMProvider` raw value.
   nonisolated static let mappings: [Mapping] = [
     Mapping(stored: "appleIntelligence", expected: .appleIntelligence),
-    Mapping(stored: "egOne", expected: .egOne),
+    Mapping(stored: "egOne", expected: .egM),
+    Mapping(stored: "egM", expected: .egM),
     Mapping(stored: "ollama", expected: .ollama),
     Mapping(stored: "openAI", expected: .openAI),
     Mapping(stored: "gemini", expected: .gemini),
@@ -49,14 +50,16 @@ struct MeetingSummaryMigrationTests {
   @Test("every dictation provider maps to the settled summary provider", arguments: mappings)
   func mapsEveryProvider(_ row: Mapping) {
     let store = Self.onboardedStore(dictation: row.stored)
-    let settings = SettingsManager(defaults: store)
+    let settings = SettingsManager(defaults: store, physicalMemoryBytes: 16 * (1 << 30))
     #expect(settings.meetingSummaryLLMProvider == row.expected)
     #expect(store.string(forKey: "meetingSummaryLLMProvider") == row.expected.rawValue)
-    let reloaded = SettingsManager(defaults: store)
+    let reloaded = SettingsManager(defaults: store, physicalMemoryBytes: 16 * (1 << 30))
     #expect(reloaded.meetingSummaryLLMProvider == row.expected)
     if row.expected != .none {
-      // A carried-over engine asks for the same model dictation was using.
-      #expect(reloaded.meetingSummarySelection.model == reloaded.effectiveLLMModel)
+      // EG-1 dictation upgrades to EG-M (`"eg-m"`); every other engine keeps dictation's model.
+      let expectedModel =
+        row.stored == "egOne" ? LLMProvider.egMModelName : reloaded.effectiveLLMModel
+      #expect(reloaded.meetingSummarySelection.model == expectedModel)
     }
   }
 
@@ -186,9 +189,82 @@ struct MeetingSummaryMigrationTests {
   func normalizesOnProviderChange() {
     let settings = SettingsManager(defaults: Self.onboardedStore(dictation: "egOne"))
     settings.meetingSummaryLLMProvider = .openAI
-    #expect(settings.meetingSummaryLLMModel != LLMProvider.egOneModelName)
+    #expect(settings.meetingSummaryLLMModel != LLMProvider.egMModelName)
     // #4353 D2: swept to empty, never to a preselected OpenAI default.
     #expect(settings.meetingSummarySelection.model == "")
+  }
+
+  @Test("upgrading existing summary EG-1 users to EG-M preserves every non-EG-1 selection")
+  func existingSummaryEGOneUpgradesToEGMOncePreservingOtherChoices() {
+    let store = Self.onboardedStore(dictation: "egOne", llmModel: LLMProvider.egOneModelName)
+    store.set("egOne", forKey: "meetingSummaryLLMProvider")
+    store.set(LLMProvider.egOneModelName, forKey: "meetingSummaryLLMModel")
+    let upgraded = SettingsManager(defaults: store, physicalMemoryBytes: 16 * (1 << 30))
+    #expect(upgraded.meetingSummaryLLMProvider == .egM)
+    #expect(upgraded.meetingSummaryLLMModel == LLMProvider.egMModelName)
+    #expect(store.bool(forKey: SettingsManager.meetingSummaryEGMMigrationKey))
+
+    for preserved in ["appleIntelligence", "ollama", "openAI", "gemini", "claude", "none"] {
+      let other = Self.onboardedStore(dictation: "egOne")
+      other.set(preserved, forKey: "meetingSummaryLLMProvider")
+      let settings = SettingsManager(defaults: other, physicalMemoryBytes: 16 * (1 << 30))
+      #expect(settings.meetingSummaryLLMProvider?.rawValue == preserved)
+      #expect(other.bool(forKey: SettingsManager.meetingSummaryEGMMigrationKey))
+    }
+  }
+
+  @Test("<16 GB Macs migrate off EG-1/EG-M to Apple Intelligence when cached-available, else none")
+  func lowMemoryMacsMigrateOffEGOneAndEGM() throws {
+    let mem8GB: UInt64 = 8 * (1 << 30)
+    let passedGate = AIGateResult.passed(summary: "ok")
+    let availableReport = AppleIntelligenceAvailabilityReport(
+      overallStatus: .available,
+      gates: AIGateSet(
+        build: passedGate, runtime: passedGate, eligibility: passedGate,
+        modelAccess: passedGate, functionalProbe: passedGate),
+      failureReasons: [],
+      osVersion: "26.0",
+      hardwareClass: "arm64")
+    let reportData = try JSONEncoder().encode(availableReport)
+
+    // 1. Fresh/unmigrated EG-1 summary install with Apple Intelligence unavailable -> .none
+    let noAIStore = Self.onboardedStore(dictation: "egOne", llmModel: LLMProvider.egOneModelName)
+    noAIStore.set("egOne", forKey: "meetingSummaryLLMProvider")
+    let noAISettings = SettingsManager(defaults: noAIStore, physicalMemoryBytes: mem8GB)
+    #expect(noAISettings.meetingSummaryLLMProvider == LLMProvider.none)
+    #expect(noAIStore.string(forKey: "meetingSummaryLLMProvider") == "none")
+    #expect(
+      SettingsManager(defaults: noAIStore, physicalMemoryBytes: mem8GB).meetingSummaryLLMProvider
+        == LLMProvider.none)
+
+    // 2. Stored EG-1 on <16 GB with Apple Intelligence available -> .appleIntelligence
+    let aiStore = Self.onboardedStore(dictation: "egOne", llmModel: LLMProvider.egOneModelName)
+    aiStore.set("egOne", forKey: "meetingSummaryLLMProvider")
+    aiStore.set(reportData, forKey: "aiDiagnosticsLatestReport")
+    #expect(SettingsManager.cachedAppleIntelligenceAvailable(in: aiStore, macOSMajor: 26) == true)
+    #expect(SettingsManager.cachedAppleIntelligenceAvailable(in: aiStore, macOSMajor: 15) == false)
+    let aiSettings = SettingsManager(defaults: aiStore, physicalMemoryBytes: mem8GB)
+    #expect(aiSettings.meetingSummaryLLMProvider == .appleIntelligence)
+    #expect(aiSettings.meetingSummaryLLMModel == "apple-intelligence")
+
+    // 3. Stored EG-M migrated onto an 8 GB Mac even if migration sentinel was set -> moves off .egM
+    let migratedStore = Self.onboardedStore(dictation: "egOne")
+    migratedStore.set(true, forKey: SettingsManager.meetingSummaryEGMMigrationKey)
+    migratedStore.set("egM", forKey: "meetingSummaryLLMProvider")
+    migratedStore.set(reportData, forKey: "aiDiagnosticsLatestReport")
+    let lowMem = SettingsManager(defaults: migratedStore, physicalMemoryBytes: mem8GB)
+    #expect(lowMem.meetingSummaryLLMProvider == .appleIntelligence)
+    #expect(migratedStore.string(forKey: "meetingSummaryLLMProvider") == "appleIntelligence")
+
+    // 4. First-time summary mapping on 8 GB when dictation is EG-1
+    #expect(
+      SettingsManager.migratedMeetingSummaryProvider(
+        storedDictationProvider: "egOne", resolvedDictationProvider: .egOne,
+        physicalMemoryBytes: mem8GB, appleIntelligenceAvailable: true) == .appleIntelligence)
+    #expect(
+      SettingsManager.migratedMeetingSummaryProvider(
+        storedDictationProvider: "egOne", resolvedDictationProvider: .egOne,
+        physicalMemoryBytes: mem8GB, appleIntelligenceAvailable: false) == .none)
   }
 
   @Test("the summary revision counts every summary provider change and nothing else")

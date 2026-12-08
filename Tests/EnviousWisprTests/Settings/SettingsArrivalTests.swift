@@ -58,7 +58,8 @@ struct SettingsArrivalTests {
       Self.decide(reveal, Self.places(Self.dictation, .dictationTabEngine, .dictationTabClipboard))
         == .wait, "only the tab strip: the tab's own rows have not rendered")
     #expect(
-      Self.decide(reveal, Self.places(Self.engine, .unloadModelAfter, .autoCopyToClipboard)) == .wait,
+      Self.decide(reveal, Self.places(Self.engine, .unloadModelAfter, .autoCopyToClipboard))
+        == .wait,
       "the previous tab's controls, even one with the target's id, prove nothing")
     #expect(
       Self.decide(reveal, Self.places(nil, .autoCopyToClipboard)) == .wait,
@@ -89,7 +90,8 @@ struct SettingsArrivalTests {
     let reveal = try Self.reveal("pauseDuration")
     let content = reveal.content
     let ladder = reveal.ladder
-    try #require(ladder.count >= 4, "pauseDuration has a fallback, a section and a tab: \(ladder.map(\.id))")
+    try #require(
+      ladder.count >= 4, "pauseDuration has a fallback, a section and a tab: \(ladder.map(\.id))")
     #expect(ladder.map(\.kind) == [.target, .fallback, .section, .landing])
     let all = ladder.map(\.id)
     for (index, rung) in ladder.enumerated() {
@@ -108,7 +110,8 @@ struct SettingsArrivalTests {
     let content = reveal.content
     let lazy = SettingsArrivalLazyTop(scrollID: "top", content: content)
     let other = SettingsArrivalLazyTop(
-      scrollID: "top", content: SettingsArrivalContent(page: .dictionary, dictionaryTab: .selfLearning))
+      scrollID: "top",
+      content: SettingsArrivalContent(page: .dictionary, dictionaryTab: .selfLearning))
     let tab = try #require(reveal.ladder.last?.id)
     let strip = Self.places(content.pageOnly, tab)
     // Some of the tab's content is on screen, not the target.
@@ -242,7 +245,9 @@ struct SettingsArrivalTests {
     // A scroll view that has not reported its frame hides its controls rather than guessing.
     let unknown = SettingsArrivalVisibility.clip(
       page: page, viewport: SettingsArrivalViewportID(), viewports: viewports)
-    #expect(SettingsArrivalVisibility.partly(CGRect(x: 0, y: 100, width: 10, height: 10), in: unknown) == false)
+    #expect(
+      SettingsArrivalVisibility.partly(CGRect(x: 0, y: 100, width: 10, height: 10), in: unknown)
+        == false)
   }
 
   /// Hosts a page shaped like Dictation Settings (a tab strip above the page's scroll view, a row
@@ -378,7 +383,8 @@ struct SettingsArrivalTests {
           value: lazy
             ? SettingsArrivalLazyTop(
               scrollID: "lazyTop",
-              content: lazyTab.map { SettingsArrivalContent(page: .dictation, dictationTab: $0) } ?? drawn)
+              content: lazyTab.map { SettingsArrivalContent(page: .dictation, dictationTab: $0) }
+                ?? drawn)
             : nil)
       }
       .environment(\.settingsArrivalContent, SettingsArrivalContent(page: .dictation))
@@ -390,7 +396,9 @@ struct SettingsArrivalTests {
       }
       .environment(\.settingsArrivalStillCurrent) { _ in box.current }
       .environment(\.settingsArrivalDecided) { box.record($0) }
-      .environment(\.settingsArrivalRingDrawn) { id, rect, clip in box.recordRing(id, rect: rect, clip: clip) }
+      .environment(\.settingsArrivalRingDrawn) { id, rect, clip in
+        box.recordRing(id, rect: rect, clip: clip)
+      }
       .environment(\.settingsArrivalReduceMotion, reduceMotion)
       .environment(\.settingsKeyMonitor, box.keyMonitor)
       .frame(width: 700, height: 500)
@@ -608,7 +616,9 @@ struct SettingsArrivalTests {
   }
 
   /// How many pixels differ between two paints inside `rect` (host points).
-  static func changedPixels(_ before: NSBitmapImageRep, _ after: NSBitmapImageRep, in rect: CGRect) -> Int {
+  static func changedPixels(_ before: NSBitmapImageRep, _ after: NSBitmapImageRep, in rect: CGRect)
+    -> Int
+  {
     let scale = CGFloat(before.pixelsWide) / max(1, before.size.width)
     let box = rect.intersection(CGRect(origin: .zero, size: before.size))
     guard !box.isNull else { return 0 }
@@ -628,22 +638,28 @@ struct SettingsArrivalTests {
     _ = SettingsMap.takeRecordedFaults()
     let reveal = try Self.reveal("autoCopyToClipboard", token: 5)
     let box = RevealBox()
-    let stepper = Stepper(TaggedPage(box: box, reveal: nil, tab: .engine, rows: [.unloadModelAfter]))
+    let stepper = Stepper(
+      TaggedPage(box: box, reveal: nil, tab: .engine, rows: [.unloadModelAfter]))
     defer { stepper.close() }
     // The choice opens Clipboard while the Engine tab's rows are still the ones drawn.
     let stale = await stepper.show(
-      TaggedPage(box: box, reveal: reveal, tab: .clipboard, rows: [.unloadModelAfter], rowTab: .engine))
+      TaggedPage(
+        box: box, reveal: reveal, tab: .clipboard, rows: [.unloadModelAfter], rowTab: .engine))
     #expect(stale?.action == .wait, "previous tab's rows: \(String(describing: stale?.action))")
     // A row with the target's own id, still tagged with the previous tab.
     let sameID = await stepper.show(
-      TaggedPage(box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard], rowTab: .engine))
-    #expect(sameID?.action == .wait, "same-id row of the previous tab: \(String(describing: sameID?.action))")
+      TaggedPage(
+        box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard], rowTab: .engine))
+    #expect(
+      sameID?.action == .wait,
+      "same-id row of the previous tab: \(String(describing: sameID?.action))")
     // The tab is drawn but its rows are not there yet.
     let empty = await stepper.show(TaggedPage(box: box, reveal: reveal, tab: .clipboard))
     #expect(empty?.action == .wait, "no rows yet: \(String(describing: empty?.action))")
     // The rows render one pass after the tab.
     let real = await stepper.show(
-      TaggedPage(box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard], late: true))
+      TaggedPage(
+        box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard], late: true))
     #expect(real?.action == .arrive(.autoCopyToClipboard, kind: .target))
     #expect(box.landings == [SettingsArrivalRung(id: .autoCopyToClipboard, kind: .target)])
     #expect(box.acknowledged == 5)
@@ -654,14 +670,16 @@ struct SettingsArrivalTests {
   func sameTurnChoiceArrives() async throws {
     let reveal = try Self.reveal("autoCopyToClipboard", token: 6)
     let box = RevealBox()
-    let stepper = Stepper(TaggedPage(box: box, reveal: nil, tab: .clipboard, rows: [.autoCopyToClipboard]))
+    let stepper = Stepper(
+      TaggedPage(box: box, reveal: nil, tab: .clipboard, rows: [.autoCopyToClipboard]))
     defer { stepper.close() }
     // No wait between the first layout and the choice: the first decision is still queued.
     let decision = await stepper.show(
       TaggedPage(box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard]))
     #expect(
       decision?.action == .arrive(.autoCopyToClipboard, kind: .target),
-      "the reveal committed while the first decision was queued was lost: \(box.decisions.map(\.action))")
+      "the reveal committed while the first decision was queued was lost: \(box.decisions.map(\.action))"
+    )
   }
 
   @Test("a hidden target lands on its section, and on the tab when the section is hidden too")
@@ -672,7 +690,8 @@ struct SettingsArrivalTests {
     let box = RevealBox()
     let stepper = Stepper(TaggedPage(box: box, reveal: nil, tab: tab, rows: [section]))
     defer { stepper.close() }
-    let onSection = await stepper.show(TaggedPage(box: box, reveal: reveal, tab: tab, rows: [section]))
+    let onSection = await stepper.show(
+      TaggedPage(box: box, reveal: reveal, tab: tab, rows: [section]))
     #expect(onSection?.action == .arrive(section, kind: .section))
     // Another row of the same tab, so the tab's content has rendered but holds no rung.
     let rungs = Set(reveal.ladder.map(\.id))
@@ -685,11 +704,14 @@ struct SettingsArrivalTests {
     let second = Stepper(TaggedPage(box: other, reveal: nil, tab: tab, rows: [unrelated]))
     defer { second.close() }
     let onTab = await second.show(
-      TaggedPage(box: other, reveal: try Self.reveal("pauseDuration", token: 8), tab: tab, rows: [unrelated]))
+      TaggedPage(
+        box: other, reveal: try Self.reveal("pauseDuration", token: 8), tab: tab, rows: [unrelated])
+    )
     #expect(onTab?.action == .arrive(tab.mapID, kind: .landing))
   }
 
-  @Test("a lazy-content marker scrolls once only when it tops this tab, even with the same scroll id")
+  @Test(
+    "a lazy-content marker scrolls once only when it tops this tab, even with the same scroll id")
   func lazyMarkerRetag() async throws {
     let reveal = try Self.reveal("autoCopyToClipboard", token: 4)
     let box = RevealBox()
@@ -711,7 +733,8 @@ struct SettingsArrivalTests {
     }
     #expect(landed?.action == .arrive(.dictationTabClipboard, kind: .landing))
     #expect(box.landings == [SettingsArrivalRung(id: .dictationTabClipboard, kind: .landing)])
-    #expect(box.decisions.filter { $0.action == .materialize }.count == 1, "scrolled more than once")
+    #expect(
+      box.decisions.filter { $0.action == .materialize }.count == 1, "scrolled more than once")
   }
 
   @Test("waiting content never rings; a navigation before it renders ends the arrival")
@@ -723,7 +746,9 @@ struct SettingsArrivalTests {
     defer { stepper.close() }
     // Content that never says what it is proves nothing: the owner keeps waiting.
     let untagged = await stepper.show(
-      TaggedPage(box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard], rowTab: .some(nil)))
+      TaggedPage(
+        box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard], rowTab: .some(nil))
+    )
     #expect(untagged?.action == .wait)
     // Another navigation makes this arrival history; the content then renders.
     box.current = false
@@ -761,7 +786,8 @@ struct SettingsArrivalTests {
     let onTab = await stepper.show(TaggedPage(box: box, reveal: reveal, tab: tab, rows: [other]))
     #expect(onTab?.action == .arrive(tab.mapID, kind: .landing))
     // The section renders: one move up.
-    let toSection = await stepper.show(TaggedPage(box: box, reveal: reveal, tab: tab, rows: [other, section]))
+    let toSection = await stepper.show(
+      TaggedPage(box: box, reveal: reveal, tab: tab, rows: [other, section]))
     #expect(toSection?.action == .arrive(section, kind: .section))
     // The target renders after that: no second move.
     let after = await stepper.show(
@@ -790,7 +816,8 @@ struct SettingsArrivalTests {
     // As the window does, the page no longer carries the reveal once it was acknowledged.
     let since = box.decisions.count
     let ringsSince = box.rings.count
-    stepper.host.rootView = TaggedPage(box: box, reveal: nil, tab: tab, rows: [section, .pauseDuration])
+    stepper.host.rootView = TaggedPage(
+      box: box, reveal: nil, tab: tab, rows: [section, .pauseDuration])
     let up = await stepper.decision(after: since) {
       if case .arrive = $0.action { true } else { false }
     }
@@ -815,16 +842,21 @@ struct SettingsArrivalTests {
     try #require(ring?.id == section, "no ring to end")
     // The person clicks an empty part of the page.
     stepper.click(at: CGPoint(x: 650, y: 450))
-    let after = await stepper.show(TaggedPage(box: box, reveal: reveal, tab: tab, rows: [section, .pauseDuration]))
+    let after = await stepper.show(
+      TaggedPage(box: box, reveal: reveal, tab: tab, rows: [section, .pauseDuration]))
     #expect(after != nil, "the owner never looked at the rendered target")
-    #expect(after?.action != .arrive(.pauseDuration, kind: .target), "moved up after the person clicked")
+    #expect(
+      after?.action != .arrive(.pauseDuration, kind: .target), "moved up after the person clicked")
   }
 
-  @Test("a click after the arrival and before its focus move cancels the move; navigation is still current")
+  @Test(
+    "a click after the arrival and before its focus move cancels the move; navigation is still current"
+  )
   func clickBeforeFocusDelivery() async throws {
     let reveal = try Self.reveal("autoCopyToClipboard", token: 17)
     let box = RevealBox()
-    let stepper = Stepper(TaggedPage(box: box, reveal: nil, tab: .clipboard, rows: [.autoCopyToClipboard]))
+    let stepper = Stepper(
+      TaggedPage(box: box, reveal: nil, tab: .clipboard, rows: [.autoCopyToClipboard]))
     defer { stepper.close() }
     // The click lands inside the owner's own decision report: after the arrival queued its focus
     // move, before that queued move can run.
@@ -851,9 +883,11 @@ struct SettingsArrivalTests {
   func focusMovesWithoutClick() async throws {
     let reveal = try Self.reveal("autoCopyToClipboard", token: 18)
     let box = RevealBox()
-    let stepper = Stepper(TaggedPage(box: box, reveal: nil, tab: .clipboard, rows: [.autoCopyToClipboard]))
+    let stepper = Stepper(
+      TaggedPage(box: box, reveal: nil, tab: .clipboard, rows: [.autoCopyToClipboard]))
     defer { stepper.close() }
-    _ = await stepper.show(TaggedPage(box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard]))
+    _ = await stepper.show(
+      TaggedPage(box: box, reveal: reveal, tab: .clipboard, rows: [.autoCopyToClipboard]))
     let request = await stepper.focusRequest()
     #expect(request?.target == .autoCopyToClipboard)
   }
@@ -864,17 +898,21 @@ struct SettingsArrivalTests {
     let tab = try #require(reveal.content.dictationTab)
     let section = try #require(reveal.ladder.first { $0.kind == .section }?.id)
     let box = RevealBox()
-    let stepper = Stepper(TaggedPage(box: box, reveal: nil, tab: tab, rows: [section], textField: true))
+    let stepper = Stepper(
+      TaggedPage(box: box, reveal: nil, tab: tab, rows: [section], textField: true))
     defer { stepper.close() }
-    let first = await stepper.show(TaggedPage(box: box, reveal: reveal, tab: tab, rows: [section], textField: true))
+    let first = await stepper.show(
+      TaggedPage(box: box, reveal: reveal, tab: tab, rows: [section], textField: true))
     #expect(first?.action == .arrive(section, kind: .section))
     #expect(box.current, "navigation stays current")
     // The person types into the field; the field takes the key.
     try stepper.type("a")
     let after = await stepper.show(
-      TaggedPage(box: box, reveal: reveal, tab: tab, rows: [section, .pauseDuration], textField: true))
+      TaggedPage(
+        box: box, reveal: reveal, tab: tab, rows: [section, .pauseDuration], textField: true))
     #expect(after != nil, "the owner never looked at the rendered target")
-    #expect(after?.action != .arrive(.pauseDuration, kind: .target), "moved up after the person typed")
+    #expect(
+      after?.action != .arrive(.pauseDuration, kind: .target), "moved up after the person typed")
   }
 
   @Test("each rung is visible in its own clip and the ring is painted there; Reduce Motion too")
@@ -900,7 +938,8 @@ struct SettingsArrivalTests {
         let control = try stepper.paint()
         let ringsSince = box.rings.count
         let decision = await stepper.show(page(reveal))
-        #expect(decision?.action == .arrive(rung.id, kind: rung.kind), "\(rung) motion=\(reduceMotion)")
+        #expect(
+          decision?.action == .arrive(rung.id, kind: rung.kind), "\(rung) motion=\(reduceMotion)")
         let drawn = try #require(
           await stepper.ring(after: ringsSince) { $0.id == rung.id }, "no ring drawn on \(rung)")
         #expect(
@@ -948,14 +987,16 @@ struct SettingsArrivalTests {
       let tab = try #require(reveal.content.dictationTab)
       let box = RevealBox()
       // The section sits at the top; the target renders later, far below it.
-      let stepper = Stepper(TaggedPage(box: box, reveal: nil, tab: tab, rows: [section], reduceMotion: reduceMotion))
+      let stepper = Stepper(
+        TaggedPage(box: box, reveal: nil, tab: tab, rows: [section], reduceMotion: reduceMotion))
       defer { stepper.close() }
       let first = await stepper.show(
         TaggedPage(box: box, reveal: reveal, tab: tab, rows: [section], reduceMotion: reduceMotion))
       #expect(first?.action == .arrive(section, kind: .section))
       let since = box.decisions.count
       stepper.host.rootView = TaggedPage(
-        box: box, reveal: reveal, tab: tab, rows: [section, .pauseDuration], reduceMotion: reduceMotion,
+        box: box, reveal: reveal, tab: tab, rows: [section, .pauseDuration],
+        reduceMotion: reduceMotion,
         rowGap: 900)
       let up = await stepper.decision(after: since) {
         if case .arrive = $0.action { true } else { false }
@@ -970,10 +1011,12 @@ struct SettingsArrivalTests {
   @Test("the Reduce Motion pin is read only by arrival; the app never sets it")
   func reduceMotionPinIsTestOnly() throws {
     let source = try String(
-      contentsOf: RepoRoot.sourceURL("Sources/EnviousWisprAppKit/Views/Settings/SettingsArrival.swift"),
+      contentsOf: RepoRoot.sourceURL(
+        "Sources/EnviousWisprAppKit/Views/Settings/SettingsArrival.swift"),
       encoding: .utf8)
     let settingsDir = RepoRoot.sourceURL("Sources")
-    let files = try #require(FileManager.default.enumerator(at: settingsDir, includingPropertiesForKeys: nil))
+    let files = try #require(
+      FileManager.default.enumerator(at: settingsDir, includingPropertiesForKeys: nil))
     var setters: [String] = []
     for case let url as URL in files where url.pathExtension == "swift" {
       let text = try String(contentsOf: url, encoding: .utf8)
@@ -1024,7 +1067,11 @@ struct SettingsArrivalTests {
     /// Where the arrival owner landed, in order.
     var landings: [SettingsArrivalRung] {
       decisions.compactMap {
-        if case .arrive(let id, let kind) = $0.action { SettingsArrivalRung(id: id, kind: kind) } else { nil }
+        if case .arrive(let id, let kind) = $0.action {
+          SettingsArrivalRung(id: id, kind: kind)
+        } else {
+          nil
+        }
       }
     }
     /// Runs synchronously inside the owner's decision report, before the test's await resumes.
@@ -1118,7 +1165,7 @@ struct SettingsArrivalTests {
   static func meetingsArrival(at entryID: String, appleAvailable: Bool) async throws -> (
     acknowledged: Int?, landed: SettingsArrivalRung?
   ) {
-    let (_, environment) = try SettingsMapRenderingTests.meetingsEnvironment(
+    let (_, _, environment) = try SettingsMapRenderingTests.meetingsEnvironment(
       appleAvailable: appleAvailable)
     let box = RevealBox()
     func page(_ reveal: SettingsReveal?) -> some View {
@@ -1154,7 +1201,8 @@ struct SettingsArrivalTests {
     pump.cancel()
     guardTask.cancel()
     if box.acknowledged == nil {
-      Issue.record("no arrival at \(entryID); page published \(box.mounted.map(\.rawValue).sorted())")
+      Issue.record(
+        "no arrival at \(entryID); page published \(box.mounted.map(\.rawValue).sorted())")
     }
     return (box.acknowledged, box.landings.last)
   }
@@ -1175,12 +1223,16 @@ struct SettingsArrivalTests {
     for (entry, appleAvailable, row) in cases {
       let result = try await Self.meetingsArrival(at: entry, appleAvailable: appleAvailable)
       #expect(result.acknowledged == 11, "\(entry), Apple \(appleAvailable)")
-      #expect(result.landed?.id == row, "\(entry), Apple \(appleAvailable): \(String(describing: result.landed))")
+      #expect(
+        result.landed?.id == row,
+        "\(entry), Apple \(appleAvailable): \(String(describing: result.landed))")
     }
     // German: what the shipped German search answers first is what arrives.
     let german = try SettingsSearchBothLegsTests.model("de")
-    for (query, row) in [("Live-Transkript", SettingsMapID.meetingLiveWords),
-                         ("Transkriptsprache", .meetingTranscriptLanguage)] {
+    for (query, row) in [
+      ("Live-Transkript", SettingsMapID.meetingLiveWords),
+      ("Transkriptsprache", .meetingTranscriptLanguage),
+    ] {
       let first = try #require(await SettingsSearchBothLegsTests.search(german, query).first)
       let result = try await Self.meetingsArrival(at: first, appleAvailable: false)
       #expect(result.landed?.id == row, "\(query) → \(first): \(String(describing: result.landed))")
@@ -1205,7 +1257,8 @@ struct SettingsArrivalTests {
   static func dictionaryArrival(
     at entryID: String, tab: DictionaryTab, height: CGFloat, scrolledToBottom: Bool
   ) async throws -> (
-    acknowledged: Int?, landed: SettingsArrivalRung?, scrolledBefore: CGFloat, scrolledAfter: CGFloat
+    acknowledged: Int?, landed: SettingsArrivalRung?, scrolledBefore: CGFloat,
+    scrolledAfter: CGFloat
   ) {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
     for index in 0..<200 {
@@ -1251,7 +1304,8 @@ struct SettingsArrivalTests {
     if scrolledToBottom && height < 400 {
       try #require(
         box.mounted.contains(.yourWordsAdd) == false,
-        "the short-pane fixture must unmount Add before arrival: \(box.mounted.map(\.rawValue).sorted())")
+        "the short-pane fixture must unmount Add before arrival: \(box.mounted.map(\.rawValue).sorted())"
+      )
     }
     host.rootView = page(try Self.reveal(entryID, token: 9))
     // test-fixture-timer: an offscreen host only lays out when asked; this pumps layout (and the
@@ -1274,7 +1328,8 @@ struct SettingsArrivalTests {
     guardTask.cancel()
     host.layoutSubtreeIfNeeded()
     if box.acknowledged == nil {
-      Issue.record("no arrival at \(entryID); page published \(box.mounted.map(\.rawValue).sorted())")
+      Issue.record(
+        "no arrival at \(entryID); page published \(box.mounted.map(\.rawValue).sorted())")
     }
     return (box.acknowledged, box.landings.last, before, list.contentView.bounds.origin.y)
   }
@@ -1299,7 +1354,8 @@ struct SettingsArrivalTests {
     #expect(unpinned.scrolledBefore > 0, "the fixture scrolled the list")
     #expect(
       unpinned.scrolledAfter < unpinned.scrolledBefore,
-      "the list scrolled back toward the controls: \(unpinned.scrolledBefore) to \(unpinned.scrolledAfter)")
+      "the list scrolled back toward the controls: \(unpinned.scrolledBefore) to \(unpinned.scrolledAfter)"
+    )
     let learn = try await Self.dictionaryArrival(
       at: "selfLearningDictionary", tab: .selfLearning, height: 700, scrolledToBottom: false)
     #expect(learn.acknowledged == 9, "a Self-Learning row")

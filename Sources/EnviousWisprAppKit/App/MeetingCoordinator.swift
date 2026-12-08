@@ -1,5 +1,5 @@
-import ApplicationServices
 import AVFoundation
+import ApplicationServices
 import CoreAudio
 import EnviousWisprAudio
 import EnviousWisprCore
@@ -375,22 +375,22 @@ final class MeetingCoordinator {
     var savePendingTranscriptTiming:
       @MainActor (UUID, UUID, UUID?, TranscriptTimingSidecar?) async -> Void = { _, _, _, _ in }
     /// Releases the in-flight journal lock once a meeting commit finishes publishing or aborts (#5044).
-    var releasePendingTranscriptTimingLock:
-      @MainActor (UUID, UUID?) async -> Void = { _, _ in }
+    var releasePendingTranscriptTimingLock: @MainActor (UUID, UUID?) async -> Void = { _, _ in }
     /// Discards an optional pending timing journal and lock so text-only commit fallback can reclaim
     /// every remaining byte under out-of-space pressure (#5044).
-    var discardPendingTranscriptTiming:
-      @MainActor (UUID, UUID?) async -> Void = { _, _ in }
+    var discardPendingTranscriptTiming: @MainActor (UUID, UUID?) async -> Void = { _, _ in }
     /// Reports whether a `.pending` timing recovery journal for `(rowID, attemptID)` already exists
     /// on disk before this commit writes another copy (#5044).
-    var hasPendingTranscriptTimingJournal: @MainActor (UUID, UUID?) async -> Bool = { _, _ in false }
+    var hasPendingTranscriptTimingJournal: @MainActor (UUID, UUID?) async -> Bool = { _, _ in false
+    }
     /// Retries any durable pending timing journal for a meeting row whose commit receipt omitted
     /// candidate timing (#5044).
     var retryPendingTranscriptTiming: @MainActor (UUID) async -> Void = { _ in }
-    var correctTranscript: @MainActor (
-      Transcript, WordCorrector.Lookups, @escaping @MainActor () -> Bool,
-      @escaping @MainActor (Bool) -> Void
-    ) async -> Void = { _, _, _, _ in }
+    var correctTranscript:
+      @MainActor (
+        Transcript, WordCorrector.Lookups, @escaping @MainActor () -> Bool,
+        @escaping @MainActor (Bool) -> Void
+      ) async -> Void = { _, _, _, _ in }
     /// #3973 C2: the History row as its file holds it, read in History's command order. Nil
     /// when there is no file; throws when it cannot be read.
     var durableHistoryRow: @MainActor (UUID) async throws -> Transcript? = { _ in nil }
@@ -426,14 +426,14 @@ final class MeetingCoordinator {
     /// read on `protectedRoles` (the recording's mute-rule roles) strict (reading resilience
     /// §3.1).
     var captureCallApp: @Sendable (CallSpeakerTarget, CallAppFamily, Set<String>) -> CallAXCapture =
-    { target, family, protectedRoles in
-      CallSpeakerCapture.live(
-        pid: target.pid,
-        bounds: CallSpeakerSurfaceChoice.captureBounds(family: family, rule: target.rule),
-        policy: CallSpeakerSurfaceChoice.capturePolicy(family: family, rule: target.rule),
-        protectedRoles: protectedRoles, opensWebContent: target.rule == .callApp(.teams),
-        keepPage: { CallSpeakerSurfaceChoice.keepsPage($0, family: family, rule: target.rule) })
-    }
+      { target, family, protectedRoles in
+        CallSpeakerCapture.live(
+          pid: target.pid,
+          bounds: CallSpeakerSurfaceChoice.captureBounds(family: family, rule: target.rule),
+          policy: CallSpeakerSurfaceChoice.capturePolicy(family: family, rule: target.rule),
+          protectedRoles: protectedRoles, opensWebContent: target.rule == .callApp(.teams),
+          keepPage: { CallSpeakerSurfaceChoice.keepsPage($0, family: family, rule: target.rule) })
+      }
     /// #4356: the Zoom self probe (opens Zoom's Participants panel, reads the `(me)` row, closes
     /// it), run on the speaker lane, keeping `protectedRoles` strict like `captureCallApp`.
     /// #4350 §16: `labels` are the recording's frozen Zoom words.
@@ -498,7 +498,8 @@ final class MeetingCoordinator {
     /// Notifies call detection when `phase` transitions so its presentation clock can arm or park.
     var onPhaseChange: @MainActor () -> Void = {}
     /// Bounded off-main microphone authorization check; nil falls back to cached `microphoneAuthorized`.
-    var checkMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? = nil
+    var checkMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? =
+      nil
     /// Whether EnviousMeet setup is currently complete; checked after `checkMicrophone` awaits.
     var isSetUp: (@MainActor () -> Bool)? = nil
   }
@@ -909,6 +910,15 @@ final class MeetingCoordinator {
 
   /// The meeting as it is on disk (the last successful write).
   func record(id: UUID) -> MeetingRecord? { records[id] }
+
+  func readyMeetingIDsForSummaryResume() -> [UUID] {
+    records.values.compactMap { record in
+      guard record.state == .ready, !record.deletionRequested,
+        unpublishedReceipts[record.id] == nil
+      else { return nil }
+      return record.id
+    }
+  }
 
   /// True once deletion has been requested on either the live intended record (including an
   /// in-flight History Delete All mark) or the durable saved record (#5044).
@@ -2316,7 +2326,8 @@ final class MeetingCoordinator {
         "meeting speaker names proposed=\(naming.proposals.count) pairs=\(naming.pairProposals)")
     }
     let previousGeneration = finished.committedTranscriptGeneration
-    let previousRow = previousGeneration == nil
+    let previousRow =
+      previousGeneration == nil
       ? nil : try? await deps.durableHistoryRow(finished.transcriptID)
     guard isStillOwned(meetingID) else { return }
     let timelineEndMs: Int? = finished.recordedDurationMs > 0 ? finished.recordedDurationMs : nil
@@ -2422,7 +2433,9 @@ final class MeetingCoordinator {
         previousGeneration: prevGen,
         previousTimingSidecar: prevTiming)
       do {
-        try await writer.run { [write = deps.writeCommitPreviousTiming] in try write($0, prevCompanion) }
+        try await writer.run { [write = deps.writeCommitPreviousTiming] in
+          try write($0, prevCompanion)
+        }
         wrotePreviousCompanionThisPass = !prevHadPreviousFile
       } catch {
         deps.log(
@@ -2457,7 +2470,9 @@ final class MeetingCoordinator {
         }) ?? false
       canOverwritePrimaryCompanion = preservedAndSafeToOverwrite
     } else {
-      _ = try? await writer.run { try $0.clearArchivedTranscriptReplacementTimings(meeting: meetingID) }
+      _ = try? await writer.run {
+        try $0.clearArchivedTranscriptReplacementTimings(meeting: meetingID)
+      }
     }
 
     var hasCompanionTimingFile = false
@@ -2470,7 +2485,9 @@ final class MeetingCoordinator {
           candidateGeneration: result.resolved.attemptID,
           candidateTimingSidecar: candidateTiming)
         do {
-          try await writer.run { [write = deps.writeCommitTiming] in try write($0, candidateCompanion) }
+          try await writer.run { [write = deps.writeCommitTiming] in
+            try write($0, candidateCompanion)
+          }
           hasCompanionTimingFile = true
         } catch {
           deps.log(
@@ -2633,7 +2650,8 @@ final class MeetingCoordinator {
           refreshedReady.speakerOutcomes = result.speakerOutcomes
           refreshedReady.echoTurnIDs = result.composition.echoTurnIDs
           refreshedReady.failureCode =
-            !missingAudio.isEmpty ? "audio_damaged" : (result.failedPieces > 0 ? "pieces_failed" : nil)
+            !missingAudio.isEmpty
+            ? "audio_damaged" : (result.failedPieces > 0 ? "pieces_failed" : nil)
           ready = refreshedReady
           retriedReadyPersist = true
           readyPersisted = await persist(ready)
@@ -2758,7 +2776,9 @@ final class MeetingCoordinator {
         let saved: (row: Transcript, naming: SpeakerNamingSummary?)
         do {
           saved = try await deps.saveTranscript(receipt.candidateRow, naming)
-        } catch let saveError where !didReclaimHistorySpace && TranscriptTimingStore.isOutOfSpaceError(saveError) {
+        } catch let saveError
+          where !didReclaimHistorySpace && TranscriptTimingStore.isOutOfSpaceError(saveError)
+        {
           let clearedCandidate =
             (try? await writer.run { try $0.clearTranscriptReplacementTiming(meeting: meetingID) })
             ?? false
@@ -2772,9 +2792,10 @@ final class MeetingCoordinator {
           if let prevGen = receipt.previous?.generation {
             await deps.discardPendingTranscriptTiming(receipt.candidateRow.id, prevGen)
           }
-          guard clearedCompanion || receipt.previous?.generation != nil
-            || (!candidateTimingReclaimed
-              && (inMemoryCandidateTiming != nil || receipt.candidateTimingOmitted))
+          guard
+            clearedCompanion || receipt.previous?.generation != nil
+              || (!candidateTimingReclaimed
+                && (inMemoryCandidateTiming != nil || receipt.candidateTimingOmitted))
           else {
             throw saveError
           }
@@ -2800,7 +2821,9 @@ final class MeetingCoordinator {
     let attemptID = receipt.candidate.generation
     var companionTimingUnreadable = false
     var companionCandidateTiming: TranscriptTimingSidecar?
-    if !candidateTimingReclaimed, inMemoryCandidateTiming == nil, receipt.candidateTimingSidecar == nil {
+    if !candidateTimingReclaimed, inMemoryCandidateTiming == nil,
+      receipt.candidateTimingSidecar == nil
+    {
       let status =
         (try? await writer.run {
           $0.loadTranscriptReplacementTimingStatus(meeting: meetingID, forGeneration: attemptID)
@@ -2908,7 +2931,8 @@ final class MeetingCoordinator {
         : .none
       let companionSidecar: TranscriptTimingSidecar? =
         if case .sidecar(let loaded) = companionLoad { loaded } else { nil }
-      if let prevTiming = ((companionSidecar ?? receipt.previousTimingSidecar)
+      if let prevTiming =
+        ((companionSidecar ?? receipt.previousTimingSidecar)
         ?? inMemoryPreviousTiming)?.withAttemptID(prevGen)
       {
         do {
@@ -2953,7 +2977,8 @@ final class MeetingCoordinator {
     excluding skippedID: UUID? = nil, only targetID: UUID? = nil
   ) async {
     let pendingIDs = Array(timingOnlyPendingReceipts.keys)
-    for meetingID in pendingIDs where meetingID != skippedID && (targetID == nil || meetingID == targetID) {
+    for meetingID in pendingIDs
+    where meetingID != skippedID && (targetID == nil || meetingID == targetID) {
       guard let entry = timingOnlyPendingReceipts[meetingID],
         unpublishedReceipts[meetingID] == nil, isStillOwned(meetingID),
         !(committing && processing?.meetingID == meetingID)
@@ -3239,7 +3264,8 @@ final class MeetingCoordinator {
         unresolvedReceipts.insert(meetingID)
         persistence.adopt(ready)
         publish()
-        guard let published = await publishCommitted(receipt, inMemoryCandidateTiming: timing) else {
+        guard let published = await publishCommitted(receipt, inMemoryCandidateTiming: timing)
+        else {
           throw DevControlMeetingFixture.InputError.storage
         }
         if let lookups, !hasUnresolvedTranscriptReceipt(meetingID), isStillOwned(meetingID) {
@@ -3357,7 +3383,9 @@ final class MeetingCoordinator {
     record.beginAttempt(attempt)
     record.state = .queued
     guard await persist(record) else {
-      if !continuesAttempt, live[meetingID]?.pendingAttempt?.attemptID == previousSnapshot?.attemptID {
+      if !continuesAttempt,
+        live[meetingID]?.pendingAttempt?.attemptID == previousSnapshot?.attemptID
+      {
         wordSnapshots[meetingID] = previousSnapshot
       }
       return false
@@ -4260,7 +4288,9 @@ final class MeetingCoordinator {
   /// committed file or a document). A failure is logged; the files stay temporary.
   private func removeAbandonedCompaction(_ meetingID: UUID) async {
     do {
-      let removed = try await writer.run { try $0.removeAbandonedCompactedAudio(meeting: meetingID) }
+      let removed = try await writer.run {
+        try $0.removeAbandonedCompactedAudio(meeting: meetingID)
+      }
       if removed > 0 { deps.log("meeting compaction leftovers removed count=\(removed)") }
     } catch {
       deps.log("meeting compaction leftovers not removed error=\(type(of: error))")

@@ -20,7 +20,8 @@ struct MeetingSummarySurfaceRoutingTests {
   }
 
   private static func row(_ id: String, provider: LLMProvider) -> LLMModelInfo {
-    LLMModelInfo(id: id, displayName: id, provider: provider, availability: .available, isRemote: false)
+    LLMModelInfo(
+      id: id, displayName: id, provider: provider, availability: .available, isRemote: false)
   }
 
   @Test("the summary surface reads and writes only the summary fields")
@@ -43,15 +44,18 @@ struct MeetingSummarySurfaceRoutingTests {
     #expect(settings.fileImportLLMModel == importModel)
   }
 
-  /// #4911: a stale S1-mini summary choice never blocks a Remove (dictation S1-mini: control).
+  /// #4911: a stale S1-mini or retired EG-1 summary choice never blocks a Remove.
   @Test("a summary choice keeps its exact local model from Remove, unless summaries refuse it")
   func summaryChoiceSelectsALocalModel() {
     let s = Self.freshSettings()
     s.llmProvider = .gemini
     s.selectEGOneSize(.mini)
-    s.meetingSummaryLLMProvider = .egOne
+    s.fileImportLLMProvider = .egOne
     #expect(PolishSettings.selectsLocalPolishModel(.egOne(.mini), in: s))
     #expect(!PolishSettings.selectsLocalPolishModel(.egOne(.full), in: s))
+    s.fileImportLLMProvider = .none
+    s.meetingSummaryLLMProvider = .egOne
+    #expect(!PolishSettings.selectsLocalPolishModel(.egOne(.mini), in: s))
     s.meetingSummaryLLMProvider = .s1Mini
     #expect(!PolishSettings.selectsLocalPolishModel(.singleModel(for: .s1Mini), in: s))
     s.llmProvider = .s1Mini
@@ -69,13 +73,13 @@ struct MeetingSummarySurfaceRoutingTests {
   @Test("a summary provider change is normalized before observers hear it")
   func normalizedBeforeNotification() {
     let settings = Self.freshSettings()
-    settings.meetingSummaryLLMProvider = .egOne
+    settings.meetingSummaryLLMProvider = .egM
     var modelSeenByObserver: String?
     settings.onChange = { key in
       if key == .meetingSummaryLLMProvider { modelSeenByObserver = settings.meetingSummaryLLMModel }
     }
     settings.meetingSummaryLLMProvider = .openAI
-    // #4353 D2: the EG-1 name is swept to empty before observers hear the change.
+    // #4353 D2: the EG-M name is swept to empty before observers hear the change.
     #expect(modelSeenByObserver == "")
   }
 
@@ -169,13 +173,16 @@ struct MeetingSummarySurfaceRoutingTests {
     settings.meetingSummaryLLMProvider = .ollama
     settings.meetingSummaryOllamaModel = "gone-model"
     let discovery = Self.coordinator { _, _ in
-      [Self.row("eg-1:latest", provider: .ollama),
-       Self.row("hf.co/superwhisper/s1-mini-GGUF:Q4_K_M", provider: .ollama)]
+      [
+        Self.row("eg-1:latest", provider: .ollama),
+        Self.row("hf.co/superwhisper/s1-mini-GGUF:Q4_K_M", provider: .ollama),
+      ]
     }
     await discovery.validateKeyAndDiscoverModels(
       provider: .ollama, settings: settings, surface: .meetingSummary)
     #expect(!MeetingSummaryModelPolicy.isUnsupportedOllamaModel(settings.meetingSummaryOllamaModel))
-    #expect(!MeetingSummaryModelPolicy.isUnsupportedOllamaModel(settings.meetingSummarySelection.model))
+    #expect(
+      !MeetingSummaryModelPolicy.isUnsupportedOllamaModel(settings.meetingSummarySelection.model))
   }
 
   @Test("a summary discovery whose selection moved A to B to A while in flight repairs nothing")
@@ -249,16 +256,25 @@ struct MeetingSummarySurfaceRoutingTests {
       let suggestion = OllamaCatalogPresentation.typedDownloadSuggestion(
         query: name, catalog: [], searchMatchedAnyRow: false)
       #expect(suggestion?.name == name, "the producer offers it on the other surfaces")
-      #expect(suggestion.flatMap { ProviderSetupSurface.meetingSummary.offeredCatalog([$0]).first }?.name == nil)
-      #expect(suggestion.flatMap { ProviderSetupSurface.dictation.offeredCatalog([$0]).first }?.name == name)
+      #expect(
+        suggestion.flatMap { ProviderSetupSurface.meetingSummary.offeredCatalog([$0]).first }?.name
+          == nil)
+      #expect(
+        suggestion.flatMap { ProviderSetupSurface.dictation.offeredCatalog([$0]).first }?.name
+          == name)
     }
   }
 
   @Test("the guided download never offers a kept EG-1 summary model")
   func guidedDownloadAvoidsUnsupportedModel() {
-    #expect(ProviderSetupSurface.meetingSummary.guidedDownloadModel(remembered: "eg-1:latest") == "qwen2.5:3b")
-    #expect(ProviderSetupSurface.meetingSummary.guidedDownloadModel(remembered: "mistral") == "mistral")
-    #expect(ProviderSetupSurface.dictation.guidedDownloadModel(remembered: "eg-1:latest") == "eg-1:latest")
+    #expect(
+      ProviderSetupSurface.meetingSummary.guidedDownloadModel(remembered: "eg-1:latest")
+        == "qwen2.5:3b")
+    #expect(
+      ProviderSetupSurface.meetingSummary.guidedDownloadModel(remembered: "mistral") == "mistral")
+    #expect(
+      ProviderSetupSurface.dictation.guidedDownloadModel(remembered: "eg-1:latest") == "eg-1:latest"
+    )
   }
 
   @Test("the summary surface offers no EG-1 or S1-mini Ollama models; other surfaces do")
@@ -296,7 +312,8 @@ struct MeetingSummarySurfaceRoutingTests {
       whisperKernelDriver: DictationRuntimeFixtures.makeWhisperPipeline(
         audioCapture: audio, store: store),
       audioCapture: audio, asrManager: asr,
-      hotkeyService: HotkeyService(effects: RecordingDesktopHotkeyEffects()), cloudModelList: { nil },
+      hotkeyService: HotkeyService(effects: RecordingDesktopHotkeyEffects()),
+      cloudModelList: { nil },
       ollamaRemotenessLookup: { _ in false })
     sync.evictionScheduler = { _ in }
     let settings = Self.freshSettings()

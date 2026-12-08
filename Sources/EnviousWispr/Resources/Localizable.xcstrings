@@ -22108,7 +22108,7 @@
       }
     },
     "Download paused. Resume anytime." : {
-      "comment" : "AI Polish, local model card: the reason under the health status.\nSettings > AI Polish, local model row: the user paused the model download.\nSpeech engine settings, speech model download: the user paused it.\nSpeech engine settings: a model download is paused and can be resumed.\nSpeech model download: why it failed. Shown in setup and in Settings.",
+      "comment" : "AI Polish, local model card: the reason under the health status.\nEnviousMeet Summaries, EG-M: download was paused with resumable progress.\nSettings > AI Polish, local model row: the user paused the model download.\nSpeech engine settings, speech model download: the user paused it.\nSpeech engine settings: a model download is paused and can be resumed.\nSpeech model download: why it failed. Shown in setup and in Settings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22116,16 +22116,16 @@
             "value" : "Download pausiert. Du kannst ihn jederzeit fortsetzen."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Téléchargement en pause. Reprenez-le quand vous le souhaitez."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descarga en pausa. Puedes reanudarla cuando quieras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement en pause. Reprenez-le quand vous le souhaitez."
           }
         }
       }
@@ -22521,30 +22521,30 @@
       }
     },
     "Downloading %@ (%@)" : {
-      "comment" : "Settings > AI Polish, local model row: first download. the first %@ is the model name, the second its size.",
+      "comment" : "EnviousMeet Summaries, EG-M: downloading the model. First %@ is version, second is size.\nSettings > AI Polish, local model row: first download. the first %@ is the model name, the second its size.",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Downloading %1$@ (%2$@)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ wird heruntergeladen (%2$@)"
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Téléchargement de %1$@ (%2$@)"
+            "state" : "new",
+            "value" : "Downloading %1$@ (%2$@)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargando %1$@ (%2$@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de %1$@ (%2$@)"
           }
         }
       }
@@ -46952,7 +46952,7 @@
       }
     },
     "Ready for meeting summaries" : {
-      "comment" : "EnviousMeet Summaries tab, local model card: the model is downloaded and will be loaded when a meeting summary is written.",
+      "comment" : "EnviousMeet Summaries tab, local model card: the model is downloaded and will be loaded when a meeting summary is written.\nEnviousMeet Summaries, EG-M: the model is downloaded and ready.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46960,16 +46960,16 @@
             "value" : "Bereit für Meeting-Zusammenfassungen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prêt pour les résumés de réunions"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo para generar resúmenes de reuniones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt pour les résumés de réunions"
           }
         }
       }
@@ -49567,7 +49567,7 @@
       }
     },
     "Resume" : {
-      "comment" : "Live Preview settings, Universal engine card: button. It resumes the download.\nSettings > AI Polish, local model row: button that resumes the download.\nSpeech engine settings, speech model download: button that resumes it.",
+      "comment" : "EnviousMeet Summaries, EG-M: resume paused download.\nLive Preview settings, Universal engine card: button. It resumes the download.\nSettings > AI Polish, local model row: button that resumes the download.\nSpeech engine settings, speech model download: button that resumes it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49575,16 +49575,16 @@
             "value" : "Fortsetzen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reprendre"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reanudar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre"
           }
         }
       }
@@ -92899,6 +92899,800 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabra"
+          }
+        }
+      }
+    },
+    "%@ download · stays on this Mac" : {
+      "comment" : "EnviousMeet Summaries, EG-M: what downloading the model takes. %@ is the download size.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Download · bleibt auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga de %@ · permanece en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de %@ · reste sur ce Mac"
+          }
+        }
+      }
+    },
+    "%@ · Runs offline on this Mac" : {
+      "comment" : "EnviousMeet Summaries, EG-M: installed model size and offline indicator. %@ is the size, such as 6.5 GB.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Läuft offline auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Funciona sin conexión en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Fonctionne hors ligne sur ce Mac"
+          }
+        }
+      }
+    },
+    "About you" : {
+      "comment" : "EnviousMeet Summaries: optional user identity section heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über dich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre ti"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos de vous"
+          }
+        }
+      }
+    },
+    "Checking numbers and notes…" : {
+      "comment" : "Meeting summary progress: verifying numbers and personal notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen und Notizen werden geprüft…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando cifras y notas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification des chiffres et des notes…"
+          }
+        }
+      }
+    },
+    "Download canceled." : {
+      "comment" : "EnviousMeet Summaries, EG-M: download was canceled.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download abgebrochen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga cancelada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement annulé."
+          }
+        }
+      }
+    },
+    "Downloading EG-M…" : {
+      "comment" : "History, a meeting: EG-M is downloading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M wird heruntergeladen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando EG-M…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement d’EG-M…"
+          }
+        }
+      }
+    },
+    "Downloading EG-M… Summary will be written automatically once ready" : {
+      "comment" : "History meeting header strip: EG-M is downloading and will automatically write the summary once ready.\nHistory, a meeting: EG-M is downloading and will automatically write the summary once ready.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M wird heruntergeladen… Die Zusammenfassung wird automatisch erstellt, sobald das Modell bereit ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando EG-M… El resumen se redactará automáticamente cuando el modelo esté listo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement d’EG-M… Le résumé sera rédigé automatiquement dès que le modèle sera prêt"
+          }
+        }
+      }
+    },
+    "EG-M downloads are currently disabled." : {
+      "comment" : "EnviousMeet Summaries, EG-M: shown when a manual download request is refused.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M-Downloads sind derzeit deaktiviert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las descargas de EG-M están desactivadas en este momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les téléchargements d’EG-M sont actuellement désactivés."
+          }
+        }
+      }
+    },
+    "EG-M is unavailable in this build." : {
+      "comment" : "EnviousMeet Summaries, EG-M: bundled delivery manifest is missing in this build.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M ist in diesem Build nicht verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M no está disponible en esta compilación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M n’est pas disponible dans cette version."
+          }
+        }
+      }
+    },
+    "Gives local and cloud summary models helpful context for impromptu calls without a calendar invite." : {
+      "comment" : "EnviousMeet Summaries: help for optional user role or company field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gibt lokalen und Cloud-Modellen für Zusammenfassungen nützlichen Kontext zu spontanen Anrufen ohne Kalendereinladung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aporta contexto útil a los modelos locales y en la nube que generan resúmenes de llamadas improvisadas sin invitación de calendario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fournit aux modèles de résumé locaux et dans le cloud un contexte utile pour les appels improvisés sans invitation de calendrier."
+          }
+        }
+      }
+    },
+    "Helps meeting summaries recognize who you are on the call and when reading your own notes." : {
+      "comment" : "EnviousMeet Summaries: help for optional user name field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilft dabei, dir deine Beiträge im Gespräch und deine eigenen Notizen in Meeting-Zusammenfassungen korrekt zuzuordnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda a los resúmenes de reuniones a identificarte tanto en la llamada como al leer tus propias notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permet de vous identifier dans les résumés de réunions à partir de l’appel et de vos propres notes."
+          }
+        }
+      }
+    },
+    "Not enough free disk space to install EG-M. Free up space and try again." : {
+      "comment" : "EnviousMeet Summaries, EG-M: download failed because disk space is low.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht genügend freier Speicherplatz für die Installation von EG-M. Gib Speicherplatz frei und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay suficiente espacio libre en el disco para instalar EG-M. Libera espacio e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace disque insuffisant pour installer EG-M. Libérez de l’espace et réessayez."
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "comment" : "EnviousMeet Summaries: placeholder when no name is set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif"
+          }
+        }
+      }
+    },
+    "Optional background for summaries. A meeting's calendar invite takes priority." : {
+      "comment" : "EnviousMeet Summaries: optional user role or company row subtitle.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optionaler Kontext für Zusammenfassungen. Eine Kalendereinladung zum Meeting hat Vorrang."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contexto opcional para los resúmenes. Si hay una invitación a la reunión en el calendario, esta tiene prioridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contexte facultatif pour les résumés. Si une invitation à la réunion figure dans le calendrier, elle est prioritaire."
+          }
+        }
+      }
+    },
+    "Optional, e.g. Product Lead at Acme" : {
+      "comment" : "EnviousMeet Summaries: placeholder for role or company field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional, z. B. Product Lead bei Acme"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional, p. ej., responsable de producto en Acme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif, par ex. responsable produit chez Acme"
+          }
+        }
+      }
+    },
+    "Optional. Learned automatically from your calendar invite when available." : {
+      "comment" : "EnviousMeet Summaries: optional user name row subtitle.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. Wird automatisch aus deiner Kalendereinladung übernommen, falls eine vorliegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Se obtiene automáticamente de tu invitación de calendario si hay una disponible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif. Renseigné automatiquement à partir de votre invitation de calendrier lorsqu’elle est disponible."
+          }
+        }
+      }
+    },
+    "Our model for writing meeting summaries on this Mac." : {
+      "comment" : "EnviousMeet summary engine card: EG-M description.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unser Modell für Meeting-Zusammenfassungen auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuestro modelo para crear resúmenes de reuniones en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notre modèle pour rédiger des résumés de réunions sur ce Mac."
+          }
+        }
+      }
+    },
+    "Our tuned meeting model" : {
+      "comment" : "EnviousMeet summary engine card: EG-M tagline.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unser angepasstes Meeting-Modell"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuestro modelo ajustado para reuniones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notre modèle optimisé pour les réunions"
+          }
+        }
+      }
+    },
+    "Preparing EG-M download…" : {
+      "comment" : "EnviousMeet Summaries, EG-M: preparing to download the model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M-Download wird vorbereitet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando la descarga de EG-M…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation du téléchargement d’EG-M…"
+          }
+        }
+      }
+    },
+    "Preparing EG-M…" : {
+      "comment" : "History, a meeting: EG-M is preparing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M wird vorbereitet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando EG-M…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation d’EG-M…"
+          }
+        }
+      }
+    },
+    "Preparing EG-M… Summary will be written automatically once ready" : {
+      "comment" : "History meeting header strip: EG-M is preparing and will automatically write the summary once ready.\nHistory, a meeting: EG-M is preparing and will automatically write the summary once ready.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M wird vorbereitet… Die Zusammenfassung wird automatisch erstellt, sobald das Modell bereit ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando EG-M… El resumen se redactará automáticamente cuando el modelo esté listo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation d’EG-M… Le résumé sera rédigé automatiquement dès que le modèle sera prêt"
+          }
+        }
+      }
+    },
+    "Reading transcript (part %lld of %lld)…" : {
+      "comment" : "Meeting summary progress: reading a chunked transcript part.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript wird gelesen (Teil %1$lld von %2$lld)…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reading transcript (part %1$lld of %2$lld)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo la transcripción (parte %1$lld de %2$lld)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture de la transcription (partie %1$lld sur %2$lld)…"
+          }
+        }
+      }
+    },
+    "Reading transcript…" : {
+      "comment" : "Meeting summary progress: processing the meeting transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript wird gelesen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo la transcripción…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture de la transcription…"
+          }
+        }
+      }
+    },
+    "Removing EG-M…" : {
+      "comment" : "EnviousMeet Summaries, EG-M: deleting the model files.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M wird entfernt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando EG-M…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression d’EG-M…"
+          }
+        }
+      }
+    },
+    "Removing frees %@. You can download it again anytime." : {
+      "comment" : "EnviousMeet Summaries, EG-M: what Remove Model does. %@ is the download size, such as 6.5 GB.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Entfernen werden %@ frei. Du kannst das Modell jederzeit wieder herunterladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si eliminas el modelo, liberarás %@. Puedes volver a descargarlo en cualquier momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La suppression du modèle libère %@. Vous pouvez le retélécharger à tout moment."
+          }
+        }
+      }
+    },
+    "Requires 16 GB memory" : {
+      "comment" : "EnviousMeet Summaries tab: shown on the EG-M engine card on Macs with less than 16 GB of memory.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfordert 16 GB Arbeitsspeicher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere 16 GB de memoria"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite 16 Go de mémoire"
+          }
+        }
+      }
+    },
+    "Role or company" : {
+      "comment" : "EnviousMeet Summaries: optional user role or company row title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rolle oder Unternehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargo o empresa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poste ou entreprise"
+          }
+        }
+      }
+    },
+    "Starting %@…" : {
+      "comment" : "Meeting summary progress: booting the local summary engine.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird gestartet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciando %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrage de %@…"
+          }
+        }
+      }
+    },
+    "Summaries will be written automatically once ready." : {
+      "comment" : "EnviousMeet Summaries, EG-M: while the model downloads.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassungen werden automatisch erstellt, sobald das Modell bereit ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los resúmenes se redactarán automáticamente cuando el modelo esté listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les résumés seront rédigés automatiquement dès que le modèle sera prêt."
+          }
+        }
+      }
+    },
+    "Summarizing part %lld of %lld…" : {
+      "comment" : "Meeting summary progress: summarizing a chunked transcript part.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teil %1$lld von %2$lld wird zusammengefasst…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Summarizing part %1$lld of %2$lld…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumiendo la parte %1$lld de %2$lld…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumé de la partie %1$lld sur %2$lld…"
+          }
+        }
+      }
+    },
+    "Verifying EG-M…" : {
+      "comment" : "History, a meeting: EG-M is verifying.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M wird überprüft…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando EG-M…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification d’EG-M…"
+          }
+        }
+      }
+    },
+    "Verifying EG-M… Summary will be written automatically once ready" : {
+      "comment" : "History meeting header strip: EG-M is verifying and will automatically write the summary once ready.\nHistory, a meeting: EG-M is verifying and will automatically write the summary once ready.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M wird überprüft… Die Zusammenfassung wird automatisch erstellt, sobald das Modell bereit ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando EG-M… El resumen se redactará automáticamente cuando el modelo esté listo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification d’EG-M… Le résumé sera rédigé automatiquement dès que le modèle sera prêt"
+          }
+        }
+      }
+    },
+    "Writing summary…" : {
+      "comment" : "Meeting summary progress: generating summary text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassung wird erstellt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactando el resumen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédaction du résumé…"
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "comment" : "EnviousMeet Summaries: optional user name row title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu nombre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre nom"
           }
         }
       }

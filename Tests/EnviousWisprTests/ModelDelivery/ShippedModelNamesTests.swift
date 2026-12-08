@@ -24,7 +24,8 @@ import Testing
         for b in names where a != b {
           #expect(
             b.hasPrefix(a) == false,
-            "\(family.rawValue): \"\(a)\" is a prefix of \"\(b)\", so superseded-artefact identification cannot tell them apart and one could delete the other's bytes")
+            "\(family.rawValue): \"\(a)\" is a prefix of \"\(b)\", so superseded-artefact identification cannot tell them apart and one could delete the other's bytes"
+          )
         }
       }
     }
@@ -53,6 +54,7 @@ import Testing
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
       "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",
       "eg1-mini-delivery-manifest", "eg1-mini-checker-delivery-manifest",
+      "egm-delivery-manifest",
     ] {
       let url = resourceDir.appendingPathComponent("\(resource).json")
       let manifest = try DeliveryManifest.load(from: try Data(contentsOf: url))
@@ -77,6 +79,7 @@ import Testing
   @Test func theHistoricalMinimumIsNeverReduced() {
     let minimum: [ModelFamily: Set<String>] = [
       .editJudge: ["xenc-mmbert-small"],
+      .egM: ["eg-m"],
       .egOne: ["eg-1"],
       .egOneChecker: ["eg1c"],
       .egOneMicro: ["eg-1-micro"],
@@ -103,7 +106,8 @@ import Testing
     for family in ShippedModelNames.families {
       #expect(
         ShippedModelNames.everShipped(in: family) == minimum[family, default: []],
-        "\(family.rawValue): the registry and its historical minimum disagree; entries are tombstoned, never deleted, because removing one reopens the case it was added to close")
+        "\(family.rawValue): the registry and its historical minimum disagree; entries are tombstoned, never deleted, because removing one reopens the case it was added to close"
+      )
     }
   }
 
@@ -159,6 +163,7 @@ import Testing
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
       "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",
       "eg1-mini-delivery-manifest", "eg1-mini-checker-delivery-manifest",
+      "egm-delivery-manifest",
     ] {
       let url = resourceDir.appendingPathComponent("\(resource).json")
       let identity = try DeliveryManifest.load(from: try Data(contentsOf: url)).identity
@@ -167,8 +172,9 @@ import Testing
 
     #expect(
       Self.firstCollision(keys) == nil,
-      "two bundled manifests share family+name+variant, so the staging sweep would treat one as a superseded revision of the other and delete a live download")
-    #expect(keys.count == 15, "expected fifteen bundled registrations, got \(keys.count)")
+      "two bundled manifests share family+name+variant, so the staging sweep would treat one as a superseded revision of the other and delete a live download"
+    )
+    #expect(keys.count == 16, "expected sixteen bundled registrations, got \(keys.count)")
   }
 
   /// Two-way control that drives the REAL detector. Every set we ship is
@@ -198,7 +204,8 @@ import Testing
 
     #expect(
       Self.firstCollision([stable, stableNewerRevision].map(Self.uniquenessKey)) != nil,
-      "two identities differing only by revision must collide, or the sweep could delete a live download")
+      "two identities differing only by revision must collide, or the sweep could delete a live download"
+    )
   }
 
   // MARK: - Variant suffix safety (whole-diff review)
@@ -216,7 +223,8 @@ import Testing
         for b in sorted where a != b {
           #expect(
             b.hasSuffix(a) == false,
-            "\(key): variant \"\(a)\" is a suffix of \"\(b)\", so a sweep for one would match the other's staging and delete its resumable bytes")
+            "\(key): variant \"\(a)\" is a suffix of \"\(b)\", so a sweep for one would match the other's staging and delete its resumable bytes"
+          )
         }
       }
     }
@@ -239,6 +247,7 @@ import Testing
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
       "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",
       "eg1-mini-delivery-manifest", "eg1-mini-checker-delivery-manifest",
+      "egm-delivery-manifest",
     ] {
       let url = resourceDir.appendingPathComponent("\(resource).json")
       let identity = try DeliveryManifest.load(from: try Data(contentsOf: url)).identity

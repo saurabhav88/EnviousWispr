@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
+import EnviousWisprModelDelivery
 import EnviousWisprServices
 
 @MainActor
@@ -13,6 +14,7 @@ struct HistoryPolishChoices {
   let discovery: LLMModelDiscoveryCoordinator
   let savedKeys: SavedKeyPresence
   let ollamaRemoteness: @MainActor (String) -> Bool?
+  var egmState: @MainActor () -> DeliveryState? = { nil }
 
   /// #2884: History offers only models the daemon says can generate; the inventory
   /// (Manage Models, Browse) keeps every installed model.
@@ -53,7 +55,8 @@ struct HistoryPolishChoices {
         }
       }
       if provider == .egM {
-        guard surface == .summary, SettingsManager.supportsEGMOnThisMac,
+        guard surface == .summary,
+          LLMProvider.isEGMSupported(physicalMemoryBytes: settings.physicalMemoryBytes),
           isReady(.egM, model: LLMProvider.egMModelName, surface: .summary, size: size)
         else { return [] }
         return [HistoryPolishChoice(provider: .egM, model: LLMProvider.egMModelName)]
@@ -73,7 +76,8 @@ struct HistoryPolishChoices {
         let remote = provider == .ollama ? ollamaRemoteness(model) : nil
         if surface == .summary,
           case .notForSummaries = MeetingSummary.capability(
-            provider, model: model, ollamaModelIsRemote: remote)
+            provider, model: model, ollamaModelIsRemote: remote,
+            physicalMemoryBytes: settings.physicalMemoryBytes)
         {
           return nil
         }
@@ -98,7 +102,8 @@ struct HistoryPolishChoices {
       savedKeyPresence: savedKeys, cloudVerdicts: discovery.cloudVerdicts,
       ollamaModel: provider == .ollama ? model : "",
       selectedCloudModel: PolishSetupMonitor.usesCloudKey(provider) ? model : nil,
-      cloudModelEvidence: discovery.cloudModelObservations)
+      cloudModelEvidence: discovery.cloudModelObservations,
+      egmState: egmState())
     let gate = FileImportPolishGate.readiness(
       provider: provider, facts: facts, hasUnsavedKeyDraft: false)
     if surface == .transcript {

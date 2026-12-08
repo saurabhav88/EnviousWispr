@@ -105,17 +105,18 @@ final class MeetingSummaryOwner {
     /// (its request waits this plus ten seconds, so this limit fires first).
     static let defaultLocalCallTimeoutSeconds: Double = 300
     /// #4319: the weights' revision for a provider whose model name is fixed while its weights
-    /// change (EG-1), so a new release makes an older summary out of date; nil for the rest.
+    /// change (EG-M), so a new release makes an older summary out of date; nil for the rest.
     var artifactRevision: @MainActor (LLMProvider) -> String? = { _ in nil }
-    var prepareEGOneOverride:
-      (
-        @MainActor (EGOneSize) -> Result<
-          MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable
-        >
-      )? = nil
-    var overrideArtifactRevision: @MainActor (EGOneSize) -> String? = { _ in nil }
+    /// True while EG-M is downloading/preparing/verifying or pending automatic background
+    /// download, so owed summaries stay pending on disk until the model is admitted.
+    var isEGMWaitingForDownload: @MainActor () -> Bool = { false }
+    /// Ready, non-deleted meetings whose owed summaries may be resumed when EG-M finishes
+    /// downloading.
+    var readyMeetingIDs: @MainActor () -> [UUID] = { [] }
     /// #4319: the app is quitting; an engine lent to a summary must not be loaded or restored.
     var beginTermination: @MainActor () -> Void = {}
+    /// Installed physical memory on this Mac (injectable for 8 GB vs 16 GB+ tests).
+    var physicalMemoryBytes: @MainActor () -> UInt64 = { ProcessInfo.processInfo.physicalMemory }
   }
 
   struct VisibleTranscript: Equatable {
@@ -210,6 +211,8 @@ final class MeetingSummaryOwner {
   /// model looks unneeded. `PipelineSettingsSync` keeps these models wanted.
   private var ollamaDemand: [UUID: String] = [:]
   var ollamaSummaryDemand: Set<String> { Set(ollamaDemand.values) }
+  /// Meetings whose owed EG-M summary is waiting for the EG-M download to finish.
+  private var waitingForModelDownload: Set<UUID> = []
   /// #3853: told when a LOCAL attempt reaches the queue for an Ollama model (the model: it may
   /// now be loaded there, so it is owed an unload) and when an attempt's demand ends (nil), so
   /// `PipelineSettingsSync` checks residency again. Set by the composition root; nil in tests
@@ -296,7 +299,8 @@ final class MeetingSummaryOwner {
       return .unsupported
     }
     switch MeetingSummary.capability(
-      selection.provider, model: selection.model, ollamaModelIsRemote: nil)
+      selection.provider, model: selection.model, ollamaModelIsRemote: nil,
+      physicalMemoryBytes: deps.physicalMemoryBytes())
     {
     case .noProvider: return .noProvider
     case .notForSummaries: return .unsupported
@@ -338,10 +342,32 @@ final class MeetingSummaryOwner {
     }
   }
 
+  /// Resumes any owed summaries once EG-M becomes admitted.
+  func resumeAfterModelDownload() async {
+    guard !terminating else { return }
+    let candidates = Set(waitingForModelDownload).union(deps.readyMeetingIDs())
+    waitingForModelDownload.removeAll()
+    for meetingID in candidates {
+      guard !terminating else { return }
+      guard await documents.load(meetingID),
+        documents.manifest(meetingID)?.summaryPending == true, currentAttempt[meetingID] == nil
+      else { continue }
+      startOwed(meetingID)
+    }
+  }
+
+  /// Cancels and drains any active EG-M summary attempts before removing EG-M files from disk.
+  func cancelEGMAttemptsForRemoval() async {
+    let egmRunning = attempts.values.filter { $0.provider == .egM }
+    for running in egmRunning { running.task.cancel() }
+    for running in egmRunning { await running.task.value }
+  }
+
   /// The meeting is being deleted: its attempt ends, and this returns once logical attempt and
   /// document work has settled (so nothing it does later touches the meeting's files; for
   /// abandoned Apple calls on macOS 26, physical lane exclusion still waits for call exit).
   func cancelAndWait(_ meetingID: UUID) async {
+    waitingForModelDownload.remove(meetingID)
     previews[meetingID] = nil
     activity[meetingID] = nil
     let mine = attempts.values.filter { $0.meetingID == meetingID }
@@ -349,6 +375,7 @@ final class MeetingSummaryOwner {
     for running in mine { await running.task.value }
     // After the drain, so a finishing attempt cannot keep this meeting's hashes (#4001)
     // or leave a failed mark or preview for a deleted meeting (#4503).
+    waitingForModelDownload.remove(meetingID)
     previews[meetingID] = nil
     activity[meetingID] = nil
     fingerprints[meetingID] = nil
@@ -358,6 +385,7 @@ final class MeetingSummaryOwner {
   /// and this returns once each has settled (mark cleared, one row sent), so the new
   /// transcript's owed mark is written after them and none of them can clear it.
   func settleBeforeNewTranscript(_ meetingID: UUID) async {
+    waitingForModelDownload.remove(meetingID)
     previews[meetingID] = nil
     if case .failed(.modelLimit)? = activity[meetingID] { activity[meetingID] = nil }
     let mine = attempts.values.filter { $0.meetingID == meetingID }
@@ -411,13 +439,10 @@ final class MeetingSummaryOwner {
     start(meetingID, approvedUserEdit: nil, owedAlready: false, preview: choice)
   }
 
-  func defaultPreviewChoice(
-    in choices: [HistoryPolishChoice], egOneSize: EGOneSize
-  ) -> HistoryPolishChoice? {
+  func defaultPreviewChoice(in choices: [HistoryPolishChoice]) -> HistoryPolishChoice? {
     let current = deps.selection()
     return choices.first {
       $0.provider == current.provider && $0.model == current.model
-        && (current.provider != .egOne || $0.egOneSize == egOneSize)
     }
   }
 
@@ -489,6 +514,7 @@ final class MeetingSummaryOwner {
     preview: HistoryPolishChoice? = nil
   ) {
     guard !terminating else { return }
+    waitingForModelDownload.remove(meetingID)
     // #3853: the selection is read once, here, and carried to `run`, so the demand registered
     // below and the model the attempt uses are the same.
     let selection = preview.map { (provider: $0.provider, model: $0.model) } ?? deps.selection()
@@ -534,6 +560,8 @@ final class MeetingSummaryOwner {
     case cancelled
     /// #4148: known inputs had no visible transcript text; no model call was made.
     case nothingToSummarize
+    /// #4443: owed summary kept pending while EG-M finishes downloading/verifying.
+    case waitingForModelDownload
     case problem(Problem)
   }
 
@@ -649,15 +677,7 @@ final class MeetingSummaryOwner {
       }
     }
     let prepared: MeetingSummaryProviders.Prepared
-    let preparation: Result<MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable>
-    if let preview, preview.provider == .egOne {
-      guard let size = preview.egOneSize, let prepare = deps.prepareEGOneOverride else {
-        return Ending(end: .problem(.notReady))
-      }
-      preparation = prepare(size)
-    } else {
-      preparation = await deps.prepare(selection.provider, selection.model, cloudModelList)
-    }
+    let preparation = await deps.prepare(selection.provider, selection.model, cloudModelList)
     // #4319: a successful preparation is unpacked before anything else, so its `finish` runs
     // exactly once on every path from here, a cancel included.
     switch preparation {
@@ -668,7 +688,11 @@ final class MeetingSummaryOwner {
       switch unavailable {
       case .noProvider: return Ending(end: .problem(.noProvider))
       case .notForSummaries: return Ending(end: .problem(.notForSummaries))
-      case .notReady: return Ending(end: .problem(.notReady))
+      case .notReady:
+        if preview == nil, selection.provider == .egM, deps.isEGMWaitingForDownload() {
+          return Ending(end: .waitingForModelDownload, savedMark: true)
+        }
+        return Ending(end: .problem(.notReady))
       case .ollamaTooOld: return Ending(end: .problem(.ollamaTooOld))
       case .noModelChosen: return Ending(end: .problem(.cloudNoModel(selection.provider)))
       }
@@ -1064,12 +1088,7 @@ final class MeetingSummaryOwner {
       ? deps.referenceSources(meetingID).flatMap {
         MeetingDocumentHash.sameBytes($0.plainTranscript, transcript.text) ? $0 : nil
       } : nil
-    let revision =
-      if let size = override?.egOneSize {
-        deps.overrideArtifactRevision(size)
-      } else {
-        deps.artifactRevision(selection.provider)
-      }
+    let revision = deps.artifactRevision(selection.provider)
     return Inputs(
       transcript: transcript, notes: notes, factsBlock: factsBlock,
       summaryInputs: SummaryInputs(
@@ -1204,7 +1223,8 @@ final class MeetingSummaryOwner {
       return .cloudNoModel(selection.provider)
     }
     switch MeetingSummary.capability(
-      selection.provider, model: selection.model, ollamaModelIsRemote: nil)
+      selection.provider, model: selection.model, ollamaModelIsRemote: nil,
+      physicalMemoryBytes: deps.physicalMemoryBytes())
     {
     case .noProvider: return .noProvider
     case .notForSummaries: return .notForSummaries
@@ -1318,6 +1338,13 @@ final class MeetingSummaryOwner {
     settled: Bool, current: Bool
   ) {
     if current { currentAttempt[meetingID] = nil }
+    if case .waitingForModelDownload = end {
+      if current, !terminating, !documents.isForgotten(meetingID) {
+        waitingForModelDownload.insert(meetingID)
+        activity[meetingID] = nil
+      }
+      return
+    }
     if settled {
       let outcome: MeetingSummaryFinishedTelemetry.Outcome
       switch end {
@@ -1326,6 +1353,7 @@ final class MeetingSummaryOwner {
       case .stale: outcome = .stale
       case .cancelled: outcome = .cancelled
       case .nothingToSummarize: outcome = .nothingToSummarize
+      case .waitingForModelDownload: return
       case .problem(.noProvider): outcome = .noProvider
       // #4353 D9: no cloud model chosen is a setup state like an engine that cannot summarize;
       // nothing was attempted, so it never reads as a provider failure.
@@ -1359,7 +1387,8 @@ final class MeetingSummaryOwner {
       activity[meetingID] = .failed(.modelLimit(failure))
       presentLimit(failure, meetingID: meetingID)
     case .problem(let problem): activity[meetingID] = .failed(problem)
-    case .written, .preview, .stale, .cancelled, .nothingToSummarize: activity[meetingID] = nil
+    case .written, .preview, .stale, .cancelled, .nothingToSummarize, .waitingForModelDownload:
+      activity[meetingID] = nil
     }
   }
 

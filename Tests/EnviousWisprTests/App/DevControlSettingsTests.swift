@@ -76,10 +76,10 @@
 
     // MARK: - Catalog
 
-    @Test("the table lists exactly the 101 declared keys, once each, in four kinds")
+    @Test("the table lists exactly the 103 declared keys, once each, in four kinds")
     func catalogMatchesDeclaration() throws {
       let declared = try Self.declaredKeyNames()
-      #expect(declared.count == 101)
+      #expect(declared.count == 103)
       #expect(Set(declared).count == declared.count)
       let listed = DevControlSettings.allKeys.map(DevControlSettings.name)
       #expect(listed == declared)
@@ -90,7 +90,7 @@
 
       let (_, _, settings) = Self.fixture()
       let rows = DevControlSettings.catalog(settings)
-      #expect(rows.count == 101)
+      #expect(rows.count == 103)
       #expect(rows.compactMap { $0["key"] as? String } == declared)
       for row in rows {
         #expect(row["value"] != nil)
@@ -101,7 +101,7 @@
       for row in rows {
         kinds[row["kind"] as? String ?? "?", default: []].append(row["key"] as? String ?? "?")
       }
-      #expect(kinds["direct"]?.count == 61)
+      #expect(kinds["direct"]?.count == 63)
       #expect(kinds["viaOwner"]?.count == 8)
       #expect(kinds["extractedCheck"]?.count == 20)
       #expect(kinds["staging"]?.count == 12)
@@ -257,6 +257,10 @@
       bool(
         "meetingUseCalendarForNames", \.meetingUseCalendarForNames,
         fires: .meetingUseCalendarForNames),
+      text("meetingSummaryUserName", \.meetingSummaryUserName, fires: .meetingSummaryUserName),
+      text(
+        "meetingSummaryUserContext", \.meetingSummaryUserContext,
+        fires: .meetingSummaryUserContext),
       text("meetingCallDetection", \.meetingCallDetection, fires: .meetingCallDetection),
       text("meetingCallAppsOff", \.meetingCallAppsOff, fires: .meetingCallAppsOff),
       text("meetingCallNoCounts", \.meetingCallNoCounts, fires: .meetingCallNoCounts),
@@ -343,7 +347,8 @@
         name: "spokenPunctuation",
         wire: { settings in
           let enabled = settings.spokenPunctuation.enabled ? "false" : "true"
-          return #"{"enabled":\#(enabled),"startWordOverrides":{"en":"zebra"},"englishPeriodWord":true}"#
+          return
+            #"{"enabled":\#(enabled),"startWordOverrides":{"en":"zebra"},"englishPeriodWord":true}"#
         },
         holds: { $0.spokenPunctuation.startWordOverrides == ["en": "zebra"] },
         fires: .spokenPunctuation),
@@ -409,7 +414,8 @@
         "recordingStorageWarningThreshold", \.recordingStorageWarningThreshold, [.gb5, .none],
         fires: .recordingStorageWarningThreshold),
       choice(
-        "recordingThresholdBehavior", \.recordingThresholdBehavior, [.removeOldestDictations, .ask],
+        "recordingThresholdBehavior", \.recordingThresholdBehavior,
+        [.removeOldestDictations, .ask],
         fires: .recordingThresholdBehavior),
     ]
 
@@ -479,8 +485,8 @@
         }
         exercised += 1
       }
-      #expect(exercised == 100)
-      #expect(readChecks == 101)
+      #expect(exercised == 102)
+      #expect(readChecks == 103)
     }
 
     @Test("hasCompletedOnboarding is the onboarding alias; forcing it moves onboardingState")
@@ -547,7 +553,10 @@
       (.spokenPunctuation, #"{"enabled":true,"startWordOverrides":{}}"#),
       (.spokenPunctuation, #"{"enabled":true,"startWordOverrides":{},"englishPeriodWord":"no"}"#),
       (.spokenPunctuation, #"{"enabled":1,"startWordOverrides":{},"englishPeriodWord":true}"#),
-      (.spokenPunctuation, #"{"enabled":true,"startWordOverrides":{"en":4},"englishPeriodWord":true}"#),
+      (
+        .spokenPunctuation,
+        #"{"enabled":true,"startWordOverrides":{"en":4},"englishPeriodWord":true}"#
+      ),
       (.inputChannelByDeviceUID, #"{"dev":1.5}"#),
       (.inputChannelByDeviceUID, #"{"dev":"1"}"#),
       (.inputChannelByDeviceUID, #"[1]"#),
@@ -603,7 +612,9 @@
       #expect(settings.inputChannelByDeviceUID == ["dev": Int.min])
     }
 
-    @Test("force assigns a locked language with an empty code; the screen's catalog check is not force's")
+    @Test(
+      "force assigns a locked language with an empty code; the screen's catalog check is not force's"
+    )
     func forcedEmptyLanguageCode() throws {
       let (_, defaults, settings) = Self.fixture()
       #expect(
@@ -682,8 +693,9 @@
 
     private static func pillWrite(
       _ name: String, _ value: String, capability: PillWordsCapability, force: Bool = false,
-      start: (withoutWords: RecordingPillDesign, withWords: RecordingPillDesign, preview: Bool)
-        = (.levelRail, .readingWell, false)
+      start: (withoutWords: RecordingPillDesign, withWords: RecordingPillDesign, preview: Bool) = (
+        .levelRail, .readingWell, false
+      )
     ) throws -> PillWrite {
       let (_, _, settings) = Self.fixture()
       settings.recordingPillDesignWithoutWords = start.withoutWords
@@ -765,7 +777,8 @@
     @Test("pill writes refuse a non-design value before any change")
     func pillWriteDecodesFirst() throws {
       for value in [#""nope""#, "3", "null"] {
-        let write = try Self.pillWrite("recordingPillDesignWithWords", value, capability: .available)
+        let write = try Self.pillWrite(
+          "recordingPillDesignWithWords", value, capability: .available)
         #expect(write.outcome.code == "badValue", "\(value)")
         #expect(write.fired.isEmpty)
       }
@@ -821,7 +834,8 @@
       #expect(auto.fired.allSatisfy { $0.1 })
     }
 
-    @Test("the SELECTED engine's picker decides: a code Parakeet does not offer is refused there only")
+    @Test(
+      "the SELECTED engine's picker decides: a code Parakeet does not offer is refused there only")
     func selectedBackendRestriction() throws {
       let offered = try #require(LanguageLockOptions.lockableCodes(for: .parakeet))
       let outside = try #require(
@@ -928,7 +942,7 @@
         if route == .shortcutField { shortcutFields.insert(DevControlSettings.name(key)) }
       }
       #expect(shortcutFields == Self.shortcutNames)
-      #expect(counts[.typed] == 73)
+      #expect(counts[.typed] == 75)
       #expect(counts[.modelCatalog] == 1)
       #expect(counts[.inputDevice] == 2)
       #expect(counts[.spokenPunctuation] == 1)
@@ -943,7 +957,7 @@
       #expect(counts[.channelCommand] == 1)
       #expect(counts[.shortcutField] == 10)
       #expect(counts[.shortcutBinding] == 1)
-      #expect(counts.values.reduce(0, +) == 101)
+      #expect(counts.values.reduce(0, +) == 103)
       #expect(DevControlSettings.route(.llmModel) == .modelCatalog)
       #expect(DevControlSettings.route(.hasCompletedOnboarding) == .typed)
     }
@@ -1044,10 +1058,12 @@
       }
     }
 
-    @Test("checked shortcuts refuse out-of-range codes without saving or notifying",
+    @Test(
+      "checked shortcuts refuse out-of-range codes without saving or notifying",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/3807"))
     func checkedShortcutKeyRange() {
-      let cases: [(ShortcutRole, UInt16)] = ShortcutRole.allCases.map { ($0, 128) }
+      let cases: [(ShortcutRole, UInt16)] =
+        ShortcutRole.allCases.map { ($0, 128) }
         + [(.record, UInt16.max)]
       for (role, keyCode) in cases {
         let (suite, defaults, settings) = Self.fixture()
@@ -1066,14 +1082,16 @@
       // Admission boundaries, not a claim that every number corresponds to a physical key.
       for code: UInt16 in [0, 127] {
         let (_, _, settings) = Self.fixture()
-        #expect(DevControlSettings.setShortcut(
-          .record, keyCode: code, modifiers: [.control, .shift], to: settings)
-          == .written(forced: false))
+        #expect(
+          DevControlSettings.setShortcut(
+            .record, keyCode: code, modifiers: [.control, .shift], to: settings)
+            == .written(forced: false))
         #expect(settings.toggleKeyCode == code)
       }
     }
 
-    @Test("individual shortcut fields validate the saved companion and restore attribution",
+    @Test(
+      "individual shortcut fields validate the saved companion and restore attribution",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/3807"))
     func checkedShortcutFieldsPreserveState() throws {
       for priorAttribution in [false, true] {
@@ -1099,18 +1117,21 @@
       }
     }
 
-    @Test("force can stage a high key and a checked compound write can repair it",
+    @Test(
+      "force can stage a high key and a checked compound write can repair it",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/3807"))
     func forcedShortcutCanBeRepaired() throws {
       let (_, defaults, settings) = Self.fixture()
-      #expect(DevControlSettings.write(
-        .toggleKeyCode, value: try Self.wire("65535"), force: true,
-        context: Self.context(), to: settings) == .written(forced: true))
+      #expect(
+        DevControlSettings.write(
+          .toggleKeyCode, value: try Self.wire("65535"), force: true,
+          context: Self.context(), to: settings) == .written(forced: true))
       #expect(settings.toggleKeyCode == UInt16.max)
       #expect(SettingsManager(defaults: defaults).toggleKeyCode == UInt16.max)
-      #expect(DevControlSettings.setShortcut(
-        .record, keyCode: 0, modifiers: [.control, .shift], to: settings)
-        == .written(forced: false))
+      #expect(
+        DevControlSettings.setShortcut(
+          .record, keyCode: 0, modifiers: [.control, .shift], to: settings)
+          == .written(forced: false))
       #expect(settings.toggleKeyCode == 0 && settings.toggleModifiers == [.control, .shift])
     }
 
@@ -1122,7 +1143,8 @@
         DevControlSettings.setShortcut(
           .record, keyCode: ModifierKeyCodes.rightCommand, modifiers: [.command], to: settings)
           == .written(forced: false))
-      #expect(settings.toggleKeyCode == ModifierKeyCodes.rightCommand && settings.toggleModifiers == [])
+      #expect(
+        settings.toggleKeyCode == ModifierKeyCodes.rightCommand && settings.toggleModifiers == [])
       // A chord keeps only Command, Option, Control and Shift.
       #expect(
         DevControlSettings.setShortcut(
@@ -1171,13 +1193,15 @@
       #expect(
         DevControlSettings.write(
           .copyLastKeyCode, value: try Self.wire("9"), force: false, context: Self.context(),
-          to: settings).code == "checkFailed")
+          to: settings
+        ).code == "checkFailed")
       #expect(
         DevControlSettings.setShortcut(
           .copyLast, keyCode: 9, modifiers: [.control, .shift], to: settings)
           == .written(forced: false))
       #expect(settings.copyLastKeyCode == 9 && settings.copyLastModifiers == [.control, .shift])
-      #expect(settings.pasteLastKeyCode == 9 && settings.pasteLastModifiers == [.control, .command])
+      #expect(
+        settings.pasteLastKeyCode == 9 && settings.pasteLastModifiers == [.control, .command])
     }
 
     @Test("force still stages a clashing or unusual shortcut field as given")
@@ -1212,18 +1236,23 @@
         #expect(fired.contains(row.fires), "\(row.name) fired \(fired)")
         written += 1
       }
-      #expect(written == 73)
+      #expect(written == 75)
     }
 
-    private static func model(_ id: String, _ provider: LLMProvider, available: Bool = true, remote: Bool = false)
+    private static func model(
+      _ id: String, _ provider: LLMProvider, available: Bool = true, remote: Bool = false
+    )
       -> LLMModelInfo
     {
-      LLMModelInfo(id: id, displayName: id, provider: provider, availability: available ? .available : .confirmedUnavailable, isRemote: remote)
+      LLMModelInfo(
+        id: id, displayName: id, provider: provider,
+        availability: available ? .available : .confirmedUnavailable, isRemote: remote)
     }
 
     /// #4353 D6: an ordinary model write is admitted exactly when the menu offers the row; a
     /// row the cloud model list hides is refused, and a forced write is unchanged.
-    @Test("an ordinary model write refuses a row the cloud model list hides; forced writes still land")
+    @Test(
+      "an ordinary model write refuses a row the cloud model list hides; forced writes still land")
     func hiddenListRowIsNotAdmitted() throws {
       let (_, _, settings) = Self.fixture()
       settings.llmProvider = .openAI
@@ -1233,7 +1262,8 @@
             .utf8)
       ).get()
       let catalog = DevControlSettings.ModelCatalog(
-        provider: .openAI, models: [Self.model("gpt-hidden", .openAI), Self.model("gpt-open", .openAI)])
+        provider: .openAI,
+        models: [Self.model("gpt-hidden", .openAI), Self.model("gpt-open", .openAI)])
       func write(_ id: String, force: Bool = false) throws -> DevControlSettings.SetOutcome {
         DevControlSettings.write(
           .llmModel, value: try Self.wire("\"\(id)\""), force: force,
@@ -1261,7 +1291,9 @@
       }
       let catalog = DevControlSettings.ModelCatalog(
         provider: .openAI, models: [Self.model("gpt-maybe", .openAI)])
-      func write(_ list: CloudModelList, force: Bool = false) throws -> DevControlSettings.SetOutcome {
+      func write(_ list: CloudModelList, force: Bool = false) throws
+        -> DevControlSettings.SetOutcome
+      {
         DevControlSettings.write(
           .llmModel, value: try Self.wire(#""gpt-maybe""#), force: force,
           context: Self.context(catalog: catalog, list: list), to: settings)
@@ -1274,7 +1306,9 @@
       #expect(settings.llmModel == "gpt-maybe")
     }
 
-    @Test("the import provider: a pick seeds then overrides, null follows dictation, none is its own choice")
+    @Test(
+      "the import provider: a pick seeds then overrides, null follows dictation, none is its own choice"
+    )
     func importProviderRoute() throws {
       let (_, _, settings) = Self.fixture()
       settings.llmProvider = .openAI
@@ -1310,13 +1344,17 @@
       settings.llmModel = "gpt-dictation"
       let catalog = DevControlSettings.ModelCatalog(
         provider: .openAI, models: [Self.model("gpt-import", .openAI)])
-      func write(_ id: Any, _ catalog: DevControlSettings.ModelCatalog) -> DevControlSettings.SetOutcome {
+      func write(_ id: Any, _ catalog: DevControlSettings.ModelCatalog)
+        -> DevControlSettings.SetOutcome
+      {
         DevControlSettings.write(
           .fileImportLLMModel, value: id, force: false, context: Self.context(catalog: catalog),
           to: settings)
       }
       #expect(write("gpt-missing", catalog).code == "badValue")
-      #expect(write("gpt-import", .init(provider: .gemini, models: catalog.models)).code == "catalogUnavailable")
+      #expect(
+        write("gpt-import", .init(provider: .gemini, models: catalog.models)).code
+          == "catalogUnavailable")
       #expect(write(5, catalog).code == "badValue")
       #expect(settings.fileImportLLMProvider == nil, "a refusal never creates the override")
       #expect(write("gpt-import", catalog) == .written(forced: false))
@@ -1325,7 +1363,9 @@
       #expect(settings.llmModel == "gpt-dictation")
     }
 
-    @Test("an Ollama model write needs that surface's provider to be Ollama, then takes the menu's path")
+    @Test(
+      "an Ollama model write needs that surface's provider to be Ollama, then takes the menu's path"
+    )
     func ollamaModelRoutes() throws {
       let (_, _, settings) = Self.fixture()
       settings.llmProvider = .openAI
@@ -1372,22 +1412,34 @@
 
     @Test("an ordinary summary provider write takes only what the Summaries tab offers")
     func summaryProviderWriteRespectsTheTab() throws {
-      let (_, _, settings) = Self.fixture()
-      settings.meetingSummaryLLMProvider = .openAI
-      func write(_ json: String) throws -> DevControlSettings.SetOutcome {
+      let defaults16 = TestDefaults.suite("ew.tests.3765.settings.\(UUID().uuidString)")!
+      let settings16 = SettingsManager(defaults: defaults16, physicalMemoryBytes: 16 * (1 << 30))
+      settings16.onboardingState = .completed
+      settings16.meetingSummaryLLMProvider = .openAI
+      func write(_ json: String, to target: SettingsManager = settings16) throws
+        -> DevControlSettings.SetOutcome
+      {
         DevControlSettings.write(
           .meetingSummaryLLMProvider, value: try Self.wire(json), force: false,
-          context: Self.context(catalog: .init(provider: .openAI, models: [])), to: settings)
+          context: Self.context(catalog: .init(provider: .openAI, models: [])), to: target)
       }
-      for refused in ["\"s1Mini\"", "\"none\""] {
+      for refused in ["\"s1Mini\"", "\"none\"", "\"egOne\""] {
         #expect(try write(refused).code == "checkFailed", "\(refused)")
       }
-      #expect(settings.meetingSummaryLLMProvider == .openAI, "a refusal writes nothing")
-      // #4319: EG-1 writes summaries now, so the tab offers it and the door takes it.
-      #expect(try write("\"egOne\"") == .written(forced: false))
-      #expect(settings.meetingSummaryLLMProvider == .egOne)
+      #expect(settings16.meetingSummaryLLMProvider == .openAI, "a refusal writes nothing")
+      // #4443: EG-M replaces EG-1 for summaries on 16 GiB+ Macs, so the tab offers it and the door takes it.
+      #expect(try write("\"egM\"") == .written(forced: false))
+      #expect(settings16.meetingSummaryLLMProvider == .egM)
       #expect(try write("\"claude\"") == .written(forced: false))
-      #expect(settings.meetingSummaryLLMProvider == .claude)
+      #expect(settings16.meetingSummaryLLMProvider == .claude)
+
+      // Below 16 GiB, EG-M is also refused by the ordinary Summaries-tab write.
+      let defaults8 = TestDefaults.suite("ew.tests.3765.settings.\(UUID().uuidString)")!
+      let settings8 = SettingsManager(defaults: defaults8, physicalMemoryBytes: 8 * (1 << 30))
+      settings8.onboardingState = .completed
+      settings8.meetingSummaryLLMProvider = .openAI
+      #expect(try write("\"egM\"", to: settings8).code == "checkFailed")
+      #expect(settings8.meetingSummaryLLMProvider == .openAI)
     }
 
     @Test("channel.set takes an input a connected multi-input device has, and only that device's")
@@ -1397,10 +1449,12 @@
       let context = Self.context(channels: ["mic-a": 4, "mic-b": 4, "mono": 1])
       var fired: [(SettingsManager.SettingKey, Bool)] = []
       settings.onChange = { fired.append(($0, settings.isDevControlWrite)) }
-      #expect(DevControlSettings.setChannel(3, for: "mic-a", context: context, to: settings)
-        == .written(forced: false))
-      #expect(DevControlSettings.setChannel(0, for: "mic-a", context: context, to: settings)
-        == .written(forced: false))
+      #expect(
+        DevControlSettings.setChannel(3, for: "mic-a", context: context, to: settings)
+          == .written(forced: false))
+      #expect(
+        DevControlSettings.setChannel(0, for: "mic-a", context: context, to: settings)
+          == .written(forced: false))
       #expect(settings.inputChannelByDeviceUID == ["mic-a": 0, "mic-b": 2])
       #expect(fired.map(\.0) == [.inputChannelByDeviceUID, .inputChannelByDeviceUID])
       #expect(fired.allSatisfy { $0.1 } && settings.isDevControlWrite == false)
@@ -1485,7 +1539,8 @@
         // The menu's write is the cloud-model field; the running app mirrors it into the Ollama
         // field (`PipelineSettingsSync`), which these tests do not run.
         #expect(
-          PolishSettings.cloudModel(on: surface, in: settings) == id, "\(DevControlSettings.name(key))")
+          PolishSettings.cloudModel(on: surface, in: settings) == id,
+          "\(DevControlSettings.name(key))")
         #expect(settings.isDevControlWrite == false)
         if surface == .fileImport {
           #expect(settings.llmModel == dictationBefore)
@@ -1584,7 +1639,8 @@
         #expect(discovery.discoveredModels.map(\.id) == ["gemini-3.7-flash"])
       }
     }
-    @Test("an ordinary llmModel write admits only an offered model from the current provider's catalog")
+    @Test(
+      "an ordinary llmModel write admits only an offered model from the current provider's catalog")
     func modelAdmission() throws {
       let (_, _, settings) = Self.fixture()
       settings.llmProvider = .openAI
@@ -1604,7 +1660,9 @@
       #expect(write("gpt-dev-locked", catalog).code == "badValue")
       #expect(write("gpt-dev-missing", catalog).code == "badValue")
       #expect(write(7, catalog).code == "badValue")
-      #expect(write("gpt-dev-a", .init(provider: .gemini, models: catalog.models)).code == "catalogUnavailable")
+      #expect(
+        write("gpt-dev-a", .init(provider: .gemini, models: catalog.models)).code
+          == "catalogUnavailable")
       #expect(write("gpt-dev-a", .init(provider: nil, models: [])).code == "catalogUnavailable")
       #expect(write("gpt-dev-a", .init(provider: .openAI, models: [])).code == "catalogUnavailable")
       #expect(settings.llmModel == start)
@@ -1636,7 +1694,9 @@
       for fixed in [LLMProvider.appleIntelligence, .egOne, .s1Mini, .none] {
         settings.llmProvider = fixed
         let pinned = settings.llmModel
-        #expect(write("anything", .init(provider: fixed, models: [Self.model("anything", fixed)])).code == "badValue")
+        #expect(
+          write("anything", .init(provider: fixed, models: [Self.model("anything", fixed)])).code
+            == "badValue")
         #expect(settings.llmModel == pinned)
       }
       // Force still stages any id, catalog or not.
@@ -1646,7 +1706,9 @@
           == .written(forced: true))
     }
 
-    @Test("an ordinary microphone write checks the device is connected, then writes override then selection")
+    @Test(
+      "an ordinary microphone write checks the device is connected, then writes override then selection"
+    )
     func inputDeviceRoute() throws {
       for key in [
         SettingsManager.SettingKey.selectedInputDeviceUID, .preferredInputDeviceIDOverride,
@@ -1656,35 +1718,52 @@
         settings.onChange = { fired.append($0) }
         let connected = Self.context(connected: ["mic-a"])
 
-        #expect(DevControlSettings.write(key, value: "mic-b", force: false, context: connected, to: settings).code == "checkFailed")
+        #expect(
+          DevControlSettings.write(
+            key, value: "mic-b", force: false, context: connected, to: settings
+          ).code == "checkFailed")
         #expect(fired.isEmpty)
-        #expect(DevControlSettings.write(key, value: 4, force: false, context: connected, to: settings).code == "badValue")
+        #expect(
+          DevControlSettings.write(key, value: 4, force: false, context: connected, to: settings)
+            .code == "badValue")
 
-        #expect(DevControlSettings.write(key, value: "mic-a", force: false, context: connected, to: settings) == .written(forced: false))
+        #expect(
+          DevControlSettings.write(
+            key, value: "mic-a", force: false, context: connected, to: settings)
+            == .written(forced: false))
         #expect(fired == [.preferredInputDeviceIDOverride, .selectedInputDeviceUID])
         #expect(settings.preferredInputDeviceIDOverride == "mic-a")
         #expect(settings.selectedInputDeviceUID == "mic-a")
         #expect(defaults.string(forKey: "selectedInputDeviceUID") == "mic-a")
 
         fired.removeAll()
-        #expect(DevControlSettings.write(key, value: "", force: false, context: connected, to: settings) == .written(forced: false))
+        #expect(
+          DevControlSettings.write(key, value: "", force: false, context: connected, to: settings)
+            == .written(forced: false))
         #expect(fired == [.preferredInputDeviceIDOverride, .selectedInputDeviceUID])
         #expect(settings.preferredInputDeviceIDOverride == "")
         #expect(settings.selectedInputDeviceUID == "")
 
         // Force stages a disconnected device on the addressed field only.
-        #expect(DevControlSettings.write(key, value: "mic-z", force: true, context: connected, to: settings) == .written(forced: true))
+        #expect(
+          DevControlSettings.write(
+            key, value: "mic-z", force: true, context: connected, to: settings)
+            == .written(forced: true))
       }
     }
 
-    @Test("an ordinary spoken-punctuation write validates every start word first, then commits and resets through the owners")
+    @Test(
+      "an ordinary spoken-punctuation write validates every start word first, then commits and resets through the owners"
+    )
     func spokenPunctuationRoute() throws {
       let (_, _, settings) = Self.fixture()
-      settings.spokenPunctuation = SpokenPunctuationSettings(enabled: false, startWordOverrides: [:], englishPeriodWord: true)
+      settings.spokenPunctuation = SpokenPunctuationSettings(
+        enabled: false, startWordOverrides: [:], englishPeriodWord: true)
       let german = try #require(SpokenPunctuationRules.startWordDefault(for: "de"))
       try #require(german.isEmpty == false, "German has a default start word")
       // A non-default German override, set through the owner (not through the door).
-      #expect(settings.commitSpokenPunctuationStartWord("zebra", language: "de") == .accepted("zebra"))
+      #expect(
+        settings.commitSpokenPunctuationStartWord("zebra", language: "de") == .accepted("zebra"))
       try #require(settings.spokenPunctuation.startWordOverrides == ["de": "zebra"])
 
       func write(_ json: String) throws -> DevControlSettings.SetOutcome {
@@ -1693,40 +1772,67 @@
           to: settings)
       }
       // One bad entry refuses the whole request: nothing changes, not even `enabled`.
-      let bad = try write(#"{"enabled":true,"startWordOverrides":{"fr":"lapin","de":"two words"},"englishPeriodWord":true}"#)
+      let bad = try write(
+        #"{"enabled":true,"startWordOverrides":{"fr":"lapin","de":"two words"},"englishPeriodWord":true}"#
+      )
       #expect(bad.code == "checkFailed")
-      #expect(settings.spokenPunctuation == SpokenPunctuationSettings(enabled: false, startWordOverrides: ["de": "zebra"], englishPeriodWord: true))
-      #expect(try write(#"{"enabled":true,"startWordOverrides":{"en-US":"zebra"},"englishPeriodWord":true}"#).code == "checkFailed")
+      #expect(
+        settings.spokenPunctuation
+          == SpokenPunctuationSettings(
+            enabled: false, startWordOverrides: ["de": "zebra"], englishPeriodWord: true))
+      #expect(
+        try write(
+          #"{"enabled":true,"startWordOverrides":{"en-US":"zebra"},"englishPeriodWord":true}"#
+        ).code == "checkFailed")
       #expect(try write(#"{"enabled":true}"#).code == "badValue")
       let twoKeys = try write(#"{"enabled":true,"startWordOverrides":{}}"#)
       #expect(twoKeys.code == "badValue")
       #expect(twoKeys.message.contains("englishPeriodWord"))
 
       // A good request: enable, a new French word, German absent (reset to its default).
-      #expect(try write(#"{"enabled":true,"startWordOverrides":{"fr":"lapin"},"englishPeriodWord":true}"#) == .written(forced: false))
+      #expect(
+        try write(#"{"enabled":true,"startWordOverrides":{"fr":"lapin"},"englishPeriodWord":true}"#)
+          == .written(forced: false))
       #expect(settings.spokenPunctuation.enabled == true)
       #expect(settings.spokenPunctuation.startWordOverrides == ["fr": "lapin"])
 
       // The owner's normalization still applies: German's own default stores no override.
-      #expect(try write(#"{"enabled":true,"startWordOverrides":{"fr":"lapin","de":"\#(german)"},"englishPeriodWord":true}"#) == .written(forced: false))
+      #expect(
+        try write(
+          #"{"enabled":true,"startWordOverrides":{"fr":"lapin","de":"\#(german)"},"englishPeriodWord":true}"#
+        ) == .written(forced: false))
       #expect(settings.spokenPunctuation.startWordOverrides == ["fr": "lapin"])
 
       // #4216: the period switch is written through the same checked route, and only it changes.
-      #expect(try write(#"{"enabled":true,"startWordOverrides":{"fr":"lapin"},"englishPeriodWord":false}"#) == .written(forced: false))
-      #expect(settings.spokenPunctuation == SpokenPunctuationSettings(enabled: true, startWordOverrides: ["fr": "lapin"], englishPeriodWord: false))
+      #expect(
+        try write(
+          #"{"enabled":true,"startWordOverrides":{"fr":"lapin"},"englishPeriodWord":false}"#)
+          == .written(forced: false))
+      #expect(
+        settings.spokenPunctuation
+          == SpokenPunctuationSettings(
+            enabled: true, startWordOverrides: ["fr": "lapin"], englishPeriodWord: false))
       // A refused request leaves the period switch untouched too.
-      #expect(try write(#"{"enabled":true,"startWordOverrides":{"de":"two words"},"englishPeriodWord":true}"#).code == "checkFailed")
+      #expect(
+        try write(
+          #"{"enabled":true,"startWordOverrides":{"de":"two words"},"englishPeriodWord":true}"#
+        ).code == "checkFailed")
       #expect(settings.spokenPunctuation.englishPeriodWord == false)
-      #expect(DevControlSettings.Codec.encode(settings.spokenPunctuation)["englishPeriodWord"] as? Bool == false)
+      #expect(
+        DevControlSettings.Codec.encode(settings.spokenPunctuation)["englishPeriodWord"] as? Bool
+          == false)
     }
 
-    @Test("an ordinary spoken-punctuation write refuses a stored map holding a key only force could stage")
+    @Test(
+      "an ordinary spoken-punctuation write refuses a stored map holding a key only force could stage"
+    )
     func spokenPunctuationRefusesStagedRegionalKey() throws {
       let (suite, defaults, settings) = Self.fixture()
       #expect(
         DevControlSettings.forceWrite(
           .spokenPunctuation,
-          value: try Self.wire(#"{"enabled":false,"startWordOverrides":{"de-DE":"zebra"},"englishPeriodWord":true}"#),
+          value: try Self.wire(
+            #"{"enabled":false,"startWordOverrides":{"de-DE":"zebra"},"englishPeriodWord":true}"#),
           to: settings) == .written(forced: true))
       let before = settings.spokenPunctuation
       let stored = defaults.persistentDomain(forName: suite) as NSDictionary?
@@ -1734,7 +1840,8 @@
       settings.onChange = { fired.append($0) }
 
       let outcome = DevControlSettings.write(
-        .spokenPunctuation, value: try Self.wire(#"{"enabled":true,"startWordOverrides":{},"englishPeriodWord":true}"#),
+        .spokenPunctuation,
+        value: try Self.wire(#"{"enabled":true,"startWordOverrides":{},"englishPeriodWord":true}"#),
         force: false, context: Self.context(), to: settings)
       #expect(outcome.code == "checkFailed")
       #expect(settings.spokenPunctuation == before)
@@ -1760,13 +1867,16 @@
       try write(.fillerRemovalEnabled, settings.fillerRemovalEnabled ? "false" : "true")
       try write(.llmModel, #""gpt-dev-a""#)
       try write(.selectedInputDeviceUID, #""mic-a""#)
-      try write(.spokenPunctuation, #"{"enabled":true,"startWordOverrides":{"fr":"lapin"},"englishPeriodWord":true}"#)
+      try write(
+        .spokenPunctuation,
+        #"{"enabled":true,"startWordOverrides":{"fr":"lapin"},"englishPeriodWord":true}"#)
       try write(.hasCompletedOnboarding, "false")
       try write(.toggleKeyCode, "33", force: true)
       try write(.llmProvider, #""none""#, force: true)
 
       let keys = Set(seen.map(\.0))
-      for key in [SettingsManager.SettingKey.fillerRemovalEnabled, .llmModel,
+      for key in [
+        SettingsManager.SettingKey.fillerRemovalEnabled, .llmModel,
         .preferredInputDeviceIDOverride, .selectedInputDeviceUID, .spokenPunctuation,
         .onboardingState, .toggleKeyCode, .llmProvider,
       ] {

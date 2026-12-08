@@ -43,14 +43,6 @@ enum ProviderStatusMapping {
         install: facts.egOneInstall, health: facts.egOneHealth,
         healthApplies: context.selected && context.healthApplies)
     case .egM:
-      if !SettingsManager.supportsEGMOnThisMac {
-        return ProviderStatus(
-          label: String(localized: "Unavailable", comment: "AI Polish provider status chip."),
-          tone: .unavailable)
-      }
-      if case .notInstalled = facts.egMInstall, case .installed = facts.egOneInstall {
-        return ProviderStatus(label: "Using EG-1", tone: .needsSetup)
-      }
       return local(install: facts.egMInstall, health: .green, healthApplies: false)
     case .s1Mini:
       return local(

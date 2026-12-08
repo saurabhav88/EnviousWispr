@@ -65,13 +65,11 @@ public enum MeetingSummary {
   /// runs elsewhere). Unknown counts as LOCAL here, the opposite of Transcribe a File's privacy
   /// default, because the mistakes differ: treating a hosted model as local only makes the
   /// summary wait for dictation, while treating a local model as hosted would run it beside
-  /// dictation. S1-mini is refused under any provider, and EG-1 through Ollama (a tagged Ollama
-  /// reference), by the same identity helpers the connector routes on. Native EG-1 writes
-  /// summaries on the bundled server (#4319), which the app lends to one summary attempt at a
-  /// time (`EGOneSummaryEngine`); `MeetingSummaryProviders.prepare` cannot reach that server and
-  /// still refuses it.
+  /// dictation. S1-mini, EG-1 (retired from summaries in favor of EG-M), and EG-1/S1-mini through
+  /// Ollama are refused.
   public static func capability(
-    _ provider: LLMProvider, model: String, ollamaModelIsRemote: Bool?
+    _ provider: LLMProvider, model: String, ollamaModelIsRemote: Bool?,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
   ) -> Capability {
     switch provider {
     case .openAI, .gemini, .claude: return .supported(.hosted)
@@ -80,8 +78,11 @@ public enum MeetingSummary {
         return .notForSummaries
       }
       return .supported(ollamaModelIsRemote == true ? .hosted : .local)
-    case .appleIntelligence, .egOne, .egM: return .supported(.local)
-    case .s1Mini: return .notForSummaries
+    case .appleIntelligence: return .supported(.local)
+    case .egM:
+      return LLMProvider.isEGMSupported(physicalMemoryBytes: physicalMemoryBytes)
+        ? .supported(.local) : .notForSummaries
+    case .egOne, .s1Mini: return .notForSummaries
     case .none: return .noProvider
     }
   }
