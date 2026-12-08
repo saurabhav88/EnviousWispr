@@ -3747,7 +3747,7 @@ package final class WisprBootstrapper {
     modelDelivery.drainEGMHoldersBeforeRemoval = {
       [weak meetingCoordinator, weak egmSummaryEngine] in
       await meetingCoordinator?.summaries?.cancelEGMAttemptsForRemoval()
-      await egmSummaryEngine?.stopForRemoval()
+      return await egmSummaryEngine?.stopForRemoval() ?? true
     }
     modelDelivery.startEGMAutoDownload(
       isSetUp: { [settings] in settings.meetingOnboardingComplete },

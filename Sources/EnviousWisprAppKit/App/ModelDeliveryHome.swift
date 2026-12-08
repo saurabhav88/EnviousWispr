@@ -2272,7 +2272,7 @@ final class ModelDeliveryHome {
   /// Fired on any `egmState` update so `PolishSetupMonitor` refreshes readiness.
   var onEGMStateChanged: (@MainActor () -> Void)?
   /// Awaited before deleting EG-M files so active summary attempts and child processes exit first.
-  var drainEGMHoldersBeforeRemoval: (() async -> Void)?
+  var drainEGMHoldersBeforeRemoval: (() async -> Bool)?
 
   private var isEGMSetUp: (@MainActor () -> Bool)?
   private var isEGMSummaryProviderSelected: (@MainActor () -> Bool)?
@@ -2522,9 +2522,14 @@ final class ModelDeliveryHome {
     egmIntentEpoch += 1
     cancelEGMTransfer()
     egmRemovalTask = Task { [weak self] in
-      await self?.drainEGMHoldersBeforeRemoval?()
+      defer { self?.egmRemovalTask = nil }
+      await self?.egmPendingCancel?.value
+      while self?.egmCancelRunning == true, let pending = self?.egmPendingCancel {
+        await pending.value
+      }
+      let drained = await self?.drainEGMHoldersBeforeRemoval?() ?? true
+      guard drained else { return }
       _ = await handle.remove()
-      self?.egmRemovalTask = nil
     }
   }
 

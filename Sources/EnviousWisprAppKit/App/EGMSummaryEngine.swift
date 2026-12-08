@@ -98,6 +98,8 @@ final class EGMSummaryEngine {
   private var activeBorrowCount = 0
   private var activeTeardowns: [ObjectIdentifier: Task<Void, Never>] = [:]
   private var activeOrphanSweepTask: Task<Void, Never>?
+  private var activeOrphanSweepToken: UInt64 = 0
+  private var lingeringProcesses: [ObjectIdentifier: Process] = [:]
   private let send: LocalPolishHelperExchange.Perform
   private let customVocabulary: @MainActor () -> String
   private let modelDirectoryProvider: @MainActor () -> URL
@@ -153,7 +155,7 @@ final class EGMSummaryEngine {
 
   /// Stops and awaits any running EG-M helper and teardown/sweep tasks before model removal deletes
   /// files on disk, without setting `isTerminating` so a subsequent re-download works in the same launch.
-  func stopForRemoval() async {
+  func stopForRemoval() async -> Bool {
     activeRemovalCount += 1
     removalEpoch &+= 1
     defer { activeRemovalCount -= 1 }
@@ -179,6 +181,20 @@ final class EGMSummaryEngine {
         break
       }
     }
+    lingeringProcesses = lingeringProcesses.filter { $0.value.isRunning }
+    if !lingeringProcesses.isEmpty {
+      for proc in lingeringProcesses.values where proc.isRunning {
+        kill(proc.processIdentifier, SIGKILL)
+      }
+      let retryDeadline = ContinuousClock.now + .seconds(1)
+      while ContinuousClock.now < retryDeadline {
+        lingeringProcesses = lingeringProcesses.filter { $0.value.isRunning }
+        if lingeringProcesses.isEmpty { break }
+        try? await Task.sleep(for: .milliseconds(50))
+      }
+      lingeringProcesses = lingeringProcesses.filter { $0.value.isRunning }
+    }
+    return lingeringProcesses.isEmpty
   }
 
   private func awaitActiveTeardowns() async {
@@ -188,34 +204,44 @@ final class EGMSummaryEngine {
   }
 
   private func terminateAndAwaitExitTracking(child: OwnedChild) async {
+    let token = ObjectIdentifier(child.process)
     let task = Task {
       await Self.terminateAndAwaitExit(child: child)
     }
-    let token = ObjectIdentifier(child.process)
     activeTeardowns[token] = task
-    await task.value
+    let exited = await task.value
     activeTeardowns.removeValue(forKey: token)
+    if !exited && child.process.isRunning {
+      lingeringProcesses[token] = child.process
+    } else {
+      lingeringProcesses.removeValue(forKey: token)
+    }
   }
 
   private func runOrphanSweep(binaryPath: String, requireIdle: Bool) async {
-    if let existing = activeOrphanSweepTask {
+    while let existing = activeOrphanSweepTask {
       await existing.value
       if requireIdle { return }
     }
+    lingeringProcesses = lingeringProcesses.filter { $0.value.isRunning }
     if requireIdle {
       pruneLiveAttempts()
       let hasChild = ownedChild.withLock { $0 != nil }
       guard !hasChild, liveAttempts.isEmpty, activeTeardowns.isEmpty,
-        activeBorrowCount == 0, !isTerminating, !isRemoving
+        lingeringProcesses.isEmpty, activeBorrowCount == 0, !isTerminating, !isRemoving
       else { return }
     }
     // Detached utility task so the synchronous `pkill` + wait never blocks the main actor.
+    activeOrphanSweepToken &+= 1
+    let token = activeOrphanSweepToken
     let sweep = Task.detached(priority: .utility) {
       EGMSummaryEngine.reapOrphans(binaryPath: binaryPath)
     }
     activeOrphanSweepTask = sweep
     await sweep.value
-    activeOrphanSweepTask = nil
+    if activeOrphanSweepToken == token {
+      activeOrphanSweepTask = nil
+    }
   }
 
   /// Sweeps leftover `Runtime/eg-m/llama-server-egm` processes on launch when no attempt is active.
@@ -272,10 +298,10 @@ final class EGMSummaryEngine {
     }
   }
 
-  private nonisolated static func terminateAndAwaitExit(child: OwnedChild) async {
+  private nonisolated static func terminateAndAwaitExit(child: OwnedChild) async -> Bool {
     child.connection.release()
     let proc = child.process
-    guard proc.isRunning else { return }
+    guard proc.isRunning else { return true }
     proc.terminate()
     let deadline = ContinuousClock.now + .seconds(2)
     while proc.isRunning, ContinuousClock.now < deadline {
@@ -283,11 +309,12 @@ final class EGMSummaryEngine {
     }
     if proc.isRunning {
       kill(proc.processIdentifier, SIGKILL)
-      let killDeadline = ContinuousClock.now + .milliseconds(500)
+      let killDeadline = ContinuousClock.now + .seconds(2)
       while proc.isRunning, ContinuousClock.now < killDeadline {
         try? await Task.sleep(for: .milliseconds(25))
       }
     }
+    return !proc.isRunning
   }
 
   @MainActor
@@ -403,6 +430,7 @@ final class EGMSummaryEngine {
       do {
         try await waitForHealthy(process: proc, endpoint: ep, send: engine.send)
         connection.removeKeyFile()
+        _ = try ensureActive(engine: self.engine)
         try await verifyLoRAAdapter(endpoint: ep, send: engine.send)
         _ = try ensureActive(engine: self.engine)
         endpoint = ep
