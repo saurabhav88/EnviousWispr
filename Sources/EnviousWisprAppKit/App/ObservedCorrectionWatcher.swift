@@ -168,10 +168,11 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
 
   /// Plan §3.1 step 4: at most two settled bursts are judged per paste.
   static let maxJudgeCallsPerPaste = 2
-  /// #5281: look-alike lookups one settle may make; later fixes go to the judge as before. Eight
-  /// worst-case lookups (12,000-entry memory on one word, 40-character words) took at most
-  /// 1.19 ms in Release on the M5 Max, inside the 2 ms settle limit (founder decision 8).
-  static let maxLookAlikeLookupsPerSettle = 8
+  /// #5281: look-alike detection lookups one paste may make, misses included; later fixes go to
+  /// the judge as before (founder 2026-12-08). With both save re-checks a settle makes at most six
+  /// lookups; six worst-case lookups (12,000-entry memory on one word, 40-character words) took
+  /// at most 1.03 ms in Release on the M5 Max, inside the 2 ms settle limit (founder decision 8).
+  static let maxLookAlikeLookupsPerPaste = 2
 
   /// A correction the judge called one, or a repeat of a pair it refused
   /// (#3975), held back only because the evidence that the edit was finished
@@ -285,6 +286,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     var settledBursts = 0
     let books = WatchBooks()
     var judgeCalls = 0
+    /// #5281: look-alike detection lookups spent in this paste (`maxLookAlikeLookupsPerPaste`).
+    var lookAlikeLookups = 0
     /// Pairs already reserved for the judge, or handled as a repeat, in this
     /// paste; a later burst never re-sends them.
     var sentPairKeys: Set<String> = []
@@ -730,7 +733,6 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // #5281: so is a fix of a different misheard word that looks like one refused or said no to
     // before this paste, to the same word (the exact pair keeps precedence).
     var judged: [CorrectionCandidateFilter.Filtered] = []
-    var lookAlikeLookups = 0
     for f in eligible {
       guard case .candidate(let expectedTarget) = f.disposition,
         deps.memory.isVerified,
@@ -745,9 +747,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       var lookAlike: LookAlikeEvidence?
       let isRepeat = deps.memory.isRepeat(f.pairKey)
       if !isRepeat, let baseline = witnessBaseline,
-        lookAlikeLookups < Self.maxLookAlikeLookupsPerSettle
+        let spent = watch?.lookAlikeLookups, spent < Self.maxLookAlikeLookupsPerPaste
       {
-        lookAlikeLookups += 1
+        watch?.lookAlikeLookups = spent + 1
         let evidence = LookAlikeEvidence(baseline: baseline, settleEpoch: forgetEpoch)
         if hasWitness(evidence, original: f.run.coreOriginal, corrected: f.run.coreReplacement) {
           lookAlike = evidence
