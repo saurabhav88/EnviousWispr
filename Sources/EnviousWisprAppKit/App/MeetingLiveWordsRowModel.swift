@@ -451,9 +451,9 @@ final class MeetingLiveWordsRowModel {
   /// #5282: whether a language picked now completes a Universal choice and so asks for the
   /// Universal download (`selectLanguage`), with the model not on this Mac: the window says so.
   var languagePickStartsUniversalDownload: Bool {
-    if browsingUniversal { return inventory?.universalInstalled == false }
+    if browsingUniversal { return universalNeedsDownload }
     let saved = environment.settings.meetingLiveWordsEngine
-    guard (saved ?? effectiveEngine) == .universal, inventory?.universalInstalled == false else {
+    guard (saved ?? effectiveEngine) == .universal, universalNeedsDownload else {
       return false
     }
     return saved == nil || environment.settings.meetingLiveWordsLanguage == nil
