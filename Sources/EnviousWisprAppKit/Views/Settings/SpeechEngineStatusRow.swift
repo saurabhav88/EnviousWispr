@@ -325,7 +325,10 @@ struct SpeechEngineStatusRow: View {
         Text(title).settingsReadingCopy()
         Spacer(minLength: 8)
         if let cancel { actionButton(SettingsItemCopy.Engine.fastCancel, primary: false, cancel) }
-        actionButton(SettingsItemCopy.Engine.fastResume, primary: true, resume)
+        actionButton(
+          onSelectEngine == nil
+            ? SettingsItemCopy.Engine.fastResume : MeetingTranscriptionCopy.resumeAndUse,
+          primary: true, resume)
       }
     case .failed(let title, let detail, let retry):
       VStack(alignment: .leading, spacing: 4) {
@@ -366,7 +369,10 @@ struct SpeechEngineStatusRow: View {
 
   private var setUpButton: some View {
     Button(action: setUp) {
-      EnviousButtonLabel(DictationSettingsCopy.Engine.setUpModel, size: .medium)
+      EnviousButtonLabel(
+        onSelectEngine == nil
+          ? DictationSettingsCopy.Engine.setUpModel : MeetingTranscriptionCopy.setUpAndUse,
+        size: .medium)
     }
     .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: !meetingActive)
     .mapRegistration(registers && engine == .whisper ? .whisperModelSetUp : nil)

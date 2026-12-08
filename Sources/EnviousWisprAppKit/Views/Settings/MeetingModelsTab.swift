@@ -856,12 +856,13 @@ struct MeetingTranscriptEngineCard: View {
       fillsHeight: true,
       registersPlace: false,
       footer: {
-        // #4578: the same status line as dictation's Engine tab. #5282: Set up model and Resume
-        // here also pick the card.
+        // #4578: the same status line as dictation's Engine tab. #5282: on a card that is not
+        // the meetings' model, Set up and Resume also pick it, and their labels say so.
         if case .engine(let engine) = item {
           SpeechEngineStatusRow(
             engine: engine.backendType, place: .meetings,
-            onSelectEngine: { model.selectForSetup(engine) }
+            onSelectEngine: engine == model.selectedEngine
+              ? nil : { model.selectForSetup(engine) }
           )
           .padding([.horizontal, .bottom], 16)
         }

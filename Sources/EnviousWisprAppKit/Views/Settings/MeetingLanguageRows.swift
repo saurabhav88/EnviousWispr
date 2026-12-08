@@ -150,7 +150,7 @@ enum MeetingTranscriptionCopy {
     "Auto",
     comment: "EnviousMeet Transcript language window: the first row, which sets no language.")
   static let autoSubtitle = LocalizedStringResource(
-    "No language is set. The model works out the language.",
+    "No language is set. The transcription model uses its default.",
     comment: "EnviousMeet Transcript language window: the line under Auto.")
   static let needsWhisperHeading = LocalizedStringResource(
     "Needs Whisper",
@@ -233,6 +233,12 @@ enum MeetingTranscriptionCopy {
   static let chooseUniversalLanguage = LocalizedStringResource(
     "Choose a Universal language",
     comment: "EnviousMeet Live Preview language window (Apple): switches to Universal, which cannot keep the current language (Cantonese), and shows Universal's languages to choose one.")
+  static let setUpAndUse = LocalizedStringResource(
+    "Set up and use for meetings",
+    comment: "EnviousMeet Transcription model window: on a card that is not the meetings' model, downloads it and makes it the model future meeting transcripts use.")
+  static let resumeAndUse = LocalizedStringResource(
+    "Resume and use for meetings",
+    comment: "EnviousMeet Transcription model window: on a card that is not the meetings' model, resumes its paused download and makes it the model future meeting transcripts use.")
   static let useUniversalAndDownload = LocalizedStringResource(
     "Use Universal and download",
     comment: "EnviousMeet Live Preview language window: switches Live Preview to the Universal engine, which is not downloaded yet; its download follows.")

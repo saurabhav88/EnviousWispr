@@ -38694,29 +38694,6 @@
         }
       }
     },
-    "No language is set. The model works out the language." : {
-      "comment" : "EnviousMeet Transcript language window: the line under Auto.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Sprache festgelegt. Das Modell erkennt die Sprache."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune langue n’est définie. Le modèle détermine la langue."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay ningún idioma configurado. El modelo detecta el idioma."
-          }
-        }
-      }
-    },
     "No language matches your search." : {
       "comment" : "Live Preview settings: packs no search match.",
       "localizations" : {
@@ -93635,6 +93612,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabra"
+          }
+        }
+      }
+    },
+    "No language is set. The transcription model uses its default." : {
+      "comment" : "EnviousMeet Transcript language window: the line under Auto.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Sprache festgelegt. Das Transkriptionsmodell nutzt seine Standardeinstellung."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune langue n’est définie. Le modèle de transcription utilise son réglage par défaut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún idioma configurado. El modelo de transcripción usa su ajuste predeterminado."
+          }
+        }
+      }
+    },
+    "Set up and use for meetings" : {
+      "comment" : "EnviousMeet Transcription model window: on a card that is not the meetings' model, downloads it and makes it the model future meeting transcripts use.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichten und für Meetings verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurer et utiliser pour les réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar y usar para reuniones"
+          }
+        }
+      }
+    },
+    "Resume and use for meetings" : {
+      "comment" : "EnviousMeet Transcription model window: on a card that is not the meetings' model, resumes its paused download and makes it the model future meeting transcripts use.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsetzen und für Meetings verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre et utiliser pour les réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reanudar y usar para reuniones"
           }
         }
       }

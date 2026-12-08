@@ -416,6 +416,15 @@ final class MeetingLiveWordsRowModel {
     await refresh()
   }
 
+  /// #5282: the Apple window's "Choose a Universal language": Universal with no language, so the
+  /// window lists Universal's languages and nothing is saved for, or downloaded before, a pick.
+  func chooseUniversalLanguage() async {
+    selectionGeneration += 1
+    environment.settings.meetingLiveWordsLanguage = nil
+    environment.settings.meetingLiveWordsEngine = .universal
+    await refresh()
+  }
+
   /// The engine the language window lists for: the saved one, else the suggestion's, else
   /// Apple where it runs and Universal elsewhere (#5282: macOS 14 and 15, or Apple not ready,
   /// save no engine until a choice). nil only while the first read has not finished.

@@ -362,8 +362,12 @@ extension LanguagePickerContent {
         title: universalTitle, accessibilityLabel: universalTitle, isEnabled: true,
         isDestructive: false
       ) {
-        Task { await model.selectEngine(.universal) }
-        if keepsLanguage { dismiss() }
+        if keepsLanguage {
+          Task { await model.selectEngine(.universal) }
+          dismiss()
+        } else {
+          Task { await model.chooseUniversalLanguage() }
+        }
       })
     return content
   }
