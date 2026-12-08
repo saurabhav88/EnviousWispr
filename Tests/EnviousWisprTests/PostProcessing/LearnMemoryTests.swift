@@ -995,6 +995,36 @@ struct LearnMemoryTests {
     #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == Self.witness)
   }
 
+  @Test("a witness another copy removes while the buckets are built is read again, never published")
+  func witnessRemovedDuringBucketBuild() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    let memory = Self.memory(dir)
+    await memory.recordJudgeRefusal(Self.witness)
+    let baseline = try #require(memory.witnessBaseline())
+    #expect(Self.lookAlike(memory, baseline) == Self.witness, "control: the witness counts")
+    let fired = Flag()
+    memory.afterWitnessBucketsForTesting = {
+      guard !fired.value else { return }
+      fired.value = true
+      // Another app copy removes the witness, keeping the same store.
+      guard var store = try? Self.readStore(url) else { return }
+      store.pairs[Self.witness] = nil
+      try? Self.writeStore(store, to: url)
+    }
+    _ = await memory.admitRefresh().result()
+    memory.afterWitnessBucketsForTesting = nil
+    #expect(fired.value)
+    #expect(memory.entry(Self.witness) == nil, "the change was read again")
+    #expect(Self.lookAlike(memory, baseline) == nil)
+  }
+
+  /// A flag the worker sets for the test.
+  private final class Flag: @unchecked Sendable {
+    var value = false
+  }
+
   @Test("Remove ends a blocked witness; Restore brings it back for the same baseline")
   func removeAndRestoreWitness() async throws {
     let dir = Self.tempDir()

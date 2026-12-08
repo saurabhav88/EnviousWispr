@@ -183,6 +183,12 @@ package final class LearnMemory {
     get { disk.afterCommitForTesting }
     set { disk.afterCommitForTesting = newValue }
   }
+  /// Test seam (#5281): runs on the worker right after the look-alike buckets are built and
+  /// before the final file check, so a test can change the file while they are built.
+  package var afterWitnessBucketsForTesting: (() -> Void)? {
+    get { disk.afterWitnessBucketsForTesting }
+    set { disk.afterWitnessBucketsForTesting = newValue }
+  }
   /// Runs on the main actor after a command published a changed snapshot or wrote (or tried a
   /// Forget), so a screen showing the memory (Settings) takes the new summary (#3975). It reads
   /// `snapshot`, never the disk.
@@ -483,7 +489,7 @@ package final class LearnMemory {
               usleep(min(ms, 10_000) * 1_000)
             }
           #endif
-          continuation.resume(returning: disk.withWitnessBuckets(work(disk)))
+          continuation.resume(returning: work(disk))
         }
       }
       return publish(executed)
@@ -655,7 +661,8 @@ package final class LearnMemory {
       isStale = true
     } else {
       isStale = false
-      // Built on the disk worker (`LearnMemoryDisk.withWitnessBuckets`); none means no witness.
+      // Built on the disk worker before its final file check (`LearnMemoryDisk.verified`); none
+      // means no witness.
       witnessBuckets = observation.witnessBuckets ?? [:]
       pairs = observation.pairs
       lastReadFileID = observation.fileID
@@ -766,6 +773,7 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
   private let lockSyscall: (Int32, Int32) -> Int32
   var afterReadForTesting: (() -> Void)?
   var afterCommitForTesting: (() -> Void)?
+  var afterWitnessBucketsForTesting: (() -> Void)?
 
   init(fileURL: URL, now: @escaping () -> Date, lockSyscall: @escaping (Int32, Int32) -> Int32) {
     self.fileURL = fileURL
@@ -775,20 +783,9 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
 
   /// Worker only: the folder is prepared and the file tightened before the first command.
   private var prepared = false
-  /// #5281: per-key parse cache for the look-alike buckets. Worker-only.
+  /// #5281: per-key parse cache for the look-alike buckets (`verified`). Worker-only.
   private var witnessParsed: [String: LearnMemory.WitnessParse] = [:]
 
-  /// #5281: builds the look-alike buckets here on the worker, so the main
-  /// actor only assigns them. A first load of a full store parses every key
-  /// once; later publications parse only the keys they added.
-  func withWitnessBuckets<Outcome>(_ executed: Executed<Outcome>) -> Executed<Outcome> {
-    guard case .adopt(var observation) = executed.effect, observation.probe != .indeterminate
-    else { return executed }
-    observation.witnessBuckets = LearnMemory.buckets(observation.pairs, parsed: &witnessParsed)
-    var result = executed
-    result.effect = .adopt(observation)
-    return result
-  }
   func prepareOnce() {
     guard !prepared else { return }
     prepared = true
@@ -899,6 +896,12 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
     for _ in 0..<3 {
       afterCommitForTesting?()
       guard seen.probe != .indeterminate else { return seen }
+      // #5281: the look-alike buckets are built here on the worker, so the main actor only
+      // assigns them, and BEFORE the check below, so a change another copy makes while they are
+      // built is read again rather than published as verified. A first load of a full store
+      // parses every key once; later publications parse only the keys they added.
+      seen.witnessBuckets = LearnMemory.buckets(seen.pairs, parsed: &witnessParsed)
+      afterWitnessBucketsForTesting?()
       if probe() == seen.probe, listArchives() == seen.archives { return seen }
       seen = freshObservation(repairing: repairing)
     }

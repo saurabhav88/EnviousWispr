@@ -1527,9 +1527,12 @@ struct ObservedCorrectionWatcherTests {
     await waitUntil { watcher.savesFinished >= saves } && presenter.offers.isEmpty
   }
 
-  /// No offer appears within a short wait.
-  private func staysUnlearned() async -> Bool {
-    !(await waitUntil(deadlineMs: 400) { !presenter.offers.isEmpty })
+  /// The watcher finished handling `answers` judge answers (here, refusals) and nothing was
+  /// learned.
+  private func judgedNothingLearned(_ watcher: ObservedCorrectionWatcher, answers: Int = 1) async
+    -> Bool
+  {
+    await waitUntil { watcher.judgeAnswersFinished >= answers } && presenter.offers.isEmpty
   }
 
   @Test(
@@ -1561,7 +1564,7 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.changed(region: "Ask WisprEyes and WisprEyes today"))
     observer.fire(.settled(region: "Ask WisprEyes and WisprEyes today", evidence: .strong))
     #expect(await waitUntil { judge.requests.count == 2 }, "the second fix was judged")
-    #expect(await staysUnlearned())
+    #expect(await judgedNothingLearned(watcher, answers: 2))
   }
 
   @Test(
@@ -1662,7 +1665,7 @@ struct ObservedCorrectionWatcherTests {
     let watcher = makeWatcher()
     await lookAlikePaste(watcher, starts: 1)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .weak))
-    #expect(await staysUnlearned())
+    #expect(await waitUntil { watcher.settlesFinished == 1 } && presenter.offers.isEmpty)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(judge.requests.isEmpty)
@@ -1694,7 +1697,7 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     #expect(
       await waitUntil { judge.requests.count == 1 }, "judged: the witness was not in the baseline")
-    #expect(await staysUnlearned())
+    #expect(await judgedNothingLearned(watcher))
   }
 
   @Test("a Forget admitted after booking stops the look-alike, even with the witness written again")
@@ -1707,7 +1710,7 @@ struct ObservedCorrectionWatcherTests {
     await memory.recordJudgeRefusal(Self.firstGarble)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     #expect(await waitUntil { judge.requests.count == 1 }, "judged instead")
-    #expect(await staysUnlearned())
+    #expect(await judgedNothingLearned(watcher))
   }
 
   @Test("a witness removed while the save waits: the look-alike is dropped, not held for later")
@@ -1825,7 +1828,7 @@ struct ObservedCorrectionWatcherTests {
       memory.isVerified && memory.entry(Self.firstGarble) != nil, "same file, witness kept")
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     #expect(await waitUntil { judge.requests.count == 1 }, "judged instead")
-    #expect(await staysUnlearned())
+    #expect(await judgedNothingLearned(watcher))
   }
 
   @Test("a Forget admitted while the settle waits for its read stops the look-alike")
@@ -1843,7 +1846,7 @@ struct ObservedCorrectionWatcherTests {
     let forget = memory.admitForgetAll()
     hold.open()
     #expect(await forget.result())
-    #expect(await staysUnlearned())
+    #expect(await judgedNothingLearned(watcher))
     withExtendedLifetime(watcher) {}
   }
 
@@ -1972,7 +1975,7 @@ struct ObservedCorrectionWatcherTests {
     try #require(
       await waitUntil { watcher.keptForNextSettle == 1 }, "the first learn was kept for the end")
     #expect(await waitUntil { !watcher.retainsWitnessBaseline }, "the hold was dropped")
-    #expect(await staysUnlearned())
+    #expect(presenter.offers.isEmpty)
   }
 
   @Test(
@@ -2009,6 +2012,62 @@ struct ObservedCorrectionWatcherTests {
     #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
     await memory.reload()
     #expect(memory.entry(Self.firstGarble) != nil, "the witness is still there")
+  }
+
+  @Test(
+    "a Forget admitted while the save's final read fails drops the look-alike instead of holding it"
+  )
+  func forgetWithAFailedSaveRead() async throws {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let queue = QueueHold()
+    library.holdNextAction = queue.wait
+    let worker = WorkerHold()
+    let watcher = makeWatcher()
+    let dir = memory.fileURL.deletingLastPathComponent()
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+      worker.open()
+      queue.open()
+      withExtendedLifetime(watcher) {}
+    }
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    try #require(await waitUntil { queue.isWaiting })
+    memory.afterCommitForTesting = { worker.park() }
+    queue.open()
+    try await BoundedWait.until(worker.reached)
+    memory.afterCommitForTesting = nil
+    // The save's read fails, so the save is rejected without asking again; a Forget is admitted
+    // behind it.
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
+    let forget = memory.admitForgetAll()
+    worker.open()
+    #expect(await savedNothing(watcher))
+    #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+    _ = await forget.result()
+  }
+
+  @Test(
+    "a capture that ends before observation, or a paste with no capture, lets go of the booking copy"
+  )
+  func captureEndReleasesTheBaseline() async {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    edits.outcomes = [.ended(.dictatedTextNotFound)]
+    let notFound = makeWatcher()
+    notFound.pasteCompleted(paste("Ask Visparize today"))
+    #expect(notFound.retainsWitnessBaseline, "control: booked with a baseline")
+    #expect(await waitUntil { endedRows == 1 })
+    #expect(!notFound.retainsWitnessBaseline)
+
+    let unsupported = makeWatcher()
+    unsupported.pasteCompleted(
+      PasteCompletionEvent(
+        pastedText: "Ask Visparize today", destinationBundleID: "com.apple.Notes", language: "en",
+        editCapture: nil, takeID: nil))
+    #expect(unsupported.retainsWitnessBaseline, "control: booked with a baseline")
+    #expect(await waitUntil { endedRows == 2 })
+    #expect(!unsupported.retainsWitnessBaseline)
   }
 
   // MARK: A kept correction when no settle follows the end (#5157)

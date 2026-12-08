@@ -321,6 +321,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// Diagnostics (#5281): watcher saves whose outcome was fully handled (saved, blocked, kept or
   /// dropped).
   private(set) var savesFinished = 0
+  /// Diagnostics (#5281): accepted settles fully processed, and judge requests whose answer (or
+  /// non-answer) was fully handled. Saves they start are counted in `savesFinished`.
+  private(set) var settlesFinished = 0
+  private(set) var judgeAnswersFinished = 0
   /// Diagnostics (#5281): the current watch still holds a booking baseline, in its own copy, its
   /// replay metadata or a look-alike hold.
   var retainsWitnessBaseline: Bool {
@@ -479,6 +483,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     guard let editCapture = w.event.editCapture else {
       watch = w
       watch?.ended = true
+      // #5281: no observation will follow, so nothing will use the booking copy.
+      watch?.witnessBaseline = nil
       emitEnded(reason: .captureUnsupported, generation: gen)
       return
     }
@@ -509,6 +515,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     case .ended(let reason):
       watch = w
       watch?.ended = true
+      // #5281: no observation will follow, so nothing will use the booking copy.
+      watch?.witnessBaseline = nil
       emitEnded(reason: reason, generation: gen)
     case .captured(let target):
       // The field was read from the selected application, not another process of its bundle.
@@ -614,6 +622,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// release and the burst. A second read follows a release that admitted refusals, so the
   /// burst sees them as repeats, as it did when they were recorded in place.
   private func process(_ settle: Settle) async {
+    defer { settlesFinished += 1 }
     var fresh = false
     let books = settle.books
     // A strong settle reads first and looks at the books after: a learn still in flight can give
@@ -837,6 +846,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     region: String, evidence: SettleEvidence, generation gen: UInt64, revision: UInt64,
     forgetEpoch: Int
   ) async {
+    defer { judgeAnswersFinished += 1 }
     // B4: the queued call may run after the watch moved on. A reserved call
     // that is no longer about the current text is not asked at all.
     guard stillWanted(generation: gen, revision: revision) else {
@@ -1064,11 +1074,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       case .blocked: countBlocked(pairKey, generation: gen)
       // Rejected without a decision (text moved, unverified read, Quit): an ordinary save is kept
       // for another release. A rejected after-end replay is dropped. A look-alike whose witness
-      // is gone, or one rejected while Quit closes the memory, is dropped (#5281).
+      // is gone, one with a Forget admitted since its settle (even when the final read failed and
+      // `stillWanted` was not asked), or one rejected while Quit closes the memory, is dropped
+      // (#5281).
       case .noLongerWanted:
         if via == .repeatLookAlike,
-          lookAlikeGone.value || deps.memory.admissionClosures != closures
-            || !deps.memory.isAcceptingCommands
+          lookAlikeGone.value || lookAlike?.settleEpoch != deps.memory.forgetEpoch
+            || deps.memory.admissionClosures != closures || !deps.memory.isAcceptingCommands
         {
           break
         }
