@@ -88,6 +88,7 @@ final class EGMSummaryEngine {
   private(set) var isTerminating = false
   private let ownedChild = OSAllocatedUnfairLock<OwnedChild?>(initialState: nil)
   private weak var activeAttempt: Attempt?
+  private var activeOrphanSweepTask: Task<Void, Never>?
   private let send: LocalPolishHelperExchange.Perform
   private let customVocabulary: @MainActor () -> String
   private let modelDirectoryProvider: @MainActor () -> URL
@@ -149,15 +150,28 @@ final class EGMSummaryEngine {
     }
   }
 
+  private func awaitActiveOrphanSweep() async {
+    while let sweep = activeOrphanSweepTask {
+      await sweep.value
+    }
+  }
+
   /// Sweeps leftover `Runtime/eg-m/llama-server-egm` processes on launch when no attempt is active.
   func reapOrphansIfIdle() async {
+    if let existing = activeOrphanSweepTask {
+      await existing.value
+      return
+    }
     let hasChild = ownedChild.withLock { $0 != nil }
     guard !hasChild, activeAttempt == nil, !isTerminating else { return }
     let binaryPath = Self.serverSymlinkURL.path
     // Detached utility task so the synchronous `pkill` + wait never blocks the main actor at launch.
-    await Task.detached(priority: .utility) {
+    let sweep = Task.detached(priority: .utility) {
       EGMSummaryEngine.reapOrphans(binaryPath: binaryPath)
-    }.value
+    }
+    activeOrphanSweepTask = sweep
+    await sweep.value
+    activeOrphanSweepTask = nil
   }
 
   private nonisolated static func reapOrphans(binaryPath: String) {
@@ -266,7 +280,17 @@ final class EGMSummaryEngine {
       }
 
       let symlinkURL = try ensureServerSymlink(to: bundled)
-      EGMSummaryEngine.reapOrphans(binaryPath: symlinkURL.path)
+      await engine.awaitActiveOrphanSweep()
+      guard !engine.isTerminating, !finished, engine.activeAttempt === self else {
+        throw CancellationError()
+      }
+      let symlinkPath = symlinkURL.path
+      await Task.detached(priority: .utility) {
+        EGMSummaryEngine.reapOrphans(binaryPath: symlinkPath)
+      }.value
+      guard !engine.isTerminating, !finished, engine.activeAttempt === self else {
+        throw CancellationError()
+      }
 
       let secret = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
       let connection = try LocalPolishLaunchConnection.create(secret: secret)

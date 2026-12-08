@@ -779,8 +779,7 @@ struct HistoryMeetingAfterView: View {
       } else if state == .none, record.committedTranscriptGeneration != nil,
         meetings.documents.summary(meetingID) == nil,
         settings.effectiveMeetingSummaryLLMProvider == .egM,
-        meetings.documents.manifest(meetingID)?.summaryPending == true
-          || settings.meetingWriteSummary,
+        meetings.documents.manifest(meetingID)?.summaryPending == true,
         let modelDelivery, modelDelivery.egmHandle != nil
       {
         switch modelDelivery.egmState {

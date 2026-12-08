@@ -895,7 +895,6 @@ public final class SettingsManager {
     let memory = physicalMemoryBytes ?? self.physicalMemoryBytes
     if !LLMProvider.isEGMSupported(physicalMemoryBytes: memory) {
       if meetingSummaryLLMProvider == .egOne || meetingSummaryLLMProvider == .egM {
-        defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
         let aiReady =
           appleIntelligenceAvailable ?? Self.cachedAppleIntelligenceAvailable(in: defaults)
         isApplyingSystemWrite = true
@@ -906,6 +905,7 @@ public final class SettingsManager {
         } else {
           meetingSummaryLLMProvider = LLMProvider.none
         }
+        defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
         return true
       }
       if !defaults.bool(forKey: Self.meetingSummaryEGMMigrationKey),
@@ -922,11 +922,11 @@ public final class SettingsManager {
       }
       return false
     }
-    defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
     isApplyingSystemWrite = true
     defer { isApplyingSystemWrite = false }
     meetingSummaryLLMModel = LLMProvider.egMModelName
     meetingSummaryLLMProvider = .egM
+    defaults.set(true, forKey: Self.meetingSummaryEGMMigrationKey)
     return true
   }
 

@@ -116,8 +116,7 @@ struct MeetingSummaryView: View {
         activity == nil, settings.effectiveMeetingSummaryLLMProvider == .egM,
         let modelDelivery, modelDelivery.egmHandle != nil
       else { return nil }
-      let autoPlanned =
-        documents.manifest(meetingID)?.summaryPending == true || settings.meetingWriteSummary
+      let autoPlanned = documents.manifest(meetingID)?.summaryPending == true
       switch modelDelivery.egmState {
       case .downloading(let fraction, _, _):
         let line =

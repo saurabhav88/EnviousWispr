@@ -3394,16 +3394,18 @@ package final class WisprBootstrapper {
         guard let words = customWordsCoordinator?.customWords else { return "" }
         return EGMSummaryEngine.formatVocabularyHint(words)
       },
-      modelDirectory: { [modelDelivery] in
-        modelDelivery.egmDirectory ?? EGMSummaryEngine.defaultModelDirectory
+      modelDirectory: { [weak modelDelivery] in
+        modelDelivery?.egmDirectory ?? EGMSummaryEngine.defaultModelDirectory
       },
-      isAdmitted: { [modelDelivery] in
-        modelDelivery.egmHandle != nil && modelDelivery.egmState == .admitted
+      isAdmitted: { [weak modelDelivery] in
+        guard let modelDelivery else { return false }
+        return !modelDelivery.isRemovingEGM && modelDelivery.egmHandle != nil
+          && modelDelivery.egmState == .admitted
       })
     self.egmSummaryEngine = egmSummaryEngine
     meetingInputs.egmSummaryEngine = egmSummaryEngine
-    meetingInputs.isEGMWaitingForDownload = { [modelDelivery] in
-      modelDelivery.isEGMWaitingForDownload
+    meetingInputs.isEGMWaitingForDownload = { [weak modelDelivery] in
+      modelDelivery?.isEGMWaitingForDownload ?? false
     }
     meetingInputs.presentSummaryLimit = {
       [weak recordingOverlay, weak navigationCoordinator, weak appWindowCoordinator]
@@ -3742,9 +3744,10 @@ package final class WisprBootstrapper {
     modelDelivery.onEGMStateChanged = { [polishSetupMonitorHolder] in
       polishSetupMonitorHolder.summaryMonitor?.configurationOrEligibilityChanged()
     }
-    modelDelivery.drainEGMHoldersBeforeRemoval = { [weak meetingCoordinator, egmSummaryEngine] in
+    modelDelivery.drainEGMHoldersBeforeRemoval = {
+      [weak meetingCoordinator, weak egmSummaryEngine] in
       await meetingCoordinator?.summaries?.cancelEGMAttemptsForRemoval()
-      await egmSummaryEngine.stopForRemoval()
+      await egmSummaryEngine?.stopForRemoval()
     }
     modelDelivery.startEGMAutoDownload(
       isSetUp: { [settings] in settings.meetingOnboardingComplete },
