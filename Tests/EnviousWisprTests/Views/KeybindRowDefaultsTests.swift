@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import Testing
 
+@testable import EnviousWisprAppKit
 @testable import EnviousWisprServices
 
 /// #2381 — every keybind row's Reset offers the value a fresh install actually gets.
@@ -174,7 +175,8 @@ struct KeybindRowDefaultsTests {
     // `ShortcutSettings.binding(for:in:)` and `ShortcutSettings.write(_:to:in:)`, which
     // `ShortcutSettingsTests` checks for all five roles. What is left for source text: no row is
     // handed a setting beside its role, which would put a second, unchecked link back.
-    for role in ["record", "recordUnpolished", "cancel", "quickAdd", "pasteLast", "copyLast"] {
+    // Every role, from the enum: a new role cannot be left without its own row (#5005 round 1 H).
+    for role in ShortcutRole.allCases.map({ "\($0)" }) {
       let block = try Self.rowBlock(role: role)
       #expect(block.contains("role: .\(role)"))
       #expect(block.contains("$settings") == false, "\(role): \(block)")
@@ -191,6 +193,78 @@ struct KeybindRowDefaultsTests {
       named: "ShortcutSettings.write", in: tree)
     #expect(writeCalls.count == 1, "\(writeCalls)")
     #expect(writeCalls.allSatisfy { $0.arguments == ["$0", "role", "settings"] }, "\(writeCalls)")
+  }
+
+  // MARK: - Record and translate (#5005)
+
+  @Test("The Keybinds page lists Record and translate after Record without AI Polish, with its map id")
+  func recordTranslatedRowIsListed() throws {
+    let block = try Self.rowBlock(role: "recordTranslated")
+    #expect(block.contains("map: .id(.recordTranslatedKeybind)"), "\(block)")
+    #expect(block.contains("icon: \"character.bubble\""), "\(block)")
+    #expect(block.contains("help: KeybindsSettingsCopy.recordTranslatedHelp"), "\(block)")
+    #expect(block.contains("TranslateKeyLanguageAccessory"), "the language line rides on the row")
+    // Order on the page: the role's severity order, which puts it after Record without AI Polish.
+    let finder = RowFinder(viewMode: .sourceAccurate)
+    finder.walk(CachedSwiftParser.parse(source: try Self.executableSource()))
+    let order = finder.rows.compactMap { call in
+      call.arguments.first { $0.label?.text == "role" }?.expression
+        .as(MemberAccessExprSyntax.self)?.declName.baseName.text
+    }
+    #expect(
+      order == ["record", "recordUnpolished", "recordTranslated", "cancel", "quickAdd", "pasteLast",
+        "copyLast"], "\(order)")
+    // The node a search lands on: always present, on Keybinds, its own arrival target.
+    let node = SettingsMap.node(.recordTranslatedKeybind)
+    #expect(node.destination == .keybinds && node.visibility == .always)
+    #expect(node.target == .recordTranslatedKeybind && node.parent == .sectionKeybindsRecording)
+    #expect(String(localized: KeybindsSettingsCopy.recordTranslatedTitle) == "Record and translate")
+  }
+
+  @Test("Capture and Change are disabled exactly when the published eligibility is false")
+  func captureFollowsPublishedEligibility() {
+    for role in ShortcutRole.allCases {
+      for eligible in [false, true] {
+        let enabled = KeybindRowAvailability.captureEnabled(
+          role: role, recordTranslatedEligible: eligible)
+        #expect(enabled == (role != .recordTranslated || eligible), "\(role) eligible=\(eligible)")
+      }
+    }
+    #expect(KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: false))
+    #expect(!KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: true))
+  }
+
+  @Test("The row reads the eligibility the hotkey service uses and never recomputes it")
+  func rowReadsThePublishedEligibility() throws {
+    let source = try Self.executableSource()
+    // The one published value (`DictationRuntime.recordTranslatedEligible`) feeds the row, the
+    // help panel and the conflict status; nothing on the page asks the predicate itself.
+    #expect(source.contains("dictationRuntime.recordTranslatedEligible"))
+    #expect(!source.contains("TranslationAvailability"), "the view must not recompute eligibility")
+    #expect(!source.contains("llmProvider") && !source.contains("ollamaModel"))
+    // Greyed means disabled: the key field and Change both take the same flag, and the reason note
+    // (with its AI Polish route) appears only then.
+    #expect(source.contains(".disabled(!captureEnabled)"))
+    #expect(source.contains(".settingsButton(.quiet, isEnabled: isEligible)"))
+    #expect(source.contains("navigation?.request(.aiPolish)"))
+    #expect(
+      String(localized: KeybindsSettingsCopy.translateUnavailable)
+        == "To turn this on, choose a cloud model in AI Polish.")
+  }
+
+  @Test("The old AI Polish translation picker and its map node are gone")
+  func oldPickerIsGone() throws {
+    #expect(SettingsMapID(rawValue: "dictationOutputLanguage") == nil)
+    #expect(SettingsMap.nodes.allSatisfy { $0.id.rawValue != "dictationOutputLanguage" })
+    let url = RepoRoot.sourceURL("Sources/EnviousWisprAppKit/Views/Settings/AIPolishSettingsView.swift")
+    let parsed = CachedSwiftParser.parse(source: try String(contentsOf: url, encoding: .utf8))
+    let code = CommentStripper().rewrite(parsed).description
+    #expect(code.contains("struct AIPolishSettingsView"), "positive control: the page was read")
+    for gone in ["dictationOutputLanguage", "translateKeyTarget", "translationLabel", "canTranslate",
+      "translationLanguageRows"]
+    {
+      #expect(!code.contains(gone), "AI Polish still has \(gone)")
+    }
   }
 
   @Test("A comment cannot satisfy the row check")

@@ -636,6 +636,13 @@ enum SettingsMap {
       description: .resource(KeybindsSettingsCopy.recordUnpolishedShort),
       parent: .sectionKeybindsRecording, destination: .keybinds, dictionaryTab: nil,
       visibility: .always, target: .recordUnpolishedKeybind, fallbacks: []),
+    // #5005: always present, and its own arrival target even while greyed (no cloud model).
+    SettingsMapNode(
+      id: .recordTranslatedKeybind, structure: .item, item: .setting,
+      title: .resource(KeybindsSettingsCopy.recordTranslatedTitle),
+      description: .resource(KeybindsSettingsCopy.recordTranslatedShort),
+      parent: .sectionKeybindsRecording, destination: .keybinds, dictionaryTab: nil,
+      visibility: .always, target: .recordTranslatedKeybind, fallbacks: []),
     SettingsMapNode(
       id: .cancelKeybind, structure: .item, item: .setting,
       title: .resource(KeybindsSettingsCopy.cancelTitle),
@@ -839,12 +846,6 @@ enum SettingsMap {
       description: nil,
       parent: .sectionAiPolishModel, destination: .aiPolish, dictionaryTab: nil,
       visibility: .aiPolishEnabled, target: .aiPolishProvider, fallbacks: [.enableAIPolish]),
-    SettingsMapNode(
-      id: .dictationOutputLanguage, structure: .item, item: .setting,
-      title: .resource(SettingsItemCopy.AIPolish.translationTitle),
-      description: .runtime,
-      parent: .pageAiPolish, destination: .aiPolish, dictionaryTab: nil,
-      visibility: .always, target: .dictationOutputLanguage, fallbacks: []),
     SettingsMapNode(
       id: .aiPolishProviderSection, structure: .item, item: .feature,
       title: .dynamic(.providerSection),

@@ -5,6 +5,7 @@ import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprServices
 
 /// Focus after a Settings search arrival (#3482 plan §3.4). **When this fails, choosing a result
 /// leaves keyboard focus stuck in the search field, moves it onto something that cannot take it,
@@ -334,13 +335,17 @@ struct SettingsArrivalFocusTests {
     ("appSettings.appearance", [.theme, .appLanguage, .showInDock, .updateAlertInMenuBar], [.sectionAppearance]),
     (
       "aiPolish.openAI.savedKey",
-      // #5005: OpenAI translates dictations, so its page shows the output language picker.
-      [.apiKeyOpenAI, .apiKeySave, .apiKeyClear, .apiKeyGetKeyLink, .enableAIPolish, .aiPolishProvider, .polishModel,
-       .dictationOutputLanguage],
+      // #5005: the output language picker moved to the Record and translate keybind.
+      [.apiKeyOpenAI, .apiKeySave, .apiKeyClear, .apiKeyGetKeyLink, .enableAIPolish, .aiPolishProvider, .polishModel],
       [.sectionAiPolishModel, .aiPolishProviderSection]
     ),
     ("snippets", [.snippetKeyword, .snippetsAdd, .snippetsSearch], [.snippets]),
-    ("keybinds", [.recordKeybind, .recordUnpolishedKeybind, .recordingMode, .escapeRecovery], [.sectionKeybindsRecording]),
+    // #5005: the render's model cannot translate, so Record and translate is greyed: an arrival
+    // lands on its row (read-only), never on the disabled key field or on Change.
+    (
+      "keybinds", [.recordKeybind, .recordUnpolishedKeybind, .recordingMode, .escapeRecovery],
+      [.sectionKeybindsRecording, .recordTranslatedKeybind]
+    ),
     ("dictation.microphone", [.inputDevice, .micReadiness, .silentMicWarning, .bluetoothGuideLearnMore], [.sectionMicrophone, .bluetoothGuide]),
     (
       "dictation.engine.switchesOn",
@@ -496,5 +501,51 @@ struct SettingsArrivalFocusTests {
     for forbidden in ["focusable", "focusSection", "focusEffectDisabled", "defaultFocus"] {
       #expect(names.contains(forbidden) == false, "SettingsArrivalFocus.swift uses \(forbidden)")
     }
+  }
+
+  // MARK: - Translation moved banner (#5005 §3.8)
+
+  /// The banner's height when drawn alone: zero when it shows nothing.
+  static func bannerHeight(_ settings: SettingsManager) -> CGFloat {
+    let host = NSHostingView(
+      rootView: TranslationMovedBanner().environment(settings).environment(NavigationCoordinator())
+        .frame(width: 700))
+    host.layoutSubtreeIfNeeded()
+    return host.fittingSize.height
+  }
+
+  @Test("the translation banner shows only for the upgrade cohort, until dismissed")
+  func translationBannerShowsForCohortUntilAcknowledged() throws {
+    let name = "ew.translationBanner." + UUID().uuidString
+    let defaults = try #require(TestDefaults.suite(name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    defaults.set("de", forKey: SettingsManager.translateKeyTargetKey)
+    let upgraded = SettingsManager(defaults: defaults)
+    #expect(upgraded.showsTranslationMovedNotice)
+    #expect(Self.bannerHeight(upgraded) > 40, "the cohort sees the banner")
+    upgraded.acknowledgeTranslationMovedNotice()
+    #expect(Self.bannerHeight(upgraded) == 0, "dismissed for good")
+    #expect(Self.bannerHeight(SettingsManager(defaults: defaults)) == 0, "still dismissed after relaunch")
+
+    let freshName = "ew.translationBannerFresh." + UUID().uuidString
+    let fresh = try #require(TestDefaults.suite(freshName))
+    defer { fresh.removePersistentDomain(forName: freshName) }
+    #expect(Self.bannerHeight(SettingsManager(defaults: fresh)) == 0, "a fresh install never sees it")
+  }
+
+  @Test("Open Keybinds asks one reveal of the Record and translate row and does not dismiss")
+  func translationBannerRevealsTheRow() throws {
+    let navigation = NavigationCoordinator()
+    navigation.request(.history)
+    TranslationMovedCopy.openKeybinds(navigation)
+    #expect(navigation.pendingExternalReveal == .recordTranslatedKeybind)
+    #expect(navigation.pendingDestination == nil, "one request: the reveal alone")
+    navigation.consumeExternalReveal()
+    #expect(navigation.pendingExternalReveal == nil)
+    #expect(
+      TranslationMovedCopy.body(language: "German")
+        == "Your normal record key no longer translates. To translate one dictation, set a key for Record and translate in Keybinds. Your language, German, is already chosen.")
+    #expect(TranslationMovedCopy.title == "Translation moved to Keybinds")
+    #expect(TranslationMovedCopy.openKeybindsTitle == "Open Keybinds")
   }
 }

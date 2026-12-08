@@ -388,7 +388,6 @@ enum OllamaModelPickerPresentation {
 /// LLM provider configuration, API keys, Ollama wizard, and prompt editing.
 struct AIPolishSettingsView: View {
   @Environment(SettingsManager.self) private var settings
-  @Environment(SetupCoordinator.self) private var setup
 
   /// #2772 chunk 1: the setup editor's state, owned here and handed to both of its
   /// holes and to the lifecycle modifier. See `ProviderSetup.swift`.
@@ -401,9 +400,6 @@ struct AIPolishSettingsView: View {
 
   var body: some View {
     @Bindable var settings = settings
-    let canTranslate = TranslationAvailability.canTranslate(
-      settings: settings, ollama: setup.ollamaSetup)
-
     SettingsContentView {
       // ── AI Polish master switch (slide toggle, on its own card) ──
       BrandedSection {
@@ -455,40 +451,6 @@ struct AIPolishSettingsView: View {
         }
         ProviderSetupSection(model: setupModel)
       }
-
-      BrandedSection {
-        BrandedRow(showDivider: false) {
-          SettingsRow(
-            map: .id(.dictationOutputLanguage),
-            icon: "globe",
-            runtimeShort: String(localized: canTranslate
-              ? SettingsItemCopy.AIPolish.translationSummary
-              : SettingsItemCopy.AIPolish.translationUnavailable),
-            resolvedHelp: String(localized: SettingsItemCopy.AIPolish.translationHelp)
-          ) {
-            if canTranslate {
-              SettingsMenuPicker(
-                title: String(localized: SettingsItemCopy.AIPolish.translationTitle),
-                // Interim (#5005 chunk 2): this row now edits the Record and translate key's
-                // language until the Keybinds row replaces it; "same as spoken" is not a value.
-                selection: Binding<DictationTranslationTarget?>(
-                  get: { settings.translateKeyTarget },
-                  set: { if let target = $0 { settings.translateKeyTarget = target } }),
-                valueLabel: translationLabel(settings.translateKeyTarget)
-              ) {
-                Text(SettingsItemCopy.AIPolish.translationSameAsSpoken)
-                  .tag(DictationTranslationTarget?.none)
-                ForEach(Self.translationLanguageRows, id: \.code) { row in
-                  Text(verbatim: row.displayName)
-                    .tag(DictationTranslationTarget(rawValue: row.code))
-                }
-              }
-              .accessibilityLabel(Text(SettingsItemCopy.AIPolish.translationTitle))
-              .settingsArrivalFocusControl()
-            }
-          }
-        }
-      }
     }
     .modifier(ProviderSetupLifecycle(model: setupModel))
     // #3438: the leave dialog says "key not saved yet" when a typed key was not saved. Only
@@ -496,17 +458,6 @@ struct AIPolishSettingsView: View {
     .preference(
       key: PolishSetupUnsavedKeyDraftKey.self,
       value: setupModel.hasUnsavedKeyDraft(for: settings.llmProvider))
-  }
-
-  /// The catalog's language rows in picker order. English (UK) is a spelling of English, not a
-  /// language the cloud engine can be asked for, so it is not here (`lockCode == code` drops it).
-  static var translationLanguageRows: [LanguageCatalog.Entry] {
-    LanguageCatalog.sortedForDisplay.filter { $0.code == $0.lockCode }
-  }
-
-  private func translationLabel(_ target: DictationTranslationTarget?) -> String {
-    guard let target else { return String(localized: SettingsItemCopy.AIPolish.translationSameAsSpoken) }
-    return LanguageCatalog.entry(for: target.rawValue).displayName
   }
 }
 
