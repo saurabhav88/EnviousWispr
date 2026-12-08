@@ -88,4 +88,32 @@ struct LLMPolishStepOutputTokenPolicyTests {
         provider: .egOne, textCount: 3000, thinks: false)
         == .capped(3000))
   }
+
+  /// #5005: an Ollama translation gets two tokens per source character, so an English
+  /// dictation translated into Japanese is not cut off by the same-language estimate.
+  @Test func ollamaTranslationBudgetsTwoTokensPerSourceCharacter() {
+    // 900 chars: the same-language cap is 400; a translation gets 1800.
+    #expect(
+      LLMPolishStep.outputTokenPolicy(
+        provider: .ollama, textCount: 900, thinks: false, translating: true)
+        == .capped(1800))
+    // Short input: the floors still bind.
+    #expect(
+      LLMPolishStep.outputTokenPolicy(
+        provider: .ollama, textCount: 100, thinks: false, translating: true)
+        == .capped(LLMConstants.ollamaMaxTokens))
+    #expect(
+      LLMPolishStep.outputTokenPolicy(
+        provider: .ollama, textCount: 100, thinks: true, translating: true)
+        == .capped(LLMConstants.ollamaThinkingMaxTokens))
+  }
+
+  /// Translation changes only the Ollama budget: the other providers keep theirs.
+  @Test func translationLeavesOtherProvidersBudgetsAlone() {
+    for provider in [LLMProvider.openAI, .gemini, .claude, .egOne] {
+      #expect(
+        LLMPolishStep.outputTokenPolicy(provider: provider, textCount: 900, thinks: false, translating: true)
+          == LLMPolishStep.outputTokenPolicy(provider: provider, textCount: 900, thinks: false))
+    }
+  }
 }

@@ -113,3 +113,25 @@ struct PolishLengthCopyTests {
       "a cloud length claim would describe an unfixed deadline as a documented limit")
   }
 }
+
+/// #5005: the "Dictation output language" picker offers every language the catalog lists, once,
+/// without the English (UK) spelling row, and every option is a target the app can decode.
+@Suite("Dictation output language options (#5005)", .tags(.driftGuard))
+struct DictationOutputLanguageOptionsTests {
+  @Test("options equal the catalog language rows: no duplicates, no English (UK), all decodable")
+  @MainActor
+  func optionsMatchCatalog() {
+    let rows = AIPolishSettingsView.translationLanguageRows
+    let codes = rows.map(\.code)
+    #expect(!codes.isEmpty, "a check that finds no rows is not a check")
+    #expect(Set(codes).count == codes.count, "duplicate language rows")
+    #expect(codes == LanguageCatalog.sortedForDisplay.map(\.code), "not the catalog's language rows in display order")
+    #expect(codes.count == LanguageCatalog.all.count)
+    #expect(!codes.contains(LanguageCatalog.englishUK.code), "English (UK) is a spelling, not a language")
+    for row in rows {
+      #expect(
+        DictationTranslationTarget(rawValue: row.code) != nil,
+        "\(row.code) does not decode to a translation target")
+    }
+  }
+}

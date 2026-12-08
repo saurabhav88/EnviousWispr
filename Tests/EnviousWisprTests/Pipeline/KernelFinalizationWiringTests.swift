@@ -758,6 +758,55 @@ import os
     #expect(saves.last?.text == "hello world this is a test")
   }
 
+  @Test("An Ollama polish failure is a failed translation only for a hosted model",
+        arguments: [false, true])
+  func ollamaFailureIsTranslationFailureOnlyWhenHosted(remote: Bool) async throws {
+    let outcome = KernelFinalizationOutcome()
+    let context = KernelSessionContext()
+    context.config = .testDefault(
+      languageMode: .locked("en"), translationTarget: try #require(
+        DictationTranslationTarget(rawValue: "es")))
+    let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
+    polish.setPolish(provider: .ollama)
+    polish.llmModel = remote ? "gpt-oss:20b-cloud" : "llama3.2:3b"
+    polish.ollamaReadinessProbe = { _ in
+      .ready(facts: OllamaModelFacts(isRemote: remote, thinks: false))
+    }
+    polish.makePolisher = { _, _, _, _ in ThrowingPolisher() }
+    let wiring = makeWiring(outcome: outcome, context: context, steps: makeSteps(polish: polish))
+
+    let text = try await wiring.processText("hello world this is a test") {}
+
+    #expect(text == "hello world this is a test")
+    let notice = try #require(outcome.polishNotice)
+    #expect(notice.leadIn == .failed)
+    #expect(notice.isTranslationFailure == remote)
+    #expect(notice.text != PolishNotice.translationFailureText, "Provider details stay available")
+  }
+
+  @Test("A local Ollama take with a saved target delivers ordinary polish with no notice")
+  func localOllamaSuccessIsNotATranslation() async throws {
+    let outcome = KernelFinalizationOutcome()
+    let context = KernelSessionContext()
+    context.config = .testDefault(
+      languageMode: .locked("en"), translationTarget: try #require(
+        DictationTranslationTarget(rawValue: "es")))
+    let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
+    polish.setPolish(provider: .ollama)
+    polish.llmModel = "llama3.2:3b"
+    polish.ollamaReadinessProbe = { _ in
+      .ready(facts: OllamaModelFacts(isRemote: false, thinks: false))
+    }
+    polish.makePolisher = { _, _, _, _ in CannedPolisher(output: "Hello world, this is a test.") }
+    let wiring = makeWiring(outcome: outcome, context: context, steps: makeSteps(polish: polish))
+
+    _ = try await wiring.processText("hello world this is a test") {}
+
+    #expect(outcome.polishedText == "Hello world, this is a test.")
+    #expect(outcome.acceptedTranslationTarget == nil)
+    #expect(outcome.polishNotice == nil)
+  }
+
   @Test("A translation that drops a snippet delivers the prepared source exactly once")
   func translationThatDropsSnippetKeepsSource() async throws {
     let outcome = KernelFinalizationOutcome()
