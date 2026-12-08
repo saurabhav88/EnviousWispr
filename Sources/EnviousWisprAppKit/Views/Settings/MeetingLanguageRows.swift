@@ -174,8 +174,8 @@ enum MeetingTranscriptionCopy {
     "A language download is already running. Try again when it ends.",
     comment: "EnviousMeet Live Preview row: macOS refused this Apple download because a language download (this one or another, maybe started in Dictation) is already running.")
   static let onThisMacHeading = LocalizedStringResource(
-    "On this Mac",
-    comment: "EnviousMeet Live Preview language window (Apple): heading over languages already downloaded.")
+    "Select your language",
+    comment: "EnviousMeet Live Preview language window (Apple): heading over the languages ready to pick now.")
   static let needsDownloadHeading = LocalizedStringResource(
     "Needs a download",
     comment: "EnviousMeet Live Preview language window (Apple): heading over languages Apple downloads when chosen.")
@@ -189,23 +189,23 @@ enum MeetingTranscriptionCopy {
     "Choose it now; download it when the current download ends.",
     comment: "EnviousMeet Live Preview language window (Apple), while another Apple language downloads: the line under a language that needs a download.")
   static let removeKeptFirst = LocalizedStringResource(
-    "Remove a kept language above before this one can download.",
+    "Remove an installed language above before this one can download.",
     comment: "EnviousMeet Live Preview language window (Apple): the kept-language list is full.")
   static let readyForMeetings = LocalizedStringResource(
     "Ready for meetings",
-    comment: "EnviousMeet Live Preview language window, Kept on this Mac: this language is downloaded for meetings.")
+    comment: "EnviousMeet Live Preview language window, Installed list: this language is downloaded for meetings.")
   static let keptNotForMeetings = LocalizedStringResource(
     "Downloaded for dictation only",
-    comment: "EnviousMeet Live Preview language window, Kept on this Mac: kept, but not downloaded for meetings.")
+    comment: "EnviousMeet Live Preview language window, Installed list: kept, but not downloaded for meetings.")
   static let keptMeetingsCannotUse = LocalizedStringResource(
     "Dictation only. Meetings cannot use it.",
-    comment: "EnviousMeet Live Preview language window, Kept on this Mac: Apple's meeting speech does not offer this language.")
+    comment: "EnviousMeet Live Preview language window, Installed list: Apple's meeting speech does not offer this language.")
   static let confirmRemove = LocalizedStringResource(
     "Dictation uses this list too. Remove it?",
     comment: "EnviousMeet Live Preview language window: asks before removing a kept Apple language, which dictation shares.")
   static let downloadForMeetings = LocalizedStringResource(
     "Use and download",
-    comment: "EnviousMeet Live Preview language window, Kept on this Mac: chooses a kept language for Live Preview and downloads it for meetings.")
+    comment: "EnviousMeet Live Preview language window, Installed list: chooses a kept language for Live Preview and downloads it for meetings.")
   static let remove = LocalizedStringResource(
     "Remove", comment: "EnviousMeet Live Preview language window: removes a kept Apple language.")
   static let removing = LocalizedStringResource(
@@ -257,8 +257,8 @@ enum MeetingTranscriptionCopy {
 
   static func keptHeading(_ count: Int, _ limit: Int) -> String {
     String(
-      localized: "Kept on this Mac (\(count) of \(limit))",
-      comment: "EnviousMeet Live Preview language window: heading over the Apple languages kept on this Mac, shared with dictation, such as 2 of 4.")
+      localized: "Installed (\(count) of \(limit))",
+      comment: "EnviousMeet Live Preview language window: heading over the Apple languages installed for EnviousWispr, shared with dictation, such as 2 of 4.")
   }
 
   static func universalOffer(_ count: Int) -> String {

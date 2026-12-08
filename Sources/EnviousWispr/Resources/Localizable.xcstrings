@@ -41991,7 +41991,7 @@
       }
     },
     "On this Mac" : {
-      "comment" : "AI Polish provider list: group heading.\nAI Polish, Ollama model menu: heading for models that run on this Mac.\nEnviousMeet Live Preview language window (Apple): heading over languages already downloaded.",
+      "comment" : "AI Polish provider list: group heading.\nAI Polish, Ollama model menu: heading for models that run on this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49274,29 +49274,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar modelo"
-          }
-        }
-      }
-    },
-    "Remove a kept language above before this one can download." : {
-      "comment" : "EnviousMeet Live Preview language window (Apple): the kept-language list is full.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entferne eine der oben aufgeführten Sprachen, um die neue Sprache laden zu können."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimez l’une des langues de la liste ci-dessus pour pouvoir télécharger la nouvelle langue."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elimina uno de los idiomas de la lista de arriba para poder descargar este."
           }
         }
       }
@@ -92875,7 +92852,7 @@
       }
     },
     "Kept on this Mac (%lld of %lld)" : {
-      "comment" : "EnviousMeet Live Preview language window: heading over the Apple languages kept on this Mac, shared with dictation, such as 2 of 4.\nLive Preview languages sheet: kept section title, kept count and limit.",
+      "comment" : "Live Preview languages sheet: kept section title, kept count and limit.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -93704,6 +93681,81 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Universal no pudo iniciar su descarga, así que la Vista previa en tiempo real no cambia."
+          }
+        }
+      }
+    },
+    "Remove an installed language above before this one can download." : {
+      "comment" : "EnviousMeet Live Preview language window (Apple): the kept-language list is full.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entferne eine der oben installierten Sprachen, um die neue Sprache laden zu können."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimez l’une des langues installées ci-dessus pour pouvoir télécharger la nouvelle langue."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina uno de los idiomas instalados de arriba para poder descargar este."
+          }
+        }
+      }
+    },
+    "Select your language" : {
+      "comment" : "EnviousMeet Live Preview language window (Apple): heading over the languages ready to pick now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deine Sprache"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez votre langue"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona tu idioma"
+          }
+        }
+      }
+    },
+    "Installed (%lld of %lld)" : {
+      "comment" : "EnviousMeet Live Preview language window: heading over the Apple languages installed for EnviousWispr, shared with dictation, such as 2 of 4.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Installed (%1$lld of %2$lld)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiert (%1$lld von %2$lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installées (%1$lld sur %2$lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalados (%1$lld de %2$lld)"
           }
         }
       }
