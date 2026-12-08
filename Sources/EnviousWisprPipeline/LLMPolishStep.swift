@@ -1725,33 +1725,23 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     return counts
   }
 
-  /// #5005: the symbol tokens a translation must keep. Words joined by single slashes
-  /// (`tea/coffee`, `and/or`) are prose a translation rewrites, so they are left out; a
-  /// command, a path, a URL, a date or a number keeps its tokens.
-  nonisolated static func translationLiteralTokens(in text: String) -> [String: Int] {
-    var counts: [String: Int] = [:]
-    for word in text.split(whereSeparator: \.isWhitespace) {
-      let core = word.trimmingCharacters(in: .punctuationCharacters.union(.symbols)
-        .subtracting(CharacterSet(charactersIn: "/\\")))
-      if core.range(of: #"^\p{L}+(?:/\p{L}+)+$"#, options: .regularExpression) != nil { continue }
-      for (token, n) in symbolTokens(in: String(word)) { counts[token, default: 0] += n }
-    }
-    return counts
-  }
-
   /// #5005: how often `token` appears in a translation as a whole literal. A translation can
   /// join a URL or path to words with no space (Japanese 「https://example.com/docs」を), so the
-  /// token need not stand alone, but the next character must not continue it: `/clear-all`
-  /// does not count as `/clear`.
+  /// token need not stand alone, but it must start its slash run and the next character must
+  /// not continue it: neither `/clear-all` nor `//clear` counts as `/clear`. Words joined by a
+  /// slash (`tea/coffee`) cannot be told apart from a relative path (`src/docs`), so they are
+  /// kept like every other token and a translation that rewrites them falls back.
   nonisolated static func literalOccurrences(of token: String, in text: String) -> Int {
     var count = 0
     var searchStart = text.startIndex
     while let range = text.range(of: token, range: searchStart..<text.endIndex) {
+      let previous = range.lowerBound > text.startIndex
+        ? text[text.index(before: range.lowerBound)] : nil
       let next = range.upperBound < text.endIndex ? text[range.upperBound] : nil
       let continues = next.map {
         $0.isASCII && ($0.isLetter || $0.isNumber || "-_~%+=&#@$".contains($0))
       } ?? false
-      if !continues { count += 1 }
+      if !continues && previous != "/" && previous != "\\" { count += 1 }
       searchStart = range.upperBound
     }
     return count
@@ -1861,8 +1851,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // in for `/clear`; a scheme stripped from a URL (`/example` gone) falls back too, the
     // conservative direction. Occurrences count: one of two identical commands gone is a
     // drop. The fallback delivers the whole deterministic text, like the three guards above.
-    let originalTokens = translating
-      ? Self.translationLiteralTokens(in: original) : Self.symbolTokens(in: original)
+    let originalTokens = Self.symbolTokens(in: original)
     let total = originalTokens.values.reduce(0, +)
     if total > 0 {
       let polishedTokens = Self.symbolTokens(in: polished)

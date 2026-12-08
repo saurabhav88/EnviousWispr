@@ -448,10 +448,12 @@ struct LLMPolishStepShortCircuitTests {
   }
 
   @Test(
-    "A translation must keep each command, but may translate words joined by a slash",
+    "A translation must keep each command and path exactly",
     arguments: [
       ("Run /clear, then /clear-all.", "Ejecuta /clear-all.", "symbol_drop"),
-      ("Bring tea/coffee and open /docs.", "Trae té o café y abre /docs.", nil),
+      ("Please run /clear right now.", "Por favor ejecuta //clear ahora.", "symbol_drop"),
+      ("Open the relative path src/docs first.", "Abre la documentación primero.", "symbol_drop"),
+      ("Run /clear, then open src/docs.", "Ejecuta /clear y abre src/docs.", nil),
     ] as [(String, String, String?)])
   func translationLiteralTokens(text: String, reply: String, guardName: String?) async throws {
     let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
